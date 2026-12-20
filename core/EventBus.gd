@@ -1,16 +1,29 @@
 extends Node
 
 # Global Decoupled Event Bus (Autoload: EventBus)
-# Frozen contract registry lives in docs/studio/TECH_CONTRACTS.md.
+# Frozen contract registry lives in docs/studio/TECH_CONTRACTS.md (Section 6).
 
 # --- Bus & Driving Telemetry ---
 signal bus_speed_changed(speed_kmh: float, rpm: float, gear_label: String)
+signal bus_drivetrain_changed(gearbox_mode: int, auto_gear: int, current_gear: int, retarder_level: int, parking_brake: bool, air_pressure_bar: float)
 signal bus_fuel_changed(fuel_liters: float, max_fuel_liters: float)
 signal bus_damage_changed(integrity_ratio: float, impact_pos: Vector3)
 signal bus_lights_changed(headlights_on: bool, high_beam_on: bool, turn_dir: int, hazard_on: bool)
+signal bus_wipers_changed(wiper_level: int)
 signal bus_doors_changed(is_open: bool)
+signal bus_doors_state_changed(front_open: bool, mid_open: bool)
 signal bus_horn_triggered(horn_id: String, active: bool)
 signal bus_camera_mode_changed(mode_id: String)
+signal bus_telemetry_updated(telemetry: Dictionary)
+signal bus_suspension_bump(wheel_index: int, impact_intensity: float)
+signal bus_air_brake_release(is_parking: bool, intensity: float)
+
+# --- Sandbox & Cockpit Controls ---
+signal cockpit_button_pressed(action_id: String)
+signal sandbox_teleport_requested(zone_id: String)
+signal sandbox_rescue_requested()
+signal sandbox_time_preset_requested(preset: int)
+signal settings_changed()
 
 # --- Route, Terminal, Toll & Passenger Economy ---
 signal route_started(route_id: String, bus_id: String)

@@ -1,0 +1,2712 @@
+class_name RoadBuilder
+extends Node3D
+
+# Procedural Spline Road, Surface Perturbation, Terrain Skirt, Guardrail & MultiMesh Prop Builder.
+# Strictly enforces 1:1 visual + physics surface match, < 350 Mobile Draw Calls, and 0 orphan leaks.
+
+const ROAD_LATERAL_FRACS: Array = [-0.50, -0.35, -0.18, 0.0, 0.18, 0.35, 0.50]
+const TERRAIN_RING_DISTS: Array = [0.0, 2.2, 8.5, 20.0, 40.0, 65.0]
+const ZONE_ORDER: Array = ["yard", "bumps", "mountain", "highway"]
+
+const TEX_ASPHALT_ALBEDO: String = "res://assets/textures/world/asphalt_albedo.jpg"
+const TEX_ASPHALT_ROUGH: String = "res://assets/textures/world/asphalt_roughness.png"
+const TEX_GRASS_ALBEDO: String = "res://assets/textures/world/grass_tropical_albedo.jpg"
+const TEX_ROCK_ALBEDO: String = "res://assets/textures/world/rock_cliff_albedo.jpg"
+
+const VALLEY_FLOOR_Y: float = -0.45
+const ROAD_STEP_DEFAULT: float = 3.0
+const ROAD_STEP_HAIRPIN: float = 2.0
+const ROAD_STEP_FEATURES: float = 0.75
+const ROAD_STEP_SPEEDBUMP: float = 0.35
+const SPEEDBUMP_MARGIN_M: float = 1.6
+const LUT_SUBSTEPS_PER_CP: int = 8
+
+var _route_id: String = ""
+var _is_closed_loop: bool = true
+var _total_length_m: float = 0.0
+
+var _control_points: Array[Dictionary] = []
+var _zones: Dictionary = {}
+var _surface_features: Array[Dictionary] = []
+var _guardrail_spans: Array[Dictionary] = []
+var _props_data: Array[Dictionary] = []
+
+# Dense arc-length lookup table along the Catmull-Rom closed spline
+var _lut_s: PackedFloat32Array = PackedFloat32Array()
+var _lut_pos: PackedVector3Array = PackedVector3Array()
+var _lut_forward: PackedVector3Array = PackedVector3Array()
+var _lut_right: PackedVector3Array = PackedVector3Array()
+var _lut_up: PackedVector3Array = PackedVector3Array()
+var _lut_width: PackedFloat32Array = PackedFloat32Array()
+var _lut_bank: PackedFloat32Array = PackedFloat32Array()
+var _lut_zone: PackedStringArray = PackedStringArray()
+
+# Coarse centerline spatial lookup for non-adjacent road terrain clearance
+var _coarse_pos: PackedVector3Array = PackedVector3Array()
+var _coarse_s: PackedFloat32Array = PackedFloat32Array()
+var _coarse_half_w: PackedFloat32Array = PackedFloat32Array()
+var _coarse_grid: Dictionary = {}
+
+# Generated scene tree containers & materials
+var _world_root: Node3D = null
+var _zone_visual_roots: Dictionary = {}
+var _zone_aabbs: Dictionary = {}
+var _pooled_lamp_lights: Array[OmniLight3D] = []
+var _lamp_light_positions: PackedVector3Array = PackedVector3Array()
+
+var _mat_asphalt: StandardMaterial3D = null
+var _mat_markings: StandardMaterial3D = null
+var _mat_speed_bump: StandardMaterial3D = null
+var _mat_median: StandardMaterial3D = null
+var _mat_grass: StandardMaterial3D = null
+var _mat_rock: StandardMaterial3D = null
+var _mat_valley: StandardMaterial3D = null
+var _mat_guardrail: StandardMaterial3D = null
+var _mat_delineator: StandardMaterial3D = null
+var _mat_lamp_emissive: StandardMaterial3D = null
+
+var _night_factor: float = 0.0
+var _wetness: float = 0.0
+var _build_stats: Dictionary = {}
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+
+
+func _exit_tree() -> void:
+	_clear_internal_state(false)
+
+
+func build_route(route_id: String = "rt00_test_corridor") -> bool:
+	clear_route()
+
+	var route_dict: Dictionary = _load_route_json(route_id)
+	if route_dict.is_empty():
+		push_error("RoadBuilder: failed to load route data for '%s'." % route_id)
+		return false
+
+	var raw_cps: Variant = route_dict.get("control_points", [])
+	if not (raw_cps is Array) or (raw_cps as Array).size() < 4:
+		push_error("RoadBuilder: route '%s' has fewer than 4 control points." % route_id)
+		return false
+
+	_route_id = str(route_dict.get("id", route_id))
+	_is_closed_loop = bool(route_dict.get("is_closed_loop", true))
+	_zones = (route_dict.get("zones", {}) as Dictionary).duplicate(true)
+
+	_control_points.clear()
+	for cp_var: Variant in (raw_cps as Array):
+		if cp_var is Dictionary:
+			_control_points.append(cp_var as Dictionary)
+
+	_surface_features.clear()
+	var raw_feats: Variant = route_dict.get("surface_features", [])
+	if raw_feats is Array:
+		for f_var: Variant in (raw_feats as Array):
+			if f_var is Dictionary:
+				_surface_features.append(f_var as Dictionary)
+
+	_guardrail_spans.clear()
+	var raw_guards: Variant = route_dict.get("guardrail_spans", [])
+	if raw_guards is Array:
+		for g_var: Variant in (raw_guards as Array):
+			if g_var is Dictionary:
+				_guardrail_spans.append(g_var as Dictionary)
+
+	_props_data.clear()
+	var raw_props: Variant = route_dict.get("props", [])
+	if raw_props is Array:
+		for p_var: Variant in (raw_props as Array):
+			if p_var is Dictionary:
+				_props_data.append(p_var as Dictionary)
+
+	_build_spline_lut()
+	if _total_length_m <= 1.0:
+		push_error("RoadBuilder: degenerate spline length for '%s'." % route_id)
+		clear_route()
+		return false
+
+	_build_coarse_clearance_table()
+	_init_shared_materials()
+
+	_world_root = Node3D.new()
+	_world_root.name = "GeneratedRoute_%s" % _route_id
+	_world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_world_root)
+
+	_build_stats = {
+		"route_id": _route_id,
+		"total_length_m": _total_length_m,
+		"road_stations": 0,
+		"road_triangles": 0,
+		"terrain_triangles": 0,
+		"guardrail_triangles": 0,
+		"prop_instances": 0,
+		"prop_multimeshes": 0,
+		"estimated_world_draw_calls": 0,
+	}
+
+	var stations: Array[Dictionary] = _generate_adaptive_stations()
+	_build_stats["road_stations"] = stations.size()
+
+	_build_zone_road_and_markings(stations)
+	_build_speed_bump_overlays()
+	_build_highway_jersey_median()
+	_build_terrain_skirts_and_valley(stations)
+	_build_guardrails()
+	_build_instanced_props()
+
+	set_time_lighting_factor(_night_factor)
+	set_wetness(_wetness)
+	return true
+
+
+func clear_route() -> void:
+	_clear_internal_state(true)
+
+
+func _clear_internal_state(free_nodes: bool) -> void:
+	if free_nodes and _world_root != null and is_instance_valid(_world_root):
+		if _world_root.get_parent() != null:
+			_world_root.get_parent().remove_child(_world_root)
+		_world_root.free()
+	_world_root = null
+
+	_zone_visual_roots.clear()
+	_zone_aabbs.clear()
+	_pooled_lamp_lights.clear()
+	_lamp_light_positions = PackedVector3Array()
+
+	_control_points.clear()
+	_zones.clear()
+	_surface_features.clear()
+	_guardrail_spans.clear()
+	_props_data.clear()
+
+	_lut_s = PackedFloat32Array()
+	_lut_pos = PackedVector3Array()
+	_lut_forward = PackedVector3Array()
+	_lut_right = PackedVector3Array()
+	_lut_up = PackedVector3Array()
+	_lut_width = PackedFloat32Array()
+	_lut_bank = PackedFloat32Array()
+	_lut_zone = PackedStringArray()
+
+	_coarse_pos = PackedVector3Array()
+	_coarse_s = PackedFloat32Array()
+	_coarse_half_w = PackedFloat32Array()
+	_coarse_grid.clear()
+
+	_mat_asphalt = null
+	_mat_markings = null
+	_mat_speed_bump = null
+	_mat_median = null
+	_mat_grass = null
+	_mat_rock = null
+	_mat_valley = null
+	_mat_guardrail = null
+	_mat_delineator = null
+	_mat_lamp_emissive = null
+
+	_total_length_m = 0.0
+	_route_id = ""
+	_build_stats.clear()
+
+
+func get_zone_spawn_transform(zone_id: String) -> Transform3D:
+	if _lut_s.is_empty():
+		return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.35, 0.0))
+
+	var zone_key: String = zone_id.strip_edges()
+	if not _zones.has(zone_key):
+		zone_key = "yard" if _zones.has("yard") else (str(_zones.keys()[0]) if not _zones.is_empty() else "")
+
+	var s_m: float = 55.0
+	var lateral_m: float = 0.0
+	if not zone_key.is_empty() and _zones.has(zone_key):
+		var zinfo: Dictionary = _zones[zone_key] as Dictionary
+		s_m = float(zinfo.get("s_m", 0.0))
+		lateral_m = float(zinfo.get("lateral_offset_m", 0.0))
+
+	var sample: Dictionary = get_spline_sample_at_s(s_m)
+	var pos: Vector3 = sample["pos"]
+	var forward: Vector3 = sample["forward"]
+	var right: Vector3 = sample["right"]
+	var up: Vector3 = sample["up"]
+	var width_m: float = float(sample["width_m"])
+
+	var pert: float = _eval_surface_perturbation(s_m, lateral_m, width_m)
+	var surface_pos: Vector3 = pos + right * lateral_m + up * pert
+	var spawn_pos: Vector3 = surface_pos + up * 0.35
+	var basis: Basis = Basis(right, up, -forward).orthonormalized()
+	return Transform3D(basis, spawn_pos)
+
+
+func get_zones_info() -> Dictionary:
+	return _zones.duplicate(true)
+
+
+func get_route_total_length() -> float:
+	return _total_length_m
+
+
+func get_build_stats() -> Dictionary:
+	return _build_stats.duplicate(true)
+
+
+func get_zone_aabbs() -> Dictionary:
+	return _zone_aabbs.duplicate(true)
+
+
+func set_zone_visibility(zone_id: String, is_visible: bool) -> void:
+	if _zone_visual_roots.has(zone_id):
+		var root: Node3D = _zone_visual_roots[zone_id] as Node3D
+		if root != null and is_instance_valid(root):
+			root.visible = is_visible
+
+
+func set_wetness(wet: float) -> void:
+	_wetness = clampf(wet, 0.0, 1.0)
+	if _mat_asphalt != null:
+		_mat_asphalt.roughness = lerpf(0.86, 0.30, _wetness)
+		_mat_asphalt.metallic = lerpf(0.0, 0.08, _wetness)
+
+
+func set_time_lighting_factor(night_factor: float) -> void:
+	_night_factor = clampf(night_factor, 0.0, 1.0)
+	if _mat_lamp_emissive != null:
+		_mat_lamp_emissive.emission_energy_multiplier = lerpf(0.35, 3.2, _night_factor)
+	if _mat_delineator != null:
+		_mat_delineator.emission_energy_multiplier = lerpf(0.05, 0.95, _night_factor)
+	if _mat_markings != null:
+		_mat_markings.emission_energy_multiplier = lerpf(0.0, 0.14, _night_factor)
+	for lamp: OmniLight3D in _pooled_lamp_lights:
+		if is_instance_valid(lamp):
+			lamp.visible = _night_factor > 0.18
+			lamp.light_energy = lerpf(0.0, 2.2, _night_factor)
+
+
+func update_pooled_lights_for_focus(world_pos: Vector3, max_active_dist: float = 220.0) -> void:
+	if _pooled_lamp_lights.is_empty():
+		return
+	var max_dist_sq: float = max_active_dist * max_active_dist
+	var allow_lights: bool = _night_factor > 0.18
+	for i: int in range(_pooled_lamp_lights.size()):
+		var lamp: OmniLight3D = _pooled_lamp_lights[i]
+		if not is_instance_valid(lamp):
+			continue
+		if not allow_lights:
+			lamp.visible = false
+			continue
+		var d_sq: float = world_pos.distance_squared_to(_lamp_light_positions[i])
+		lamp.visible = d_sq <= max_dist_sq
+		if lamp.visible:
+			lamp.light_energy = lerpf(0.0, 2.2, _night_factor)
+
+
+func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
+	var n: int = _lut_pos.size()
+	if n < 2 or _total_length_m <= 0.0:
+		return {
+			"s_m": 0.0,
+			"zone_id": "yard",
+			"zone_label_vi": "",
+			"total_length_m": _total_length_m,
+			"lateral_m": 0.0,
+		}
+
+	var stride: int = 8
+	var best_coarse_idx: int = 0
+	var best_dist_sq: float = INF
+	var i: int = 0
+	while i < n:
+		var d_sq: float = world_pos.distance_squared_to(_lut_pos[i])
+		if d_sq < best_dist_sq:
+			best_dist_sq = d_sq
+			best_coarse_idx = i
+		i += stride
+
+	var best_idx: int = best_coarse_idx
+	best_dist_sq = INF
+	for offset: int in range(-stride, stride + 1):
+		var idx: int = best_coarse_idx + offset
+		if _is_closed_loop:
+			idx = posmod(idx, n - 1)
+		else:
+			idx = clampi(idx, 0, n - 1)
+		var d_sq: float = world_pos.distance_squared_to(_lut_pos[idx])
+		if d_sq < best_dist_sq:
+			best_dist_sq = d_sq
+			best_idx = idx
+
+	# Refine continuously onto the adjacent LUT segments
+	var best_s: float = _lut_s[best_idx]
+	var best_proj: Vector3 = _lut_pos[best_idx]
+	var min_seg_dist_sq: float = best_dist_sq
+
+	for seg_off: int in range(-1, 1):
+		var idx_a: int = best_idx + seg_off
+		var idx_b: int = idx_a + 1
+		if _is_closed_loop:
+			idx_a = posmod(idx_a, n - 1)
+			idx_b = idx_a + 1
+		else:
+			if idx_a < 0 or idx_b >= n:
+				continue
+		var pa: Vector3 = _lut_pos[idx_a]
+		var pb: Vector3 = _lut_pos[idx_b]
+		var ab: Vector3 = pb - pa
+		var ab_len_sq: float = ab.length_squared()
+		if ab_len_sq < 1e-8:
+			continue
+		var t: float = clampf((world_pos - pa).dot(ab) / ab_len_sq, 0.0, 1.0)
+		var proj: Vector3 = pa + ab * t
+		var d_sq: float = world_pos.distance_squared_to(proj)
+		if d_sq < min_seg_dist_sq:
+			min_seg_dist_sq = d_sq
+			best_proj = proj
+			best_s = lerpf(_lut_s[idx_a], _lut_s[idx_b], t)
+
+	if _is_closed_loop:
+		best_s = fposmod(best_s, _total_length_m)
+	else:
+		best_s = clampf(best_s, 0.0, _total_length_m)
+
+	var sample: Dictionary = get_spline_sample_at_s(best_s)
+	var right_vec: Vector3 = sample["right"]
+	var lateral_m: float = (world_pos - best_proj).dot(right_vec)
+	var zone_id: String = _resolve_zone_id_at_s(best_s, str(sample["zone"]))
+	var zone_label_vi: String = ""
+	if _zones.has(zone_id):
+		zone_label_vi = str((_zones[zone_id] as Dictionary).get("label_vi", zone_id))
+
+	return {
+		"s_m": best_s,
+		"zone_id": zone_id,
+		"zone_label_vi": zone_label_vi,
+		"total_length_m": _total_length_m,
+		"lateral_m": lateral_m,
+	}
+
+
+func get_spline_sample_at_s(s_m: float) -> Dictionary:
+	var n: int = _lut_s.size()
+	if n < 2 or _total_length_m <= 0.0:
+		return {
+			"pos": Vector3.ZERO,
+			"forward": Vector3(0.0, 0.0, -1.0),
+			"right": Vector3(1.0, 0.0, 0.0),
+			"up": Vector3(0.0, 1.0, 0.0),
+			"width_m": 12.0,
+			"bank_deg": 0.0,
+			"zone": "yard",
+		}
+
+	var s_q: float = fposmod(s_m, _total_length_m) if _is_closed_loop else clampf(s_m, 0.0, _total_length_m)
+
+	# Binary search on monotonic _lut_s
+	var lo: int = 0
+	var hi: int = n - 2
+	while lo < hi:
+		var mid: int = (lo + hi + 1) >> 1
+		if _lut_s[mid] <= s_q:
+			lo = mid
+		else:
+			hi = mid - 1
+
+	var s0: float = _lut_s[lo]
+	var s1: float = _lut_s[lo + 1]
+	var denom: float = maxf(s1 - s0, 1e-6)
+	var t: float = clampf((s_q - s0) / denom, 0.0, 1.0)
+
+	var pos: Vector3 = _lut_pos[lo].lerp(_lut_pos[lo + 1], t)
+	var forward: Vector3 = _lut_forward[lo].lerp(_lut_forward[lo + 1], t).normalized()
+	if forward.length_squared() < 0.01:
+		forward = Vector3(0.0, 0.0, -1.0)
+	var width_m: float = lerpf(_lut_width[lo], _lut_width[lo + 1], t)
+	var bank_deg: float = lerpf(_lut_bank[lo], _lut_bank[lo + 1], t)
+	var frame: Array[Vector3] = _compute_banked_frame(forward, bank_deg)
+	var zone_id: String = _resolve_zone_id_at_s(s_q, _lut_zone[lo])
+
+	return {
+		"pos": pos,
+		"forward": frame[0],
+		"right": frame[1],
+		"up": frame[2],
+		"width_m": width_m,
+		"bank_deg": bank_deg,
+		"zone": zone_id,
+	}
+
+
+# ==============================================================================
+# Route JSON Loading & Catmull-Rom Spline LUT
+# ==============================================================================
+
+func _load_route_json(route_id: String) -> Dictionary:
+	var dc: Node = get_node_or_null("/root/DataCatalog")
+	if dc != null and dc.has_method("load_route_detail"):
+		var res: Variant = dc.call("load_route_detail", route_id)
+		if res is Dictionary and not (res as Dictionary).is_empty():
+			return res as Dictionary
+
+	var clean_id: String = route_id.strip_edges()
+	if clean_id.is_empty() or clean_id.contains("..") or clean_id.contains("/") or clean_id.contains("\\"):
+		return {}
+	var res_path: String = "res://data/routes/%s.json" % clean_id
+	if not FileAccess.file_exists(res_path):
+		return {}
+	var f: FileAccess = FileAccess.open(res_path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	return parsed as Dictionary if parsed is Dictionary else {}
+
+
+func _build_spline_lut() -> void:
+	var cp_count: int = _control_points.size()
+	var seg_count: int = cp_count if _is_closed_loop else (cp_count - 1)
+	var total_samples: int = seg_count * LUT_SUBSTEPS_PER_CP + 1
+
+	_lut_s.resize(total_samples)
+	_lut_pos.resize(total_samples)
+	_lut_forward.resize(total_samples)
+	_lut_right.resize(total_samples)
+	_lut_up.resize(total_samples)
+	_lut_width.resize(total_samples)
+	_lut_bank.resize(total_samples)
+	_lut_zone.resize(total_samples)
+
+	var cp_pos: PackedVector3Array = PackedVector3Array()
+	var cp_w: PackedFloat32Array = PackedFloat32Array()
+	var cp_b: PackedFloat32Array = PackedFloat32Array()
+	var cp_z: PackedStringArray = PackedStringArray()
+	cp_pos.resize(cp_count)
+	cp_w.resize(cp_count)
+	cp_b.resize(cp_count)
+	cp_z.resize(cp_count)
+
+	for i: int in range(cp_count):
+		var d: Dictionary = _control_points[i]
+		cp_pos[i] = Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+		cp_w[i] = maxf(float(d.get("width_m", 10.0)), 4.0)
+		cp_b[i] = float(d.get("bank_deg", 0.0))
+		cp_z[i] = str(d.get("zone", "yard"))
+
+	var idx: int = 0
+	var accum_s: float = 0.0
+	var prev_p: Vector3 = Vector3.ZERO
+
+	for seg: int in range(seg_count):
+		var i0: int = posmod(seg - 1, cp_count) if _is_closed_loop else maxi(seg - 1, 0)
+		var i1: int = seg
+		var i2: int = posmod(seg + 1, cp_count) if _is_closed_loop else mini(seg + 1, cp_count - 1)
+		var i3: int = posmod(seg + 2, cp_count) if _is_closed_loop else mini(seg + 2, cp_count - 1)
+
+		var p0: Vector3 = cp_pos[i0]
+		var p1: Vector3 = cp_pos[i1]
+		var p2: Vector3 = cp_pos[i2]
+		var p3: Vector3 = cp_pos[i3]
+
+		var sub_end: int = LUT_SUBSTEPS_PER_CP if seg < seg_count - 1 else (LUT_SUBSTEPS_PER_CP + 1)
+		for sub: int in range(sub_end):
+			var t: float = float(sub) / float(LUT_SUBSTEPS_PER_CP)
+			var pt: Vector3 = _catmull_rom_vec3(p0, p1, p2, p3, t)
+			var tan_vec: Vector3 = _catmull_rom_tangent(p0, p1, p2, p3, t)
+			if tan_vec.length_squared() < 1e-6:
+				tan_vec = (p2 - p1)
+			var fwd: Vector3 = tan_vec.normalized()
+			var w: float = lerpf(cp_w[i1], cp_w[i2], t)
+			var b: float = lerpf(cp_b[i1], cp_b[i2], t)
+			var frame: Array[Vector3] = _compute_banked_frame(fwd, b)
+
+			if idx > 0:
+				accum_s += prev_p.distance_to(pt)
+			prev_p = pt
+
+			_lut_s[idx] = accum_s
+			_lut_pos[idx] = pt
+			_lut_forward[idx] = frame[0]
+			_lut_right[idx] = frame[1]
+			_lut_up[idx] = frame[2]
+			_lut_width[idx] = w
+			_lut_bank[idx] = b
+			_lut_zone[idx] = cp_z[i1] if t < 0.5 else cp_z[i2]
+			idx += 1
+
+	_total_length_m = accum_s
+
+
+func _catmull_rom_vec3(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * (
+		(2.0 * p1)
+		+ (-p0 + p2) * t
+		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+	)
+
+
+func _catmull_rom_tangent(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	return 0.5 * (
+		(-p0 + p2)
+		+ (4.0 * p0 - 10.0 * p1 + 8.0 * p2 - 2.0 * p3) * t
+		+ (-3.0 * p0 + 9.0 * p1 - 9.0 * p2 + 3.0 * p3) * t2
+	)
+
+
+func _compute_banked_frame(forward: Vector3, bank_deg: float) -> Array[Vector3]:
+	var fwd: Vector3 = forward.normalized()
+	var flat_right: Vector3 = fwd.cross(Vector3.UP)
+	if flat_right.length_squared() < 1e-6:
+		flat_right = Vector3(1.0, 0.0, 0.0)
+	else:
+		flat_right = flat_right.normalized()
+
+	var right_vec: Vector3 = flat_right
+	if absf(bank_deg) > 0.001:
+		right_vec = flat_right.rotated(fwd, deg_to_rad(bank_deg)).normalized()
+	var up_vec: Vector3 = right_vec.cross(fwd).normalized()
+	return [fwd, right_vec, up_vec]
+
+
+func _resolve_zone_id_at_s(s_m: float, fallback_zone: String) -> String:
+	for z_key: String in ZONE_ORDER:
+		if not _zones.has(z_key):
+			continue
+		var zd: Dictionary = _zones[z_key] as Dictionary
+		var zs: float = float(zd.get("s_start", -1.0))
+		var ze: float = float(zd.get("s_end", -1.0))
+		if zs >= 0.0 and ze > zs:
+			if s_m >= zs and (s_m < ze or (z_key == "highway" and s_m <= ze + 1.0)):
+				return z_key
+	if not fallback_zone.is_empty():
+		return fallback_zone
+	return "yard"
+
+
+func _build_coarse_clearance_table() -> void:
+	var step_m: float = 16.0
+	var count: int = maxi(4, int(ceil(_total_length_m / step_m)))
+	_coarse_pos.resize(count)
+	_coarse_s.resize(count)
+	_coarse_half_w.resize(count)
+	_coarse_grid.clear()
+	for i: int in range(count):
+		var s: float = (float(i) / float(count)) * _total_length_m
+		var smp: Dictionary = get_spline_sample_at_s(s)
+		var cp: Vector3 = smp["pos"]
+		_coarse_s[i] = s
+		_coarse_pos[i] = cp
+		_coarse_half_w[i] = float(smp["width_m"]) * 0.5
+		var cell: Vector2i = Vector2i(int(floor(cp.x / 64.0)), int(floor(cp.z / 64.0)))
+		if not _coarse_grid.has(cell):
+			_coarse_grid[cell] = PackedInt32Array()
+		var bucket: PackedInt32Array = _coarse_grid[cell]
+		bucket.append(i)
+		_coarse_grid[cell] = bucket
+
+
+func _arc_distance_closed(sa: float, sb: float) -> float:
+	var diff: float = absf(sa - sb)
+	if _is_closed_loop:
+		return minf(diff, _total_length_m - diff)
+	return diff
+
+
+# ==============================================================================
+# Adaptive Station Sampling & Surface Perturbations (1:1 Visual & Collision)
+# ==============================================================================
+
+func _generate_adaptive_stations() -> Array[Dictionary]:
+	var stations: Array[Dictionary] = []
+
+	# Collect exact mandatory boundary s values (zones + feature starts/ends + speed bump bounds)
+	var mandatory_s: Array[float] = [0.0]
+	for z_key: String in ZONE_ORDER:
+		if _zones.has(z_key):
+			var zd: Dictionary = _zones[z_key] as Dictionary
+			var zs: float = float(zd.get("s_start", -1.0))
+			if zs > 0.0 and zs < _total_length_m:
+				mandatory_s.append(zs)
+
+	for feat: Dictionary in _surface_features:
+		var fs: float = float(feat.get("s_start", 0.0))
+		var fe: float = float(feat.get("s_end", 0.0))
+		if fs > 0.0 and fs < _total_length_m:
+			mandatory_s.append(fs)
+		if fe > 0.0 and fe < _total_length_m:
+			mandatory_s.append(fe)
+
+	mandatory_s.sort()
+
+	var s_vals: Array[float] = []
+	var s_curr: float = 0.0
+	while s_curr < _total_length_m - 0.05:
+		s_vals.append(s_curr)
+		var step: float = _desired_step_at_s(s_curr)
+		var next_s: float = s_curr + step
+		# Snap cleanly onto any mandatory boundary inside (s_curr, next_s]
+		for m_s: float in mandatory_s:
+			if m_s > s_curr + 0.05 and m_s < next_s - 0.05:
+				next_s = m_s
+				break
+		s_curr = next_s
+
+	if _is_closed_loop:
+		s_vals.append(_total_length_m)
+	else:
+		if s_vals.is_empty() or absf(s_vals[s_vals.size() - 1] - _total_length_m) > 0.05:
+			s_vals.append(_total_length_m)
+
+	# Build station records with local signed curvature for hairpin terrain clamping
+	var st_count: int = s_vals.size()
+	stations.resize(st_count)
+	for i: int in range(st_count):
+		var s: float = s_vals[i]
+		var is_wrap_end: bool = _is_closed_loop and i == st_count - 1
+		var s_query: float = 0.0 if is_wrap_end else s
+		var smp: Dictionary = get_spline_sample_at_s(s_query)
+		var s_prev: float = s_query - 4.0
+		var s_next: float = s_query + 4.0
+		var f_prev: Vector3 = (get_spline_sample_at_s(s_prev)["forward"] as Vector3)
+		var f_next: Vector3 = (get_spline_sample_at_s(s_next)["forward"] as Vector3)
+		var flat_p: Vector2 = Vector2(f_prev.x, f_prev.z).normalized()
+		var flat_n: Vector2 = Vector2(f_next.x, f_next.z).normalized()
+		var cross_2d: float = flat_p.x * flat_n.y - flat_p.y * flat_n.x
+		var dot_2d: float = clampf(flat_p.dot(flat_n), -1.0, 1.0)
+		var turn_rad: float = atan2(cross_2d, dot_2d)
+		# Positive kappa = turning RIGHT (+right), Negative kappa = turning LEFT (-right)
+		var signed_kappa: float = turn_rad / 8.0
+
+		var zone_id: String = _resolve_zone_id_at_s(s_query if not is_wrap_end else (_total_length_m - 0.01), str(smp["zone"]))
+		stations[i] = {
+			"s_m": s,
+			"s_query": s_query,
+			"pos": smp["pos"],
+			"forward": smp["forward"],
+			"right": smp["right"],
+			"up": smp["up"],
+			"width_m": float(smp["width_m"]),
+			"bank_deg": float(smp["bank_deg"]),
+			"zone": zone_id,
+			"kappa": signed_kappa,
+		}
+
+	return stations
+
+
+func _desired_step_at_s(s_m: float) -> float:
+	# Highest density across individual 1.8m speed bumps so peak height & ramp are smooth
+	for feat: Dictionary in _surface_features:
+		var f_type: String = str(feat.get("type", ""))
+		var fs: float = float(feat.get("s_start", 0.0))
+		var fe: float = float(feat.get("s_end", 0.0))
+		if f_type == "speed_bump" and s_m >= fs - SPEEDBUMP_MARGIN_M and s_m <= fe + SPEEDBUMP_MARGIN_M:
+			var wl: float = maxf(float(feat.get("wavelength_m", 32.0)), 4.0)
+			var bw: float = maxf(float(feat.get("bump_width_m", 1.8)), 0.5)
+			var loc: float = fposmod(s_m - fs, wl)
+			if loc <= bw + 0.6 or loc >= wl - 0.6:
+				return ROAD_STEP_SPEEDBUMP
+
+	# High resolution across the entire surface features corridor (s = 600..1600m)
+	if s_m >= 595.0 and s_m <= 1605.0:
+		return ROAD_STEP_FEATURES
+	for feat: Dictionary in _surface_features:
+		var fs: float = float(feat.get("s_start", 0.0))
+		var fe: float = float(feat.get("s_end", 0.0))
+		if s_m >= fs - 10.0 and s_m <= fe + 10.0:
+			return ROAD_STEP_FEATURES
+
+	# Smoother chord step on tight mountain hairpins
+	if s_m >= 2580.0 and s_m <= 3140.0:
+		return ROAD_STEP_HAIRPIN
+
+	return ROAD_STEP_DEFAULT
+
+
+func _eval_surface_perturbation(s_m: float, lateral_m: float, width_m: float) -> float:
+	if _surface_features.is_empty():
+		return 0.0
+	var lat_frac: float = clampf(lateral_m / maxf(width_m, 1.0), -0.5, 0.5)
+	var h: float = 0.0
+
+	for feat: Dictionary in _surface_features:
+		var fs: float = float(feat.get("s_start", 0.0))
+		var fe: float = float(feat.get("s_end", 0.0))
+		if s_m < fs or s_m > fe:
+			continue
+		var f_type: String = str(feat.get("type", ""))
+		var amp: float = float(feat.get("amplitude_m", 0.1))
+		var wl: float = maxf(float(feat.get("wavelength_m", 16.0)), 1.0)
+		var side: String = str(feat.get("side", "both"))
+
+		if f_type == "speed_bump":
+			var bw: float = maxf(float(feat.get("bump_width_m", 1.8)), 0.4)
+			var loc: float = fposmod(s_m - fs, wl)
+			if loc <= bw:
+				var edge_taper: float = clampf((0.50 - absf(lat_frac)) / 0.04, 0.0, 1.0)
+				h += amp * sin(PI * loc / bw) * edge_taper
+		elif f_type == "washboard":
+			var fade_in: float = clampf((s_m - fs) / 15.0, 0.0, 1.0)
+			var fade_out: float = clampf((fe - s_m) / 15.0, 0.0, 1.0)
+			var env: float = 0.5 * (1.0 - cos(PI * minf(fade_in, fade_out)))
+			h += env * amp * sin(TAU * (s_m - fs) / wl)
+		elif f_type == "asymmetric_pothole":
+			var fade_in: float = clampf((s_m - fs) / 15.0, 0.0, 1.0)
+			var fade_out: float = clampf((fe - s_m) / 15.0, 0.0, 1.0)
+			var env: float = 0.5 * (1.0 - cos(PI * minf(fade_in, fade_out)))
+			var edge_fade: float = clampf((0.50 - absf(lat_frac)) / 0.14, 0.0, 1.0)
+			var phase: float = TAU * (s_m - fs) / wl
+			if side == "alternating":
+				var track_w: float = clampf(absf(lat_frac) / 0.16, 0.0, 1.0) * edge_fade
+				var side_phase: float = phase if lat_frac < 0.0 else (phase + PI)
+				var wave: float = sin(side_phase) - 0.30 * maxf(0.0, sin(side_phase * 2.0))
+				h += env * amp * track_w * wave
+			elif side == "left":
+				var track_w: float = clampf(-lat_frac / 0.16, 0.0, 1.0) * edge_fade
+				h += env * amp * track_w * sin(phase)
+			elif side == "right":
+				var track_w: float = clampf(lat_frac / 0.16, 0.0, 1.0) * edge_fade
+				h += env * amp * track_w * sin(phase)
+			else:
+				h += env * amp * edge_fade * sin(phase)
+
+	return h
+
+
+func _eval_road_vertex_color(s_m: float, lat_frac: float, pert_h: float, zone_id: String) -> Color:
+	var base_v: float = 0.98
+	# Subtle wheel-track wear darkening for authentic Vietnam highway look
+	if absf(lat_frac) > 0.14 and absf(lat_frac) < 0.36:
+		base_v -= 0.04
+	# Visible darker weathered broken asphalt inside asymmetric potholes & washboard troughs
+	if zone_id == "bumps":
+		if pert_h < -0.02:
+			var dip_t: float = clampf(-pert_h / 0.16, 0.0, 1.0)
+			return Color(
+				lerpf(base_v, 0.54, dip_t),
+				lerpf(base_v, 0.50, dip_t),
+				lerpf(base_v, 0.45, dip_t),
+				1.0
+			)
+		elif pert_h > 0.04:
+			var crest_t: float = clampf((pert_h - 0.04) / 0.16, 0.0, 1.0)
+			return Color(
+				lerpf(base_v, 1.0, crest_t),
+				lerpf(base_v, 0.98, crest_t),
+				lerpf(base_v, 0.94, crest_t),
+				1.0
+			)
+	return Color(base_v, base_v, base_v, 1.0)
+
+
+# ==============================================================================
+# Shared PBR Materials (Defensive Asset Loading)
+# ==============================================================================
+
+func _load_texture_safe(res_path: String) -> Texture2D:
+	if not ResourceLoader.exists(res_path):
+		return null
+	var loaded: Resource = ResourceLoader.load(res_path)
+	if loaded is Texture2D:
+		return loaded as Texture2D
+	return null
+
+
+func _init_shared_materials() -> void:
+	var asphalt_alb: Texture2D = _load_texture_safe(TEX_ASPHALT_ALBEDO)
+	var asphalt_rough: Texture2D = _load_texture_safe(TEX_ASPHALT_ROUGH)
+	var grass_alb: Texture2D = _load_texture_safe(TEX_GRASS_ALBEDO)
+	var rock_alb: Texture2D = _load_texture_safe(TEX_ROCK_ALBEDO)
+
+	_mat_asphalt = StandardMaterial3D.new()
+	_mat_asphalt.vertex_color_use_as_albedo = true
+	_mat_asphalt.metallic = 0.0
+	_mat_asphalt.roughness = 0.86
+	if asphalt_alb != null:
+		_mat_asphalt.albedo_texture = asphalt_alb
+		_mat_asphalt.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
+	else:
+		_mat_asphalt.albedo_color = Color(0.28, 0.29, 0.31, 1.0)
+	if asphalt_rough != null:
+		_mat_asphalt.roughness_texture = asphalt_rough
+
+	_mat_markings = StandardMaterial3D.new()
+	_mat_markings.vertex_color_use_as_albedo = true
+	_mat_markings.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_mat_markings.metallic = 0.0
+	_mat_markings.roughness = 0.58
+	_mat_markings.emission_enabled = true
+	_mat_markings.emission = Color(0.88, 0.86, 0.78, 1.0)
+	_mat_markings.emission_energy_multiplier = 0.0
+
+	_mat_speed_bump = StandardMaterial3D.new()
+	_mat_speed_bump.vertex_color_use_as_albedo = true
+	_mat_speed_bump.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_mat_speed_bump.metallic = 0.04
+	_mat_speed_bump.roughness = 0.50
+	_mat_speed_bump.emission_enabled = true
+	_mat_speed_bump.emission = Color(0.42, 0.34, 0.04, 1.0)
+	_mat_speed_bump.emission_energy_multiplier = 0.14
+
+	_mat_median = StandardMaterial3D.new()
+	_mat_median.vertex_color_use_as_albedo = true
+	_mat_median.albedo_color = Color(0.94, 0.92, 0.88, 1.0)
+	_mat_median.metallic = 0.0
+	_mat_median.roughness = 0.84
+
+	_mat_grass = StandardMaterial3D.new()
+	_mat_grass.vertex_color_use_as_albedo = true
+	_mat_grass.metallic = 0.0
+	_mat_grass.roughness = 0.92
+	if grass_alb != null:
+		_mat_grass.albedo_texture = grass_alb
+		_mat_grass.albedo_color = Color(0.94, 0.98, 0.90, 1.0)
+	else:
+		_mat_grass.albedo_color = Color(0.25, 0.43, 0.19, 1.0)
+
+	_mat_rock = StandardMaterial3D.new()
+	_mat_rock.vertex_color_use_as_albedo = true
+	_mat_rock.metallic = 0.0
+	_mat_rock.roughness = 0.90
+	if rock_alb != null:
+		_mat_rock.albedo_texture = rock_alb
+		_mat_rock.albedo_color = Color(0.94, 0.92, 0.88, 1.0)
+	else:
+		_mat_rock.albedo_color = Color(0.43, 0.40, 0.36, 1.0)
+
+	_mat_valley = StandardMaterial3D.new()
+	_mat_valley.vertex_color_use_as_albedo = true
+	_mat_valley.metallic = 0.0
+	_mat_valley.roughness = 0.94
+	if grass_alb != null:
+		_mat_valley.albedo_texture = grass_alb
+		_mat_valley.albedo_color = Color(0.84, 0.90, 0.80, 1.0)
+	else:
+		_mat_valley.albedo_color = Color(0.22, 0.38, 0.18, 1.0)
+
+	_mat_guardrail = StandardMaterial3D.new()
+	_mat_guardrail.vertex_color_use_as_albedo = true
+	_mat_guardrail.albedo_color = Color(0.78, 0.80, 0.82, 1.0)
+	_mat_guardrail.metallic = 0.70
+	_mat_guardrail.roughness = 0.36
+
+	_mat_delineator = StandardMaterial3D.new()
+	_mat_delineator.vertex_color_use_as_albedo = true
+	_mat_delineator.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_mat_delineator.metallic = 0.05
+	_mat_delineator.roughness = 0.25
+	_mat_delineator.emission_enabled = true
+	_mat_delineator.emission = Color(0.95, 0.30, 0.18, 1.0)
+	_mat_delineator.emission_energy_multiplier = 0.10
+
+	_mat_lamp_emissive = StandardMaterial3D.new()
+	_mat_lamp_emissive.albedo_color = Color(1.0, 0.94, 0.78, 1.0)
+	_mat_lamp_emissive.roughness = 0.20
+	_mat_lamp_emissive.emission_enabled = true
+	_mat_lamp_emissive.emission = Color(1.0, 0.86, 0.56, 1.0)
+	_mat_lamp_emissive.emission_energy_multiplier = 1.2
+
+
+# ==============================================================================
+# Zone Chunked Road Surface + Exact 1:1 ConcavePolygonShape3D + Markings
+# ==============================================================================
+
+func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
+	var n_stations: int = stations.size()
+	if n_stations < 2:
+		return
+
+	# Precompute exact 7-column 3D surface positions for EVERY station once so adjacent zone chunks
+	# share bit-identical boundary vertices (0.000mm seam).
+	var cols: int = ROAD_LATERAL_FRACS.size()
+	var station_verts: Array[PackedVector3Array] = []
+	var station_colors: Array[PackedColorArray] = []
+	station_verts.resize(n_stations)
+	station_colors.resize(n_stations)
+
+	for i: int in range(n_stations):
+		var st: Dictionary = stations[i]
+		var s_q: float = float(st["s_query"])
+		var pos: Vector3 = st["pos"]
+		var right: Vector3 = st["right"]
+		var up: Vector3 = st["up"]
+		var w: float = float(st["width_m"])
+		var zid: String = str(st["zone"])
+
+		var row_v: PackedVector3Array = PackedVector3Array()
+		var row_c: PackedColorArray = PackedColorArray()
+		row_v.resize(cols)
+		row_c.resize(cols)
+		for j: int in range(cols):
+			var frac: float = float(ROAD_LATERAL_FRACS[j])
+			var lat_m: float = frac * w
+			var pert: float = _eval_surface_perturbation(s_q, lat_m, w)
+			row_v[j] = pos + right * lat_m + up * pert
+			row_c[j] = _eval_road_vertex_color(s_q, frac, pert, zid)
+		station_verts[i] = row_v
+		station_colors[i] = row_c
+
+	# Build one visual + physics chunk per zone
+	var total_road_tris: int = 0
+	for z_key: String in ZONE_ORDER:
+		var z_container: Node3D = Node3D.new()
+		z_container.name = "Zone_%s" % z_key
+		_world_root.add_child(z_container)
+
+		var z_visual: Node3D = Node3D.new()
+		z_visual.name = "Visuals"
+		z_container.add_child(z_visual)
+		_zone_visual_roots[z_key] = z_visual
+
+		var st_road: SurfaceTool = SurfaceTool.new()
+		st_road.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var col_faces: PackedVector3Array = PackedVector3Array()
+		var st_mark: SurfaceTool = SurfaceTool.new()
+		st_mark.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+		var chunk_aabb: AABB = AABB()
+		var has_aabb: bool = false
+		var seg_added: int = 0
+
+		for i: int in range(n_stations - 1):
+			var st0: Dictionary = stations[i]
+			var st1: Dictionary = stations[i + 1]
+			var seg_zone: String = str(st0["zone"])
+			if seg_zone != z_key:
+				continue
+
+			var s0: float = float(st0["s_m"])
+			var s1: float = float(st1["s_m"])
+			var w0: float = float(st0["width_m"])
+			var w1: float = float(st1["width_m"])
+			var up_avg: Vector3 = ((st0["up"] as Vector3) + (st1["up"] as Vector3)).normalized()
+
+			var rv0: PackedVector3Array = station_verts[i]
+			var rv1: PackedVector3Array = station_verts[i + 1]
+			var rc0: PackedColorArray = station_colors[i]
+			var rc1: PackedColorArray = station_colors[i + 1]
+
+			for j: int in range(cols - 1):
+				var v00: Vector3 = rv0[j]
+				var v10: Vector3 = rv1[j]
+				var v11: Vector3 = rv1[j + 1]
+				var v01: Vector3 = rv0[j + 1]
+
+				var f_j: float = float(ROAD_LATERAL_FRACS[j])
+				var f_j1: float = float(ROAD_LATERAL_FRACS[j + 1])
+				var u00: Vector2 = Vector2(f_j * w0 * 0.25, s0 * 0.25)
+				var u10: Vector2 = Vector2(f_j * w1 * 0.25, s1 * 0.25)
+				var u11: Vector2 = Vector2(f_j1 * w1 * 0.25, s1 * 0.25)
+				var u01: Vector2 = Vector2(f_j1 * w0 * 0.25, s0 * 0.25)
+
+				_add_quad_cw_with_collision(
+					st_road, col_faces,
+					v00, v10, v11, v01,
+					u00, u10, u11, u01,
+					rc0[j], rc1[j], rc1[j + 1], rc0[j + 1],
+					up_avg
+				)
+				total_road_tris += 2
+
+			if not has_aabb:
+				chunk_aabb = AABB(rv0[0], Vector3.ZERO)
+				has_aabb = true
+			chunk_aabb = chunk_aabb.expand(rv0[0]).expand(rv0[cols - 1]).expand(rv1[0]).expand(rv1[cols - 1])
+
+			_emit_segment_road_markings(st_mark, st0, st1, z_key)
+			seg_added += 1
+
+		# Add zone-specific painted markings (yard bays, reverse box, rumble strips, highway braking markers)
+		if z_key == "yard":
+			_emit_yard_special_markings(st_mark)
+		elif z_key == "bumps":
+			_emit_bumps_warning_bars(st_mark)
+		elif z_key == "highway":
+			_emit_highway_braking_markers(st_mark)
+
+		if seg_added > 0:
+			st_road.generate_normals()
+			st_road.generate_tangents()
+			var road_mesh: ArrayMesh = st_road.commit()
+			road_mesh.surface_set_material(0, _mat_asphalt)
+
+			var road_mi: MeshInstance3D = MeshInstance3D.new()
+			road_mi.name = "RoadSurface_%s" % z_key
+			road_mi.mesh = road_mesh
+			road_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+			road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			z_visual.add_child(road_mi)
+			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+			# 1:1 exact ConcavePolygonShape3D collision on LAYER_ROAD_TERRAIN
+			var body: StaticBody3D = StaticBody3D.new()
+			body.name = "RoadCollision_%s" % z_key
+			body.collision_layer = GameConstants.LAYER_ROAD_TERRAIN
+			body.collision_mask = 0
+			var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+			shape.set_faces(col_faces)
+			var col_node: CollisionShape3D = CollisionShape3D.new()
+			col_node.shape = shape
+			body.add_child(col_node)
+			z_container.add_child(body)
+
+			# Markings mesh
+			st_mark.generate_normals()
+			var mark_mesh: ArrayMesh = st_mark.commit()
+			if mark_mesh.get_surface_count() > 0:
+				mark_mesh.surface_set_material(0, _mat_markings)
+				var mark_mi: MeshInstance3D = MeshInstance3D.new()
+				mark_mi.name = "RoadMarkings_%s" % z_key
+				mark_mi.mesh = mark_mesh
+				mark_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+				mark_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				z_visual.add_child(mark_mi)
+				_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+		if has_aabb:
+			_zone_aabbs[z_key] = chunk_aabb.grow(70.0)
+
+	_build_stats["road_triangles"] = total_road_tris
+
+
+func _emit_segment_road_markings(st: SurfaceTool, st0: Dictionary, st1: Dictionary, zone_id: String) -> void:
+	var s0: float = float(st0["s_m"])
+	var s1: float = float(st1["s_m"])
+	var w0: float = float(st0["width_m"])
+	var w1: float = float(st1["width_m"])
+	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
+	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
+	var col_red: Color = Color(0.92, 0.20, 0.14, 1.0)
+
+	# Outer white edge lines on all zones
+	var edge_inset: float = 0.38
+	_emit_marking_ribbon(st, st0, st1, -w0 * 0.5 + edge_inset, -w1 * 0.5 + edge_inset, 0.18, col_white)
+	_emit_marking_ribbon(st, st0, st1, w0 * 0.5 - edge_inset, w1 * 0.5 - edge_inset, 0.18, col_white)
+
+	if zone_id == "bumps" or zone_id == "mountain":
+		# Authentic Vietnam QCVN double solid yellow centerline on 2-lane pass & test road
+		_emit_marking_ribbon(st, st0, st1, -0.15, -0.15, 0.13, col_yellow)
+		_emit_marking_ribbon(st, st0, st1, 0.15, 0.15, 0.13, col_yellow)
+
+		# High-contrast hairpin edge warning dashes for night visibility
+		if zone_id == "mountain" and absf(float(st0["bank_deg"])) > 1.0:
+			var dash_phase: float = fposmod(s0, 4.0)
+			if dash_phase < 2.0:
+				_emit_marking_ribbon(st, st0, st1, -w0 * 0.5 + 0.14, -w1 * 0.5 + 0.14, 0.14, col_red)
+				_emit_marking_ribbon(st, st0, st1, w0 * 0.5 - 0.14, w1 * 0.5 - 0.14, 0.14, col_red)
+
+	elif zone_id == "highway":
+		# 4-lane divided highway (s = 3200..4450)
+		if s0 >= 3210.0 and s1 <= 4450.0 and w0 >= 14.5:
+			# Inner yellow median shoulder lines
+			_emit_marking_ribbon(st, st0, st1, -0.68, -0.68, 0.15, col_yellow)
+			_emit_marking_ribbon(st, st0, st1, 0.68, 0.68, 0.15, col_yellow)
+			# Dashed white lane dividers in both carriageways (4m dash / 6m gap)
+			var mid_s: float = 0.5 * (s0 + s1)
+			if fposmod(mid_s, 10.0) < 4.5:
+				var lane_lat0: float = w0 * 0.26
+				var lane_lat1: float = w1 * 0.26
+				_emit_marking_ribbon(st, st0, st1, -lane_lat0, -lane_lat1, 0.16, col_white)
+				_emit_marking_ribbon(st, st0, st1, lane_lat0, lane_lat1, 0.16, col_white)
+		else:
+			# Smooth transition back into wide yard apron
+			if fposmod(0.5 * (s0 + s1), 8.0) < 3.5:
+				_emit_marking_ribbon(st, st0, st1, 0.0, 0.0, 0.16, col_yellow)
+
+	elif zone_id == "yard":
+		# Center guide line exiting yard toward bumps zone
+		if s0 >= 250.0:
+			if fposmod(0.5 * (s0 + s1), 8.0) < 4.0:
+				_emit_marking_ribbon(st, st0, st1, 0.0, 0.0, 0.16, col_yellow)
+
+
+func _emit_yard_special_markings(st: SurfaceTool) -> void:
+	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
+	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
+	var col_orange: Color = Color(0.96, 0.46, 0.10, 1.0)
+
+	# 1. Three bus boarding bays aligned with 8m x 18m terminal canopy at s = 55m (pillars at X = +-3.65m)
+	_emit_road_rect_outline(st, 45.0, 65.0, -2.3, 2.3, 0.20, col_white)
+	_emit_road_rect_outline(st, 45.0, 65.0, -9.8, -5.4, 0.20, col_white)
+	_emit_road_rect_outline(st, 45.0, 65.0, 5.4, 9.8, 0.20, col_white)
+	# Yellow stop bar in front of terminal bay
+	_emit_road_filled_rect(st, 68.0, 69.0, -10.0, 10.0, col_yellow)
+
+	# 2. Pedestrian zebra crosswalk at s = 26..30m and s = 78..82m
+	for cross_s: float in [26.0, 78.0]:
+		var lat: float = -9.5
+		while lat < 9.5:
+			_emit_road_filled_rect(st, cross_s, cross_s + 3.2, lat, lat + 0.65, col_white)
+			lat += 1.45
+
+	# 3. Reverse Parking Bay ("Lui Chuong") matching the 4 left slalom cones (s = 110..128, lat = -10.5..-6.2)
+	_emit_road_rect_outline(st, 108.0, 130.0, -10.5, -6.2, 0.24, col_yellow)
+	_emit_road_filled_rect(st, 108.0, 109.2, -10.5, -6.2, col_yellow)
+	_emit_road_filled_rect(st, 128.8, 130.0, -10.5, -6.2, col_yellow)
+
+	# 4. Slalom guide dashes connecting the 6 right slalom cones (s = 96..234, lat = +7.5)
+	var sl_s: float = 96.0
+	while sl_s < 232.0:
+		_emit_road_filled_rect(st, sl_s, minf(sl_s + 3.0, 234.0), 7.35, 7.65, col_orange)
+		sl_s += 6.5
+
+
+func _emit_bumps_warning_bars(st: SurfaceTool) -> void:
+	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
+	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
+	# Transverse optical rumble strips approaching each suspension test section
+	for base_s: float in [602.0, 882.0, 1262.0]:
+		for k: int in range(3):
+			var rs: float = base_s + float(k) * 2.4
+			var col: Color = col_yellow if k == 2 else col_white
+			_emit_road_filled_rect(st, rs, rs + 0.45, -4.6, 4.6, col)
+
+
+func _emit_highway_braking_markers(st: SurfaceTool) -> void:
+	var col_white: Color = Color(0.97, 0.97, 0.95, 1.0)
+	var col_red: Color = Color(0.94, 0.22, 0.16, 1.0)
+	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
+
+	# Highway braking countdown markers (100m at s=4150, 50m at s=4200, 0m stop line at s=4250)
+	# 100m marker: 3 crisp white bars across right carriageway + roadside 3-stripe marker board
+	for k: int in range(3):
+		_emit_road_filled_rect(st, 4147.0 + float(k) * 1.8, 4147.6 + float(k) * 1.8, 1.1, 7.4, col_white)
+	_emit_roadside_countdown_board(st, 4150.0, 9.2, 3, col_white, col_red)
+
+	# 50m marker: 2 crisp yellow-white bars + roadside 2-stripe marker board
+	for k: int in range(2):
+		_emit_road_filled_rect(st, 4198.0 + float(k) * 2.0, 4198.7 + float(k) * 2.0, 1.1, 7.4, col_yellow)
+	_emit_roadside_countdown_board(st, 4200.0, 9.2, 2, col_white, col_red)
+
+	# 0m target braking line: bold red-white checkerboard stop strip + roadside 1-stripe marker board
+	_emit_road_filled_rect(st, 4249.0, 4251.0, 1.1, 7.4, col_white)
+	var lat: float = 1.1
+	var flip: bool = true
+	while lat < 7.3:
+		var seg_col: Color = col_red if flip else col_white
+		_emit_road_filled_rect(st, 4251.0, 4252.2, lat, minf(lat + 0.9, 7.4), seg_col)
+		lat += 0.9
+		flip = not flip
+	_emit_roadside_countdown_board(st, 4250.0, 9.2, 1, col_white, col_red)
+
+
+func _emit_roadside_countdown_board(st: SurfaceTool, s_m: float, lateral_m: float, stripes: int, col_bg: Color, col_stripe: Color) -> void:
+	var smp: Dictionary = get_spline_sample_at_s(s_m)
+	var base: Vector3 = (smp["pos"] as Vector3) + (smp["right"] as Vector3) * lateral_m + Vector3(0.0, -0.05, 0.0)
+	var fwd: Vector3 = smp["forward"]
+	var flat_fwd: Vector3 = Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var right: Vector3 = flat_fwd.cross(Vector3.UP).normalized()
+	var up: Vector3 = Vector3.UP
+	var face_n: Vector3 = -flat_fwd
+
+	# Galvanized support post anchoring board cleanly into shoulder verge
+	var p_bl: Vector3 = base - right * 0.05
+	var p_br: Vector3 = base + right * 0.05
+	var p_tr: Vector3 = base + right * 0.05 + up * 0.78
+	var p_tl: Vector3 = base - right * 0.05 + up * 0.78
+	var col_post: Color = Color(0.68, 0.70, 0.74, 1.0)
+	_add_quad_oriented(st, p_bl, p_tl, p_tr, p_br, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_post, col_post, col_post, col_post, face_n)
+
+	# Signboard face facing oncoming driver (-flat_fwd)
+	var b_l: Vector3 = base - right * 0.28 + up * 0.75
+	var b_r: Vector3 = base + right * 0.28 + up * 0.75
+	var t_r: Vector3 = base + right * 0.28 + up * 2.25
+	var t_l: Vector3 = base - right * 0.28 + up * 2.25
+	_add_quad_oriented(st, b_l, t_l, t_r, b_r, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_bg, col_bg, col_bg, col_bg, face_n)
+
+	# Red horizontal countdown bands
+	for k: int in range(stripes):
+		var y0: float = 1.88 - float(k) * 0.36
+		var y1: float = y0 + 0.18
+		var off: Vector3 = face_n * 0.02
+		var sb_l: Vector3 = base - right * 0.26 + up * y0 + off
+		var sb_r: Vector3 = base + right * 0.26 + up * y0 + off
+		var st_r: Vector3 = base + right * 0.26 + up * y1 + off
+		var st_l: Vector3 = base - right * 0.26 + up * y1 + off
+		_add_quad_oriented(st, sb_l, st_l, st_r, sb_r, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_stripe, col_stripe, col_stripe, col_stripe, face_n)
+
+
+func _emit_road_rect_outline(st: SurfaceTool, s0: float, s1: float, lat_l: float, lat_r: float, line_w: float, col: Color) -> void:
+	_emit_road_filled_rect(st, s0, s1, lat_l, lat_l + line_w, col)
+	_emit_road_filled_rect(st, s0, s1, lat_r - line_w, lat_r, col)
+	_emit_road_filled_rect(st, s0, s0 + line_w, lat_l, lat_r, col)
+	_emit_road_filled_rect(st, s1 - line_w, s1, lat_l, lat_r, col)
+
+
+func _emit_road_filled_rect(st: SurfaceTool, s0: float, s1: float, lat_l: float, lat_r: float, col: Color) -> void:
+	var smp0: Dictionary = get_spline_sample_at_s(s0)
+	var smp1: Dictionary = get_spline_sample_at_s(s1)
+	var p0: Vector3 = smp0["pos"]
+	var r0: Vector3 = smp0["right"]
+	var u0: Vector3 = smp0["up"]
+	var w0: float = float(smp0["width_m"])
+	var p1: Vector3 = smp1["pos"]
+	var r1: Vector3 = smp1["right"]
+	var u1: Vector3 = smp1["up"]
+	var w1: float = float(smp1["width_m"])
+
+	var lift: float = 0.018
+	var v00: Vector3 = p0 + r0 * lat_l + u0 * (_eval_surface_perturbation(s0, lat_l, w0) + lift)
+	var v01: Vector3 = p0 + r0 * lat_r + u0 * (_eval_surface_perturbation(s0, lat_r, w0) + lift)
+	var v10: Vector3 = p1 + r1 * lat_l + u1 * (_eval_surface_perturbation(s1, lat_l, w1) + lift)
+	var v11: Vector3 = p1 + r1 * lat_r + u1 * (_eval_surface_perturbation(s1, lat_r, w1) + lift)
+	var up_avg: Vector3 = (u0 + u1).normalized()
+	_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, up_avg)
+
+
+func _emit_marking_ribbon(st: SurfaceTool, st0: Dictionary, st1: Dictionary, lat0: float, lat1: float, half_total_w: float, col: Color) -> void:
+	var hw: float = half_total_w * 0.5
+	var s0: float = float(st0["s_query"])
+	var s1: float = float(st1["s_query"])
+	var p0: Vector3 = st0["pos"]
+	var r0: Vector3 = st0["right"]
+	var u0: Vector3 = st0["up"]
+	var w0: float = float(st0["width_m"])
+	var p1: Vector3 = st1["pos"]
+	var r1: Vector3 = st1["right"]
+	var u1: Vector3 = st1["up"]
+	var w1: float = float(st1["width_m"])
+
+	var lift: float = 0.018
+	var pert0: float = _eval_surface_perturbation(s0, lat0, w0) + lift
+	var pert1: float = _eval_surface_perturbation(s1, lat1, w1) + lift
+
+	var v00: Vector3 = p0 + r0 * (lat0 - hw) + u0 * pert0
+	var v01: Vector3 = p0 + r0 * (lat0 + hw) + u0 * pert0
+	var v10: Vector3 = p1 + r1 * (lat1 - hw) + u1 * pert1
+	var v11: Vector3 = p1 + r1 * (lat1 + hw) + u1 * pert1
+	var up_avg: Vector3 = (u0 + u1).normalized()
+	_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, up_avg)
+
+
+# ==============================================================================
+# High-Visibility Yellow-Black Speed Bump Overlays (1 Draw Call)
+# ==============================================================================
+
+func _build_speed_bump_overlays() -> void:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_yellow: Color = Color(0.98, 0.78, 0.06, 1.0)
+	var col_black: Color = Color(0.08, 0.08, 0.09, 1.0)
+
+	var bump_count: int = 0
+	for feat: Dictionary in _surface_features:
+		if str(feat.get("type", "")) != "speed_bump":
+			continue
+		var fs: float = float(feat.get("s_start", 620.0))
+		var fe: float = float(feat.get("s_end", 820.0))
+		var wl: float = maxf(float(feat.get("wavelength_m", 32.0)), 4.0)
+		var bw: float = maxf(float(feat.get("bump_width_m", 1.8)), 0.5)
+
+		var s_b: float = fs
+		while s_b <= fe - 0.1:
+			var s_sub_steps: int = 6
+			var lat_stripes: int = 12
+			for si: int in range(s_sub_steps):
+				var sa: float = s_b + bw * (float(si) / float(s_sub_steps))
+				var sb: float = s_b + bw * (float(si + 1) / float(s_sub_steps))
+				var smpa: Dictionary = get_spline_sample_at_s(sa)
+				var smpb: Dictionary = get_spline_sample_at_s(sb)
+				var wa: float = float(smpa["width_m"])
+				var wb: float = float(smpb["width_m"])
+				var up_avg: Vector3 = ((smpa["up"] as Vector3) + (smpb["up"] as Vector3)).normalized()
+
+				for li: int in range(lat_stripes):
+					var f0: float = lerpf(-0.46, 0.46, float(li) / float(lat_stripes))
+					var f1: float = lerpf(-0.46, 0.46, float(li + 1) / float(lat_stripes))
+					# Diagonal shift per s-band for crisp yellow-black chevron look
+					var is_yel: bool = ((li + (si / 2)) % 2) == 0
+					var c: Color = col_yellow if is_yel else col_black
+
+					var la0: float = f0 * wa
+					var la1: float = f1 * wa
+					var lb0: float = f0 * wb
+					var lb1: float = f1 * wb
+
+					var lift: float = 0.022
+					var v00: Vector3 = (smpa["pos"] as Vector3) + (smpa["right"] as Vector3) * la0 + (smpa["up"] as Vector3) * (_eval_surface_perturbation(sa, la0, wa) + lift)
+					var v01: Vector3 = (smpa["pos"] as Vector3) + (smpa["right"] as Vector3) * la1 + (smpa["up"] as Vector3) * (_eval_surface_perturbation(sa, la1, wa) + lift)
+					var v10: Vector3 = (smpb["pos"] as Vector3) + (smpb["right"] as Vector3) * lb0 + (smpb["up"] as Vector3) * (_eval_surface_perturbation(sb, lb0, wb) + lift)
+					var v11: Vector3 = (smpb["pos"] as Vector3) + (smpb["right"] as Vector3) * lb1 + (smpb["up"] as Vector3) * (_eval_surface_perturbation(sb, lb1, wb) + lift)
+					_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, c, c, c, c, up_avg)
+			bump_count += 1
+			s_b += wl
+
+	if bump_count > 0:
+		st.generate_normals()
+		var mesh: ArrayMesh = st.commit()
+		mesh.surface_set_material(0, _mat_speed_bump)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "SpeedBumpStripes"
+		mi.mesh = mesh
+		mi.layers = GameConstants.VISUAL_LAYER_WORLD
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var parent_node: Node3D = _zone_visual_roots.get("bumps", _world_root) as Node3D
+		parent_node.add_child(mi)
+		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+
+# ==============================================================================
+# Highway Concrete Jersey Median Barrier (1 Draw Call + LAYER_STATIC_PROPS)
+# ==============================================================================
+
+func _build_highway_jersey_median() -> void:
+	if not _zones.has("highway"):
+		return
+	var s_start: float = 3220.0
+	var s_end: float = 4420.0
+	if s_end > _total_length_m - 40.0:
+		s_end = _total_length_m - 40.0
+	if s_end <= s_start + 10.0:
+		return
+
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_faces: PackedVector3Array = PackedVector3Array()
+
+	# Jersey barrier cross-section: (lateral_x, height_y) from left base to right base
+	var prof_x: PackedFloat32Array = PackedFloat32Array([-0.35, -0.35, -0.15, -0.11, 0.11, 0.15, 0.35, 0.35])
+	var prof_y: PackedFloat32Array = PackedFloat32Array([-0.04, 0.14, 0.32, 0.65, 0.65, 0.32, 0.14, -0.04])
+	var pcount: int = prof_x.size()
+
+	var step: float = 4.0
+	var s_list: Array[float] = []
+	var s: float = s_start
+	while s < s_end:
+		s_list.append(s)
+		s += step
+	s_list.append(s_end)
+
+	var col_concrete: Color = Color(0.84, 0.83, 0.80, 1.0)
+	var col_yellow: Color = Color(0.95, 0.76, 0.10, 1.0)
+	var col_dark: Color = Color(0.18, 0.18, 0.19, 1.0)
+
+	for i: int in range(s_list.size() - 1):
+		var s0: float = s_list[i]
+		var s1: float = s_list[i + 1]
+		var smp0: Dictionary = get_spline_sample_at_s(s0)
+		var smp1: Dictionary = get_spline_sample_at_s(s1)
+		if float(smp0["width_m"]) < 14.5 or float(smp1["width_m"]) < 14.5:
+			continue
+
+		var h_scale0: float = minf(clampf((s0 - s_start) / 4.0, 0.12, 1.0), clampf((s_end - s0) / 4.0, 0.12, 1.0))
+		var h_scale1: float = minf(clampf((s1 - s_start) / 4.0, 0.12, 1.0), clampf((s_end - s1) / 4.0, 0.12, 1.0))
+		var band_yel: bool = (int(floor(s0 / 6.0)) % 2) == 0
+
+		var p0: Vector3 = smp0["pos"]
+		var r0: Vector3 = smp0["right"]
+		var u0: Vector3 = smp0["up"]
+		var p1: Vector3 = smp1["pos"]
+		var r1: Vector3 = smp1["right"]
+		var u1: Vector3 = smp1["up"]
+		var r_avg: Vector3 = (r0 + r1).normalized()
+		var u_avg: Vector3 = (u0 + u1).normalized()
+
+		for k: int in range(pcount - 1):
+			var v00: Vector3 = p0 + r0 * prof_x[k] + u0 * (prof_y[k] * h_scale0)
+			var v01: Vector3 = p0 + r0 * prof_x[k + 1] + u0 * (prof_y[k + 1] * h_scale0)
+			var v10: Vector3 = p1 + r1 * prof_x[k] + u1 * (prof_y[k] * h_scale1)
+			var v11: Vector3 = p1 + r1 * prof_x[k + 1] + u1 * (prof_y[k + 1] * h_scale1)
+
+			var exp_n: Vector3 = u_avg
+			if k <= 2:
+				exp_n = (-r_avg + u_avg * 0.25).normalized()
+			elif k >= 4:
+				exp_n = (r_avg + u_avg * 0.25).normalized()
+
+			var seg_col: Color = col_concrete
+			if k == 3:
+				seg_col = col_yellow if band_yel else col_dark
+			_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, seg_col, seg_col, seg_col, seg_col, exp_n)
+
+		# Smooth 3-face box collision profile (left side, top, right side) so bus slides cleanly
+		var cl0_b: Vector3 = p0 - r0 * 0.36
+		var cl0_t: Vector3 = p0 - r0 * 0.36 + u0 * (0.70 * h_scale0)
+		var cr0_t: Vector3 = p0 + r0 * 0.36 + u0 * (0.70 * h_scale0)
+		var cr0_b: Vector3 = p0 + r0 * 0.36
+		var cl1_b: Vector3 = p1 - r1 * 0.36
+		var cl1_t: Vector3 = p1 - r1 * 0.36 + u1 * (0.70 * h_scale1)
+		var cr1_t: Vector3 = p1 + r1 * 0.36 + u1 * (0.70 * h_scale1)
+		var cr1_b: Vector3 = p1 + r1 * 0.36
+		_append_collision_quad(col_faces, cl0_b, cl0_t, cl1_t, cl1_b, -r_avg)
+		_append_collision_quad(col_faces, cl0_t, cr0_t, cr1_t, cl1_t, u_avg)
+		_append_collision_quad(col_faces, cr0_b, cr1_b, cr1_t, cr0_t, r_avg)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	if mesh.get_surface_count() > 0:
+		mesh.surface_set_material(0, _mat_median)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "HighwayJerseyMedian"
+		mi.mesh = mesh
+		mi.layers = GameConstants.VISUAL_LAYER_WORLD
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var parent_vis: Node3D = _zone_visual_roots.get("highway", _world_root) as Node3D
+		parent_vis.add_child(mi)
+		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+		var body: StaticBody3D = StaticBody3D.new()
+		body.name = "HighwayJerseyMedianCollision"
+		body.collision_layer = GameConstants.LAYER_STATIC_PROPS
+		body.collision_mask = 0
+		var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		shape.set_faces(col_faces)
+		var col_node: CollisionShape3D = CollisionShape3D.new()
+		col_node.shape = shape
+		body.add_child(col_node)
+		_world_root.add_child(body)
+
+
+# ==============================================================================
+# Surrounding Tropical Terrain Skirts, Mountain Rock Cliffs & Valley Floor
+# ==============================================================================
+
+func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
+	# Decimate high-density bumps stations slightly for outer terrain while keeping exact zone borders
+	var t_stations: Array[Dictionary] = []
+	var last_s: float = -999.0
+	var last_zone: String = ""
+	var n_all: int = stations.size()
+	for i: int in range(n_all):
+		var st: Dictionary = stations[i]
+		var s: float = float(st["s_m"])
+		var zid: String = str(st["zone"])
+		var must_keep: bool = (i == 0) or (i == n_all - 1) or (zid != last_zone) or (s - last_s >= 2.1)
+		if must_keep:
+			t_stations.append(st)
+			last_s = s
+			last_zone = zid
+
+	var n_t: int = t_stations.size()
+	if n_t < 2:
+		return
+
+	var rings: int = TERRAIN_RING_DISTS.size()
+	var total_terrain_tris: int = 0
+
+	# Dedicated rock-cut cliff SurfaceTool for mountain ascent & descent inner cut banks (1 Draw Call total)
+	var st_rock: SurfaceTool = SurfaceTool.new()
+	st_rock.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rock_tris: int = 0
+
+	# Shoulder physics collision (d = 0..8.5m) on LAYER_ROAD_TERRAIN so leaving asphalt stays solid
+	var shoulder_col_faces: PackedVector3Array = PackedVector3Array()
+
+	for z_key: String in ZONE_ORDER:
+		var st_grass: SurfaceTool = SurfaceTool.new()
+		st_grass.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var grass_tris: int = 0
+
+		for i: int in range(n_t - 1):
+			var st0: Dictionary = t_stations[i]
+			var st1: Dictionary = t_stations[i + 1]
+			if str(st0["zone"]) != z_key:
+				continue
+
+			var s0: float = float(st0["s_m"])
+			var s1: float = float(st1["s_m"])
+			var up_avg: Vector3 = Vector3.UP
+
+			for side_sign: float in [-1.0, 1.0]:
+				var rock_w0: float = _eval_rock_cliff_strength(float(st0["s_query"]), side_sign, st0["right"], float(st0["kappa"]))
+				var rock_w1: float = _eval_rock_cliff_strength(float(st1["s_query"]), side_sign, st1["right"], float(st1["kappa"]))
+				var is_rock_cliff: bool = maxf(rock_w0, rock_w1) > 0.18
+				for r_idx: int in range(rings - 1):
+					var d0: float = float(TERRAIN_RING_DISTS[r_idx])
+					var d1: float = float(TERRAIN_RING_DISTS[r_idx + 1])
+
+					var p00: Vector3 = _eval_terrain_point_from_station(st0, side_sign, d0)
+					var p01: Vector3 = _eval_terrain_point_from_station(st0, side_sign, d1)
+					var p10: Vector3 = _eval_terrain_point_from_station(st1, side_sign, d0)
+					var p11: Vector3 = _eval_terrain_point_from_station(st1, side_sign, d1)
+
+					# Skip collapsed outer rings inside tight hairpins to prevent degenerate zero-area normals
+					if p00.distance_squared_to(p01) < 1e-4 and p10.distance_squared_to(p11) < 1e-4:
+						continue
+
+					var rises_as_cut: bool = maxf(p01.y, p11.y) > minf(p00.y, p10.y) + 0.35
+					var use_rock: bool = is_rock_cliff and r_idx >= 1 and r_idx <= 3 and rises_as_cut
+					if use_rock:
+						var rock_n: Vector3 = (-(st0["right"] as Vector3) * side_sign + Vector3.UP * 0.45).normalized()
+						var u00: Vector2 = Vector2(s0 * 0.12, p00.y * 0.18 + d0 * 0.05)
+						var u10: Vector2 = Vector2(s1 * 0.12, p10.y * 0.18 + d0 * 0.05)
+						var u11: Vector2 = Vector2(s1 * 0.12, p11.y * 0.18 + d1 * 0.05)
+						var u01: Vector2 = Vector2(s0 * 0.12, p01.y * 0.18 + d1 * 0.05)
+						var rc00: Color = _eval_rock_strata_color(p00, s0, r_idx == 1)
+						var rc10: Color = _eval_rock_strata_color(p10, s1, r_idx == 1)
+						var rc11: Color = _eval_rock_strata_color(p11, s1, false)
+						var rc01: Color = _eval_rock_strata_color(p01, s0, false)
+						_add_quad_oriented(st_rock, p00, p10, p11, p01, u00, u10, u11, u01, rc00, rc10, rc11, rc01, rock_n)
+						rock_tris += 2
+					else:
+						var c00: Color = _eval_terrain_color(p00, d0, z_key)
+						var c01: Color = _eval_terrain_color(p01, d1, z_key)
+						var c10: Color = _eval_terrain_color(p10, d0, z_key)
+						var c11: Color = _eval_terrain_color(p11, d1, z_key)
+						var u00: Vector2 = Vector2(p00.x * 0.08, p00.z * 0.08)
+						var u10: Vector2 = Vector2(p10.x * 0.08, p10.z * 0.08)
+						var u11: Vector2 = Vector2(p11.x * 0.08, p11.z * 0.08)
+						var u01: Vector2 = Vector2(p01.x * 0.08, p01.z * 0.08)
+						if side_sign > 0.0:
+							_add_quad_oriented(st_grass, p00, p10, p11, p01, u00, u10, u11, u01, c00, c10, c11, c01, up_avg)
+						else:
+							_add_quad_oriented(st_grass, p01, p11, p10, p00, u01, u11, u10, u00, c01, c11, c10, c00, up_avg)
+						grass_tris += 2
+
+					# Solid shoulder collision for inner 2 rings (0..8.5m)
+					if r_idx <= 1:
+						_append_collision_quad(shoulder_col_faces, p00, p10, p11, p01, up_avg)
+
+		if grass_tris > 0:
+			st_grass.generate_normals()
+			var g_mesh: ArrayMesh = st_grass.commit()
+			g_mesh.surface_set_material(0, _mat_grass)
+			var g_mi: MeshInstance3D = MeshInstance3D.new()
+			g_mi.name = "TerrainSkirt_%s" % z_key
+			g_mi.mesh = g_mesh
+			g_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+			g_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var parent_vis: Node3D = _zone_visual_roots.get(z_key, _world_root) as Node3D
+			parent_vis.add_child(g_mi)
+			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+			total_terrain_tris += grass_tris
+
+	if rock_tris > 0:
+		st_rock.generate_normals()
+		var r_mesh: ArrayMesh = st_rock.commit()
+		r_mesh.surface_set_material(0, _mat_rock)
+		var r_mi: MeshInstance3D = MeshInstance3D.new()
+		r_mi.name = "MountainRockCliffs"
+		r_mi.mesh = r_mesh
+		r_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+		r_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var parent_vis: Node3D = _zone_visual_roots.get("mountain", _world_root) as Node3D
+		parent_vis.add_child(r_mi)
+		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+		total_terrain_tris += rock_tris
+
+	# Add solid shoulder collision body
+	if shoulder_col_faces.size() >= 3:
+		var sh_body: StaticBody3D = StaticBody3D.new()
+		sh_body.name = "ShoulderTerrainCollision"
+		sh_body.collision_layer = GameConstants.LAYER_ROAD_TERRAIN
+		sh_body.collision_mask = 0
+		var sh_shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		sh_shape.set_faces(shoulder_col_faces)
+		var sh_col: CollisionShape3D = CollisionShape3D.new()
+		sh_col.shape = sh_shape
+		sh_body.add_child(sh_col)
+		_world_root.add_child(sh_body)
+
+	# Continuous tropical valley base ground + distant highland rim so zero sky/void gaps ever show
+	total_terrain_tris += _build_valley_floor_and_horizon()
+	_build_stats["terrain_triangles"] = total_terrain_tris
+
+
+func _eval_rock_cliff_strength(s_m: float, side_sign: float, right: Vector3, kappa: float) -> float:
+	# Mountain pass corridor (s = 1660..3160m): exposes natural Vietnam highland laterite-granite cut slopes
+	# along straight/outer uphill cut banks only, strictly fading to 0.0 inside tight curves/hairpins.
+	if s_m < 1660.0 or s_m > 3160.0:
+		return 0.0
+	var mtn_fade: float = minf(clampf((s_m - 1660.0) / 45.0, 0.0, 1.0), clampf((3160.0 - s_m) / 45.0, 0.0, 1.0))
+	var inside_curve_fade: float = clampf(1.0 - (side_sign * kappa - 0.002) / 0.008, 0.0, 1.0)
+	if inside_curve_fade <= 0.001:
+		return 0.0
+
+	# 1. Mountain climb (s = 1660..2310m): left side rises into inner highland cut cliff
+	var climb_w: float = 0.0
+	if side_sign < 0.0 and s_m <= 2310.0:
+		climb_w = clampf((2310.0 - s_m) / 45.0, 0.0, 1.0)
+
+	# 2. Mountain descent uphill cut banks (s = 2270..3160m):
+	#    Terrain rises toward -Z (north); straight/outer verges facing -Z expose natural rock cut strata.
+	var desc_w: float = 0.0
+	if s_m >= 2270.0:
+		var desc_env: float = clampf((s_m - 2270.0) / 45.0, 0.0, 1.0)
+		var flat_r: Vector2 = Vector2(right.x, right.z)
+		if flat_r.length_squared() > 1e-6:
+			flat_r = flat_r.normalized()
+		var out_z: float = flat_r.y * side_sign
+		var uphill_w: float = clampf((-out_z - 0.05) / 0.45, 0.0, 1.0)
+		desc_w = desc_env * uphill_w
+
+	return mtn_fade * inside_curve_fade * maxf(climb_w, desc_w)
+
+
+func _eval_rock_strata_color(world_p: Vector3, s_m: float, is_base: bool) -> Color:
+	# Warm Central Highlands laterite-granite strata tint (calibrated within ADR-0004 luminance range)
+	var strata: float = 0.90 + 0.09 * sin(world_p.y * 0.65 + s_m * 0.035)
+	if is_base:
+		return Color(strata * 0.92, strata * 0.85, strata * 0.77, 1.0)
+	return Color(strata * 0.99, strata * 0.92, strata * 0.84, 1.0)
+
+
+func _eval_terrain_point_from_station(st: Dictionary, side_sign: float, raw_out_dist: float) -> Vector3:
+	var s_q: float = float(st["s_query"])
+	var pos: Vector3 = st["pos"]
+	var right: Vector3 = st["right"]
+	var up: Vector3 = st["up"]
+	var w: float = float(st["width_m"])
+	var kappa: float = float(st["kappa"])
+
+	var edge_lat: float = side_sign * w * 0.5
+	var edge_pert: float = _eval_surface_perturbation(s_q, edge_lat, w)
+	var edge_pos: Vector3 = pos + right * edge_lat + up * edge_pert
+	if raw_out_dist <= 0.001:
+		return edge_pos
+
+	# Prevent inside-hairpin ribbon bow-tie self-intersection by clamping reach smoothly inside tight turns
+	var eff_dist: float = raw_out_dist
+	if side_sign * kappa > 0.004:
+		var inner_radius: float = 1.0 / absf(kappa)
+		var max_inner_reach: float = maxf(2.4, inner_radius * 0.92 - w * 0.5)
+		eff_dist = minf(raw_out_dist, max_inner_reach)
+
+	var flat_right: Vector3 = Vector3(right.x, 0.0, right.z)
+	if flat_right.length_squared() < 1e-6:
+		flat_right = Vector3(1.0, 0.0, 0.0)
+	else:
+		flat_right = flat_right.normalized()
+
+	var p_xz: Vector3 = edge_pos + flat_right * (side_sign * eff_dist)
+	var target_y: float = edge_pos.y
+
+	if raw_out_dist <= 2.3:
+		# Stable flat-ish road verge where guardrails, lamps, and signs sit firmly
+		target_y = edge_pos.y - 0.05
+	else:
+		# Always derive slope height from clamped eff_dist so clamped inner hairpin rings converge cleanly
+		# to a single smooth downhill bowl point with zero vertical curtains or hollow arches.
+		var eff_extra_d: float = maxf(0.0, eff_dist - 2.2)
+		var organic: float = sin(p_xz.x * 0.017) * cos(p_xz.z * 0.019) * 1.4 + sin((p_xz.x + p_xz.z) * 0.009) * 1.1
+		var rock_w: float = _eval_rock_cliff_strength(s_q, side_sign, right, kappa)
+
+		if rock_w > 0.02:
+			# Carved Vietnamese highland laterite-granite rock cut bank along straight/outer uphill slopes
+			var cliff_rise: float = 0.0
+			if raw_out_dist <= 40.5:
+				cliff_rise = minf(eff_extra_d * 0.76, 20.5) * rock_w + organic * 0.65 * rock_w
+			else:
+				cliff_rise = minf(eff_extra_d * 0.56, 17.0) * rock_w + organic * 1.2 * rock_w
+			var rock_y: float = edge_pos.y + cliff_rise
+
+			# Blend seamlessly with valley slope where rock_w transitions in [0.02 .. 1.0]
+			var base_y: float = edge_pos.y - 0.10
+			if edge_pos.y > 4.5:
+				var drop_t: float = clampf(eff_extra_d / 52.0, 0.0, 1.0)
+				var smooth_t: float = drop_t * drop_t * (3.0 - 2.0 * drop_t)
+				base_y = lerpf(edge_pos.y - 0.15, VALLEY_FLOOR_Y + maxf(0.0, organic), smooth_t)
+			else:
+				var blend_t: float = clampf(eff_extra_d / 28.0, 0.0, 1.0)
+				base_y = lerpf(edge_pos.y - 0.08, VALLEY_FLOOR_Y + organic * 0.5, blend_t)
+			target_y = lerpf(base_y, rock_y, rock_w)
+		elif edge_pos.y > 4.5:
+			# Mountain pass embankment & inside-hairpin bowl sloping smoothly downward toward valley/lower arm
+			var drop_t: float = clampf(eff_extra_d / 52.0, 0.0, 1.0)
+			var smooth_t: float = drop_t * drop_t * (3.0 - 2.0 * drop_t)
+			target_y = lerpf(edge_pos.y - 0.15, VALLEY_FLOOR_Y + maxf(0.0, organic), smooth_t)
+		else:
+			# Lowland / yard / bumps / highway gentle tropical verge blending into valley floor
+			var blend_t: float = clampf(eff_extra_d / 28.0, 0.0, 1.0)
+			var hill_mod: float = organic * clampf((eff_dist - 12.0) / 40.0, 0.0, 1.0)
+			target_y = lerpf(edge_pos.y - 0.08, VALLEY_FLOOR_Y + hill_mod, blend_t)
+
+	# Guarantee ZERO terrain clipping through any neighboring non-adjacent road arm (e.g. hairpin switchbacks)
+	if raw_out_dist > 2.3:
+		target_y = _clamp_terrain_y_against_other_roads(p_xz.x, target_y, p_xz.z, s_q)
+
+	return Vector3(p_xz.x, target_y, p_xz.z)
+
+
+func _eval_terrain_point_at_s(s_m: float, lateral_m: float) -> Vector3:
+	var smp: Dictionary = get_spline_sample_at_s(s_m)
+	var w: float = float(smp["width_m"])
+	var half_w: float = w * 0.5
+	if absf(lateral_m) <= half_w:
+		var pert: float = _eval_surface_perturbation(s_m, lateral_m, w)
+		return (smp["pos"] as Vector3) + (smp["right"] as Vector3) * lateral_m + (smp["up"] as Vector3) * pert
+
+	var s_prev: float = s_m - 4.0
+	var s_next: float = s_m + 4.0
+	var f_prev: Vector3 = get_spline_sample_at_s(s_prev)["forward"]
+	var f_next: Vector3 = get_spline_sample_at_s(s_next)["forward"]
+	var fp: Vector2 = Vector2(f_prev.x, f_prev.z).normalized()
+	var fn: Vector2 = Vector2(f_next.x, f_next.z).normalized()
+	var kappa: float = atan2(fp.x * fn.y - fp.y * fn.x, clampf(fp.dot(fn), -1.0, 1.0)) / 8.0
+
+	var pseudo_st: Dictionary = {
+		"s_query": fposmod(s_m, _total_length_m) if _is_closed_loop else clampf(s_m, 0.0, _total_length_m),
+		"pos": smp["pos"],
+		"right": smp["right"],
+		"up": smp["up"],
+		"width_m": w,
+		"kappa": kappa,
+	}
+	var side_sign: float = 1.0 if lateral_m >= 0.0 else -1.0
+	var out_dist: float = absf(lateral_m) - half_w
+	var rings: int = TERRAIN_RING_DISTS.size()
+	if out_dist >= float(TERRAIN_RING_DISTS[rings - 1]):
+		return _eval_terrain_point_from_station(pseudo_st, side_sign, out_dist)
+	# Interpolate between the exact bracketing terrain skirt rings so props sit flush on rendered triangles
+	for r_i: int in range(rings - 1):
+		var d0: float = float(TERRAIN_RING_DISTS[r_i])
+		var d1: float = float(TERRAIN_RING_DISTS[r_i + 1])
+		if out_dist >= d0 and out_dist <= d1:
+			var t: float = clampf((out_dist - d0) / maxf(d1 - d0, 1e-5), 0.0, 1.0)
+			var pa: Vector3 = _eval_terrain_point_from_station(pseudo_st, side_sign, d0)
+			var pb: Vector3 = _eval_terrain_point_from_station(pseudo_st, side_sign, d1)
+			return pa.lerp(pb, t)
+	return _eval_terrain_point_from_station(pseudo_st, side_sign, out_dist)
+
+
+func _clamp_terrain_y_against_other_roads(wx: float, wy: float, wz: float, own_s: float) -> float:
+	var cx: int = int(floor(wx / 64.0))
+	var cz: int = int(floor(wz / 64.0))
+	var out_y: float = wy
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var cell: Vector2i = Vector2i(cx + dx, cz + dz)
+			if not _coarse_grid.has(cell):
+				continue
+			var bucket: PackedInt32Array = _coarse_grid[cell]
+			for k: int in bucket:
+				if _arc_distance_closed(own_s, _coarse_s[k]) < 75.0:
+					continue
+				var cp: Vector3 = _coarse_pos[k]
+				var ddx: float = wx - cp.x
+				var ddz: float = wz - cp.z
+				var clear_r: float = _coarse_half_w[k] + 18.0
+				var taper_r: float = clear_r + 14.0
+				var dist_sq: float = ddx * ddx + ddz * ddz
+				if dist_sq < clear_r * clear_r:
+					var safe_y: float = cp.y - 1.6
+					if out_y > safe_y:
+						out_y = safe_y
+				elif dist_sq < taper_r * taper_r:
+					var dist_m: float = sqrt(dist_sq)
+					var t: float = clampf((dist_m - clear_r) / 14.0, 0.0, 1.0)
+					var max_y: float = lerpf(cp.y - 1.6, cp.y + 5.0, t)
+					if out_y > max_y:
+						out_y = max_y
+	return out_y
+
+
+func _eval_terrain_color(world_p: Vector3, out_dist: float, zone_id: String) -> Color:
+	if out_dist <= 0.1:
+		# Subtle dusty gravel road-edge transition
+		return Color(0.76, 0.74, 0.66, 1.0)
+	if out_dist <= 2.3:
+		return Color(0.82, 0.84, 0.72, 1.0)
+	var shade: float = 0.88 + 0.10 * sin(world_p.x * 0.021 + world_p.z * 0.017)
+	if zone_id == "mountain" and world_p.y > 12.0:
+		# Slightly richer emerald highland vegetation tint
+		return Color(shade * 0.84, shade * 0.96, shade * 0.80, 1.0)
+	return Color(shade * 0.90, shade * 0.98, shade * 0.84, 1.0)
+
+
+func _build_valley_floor_and_horizon() -> int:
+	# Wide rolling tropical valley & distant mountain rim surrounding the 4.5 km corridor
+	var min_x: float = -480.0
+	var max_x: float = 1920.0
+	var min_z: float = -1480.0
+	var max_z: float = 720.0
+	var grid_x: int = 32
+	var grid_z: int = 32
+
+	var verts: Array[PackedVector3Array] = []
+	var cols: Array[PackedColorArray] = []
+	verts.resize(grid_z + 1)
+	cols.resize(grid_z + 1)
+
+	for gz: int in range(grid_z + 1):
+		var row_v: PackedVector3Array = PackedVector3Array()
+		var row_c: PackedColorArray = PackedColorArray()
+		row_v.resize(grid_x + 1)
+		row_c.resize(grid_x + 1)
+		var tz: float = float(gz) / float(grid_z)
+		var wz: float = lerpf(min_z, max_z, tz)
+		for gx: int in range(grid_x + 1):
+			var tx: float = float(gx) / float(grid_x)
+			var wx: float = lerpf(min_x, max_x, tx)
+
+			# Distance outside the core route rectangle [0..1360] x [-980..180]
+			var ox: float = maxf(0.0, maxf(-60.0 - wx, wx - 1420.0))
+			var oz: float = maxf(0.0, maxf(-1040.0 - wz, wz - 240.0))
+			var rim_dist: float = sqrt(ox * ox + oz * oz)
+
+			var wy: float = VALLEY_FLOOR_Y
+			if rim_dist > 70.0:
+				var rim_t: float = clampf((rim_dist - 70.0) / 380.0, 0.0, 1.0)
+				var ridge: float = (0.55 + 0.45 * sin(wx * 0.0065 + wz * 0.0052) * cos(wx * 0.0041 - wz * 0.0073))
+				wy = VALLEY_FLOOR_Y + rim_t * rim_t * 95.0 * ridge
+
+			row_v[gx] = Vector3(wx, wy, wz)
+			var elev_t: float = clampf(wy / 90.0, 0.0, 1.0)
+			row_c[gx] = Color(
+				lerpf(0.84, 0.62, elev_t),
+				lerpf(0.92, 0.74, elev_t),
+				lerpf(0.80, 0.72, elev_t),
+				1.0
+			)
+		verts[gz] = row_v
+		cols[gz] = row_c
+
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris: int = 0
+	for gz: int in range(grid_z):
+		for gx: int in range(grid_x):
+			var v00: Vector3 = verts[gz][gx]
+			var v01: Vector3 = verts[gz][gx + 1]
+			var v10: Vector3 = verts[gz + 1][gx]
+			var v11: Vector3 = verts[gz + 1][gx + 1]
+			var u00: Vector2 = Vector2(v00.x * 0.025, v00.z * 0.025)
+			var u01: Vector2 = Vector2(v01.x * 0.025, v01.z * 0.025)
+			var u10: Vector2 = Vector2(v10.x * 0.025, v10.z * 0.025)
+			var u11: Vector2 = Vector2(v11.x * 0.025, v11.z * 0.025)
+			_add_quad_oriented(
+				st, v00, v01, v11, v10,
+				u00, u01, u11, u10,
+				cols[gz][gx], cols[gz][gx + 1], cols[gz + 1][gx + 1], cols[gz + 1][gx],
+				Vector3.UP
+			)
+			tris += 2
+
+	st.generate_normals()
+	var v_mesh: ArrayMesh = st.commit()
+	v_mesh.surface_set_material(0, _mat_valley)
+	var v_mi: MeshInstance3D = MeshInstance3D.new()
+	v_mi.name = "TropicalValleyHorizon"
+	v_mi.mesh = v_mesh
+	v_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+	v_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world_root.add_child(v_mi)
+	_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+	# Solid safety floor collider beneath valley so nothing can ever fall into void
+	var floor_body: StaticBody3D = StaticBody3D.new()
+	floor_body.name = "ValleyFloorCollision"
+	floor_body.collision_layer = GameConstants.LAYER_ROAD_TERRAIN
+	floor_body.collision_mask = 0
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(2400.0, 2.0, 2200.0)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	col.shape = box
+	col.position = Vector3(720.0, VALLEY_FLOOR_Y - 1.0, -380.0)
+	floor_body.add_child(col)
+	_world_root.add_child(floor_body)
+
+	return tris
+
+
+# ==============================================================================
+# Corrugated W-Beam Guardrails (2 Draw Calls + Smooth LAYER_STATIC_PROPS)
+# ==============================================================================
+
+func _build_guardrails() -> void:
+	if _guardrail_spans.is_empty():
+		return
+
+	var st_rail: SurfaceTool = SurfaceTool.new()
+	st_rail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_delin: SurfaceTool = SurfaceTool.new()
+	st_delin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_faces: PackedVector3Array = PackedVector3Array()
+
+	# Authentic corrugated W-beam cross-section: depth_inward (toward road = negative), height_y
+	var wb_d: PackedFloat32Array = PackedFloat32Array([0.04, -0.05, 0.01, -0.05, 0.04])
+	var wb_y: PackedFloat32Array = PackedFloat32Array([0.42, 0.50, 0.60, 0.70, 0.78])
+	var wb_n: int = wb_d.size()
+
+	var col_steel: Color = Color(0.86, 0.88, 0.90, 1.0)
+	var col_post: Color = Color(0.62, 0.64, 0.66, 1.0)
+	var col_red: Color = Color(0.96, 0.18, 0.14, 1.0)
+	var col_white: Color = Color(0.98, 0.98, 0.96, 1.0)
+
+	var rail_tris: int = 0
+	var step: float = 3.0
+
+	for span: Dictionary in _guardrail_spans:
+		var s_start: float = float(span.get("s_start", 0.0))
+		var s_end: float = float(span.get("s_end", 0.0))
+		var side_str: String = str(span.get("side", "both"))
+		if s_end <= s_start + 1.0:
+			continue
+
+		var sides: Array[float] = []
+		if side_str == "both" or side_str == "left":
+			sides.append(-1.0)
+		if side_str == "both" or side_str == "right":
+			sides.append(1.0)
+
+		var s_pts: Array[float] = []
+		var s: float = s_start
+		while s < s_end - 0.2:
+			s_pts.append(s)
+			s += step
+		s_pts.append(s_end)
+
+		for side_sign: float in sides:
+			for i: int in range(s_pts.size() - 1):
+				var s0: float = s_pts[i]
+				var s1: float = s_pts[i + 1]
+				var smp0: Dictionary = get_spline_sample_at_s(s0)
+				var smp1: Dictionary = get_spline_sample_at_s(s1)
+
+				var w0: float = float(smp0["width_m"])
+				var w1: float = float(smp1["width_m"])
+				var r0: Vector3 = smp0["right"]
+				var r1: Vector3 = smp1["right"]
+				var u0: Vector3 = smp0["up"]
+				var u1: Vector3 = smp1["up"]
+				var p0: Vector3 = (smp0["pos"] as Vector3) + r0 * (side_sign * (w0 * 0.5 + 0.55))
+				var p1: Vector3 = (smp1["pos"] as Vector3) + r1 * (side_sign * (w1 * 0.5 + 0.55))
+
+				var inward_n: Vector3 = (-((r0 + r1).normalized()) * side_sign)
+				var outward_n: Vector3 = -inward_n
+
+				# Front (road-facing) corrugated W-beam ribbon
+				for k: int in range(wb_n - 1):
+					var f00: Vector3 = p0 + r0 * (side_sign * wb_d[k]) + u0 * wb_y[k]
+					var f01: Vector3 = p0 + r0 * (side_sign * wb_d[k + 1]) + u0 * wb_y[k + 1]
+					var f10: Vector3 = p1 + r1 * (side_sign * wb_d[k]) + u1 * wb_y[k]
+					var f11: Vector3 = p1 + r1 * (side_sign * wb_d[k + 1]) + u1 * wb_y[k + 1]
+					var shade: float = 1.0 if (k % 2 == 0) else 0.84
+					var c: Color = Color(col_steel.r * shade, col_steel.g * shade, col_steel.b * shade, 1.0)
+					_add_quad_oriented(st_rail, f00, f01, f11, f10, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, c, c, c, c, inward_n)
+					rail_tris += 2
+
+				# Back face + top cap so W-beam looks solid from 3P chase & mountain hairpins
+				var b0_lo: Vector3 = p0 + r0 * (side_sign * 0.08) + u0 * 0.42
+				var b0_hi: Vector3 = p0 + r0 * (side_sign * 0.08) + u0 * 0.78
+				var b1_lo: Vector3 = p1 + r1 * (side_sign * 0.08) + u1 * 0.42
+				var b1_hi: Vector3 = p1 + r1 * (side_sign * 0.08) + u1 * 0.78
+				_add_quad_oriented(st_rail, b0_lo, b1_lo, b1_hi, b0_hi, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_post, col_post, col_post, col_post, outward_n)
+				var t0_in: Vector3 = p0 + r0 * (side_sign * 0.04) + u0 * 0.78
+				var t1_in: Vector3 = p1 + r1 * (side_sign * 0.04) + u1 * 0.78
+				_add_quad_oriented(st_rail, t0_in, b0_hi, b1_hi, t1_in, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_steel, col_steel, col_steel, col_steel, Vector3.UP)
+				rail_tris += 4
+
+				# Steel support I-post every 3m
+				var post_center: Vector3 = p0 + r0 * (side_sign * 0.14)
+				_emit_box_to_st(st_rail, post_center + u0 * 0.34, r0, u0, smp0["forward"], Vector3(0.11, 0.96, 0.11), col_post)
+				rail_tris += 12
+
+				# Reflective red/white delineator cap every 6m
+				if (i % 2) == 0:
+					var d_col: Color = col_red if side_sign > 0.0 else col_white
+					_emit_box_to_st(st_delin, post_center + u0 * 0.90, r0, u0, smp0["forward"], Vector3(0.10, 0.16, 0.08), d_col)
+					rail_tris += 12
+
+				# Smooth continuous physical guardrail wall (zero step snags!)
+				var cw_in0_b: Vector3 = p0 - r0 * (side_sign * 0.06)
+				var cw_in0_t: Vector3 = p0 - r0 * (side_sign * 0.06) + u0 * 1.05
+				var cw_in1_b: Vector3 = p1 - r1 * (side_sign * 0.06)
+				var cw_in1_t: Vector3 = p1 - r1 * (side_sign * 0.06) + u1 * 1.05
+				var cw_out0_b: Vector3 = p0 + r0 * (side_sign * 0.30)
+				var cw_out0_t: Vector3 = p0 + r0 * (side_sign * 0.30) + u0 * 1.05
+				var cw_out1_b: Vector3 = p1 + r1 * (side_sign * 0.30)
+				var cw_out1_t: Vector3 = p1 + r1 * (side_sign * 0.30) + u1 * 1.05
+				_append_collision_quad(col_faces, cw_in0_b, cw_in0_t, cw_in1_t, cw_in1_b, inward_n)
+				_append_collision_quad(col_faces, cw_in0_t, cw_out0_t, cw_out1_t, cw_in1_t, Vector3.UP)
+				_append_collision_quad(col_faces, cw_out0_b, cw_out1_b, cw_out1_t, cw_out0_t, outward_n)
+
+	if rail_tris > 0:
+		st_rail.generate_normals()
+		var rail_mesh: ArrayMesh = st_rail.commit()
+		rail_mesh.surface_set_material(0, _mat_guardrail)
+		var rail_mi: MeshInstance3D = MeshInstance3D.new()
+		rail_mi.name = "GuardrailWBeam"
+		rail_mi.mesh = rail_mesh
+		rail_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+		rail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_world_root.add_child(rail_mi)
+		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+		st_delin.generate_normals()
+		var del_mesh: ArrayMesh = st_delin.commit()
+		if del_mesh.get_surface_count() > 0:
+			del_mesh.surface_set_material(0, _mat_delineator)
+			var del_mi: MeshInstance3D = MeshInstance3D.new()
+			del_mi.name = "GuardrailDelineators"
+			del_mi.mesh = del_mesh
+			del_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+			del_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_world_root.add_child(del_mi)
+			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+		var body: StaticBody3D = StaticBody3D.new()
+		body.name = "GuardrailCollision"
+		body.collision_layer = GameConstants.LAYER_STATIC_PROPS
+		body.collision_mask = 0
+		var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		shape.set_faces(col_faces)
+		var col_node: CollisionShape3D = CollisionShape3D.new()
+		col_node.shape = shape
+		body.add_child(col_node)
+		_world_root.add_child(body)
+
+	_build_stats["guardrail_triangles"] = rail_tris
+
+
+# ==============================================================================
+# MultiMeshInstance3D Props Instancing + Colliders + Pooled Night Lamp Lights
+# ==============================================================================
+
+func _build_instanced_props() -> void:
+	if _props_data.is_empty():
+		return
+
+	var grouped: Dictionary = {}
+	for p: Dictionary in _props_data:
+		var ptype: String = str(p.get("prop_type", "")).strip_edges()
+		if ptype.is_empty():
+			continue
+		if not grouped.has(ptype):
+			grouped[ptype] = []
+		(grouped[ptype] as Array).append(p)
+
+	var props_root: Node3D = Node3D.new()
+	props_root.name = "InstancedProps"
+	_world_root.add_child(props_root)
+
+	var col_body: StaticBody3D = StaticBody3D.new()
+	col_body.name = "PropsCollision"
+	col_body.collision_layer = GameConstants.LAYER_STATIC_PROPS
+	col_body.collision_mask = 0
+	props_root.add_child(col_body)
+
+	var total_instances: int = 0
+	var total_multimeshes: int = 0
+
+	# Track candidate street lamp positions for pooled OmniLight3D placement
+	var lamp_transforms: Array[Transform3D] = []
+	var lamp_s_list: PackedFloat32Array = PackedFloat32Array()
+
+	for ptype_var: Variant in grouped.keys():
+		var ptype: String = str(ptype_var)
+		var items: Array = grouped[ptype] as Array
+		if items.is_empty():
+			continue
+
+		var prop_mesh: Mesh = _load_or_build_prop_mesh(ptype)
+		if prop_mesh == null:
+			continue
+
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = prop_mesh
+		mm.instance_count = items.size()
+
+		var prop_aabb: AABB = prop_mesh.get_aabb()
+
+		for idx: int in range(items.size()):
+			var item: Dictionary = items[idx] as Dictionary
+			var s_m: float = float(item.get("s_m", 0.0))
+			var lat_m: float = float(item.get("lateral_m", 0.0))
+			var yaw_deg: float = float(item.get("yaw_offset_deg", 0.0))
+
+			var xform: Transform3D = _compute_prop_transform(ptype, s_m, lat_m, yaw_deg)
+			mm.set_instance_transform(idx, xform)
+			_add_prop_collider(col_body, ptype, xform, prop_aabb)
+
+			if ptype == "street_lamp":
+				lamp_transforms.append(xform)
+				lamp_s_list.append(s_m)
+
+		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		mmi.name = "MM_%s" % ptype
+		mmi.multimesh = mm
+		mmi.layers = GameConstants.VISUAL_LAYER_WORLD
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if ptype == "slalom_cone" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		props_root.add_child(mmi)
+
+		total_instances += items.size()
+		total_multimeshes += 1
+		var surf_cnt: int = maxi(1, prop_mesh.get_surface_count())
+		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + surf_cnt
+
+	_build_pooled_street_lights(props_root, lamp_transforms, lamp_s_list)
+
+	_build_stats["prop_instances"] = total_instances
+	_build_stats["prop_multimeshes"] = total_multimeshes
+
+
+func _compute_prop_transform(ptype: String, s_m: float, lat_m: float, yaw_deg: float) -> Transform3D:
+	var smp: Dictionary = get_spline_sample_at_s(s_m)
+	var fwd: Vector3 = smp["forward"]
+	var flat_fwd: Vector3 = Vector3(fwd.x, 0.0, fwd.z)
+	if flat_fwd.length_squared() < 1e-6:
+		flat_fwd = Vector3(0.0, 0.0, -1.0)
+	else:
+		flat_fwd = flat_fwd.normalized()
+	var flat_right: Vector3 = flat_fwd.cross(Vector3.UP).normalized()
+
+	var ground_pos: Vector3 = _eval_terrain_point_at_s(s_m, lat_m)
+	if ptype == "palm_tree":
+		# Sink trunk base slightly into embankment so steep slopes show zero gap
+		ground_pos.y -= 0.25
+
+	var basis: Basis = Basis(flat_right, Vector3.UP, -flat_fwd).orthonormalized()
+	# Match exact Blender GLB local -Z forward convention (tools/blender/build_vn_props.py):
+	# - QCVN signs & convex mirrors face local -Z -> rotate +180 deg so front faces oncoming driver (-flat_fwd).
+	# - Street lamps overhang toward local -Z -> rotate +90 deg so yaw=0 (right shoulder) overhangs inward (-flat_right),
+	#   and yaw=180 (left shoulder) overhangs inward (+flat_right).
+	var model_yaw_bias_deg: float = 0.0
+	if ptype == "qcvn_sign_steep" or ptype == "qcvn_sign_curve" or ptype == "convex_mirror":
+		model_yaw_bias_deg = 180.0
+	elif ptype == "street_lamp":
+		model_yaw_bias_deg = 90.0
+	basis = basis.rotated(Vector3.UP, deg_to_rad(yaw_deg + model_yaw_bias_deg))
+
+	# Subtle natural scale/lean variation for palm trees using deterministic sin hash
+	if ptype == "palm_tree":
+		var h: float = sin(s_m * 0.37 + lat_m * 1.13)
+		var sc: float = lerpf(0.88, 1.16, 0.5 + 0.5 * h)
+		var lean: float = h * deg_to_rad(3.5)
+		basis = basis.rotated(flat_fwd, lean).scaled(Vector3(sc, sc, sc))
+
+	return Transform3D(basis, ground_pos)
+
+
+func _add_prop_collider(col_body: StaticBody3D, ptype: String, xform: Transform3D, mesh_aabb: AABB) -> void:
+	if ptype == "terminal_canopy":
+		# Matches prop_terminal_canopy.glb (8m W x 18m L x 5.25m clear): 8 outer columns at X=+-3.65m, Z=-7.5/-2.5/+2.5/+7.5.
+		# Center bay (-3.35..+3.35m, 6.70m wide) remains 100% clear for the 2.50m-wide sleeper bus spawn.
+		var pillar_x: float = maxf(3.65, mesh_aabb.size.x * 0.5 - 0.35)
+		var pillar_h: float = 5.20
+		var box_shape: BoxShape3D = BoxShape3D.new()
+		box_shape.size = Vector3(0.58, pillar_h, 0.58)
+		for sx: float in [-pillar_x, pillar_x]:
+			for cz: float in [-7.5, -2.5, 2.5, 7.5]:
+				var cs: CollisionShape3D = CollisionShape3D.new()
+				cs.shape = box_shape
+				cs.transform = Transform3D(xform.basis.orthonormalized(), xform * Vector3(sx, pillar_h * 0.5, cz))
+				col_body.add_child(cs)
+		return
+
+	var cyl: CylinderShape3D = CylinderShape3D.new()
+	var height: float = 2.6
+	var radius: float = 0.14
+	if ptype == "palm_tree":
+		radius = 0.28
+		height = 5.2
+	elif ptype == "street_lamp":
+		radius = 0.15
+		height = 6.2
+	elif ptype == "slalom_cone":
+		radius = 0.20
+		height = 0.68
+	elif ptype == "qcvn_sign_steep" or ptype == "qcvn_sign_curve" or ptype == "convex_mirror":
+		radius = 0.08
+		height = 2.7
+	else:
+		return
+
+	cyl.radius = radius
+	cyl.height = height
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	cs.shape = cyl
+	cs.transform = Transform3D(Basis.IDENTITY, xform.origin + Vector3(0.0, height * 0.5, 0.0))
+	col_body.add_child(cs)
+
+
+func _build_pooled_street_lights(parent: Node3D, lamp_transforms: Array[Transform3D], lamp_s_list: PackedFloat32Array) -> void:
+	if lamp_transforms.is_empty():
+		return
+	# Pick up to 6 key landmark lamp posts (Yard, Bumps, Mountain Summit, Highway) with shadows OFF
+	var target_s_anchors: PackedFloat32Array = PackedFloat32Array([30.0, 115.0, 620.0, 2300.0, 3450.0, 4150.0])
+	var chosen_indices: Array[int] = []
+	for target_s: float in target_s_anchors:
+		var best_i: int = -1
+		var best_ds: float = 160.0
+		for i: int in range(lamp_s_list.size()):
+			if chosen_indices.has(i):
+				continue
+			var ds: float = absf(lamp_s_list[i] - target_s)
+			if ds < best_ds:
+				best_ds = ds
+				best_i = i
+		if best_i >= 0:
+			chosen_indices.append(best_i)
+
+	for idx: int in chosen_indices:
+		var xf: Transform3D = lamp_transforms[idx]
+		# Matches prop_street_lamp.glb LED luminaire tip at local (0.0, 8.435, -2.20)
+		var bulb_pos: Vector3 = xf * Vector3(0.0, 8.05, -2.20)
+		var omni: OmniLight3D = OmniLight3D.new()
+		omni.name = "PooledLampLight_%d" % idx
+		omni.position = bulb_pos
+		omni.light_color = Color(1.0, 0.87, 0.64, 1.0)
+		omni.light_energy = 0.0
+		omni.omni_range = 32.0
+		omni.omni_attenuation = 1.4
+		omni.shadow_enabled = false
+		omni.visible = false
+		parent.add_child(omni)
+		_pooled_lamp_lights.append(omni)
+		_lamp_light_positions.append(bulb_pos)
+
+
+# ==============================================================================
+# GLB Mesh Extractor (Zero-Leak) & Clean Procedural Fallbacks
+# ==============================================================================
+
+func _load_or_build_prop_mesh(ptype: String) -> Mesh:
+	var glb_path: String = "res://assets/models/props/prop_%s.glb" % ptype
+	var extracted: Mesh = _extract_merged_mesh_from_glb(glb_path)
+	if extracted != null:
+		return extracted
+	return _build_fallback_prop_mesh(ptype)
+
+
+func _extract_merged_mesh_from_glb(glb_path: String) -> Mesh:
+	if not ResourceLoader.exists(glb_path):
+		return null
+	var packed: Resource = ResourceLoader.load(glb_path)
+	if not (packed is PackedScene):
+		return null
+	var root: Node = (packed as PackedScene).instantiate()
+	if root == null:
+		return null
+
+	var mesh_entries: Array[Dictionary] = []
+	_collect_glb_meshes(root, Transform3D.IDENTITY, mesh_entries)
+
+	if mesh_entries.is_empty():
+		root.free()
+		return null
+
+	# Fast path: single mesh at identity transform
+	if mesh_entries.size() == 1:
+		var single_xf: Transform3D = mesh_entries[0]["xform"]
+		var single_mesh: Mesh = mesh_entries[0]["mesh"]
+		var single_mats: Array = mesh_entries[0]["materials"]
+		if single_xf.is_equal_approx(Transform3D.IDENTITY):
+			var dup_mesh: Mesh = single_mesh.duplicate() as Mesh
+			if dup_mesh != null:
+				for si: int in range(dup_mesh.get_surface_count()):
+					if dup_mesh.surface_get_material(si) == null and si < single_mats.size() and single_mats[si] != null:
+						dup_mesh.surface_set_material(si, single_mats[si] as Material)
+				root.free()
+				return dup_mesh
+
+	# Merge all sub-meshes into a single multi-surface ArrayMesh grouped by (material, vertex_format)
+	var surf_tools: Dictionary = {}
+	var surf_mats: Dictionary = {}
+	var surf_keys: Array[String] = []
+
+	for entry: Dictionary in mesh_entries:
+		var src_mesh: Mesh = entry["mesh"]
+		var xf: Transform3D = entry["xform"]
+		var mats: Array = entry["materials"]
+		var scount: int = src_mesh.get_surface_count()
+		for si: int in range(scount):
+			if src_mesh.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var mat: Material = mats[si] as Material
+			var mat_id: int = mat.get_instance_id() if mat != null else 0
+			var fmt: int = src_mesh.surface_get_format(si)
+			var key: String = "%d_%d" % [mat_id, fmt]
+			if not surf_tools.has(key):
+				var st: SurfaceTool = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				surf_tools[key] = st
+				surf_mats[key] = mat
+				surf_keys.append(key)
+			(surf_tools[key] as SurfaceTool).append_from(src_mesh, si, xf)
+
+	var combined: ArrayMesh = ArrayMesh.new()
+	for key: String in surf_keys:
+		var st: SurfaceTool = surf_tools[key] as SurfaceTool
+		var prev_count: int = combined.get_surface_count()
+		st.commit(combined)
+		if combined.get_surface_count() > prev_count and surf_mats[key] != null:
+			combined.surface_set_material(prev_count, surf_mats[key] as Material)
+
+	root.free()
+	return combined if combined.get_surface_count() > 0 else null
+
+
+func _collect_glb_meshes(node: Node, parent_xf: Transform3D, out_list: Array[Dictionary]) -> void:
+	var local_xf: Transform3D = parent_xf
+	if node is Node3D:
+		local_xf = parent_xf * (node as Node3D).transform
+
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var mats: Array = []
+			for si: int in range(mi.mesh.get_surface_count()):
+				mats.append(mi.get_active_material(si))
+			out_list.append({
+				"mesh": mi.mesh,
+				"xform": local_xf,
+				"materials": mats,
+			})
+
+	for child: Node in node.get_children():
+		_collect_glb_meshes(child, local_xf, out_list)
+
+
+func _build_fallback_prop_mesh(ptype: String) -> Mesh:
+	match ptype:
+		"palm_tree":
+			return _build_fallback_palm_tree()
+		"street_lamp":
+			return _build_fallback_street_lamp()
+		"slalom_cone":
+			return _build_fallback_slalom_cone()
+		"qcvn_sign_steep":
+			return _build_fallback_qcvn_sign(true)
+		"qcvn_sign_curve":
+			return _build_fallback_qcvn_sign(false)
+		"convex_mirror":
+			return _build_fallback_convex_mirror()
+		"terminal_canopy":
+			return _build_fallback_terminal_canopy()
+		_:
+			return _build_fallback_slalom_cone()
+
+
+func _make_simple_mat(col: Color, rough: float = 0.78, metal: float = 0.0, double_sided: bool = false) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = col
+	m.roughness = rough
+	m.metallic = metal
+	if double_sided:
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _build_fallback_palm_tree() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st_trunk: SurfaceTool = SurfaceTool.new()
+	st_trunk.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_bark: Color = Color(0.46, 0.36, 0.26, 1.0)
+	var segs: int = 6
+	var sides: int = 6
+	var prev_ring: PackedVector3Array = PackedVector3Array()
+	for s_i: int in range(segs + 1):
+		var t: float = float(s_i) / float(segs)
+		var y: float = t * 7.6
+		var curve_x: float = sin(t * PI * 0.65) * 0.55
+		var rad: float = lerpf(0.26, 0.12, t)
+		var ring: PackedVector3Array = PackedVector3Array()
+		ring.resize(sides)
+		for k: int in range(sides):
+			var ang: float = TAU * float(k) / float(sides)
+			ring[k] = Vector3(curve_x + cos(ang) * rad, y, sin(ang) * rad)
+		if s_i > 0:
+			for k: int in range(sides):
+				var kn: int = (k + 1) % sides
+				var out_n: Vector3 = ((ring[k] + ring[kn]) * 0.5 - Vector3(curve_x, y, 0.0)).normalized()
+				_add_quad_oriented(st_trunk, prev_ring[k], ring[k], ring[kn], prev_ring[kn], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_bark, col_bark, col_bark, col_bark, out_n)
+		prev_ring = ring
+	st_trunk.generate_normals()
+	st_trunk.commit(mesh)
+	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.90, 0.0, false))
+
+	# 7 arched tropical palm fronds (double-sided matte green, zero alpha blend)
+	var st_leaf: SurfaceTool = SurfaceTool.new()
+	st_leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var crown: Vector3 = Vector3(sin(PI * 0.65) * 0.55, 7.55, 0.0)
+	var col_frond_base: Color = Color(0.20, 0.48, 0.16, 1.0)
+	var col_frond_tip: Color = Color(0.32, 0.60, 0.20, 1.0)
+	for f_i: int in range(7):
+		var ang: float = TAU * float(f_i) / 7.0 + 0.25
+		var dir: Vector3 = Vector3(cos(ang), 0.0, sin(ang))
+		var side: Vector3 = Vector3(-dir.z, 0.0, dir.x)
+		var p0: Vector3 = crown
+		var p1: Vector3 = crown + dir * 1.45 + Vector3(0.0, 0.65, 0.0)
+		var p2: Vector3 = crown + dir * 2.95 + Vector3(0.0, -0.35, 0.0)
+		var p3: Vector3 = crown + dir * 3.65 + Vector3(0.0, -1.25, 0.0)
+		_add_quad_oriented(st_leaf, p0 - side * 0.18, p1 - side * 0.55, p1 + side * 0.55, p0 + side * 0.18, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_frond_base, col_frond_tip, col_frond_tip, col_frond_base, Vector3.UP)
+		_add_quad_oriented(st_leaf, p1 - side * 0.55, p2 - side * 0.42, p2 + side * 0.42, p1 + side * 0.55, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_frond_tip, col_frond_tip, col_frond_tip, col_frond_tip, Vector3.UP)
+		_add_tri_oriented(st_leaf, p2 - side * 0.42, p3, p2 + side * 0.42, col_frond_tip, col_frond_tip, col_frond_tip, Vector3.UP)
+	st_leaf.generate_normals()
+	st_leaf.commit(mesh)
+	mesh.surface_set_material(1, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.80, 0.0, true))
+	return mesh
+
+
+func _build_fallback_street_lamp() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st_pole: SurfaceTool = SurfaceTool.new()
+	st_pole.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_metal: Color = Color(0.72, 0.75, 0.78, 1.0)
+	var col_head: Color = Color(0.28, 0.30, 0.34, 1.0)
+	# Matches prop_street_lamp.glb: 8.50m pole overhanging toward local -Z (2.18m)
+	_emit_box_to_st(st_pole, Vector3(0.0, 0.25, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.38, 0.50, 0.38), col_metal)
+	_emit_box_to_st(st_pole, Vector3(0.0, 4.25, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.16, 8.30, 0.16), col_metal)
+	_emit_box_to_st(st_pole, Vector3(0.0, 8.44, -1.05), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.12, 0.12, 2.15), col_metal)
+	_emit_box_to_st(st_pole, Vector3(0.0, 8.49, -2.18), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.34, 0.12, 0.64), col_head)
+	st_pole.generate_normals()
+	st_pole.commit(mesh)
+	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.42, 0.65, false))
+
+	var st_bulb: SurfaceTool = SurfaceTool.new()
+	st_bulb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_emit_box_to_st(st_bulb, Vector3(0.0, 8.41, -2.20), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.26, 0.05, 0.50), Color(1.0, 0.96, 0.84, 1.0))
+	st_bulb.generate_normals()
+	st_bulb.commit(mesh)
+	mesh.surface_set_material(1, _mat_lamp_emissive)
+	return mesh
+
+
+func _build_fallback_slalom_cone() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_base: Color = Color(0.12, 0.12, 0.13, 1.0)
+	var col_orange: Color = Color(0.98, 0.36, 0.05, 1.0)
+	var col_white: Color = Color(0.98, 0.98, 0.98, 1.0)
+
+	_emit_box_to_st(st, Vector3(0.0, 0.03, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.40, 0.06, 0.40), col_base)
+	_emit_taper_frustum(st, 0.06, 0.30, 0.17, 0.11, 8, col_orange)
+	_emit_taper_frustum(st, 0.30, 0.48, 0.11, 0.075, 8, col_white)
+	_emit_taper_frustum(st, 0.48, 0.72, 0.075, 0.035, 8, col_orange)
+	st.generate_normals()
+	st.commit(mesh)
+	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.45, 0.0, false))
+	return mesh
+
+
+func _build_fallback_qcvn_sign(is_steep: bool) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_pole: Color = Color(0.70, 0.72, 0.75, 1.0)
+	var col_red: Color = Color(0.88, 0.12, 0.10, 1.0)
+	var col_yellow: Color = Color(0.98, 0.80, 0.06, 1.0)
+	var col_dark: Color = Color(0.10, 0.10, 0.11, 1.0)
+
+	_emit_box_to_st(st, Vector3(0.0, 1.28, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.09, 2.55, 0.09), col_pole)
+	# QCVN 41:2019 equilateral red-bordered yellow warning triangle facing local -Z (matches GLB convention)
+	var z_f: float = -0.065
+	var z_b: float = -0.045
+	var tri_l: Vector3 = Vector3(-0.42, 1.94, z_f)
+	var tri_r: Vector3 = Vector3(0.42, 1.94, z_f)
+	var tri_t: Vector3 = Vector3(0.0, 2.62, z_f)
+	_add_tri_oriented(st, tri_l, tri_t, tri_r, col_red, col_red, col_red, Vector3(0.0, 0.0, -1.0))
+	_add_tri_oriented(st, Vector3(-0.42, 1.94, z_b), Vector3(0.42, 1.94, z_b), Vector3(0.0, 2.62, z_b), col_pole, col_pole, col_pole, Vector3(0.0, 0.0, 1.0))
+
+	# Inner yellow triangle
+	var y_l: Vector3 = Vector3(-0.31, 2.00, z_f - 0.01)
+	var y_r: Vector3 = Vector3(0.31, 2.00, z_f - 0.01)
+	var y_t: Vector3 = Vector3(0.0, 2.50, z_f - 0.01)
+	_add_tri_oriented(st, y_l, y_t, y_r, col_yellow, col_yellow, col_yellow, Vector3(0.0, 0.0, -1.0))
+
+	# Simple bold icon glyph (slope wedge for steep, chevron block for curve)
+	if is_steep:
+		_add_tri_oriented(st, Vector3(-0.18, 2.08, z_f - 0.02), Vector3(0.18, 2.26, z_f - 0.02), Vector3(0.18, 2.08, z_f - 0.02), col_dark, col_dark, col_dark, Vector3(0.0, 0.0, -1.0))
+	else:
+		_add_quad_oriented(st, Vector3(-0.07, 2.06, z_f - 0.02), Vector3(-0.07, 2.38, z_f - 0.02), Vector3(0.07, 2.38, z_f - 0.02), Vector3(0.07, 2.06, z_f - 0.02), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_dark, col_dark, col_dark, col_dark, Vector3(0.0, 0.0, -1.0))
+
+	st.generate_normals()
+	st.commit(mesh)
+	var sign_mat: StandardMaterial3D = _make_simple_mat(Color(1.0, 1.0, 1.0), 0.35, 0.10, false)
+	mesh.surface_set_material(0, sign_mat)
+	return mesh
+
+
+func _build_fallback_convex_mirror() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st_frame: SurfaceTool = SurfaceTool.new()
+	st_frame.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_orange: Color = Color(0.96, 0.38, 0.06, 1.0)
+	var col_white: Color = Color(0.95, 0.95, 0.95, 1.0)
+	_emit_box_to_st(st_frame, Vector3(0.0, 1.15, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.10, 2.30, 0.10), col_white)
+	_emit_box_to_st(st_frame, Vector3(0.0, 2.05, -0.10), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.84, 0.84, 0.14), col_orange)
+	st_frame.generate_normals()
+	st_frame.commit(mesh)
+	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.42, 0.05, false))
+
+	var st_glass: SurfaceTool = SurfaceTool.new()
+	st_glass.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_silver: Color = Color(0.88, 0.92, 0.96, 1.0)
+	_emit_box_to_st(st_glass, Vector3(0.0, 2.05, -0.18), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.72, 0.72, 0.04), col_silver)
+	st_glass.generate_normals()
+	st_glass.commit(mesh)
+	mesh.surface_set_material(1, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.08, 0.92, false))
+	return mesh
+
+
+func _build_fallback_terminal_canopy() -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var st_body: SurfaceTool = SurfaceTool.new()
+	st_body.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var col_pillar: Color = Color(0.76, 0.78, 0.82, 1.0)
+	var col_teal: Color = Color(0.06, 0.36, 0.40, 1.0)
+	var col_orange: Color = Color(0.92, 0.38, 0.10, 1.0)
+	var col_roof: Color = Color(0.84, 0.86, 0.88, 1.0)
+
+	# Matches prop_terminal_canopy.glb: 8.0m W x 18.0m L x 5.25m clear headroom, pillars at X=+-3.65m
+	for sx: float in [-3.65, 3.65]:
+		for sz: float in [-7.5, -2.5, 2.5, 7.5]:
+			_emit_box_to_st(st_body, Vector3(sx, 0.35, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.58, 0.70, 0.58), col_pillar)
+			_emit_box_to_st(st_body, Vector3(sx, 3.00, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.28, 4.60, 0.28), col_pillar)
+
+	_emit_box_to_st(st_body, Vector3(0.0, 5.85, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(8.0, 0.50, 18.0), col_roof)
+	for sx: float in [-3.98, 3.98]:
+		_emit_box_to_st(st_body, Vector3(sx, 5.74, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.12, 0.64, 18.04), col_teal)
+		_emit_box_to_st(st_body, Vector3(sx, 5.36, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.14, 0.14, 18.08), col_orange)
+	for sz: float in [-8.98, 8.98]:
+		_emit_box_to_st(st_body, Vector3(0.0, 5.74, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(8.04, 0.64, 0.12), col_teal)
+		_emit_box_to_st(st_body, Vector3(0.0, 5.36, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(8.08, 0.14, 0.14), col_orange)
+
+	st_body.generate_normals()
+	st_body.commit(mesh)
+	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.48, 0.25, false))
+
+	var st_led: SurfaceTool = SurfaceTool.new()
+	st_led.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sz: float in [-6.0, 0.0, 6.0]:
+		for sx: float in [-1.45, 1.45]:
+			_emit_box_to_st(st_led, Vector3(sx, 5.36, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.36, 0.06, 1.65), Color(1.0, 0.96, 0.88, 1.0))
+	st_led.generate_normals()
+	st_led.commit(mesh)
+	mesh.surface_set_material(1, _mat_lamp_emissive)
+	return mesh
+
+
+# ==============================================================================
+# Winding-Guaranteed Geometry Primitives
+# ==============================================================================
+
+func _add_quad_cw_with_collision(
+	st: SurfaceTool,
+	col_faces: PackedVector3Array,
+	a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+	ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2,
+	ca: Color, cb: Color, cc: Color, cd: Color,
+	expected_normal: Vector3
+) -> void:
+	# Godot 4 front-face winding is CW: Plane(a, b, c).normal == (a - c).cross(a - b)
+	var face_n: Vector3 = (a - c).cross(a - b)
+	if face_n.dot(expected_normal) >= 0.0:
+		_push_tri_st(st, a, b, c, ua, ub, uc, ca, cb, cc)
+		_push_tri_st(st, a, c, d, ua, uc, ud, ca, cc, cd)
+		col_faces.append(a)
+		col_faces.append(b)
+		col_faces.append(c)
+		col_faces.append(a)
+		col_faces.append(c)
+		col_faces.append(d)
+	else:
+		_push_tri_st(st, a, d, c, ua, ud, uc, ca, cd, cc)
+		_push_tri_st(st, a, c, b, ua, uc, ub, ca, cc, cb)
+		col_faces.append(a)
+		col_faces.append(d)
+		col_faces.append(c)
+		col_faces.append(a)
+		col_faces.append(c)
+		col_faces.append(b)
+
+
+func _add_quad_oriented(
+	st: SurfaceTool,
+	a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+	ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2,
+	ca: Color, cb: Color, cc: Color, cd: Color,
+	expected_normal: Vector3
+) -> void:
+	var face_n: Vector3 = (a - c).cross(a - b)
+	if face_n.dot(expected_normal) >= 0.0:
+		_push_tri_st(st, a, b, c, ua, ub, uc, ca, cb, cc)
+		_push_tri_st(st, a, c, d, ua, uc, ud, ca, cc, cd)
+	else:
+		_push_tri_st(st, a, d, c, ua, ud, uc, ca, cd, cc)
+		_push_tri_st(st, a, c, b, ua, uc, ub, ca, cc, cb)
+
+
+func _add_tri_oriented(
+	st: SurfaceTool,
+	a: Vector3, b: Vector3, c: Vector3,
+	ca: Color, cb: Color, cc: Color,
+	expected_normal: Vector3
+) -> void:
+	var face_n: Vector3 = (a - c).cross(a - b)
+	if face_n.dot(expected_normal) >= 0.0:
+		_push_tri_st(st, a, b, c, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, ca, cb, cc)
+	else:
+		_push_tri_st(st, a, c, b, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, ca, cc, cb)
+
+
+func _append_collision_quad(col_faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3, expected_normal: Vector3) -> void:
+	var face_n: Vector3 = (a - c).cross(a - b)
+	if face_n.dot(expected_normal) >= 0.0:
+		col_faces.append(a)
+		col_faces.append(b)
+		col_faces.append(c)
+		col_faces.append(a)
+		col_faces.append(c)
+		col_faces.append(d)
+	else:
+		col_faces.append(a)
+		col_faces.append(d)
+		col_faces.append(c)
+		col_faces.append(a)
+		col_faces.append(c)
+		col_faces.append(b)
+
+
+func _push_tri_st(
+	st: SurfaceTool,
+	a: Vector3, b: Vector3, c: Vector3,
+	ua: Vector2, ub: Vector2, uc: Vector2,
+	ca: Color, cb: Color, cc: Color
+) -> void:
+	st.set_color(ca)
+	st.set_uv(ua)
+	st.add_vertex(a)
+	st.set_color(cb)
+	st.set_uv(ub)
+	st.add_vertex(b)
+	st.set_color(cc)
+	st.set_uv(uc)
+	st.add_vertex(c)
+
+
+func _emit_box_to_st(st: SurfaceTool, center: Vector3, rx: Vector3, uy: Vector3, fz: Vector3, size: Vector3, col: Color) -> void:
+	var hx: Vector3 = rx.normalized() * (size.x * 0.5)
+	var hy: Vector3 = uy.normalized() * (size.y * 0.5)
+	var hz: Vector3 = fz.normalized() * (size.z * 0.5)
+
+	var p000: Vector3 = center - hx - hy - hz
+	var p100: Vector3 = center + hx - hy - hz
+	var p110: Vector3 = center + hx + hy - hz
+	var p010: Vector3 = center - hx + hy - hz
+	var p001: Vector3 = center - hx - hy + hz
+	var p101: Vector3 = center + hx - hy + hz
+	var p111: Vector3 = center + hx + hy + hz
+	var p011: Vector3 = center - hx + hy + hz
+
+	var z0: Vector2 = Vector2.ZERO
+	_add_quad_oriented(st, p010, p110, p111, p011, z0, z0, z0, z0, col, col, col, col, uy)
+	_add_quad_oriented(st, p000, p001, p101, p100, z0, z0, z0, z0, col, col, col, col, -uy)
+	_add_quad_oriented(st, p100, p101, p111, p110, z0, z0, z0, z0, col, col, col, col, rx)
+	_add_quad_oriented(st, p000, p010, p011, p001, z0, z0, z0, z0, col, col, col, col, -rx)
+	_add_quad_oriented(st, p001, p011, p111, p101, z0, z0, z0, z0, col, col, col, col, fz)
+	_add_quad_oriented(st, p000, p100, p110, p010, z0, z0, z0, z0, col, col, col, col, -fz)
+
+
+func _emit_taper_frustum(st: SurfaceTool, y0: float, y1: float, r0: float, r1: float, sides: int, col: Color) -> void:
+	for k: int in range(sides):
+		var a0: float = TAU * float(k) / float(sides)
+		var a1: float = TAU * float(k + 1) / float(sides)
+		var b0: Vector3 = Vector3(cos(a0) * r0, y0, sin(a0) * r0)
+		var b1: Vector3 = Vector3(cos(a1) * r0, y0, sin(a1) * r0)
+		var t0: Vector3 = Vector3(cos(a0) * r1, y1, sin(a0) * r1)
+		var t1: Vector3 = Vector3(cos(a1) * r1, y1, sin(a1) * r1)
+		var mid_a: float = 0.5 * (a0 + a1)
+		var out_n: Vector3 = Vector3(cos(mid_a), 0.25, sin(mid_a)).normalized()
+		_add_quad_oriented(st, b0, t0, t1, b1, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, out_n)

@@ -24,3 +24,15 @@ Authentic, sun-warmed, lived-in **modern Vietnam road atmosphere** — clear, cr
   - Daylight / Overcast / Fog / Garage: `clipped > 0.98` strictly `< 1.5%`, `crushed < 0.06` `< 5.0%`, `mean_luma ~ 0.42-0.56`.
   - Night Driving: crisp road lane markings, reflective QCVN road signs, warm headlight throw (`>= 65m` forward readability), glowing dashboard gauges, zero pitch-black unreadable voids.
 - **Commercial IP Rule (`ADR-0006`):** Zero copyrighted real-world bus company logos or vehicle brand emblems inside repository assets.
+
+## 4. `vn_sleeper_40` Custom Livery UV Atlas Standard (`2048x2048`, `140 px/m`)
+Material slot `livery_body` uses a 1:1 orthographic non-overlapping layout (top-down image pixel coordinates, 10px safety bleed, zero mirrored text):
+- **LEFT SIDE (Driver Side, Front `-Z` at left):** `x=[172..1877], y=[24..525]` (`1705 x 501 px`)
+- **RIGHT SIDE (Door Side, Rear `+Z` at left, Front `-Z` at right):** `x=[172..1877], y=[557..1058]` (`1705 x 501 px`)
+- **ROOF PANEL (Front `-Z` at left):** `x=[172..1877], y=[1090..1440]` (`1705 x 350 px`)
+- **FRONT FASCIA:** `x=[220..570], y=[1476..1977]` (`350 x 501 px`)
+- **REAR PANEL:** `x=[680..1030], y=[1476..1977]` (`350 x 501 px`)
+- **ROOF AC POD:** `x=[1140..1520], y=[1476..1780]` (`380 x 304 px`)
+
+Reproducible Blender 5.3 builders live in `tools/blender/` (`generate_textures.py`, `build_vn_sleeper_40.py`, `build_vn_props.py`, `verify_assets.py`).
+

@@ -18,6 +18,39 @@ func reload_all() -> void:
 	economy = _load_json_dict("res://data/economy.json")
 
 
+func get_bus_by_id(bus_id: String) -> Dictionary:
+	var clean_id: String = bus_id.strip_edges()
+	if clean_id.is_empty():
+		return {}
+	var raw_list: Variant = buses.get("buses", [])
+	if not (raw_list is Array):
+		return {}
+	for item: Variant in raw_list:
+		if item is Dictionary and str((item as Dictionary).get("id", "")) == clean_id:
+			return item as Dictionary
+	return {}
+
+
+func get_route_by_id(route_id: String) -> Dictionary:
+	var clean_id: String = route_id.strip_edges()
+	if clean_id.is_empty():
+		return {}
+	var raw_list: Variant = routes.get("routes", [])
+	if not (raw_list is Array):
+		return {}
+	for item: Variant in raw_list:
+		if item is Dictionary and str((item as Dictionary).get("id", "")) == clean_id:
+			return item as Dictionary
+	return {}
+
+
+func load_route_detail(route_id: String) -> Dictionary:
+	var clean_id: String = route_id.strip_edges()
+	if clean_id.is_empty() or clean_id.contains("..") or clean_id.contains("/") or clean_id.contains("\\"):
+		return {}
+	return _load_json_dict("res://data/routes/%s.json" % clean_id)
+
+
 func _load_json_dict(res_path: String) -> Dictionary:
 	if not FileAccess.file_exists(res_path):
 		return {}

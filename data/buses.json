@@ -13,7 +13,24 @@
       "fuel_capacity_l": 400,
       "seats_count": 40,
       "price_vnd": 0,
-      "livery_uv_template": "res://assets/textures/liveries/vn_sleeper_40_template.png"
+      "livery_uv_template": "res://assets/textures/liveries/vn_sleeper_40_template.png",
+      "glb_path": "res://assets/models/buses/vn_sleeper_40.glb",
+      "wheelbase_m": 6.20,
+      "front_z": -3.35,
+      "rear_z": 2.85,
+      "front_half_track": 1.06,
+      "rear_half_track": 1.00,
+      "wheel_radius": 0.51,
+      "max_steer_deg": 44.0,
+      "suspension_rest_m": 0.42,
+      "suspension_travel_m": 0.26,
+      "center_of_mass_y": 1.30,
+      "gear_ratios": [5.80, 3.55, 2.25, 1.48, 1.00, 0.74],
+      "reverse_ratio": 5.10,
+      "final_drive": 4.33,
+      "max_torque_nm": 1650.0,
+      "idle_rpm": 650.0,
+      "redline_rpm": 2400.0
     },
     {
       "id": "vn_limousine_24",
@@ -28,7 +45,24 @@
       "fuel_capacity_l": 420,
       "seats_count": 24,
       "price_vnd": 185000000,
-      "livery_uv_template": "res://assets/textures/liveries/vn_limousine_24_template.png"
+      "livery_uv_template": "res://assets/textures/liveries/vn_limousine_24_template.png",
+      "glb_path": "res://assets/models/buses/vn_limousine_24.glb",
+      "wheelbase_m": 6.20,
+      "front_z": -3.35,
+      "rear_z": 2.85,
+      "front_half_track": 1.06,
+      "rear_half_track": 1.00,
+      "wheel_radius": 0.51,
+      "max_steer_deg": 44.0,
+      "suspension_rest_m": 0.42,
+      "suspension_travel_m": 0.26,
+      "center_of_mass_y": 1.34,
+      "gear_ratios": [5.80, 3.55, 2.25, 1.48, 1.00, 0.74],
+      "reverse_ratio": 5.10,
+      "final_drive": 4.11,
+      "max_torque_nm": 1850.0,
+      "idle_rpm": 650.0,
+      "redline_rpm": 2400.0
     }
   ]
 }

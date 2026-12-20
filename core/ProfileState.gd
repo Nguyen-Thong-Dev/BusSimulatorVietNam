@@ -1,55 +1,213 @@
 extends Node
 
 # Player Career, Fleet, Livery & Settings Persistence (Autoload: ProfileState)
+# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7)
 
 const SAVE_VERSION: int = 1
 
-var balance_vnd: int = 25000000
-var owned_buses: Array[String] = ["vn_sleeper_40"]
-var active_bus_id: String = "vn_sleeper_40"
-var active_livery_path: String = ""
-var steering_mode: int = 0
-var graphics_quality: String = "high"
-var target_fps: int = 60
+const DEFAULT_BALANCE_VND: int = 25000000
+const DEFAULT_ACTIVE_BUS_ID: String = "vn_sleeper_40"
+const DEFAULT_ACTIVE_LIVERY_PATH: String = ""
+const DEFAULT_STEERING_MODE: int = 0
+const DEFAULT_GEARBOX_MODE: int = 0
+const DEFAULT_MIRRORS_ENABLED: bool = true
+const DEFAULT_COCKPIT_SEAT_SUSPENSION: bool = true
+const DEFAULT_HIDE_AUX_HUD_IN_COCKPIT: bool = false
+const DEFAULT_TELEMETRY_OVERLAY_ENABLED: bool = false
+const DEFAULT_MASTER_VOLUME: float = 0.85
+const DEFAULT_GRAPHICS_QUALITY: String = "high"
+const DEFAULT_TARGET_FPS: int = 60
+
+var balance_vnd: int = DEFAULT_BALANCE_VND
+var owned_buses: Array[String] = [DEFAULT_ACTIVE_BUS_ID]
+var active_bus_id: String = DEFAULT_ACTIVE_BUS_ID
+var active_livery_path: String = DEFAULT_ACTIVE_LIVERY_PATH
+var steering_mode: int = DEFAULT_STEERING_MODE
+var gearbox_mode: int = DEFAULT_GEARBOX_MODE
+var mirrors_enabled: bool = DEFAULT_MIRRORS_ENABLED
+var cockpit_seat_suspension: bool = DEFAULT_COCKPIT_SEAT_SUSPENSION
+var hide_aux_hud_in_cockpit: bool = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
+var telemetry_overlay_enabled: bool = DEFAULT_TELEMETRY_OVERLAY_ENABLED
+var master_volume: float = DEFAULT_MASTER_VOLUME
+var graphics_quality: String = DEFAULT_GRAPHICS_QUALITY
+var target_fps: int = DEFAULT_TARGET_FPS
 
 
 func _ready() -> void:
 	load_profile()
 
 
-func load_profile() -> void:
-	if not FileAccess.file_exists(GameConstants.SAVE_FILE_PATH):
-		return
-	var f: FileAccess = FileAccess.open(GameConstants.SAVE_FILE_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	if not (parsed is Dictionary):
-		return
-	var d: Dictionary = parsed as Dictionary
-	balance_vnd = int(d.get("balance_vnd", balance_vnd))
-	active_bus_id = str(d.get("active_bus_id", active_bus_id))
-	active_livery_path = str(d.get("active_livery_path", ""))
-	steering_mode = int(d.get("steering_mode", steering_mode))
-	graphics_quality = str(d.get("graphics_quality", graphics_quality))
-	target_fps = int(d.get("target_fps", target_fps))
+func reset_to_defaults() -> void:
+	balance_vnd = DEFAULT_BALANCE_VND
+	owned_buses = [DEFAULT_ACTIVE_BUS_ID]
+	active_bus_id = DEFAULT_ACTIVE_BUS_ID
+	active_livery_path = DEFAULT_ACTIVE_LIVERY_PATH
+	steering_mode = DEFAULT_STEERING_MODE
+	gearbox_mode = DEFAULT_GEARBOX_MODE
+	mirrors_enabled = DEFAULT_MIRRORS_ENABLED
+	cockpit_seat_suspension = DEFAULT_COCKPIT_SEAT_SUSPENSION
+	hide_aux_hud_in_cockpit = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
+	telemetry_overlay_enabled = DEFAULT_TELEMETRY_OVERLAY_ENABLED
+	master_volume = DEFAULT_MASTER_VOLUME
+	graphics_quality = DEFAULT_GRAPHICS_QUALITY
+	target_fps = DEFAULT_TARGET_FPS
+
+
+func load_profile() -> bool:
+	return load_profile_from(GameConstants.SAVE_FILE_PATH)
 
 
 func save_profile() -> bool:
-	var f: FileAccess = FileAccess.open(GameConstants.SAVE_FILE_PATH, FileAccess.WRITE)
+	return save_profile_to(GameConstants.SAVE_FILE_PATH)
+
+
+func load_profile_from(path: String) -> bool:
+	var clean_path: String = path.strip_edges()
+	if clean_path.is_empty() or not FileAccess.file_exists(clean_path):
+		return false
+	var f: FileAccess = FileAccess.open(clean_path, FileAccess.READ)
 	if f == null:
 		return false
-	var payload: Dictionary = {
+	var raw_text: String = f.get_as_text()
+	f.close()
+	var parser := JSON.new()
+	if parser.parse(raw_text) != OK:
+		return false
+	var parsed: Variant = parser.data
+	if not (parsed is Dictionary):
+		return false
+	apply_from_dictionary(parsed as Dictionary)
+	return true
+
+
+func save_profile_to(path: String) -> bool:
+	var clean_path: String = path.strip_edges()
+	if clean_path.is_empty():
+		return false
+	var base_dir: String = clean_path.get_base_dir()
+	if not base_dir.is_empty():
+		var abs_dir: String = ProjectSettings.globalize_path(base_dir) if (base_dir.begins_with("user://") or base_dir.begins_with("res://")) else base_dir
+		if not abs_dir.is_empty():
+			DirAccess.make_dir_recursive_absolute(abs_dir)
+	var f: FileAccess = FileAccess.open(clean_path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(to_dictionary(), "\t"))
+	f.close()
+	return true
+
+
+func to_dictionary() -> Dictionary:
+	var buses_export: Array = []
+	for bus_id: String in owned_buses:
+		buses_export.append(bus_id)
+	return {
 		"save_version": SAVE_VERSION,
 		"balance_vnd": balance_vnd,
-		"owned_buses": owned_buses,
+		"owned_buses": buses_export,
 		"active_bus_id": active_bus_id,
 		"active_livery_path": active_livery_path,
 		"steering_mode": steering_mode,
+		"gearbox_mode": gearbox_mode,
+		"mirrors_enabled": mirrors_enabled,
+		"cockpit_seat_suspension": cockpit_seat_suspension,
+		"hide_aux_hud_in_cockpit": hide_aux_hud_in_cockpit,
+		"telemetry_overlay_enabled": telemetry_overlay_enabled,
+		"master_volume": master_volume,
 		"graphics_quality": graphics_quality,
 		"target_fps": target_fps,
 	}
-	f.store_string(JSON.stringify(payload, "\t"))
-	f.close()
-	return true
+
+
+func apply_from_dictionary(d: Dictionary) -> void:
+	balance_vnd = _safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND)
+
+	var loaded_buses: Array[String] = []
+	var raw_buses: Variant = d.get("owned_buses", null)
+	if raw_buses is Array:
+		for item: Variant in raw_buses:
+			if typeof(item) == TYPE_STRING:
+				var bus_id: String = (item as String).strip_edges()
+				if not bus_id.is_empty() and not loaded_buses.has(bus_id):
+					loaded_buses.append(bus_id)
+	if loaded_buses.is_empty():
+		loaded_buses.append(DEFAULT_ACTIVE_BUS_ID)
+	owned_buses = loaded_buses
+
+	var loaded_active_bus: String = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
+	active_bus_id = loaded_active_bus if not loaded_active_bus.is_empty() else DEFAULT_ACTIVE_BUS_ID
+	active_livery_path = _safe_string(d, "active_livery_path", DEFAULT_ACTIVE_LIVERY_PATH)
+	steering_mode = clampi(
+		_safe_int(d, "steering_mode", DEFAULT_STEERING_MODE),
+		GameConstants.SteeringMode.WHEEL,
+		GameConstants.SteeringMode.TILT_GYRO
+	)
+	gearbox_mode = clampi(
+		_safe_int(d, "gearbox_mode", DEFAULT_GEARBOX_MODE),
+		GameConstants.GearboxMode.AUTO,
+		GameConstants.GearboxMode.MANUAL
+	)
+	mirrors_enabled = _safe_bool(d, "mirrors_enabled", DEFAULT_MIRRORS_ENABLED)
+	cockpit_seat_suspension = _safe_bool(d, "cockpit_seat_suspension", DEFAULT_COCKPIT_SEAT_SUSPENSION)
+	hide_aux_hud_in_cockpit = _safe_bool(d, "hide_aux_hud_in_cockpit", DEFAULT_HIDE_AUX_HUD_IN_COCKPIT)
+	telemetry_overlay_enabled = _safe_bool(d, "telemetry_overlay_enabled", DEFAULT_TELEMETRY_OVERLAY_ENABLED)
+	master_volume = clampf(_safe_float(d, "master_volume", DEFAULT_MASTER_VOLUME), 0.0, 1.0)
+
+	var loaded_quality: String = _safe_string(d, "graphics_quality", DEFAULT_GRAPHICS_QUALITY).strip_edges().to_lower()
+	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else DEFAULT_GRAPHICS_QUALITY
+	target_fps = clampi(_safe_int(d, "target_fps", DEFAULT_TARGET_FPS), 30, 120)
+
+
+func _safe_int(d: Dictionary, key: String, default_val: int) -> int:
+	if not d.has(key):
+		return default_val
+	var v: Variant = d[key]
+	match typeof(v):
+		TYPE_INT:
+			return int(v)
+		TYPE_FLOAT:
+			var fv: float = float(v)
+			return int(round(fv)) if is_finite(fv) else default_val
+		TYPE_STRING:
+			var sv: String = (v as String).strip_edges()
+			return sv.to_int() if sv.is_valid_int() else default_val
+		_:
+			return default_val
+
+
+func _safe_float(d: Dictionary, key: String, default_val: float) -> float:
+	if not d.has(key):
+		return default_val
+	var v: Variant = d[key]
+	match typeof(v):
+		TYPE_FLOAT:
+			var fv: float = float(v)
+			return fv if is_finite(fv) else default_val
+		TYPE_INT:
+			return float(v)
+		TYPE_STRING:
+			var sv: String = (v as String).strip_edges()
+			if sv.is_valid_float():
+				var parsed_f: float = sv.to_float()
+				return parsed_f if is_finite(parsed_f) else default_val
+			return default_val
+		_:
+			return default_val
+
+
+func _safe_bool(d: Dictionary, key: String, default_val: bool) -> bool:
+	if not d.has(key):
+		return default_val
+	var v: Variant = d[key]
+	if typeof(v) == TYPE_BOOL:
+		return bool(v)
+	return default_val
+
+
+func _safe_string(d: Dictionary, key: String, default_val: String) -> String:
+	if not d.has(key):
+		return default_val
+	var v: Variant = d[key]
+	if typeof(v) == TYPE_STRING:
+		return v as String
+	return default_val

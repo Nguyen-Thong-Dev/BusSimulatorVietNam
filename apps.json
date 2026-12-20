@@ -1,0 +1,47 @@
+{
+  "name": "Bus Simulator Viet Nam",
+  "identifier": "com.bsvnstudio.bussimulatorvietnam.source",
+  "subtitle": "Authentic Vietnamese Sleeper Bus Simulator (iOS SideStore Market Test)",
+  "description": "Official SideStore Market Test repository for Bus Simulator Viet Nam built on Godot 4.7.2 (Forward Mobile Metal).",
+  "sourceURL": "https://raw.githubusercontent.com/Nguyen-Thong-Dev/BusSimulatorVietNam/main/apps.json",
+  "iconURL": "https://raw.githubusercontent.com/Nguyen-Thong-Dev/BusSimulatorVietNam/main/assets/textures/icon_bsvn_1024.png",
+  "website": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam",
+  "tintColor": "#D9381E",
+  "featuredApps": [
+    "com.bsvnstudio.bussimulatorvietnam"
+  ],
+  "apps": [
+    {
+      "name": "Bus Simulator Viet Nam",
+      "bundleIdentifier": "com.bsvnstudio.bussimulatorvietnam",
+      "developerName": "BSVN Studio",
+      "subtitle": "Authentic Vietnamese Sleeper Bus Simulator",
+      "localizedDescription": "Drive authentic 12.2m Vietnamese sleeper buses (xe khach giuong nam) with 3D cockpit, live mirrors, air brakes, retarder, and custom PNG liveries.",
+      "iconURL": "https://raw.githubusercontent.com/Nguyen-Thong-Dev/BusSimulatorVietNam/main/assets/textures/icon_bsvn_1024.png",
+      "tintColor": "#D9381E",
+      "category": "games",
+      "screenshotURLs": [],
+      "version": "0.1.0",
+      "versionDate": "2026-12-20",
+      "versionDescription": "Bus Simulator Viet Nam v0.1.0 Market Test build - Core Sleeper Bus Driving Sandbox.",
+      "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.0/BusSimulatorVietNam-0.1.0-unsigned.ipa",
+      "size": 0,
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-20",
+          "localizedDescription": "Bus Simulator Viet Nam v0.1.0 Market Test build - Core Sleeper Bus Driving Sandbox.",
+          "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.0/BusSimulatorVietNam-0.1.0-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

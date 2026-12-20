@@ -48,6 +48,7 @@ func _run_all() -> void:
 		inst.queue_free()
 		await process_frame
 		await process_frame
+		await create_timer(0.08).timeout
 
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check("Zero leaked orphan nodes", orphans_after - orphans_before == 0, "before=%d after=%d" % [orphans_before, orphans_after])

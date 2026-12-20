@@ -43,8 +43,10 @@ $tmpErr = [System.IO.Path]::GetTempFileName()
 
 try {
     $proc = Start-Process -FilePath $godot -ArgumentList $argList -WorkingDirectory $ProjectPath -NoNewWindow -PassThru -RedirectStandardOutput $tmpOut -RedirectStandardError $tmpErr
+    $null = $proc.Handle
     $exited = $proc.WaitForExit($TimeoutSec * 1000)
     if (-not $exited) {
+        try { & taskkill /PID $proc.Id /T /F 2>$null | Out-Null } catch {}
         try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
         if (Test-Path $tmpOut) { Get-Content $tmpOut -Raw | Write-Host }
         if (Test-Path $tmpErr) { Get-Content $tmpErr -Raw | Write-Host }
@@ -52,7 +54,7 @@ try {
         exit 124
     }
     $proc.WaitForExit()
-    $code = $proc.ExitCode
+    $code = if ($null -ne $proc.ExitCode) { [int]$proc.ExitCode } else { 1 }
     $o = ""
     $e = ""
     if (Test-Path $tmpOut) {
@@ -63,7 +65,18 @@ try {
         $e = Get-Content $tmpErr -Raw
         if ($e) { Write-Host $e.TrimEnd() }
     }
-    if ($code -eq 0 -and ($e -match "SCRIPT ERROR:" -or $e -match "Parse Error:" -or $e -match "Failed to load script" -or $e -match "CrashHandlerException" -or $e -match "Vulkan device was lost" -or $o -match "CrashHandlerException")) {
+    if ($null -eq $o) { $o = "" }
+    if ($null -eq $e) { $e = "" }
+    if ($code -eq 0 -and (
+        $e -match "SCRIPT ERROR:" -or
+        $e -match "Parse Error:" -or
+        $e -match "Failed to load script" -or
+        $e -match "CrashHandlerException" -or
+        $e -match "Vulkan device was lost" -or
+        $e -match "ObjectDB instances were leaked|resources still in use at exit" -or
+        $o -match "CrashHandlerException" -or
+        $o -match "ObjectDB instances were leaked|resources still in use at exit"
+    )) {
         $code = 1
     }
     exit $code

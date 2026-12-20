@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.0.0` (Pre-Kickoff Studio Bootstrap)
+> **Version:** `v0.1.0` (Core Sleeper Bus Driving Sandbox — Frozen for Wave 1)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -12,15 +12,17 @@
 4. `ProfileState` -> `res://core/ProfileState.gd`
 5. `DLCManager` -> `res://core/DLCManager.gd`
 
-*(Future Stage A/B autoloads such as `AudioManager` and `StoreService` must be frozen here before registering in `project.godot`.)*
+*(Scene-level managers in `scenes/Main.tscn` such as `AudioManager`, `EnvironmentLighting`, `RoadBuilder`, `BusController`, `DrivingHUD` communicate strictly via `EventBus` and frozen method contracts below.)*
 
 ---
 
-## 2. Frozen 3D Physics Layers & Masks (`core/GameConstants.gd`)
+## 2. Frozen 3D Physics Layers, Masks & Visual Render Layers (`core/GameConstants.gd`)
+
+### 2.1 Physics Layers (3D)
 | Bit | Constant | Name | Purpose |
 | :---: | :--- | :--- | :--- |
-| `1 << 0` | `LAYER_ROAD_TERRAIN` | `ROAD_TERRAIN` | Highway mesh, bridges, terminal tarmac, terrain |
-| `1 << 1` | `LAYER_STATIC_PROPS` | `STATIC_PROPS` | Buildings, guardrails, signs, trees, toll booths |
+| `1 << 0` | `LAYER_ROAD_TERRAIN` | `ROAD_TERRAIN` | Highway mesh, bridges, terminal tarmac, bumps/potholes, terrain |
+| `1 << 1` | `LAYER_STATIC_PROPS` | `STATIC_PROPS` | Buildings, guardrails, signs, trees, toll booths, slalom cones |
 | `1 << 2` | `LAYER_PLAYER_BUS` | `PLAYER_BUS` | Player sleeper bus chassis & wheels |
 | `1 << 3` | `LAYER_TRAFFIC_VEHICLE` | `TRAFFIC_VEHICLE` | AI cars, trucks, rival buses |
 | `1 << 4` | `LAYER_MOTORBIKE_AI` | `MOTORBIKE_AI` | AI Vietnamese motorbikes (`xe may`) |
@@ -28,6 +30,18 @@
 | `1 << 6` | `LAYER_INTERACT_TRIGGER` | `INTERACT_TRIGGER` | Terminal bay, fuel pump, rest-stop trigger zones |
 | `1 << 7` | `LAYER_TOLL_AND_GATE` | `TOLL_AND_GATE` | BOT toll barrier gates & detection zones |
 | `1 << 8` | `LAYER_CAMERA_OCCLUDER` | `CAMERA_OCCLUDER` | Overpasses/tunnels blocking chase camera |
+| `1 << 9` | `LAYER_COCKPIT_INTERACT` | `COCKPIT_INTERACT` | 3D clickable cockpit dashboard buttons (raycast only, zero physics collision) |
+
+- `MASK_BUS_COLLISION = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS | LAYER_TRAFFIC_VEHICLE | LAYER_MOTORBIKE_AI | LAYER_TOLL_AND_GATE`
+- `MASK_WHEEL_RAY = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS`
+- `MASK_CAMERA_SPRING = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS`
+
+### 2.2 Visual Render Layers (`VisualInstance3D.layers` & `Camera3D.cull_mask`)
+- `VISUAL_LAYER_WORLD = 1 << 0` (Bit 0): Road, terrain, props, QCVN signs, exterior bus chassis/wheels.
+- `VISUAL_LAYER_COCKPIT = 1 << 1` (Bit 1): 1P cockpit interior trims, dashboard, steering wheel, frosted rear partition.
+- `VISUAL_LAYER_MIRROR_SURFACE = 1 << 2` (Bit 2): Left/right mirror glass quads (`MirrorSurface_L/R`) receiving live `SubViewport` textures.
+- **Main Camera `cull_mask`:** `VISUAL_LAYER_WORLD | VISUAL_LAYER_COCKPIT | VISUAL_LAYER_MIRROR_SURFACE` (`7`).
+- **Mirror SubViewport Camera `cull_mask`:** `VISUAL_LAYER_WORLD` (`1`) ONLY — prevents mirror feedback loops and avoids re-rendering cockpit interior geometry on mobile GPU.
 
 ---
 
@@ -36,28 +50,101 @@
 - `MAX_DRAW_CALLS_MOBILE = 350` (target `160-280`)
 - `BASE_PACKAGE_TARGET_MB = 150` (both iOS `.ipa` and Android `.apk` / `.aab`)
 - `DLC_MAX_PACK_BYTES = 1932735283` (`1.8 GiB`, Asset-Only `.pck`)
+- `RETARDER_MAX_LEVEL = 3`
+- `AIR_PRESSURE_MAX_BAR = 10.0`
+- `AIR_PRESSURE_LOW_BAR = 4.5`
 - `SteeringMode`: `WHEEL = 0`, `BUTTONS = 1`, `TILT_GYRO = 2`
 - `CameraMode`: `COCKPIT_1P = 0`, `CHASE_3P = 1`, `CHASE_FAR = 2`, `ORBIT_CINEMATIC = 3`, `REVERSE_CAM = 4`
 - `WeatherType`: `DRY_SUNNY = 0`, `OVERCAST_HUMID = 1`, `MONSOON_RAIN = 2`, `HIGHLAND_FOG = 3`
+- `GearboxMode`: `AUTO = 0`, `MANUAL = 1`
+- `AutoGear`: `PARK = 0`, `REVERSE = 1`, `NEUTRAL = 2`, `DRIVE = 3`
+- `TimePreset`: `DAY = 0`, `SUNSET = 1`, `NIGHT = 2`
 
 ---
 
-## 4. Frozen Bus GLB Node & Custom Livery Contract
-Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST expose:
-- **Animated sub-nodes:** `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `SteeringWheel`, `Wiper_L`, `Wiper_R`, `Door_Front`, `Door_Mid`, `Mirror_L`, `Mirror_R`, `Needle_Speed`, `Needle_RPM`, `GearLever`.
-- **Custom Livery Material Slot:** Outer painted body panels bound to material named `livery_body` mapped cleanly to a `2048x2048` template PNG (`assets/textures/liveries/<bus_id>_template.png`).
-- **Safe User Livery Import (`user://liveries/*.png`):** Runtime loader validates PNG magic header, enforces max resolution `2048x2048` (downscales larger images safely before GPU upload to prevent iOS JetSam OOM), and frees previous `ImageTexture` cleanly.
+## 4. Frozen Bus GLB Node, Coordinate & Custom Livery Contract (`vn_sleeper_40`)
+Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform strictly to:
+- **Real-world Metric Scale & Orientation:** Forward `-Z`, Right `+X`, Up `+Y`, tires flush on `Y = 0.0`.
+- **Dimensions (`vn_sleeper_40`):** Length `12.18m` (`Z: -6.09m` nose to `+6.09m` tail), Width `2.50m` (`X: -1.25m` to `+1.25m`), Height `3.58m` (`Y: 0.0m` to `3.58m`).
+- **Wheelbase & Axle Pivot Coordinates:**
+  - `Wheel_FL`: `Vector3(-1.06, 0.51, -3.35)` (radius `0.51m`)
+  - `Wheel_FR`: `Vector3(1.06, 0.51, -3.35)` (radius `0.51m`)
+  - `Wheel_RL`: `Vector3(-1.00, 0.51, 2.85)` (dual wheel, radius `0.51m`)
+  - `Wheel_RR`: `Vector3(1.00, 0.51, 2.85)` (dual wheel, radius `0.51m`)
+- **Required Named Sub-Nodes (discovered via recursive `find_child`):**
+  - Core structural & animated: `Body_Chassis`, `Cockpit_Interior`, `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `SteeringWheel`, `Wiper_L`, `Wiper_R`, `Door_Front`, `Door_Mid`, `Mirror_L`, `Mirror_R`, `MirrorSurface_L`, `MirrorSurface_R`, `Needle_Speed`, `Needle_RPM`, `GearLever`, `Dash_LCD_Surface`.
+  - Lighting emissive surfaces: `Light_Head_L`, `Light_Head_R`, `Light_Brake_L`, `Light_Brake_R`, `Light_Turn_FL`, `Light_Turn_FR`, `Light_Turn_RL`, `Light_Turn_RR`, `Light_Reverse_L`, `Light_Reverse_R`, `Dash_Backlight`.
+  - Interactive 3D Dashboard Buttons (clicked in 1P via raycast on `LAYER_COCKPIT_INTERACT`): `Btn_Headlights`, `Btn_HighBeam`, `Btn_Hazard`, `Btn_Wiper`, `Btn_DoorFront`, `Btn_DoorMid`, `Btn_ParkingBrake`, `Btn_Retarder`.
+- **Standard Anchor Coordinates (`vn_sleeper_40` local space):**
+  - Driver 1P Eye Base: `Vector3(-0.68, 2.20, -4.18)` (resting pitch `-6.5 deg`, `FOV = 74 deg`)
+  - Mirror Left Camera Mount: `Vector3(-1.38, 2.22, -5.60)`
+  - Mirror Right Camera Mount: `Vector3(1.32, 2.22, -6.20)`
+  - Reverse Camera Mount: `Vector3(0.0, 3.15, 6.10)`
+  - Headlight SpotLight L/R: `Vector3(-0.92, 0.95, -6.08)` / `Vector3(0.92, 0.95, -6.08)`
+- **Custom Livery Material Slot:** Outer painted body panels bound to material named `livery_body` mapped cleanly to a non-overlapping `2048x2048` template PNG (`assets/textures/liveries/vn_sleeper_40_template.png`) with default original colorway (`assets/textures/liveries/vn_sleeper_40_default.png`).
+- **Mirror SubViewport Budget (`v0.1.0`):** Two `SubViewport` nodes (`256x384`), alternating 30Hz updates (`UPDATE_ONCE` on odd/even frames), `cull_mask = VISUAL_LAYER_WORLD`, automatically paused (`UPDATE_DISABLED`) whenever camera is not `COCKPIT_1P` or `ProfileState.mirrors_enabled == false`.
+- **Safe User Livery Import (`user://liveries/*.png`):** Runtime loader validates PNG magic header, enforces max resolution `2048x2048`, and frees previous `ImageTexture` cleanly.
 
 ---
 
-## 5. Frozen `EventBus` Signals (`core/EventBus.gd`)
-- Driving: `bus_speed_changed`, `bus_fuel_changed`, `bus_damage_changed`, `bus_lights_changed`, `bus_doors_changed`, `bus_horn_triggered`, `bus_camera_mode_changed`
-- Route/Economy: `route_started`, `terminal_arrived`, `passengers_boarded`, `toll_paid`, `traffic_violation`, `route_completed`
-- World/UI/DLC/Store: `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_return_to_garage`, `dlc_pack_status_changed`, `store_entitlement_updated`
+## 5. Frozen Route Data Contract (`data/routes/rt00_test_corridor.json`)
+`RoadBuilder.gd` reads `res://data/routes/rt00_test_corridor.json` with keys:
+- `id`: `"rt00_test_corridor"`
+- `is_closed_loop`: `true`
+- `total_length_m`: approx `4500.0`
+- `control_points`: Array of `{ "x": float, "y": float, "z": float, "width_m": float, "bank_deg": float, "zone": String }` forming a smooth closed Catmull-Rom spline without self-intersection.
+- `surface_features`: Array of road surface perturbation definitions (`"speed_bump"`, `"washboard"`, `"asymmetric_pothole"`) with `s_start`, `s_end`, `amplitude_m`, `wavelength_m`, `side` (`"both" | "left" | "right" | "alternating"`), applied directly to road mesh vertices & matching `ConcavePolygonShape3D` collision so visual & physical surfaces match 1:1.
+- `zones`: Dictionary keyed by `"yard"`, `"bumps"`, `"mountain"`, `"highway"`, each specifying `{ "label_vi": String, "s_m": float, "lateral_offset_m": float }` for Sandbox Teleport and route progress display.
+- `props`: Array of roadside QCVN sign, guardrail, chevron, convex mirror, slalom cone, lamp post, and foliage placements.
 
 ---
 
-## 6. Pause, Input & Store Safety Invariants
-- Driving world container uses `PROCESS_MODE_PAUSABLE`; pause/settings/garage modals use `PROCESS_MODE_ALWAYS`.
-- Suppress `InputEvent.DEVICE_ID_EMULATION` in mouse button handlers (prevents iOS double-taps) while preserving multi-touch simultaneous steering + pedal inputs on iOS & Android.
-- `StoreService` (Stage B) isolates StoreKit 2 (iOS) & Google Play Billing (Android) behind a clean offline-safe mock interface during Stage A SideStore/APK testing.
+## 6. Frozen `EventBus` Signals (`core/EventBus.gd`)
+- Driving Core:
+  - Frozen `BusController.set_control_inputs(throttle: float, brake: float, steer: float)` (`throttle/brake` in `[0.0..1.0]`, `steer` in `[-1.0=LEFT..+1.0=RIGHT]`)
+  - `bus_speed_changed(speed_kmh: float, rpm: float, gear_label: String)`
+  - `bus_drivetrain_changed(gearbox_mode: int, auto_gear: int, current_gear: int, retarder_level: int, parking_brake: bool, air_pressure_bar: float)`
+  - `bus_fuel_changed(fuel_liters: float, max_fuel_liters: float)`
+  - `bus_damage_changed(integrity_ratio: float, impact_pos: Vector3)`
+  - `bus_lights_changed(headlights_on: bool, high_beam_on: bool, turn_dir: int, hazard_on: bool)`
+  - `bus_wipers_changed(wiper_level: int)`
+  - `bus_doors_changed(is_open: bool)`
+  - `bus_doors_state_changed(front_open: bool, mid_open: bool)`
+  - `bus_horn_triggered(horn_id: String, active: bool)`
+  - `bus_camera_mode_changed(mode_id: String)`
+  - `bus_telemetry_updated(telemetry: Dictionary)`
+  - `bus_suspension_bump(wheel_index: int, impact_intensity: float)`
+  - `bus_air_brake_release(is_parking: bool, intensity: float)`
+- Sandbox & Cockpit Controls:
+  - `cockpit_button_pressed(action_id: String)`
+  - `sandbox_teleport_requested(zone_id: String)`
+  - `sandbox_rescue_requested()`
+  - `sandbox_time_preset_requested(preset: int)`
+  - `settings_changed()`
+- Route/Economy (Stage A v0.2+):
+  - `route_started`, `terminal_arrived`, `passengers_boarded`, `toll_paid`, `traffic_violation`, `route_completed`
+- World/UI/DLC/Store:
+  - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_return_to_garage`, `dlc_pack_status_changed`, `store_entitlement_updated`
+
+---
+
+## 7. Profile Persistence Contract (`core/ProfileState.gd`)
+Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
+- `balance_vnd: int`, `owned_buses: Array[String]`, `active_bus_id: String`, `active_livery_path: String`
+- `steering_mode: int` (`0=WHEEL, 1=BUTTONS, 2=TILT_GYRO`)
+- `gearbox_mode: int` (`0=AUTO, 1=MANUAL`)
+- `mirrors_enabled: bool` (default `true`)
+- `cockpit_seat_suspension: bool` (default `true`)
+- `hide_aux_hud_in_cockpit: bool` (default `false`)
+- `telemetry_overlay_enabled: bool` (default `false`)
+- `master_volume: float` (default `0.85`)
+- `graphics_quality: String` (default `"high"`), `target_fps: int` (default `60`)
+
+---
+
+## 8. Pause, Input & Store Safety Invariants
+- Driving world container uses `PROCESS_MODE_PAUSABLE`; pause/settings modals use `PROCESS_MODE_ALWAYS`.
+- Suppress `InputEvent.DEVICE_ID_EMULATION` in mouse button/motion handlers while preserving simultaneous multi-touch steering + analog vertical-swipe throttle/brake + horn/indicators on iOS & Android.
+- All HUD controls respect `DisplayServer.get_display_safe_area()` for `19.5:9` notched iPhones & Android devices.
+- Zero emoji glyphs anywhere; all HUD icons drawn via `ui/VectorIconDrawer.gd`.
+- `export_presets.cfg` keeps empty `application/app_store_team_id=""` (1 occurrence) for iOS CI and empty Android keystore fields (1 occurrence each) for Android CI.

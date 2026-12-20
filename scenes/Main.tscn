@@ -1,6 +1,63 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scenes/Main.gd" id="1_main"]
+[ext_resource type="Script" path="res://world/EnvironmentLighting.gd" id="2_env"]
+[ext_resource type="Script" path="res://world/WorldStreamer.gd" id="3_world"]
+[ext_resource type="Script" path="res://gameplay/BusController.gd" id="4_bus"]
+[ext_resource type="Script" path="res://world/AudioManager.gd" id="5_audio"]
+[ext_resource type="Script" path="res://ui/DrivingHUD.gd" id="6_hud"]
+[ext_resource type="Script" path="res://ui/TelemetryOverlay.gd" id="7_telemetry"]
+[ext_resource type="Script" path="res://ui/SettingsModal.gd" id="8_settings"]
 
 [node name="Main" type="Node"]
+process_mode = 3
 script = ExtResource("1_main")
+
+[node name="WorldContainer" type="Node3D" parent="."]
+process_mode = 1
+
+[node name="EnvironmentLighting" type="Node3D" parent="WorldContainer"]
+script = ExtResource("2_env")
+
+[node name="WorldStreamer" type="Node3D" parent="WorldContainer"]
+script = ExtResource("3_world")
+
+[node name="PlayerBus" type="RigidBody3D" parent="WorldContainer"]
+script = ExtResource("4_bus")
+
+[node name="AudioManager" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("5_audio")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 10
+
+[node name="DrivingHUD" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_hud")
+
+[node name="TelemetryOverlay" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("7_telemetry")
+
+[node name="SettingsModal" type="Control" parent="UILayer"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_settings")

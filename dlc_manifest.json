@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "stage": "stage_a_market_test",
+  "engine_version": "4.7.2",
+  "base_version": "0.1.0",
+  "asset_only": true,
+  "max_pack_bytes": 1932735283,
+  "stream_chunk_bytes": 65536,
+  "hash_chunk_bytes": 1048576,
+  "packs": []
+}

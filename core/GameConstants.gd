@@ -3,6 +3,7 @@ extends Node
 # Frozen Studio & Gameplay Constants (Autoload: GameConstants)
 # Single Source of Truth: docs/studio/TECH_CONTRACTS.md
 
+# --- 3D Physics Layers (TECH_CONTRACTS.md Section 2.1) ---
 const LAYER_ROAD_TERRAIN: int = 1 << 0
 const LAYER_STATIC_PROPS: int = 1 << 1
 const LAYER_PLAYER_BUS: int = 1 << 2
@@ -12,19 +13,31 @@ const LAYER_PEDESTRIAN: int = 1 << 5
 const LAYER_INTERACT_TRIGGER: int = 1 << 6
 const LAYER_TOLL_AND_GATE: int = 1 << 7
 const LAYER_CAMERA_OCCLUDER: int = 1 << 8
+const LAYER_COCKPIT_INTERACT: int = 1 << 9
 
 const MASK_BUS_COLLISION: int = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS | LAYER_TRAFFIC_VEHICLE | LAYER_MOTORBIKE_AI | LAYER_TOLL_AND_GATE
+const MASK_WHEEL_RAY: int = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS
 const MASK_CAMERA_SPRING: int = LAYER_ROAD_TERRAIN | LAYER_STATIC_PROPS
 
-# Budgets & Target Engine
+# --- Visual Render Layers (TECH_CONTRACTS.md Section 2.2) ---
+const VISUAL_LAYER_WORLD: int = 1 << 0
+const VISUAL_LAYER_COCKPIT: int = 1 << 1
+const VISUAL_LAYER_MIRROR_SURFACE: int = 1 << 2
+const VISUAL_MASK_MAIN_CAM: int = VISUAL_LAYER_WORLD | VISUAL_LAYER_COCKPIT | VISUAL_LAYER_MIRROR_SURFACE
+const VISUAL_MASK_MIRROR_CAM: int = VISUAL_LAYER_WORLD
+
+# --- Budgets, Target Engine & Drivetrain Constants (TECH_CONTRACTS.md Section 3) ---
 const TARGET_ENGINE_VERSION: String = "4.7.2"
 const MAX_DRAW_CALLS_MOBILE: int = 350
 const BASE_PACKAGE_TARGET_MB: int = 150
 const DLC_MAX_PACK_BYTES: int = 1932735283
 const DLC_STREAM_CHUNK_BYTES: int = 65536
 const DLC_HASH_CHUNK_BYTES: int = 1048576
+const RETARDER_MAX_LEVEL: int = 3
+const AIR_PRESSURE_MAX_BAR: float = 10.0
+const AIR_PRESSURE_LOW_BAR: float = 4.5
 
-# Steering & Camera Modes
+# --- Steering, Camera, Weather, Drivetrain & Time Enums ---
 enum SteeringMode {
 	WHEEL = 0,
 	BUTTONS = 1,
@@ -46,6 +59,25 @@ enum WeatherType {
 	HIGHLAND_FOG = 3,
 }
 
+enum GearboxMode {
+	AUTO = 0,
+	MANUAL = 1,
+}
+
+enum AutoGear {
+	PARK = 0,
+	REVERSE = 1,
+	NEUTRAL = 2,
+	DRIVE = 3,
+}
+
+enum TimePreset {
+	DAY = 0,
+	SUNSET = 1,
+	NIGHT = 2,
+}
+
+# --- User Storage Paths ---
 const SAVE_FILE_PATH: String = "user://bsvn_profile_save.json"
 const LIVERY_USER_DIR: String = "user://liveries"
 const DLC_USER_DIR: String = "user://dlc"
