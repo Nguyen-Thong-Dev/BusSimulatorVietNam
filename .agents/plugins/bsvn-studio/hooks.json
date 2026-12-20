@@ -1,0 +1,25 @@
+{
+  "bsvn-session-boot": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python hooks/session_start.py",
+        "timeout": 10
+      }
+    ]
+  },
+  "bsvn-pretool-safety": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|call_mcp_tool|execute_blender_code",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/pre_tool_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

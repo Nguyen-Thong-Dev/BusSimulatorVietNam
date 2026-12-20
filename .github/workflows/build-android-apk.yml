@@ -1,0 +1,239 @@
+name: Build Android arm64 APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override (e.g. 0.1.0; defaults to project.godot)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.7.2"
+      MAX_BASE_BYTES: "157286400"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Version and Release Metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION="${REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION="${INPUT_VERSION#v}"
+            TAG_NAME="v${VERSION}"
+          else
+            VERSION="$(python3 -c 'import re; text=open("project.godot", encoding="utf-8").read(); m=re.search(r"config/version=\"([^\"]+)\"", text); print(m.group(1) if m else "0.1.0")')"
+            TAG_NAME="v${VERSION}"
+          fi
+          APK_NAME="BusSimulatorVietNam-${VERSION}-arm64.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "[META] version=${VERSION} tag=${TAG_NAME} apk=${APK_NAME}"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Run Static Audit, 0-Emoji, Asset-Only DLC & Secret Gate
+        run: python3 tools/ci/static_audit.py
+
+      - name: Setup Android SDK (cmdline-tools, build-tools 35.0.0, platforms android-35)
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT"
+
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "[ANDROID] Installing Android cmdline-tools..."
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline_extract
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline_extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;35.0.0" "platforms;android-35"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Install Godot 4.7.2 Linux & Export Templates
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o /tmp/godot_linux.zip
+          unzip -q /tmp/godot_linux.zip -d /tmp/godot
+          chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --version
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/godot_templates.tpz
+          unzip -q /tmp/godot_templates.tpz -d /tmp/godot_templates_raw
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$TPL_DIR"
+          cp -r /tmp/godot_templates_raw/templates/* "$TPL_DIR/"
+          ls -la "$TPL_DIR" | head -n 20
+
+      - name: Import Godot Project Headless
+        run: |
+          "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path . --import --quit
+
+      - name: Generate Ephemeral CI Keystore & Configure Godot Android Toolchain
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="/tmp/bsvn-ci-debug.keystore"
+          rm -f "$KEYSTORE_PATH"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=BSVN Studio Market Test, OU=MobileQA, O=BSVN Studio, C=VN"
+
+          mkdir -p "$HOME/.config/godot" .godot
+          for cfg_name in "editor_settings-4.7.tres" "editor_settings-4.tres"; do
+            cat > "$HOME/.config/godot/${cfg_name}" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${KEYSTORE_PATH}"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          done
+
+          cat > .godot/export_credentials.cfg <<EOF
+          [preset.1.options]
+
+          keystore/debug="${KEYSTORE_PATH}"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          keystore/release="${KEYSTORE_PATH}"
+          keystore/release_user="androiddebugkey"
+          keystore/release_password="android"
+          EOF
+
+          python3 - <<'PY'
+          path = "export_presets.cfg"
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          replacements = [
+              ('keystore/debug=""', 'keystore/debug="/tmp/bsvn-ci-debug.keystore"'),
+              ('keystore/debug_user=""', 'keystore/debug_user="androiddebugkey"'),
+              ('keystore/debug_password=""', 'keystore/debug_password="android"'),
+              ('keystore/release=""', 'keystore/release="/tmp/bsvn-ci-debug.keystore"'),
+              ('keystore/release_user=""', 'keystore/release_user="androiddebugkey"'),
+              ('keystore/release_password=""', 'keystore/release_password="android"'),
+          ]
+          for old, new in replacements:
+              assert text.count(old) == 1, f"Expected 1 occurrence of {old}, found {text.count(old)}"
+              text = text.replace(old, new, 1)
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          print("[ANDROID-CI] Applied ephemeral CI keystore paths to .godot/export_credentials.cfg and runner export_presets.cfg.")
+          PY
+
+      - name: Export Android arm64-v8a APK
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/android dist
+          OUT_APK="dist/${APK_NAME}"
+          "/tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path . --export-release "Android" "$OUT_APK"
+          git checkout -- export_presets.cfg
+          test -f "$OUT_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$OUT_APK"
+
+      - name: Cleanup Ephemeral Signing Files
+        if: always()
+        run: |
+          if [ -f export_presets.cfg ]; then
+            git checkout -- export_presets.cfg
+          fi
+          rm -f .godot/export_credentials.cfg /tmp/bsvn-ci-debug.keystore
+
+      - name: Enforce Hard 150 MB Base Package Size Gate
+        id: size_gate
+        env:
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          APK_PATH="dist/${APK_NAME}"
+          APK_BYTES="$(python3 -c 'import os, sys; print(os.path.getsize(sys.argv[1]))' "$APK_PATH")"
+          APK_MB="$(python3 -c 'import sys; print(f"{int(sys.argv[1]) / (1024 * 1024):.2f}")' "$APK_BYTES")"
+          echo "apk_bytes=${APK_BYTES}" >> "$GITHUB_OUTPUT"
+          echo "[SIZE] ${APK_NAME}: ${APK_BYTES} bytes (${APK_MB} MB) / budget ${MAX_BASE_BYTES} bytes (150.00 MB)"
+          if [ "$APK_BYTES" -ge "$MAX_BASE_BYTES" ]; then
+            echo "[FAIL] Base Android APK exceeded hard < 150 MB budget (${APK_BYTES} >= ${MAX_BASE_BYTES})!"
+            exit 1
+          fi
+          echo "[PASS] Base Android APK size gate passed."
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsvn-android-apk-${{ steps.meta.outputs.version }}
+          path: dist/${{ steps.meta.outputs.apk_name }}
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release (v* Tags Only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" \
+              --title "Bus Simulator Viet Nam ${TAG_NAME}" \
+              --notes "Automated Market Test release ${TAG_NAME} (iOS SideStore unsigned IPA + Android arm64 APK)." || true
+          fi
+          gh release upload "$TAG_NAME" "dist/${APK_NAME}" --clobber

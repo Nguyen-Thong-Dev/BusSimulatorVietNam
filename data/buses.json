@@ -1,0 +1,34 @@
+{
+  "buses": [
+    {
+      "id": "vn_sleeper_40",
+      "display_name": "VietBus Sleeper 120S (40 Giuong)",
+      "class": "sleeper_standard",
+      "length_m": 12.18,
+      "width_m": 2.50,
+      "height_m": 3.58,
+      "mass_kg": 15200,
+      "engine_hp": 380,
+      "max_speed_kmh": 110,
+      "fuel_capacity_l": 400,
+      "seats_count": 40,
+      "price_vnd": 0,
+      "livery_uv_template": "res://assets/textures/liveries/vn_sleeper_40_template.png"
+    },
+    {
+      "id": "vn_limousine_24",
+      "display_name": "VietBus Palace VIP (24 Phong Doi)",
+      "class": "sleeper_vip",
+      "length_m": 12.20,
+      "width_m": 2.50,
+      "height_m": 3.62,
+      "mass_kg": 16400,
+      "engine_hp": 425,
+      "max_speed_kmh": 115,
+      "fuel_capacity_l": 420,
+      "seats_count": 24,
+      "price_vnd": 185000000,
+      "livery_uv_template": "res://assets/textures/liveries/vn_limousine_24_template.png"
+    }
+  ]
+}

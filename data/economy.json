@@ -1,0 +1,13 @@
+{
+  "currency": "VND",
+  "starting_balance_vnd": 25000000,
+  "diesel_price_per_liter_vnd": 21500,
+  "toll_bot_standard_vnd": 52000,
+  "repair_cost_per_percent_vnd": 120000,
+  "fines_vnd": {
+    "speeding": 800000,
+    "red_light": 1200000,
+    "collision": 1500000,
+    "wrong_lane": 600000
+  }
+}

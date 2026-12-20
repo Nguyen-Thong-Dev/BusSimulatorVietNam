@@ -1,0 +1,51 @@
+# ROADMAP & HIEN CHUONG PHAT TRIEN — BUS SIMULATOR VIET NAM
+
+> **Tai lieu song (Living Master Document):** Moi phien ban tu Giai doan A (`v0.1.0` -> `v0.9.x`: Nen tang lai xe khach giuong nam & Thu nghiem thi truong tren SideStore `.ipa` + Android `.apk`) den Giai doan B (`v1.0.0+`: Mo rong tuyen duong Bac-Nam & Thuong mai hoa len Apple App Store + Google Play Store) deu duoc dieu phoi, kiem thu QA doc lap 3 tru va cap nhat truc tiep tai `ROADMAP.md` nay.
+
+---
+
+## 1. Thong Tin Du An & Bang Theo Doi Phien Ban (Version Registry)
+
+- **Cau Truc Studio Doc Lap:** `.agents/plugins/bsvn-studio/` (**9 agent co dinh**: 6 phong ban san xuat + 3 tru QA Chi Doc doc lap co quyen phu quyet, 4 SOP skills, hook bao ve chong treo/0-Emoji/Asset-Only DLC/bao mat signing key) va kho SSOT `docs/studio/`. Xem quy tac goc tai `AGENTS.md`.
+- **Thu muc du an chinh thuc (Local Workspace):** `C:\BusSimulatorVietNam`
+- **Engine & Do hoa muc tieu:** Godot Engine `4.7.2` (Forward Mobile: Native Metal cho iOS 16+ & Vulkan/GLES3 cho Android, muc tieu 60 FPS).
+- **Lo trinh phat hanh 2 giai doan (`ADR-0006`):**
+  - **Giai doan 1 — Thu nghiem thi truong (Market Test):** Ban `.ipa` khong ky cho **iOS SideStore** (`apps.json` qua `raw.githubusercontent.com`) + tep **Android `.apk`** (`arm64-v8a`) + goi mo rong Asset-Only `.pck` qua GitHub Releases.
+  - **Giai doan 2 — Thuong mai hoa (Commercial Launch):** **Apple App Store** (`.ipa` + StoreKit 2 IAP / Mediation) & **Google Play Store** (`.aab` + Play Billing + Play Asset Delivery / CDN).
+
+| Phien Ban | Ten Goi & Trong Tam Nang Cap | Trang Thai | Muc Tieu Ky Thuat / Phat Hanh |
+| :--- | :--- | :---: | :--- |
+| **v0.0.0** | **Khung Studio Doc Lap Khoi Tao Trang (Clean Studio Bootstrap)** | ACTIVE | Khung plugin `.agents/plugins/bsvn-studio/` (9 agent, 4 SOP skills, hooks bao ve), SSOT `docs/studio/`, Wave 0 boot skeleton va 3 quy trinh CI GitHub Actions (Headless QA + iOS SideStore + Android APK) san sang khoi dong lai tu dau |
+| **v0.1.0** | **Khoi Tao Studio & Nen Tang Lai Xe Giuong Nam Cot Loi (Core Driving Sandbox)** | READY | Mo hinh xe giuong nam 12.2m (`vn_sleeper_40`) co khoang lai 3D + vo lang/guong/cua/can gat mua, vat ly xe nang 15 tan (`P/R/N/D` + phanh hoi + phanh dong co Retarder), 3 che do lai di dong (Vo lang / Nut bam / Nghieng Gyro), tuyen thu nghiem `rt00_test_corridor`, dong ho/HUD lai xe & dong bo CI + 3-Pillar QA |
+| **v0.2.0** | **Giao Thong Hon Hop Viet Nam, Ben Xe, Tram BOT & Hanh Khach** | PLANNED | AI giao thong hon hop (xe may luon lach dung luat, o to, xe tai), den giao thong, tram thu phi BOT, ben xe don/tra khach, tram xang/tram dung chan, kinh te VND (ve, dau diesel, phi BOT, phat giao thong) |
+| **v0.3.0** | **Gara Xe, He Thong Dan Skin Nha Xe (Custom PNG Livery) & Am Thanh Xe Khach VN** | PLANNED | Gara 3D doi xe & trang tri LED khoang giuong nam, nhap Skin PNG cong dong (`user://liveries/`, chong tran RAM JetSam iOS), am thanh dong co diesel theo RPM, phanh hoi xi, **coi hoi ngan 3-6 tieng** dac trung Viet Nam & thoi tiet mua/suong mu/ngay-dem |
+| **v0.4.0** | **Tuyen Dac Trung Dau Tien: TP.HCM - Deo Bao Loc - Da Lat (`rt01`) & Ban Test Thi Truong** | PLANNED | Tuyen duong deo doc thuc te QL20 + suong mu cao nguyen, toi uu `< 150 MB` Base & `< 350` Draw Calls, **phat hanh cong khai ban Market Test tren iOS SideStore `.ipa` + Android `.apk`** de thu phan hoi nguoi choi thuc te |
+| **v0.5.0+** | **Giai Doan A (Core) — Quy Toi Uu Cam Giac Lai & Phan Hoi Nguoi Choi Market Test** | OPEN RUNWAY | Lap nhanh sua loi, nang cam giac vo lang/phanh/giao thong/do hoa & them mau xe Limousine VIP 24 phong (`vn_limousine_24`) dua tren du lieu test SideStore + APK truoc khi chot cong Thuong mai |
+| **v1.0.0+** | **Giai Doan B (Commercial) — Mang Luoi Tuyen Bac-Nam `.pck` & Phat Hanh App Store + CH Play** | DEFERRED | Mo rong tuyen Mien Tay (My Thuan - Can Tho), Deo Hai Van (Da Nang - Hue), Cao toc Bac-Nam qua goi `.pck` Asset-Only; tich hop `StoreService` (StoreKit 2 + Google Play Billing + Mediation quang cao co kiem soat), tuân thu 100% quy dinh App Store & Google Play |
+
+---
+
+## 2. Hien Chuong Lam Viec & Dieu Phoi Toi Da 10 Agent Song Song
+
+### 2.1 Quy Tac Van Hanh Cot Loi Cua Studio
+1. **Dong Bang Hop Dong Truoc Khi Code Song Song:** Cap nhat `docs/studio/TECH_CONTRACTS.md` va `core/*` truoc moi Wave.
+2. **Write Whitelist Doc Quyen Tuyet Doi (Strict Disjoint Write Whitelist):** Khong bao gio de 2 agent cung sua 1 tep trong cung Wave (toi da 10 worker song song).
+3. **Khoa Don Blender MCP:** Chi duy nhat `art-blender-lead` van hanh Blender MCP tai 1 thoi diem; cam goi `bpy.ops.wm.read_factory_settings()`.
+4. **Chong Treo 3 Tang & Watchdog Tu Cuu Ho (`ADR-0003`):** Moi lenh Godot PHAI chay qua `tools/ci/run_godot_guarded.ps1` (`-ProjectPath`, `-TimeoutSec`, `-GodotArgs @(...)`, `NotificationTimeoutSeconds`); moi Wave/QA dispatch dat ngay `schedule` Watchdog `480s`.
+5. **Kiem Tra Thuc Te Trong Game & Chup Anh Soi Truc Quan Bat Buoc (`ADR-0004`):** Tuyet doi khong ky phat hanh chi dua vao kiem tra ma nguon hay test headless. Moi ban cap nhat anh huong do hoa, xe, khoang lai, guong, anh sang, thoi tiet, ban do, giao thong hoac HUD BAT BUOC phai khoi chay game that tren **Live Forward Mobile Vulkan (`--rendering-driver vulkan --rendering-method mobile`)**, vao lai xe thuc te ngay/dem/mua/gara, chup anh `1280x720` (+ `19.5:9` cho UI), do chi so do sang/vung toi/chay trang (`crushed < 0.06`, `clipped > 0.98`) va **ca `qa-gameplay-tester` lan Kien truc su truong phai tu mo soi tung anh bang `read_file`**.
+6. **Cong QA Doc Lap 3 Tru Co Quyen Phu Quyet (`ADR-0005`):** Khong bao gio danh dau `DONE` hay gan tag `vX.Y.Z` neu thieu chu ky `PASS` / `PASS_WITH_P2` (`0` P0, `0` P1) cua ca 3 agent Chi Doc:
+   - `qa-code-auditor` (Kiem dinh ma nguon, shader, leak, export, bao mat Store).
+   - `qa-gameplay-tester` (Live Vulkan telemetry, Draw Calls `< 350`, vat ly lai xe, soi anh & luminance `ADR-0004`).
+   - `qa-scenario-playtester` (Choi that khong gian lan: chay tron tuyen, fuzz cam ung 4 ngon, test tai nan/keo xe/nhap skin/luu game).
+
+---
+
+## 3. Ho So Cac Tuyen Duong Viet Nam Muc Tieu
+
+| Ma Tuyen | Hanh Trinh | Dac Trung Dia Hinh & Khong Khi Viet Nam | Giai Doan |
+| :--- | :--- | :--- | :---: |
+| **`rt00_test_corridor`** | Ben Xe Mien Dong -> Tram BOT -> Tram Dung Chan Dau Giay | Duong quoc lo 4 lan, tram thu phi BOT, ben xe, nga tu den do, xe may hon hop, nang nhiet doi & dem | Stage A (`v0.1`-`v0.3`) |
+| **`rt01_saigon_dalat`** | TP.HCM -> QL20 -> Deo Bao Loc -> Da Lat | Duong deo cua tay ao doc `8-11%` (dung Retarder), rung thong, suong mu cao nguyen & mua rao | Stage A (`v0.4` Market Test) |
+| **`rt02_mien_tay`** | Ben Xe Mien Tay -> Cao Toc Trung Luong -> Cau My Thuan -> Can Tho | Dong bang song nuoc, cau day vang, vuon dua, duong tinh lo dong xe may | Stage B (`v1.0+`) |
+| **`rt03_hai_van`** | Da Nang -> Deo Hai Van -> Hue | Duong deo ven bien hung vi, ham Hai Van, gio bien & nang trung bo | Stage B (`v1.0+`) |
+| **`rt04_bac_nam`** | Ha Noi (Ben Xe My Dinh) -> Ninh Binh -> Vinh | Cao toc Bac-Nam, dong lua, nui da voi, tram dung chan duong dai | Stage B (`v1.1+`) |

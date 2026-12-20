@@ -1,0 +1,24 @@
+{
+  "routes": [
+    {
+      "id": "rt00_test_corridor",
+      "display_name": "Tuyen Thu Nghiem: Ben Xe Mien Dong - Tram Dung Chan Dau Giay",
+      "region": "Dong Nam Bo",
+      "distance_km": 18.5,
+      "difficulty": "standard",
+      "has_mountain_pass": false,
+      "has_toll_bot": true,
+      "base_fare_vnd": 180000
+    },
+    {
+      "id": "rt01_saigon_dalat",
+      "display_name": "TP.HCM - Deo Bao Loc - Da Lat (QL20)",
+      "region": "Dong Nam Bo - Tay Nguyen",
+      "distance_km": 42.0,
+      "difficulty": "mountain_pass",
+      "has_mountain_pass": true,
+      "has_toll_bot": true,
+      "base_fare_vnd": 320000
+    }
+  ]
+}

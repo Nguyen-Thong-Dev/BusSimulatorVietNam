@@ -1,0 +1,304 @@
+name: Build iOS SideStore Unsigned IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override (e.g. 0.1.0; defaults to project.godot)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ios-sidestore-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-26
+    env:
+      GODOT_VERSION: "4.7.2"
+      MAX_BASE_BYTES: "157286400"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve Version and Release Metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION="${REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION="${INPUT_VERSION#v}"
+            TAG_NAME="v${VERSION}"
+          else
+            VERSION="$(python3 -c 'import re; text=open("project.godot", encoding="utf-8").read(); m=re.search(r"config/version=\"([^\"]+)\"", text); print(m.group(1) if m else "0.1.0")')"
+            TAG_NAME="v${VERSION}"
+          fi
+          BUILD_DATE="$(date -u +%Y-%m-%d)"
+          IPA_NAME="BusSimulatorVietNam-${VERSION}-unsigned.ipa"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=${IPA_NAME}" >> "$GITHUB_OUTPUT"
+          echo "[META] version=${VERSION} tag=${TAG_NAME} date=${BUILD_DATE} ipa=${IPA_NAME}"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Static Audit, 0-Emoji, Asset-Only DLC & Secret Gate
+        run: python3 tools/ci/static_audit.py
+
+      - name: Install Godot 4.7.2 macOS Universal & Export Templates
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip" -o /tmp/godot_macos.zip
+          unzip -q /tmp/godot_macos.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot.app/Contents/MacOS/Godot
+          /tmp/godot/Godot.app/Contents/MacOS/Godot --version
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/godot_templates.tpz
+          unzip -q /tmp/godot_templates.tpz -d /tmp/godot_templates_raw
+
+          MAC_TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          XDG_TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$MAC_TPL_DIR" "$(dirname "$XDG_TPL_DIR")"
+          cp -R /tmp/godot_templates_raw/templates/* "$MAC_TPL_DIR/"
+          ln -sfn "$MAC_TPL_DIR" "$XDG_TPL_DIR"
+          ls -la "$XDG_TPL_DIR" | head -n 20
+
+      - name: Import Godot Project Headless
+        run: /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --import --quit
+
+      - name: Patch Ephemeral Placeholder Team ID for Godot 4.7.2 iOS Export
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          path = "export_presets.cfg"
+          with open(path, "r", encoding="utf-8") as f:
+              text = f.read()
+          target = 'application/app_store_team_id=""'
+          replacement = 'application/app_store_team_id="0000000000"'
+          count = text.count(target)
+          assert count == 1, f"Expected exactly 1 empty app_store_team_id entry, found {count}"
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text.replace(target, replacement, 1))
+          print("[IOS-CI] Applied ephemeral placeholder Team ID for Godot 4.7.2 Xcode project export.")
+          PY
+
+      - name: Export iOS Xcode Project
+        run: |
+          set -euo pipefail
+          mkdir -p build/ios dist
+          /tmp/godot/Godot.app/Contents/MacOS/Godot --headless --path . --export-release "iOS" build/ios/BusSimulatorVietNam.xcodeproj
+          git checkout -- export_presets.cfg
+          test -d build/ios/BusSimulatorVietNam.xcodeproj
+
+      - name: Restore Ephemeral export_presets.cfg Cleanup
+        if: always()
+        run: |
+          if [ -f export_presets.cfg ]; then
+            git checkout -- export_presets.cfg
+          fi
+
+      - name: Select Xcode 26+ Toolchain for Godot 4.7.2 iOS SDK
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -n "$XCODE_APP" ] && [ -d "$XCODE_APP" ]; then
+            echo "[XCODE] Selecting $XCODE_APP"
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|iOS" || true
+
+      - name: Compile Unsigned arm64 iOS App via xcodebuild
+        run: |
+          set -euo pipefail
+          xcodebuild -list -project build/ios/BusSimulatorVietNam.xcodeproj
+          TARGET_NAME="$(xcodebuild -list -json -project build/ios/BusSimulatorVietNam.xcodeproj | python3 -c 'import json, sys; d=json.load(sys.stdin)["project"]; print(d["targets"][0])')"
+          echo "[XCODE] Building target=${TARGET_NAME}"
+          mkdir -p build/ios/Products build/ios/sym build/ios/obj
+          xcodebuild \
+            -project build/ios/BusSimulatorVietNam.xcodeproj \
+            -target "$TARGET_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            SYMROOT="$GITHUB_WORKSPACE/build/ios/sym" \
+            OBJROOT="$GITHUB_WORKSPACE/build/ios/obj" \
+            CONFIGURATION_BUILD_DIR="$GITHUB_WORKSPACE/build/ios/Products" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package Unsigned SideStore IPA
+        env:
+          IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
+        run: |
+          set -euo pipefail
+          APP_PATH="$GITHUB_WORKSPACE/build/ios/Products/BusSimulatorVietNam.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH="$(find "$GITHUB_WORKSPACE/build/ios" -maxdepth 4 -name '*.app' -type d | head -n 1)"
+          fi
+          test -n "$APP_PATH" && test -d "$APP_PATH"
+          echo "[IPA] Found compiled app bundle: $APP_PATH"
+
+          STAGE_DIR="build/ios/ipa_stage"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR/Payload"
+          cp -R "$APP_PATH" "$STAGE_DIR/Payload/BusSimulatorVietNam.app"
+          test -f "$STAGE_DIR/Payload/BusSimulatorVietNam.app/Info.plist"
+          ls -la "$STAGE_DIR/Payload/BusSimulatorVietNam.app"
+          PCK_COUNT="$(find "$STAGE_DIR/Payload/BusSimulatorVietNam.app" -maxdepth 2 -name '*.pck' | wc -l | tr -d ' ')"
+          echo "[IPA] Bundled .pck files inside .app: ${PCK_COUNT}"
+          test "$PCK_COUNT" -ge 1
+
+          OUT_IPA="$GITHUB_WORKSPACE/dist/${IPA_NAME}"
+          rm -f "$OUT_IPA"
+          (cd "$STAGE_DIR" && zip -qr -9 "$OUT_IPA" Payload)
+          test -f "$OUT_IPA"
+
+      - name: Enforce Hard 150 MB Base Package Size Gate
+        id: size_gate
+        env:
+          IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
+        run: |
+          set -euo pipefail
+          IPA_PATH="dist/${IPA_NAME}"
+          IPA_BYTES="$(python3 -c 'import os, sys; print(os.path.getsize(sys.argv[1]))' "$IPA_PATH")"
+          IPA_MB="$(python3 -c 'import sys; print(f"{int(sys.argv[1]) / (1024 * 1024):.2f}")' "$IPA_BYTES")"
+          echo "ipa_bytes=${IPA_BYTES}" >> "$GITHUB_OUTPUT"
+          echo "[SIZE] ${IPA_NAME}: ${IPA_BYTES} bytes (${IPA_MB} MB) / budget ${MAX_BASE_BYTES} bytes (150.00 MB)"
+          if [ "$IPA_BYTES" -ge "$MAX_BASE_BYTES" ]; then
+            echo "[FAIL] Base iOS IPA exceeded hard < 150 MB budget (${IPA_BYTES} >= ${MAX_BASE_BYTES})!"
+            exit 1
+          fi
+          echo "[PASS] Base iOS IPA size gate passed."
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bsvn-ios-sidestore-${{ steps.meta.outputs.version }}
+          path: dist/${{ steps.meta.outputs.ipa_name }}
+          if-no-files-found: error
+
+      - name: Publish IPA to GitHub Release (v* Tags Only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" \
+              --title "Bus Simulator Viet Nam ${TAG_NAME}" \
+              --notes "Automated Market Test release ${TAG_NAME} (iOS SideStore unsigned IPA + Android arm64 APK)." || true
+          fi
+          gh release upload "$TAG_NAME" "dist/${IPA_NAME}" --clobber
+
+      - name: Auto-Update SideStore apps.json Feed (v* Tags Only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_SLUG: ${{ github.repository }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_DATE: ${{ steps.meta.outputs.build_date }}
+          IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
+          IPA_BYTES: ${{ steps.size_gate.outputs.ipa_bytes }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout -B main origin/main
+
+          python3 - <<'PY'
+          import json
+          import os
+
+          repo_slug = os.environ["REPO_SLUG"]
+          tag_name = os.environ["TAG_NAME"]
+          version = os.environ["VERSION"]
+          build_date = os.environ["BUILD_DATE"]
+          ipa_name = os.environ["IPA_NAME"]
+          ipa_bytes = int(os.environ["IPA_BYTES"])
+          download_url = f"https://github.com/{repo_slug}/releases/download/{tag_name}/{ipa_name}"
+
+          with open("apps.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          app = data["apps"][0]
+          raw_base = f"https://raw.githubusercontent.com/{repo_slug}/main"
+          data["sourceURL"] = f"{raw_base}/apps.json"
+          data["iconURL"] = f"{raw_base}/assets/textures/icon_bsvn_1024.png"
+          app["iconURL"] = f"{raw_base}/assets/textures/icon_bsvn_1024.png"
+          versions = app.setdefault("versions", [])
+          existing = next((v for v in versions if v.get("version") == version), None)
+
+          if existing is not None:
+              existing["date"] = build_date
+              existing["downloadURL"] = download_url
+              existing["size"] = ipa_bytes
+              existing.setdefault("minOSVersion", "16.0")
+              ver_desc = existing.get("localizedDescription", f"Bus Simulator Viet Nam {tag_name} Market Test build.")
+          else:
+              ver_desc = f"Bus Simulator Viet Nam {tag_name} Market Test build."
+              versions.insert(0, {
+                  "version": version,
+                  "buildVersion": str(len(versions) + 1),
+                  "date": build_date,
+                  "localizedDescription": ver_desc,
+                  "downloadURL": download_url,
+                  "size": ipa_bytes,
+                  "minOSVersion": "16.0",
+              })
+
+          # Mirror latest release metadata onto top-level app entry for legacy SideStore/AltStore compatibility
+          app["version"] = version
+          app["versionDate"] = build_date
+          app["versionDescription"] = ver_desc
+          app["downloadURL"] = download_url
+          app["size"] = ipa_bytes
+
+          with open("apps.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+
+          print(f"[APPS.JSON] Updated version={version} size={ipa_bytes} url={download_url}")
+          PY
+
+          python3 tools/ci/static_audit.py
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet apps.json; then
+            git add apps.json
+            git commit -m "chore(release): update SideStore apps.json for ${TAG_NAME} [skip ci]"
+            git push origin main
+          else
+            echo "[APPS.JSON] No changes needed."
+          fi

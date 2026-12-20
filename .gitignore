@@ -1,0 +1,26 @@
+# Godot 4.7.2 local caches & exports
+.godot/
+*.translation
+export_credentials.cfg
+
+# Build outputs & local signing secrets (NEVER commit!)
+build/
+dist/
+*.ipa
+*.apk
+*.aab
+*.pck
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Python & OS temp files
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+_staging/
+*.blend1
+*.blend2
