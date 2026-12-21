@@ -1,26 +1,46 @@
 class_name SettingsModal
 extends Control
 
-# Pause & Driving Settings Modal (v0.1.0, PROCESS_MODE_ALWAYS)
-# Pauses WorldContainer cleanly while open and immediately persists changes to ProfileState.
+# Pause, Driving Settings & Modular Bus Customization Modal (v0.1.5, PROCESS_MODE_ALWAYS)
+# 2-Tab compact zero-scroll modal fitting 16:9 (1280x720) & 19.5:9 (1560x720):
+#   Tab 0: CAI DAT LAI XE (7 driving & audio settings)
+#   Tab 1: TUY BIEN XE (MODULAR) (5 live 3D modular sleeper bus customization variants)
 
 signal modal_visibility_changed(is_open: bool)
+
+const TAB_DRIVING: int = 0
+const TAB_MODULAR: int = 1
 
 var _backdrop: ColorRect = null
 var _card: PanelContainer = null
 
+var _tab_btns: Array[Button] = []
+var _active_tab: int = TAB_DRIVING
+var _driving_tab_box: VBoxContainer = null
+var _modular_tab_box: VBoxContainer = null
+
+# Tab 0: Driving Settings buttons
 var _steer_btns: Array[Button] = []
 var _gearbox_btns: Array[Button] = []
 var _mirrors_btns: Array[Button] = []
 var _seat_susp_btns: Array[Button] = []
 var _hide_aux_btns: Array[Button] = []
 var _telemetry_btns: Array[Button] = []
-
 var _volume_slider: HSlider = null
 var _volume_value_label: Label = null
+
+# Tab 1: Modular Bus Customization buttons
+var _grille_btns: Array[Button] = []
+var _visor_btns: Array[Button] = []
+var _led_board_btns: Array[Button] = []
+var _rim_btns: Array[Button] = []
+var _dash_trim_btns: Array[Button] = []
+
 var _updating_ui: bool = false
 
 var _sb_card: StyleBoxFlat = null
+var _sb_tab_normal: StyleBoxFlat = null
+var _sb_tab_active: StyleBoxFlat = null
 var _sb_btn_normal: StyleBoxFlat = null
 var _sb_btn_active: StyleBoxFlat = null
 var _sb_btn_hover: StyleBoxFlat = null
@@ -37,6 +57,7 @@ func _ready() -> void:
 	_init_styles()
 	_build_ui()
 	_sync_from_profile()
+	select_tab(TAB_DRIVING)
 
 
 func _exit_tree() -> void:
@@ -46,6 +67,22 @@ func _exit_tree() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+func get_active_tab() -> int:
+	return _active_tab
+
+
+func select_tab(tab_index: int) -> void:
+	_active_tab = clampi(tab_index, TAB_DRIVING, TAB_MODULAR)
+	if _driving_tab_box != null:
+		_driving_tab_box.visible = (_active_tab == TAB_DRIVING)
+	if _modular_tab_box != null:
+		_modular_tab_box.visible = (_active_tab == TAB_MODULAR)
+	for i: int in range(_tab_btns.size()):
+		var is_sel: bool = (i == _active_tab)
+		_tab_btns[i].add_theme_stylebox_override("normal", _sb_tab_active if is_sel else _sb_tab_normal)
+		_tab_btns[i].add_theme_stylebox_override("hover", _sb_tab_active if is_sel else _sb_btn_hover)
 
 
 func open_modal() -> void:
@@ -73,13 +110,17 @@ func toggle_modal() -> void:
 func _init_styles() -> void:
 	_sb_card = StyleBoxFlat.new()
 	_sb_card.bg_color = Color(0.06, 0.09, 0.14, 0.96)
-	_sb_card.border_color = Color(0.32, 0.50, 0.68, 0.85)
+	_sb_card.border_color = Color(0.32, 0.50, 0.68, 0.88)
 	_sb_card.set_border_width_all(2)
 	_sb_card.set_corner_radius_all(12)
 	_sb_card.content_margin_left = 20.0
 	_sb_card.content_margin_right = 20.0
-	_sb_card.content_margin_top = 16.0
-	_sb_card.content_margin_bottom = 16.0
+	_sb_card.content_margin_top = 14.0
+	_sb_card.content_margin_bottom = 14.0
+
+	_sb_tab_normal = _make_btn_style(Color(0.09, 0.13, 0.19, 0.96), Color(0.26, 0.36, 0.48, 0.80))
+	_sb_tab_active = _make_btn_style(Color(0.14, 0.42, 0.64, 1.0), Color(0.46, 0.88, 1.0, 1.0))
+	_sb_tab_active.set_border_width_all(2)
 
 	_sb_btn_normal = _make_btn_style(Color(0.12, 0.17, 0.24, 0.95), Color(0.28, 0.38, 0.50, 0.80))
 	_sb_btn_hover = _make_btn_style(Color(0.18, 0.25, 0.35, 0.98), Color(0.45, 0.62, 0.78, 0.90))
@@ -97,8 +138,8 @@ func _make_btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.set_corner_radius_all(7)
 	sb.content_margin_left = 10.0
 	sb.content_margin_right = 10.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 6.0
+	sb.content_margin_top = 5.0
+	sb.content_margin_bottom = 5.0
 	return sb
 
 
@@ -117,12 +158,12 @@ func _build_ui() -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "SettingsCard"
-	_card.custom_minimum_size = Vector2(580.0, 490.0)
+	_card.custom_minimum_size = Vector2(640.0, 472.0)
 	_card.add_theme_stylebox_override("panel", _sb_card)
 	center.add_child(_card)
 
 	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 10)
+	root_vbox.add_theme_constant_override("separation", 9)
 	_card.add_child(root_vbox)
 
 	# Title bar
@@ -138,67 +179,76 @@ func _build_ui() -> void:
 
 	var title: Label = Label.new()
 	title.text = "TAM DUNG & CAI DAT LAI XE"
-	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_font_size_override("font_size", 17)
 	title.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0, 1.0))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	var close_x: Button = _create_styled_button("X", _sb_btn_normal, 36.0, 32.0)
+	var close_x: Button = _create_styled_button("X", _sb_btn_normal, 36.0, 30.0)
 	close_x.pressed.connect(close_modal)
 	header.add_child(close_x)
+
+	# 2-Button Segmented Tab Switcher
+	var tab_bar: HBoxContainer = HBoxContainer.new()
+	tab_bar.name = "TabSwitcher"
+	tab_bar.add_theme_constant_override("separation", 8)
+	root_vbox.add_child(tab_bar)
+
+	_tab_btns.clear()
+	var tab_titles: Array[String] = ["CAI DAT LAI XE", "TUY BIEN XE (MODULAR)"]
+	for tidx: int in range(tab_titles.size()):
+		var tb: Button = _create_styled_button(tab_titles[tidx], _sb_tab_normal, 180.0, 34.0)
+		tb.name = "TabBtn_%d" % tidx
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.add_theme_font_size_override("font_size", 13)
+		tb.pressed.connect(select_tab.bind(tidx))
+		tab_bar.add_child(tb)
+		_tab_btns.append(tb)
 
 	var sep_top: HSeparator = HSeparator.new()
 	root_vbox.add_child(sep_top)
 
-	# Scroll container for mobile aspect safety
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(536.0, 340.0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root_vbox.add_child(scroll)
+	# Fixed-height content container (zero-scroll, steady height across both tabs)
+	var content_holder: VBoxContainer = VBoxContainer.new()
+	content_holder.name = "TabContentHolder"
+	content_holder.custom_minimum_size = Vector2(596.0, 286.0)
+	content_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(content_holder)
 
-	var body: VBoxContainer = VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 11)
-	scroll.add_child(body)
+	# --- TAB 0: DRIVING SETTINGS ---
+	_driving_tab_box = VBoxContainer.new()
+	_driving_tab_box.name = "DrivingSettingsTab"
+	_driving_tab_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_driving_tab_box.add_theme_constant_override("separation", 8)
+	content_holder.add_child(_driving_tab_box)
 
-	# 1. Steering Mode
 	_steer_btns = _add_segmented_row(
-		body,
+		_driving_tab_box,
 		"Che do lai",
 		["Vo lang", "Nut bam", "Nghieng Gyro"],
-		_on_steering_mode_selected
+		_on_steering_mode_selected,
+		32.0
 	)
-
-	# 2. Gearbox Mode
 	_gearbox_btns = _add_segmented_row(
-		body,
+		_driving_tab_box,
 		"Hop so",
 		["Tu dong P/R/N/D", "Ban tu dong M1-M6"],
-		_on_gearbox_mode_selected
+		_on_gearbox_mode_selected,
+		32.0
 	)
+	_mirrors_btns = _add_bool_row(_driving_tab_box, "Guong chieu hau 3D", _on_mirrors_selected, 32.0)
+	_seat_susp_btns = _add_bool_row(_driving_tab_box, "Ghe hoi giam xoc 1P", _on_seat_susp_selected, 32.0)
+	_hide_aux_btns = _add_bool_row(_driving_tab_box, "An nut phu trong Buong lai 1P", _on_hide_aux_selected, 32.0)
+	_telemetry_btns = _add_bool_row(_driving_tab_box, "Bang thong so ky thuat", _on_telemetry_selected, 32.0)
 
-	# 3. 3D Mirrors
-	_mirrors_btns = _add_bool_row(body, "Guong chieu hau 3D", _on_mirrors_selected)
-
-	# 4. 1P Air-Seat Suspension
-	_seat_susp_btns = _add_bool_row(body, "Ghe hoi giam xoc 1P", _on_seat_susp_selected)
-
-	# 5. Hide Aux HUD in 1P Cockpit
-	_hide_aux_btns = _add_bool_row(body, "An nut phu trong Buong lai 1P", _on_hide_aux_selected)
-
-	# 6. Telemetry Overlay
-	_telemetry_btns = _add_bool_row(body, "Bang thong so ky thuat", _on_telemetry_selected)
-
-	# 7. Master Volume Slider
 	var vol_row: HBoxContainer = HBoxContainer.new()
-	vol_row.add_theme_constant_override("separation", 12)
-	body.add_child(vol_row)
+	vol_row.add_theme_constant_override("separation", 10)
+	_driving_tab_box.add_child(vol_row)
 
 	var vol_lbl: Label = Label.new()
 	vol_lbl.text = "Am luong tong"
-	vol_lbl.custom_minimum_size = Vector2(210.0, 0.0)
-	vol_lbl.add_theme_font_size_override("font_size", 14)
+	vol_lbl.custom_minimum_size = Vector2(218.0, 0.0)
+	vol_lbl.add_theme_font_size_override("font_size", 13)
 	vol_lbl.add_theme_color_override("font_color", Color(0.86, 0.91, 0.96, 1.0))
 	vol_row.add_child(vol_lbl)
 
@@ -207,18 +257,68 @@ func _build_ui() -> void:
 	_volume_slider.max_value = 100.0
 	_volume_slider.step = 1.0
 	_volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_volume_slider.custom_minimum_size = Vector2(180.0, 28.0)
+	_volume_slider.custom_minimum_size = Vector2(180.0, 26.0)
 	_volume_slider.focus_mode = Control.FOCUS_NONE
 	_volume_slider.value_changed.connect(_on_volume_changed)
 	vol_row.add_child(_volume_slider)
 
 	_volume_value_label = Label.new()
 	_volume_value_label.text = "85%"
-	_volume_value_label.custom_minimum_size = Vector2(48.0, 0.0)
+	_volume_value_label.custom_minimum_size = Vector2(46.0, 0.0)
 	_volume_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_volume_value_label.add_theme_font_size_override("font_size", 14)
+	_volume_value_label.add_theme_font_size_override("font_size", 13)
 	_volume_value_label.add_theme_color_override("font_color", Color(0.56, 0.88, 1.0, 1.0))
 	vol_row.add_child(_volume_value_label)
+
+	# --- TAB 1: MODULAR BUS CUSTOMIZATION ---
+	_modular_tab_box = VBoxContainer.new()
+	_modular_tab_box.name = "ModularCustomizationTab"
+	_modular_tab_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modular_tab_box.add_theme_constant_override("separation", 11)
+	_modular_tab_box.visible = false
+	content_holder.add_child(_modular_tab_box)
+
+	var mod_hint: Label = Label.new()
+	mod_hint.text = "Tuy bien module 3D truc tiep tren xe giuong nam (luu tu dong):"
+	mod_hint.add_theme_font_size_override("font_size", 12)
+	mod_hint.add_theme_color_override("font_color", Color(0.62, 0.84, 0.98, 1.0))
+	_modular_tab_box.add_child(mod_hint)
+
+	_grille_btns = _add_segmented_row(
+		_modular_tab_box,
+		"Mat ca-lang dau xe",
+		["Hien dai (Chrome)", "The thao (Den nham)"],
+		_on_grille_style_selected,
+		36.0
+	)
+	_visor_btns = _add_segmented_row(
+		_modular_tab_box,
+		"Tam che nang kinh lai",
+		["Bat", "Tat"],
+		_on_sun_visor_selected,
+		36.0
+	)
+	_led_board_btns = _add_segmented_row(
+		_modular_tab_box,
+		"Bang LED lo trinh",
+		["Bat (TP.HCM - DA LAT)", "Tat"],
+		_on_led_board_selected,
+		36.0
+	)
+	_rim_btns = _add_segmented_row(
+		_modular_tab_box,
+		"Mam banh xe",
+		["Mam duc hop kim", "Mam chup tieu chuan"],
+		_on_wheel_rim_selected,
+		36.0
+	)
+	_dash_trim_btns = _add_segmented_row(
+		_modular_tab_box,
+		"Op tap-lo buong lai",
+		["Van go bong", "Van Carbon"],
+		_on_dash_trim_selected,
+		36.0
+	)
 
 	var sep_bot: HSeparator = HSeparator.new()
 	root_vbox.add_child(sep_bot)
@@ -228,17 +328,17 @@ func _build_ui() -> void:
 	footer.add_theme_constant_override("separation", 10)
 	root_vbox.add_child(footer)
 
-	var btn_resume: Button = _create_styled_button("Tiep tuc lai", _sb_btn_primary, 175.0, 42.0)
+	var btn_resume: Button = _create_styled_button("Tiep tuc lai", _sb_btn_primary, 175.0, 40.0)
 	btn_resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_resume.pressed.connect(close_modal)
 	footer.add_child(btn_resume)
 
-	var btn_rescue: Button = _create_styled_button("Cuu ho xe", _sb_btn_warn, 140.0, 42.0)
+	var btn_rescue: Button = _create_styled_button("Cuu ho xe", _sb_btn_warn, 140.0, 40.0)
 	btn_rescue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_rescue.pressed.connect(_on_rescue_pressed)
 	footer.add_child(btn_rescue)
 
-	var btn_reset: Button = _create_styled_button("Dat lai mac dinh", _sb_btn_danger, 150.0, 42.0)
+	var btn_reset: Button = _create_styled_button("Dat lai mac dinh", _sb_btn_danger, 150.0, 40.0)
 	btn_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_reset.pressed.connect(_on_reset_defaults_pressed)
 	footer.add_child(btn_reset)
@@ -248,7 +348,8 @@ func _add_segmented_row(
 	parent: VBoxContainer,
 	label_text: String,
 	options: Array[String],
-	callback: Callable
+	callback: Callable,
+	btn_height: float = 34.0
 ) -> Array[Button]:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -256,8 +357,8 @@ func _add_segmented_row(
 
 	var lbl: Label = Label.new()
 	lbl.text = label_text
-	lbl.custom_minimum_size = Vector2(210.0, 0.0)
-	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.custom_minimum_size = Vector2(218.0, 0.0)
+	lbl.add_theme_font_size_override("font_size", 13)
 	lbl.add_theme_color_override("font_color", Color(0.86, 0.91, 0.96, 1.0))
 	row.add_child(lbl)
 
@@ -268,7 +369,7 @@ func _add_segmented_row(
 
 	var btns: Array[Button] = []
 	for idx: int in range(options.size()):
-		var b: Button = _create_styled_button(options[idx], _sb_btn_normal, 72.0, 34.0)
+		var b: Button = _create_styled_button(options[idx], _sb_btn_normal, 72.0, btn_height)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(callback.bind(idx))
 		group.add_child(b)
@@ -276,8 +377,13 @@ func _add_segmented_row(
 	return btns
 
 
-func _add_bool_row(parent: VBoxContainer, label_text: String, callback: Callable) -> Array[Button]:
-	return _add_segmented_row(parent, label_text, ["Bat", "Tat"], callback)
+func _add_bool_row(
+	parent: VBoxContainer,
+	label_text: String,
+	callback: Callable,
+	btn_height: float = 32.0
+) -> Array[Button]:
+	return _add_segmented_row(parent, label_text, ["Bat", "Tat"], callback, btn_height)
 
 
 func _create_styled_button(text: String, style: StyleBoxFlat, min_w: float, min_h: float) -> Button:
@@ -306,6 +412,7 @@ func _sync_from_profile() -> void:
 	if ProfileState == null:
 		return
 	_updating_ui = true
+	# Tab 0: Driving Settings
 	_set_active_index(_steer_btns, ProfileState.steering_mode)
 	_set_active_index(_gearbox_btns, ProfileState.gearbox_mode)
 	_set_active_index(_mirrors_btns, 0 if ProfileState.mirrors_enabled else 1)
@@ -317,6 +424,13 @@ func _sync_from_profile() -> void:
 		_volume_slider.value = pct
 	if _volume_value_label != null:
 		_volume_value_label.text = "%d%%" % int(pct)
+
+	# Tab 1: Modular Bus Customization
+	_set_active_index(_grille_btns, 0 if ProfileState.bus_grille_style == "chrome" else 1)
+	_set_active_index(_visor_btns, 0 if ProfileState.bus_sun_visor_enabled else 1)
+	_set_active_index(_led_board_btns, 0 if ProfileState.bus_led_board_enabled else 1)
+	_set_active_index(_rim_btns, 0 if ProfileState.bus_wheel_rim_style == "alcoa" else 1)
+	_set_active_index(_dash_trim_btns, 0 if ProfileState.bus_dash_trim_style == "wood" else 1)
 	_updating_ui = false
 
 
@@ -326,6 +440,17 @@ func _commit_settings_change() -> void:
 	if EventBus != null:
 		EventBus.settings_changed.emit()
 
+
+func _commit_modular_change() -> void:
+	if ProfileState != null:
+		ProfileState.save_profile()
+	if EventBus != null:
+		if ProfileState != null:
+			EventBus.bus_customization_changed.emit(ProfileState.get_bus_modular_config())
+		EventBus.settings_changed.emit()
+
+
+# --- Tab 0 Handlers ---
 
 func _on_steering_mode_selected(idx: int) -> void:
 	if _updating_ui or ProfileState == null:
@@ -384,6 +509,50 @@ func _on_volume_changed(val: float) -> void:
 	_commit_settings_change()
 
 
+# --- Tab 1 Handlers (Modular Bus Customization) ---
+
+func _on_grille_style_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	ProfileState.bus_grille_style = "chrome" if idx == 0 else "sport"
+	_set_active_index(_grille_btns, idx)
+	_commit_modular_change()
+
+
+func _on_sun_visor_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	ProfileState.bus_sun_visor_enabled = (idx == 0)
+	_set_active_index(_visor_btns, idx)
+	_commit_modular_change()
+
+
+func _on_led_board_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	ProfileState.bus_led_board_enabled = (idx == 0)
+	_set_active_index(_led_board_btns, idx)
+	_commit_modular_change()
+
+
+func _on_wheel_rim_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	ProfileState.bus_wheel_rim_style = "alcoa" if idx == 0 else "standard"
+	_set_active_index(_rim_btns, idx)
+	_commit_modular_change()
+
+
+func _on_dash_trim_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	ProfileState.bus_dash_trim_style = "wood" if idx == 0 else "carbon"
+	_set_active_index(_dash_trim_btns, idx)
+	_commit_modular_change()
+
+
+# --- Footer Handlers ---
+
 func _on_rescue_pressed() -> void:
 	close_modal()
 	if EventBus != null:
@@ -395,4 +564,4 @@ func _on_reset_defaults_pressed() -> void:
 		return
 	ProfileState.reset_to_defaults()
 	_sync_from_profile()
-	_commit_settings_change()
+	_commit_modular_change()

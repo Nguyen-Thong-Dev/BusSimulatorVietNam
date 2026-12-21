@@ -44,6 +44,18 @@ var _needle_rpm_axis: Vector3 = Vector3.BACK
 var _gear_lever: Node3D = null
 var _gear_lever_rest_basis: Basis = Basis.IDENTITY
 
+var _stalk_left: Node3D = null
+var _stalk_left_rest_basis: Basis = Basis.IDENTITY
+var _stalk_right: Node3D = null
+var _stalk_right_rest_basis: Basis = Basis.IDENTITY
+
+var _pedal_gas: Node3D = null
+var _pedal_gas_rest_basis: Basis = Basis.IDENTITY
+var _pedal_gas_sign: float = -1.0
+var _pedal_brake: Node3D = null
+var _pedal_brake_rest_basis: Basis = Basis.IDENTITY
+var _pedal_brake_sign: float = -1.0
+
 var _wiper_l: Node3D = null
 var _wiper_l_rest_basis: Basis = Basis.IDENTITY
 var _wiper_r: Node3D = null
@@ -82,6 +94,12 @@ var _smooth_speed_norm: float = 0.0
 var _smooth_rpm_norm: float = 650.0 / 3000.0
 var _smooth_lever_pitch: float = 0.0
 var _smooth_lever_roll: float = 0.0
+var _smooth_stalk_l_roll: float = 0.0
+var _smooth_stalk_l_yaw: float = 0.0
+var _smooth_stalk_r_roll: float = 0.0
+var _smooth_stalk_r_yaw: float = 0.0
+var _smooth_pedal_gas: float = 0.0
+var _smooth_pedal_brake: float = 0.0
 var _wiper_phase: float = 0.0
 var _door_front_t: float = 0.0
 var _door_mid_t: float = 0.0
@@ -100,6 +118,10 @@ func _exit_tree() -> void:
 	_button_nodes.clear()
 	_button_rest_pos.clear()
 	_button_mats.clear()
+	_stalk_left = null
+	_stalk_right = null
+	_pedal_gas = null
+	_pedal_brake = null
 	_lcd_surface = null
 	_lcd_mat = null
 	_bus_visual = null
@@ -145,6 +167,24 @@ func bind_visual(bus_visual: Node3D) -> void:
 	_gear_lever = _find_node3d("GearLever")
 	if _gear_lever != null:
 		_gear_lever_rest_basis = _gear_lever.basis
+
+	# Steering Column Stalks (v0.1.5)
+	_stalk_left = _find_node3d("Stalk_Left")
+	if _stalk_left != null:
+		_stalk_left_rest_basis = _stalk_left.basis
+	_stalk_right = _find_node3d("Stalk_Right")
+	if _stalk_right != null:
+		_stalk_right_rest_basis = _stalk_right.basis
+
+	# Floor Pedals (v0.1.5)
+	_pedal_gas = _find_node3d("Pedal_Gas")
+	if _pedal_gas != null:
+		_pedal_gas_rest_basis = _pedal_gas.basis
+		_pedal_gas_sign = _detect_pedal_press_sign(_pedal_gas)
+	_pedal_brake = _find_node3d("Pedal_Brake")
+	if _pedal_brake != null:
+		_pedal_brake_rest_basis = _pedal_brake.basis
+		_pedal_brake_sign = _detect_pedal_press_sign(_pedal_brake)
 
 	# Windshield Wipers
 	_wiper_l = _find_node3d("Wiper_L")
@@ -198,7 +238,7 @@ func bind_visual(bus_visual: Node3D) -> void:
 			if accent_mat != null:
 				_light_mats["Dash_Backlight"] = accent_mat
 
-	# 3D Dashboard Buttons
+	# 3D Dashboard Rocker Switches (preserve sculpted backlit icon texture cockpit_switches.png!)
 	var btn_colors: Dictionary = {
 		"Btn_Headlights": Color(0.22, 0.88, 0.42),
 		"Btn_HighBeam": Color(0.22, 0.55, 1.0),
@@ -218,9 +258,10 @@ func bind_visual(bus_visual: Node3D) -> void:
 			if bmesh == null:
 				bmesh = _find_first_mesh_in(bnode)
 			if bmesh != null:
-				var bmat: StandardMaterial3D = _prepare_emissive_material(bmesh, btn_colors.get(bname, Color(0.3, 0.9, 0.4)) as Color)
-				if bmat != null:
-					_button_mats[bname] = bmat
+				var bcolor: Color = btn_colors.get(bname, Color(0.3, 0.9, 0.4)) as Color
+				var entries: Array = _prepare_button_materials(bmesh, bcolor)
+				if not entries.is_empty():
+					_button_mats[bname] = entries
 
 	# Live 3D Dashboard LCD Surface
 	_lcd_surface = _find_mesh("Dash_LCD_Surface")
@@ -243,6 +284,8 @@ func update_animations(delta: float, state: Dictionary) -> void:
 	_animate_steering_wheel(state)
 	_animate_gauges(dt, state)
 	_animate_gear_lever(dt, state)
+	_animate_stalks(dt, state)
+	_animate_pedals(dt, state)
 	_animate_wipers(dt, int(state.get("wiper_level", 0)))
 	_animate_doors(dt, bool(state.get("door_front_open", false)), bool(state.get("door_mid_open", false)))
 	_animate_lights_and_buttons(dt, state)
@@ -338,6 +381,46 @@ func _animate_gear_lever(dt: float, state: Dictionary) -> void:
 	_smooth_lever_pitch = lerpf(_smooth_lever_pitch, deg_to_rad(target_pitch_deg), alpha)
 	_smooth_lever_roll = lerpf(_smooth_lever_roll, deg_to_rad(target_roll_deg), alpha)
 	_gear_lever.basis = _gear_lever_rest_basis * Basis(Vector3.RIGHT, _smooth_lever_pitch) * Basis(Vector3.BACK, _smooth_lever_roll)
+
+
+func _animate_stalks(dt: float, state: Dictionary) -> void:
+	var alpha: float = 1.0 - exp(-16.0 * dt)
+
+	# Left Stalk: turn_dir < 0 tilts down (+14 deg), turn_dir > 0 tilts up (-14 deg), high_beam pushes forward (+10 deg)
+	if _stalk_left != null:
+		var turn_dir: int = int(state.get("turn_signal_dir", 0))
+		var high_beam: bool = bool(state.get("high_beam_on", false))
+		var target_roll: float = deg_to_rad(14.0) if turn_dir < 0 else (deg_to_rad(-14.0) if turn_dir > 0 else 0.0)
+		var target_yaw: float = deg_to_rad(10.0) if high_beam else 0.0
+		_smooth_stalk_l_roll = lerpf(_smooth_stalk_l_roll, target_roll, alpha)
+		_smooth_stalk_l_yaw = lerpf(_smooth_stalk_l_yaw, target_yaw, alpha)
+		_stalk_left.basis = _stalk_left_rest_basis * Basis(Vector3.UP, -_smooth_stalk_l_yaw) * Basis(Vector3.BACK, _smooth_stalk_l_roll)
+
+	# Right Stalk: steps cleanly for wiper_level (0/1/2) and retarder_level (0..3)
+	if _stalk_right != null:
+		var wiper_lvl: int = clampi(int(state.get("wiper_level", 0)), 0, 2)
+		var ret_lvl: int = clampi(int(state.get("retarder_level", 0)), 0, GameConstants.RETARDER_MAX_LEVEL)
+		var target_r_roll: float = deg_to_rad(float(wiper_lvl) * 10.0)
+		var target_r_yaw: float = deg_to_rad(float(ret_lvl) * 7.5)
+		_smooth_stalk_r_roll = lerpf(_smooth_stalk_r_roll, target_r_roll, alpha)
+		_smooth_stalk_r_yaw = lerpf(_smooth_stalk_r_yaw, target_r_yaw, alpha)
+		_stalk_right.basis = _stalk_right_rest_basis * Basis(Vector3.UP, _smooth_stalk_r_yaw) * Basis(Vector3.BACK, _smooth_stalk_r_roll)
+
+
+func _animate_pedals(dt: float, state: Dictionary) -> void:
+	var alpha: float = 1.0 - exp(-18.0 * dt)
+	var gas_in: float = clampf(float(state.get("throttle_input", 0.0)), 0.0, 1.0)
+	var brake_in: float = clampf(float(state.get("brake_input", 0.0)), 0.0, 1.0)
+
+	_smooth_pedal_gas = lerpf(_smooth_pedal_gas, gas_in, alpha)
+	_smooth_pedal_brake = lerpf(_smooth_pedal_brake, brake_in, alpha)
+
+	if _pedal_gas != null:
+		var gas_angle: float = _pedal_gas_sign * deg_to_rad(_smooth_pedal_gas * 22.0)
+		_pedal_gas.basis = _pedal_gas_rest_basis * Basis(Vector3.RIGHT, gas_angle)
+	if _pedal_brake != null:
+		var brake_angle: float = _pedal_brake_sign * deg_to_rad(_smooth_pedal_brake * 20.0)
+		_pedal_brake.basis = _pedal_brake_rest_basis * Basis(Vector3.RIGHT, brake_angle)
 
 
 func _animate_wipers(dt: float, wiper_level: int) -> void:
@@ -448,7 +531,7 @@ func _animate_lights_and_buttons(dt: float, state: Dictionary) -> void:
 		"Btn_ParkingBrake": bool(state.get("parking_brake", false)),
 		"Btn_Retarder": int(state.get("retarder_level", 0)) > 0,
 	}
-	var idle_glow: float = 0.14 if headlights_on else 0.0
+	var night_backlight_color := Color(0.84, 0.90, 1.0)
 	for bname: String in BUTTON_NAMES:
 		var is_on: bool = bool(btn_active_map.get(bname, false))
 		if _button_nodes.has(bname):
@@ -456,10 +539,32 @@ func _animate_lights_and_buttons(dt: float, state: Dictionary) -> void:
 			var rpos: Vector3 = _button_rest_pos[bname] as Vector3
 			bnode.position = rpos + (Vector3(0.0, -0.005, 0.004) if is_on else Vector3.ZERO)
 		if _button_mats.has(bname):
-			var bmat: StandardMaterial3D = _button_mats[bname] as StandardMaterial3D
-			var target_e: float = 1.65 if is_on else idle_glow
-			if absf(bmat.emission_energy_multiplier - target_e) > 0.01:
-				bmat.emission_energy_multiplier = target_e
+			var entries: Array = _button_mats[bname] as Array
+			for entry_v: Variant in entries:
+				var entry: Dictionary = entry_v as Dictionary
+				var bmat: StandardMaterial3D = entry["mat"] as StandardMaterial3D
+				var active_col: Color = entry["active_color"] as Color
+				var has_tex: bool = bool(entry["has_tex"])
+				var target_e: float = 0.0
+				var target_col: Color = active_col
+				if has_tex:
+					# Textured cockpit_switches.png cap: illuminate crisp icon without blob washout
+					if is_on:
+						target_e = 1.55
+						target_col = active_col
+					elif headlights_on:
+						target_e = 0.45
+						target_col = night_backlight_color
+					else:
+						target_e = 0.0
+						target_col = night_backlight_color
+				else:
+					target_e = 1.45 if is_on else (0.12 if headlights_on else 0.0)
+					target_col = active_col
+				if bmat.emission != target_col:
+					bmat.emission = target_col
+				if absf(bmat.emission_energy_multiplier - target_e) > 0.01:
+					bmat.emission_energy_multiplier = target_e
 
 
 func _set_light_energy(lname: String, energy: float) -> void:
@@ -701,6 +806,52 @@ func _prepare_textured_gauge_material(src_mat: StandardMaterial3D) -> StandardMa
 		std.emission = Color(0.25, 0.65, 0.90)
 	std.emission_energy_multiplier = 0.15
 	return std
+
+
+func _prepare_button_materials(mesh_inst: MeshInstance3D, active_color: Color) -> Array:
+	var results: Array = []
+	var surf_count: int = mesh_inst.get_surface_override_material_count()
+	if surf_count <= 0:
+		var fallback_mat: StandardMaterial3D = _prepare_emissive_material(mesh_inst, active_color)
+		if fallback_mat != null:
+			results.append({"mat": fallback_mat, "active_color": active_color, "has_tex": false})
+		return results
+
+	for s: int in range(surf_count):
+		var src_mat: Material = mesh_inst.get_active_material(s)
+		var std: StandardMaterial3D = null
+		if src_mat is StandardMaterial3D:
+			std = (src_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		else:
+			std = StandardMaterial3D.new()
+			std.albedo_color = Color(0.14, 0.16, 0.19)
+			std.roughness = 0.40
+		std.emission_enabled = true
+		var has_tex: bool = (std.albedo_texture != null) or (std.emission_texture != null)
+		if has_tex:
+			if std.albedo_texture != null:
+				std.emission_texture = std.albedo_texture
+			std.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			std.emission = active_color
+		else:
+			std.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			std.emission = active_color
+		std.emission_energy_multiplier = 0.0
+		mesh_inst.set_surface_override_material(s, std)
+		results.append({"mat": std, "active_color": active_color, "has_tex": has_tex})
+	return results
+
+
+func _detect_pedal_press_sign(pedal_node: Node3D) -> float:
+	var mesh_inst: MeshInstance3D = pedal_node as MeshInstance3D
+	if mesh_inst == null:
+		mesh_inst = _find_first_mesh_in(pedal_node)
+	if mesh_inst != null and mesh_inst.mesh != null:
+		var center_y: float = mesh_inst.get_aabb().get_center().y
+		# Floor-hinged pedal extends +Y above pivot -> negative X rotation depresses toward -Z
+		# Top-hinged pedal hangs -Y below pivot -> positive X rotation depresses toward -Z
+		return -1.0 if center_y >= 0.0 else 1.0
+	return -1.0
 
 
 func _prepare_emissive_material(mesh_inst: MeshInstance3D, emission_color: Color) -> StandardMaterial3D:

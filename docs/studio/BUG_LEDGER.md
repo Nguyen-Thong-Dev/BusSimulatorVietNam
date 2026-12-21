@@ -6,12 +6,10 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 2 minor non-blocking `P2` polish items carried into `v0.2.0`.)*
+*(0 open `P0`, 0 open `P1`, 0 open `P2` — unanimous triple-PASS at `v0.1.5`!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
-| `BUG-V010-P2-A` | `P2` | `v0.1.0-qa2` | `eng-ux-av` | Further `DrivingHUD` 2D batch optimization (currently `~189` DC; active driving `278-324 < 350` hard cap at `60 FPS`, reclaim `~80-100` DC ahead of `v0.2.0` traffic) | DEFERRED_V020 |
-| `BUG-V010-P2-B` | `P2` | `v0.1.0-qa2` | `art-blender-lead` | At `0 deg` neutral steering wheel angle in 1P, top rim marker slightly overlaps upper ~30% of `"000"` speed digits on `Dash_LCD_Surface` | DEFERRED_V020 |
 
 ---
 
@@ -33,3 +31,11 @@
 | `BUG-V010-012` | `P2` | `v0.1.0-qa1` | `eng-world-traffic` | Inner mountain pass slopes showed minimal rock-cut strata texture (`rock_cliff_albedo.jpg`) | Added unified ascent + descent uphill cut-bank laterite-granite strata in `MountainRockCliffs` (`+0` DC) | CLOSED |
 | `BUG-V010-013` | `P2` | `v0.1.0-qa1` | `eng-platform-devops` | `export_presets.cfg` lacked key-ext exclude filter; `run_godot_guarded.ps1` only killed console wrapper PID & PS5.1 Handle bug masked exit codes | Added `*.keystore,*.jks,*.p12,*.mobileprovision` exclusions; `taskkill /T /F`, `$null = $proc.Handle`, and ObjectDB leak failure guard | CLOSED |
 | `BUG-V010-014` | `P1` | `v0.1.0-qa2` | `eng-world-traffic` | `inner_turn_w` rock spur + unclamped `raw_out_dist` Y drop created jagged wedge & hollow green spike inside tight mountain hairpins | Removed `inner_turn_w`, added `inside_curve_fade`, unified clamped `eff_extra_d`; verified clean across all 3 hairpins in Round 3 Live Vulkan (`ADR-0004`) | CLOSED |
+| `BUG-V010-P2-A` | `P2` | `v0.1.0-qa2` | `eng-ux-av` | `DrivingHUD` emitted ~189 unbatched 2D DC (`278-324` total active driving) | Rebuilt `DrivingHUD` on single `128x32` procedural SDF atlas + single `RenderingServer.canvas_item_add_triangle_array` call (`-93%` -> **`13` DC**; total active driving `117-165` DC at `60+ FPS`) | CLOSED |
+| `BUG-V010-P2-B` | `P2` | `v0.1.0-qa2` | `art-blender-lead` | Steering wheel top marker slightly overlapped upper 30% of `"000"` LCD digits at `0 deg` neutral | Sculpted wide-window 4-spoke bus wheel (`Y=1.62, -48 deg`) + raised gauge binnacle (`+22.2 px` clear margin, `0%` overlap); permanently guarded in `tools/blender/verify_assets.py` | CLOSED |
+| `BUG-V015-001` | `P1` | `v0.1.5-qa1` | `art-blender-lead` | Dark `dash_grain_albedo.jpg` & `dash_trim_carbon.jpg` pushed daytime 1P `crushed < 0.06` to `7.79-8.31%` and darkened night Carbon/wheel | Calibrated `dash_grain_albedo` (`mean_srgb=0.400`), high-contrast `dash_trim_carbon` (`mean_srgb=0.419`), lifted `mat_trim_dark`; daytime crushed dropped to `2.91-3.44% < 5.0%` + automated luminance guard in `verify_assets.py` | CLOSED |
+| `BUG-V015-002` | `P1` | `v0.1.5-qa1` | `art-blender-lead` | Protruding flat rear window leaked white-teal livery & sliced `"VIETBUS 120S"`; missing front/rear yellow `51B-12040` plates | Raised flush dark-backed rear window (`Y=2.44..2.98m`, 13cm above text) + restored 3D yellow `#F2C924` `"51B-12040"` plates on front & rear bumpers; verified in `qa_v015_visual_r2` | CLOSED |
+| `BUG-V015-003` | `P1` | `v0.1.5-qa1` | `art-blender-lead` | `z_roof_stations[0]=-5.82` & `Cockpit_Interior` headliner (`-5.92`) overhung windshield brow (`-5.69`) mimicking permanent Sun Visor | Pulled roof brow flush (`-5.68`) & tucked headliner behind `-5.61`, reshaped `mod_sun_visor.glb` 20cm forward; automated brow overhang guard added in `verify_assets.py` | CLOSED |
+| `BUG-V015-004` | `P2` | `v0.1.5-qa1` | `art-blender-lead` | Smooth-shading dark smudges on 90-deg door borders & tiny bottom front-right corner slit | Conformed doors to tumblehome + split sharp perimeter bevels (`> 36 deg`), unified nose/flank corner & tucked kick-panel inside `X<1.16` | CLOSED |
+| `BUG-V015-005` | `P2` | `v0.1.5-qa1` | `eng-ux-av` | Player-facing `"Mam duc Alcoa"` label contained third-party wheel trademark (`ADR-0006`) | Renamed UI label in `ui/SettingsModal.gd:311` to `"Mam duc hop kim"` & cleaned Blender script comment | CLOSED |
+| `BUG-V015-006` | `P2` | `v0.1.5-qa1` | `eng-vehicle-physics` | `apply_modular_config()` unconditionally rebuilt all 7 sockets when only 1 option changed | Added `_applied_modular_config` diff check (with defensive missing-mount self-heal) in `gameplay/BusController.gd` | CLOSED |

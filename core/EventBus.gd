@@ -20,6 +20,7 @@ signal bus_air_brake_release(is_parking: bool, intensity: float)
 
 # --- Sandbox & Cockpit Controls ---
 signal cockpit_button_pressed(action_id: String)
+signal bus_customization_changed(config: Dictionary)
 signal sandbox_teleport_requested(zone_id: String)
 signal sandbox_rescue_requested()
 signal sandbox_time_preset_requested(preset: int)

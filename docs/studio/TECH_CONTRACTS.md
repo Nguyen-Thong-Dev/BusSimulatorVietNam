@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.0` (Core Sleeper Bus Driving Sandbox — Frozen for Wave 1)
+> **Version:** `v0.1.5` (High-Craft Modular Sleeper Bus Platform — Frozen for Wave 2)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -74,7 +74,18 @@ Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform
 - **Required Named Sub-Nodes (discovered via recursive `find_child`):**
   - Core structural & animated: `Body_Chassis`, `Cockpit_Interior`, `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `SteeringWheel`, `Wiper_L`, `Wiper_R`, `Door_Front`, `Door_Mid`, `Mirror_L`, `Mirror_R`, `MirrorSurface_L`, `MirrorSurface_R`, `Needle_Speed`, `Needle_RPM`, `GearLever`, `Dash_LCD_Surface`.
   - Lighting emissive surfaces: `Light_Head_L`, `Light_Head_R`, `Light_Brake_L`, `Light_Brake_R`, `Light_Turn_FL`, `Light_Turn_FR`, `Light_Turn_RL`, `Light_Turn_RR`, `Light_Reverse_L`, `Light_Reverse_R`, `Dash_Backlight`.
-  - Interactive 3D Dashboard Buttons (clicked in 1P via raycast on `LAYER_COCKPIT_INTERACT`): `Btn_Headlights`, `Btn_HighBeam`, `Btn_Hazard`, `Btn_Wiper`, `Btn_DoorFront`, `Btn_DoorMid`, `Btn_ParkingBrake`, `Btn_Retarder`.
+  - Interactive 3D Dashboard Buttons (clicked in 1P via raycast on `LAYER_COCKPIT_INTERACT`): `Btn_Headlights`, `Btn_HighBeam`, `Btn_Hazard`, `Btn_Wiper`, `Btn_DoorFront`, `Btn_DoorMid`, `Btn_ParkingBrake`, `Btn_Retarder` (sculpted backlit automotive rocker switches with symbol decals + LED state strips).
+  - High-Craft 1P Cockpit Animated Details (`v0.1.5`): `Stalk_Left` (turn signal + high beam), `Stalk_Right` (wiper + retarder), `Pedal_Gas`, `Pedal_Brake`, `Dash_Trim_Inlay` (material slot `mat_dash_trim` swappable between `res://assets/textures/interior/dash_trim_wood.jpg` and `res://assets/textures/interior/dash_trim_carbon.jpg`).
+  - Frozen Modular Attachment Sockets (`v0.1.5` — Node3D/Empty markers in `vn_sleeper_40.glb`):
+    * `Socket_Grille`: loads `res://assets/models/buses/modules/mod_grille_chrome.glb` (`"chrome"`) or `mod_grille_sport.glb` (`"sport"`).
+    * `Socket_SunVisor`: loads `res://assets/models/buses/modules/mod_sun_visor.glb` when `bus_sun_visor_enabled == true`.
+    * `Socket_LedBoard`: loads `res://assets/models/buses/modules/mod_led_board.glb` (`"TP.HCM - DA LAT"` glowing route LED matrix) when `bus_led_board_enabled == true`.
+    * `Socket_PlateFront`, `Socket_PlateRear`: VN yellow commercial license plate mounts (`51B-12040`).
+    * `Socket_Mirrors`, `Socket_Wheels`, `Socket_RoofAC`, `Socket_CabinInterior`: standardized forward-compatible mounts for future coach generations & `v0.3.0` 40-berth / 24-VIP cabin modules.
+    * Modular Wheel Rim GLBs mounted directly onto `Wheel_FL`/`Wheel_FR` and `Wheel_RL`/`Wheel_RR`: `mod_rim_alcoa_front.glb`, `mod_rim_alcoa_rear.glb` (`"alcoa"`), `mod_rim_standard_front.glb`, `mod_rim_standard_rear.glb` (`"standard"`).
+  - Frozen `BusController` Modular Customization API (`v0.1.5`):
+    * `apply_modular_config(config: Dictionary) -> void`
+    * `get_modular_config() -> Dictionary`
 - **Standard Anchor Coordinates (`vn_sleeper_40` local space):**
   - Driver 1P Eye Base: `Vector3(-0.68, 2.20, -4.18)` (resting pitch `-6.5 deg`, `FOV = 74 deg`)
   - Mirror Left Camera Mount: `Vector3(-1.38, 2.22, -5.60)`
@@ -117,6 +128,7 @@ Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform
   - `bus_air_brake_release(is_parking: bool, intensity: float)`
 - Sandbox & Cockpit Controls:
   - `cockpit_button_pressed(action_id: String)`
+  - `bus_customization_changed(config: Dictionary)`
   - `sandbox_teleport_requested(zone_id: String)`
   - `sandbox_rescue_requested()`
   - `sandbox_time_preset_requested(preset: int)`
@@ -138,6 +150,11 @@ Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
 - `hide_aux_hud_in_cockpit: bool` (default `false`)
 - `telemetry_overlay_enabled: bool` (default `false`)
 - `master_volume: float` (default `0.85`)
+- `bus_grille_style: String` (`"chrome"` | `"sport"`, default `"chrome"`)
+- `bus_sun_visor_enabled: bool` (default `true`)
+- `bus_led_board_enabled: bool` (default `true`)
+- `bus_wheel_rim_style: String` (`"alcoa"` | `"standard"`, default `"alcoa"`)
+- `bus_dash_trim_style: String` (`"wood"` | `"carbon"`, default `"wood"`)
 - `graphics_quality: String` (default `"high"`), `target_fps: int` (default `60`)
 
 ---

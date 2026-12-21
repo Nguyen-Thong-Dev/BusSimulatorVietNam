@@ -13,6 +13,21 @@ const TELEMETRY_EMIT_INTERVAL_SEC: float = 0.05
 const MAX_LIVERY_DIM: int = 2048
 const MAX_LIVERY_BYTES: int = 16 * 1024 * 1024
 
+const MOD_GRILLE_CHROME_PATH: String = "res://assets/models/buses/modules/mod_grille_chrome.glb"
+const MOD_GRILLE_SPORT_PATH: String = "res://assets/models/buses/modules/mod_grille_sport.glb"
+const MOD_SUN_VISOR_PATH: String = "res://assets/models/buses/modules/mod_sun_visor.glb"
+const MOD_LED_BOARD_PATH: String = "res://assets/models/buses/modules/mod_led_board.glb"
+const MOD_RIM_ALCOA_FRONT_PATH: String = "res://assets/models/buses/modules/mod_rim_alcoa_front.glb"
+const MOD_RIM_ALCOA_REAR_PATH: String = "res://assets/models/buses/modules/mod_rim_alcoa_rear.glb"
+const MOD_RIM_STANDARD_FRONT_PATH: String = "res://assets/models/buses/modules/mod_rim_standard_front.glb"
+const MOD_RIM_STANDARD_REAR_PATH: String = "res://assets/models/buses/modules/mod_rim_standard_rear.glb"
+
+const DASH_TRIM_WOOD_PATH: String = "res://assets/textures/interior/dash_trim_wood.jpg"
+const DASH_TRIM_CARBON_PATH: String = "res://assets/textures/interior/dash_trim_carbon.jpg"
+
+const MOD_MOUNT_NODE_NAME: String = "_ModMount"
+const MOD_RIM_NODE_NAME: String = "_ModRim"
+
 const HEADLIGHT_L_POS: Vector3 = Vector3(-0.92, 0.95, -6.08)
 const HEADLIGHT_R_POS: Vector3 = Vector3(0.92, 0.95, -6.08)
 const HEADLIGHT_XENON_COLOR: Color = Color(1.0, 0.96, 0.88)
@@ -25,6 +40,11 @@ const COCKPIT_LAYER_ROOTS: Array = [
 	"GearLever",
 	"Dash_LCD_Surface",
 	"Dash_Backlight",
+	"Stalk_Left",
+	"Stalk_Right",
+	"Pedal_Gas",
+	"Pedal_Brake",
+	"Dash_Trim_Inlay",
 ]
 
 const MIRROR_SURFACE_NAMES: Array = [
@@ -62,6 +82,17 @@ var _headlight_l: SpotLight3D = null
 var _headlight_r: SpotLight3D = null
 var _custom_livery_tex: ImageTexture = null
 var _rescue_transform_provider: Callable = Callable()
+var _modular_config: Dictionary = {
+	"grille_style": "chrome",
+	"sun_visor_enabled": true,
+	"led_board_enabled": true,
+	"wheel_rim_style": "alcoa",
+	"dash_trim_style": "wood",
+}
+var _applied_modular_config: Dictionary = {}
+var _modular_mounted_once: bool = false
+var _mounted_module_nodes: Array[Node] = []
+var _dash_trim_tex_cache: Dictionary = {}
 
 # --- Signal Cadence & Change Tracking ---
 var _telemetry_accum: float = 0.0
@@ -78,6 +109,7 @@ func _ready() -> void:
 	_load_bus_visual()
 	_apply_visual_layers(_bus_visual, GameConstants.VISUAL_LAYER_WORLD)
 	_apply_saved_profile_livery()
+	apply_modular_config(_read_profile_modular_config())
 	_setup_headlights()
 	_setup_cockpit_button_colliders()
 
@@ -98,6 +130,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_disconnect_event_bus()
 	_rescue_transform_provider = Callable()
+	_applied_modular_config.clear()
+	_modular_mounted_once = false
+	_mounted_module_nodes.clear()
+	_dash_trim_tex_cache.clear()
 	_custom_livery_tex = null
 	_bus_visual = null
 	_cockpit_animator = null
@@ -480,6 +516,86 @@ func get_camera_rig() -> CameraRigScript:
 	return _camera_rig
 
 
+func get_modular_config() -> Dictionary:
+	return _modular_config.duplicate(true)
+
+
+func apply_modular_config(config: Dictionary) -> void:
+	var grille_raw: String = str(config.get("grille_style", config.get("bus_grille_style", _modular_config.get("grille_style", "chrome")))).strip_edges().to_lower()
+	var grille_style: String = "sport" if grille_raw == "sport" else "chrome"
+
+	var sun_visor_enabled: bool = bool(config.get("sun_visor_enabled", config.get("bus_sun_visor_enabled", _modular_config.get("sun_visor_enabled", true))))
+	var led_board_enabled: bool = bool(config.get("led_board_enabled", config.get("bus_led_board_enabled", _modular_config.get("led_board_enabled", true))))
+
+	var rim_raw: String = str(config.get("wheel_rim_style", config.get("bus_wheel_rim_style", _modular_config.get("wheel_rim_style", "alcoa")))).strip_edges().to_lower()
+	var wheel_rim_style: String = "standard" if rim_raw == "standard" else "alcoa"
+
+	var trim_raw: String = str(config.get("dash_trim_style", config.get("bus_dash_trim_style", _modular_config.get("dash_trim_style", "wood")))).strip_edges().to_lower()
+	var dash_trim_style: String = "carbon" if trim_raw == "carbon" else "wood"
+
+	_modular_config = {
+		"grille_style": grille_style,
+		"sun_visor_enabled": sun_visor_enabled,
+		"led_board_enabled": led_board_enabled,
+		"wheel_rim_style": wheel_rim_style,
+		"dash_trim_style": dash_trim_style,
+	}
+
+	if _bus_visual == null:
+		return
+
+	var force_all: bool = not _modular_mounted_once
+
+	# 1. Front Grille Socket (diff-only after boot; defensive self-heal if mount missing)
+	var socket_grille: Node3D = _bus_visual.find_child("Socket_Grille", true, false) as Node3D
+	if socket_grille != null:
+		var grille_changed: bool = force_all or (str(_applied_modular_config.get("grille_style", "")) != grille_style)
+		if grille_changed or socket_grille.get_node_or_null(MOD_MOUNT_NODE_NAME) == null:
+			var grille_path: String = MOD_GRILLE_SPORT_PATH if grille_style == "sport" else MOD_GRILLE_CHROME_PATH
+			_mount_socket_glb(socket_grille, MOD_MOUNT_NODE_NAME, grille_path, 0.0, GameConstants.VISUAL_LAYER_WORLD)
+
+	# 2. Exterior Sun Visor Socket (diff-only after boot; defensive self-heal)
+	var socket_visor: Node3D = _bus_visual.find_child("Socket_SunVisor", true, false) as Node3D
+	if socket_visor != null:
+		var visor_changed: bool = force_all or (not _applied_modular_config.has("sun_visor_enabled")) or (bool(_applied_modular_config.get("sun_visor_enabled")) != sun_visor_enabled)
+		var has_visor_mount: bool = socket_visor.get_node_or_null(MOD_MOUNT_NODE_NAME) != null
+		if visor_changed or (sun_visor_enabled != has_visor_mount):
+			var visor_path: String = MOD_SUN_VISOR_PATH if sun_visor_enabled else ""
+			_mount_socket_glb(socket_visor, MOD_MOUNT_NODE_NAME, visor_path, 0.0, GameConstants.VISUAL_LAYER_WORLD)
+
+	# 3. Route LED Destination Board Socket (diff-only after boot; defensive self-heal)
+	var socket_led: Node3D = _bus_visual.find_child("Socket_LedBoard", true, false) as Node3D
+	if socket_led != null:
+		var led_changed: bool = force_all or (not _applied_modular_config.has("led_board_enabled")) or (bool(_applied_modular_config.get("led_board_enabled")) != led_board_enabled)
+		var has_led_mount: bool = socket_led.get_node_or_null(MOD_MOUNT_NODE_NAME) != null
+		if led_changed or (led_board_enabled != has_led_mount):
+			var led_path: String = MOD_LED_BOARD_PATH if led_board_enabled else ""
+			_mount_socket_glb(socket_led, MOD_MOUNT_NODE_NAME, led_path, 0.0, GameConstants.VISUAL_LAYER_WORLD)
+
+	# 4. Modular Wheel Rims (outer face modeled toward +X -> Right=0.0, Left=PI)
+	var rim_changed: bool = force_all or (str(_applied_modular_config.get("wheel_rim_style", "")) != wheel_rim_style)
+	var front_rim_path: String = MOD_RIM_STANDARD_FRONT_PATH if wheel_rim_style == "standard" else MOD_RIM_ALCOA_FRONT_PATH
+	var rear_rim_path: String = MOD_RIM_STANDARD_REAR_PATH if wheel_rim_style == "standard" else MOD_RIM_ALCOA_REAR_PATH
+	var wheel_specs: Array = [
+		["Wheel_FL", front_rim_path, PI],
+		["Wheel_FR", front_rim_path, 0.0],
+		["Wheel_RL", rear_rim_path, PI],
+		["Wheel_RR", rear_rim_path, 0.0],
+	]
+	for spec: Array in wheel_specs:
+		var wheel_node: Node3D = _bus_visual.find_child(str(spec[0]), true, false) as Node3D
+		if wheel_node != null and (rim_changed or wheel_node.get_node_or_null(MOD_RIM_NODE_NAME) == null):
+			_mount_socket_glb(wheel_node, MOD_RIM_NODE_NAME, str(spec[1]), float(spec[2]), GameConstants.VISUAL_LAYER_WORLD)
+
+	# 5. Dashboard Trim Inlay (wood vs carbon)
+	var trim_changed: bool = force_all or (str(_applied_modular_config.get("dash_trim_style", "")) != dash_trim_style)
+	if trim_changed:
+		_apply_dash_trim_style(dash_trim_style)
+
+	_applied_modular_config = _modular_config.duplicate(true)
+	_modular_mounted_once = true
+
+
 func apply_custom_livery(png_path: String) -> bool:
 	var clean_path: String = png_path.strip_edges().replace("\\", "/")
 	if clean_path.is_empty():
@@ -546,6 +662,132 @@ func _apply_saved_profile_livery() -> void:
 	var saved_path: String = str(ps.get("active_livery_path")).strip_edges()
 	if not saved_path.is_empty():
 		apply_custom_livery(saved_path)
+
+
+func _read_profile_modular_config() -> Dictionary:
+	var ps: Node = get_node_or_null("/root/ProfileState")
+	if ps != null and ps.has_method("get_bus_modular_config"):
+		var cfg_v: Variant = ps.call("get_bus_modular_config")
+		if cfg_v is Dictionary:
+			return cfg_v as Dictionary
+	return _modular_config.duplicate(true)
+
+
+func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String, local_rot_y: float, visual_layer: int) -> void:
+	if socket_node == null:
+		return
+	var prev: Node = socket_node.get_node_or_null(mount_name)
+	if prev != null:
+		socket_node.remove_child(prev)
+		_mounted_module_nodes.erase(prev)
+		prev.free()
+
+	if glb_path.is_empty() or not ResourceLoader.exists(glb_path):
+		return
+
+	var packed: PackedScene = ResourceLoader.load(glb_path, "PackedScene") as PackedScene
+	if packed == null:
+		return
+
+	var inst: Node = packed.instantiate()
+	if not (inst is Node3D):
+		if inst != null:
+			inst.free()
+		return
+
+	var mount := Node3D.new()
+	mount.name = mount_name
+	mount.rotation.y = local_rot_y
+	mount.add_child(inst)
+	_set_visual_layer_recursive(mount, visual_layer)
+	socket_node.add_child(mount)
+	_mounted_module_nodes.append(mount)
+
+
+func _set_visual_layer_recursive(node: Node, visual_layer: int) -> void:
+	if node == null:
+		return
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = visual_layer
+	for child: Node in node.get_children():
+		_set_visual_layer_recursive(child, visual_layer)
+
+
+func _apply_dash_trim_style(style: String) -> void:
+	if _bus_visual == null:
+		return
+	var is_carbon: bool = (style == "carbon")
+	var tex_path: String = DASH_TRIM_CARBON_PATH if is_carbon else DASH_TRIM_WOOD_PATH
+	var target_roughness: float = 0.28 if is_carbon else 0.24
+	var target_metallic: float = 0.16 if is_carbon else 0.04
+	var fallback_color: Color = Color(0.14, 0.15, 0.17) if is_carbon else Color(0.36, 0.20, 0.10)
+
+	var trim_tex: Texture2D = _load_dash_trim_texture(style, tex_path)
+	var applied_any: bool = _apply_dash_trim_recursive(_bus_visual, trim_tex, target_roughness, target_metallic, fallback_color)
+
+	var inlay_node: Node = _bus_visual.find_child("Dash_Trim_Inlay", true, false)
+	if inlay_node != null:
+		_set_visual_layer_recursive(inlay_node, GameConstants.VISUAL_LAYER_COCKPIT)
+		if not applied_any:
+			var mi: MeshInstance3D = inlay_node as MeshInstance3D
+			if mi == null:
+				mi = _find_first_mesh_descendant(inlay_node)
+			if mi != null:
+				var base_mat: Material = mi.get_active_material(0)
+				var dup: StandardMaterial3D = _make_dash_trim_material(base_mat, trim_tex, target_roughness, target_metallic, fallback_color)
+				if mi.get_surface_override_material_count() > 0:
+					mi.set_surface_override_material(0, dup)
+				else:
+					mi.material_override = dup
+
+
+func _load_dash_trim_texture(style: String, tex_path: String) -> Texture2D:
+	if _dash_trim_tex_cache.has(style):
+		return _dash_trim_tex_cache[style] as Texture2D
+	if ResourceLoader.exists(tex_path):
+		var loaded: Texture2D = ResourceLoader.load(tex_path, "Texture2D") as Texture2D
+		if loaded != null:
+			_dash_trim_tex_cache[style] = loaded
+			return loaded
+	return null
+
+
+func _apply_dash_trim_recursive(node: Node, trim_tex: Texture2D, target_roughness: float, target_metallic: float, fallback_color: Color) -> bool:
+	if node == null:
+		return false
+	var any_applied: bool = false
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var surf_count: int = mi.get_surface_override_material_count()
+		for s: int in range(surf_count):
+			var mat: Material = mi.get_active_material(s)
+			if mat != null and mat.resource_name.to_lower().contains("mat_dash_trim"):
+				var dup: StandardMaterial3D = _make_dash_trim_material(mat, trim_tex, target_roughness, target_metallic, fallback_color)
+				mi.set_surface_override_material(s, dup)
+				any_applied = true
+		if not any_applied and mi.material_override != null and mi.material_override.resource_name.to_lower().contains("mat_dash_trim"):
+			var dup_ov: StandardMaterial3D = _make_dash_trim_material(mi.material_override, trim_tex, target_roughness, target_metallic, fallback_color)
+			mi.material_override = dup_ov
+			any_applied = true
+
+	for child: Node in node.get_children():
+		if _apply_dash_trim_recursive(child, trim_tex, target_roughness, target_metallic, fallback_color):
+			any_applied = true
+	return any_applied
+
+
+func _make_dash_trim_material(src_mat: Material, trim_tex: Texture2D, target_roughness: float, target_metallic: float, fallback_color: Color) -> StandardMaterial3D:
+	var dup: StandardMaterial3D = (src_mat.duplicate() as StandardMaterial3D) if src_mat is StandardMaterial3D else StandardMaterial3D.new()
+	dup.resource_name = "mat_dash_trim"
+	if trim_tex != null:
+		dup.albedo_texture = trim_tex
+		dup.albedo_color = Color.WHITE
+	else:
+		dup.albedo_texture = null
+		dup.albedo_color = fallback_color
+	dup.roughness = target_roughness
+	dup.metallic = target_metallic
+	return dup
 
 
 # ============================================================================
@@ -783,6 +1025,7 @@ func _build_animation_state() -> Dictionary:
 		"air_pressure_bar": air_pressure_bar,
 		"low_air_warning": low_air_warning,
 		"smoothed_steer_input": smoothed_steer_input,
+		"throttle_input": throttle_input,
 		"brake_input": brake_input,
 		"wheel_visual_offsets": wheel_visual_offsets,
 		"wheel_spin_angles": wheel_spin_angles,
@@ -806,6 +1049,8 @@ func _connect_event_bus() -> void:
 		return
 	if not eb.is_connected("cockpit_button_pressed", Callable(self, "_on_cockpit_button_pressed")):
 		eb.connect("cockpit_button_pressed", Callable(self, "_on_cockpit_button_pressed"))
+	if not eb.is_connected("bus_customization_changed", Callable(self, "_on_bus_customization_changed")):
+		eb.connect("bus_customization_changed", Callable(self, "_on_bus_customization_changed"))
 	if not eb.is_connected("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested")):
 		eb.connect("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested"))
 	if not eb.is_connected("settings_changed", Callable(self, "_on_settings_changed")):
@@ -820,6 +1065,8 @@ func _disconnect_event_bus() -> void:
 	if eb != null:
 		if eb.is_connected("cockpit_button_pressed", Callable(self, "_on_cockpit_button_pressed")):
 			eb.disconnect("cockpit_button_pressed", Callable(self, "_on_cockpit_button_pressed"))
+		if eb.is_connected("bus_customization_changed", Callable(self, "_on_bus_customization_changed")):
+			eb.disconnect("bus_customization_changed", Callable(self, "_on_bus_customization_changed"))
 		if eb.is_connected("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested")):
 			eb.disconnect("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested"))
 		if eb.is_connected("settings_changed", Callable(self, "_on_settings_changed")):
@@ -848,6 +1095,10 @@ func _on_cockpit_button_pressed(action_id: String) -> void:
 			cycle_retarder()
 		_:
 			pass
+
+
+func _on_bus_customization_changed(config: Dictionary) -> void:
+	apply_modular_config(config)
 
 
 func _on_sandbox_rescue_requested() -> void:
