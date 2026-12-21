@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.7` (Graphics Overhaul Pillars 1 & 2 — Frozen for Wave 4)
+> **Version:** `v0.1.8` (Graphics Overhaul Pillar 3 — Hero Vehicle, Dual-UV 1P Cockpit & BUSSID/ETS2 Craft Overhaul — Frozen for Wave 5)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -65,15 +65,16 @@
 ## 4. Frozen Bus GLB Node, Coordinate & Custom Livery Contract (`vn_sleeper_40` — Hero Mobihome 20-VIP Base)
 Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform strictly to:
 - **Real-world Metric Scale & Orientation:** Forward `-Z`, Right `+X`, Up `+Y`, tires flush on `Y = 0.0`.
-- **Dimensions (`vn_sleeper_40` — v0.1.6 Hero Mobihome 20-VIP):** Length `12.22m` (`Z: -6.04m` nose to `+6.18m` tail), Width `2.51m` (`X: -1.25m` to `+1.25m`), Height `3.60m` (`Y: 0.0m` to `3.60m`).
+- **Dimensions (`vn_sleeper_40` — v0.1.8 Hero Mobihome 20-VIP):** Length `12.22m` (`Z: -6.04m` nose to `+6.18m` tail), Width `2.51m` (`X: -1.25m` to `+1.25m`), Height `3.60m` (`Y: 0.0m` to `3.60m`).
 - **Wheelbase & Axle Pivot Coordinates:**
   - `Wheel_FL`: `Vector3(-1.06, 0.51, -3.35)` (radius `0.51m`)
   - `Wheel_FR`: `Vector3(1.06, 0.51, -3.35)` (radius `0.51m`)
   - `Wheel_RL`: `Vector3(-1.00, 0.51, 2.85)` (dual wheel, radius `0.51m`)
   - `Wheel_RR`: `Vector3(1.00, 0.51, 2.85)` (dual wheel, radius `0.51m`)
-- **Required Named Sub-Nodes (`53` total, discovered via recursive `find_child`):**
+- **Required Named Sub-Nodes (`55` total in `v0.1.8`, backward-compatible superset of `v0.1.6` `53` nodes, discovered via recursive `find_child`):**
   - Core structural & animated (`38` nodes): `Body_Chassis`, `Cockpit_Interior`, `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `SteeringWheel`, `Wiper_L`, `Wiper_R`, `Door_Front`, `Door_Mid`, `Mirror_L`, `Mirror_R`, `MirrorSurface_L`, `MirrorSurface_R`, `Needle_Speed`, `Needle_RPM`, `GearLever`, `Dash_LCD_Surface`, `Light_Head_L`, `Light_Head_R`, `Light_Brake_L`, `Light_Brake_R`, `Light_Turn_FL`, `Light_Turn_FR`, `Light_Turn_RL`, `Light_Turn_RR`, `Light_Reverse_L`, `Light_Reverse_R`, `Dash_Backlight`, and `8` interactive 3D dashboard switches (`Btn_Headlights`, `Btn_HighBeam`, `Btn_Hazard`, `Btn_Wiper`, `Btn_DoorFront`, `Btn_DoorMid`, `Btn_ParkingBrake`, `Btn_Retarder`) clicked in 1P via raycast on `LAYER_COCKPIT_INTERACT`.
-  - High-Craft 1P Cockpit Animated Details (`5` nodes): `Stalk_Left` (turn signal + high beam), `Stalk_Right` (wiper + retarder), `Pedal_Gas`, `Pedal_Brake`, `Dash_Trim_Inlay` (material slot `mat_dash_trim`, swappable via per-bus `dash_trim_wood_path` / `dash_trim_carbon_path` in `data/buses.json`, defaulting to `res://assets/textures/interior/mobihome_dash_trim_wood.jpg` and `mobihome_dash_trim_carbon.jpg` with fallback to `dash_trim_wood.jpg` / `dash_trim_carbon.jpg`).
+  - High-Craft 1P Cockpit Animated Details (`6` nodes — `5` from `v0.1.5` + `1` new in `v0.1.8`): `Stalk_Left` (turn signal + high beam), `Stalk_Right` (wiper + retarder), `Pedal_Gas`, `Pedal_Brake`, `Dash_Trim_Inlay` (material slot `mat_dash_trim`, swappable via per-bus `dash_trim_wood_path` / `dash_trim_carbon_path` in `data/buses.json`, defaulting to `res://assets/textures/interior/mobihome_dash_trim_wood.jpg` and `mobihome_dash_trim_carbon.jpg` with fallback to `dash_trim_wood.jpg` / `dash_trim_carbon.jpg`), and **`ParkingBrakeLever`** (`v0.1.8`, 3D pneumatic handbrake valve lever on `VISUAL_LAYER_COCKPIT`, animated cleanly between released `0 deg` and engaged `+28 deg` along `parking_brake`).
+  - Articulated Exterior Door Hardware (`1` new node in `v0.1.8`): **`Door_Front_Arm`** (pneumatic pantograph swing-plug hinge arm on `VISUAL_LAYER_WORLD`, rotating synchronously inside the front stepwell to carry `Door_Front` throughout opening/closing with zero floating door gap).
   - Hero 1P Commanding Camera Anchor (`v0.1.6`, `1` node): `Anchor_CockpitEye` (`Node3D` marker at `Vector3(-0.68, 2.28, -4.24)` read automatically by `CameraRig` when present).
   - Frozen Modular Attachment Sockets (`9` Node3D/Empty markers):
     * `Socket_Grille`: loads `res://assets/models/buses/modules/mod_grille_chrome.glb` (`"chrome"`) or `mod_grille_sport.glb` (`"sport"`), sculpted flush to the Mobihome lower bumper intake contour.
@@ -87,13 +88,17 @@ Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform
     * `apply_modular_config(config: Dictionary) -> void`
     * `get_modular_config() -> Dictionary`
     * `get_cabin_module_node() -> Node3D` (`v0.1.6` — returns active `_ModCabin` under `Socket_CabinInterior`)
-- **Standard Anchor Coordinates (`vn_sleeper_40` v0.1.6 local space; optional overrides in `data/buses.json`):**
+- **Standard Anchor Coordinates (`vn_sleeper_40` v0.1.8 local space; optional overrides in `data/buses.json`):**
   - Driver 1P Eye Base (`Anchor_CockpitEye`): `Vector3(-0.68, 2.28, -4.24)` (resting pitch `-8.0 deg`, `FOV = 62.0 deg`, `near = 0.06m`)
-  - Mirror Left Camera Mount: `Vector3(-1.42, 2.26, -5.54)`
-  - Mirror Right Camera Mount: `Vector3(1.32, 2.26, -6.36)`
+  - Mirror Left Camera Mount: `Vector3(-1.42, 2.32, -5.54)` (aimed yaw `+171.2 deg`, pitch `-5.5 deg`, `MIRROR_FOV = 44.0 deg` so inner ~15% frames own coach flank)
+  - Mirror Right Camera Mount: `Vector3(1.38, 2.33, -6.32)` (aimed yaw `-170.5 deg`, pitch `-5.5 deg`, `MIRROR_FOV = 44.0 deg` so inner ~15% frames own coach flank)
   - Reverse Camera Mount: `Vector3(0.0, 3.12, 6.22)` (cleanly clear behind `+6.10m` tail panel and under rear spoiler)
   - Headlight SpotLight L/R: `Vector3(-0.91, 0.94, -6.08)` / `Vector3(0.91, 0.94, -6.08)`
-- **Custom Livery Material Slot:** Outer painted body panels bound to material named `livery_body` mapped cleanly to a non-overlapping `2048x2048` BUSSID-standard template PNG (`assets/textures/liveries/vn_sleeper_40_template.png`) with default original colorway (`assets/textures/liveries/vn_sleeper_40_default.png`).
+- **Custom Livery Material Slot & Livery-Independent Body AO/Normal (`v0.1.8`):** Outer painted body panels bound to material named `livery_body` mapped cleanly to a non-overlapping `2048x2048` BUSSID-standard template PNG (`assets/textures/liveries/vn_sleeper_40_template.png`) with default original colorway (`assets/textures/liveries/vn_sleeper_40_default.png`), paired with baked `bus_body_ao.png` (`ao_texture`, `ao_light_affect = 0.72`) and `bus_body_seams_normal.png` (`normal_texture`) on `TEXCOORD_0` preserved across every `apply_custom_livery()` swap.
+- **Dual-UV Cockpit PBR & Vulcanized Tire Contract (`v0.1.8`):**
+  - Cockpit hero surfaces (`Cockpit_Interior` `mat_interior_dash`, `Dash_Trim_Inlay` `mat_dash_trim`, `SteeringWheel` `mat_swheel_leather`) export `TEXCOORD_0` (high-density seamless detail tiling) + `TEXCOORD_1` (`cockpit_ao_uv2.png`, `ao_enabled = true`, `ao_on_uv2 = true`, `ao_light_affect >= 0.78`), preserved across runtime Wood/Carbon swaps.
+  - Coach tires (`Wheel_FL..RR`) bind dedicated `mat_tire_rubber` (`tire_coach_albedo.jpg` + `tire_coach_normal.png`, `roughness >= 0.82`, `metallic = 0.0`).
+  - `DashLCDViewport` renders at `240x336` (`1:1.4` portrait aspect, `10Hz` cadence).
 - **Staging Reference Archive Policy (`v0.1.6`):** `assets/models/buses/staging/` is preserved in workspace/repo as Founder reference archive and MUST be listed in `export_presets.cfg` `exclude_filter` (`assets/models/buses/staging/*`) so mobile `.ipa`/`.apk` exports carry zero duplicate assets.
 - **Mirror SubViewport Budget (`v0.1.0+`):** Two `SubViewport` nodes (`256x384`), alternating 30Hz updates (`UPDATE_ONCE` on odd/even frames), `cull_mask = VISUAL_LAYER_WORLD`, automatically paused (`UPDATE_DISABLED`) whenever camera is not `COCKPIT_1P` or `ProfileState.mirrors_enabled == false`.
 - **Safe User Livery Import (`user://liveries/*.png`):** Runtime loader validates PNG magic header, enforces max resolution `2048x2048`, and frees previous `ImageTexture` cleanly.

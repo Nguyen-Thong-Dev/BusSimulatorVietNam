@@ -2,23 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cag2goye14pkb"
-path="res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.ctex"
+uid="uid://cq071qx38dchi"
+path.s3tc="res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.s3tc.ctex"
+path.etc2="res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "72891960512e8cf3d20e90be77a09525"
+"md5": "09329327c87b1ec151e9758b2e20efe7"
 }
 
 [deps]
 
 source_file="res://assets/models/buses/vn_sleeper_40_mobihome_dash_gauges.png"
-dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.ctex"]
+dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.s3tc.ctex", "res://.godot/imported/vn_sleeper_40_mobihome_dash_gauges.png-4fce1bf0252d597c73e56dc0c2e6cfaf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

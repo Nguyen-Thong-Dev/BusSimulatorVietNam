@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Binary glTF 2.0, Normal Orientation, FOV=62 1P Zero-Occlusion, Modular 20-VIP Cabin,
-Exterior Module Fitment, Roadside Props & Texture Verifier (v0.1.6 Hero Mobihome 20-VIP).
+"""Binary glTF 2.0, Dual-UV (TEXCOORD_0 + TEXCOORD_1 + occlusionTexture), Normal Orientation,
+FOV=62 1P Zero-Occlusion (>= +12px), Curved 20-VIP Limousine Cabin + Half-Bulkhead, Baked-AO Rims,
+Roadside Props, PBR Textures & Preserved Staging Archive Verifier (v0.1.8 BSVN-018).
 """
 
 import json
@@ -39,8 +40,10 @@ REQUIRED_BUS_NODES = [
     "Socket_Grille", "Socket_SunVisor", "Socket_LedBoard",
     "Socket_PlateFront", "Socket_PlateRear",
     "Socket_Mirrors", "Socket_Wheels", "Socket_RoofAC", "Socket_CabinInterior",
-    # v0.1.6 Hero Commanding 1P Perspective Camera Anchor (1 node -> 53 total)
+    # v0.1.6 Hero Commanding 1P Perspective Camera Anchor (1 node)
     "Anchor_CockpitEye",
+    # v0.1.8 Pneumatic Handbrake Valve & Articulated Door Swing-Plug Arm (2 nodes -> 55 total!)
+    "ParkingBrakeLever", "Door_Front_Arm",
 ]
 
 EXPECTED_PIVOTS = {
@@ -71,7 +74,6 @@ EXPECTED_PROPS = [
     "prop_terminal_canopy.glb",
 ]
 
-# Frozen v0.1.6 Commanding COCKPIT_1P Camera Parameters (1280x720 16:9)
 EYE_1P = np.array([-0.68, 2.28, -4.24], dtype=np.float64)
 PITCH_1P_DEG = -8.0
 FOV_1P_DEG = 62.0
@@ -102,6 +104,13 @@ def read_accessor(gltf, bin_chunk, idx: int) -> np.ndarray:
     cnt = acc["count"]
     comps = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
     dt = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[acc["componentType"]]
+    stride = bv.get("byteStride", 0)
+    item_bytes = np.dtype(dt).itemsize * comps
+    if stride and stride != item_bytes:
+        out = np.empty((cnt, comps), dtype=dt)
+        for i in range(cnt):
+            out[i] = np.frombuffer(bin_chunk, dtype=dt, count=comps, offset=off + i * stride)
+        return out
     return np.frombuffer(bin_chunk, dtype=dt, count=cnt * comps, offset=off).reshape(cnt, comps)
 
 
@@ -189,9 +198,12 @@ def inspect_glb_metrics(path: str):
                 if prim.get("mode", 4) != 4:
                     continue
                 if "indices" in prim:
-                    ntris += accessors[prim["indices"]]["count"] // 3
+                    idx_arr = read_accessor(gltf, bin_chunk, prim["indices"]).reshape(-1, 3)
+                    ntris += len(idx_arr)
                 else:
-                    ntris += accessors[prim["attributes"]["POSITION"]]["count"] // 3
+                    cnt_v = accessors[prim["attributes"]["POSITION"]]["count"]
+                    idx_arr = np.arange(cnt_v, dtype=np.uint32).reshape(-1, 3)
+                    ntris += len(idx_arr)
                 pos_arr = read_accessor(gltf, bin_chunk, prim["attributes"]["POSITION"]).astype(np.float64)
                 nrm_arr = read_accessor(gltf, bin_chunk, prim["attributes"]["NORMAL"]).astype(np.float64)
                 w_pts = pos_arr @ r.T + t
@@ -205,11 +217,13 @@ def inspect_glb_metrics(path: str):
                 prims_info.append({
                     "mat_name": mat_obj.get("name", ""),
                     "double_sided": bool(mat_obj.get("doubleSided", False)),
+                    "attrs": list(prim.get("attributes", {}).keys()),
                     "local_span": pos_arr.max(0) - pos_arr.min(0),
                     "world_center": w_pts.mean(0),
                     "world_normal_mean": r @ nrm_arr.mean(0),
                     "world_pts": w_pts,
                     "world_nrms": nrm_arr @ r.T,
+                    "tri_indices": idx_arr,
                 })
         rendered_tris += ntris
         loc_all = np.vstack(local_verts) if local_verts else np.zeros((0, 3))
@@ -226,6 +240,7 @@ def inspect_glb_metrics(path: str):
         }
 
     return {
+        "gltf": gltf,
         "tris": rendered_tris,
         "unique_tris": unique_tris,
         "materials": [m.get("name", "") for m in mats],
@@ -240,7 +255,7 @@ def inspect_glb_metrics(path: str):
 def main() -> int:
     errors = []
 
-    print("=== 1. HERO MOBIHOME 20-VIP SLEEPER COACH (vn_sleeper_40.glb v0.1.6) ===")
+    print("=== 1. HERO MOBIHOME 20-VIP SLEEPER COACH (vn_sleeper_40.glb v0.1.8) ===")
     if not os.path.isfile(BUS_GLB):
         print(f"[FAIL] Missing {BUS_GLB}")
         return 1
@@ -248,36 +263,96 @@ def main() -> int:
     body = bus["nodes"]["Body_Chassis"]
     body_span = body["w_max"] - body["w_min"]
 
-    print(f"  File Size : {bus['size_kb']:.1f} KB (budget < 4608 KB)")
-    print(f"  Triangles : {bus['tris']} (v0.1.6 Hero Mobihome budget 41,000 - 52,000)")
-    print(f"  Materials : {len(bus['materials'])} (budget <= 15): {bus['materials']}")
+    print(f"  File Size : {bus['size_kb']:.1f} KB (v0.1.8 budget < 5632 KB / 5.5 MB)")
+    print(f"  Triangles : {bus['tris']} (v0.1.8 budget <= 62,000)")
+    print(f"  Materials : {len(bus['materials'])} (v0.1.8 budget <= 16): {bus['materials']}")
     print(f"  Body Span : W={body_span[0]:.3f}m, H_max={bus['w_max'][1]:.3f}m, L={body_span[2]:.3f}m")
     print(f"  World AABB: X=[{bus['w_min'][0]:+.3f}..{bus['w_max'][0]:+.3f}] Y=[{bus['w_min'][1]:+.3f}..{bus['w_max'][1]:+.3f}] Z=[{bus['w_min'][2]:+.3f}..{bus['w_max'][2]:+.3f}]")
 
     top_nodes = sorted([(k, v["tris"]) for k, v in bus["nodes"].items() if v["tris"] > 0], key=lambda kv: -kv[1])
-    print("  Top Nodes : " + ", ".join(f"{k}={t}" for k, t in top_nodes[:8]))
+    print("  Top Nodes : " + ", ".join(f"{k}={t}" for k, t in top_nodes[:10]))
 
-    if not (41000 <= bus["tris"] <= 52000):
-        errors.append(f"Base bus tris outside v0.1.6 [41,000..52,000]: {bus['tris']}")
-    if bus["size_kb"] >= 4608.0:
-        errors.append(f"Base bus GLB exceeds 4.5 MB budget: {bus['size_kb']:.1f} KB")
-    if len(bus["materials"]) > 15:
-        errors.append(f"Bus material count > 15: {len(bus['materials'])}")
+    if not (41000 <= bus["tris"] <= 62000):
+        errors.append(f"Base bus tris outside v0.1.8 [41,000..62,000]: {bus['tris']}")
+    if bus["size_kb"] >= 5632.0:
+        errors.append(f"Base bus GLB exceeds 5.5 MB budget: {bus['size_kb']:.1f} KB")
+    if len(bus["materials"]) > 16:
+        errors.append(f"Bus material count > 16: {len(bus['materials'])}")
     for req_mat in ("livery_body", "mat_dash_trim", "mat_cockpit_switches", "mat_interior_dash",
                     "mat_dash_gauges", "mat_vn_led_glow", "mat_mirror_surface",
-                    "mat_cockpit_media", "mat_swheel_leather", "mat_cab_floor"):
+                    "mat_cockpit_media", "mat_swheel_leather", "mat_cab_floor", "mat_tire_rubber"):
         if req_mat not in bus["materials"]:
             errors.append(f"Missing required material slot: {req_mat}")
 
-    for nm_mat in ("mat_interior_dash", "mat_swheel_leather"):
+    # Verify PBR normalTexture on mat_interior_dash, mat_swheel_leather, mat_tire_rubber, livery_body
+    for nm_mat in ("mat_interior_dash", "mat_swheel_leather", "mat_tire_rubber", "livery_body"):
         m_found = [m for m in bus["materials_raw"] if m.get("name") == nm_mat]
         has_nm = bool(m_found and "normalTexture" in m_found[0])
-        print(f"  NormalMap : {nm_mat:20s} -> {'OK' if has_nm else 'MISSING'}")
+        scale_v = m_found[0].get("normalTexture", {}).get("scale", 1.0) if has_nm else 0.0
+        print(f"  NormalMap : {nm_mat:20s} -> {'OK' if has_nm else 'MISSING'} (scale={scale_v:.2f})")
         if not has_nm:
             errors.append(f"Material {nm_mat} missing PBR normalTexture in GLB!")
+        if nm_mat == "livery_body" and abs(scale_v - 0.65) > 0.05:
+            errors.append(f"livery_body normalTexture scale expected ~0.65, got {scale_v}")
+
+    # Verify Dual-UV TEXCOORD_1 + occlusionTexture on cockpit hero materials & TEXCOORD_0 occlusionTexture on livery_body
+    ao_checks = [
+        ("Cockpit_Interior", "mat_interior_dash",  1),
+        ("Dash_Trim_Inlay",  "mat_dash_trim",      1),
+        ("SteeringWheel",    "mat_swheel_leather", 1),
+        ("Body_Chassis",     "livery_body",        0),
+        ("Door_Front",       "livery_body",        0),
+    ]
+    for nname, mname, exp_tc in ao_checks:
+        m_found = [m for m in bus["materials_raw"] if m.get("name") == mname]
+        occ = m_found[0].get("occlusionTexture") if m_found else None
+        prims = [p for p in bus["nodes"].get(nname, {}).get("prims", []) if p["mat_name"] == mname]
+        req_attr = f"TEXCOORD_{exp_tc}"
+        has_attr = bool(prims and all(req_attr in p["attrs"] for p in prims))
+        occ_ok = bool(occ is not None and occ.get("texCoord", 0) == exp_tc and occ.get("strength", 1.0) >= 0.95)
+        print(f"  DualUV/AO : {nname:16s} ({mname:18s}) -> {req_attr}={'OK' if has_attr else 'MISSING'}, occlusionTexture(tc={exp_tc})={'OK' if occ_ok else 'FAIL'}")
+        if not has_attr:
+            errors.append(f"{nname}:{mname} primitive missing {req_attr} attribute!")
+        if not occ_ok:
+            errors.append(f"Material {mname} missing valid occlusionTexture(texCoord={exp_tc}): {occ}")
+
+    # Verify mat_tire_rubber bound on all 4 wheels
+    for wname in ("Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"):
+        w_mats = {p["mat_name"] for p in bus["nodes"].get(wname, {}).get("prims", [])}
+        if "mat_tire_rubber" not in w_mats:
+            errors.append(f"{wname} does not bind mat_tire_rubber (got {w_mats})")
+
+    # Verify glass_tinted BUSSID glossy dark calibration
+    gt_raw = [m for m in bus["materials_raw"] if m.get("name") == "glass_tinted"]
+    if gt_raw:
+        pbr = gt_raw[0].get("pbrMetallicRoughness", {})
+        bcf = pbr.get("baseColorFactor", [1, 1, 1, 1])
+        rf = pbr.get("roughnessFactor", 1.0)
+        mf = pbr.get("metallicFactor", 0.0)
+        print(f"  Glazing   : glass_tinted baseColor={[round(x,3) for x in bcf]}, roughness={rf:.2f}, metallic={mf:.2f}")
+        if rf > 0.08 or bcf[3] < 0.70:
+            errors.append(f"glass_tinted not calibrated for glossy dark panoramic reflection: bcf={bcf}, r={rf}")
+
+    # Automated Floating Orphan Geometry Guard on mat_cockpit_media (0 tris in x=[0.38..0.95], y=[1.30..2.00], z=[-5.30..-4.55])
+    float_media_tris = 0
+    for pr in bus["nodes"]["Cockpit_Interior"]["prims"]:
+        if pr["mat_name"] != "mat_cockpit_media":
+            continue
+        pts = pr["world_pts"]
+        t_idx = pr["tri_indices"]
+        cs = (pts[t_idx[:, 0]] + pts[t_idx[:, 1]] + pts[t_idx[:, 2]]) / 3.0
+        bad_m = (
+            (cs[:, 0] >= 0.38) & (cs[:, 0] <= 0.95)
+            & (cs[:, 1] >= 1.30) & (cs[:, 1] <= 2.00)
+            & (cs[:, 2] >= -5.30) & (cs[:, 2] <= -4.55)
+        )
+        float_media_tris += int(np.sum(bad_m))
+    print(f"  OrphanClr : Floating stepwell mat_cockpit_media tris = {float_media_tris} (must be 0)")
+    if float_media_tris > 0:
+        errors.append(f"Found {float_media_tris} floating orphan mat_cockpit_media triangles near right stepwell!")
 
     sw_tris = bus["nodes"].get("SteeringWheel", {}).get("tris", 0)
-    print(f"  HeroWheel : SteeringWheel tris = {sw_tris} (v0.1.6 hero target 3,500 - 5,600)")
+    print(f"  HeroWheel : SteeringWheel tris = {sw_tris} (target 3,500 - 5,600)")
     if not (3500 <= sw_tris <= 5600):
         errors.append(f"SteeringWheel tris outside [3,500..5,600]: {sw_tris}")
 
@@ -290,7 +365,6 @@ def main() -> int:
     if not (12.05 <= body_span[2] <= 12.32):
         errors.append(f"Body_Chassis length outside [12.05..12.32]m: {body_span[2]:.4f}")
 
-    # Outward normals on exterior painted livery_body flanks
     liv_prims = [p for p in body["prims"] if p["mat_name"] == "livery_body"]
     if liv_prims:
         lp = liv_prims[0]
@@ -301,7 +375,49 @@ def main() -> int:
         if out_ratio < 0.95:
             errors.append(f"Exterior livery_body side normals inverted: {out_ratio:.3f}")
 
-    # VN night LED emissive texture, zero spoiler corner poke-through & zero luggage text overlap
+    # BUG-V018-001 Permanent Regression Guard: Contrast Pearl-White/Silver Roof AC (mat_emissive_parts)
+    # MUST stand >= +0.12m proud above livery_body across Z in [-1.45..+1.85m] (both |X|<0.85m and full width |X|<1.25m!)
+    emis_prims = [p for p in body["prims"] if p["mat_name"] == "mat_emissive_parts"]
+    if liv_prims and emis_prims:
+        u_grid = np.linspace(0.0, 1.0, 17)
+        bary_ac = np.array(
+            [(a, b, max(0.0, 1.0 - a - b)) for a in u_grid for b in u_grid if a + b <= 1.0 + 1e-6],
+            dtype=np.float64,
+        )
+
+        def _max_roof_y_in_box(prims_list, z0: float, z1: float, x_lim: float) -> float:
+            ym = -1e9
+            for pr_i in prims_list:
+                tris_i = pr_i["world_pts"][pr_i["tri_indices"]]
+                ov = (
+                    (tris_i[:, :, 2].max(axis=1) >= z0)
+                    & (tris_i[:, :, 2].min(axis=1) <= z1)
+                    & (tris_i[:, :, 0].max(axis=1) >= -x_lim)
+                    & (tris_i[:, :, 0].min(axis=1) <= x_lim)
+                    & (tris_i[:, :, 1].max(axis=1) > 2.50)
+                )
+                if not ov.any():
+                    continue
+                samp = np.einsum("kij,ni->knj", tris_i[ov], bary_ac).reshape(-1, 3)
+                ms = (samp[:, 2] >= z0) & (samp[:, 2] <= z1) & (np.abs(samp[:, 0]) < x_lim)
+                if ms.any():
+                    ym = max(ym, float(samp[ms, 1].max()))
+            return ym
+
+        y_ac_max = _max_roof_y_in_box(emis_prims, -1.45, 1.85, 0.85)
+        y_liv_in_max = _max_roof_y_in_box(liv_prims, -1.45, 1.85, 0.85)
+        y_liv_all_max = _max_roof_y_in_box(liv_prims, -1.45, 1.85, 1.28)
+        if y_ac_max < 0.0 or y_liv_in_max < 0.0:
+            errors.append("BUG-V018-001: Missing Roof AC (mat_emissive_parts) or roof deck triangles in Z=[-1.45..+1.85m]!")
+        else:
+            dy_in = y_ac_max - y_liv_in_max
+            dy_all = y_ac_max - y_liv_all_max
+            print(f"  RoofACClr : AC Y_max={y_ac_max:.3f}m vs livery_body Y_max(|X|<0.85)={y_liv_in_max:.3f}m (proud=+{dy_in:.3f}m >= +0.120m) | flank_proud=+{dy_all:.3f}m")
+            if dy_in < 0.12:
+                errors.append(f"BUG-V018-001: livery_body buries Roof AC in |X|<0.85m! AC Y_max={y_ac_max:.3f} vs livery Y_max={y_liv_in_max:.3f} (dy={dy_in:.3f} < 0.12m)")
+            if dy_all < 0.12:
+                errors.append(f"BUG-V018-001: livery_body side fairing occludes Roof AC in side profile! AC Y_max={y_ac_max:.3f} vs livery flank Y_max={y_liv_all_max:.3f} (dy={dy_all:.3f} < 0.12m)")
+
     led_mat_raw = [m for m in bus["materials_raw"] if m.get("name") == "mat_vn_led_glow"]
     if not led_mat_raw or "emissiveTexture" not in led_mat_raw[0]:
         errors.append("mat_vn_led_glow missing emissiveTexture in GLB!")
@@ -325,14 +441,22 @@ def main() -> int:
     if missing_nodes:
         errors.append(f"Missing required bus nodes/sockets: {missing_nodes}")
     else:
-        print(f"  Nodes OK  : ALL {len(REQUIRED_BUS_NODES)}/{len(REQUIRED_BUS_NODES)} required v0.1.6 nodes & sockets verified!")
+        print(f"  Nodes OK  : ALL {len(REQUIRED_BUS_NODES)}/{len(REQUIRED_BUS_NODES)} required v0.1.8 nodes & sockets verified!")
 
     for pname, exp in EXPECTED_PIVOTS.items():
         got = bus["nodes"][pname]["translation"]
         diff = float(np.linalg.norm(np.array(got) - np.array(exp)))
-        print(f"  Pivot {pname:14s}: got=({got[0]:+.3f}, {got[1]:+.3f}, {got[2]:+.3f}) [{'OK' if diff < 0.005 else 'MISMATCH'}]")
+        print(f"  Pivot {pname:16s}: got=({got[0]:+.3f}, {got[1]:+.3f}, {got[2]:+.3f}) [{'OK' if diff < 0.005 else 'MISMATCH'}]")
         if diff >= 0.005:
             errors.append(f"Pivot mismatch for {pname}: got={got}, exp={exp}")
+
+    for new_nd in ("ParkingBrakeLever", "Door_Front_Arm"):
+        if new_nd in bus["nodes"]:
+            nd_i = bus["nodes"][new_nd]
+            tr = nd_i["translation"]
+            print(f"  NewNode {new_nd:16s}: tris={nd_i['tris']:4d}, pivot=({tr[0]:+.3f}, {tr[1]:+.3f}, {tr[2]:+.3f})")
+            if nd_i["tris"] < 20:
+                errors.append(f"{new_nd} has insufficient geometry: {nd_i['tris']} tris")
 
     cab_sock = bus["nodes"]["Socket_CabinInterior"]["translation"]
     if float(np.linalg.norm(cab_sock)) > 0.005:
@@ -344,7 +468,7 @@ def main() -> int:
         if eye_diff >= 0.005:
             errors.append(f"Anchor_CockpitEye mismatch: got={eye_anc.tolist()}, exp={EYE_1P.tolist()}")
 
-    print(f"\n=== 1B. COCKPIT NORMALS, ZERO-OCCLUSION LCD/GAUGE & 1280x720 FRAMING (FOV={FOV_1P_DEG:.0f}, PITCH={PITCH_1P_DEG:.1f}) ===")
+    print(f"\n=== 1B. COCKPIT NORMALS, >=12PX ZERO-OCCLUSION LCD & 1280x720 FRAMING (FOV={FOV_1P_DEG:.0f}, PITCH={PITCH_1P_DEG:.1f}) ===")
     normal_checks = [
         ("Cockpit_Interior", "mat_dash_gauges", True),
         ("Dash_LCD_Surface", "mat_emissive_parts", True),
@@ -386,9 +510,9 @@ def main() -> int:
     lcd_top_py, lcd_bot_py = min(lcd_pys), max(lcd_pys)
     wheel_top_py = min(wheel_pys)
     clearance_px = wheel_top_py - lcd_bot_py
-    print(f"  ZeroOcc LCD Y=[{lcd_top_py:.1f}..{lcd_bot_py:.1f}] vs SteeringWheel top Y={wheel_top_py:.1f} -> clearance={clearance_px:+.1f} px [{'OK' if clearance_px > 0 else 'OVERLAP'}]")
-    if clearance_px <= 0.0:
-        errors.append(f"BUG-V010-P2-B regression: SteeringWheel top rim overlaps Dash_LCD_Surface ({clearance_px:+.1f} px)")
+    print(f"  ZeroOcc LCD Y=[{lcd_top_py:.1f}..{lcd_bot_py:.1f}] vs SteeringWheel top Y={wheel_top_py:.1f} -> clearance={clearance_px:+.1f} px (>= +12.0 px) [{'OK' if clearance_px >= 12.0 else 'LOW'}]")
+    if clearance_px < 12.0:
+        errors.append(f"SteeringWheel top rim clearance below Dash_LCD_Surface < +12.0 px ({clearance_px:+.1f} px)")
 
     sw_span = bus["nodes"]["SteeringWheel"]["local_span"]
     if not (sw_span[2] < sw_span[0] * 0.45 and sw_span[2] < sw_span[1] * 0.45):
@@ -400,12 +524,9 @@ def main() -> int:
     if len(eye_block) > 0:
         errors.append(f"{len(eye_block)} cockpit vertices block EYE_1P forward sightline!")
 
-    # AUTOMATED BUG-V016-002 GUARD: Zero protruding dark brow bar ahead of curved exterior windshield brow (Y in [2.85..3.25])!
-    # - Cockpit_Interior overhead header & tint MUST stay strictly behind the curved outer brow envelope Z_outer(x)!
-    # - Body_Chassis mat_trim_dark at Y in [2.95..3.25] MUST NOT protrude ahead of the -5.585 windshield plane!
     brow_pokes = 0
     for pr in bus["nodes"]["Cockpit_Interior"]["prims"]:
-        if pr["mat_name"] not in ("mat_trim_dark", "glass_tinted"):
+        if pr["mat_name"] not in ("mat_trim_dark", "glass_tinted", "mat_emissive_parts"):
             continue
         pts = pr["world_pts"]
         m_b = (pts[:, 1] >= 2.84) & (pts[:, 1] <= 3.25) & (pts[:, 2] <= -5.20)
@@ -425,12 +546,10 @@ def main() -> int:
     if brow_pokes > 0:
         errors.append(f"BUG-V016-002 regression: {brow_pokes} dark brow/header vertices protrude outside upper windshield!")
 
-    # AUTOMATED BUG-V016-001 GUARD: Mirror stalks reach solidly INTO A-pillars (|X|_min <= 1.15) AND MirrorSurface strictly inside shell!
     for m_name, s_name in (("Mirror_L", "MirrorSurface_L"), ("Mirror_R", "MirrorSurface_R")):
         mpts = bus["nodes"][m_name]["world_verts"]
         spts = bus["nodes"][s_name]["world_verts"]
         root_x_abs = float(np.abs(mpts[:, 0]).min())
-        # Project MirrorSurface corners & Mirror housing onto eye plane to confirm strictly inset on all 4 sides!
         sc_px = [project_1p_1280x720(pt)[0] for pt in spts]
         sc_py = [project_1p_1280x720(pt)[1] for pt in spts]
         cap_prims = [p for p in bus["nodes"][m_name]["prims"] if p["mat_name"] == "livery_body"]
@@ -439,11 +558,11 @@ def main() -> int:
         cc_py = [project_1p_1280x720(pt)[1] for pt in cap_pts]
         inset_ok = (min(sc_px) > min(cc_px) + 1.0 and max(sc_px) < max(cc_px) - 1.0
                     and min(sc_py) > min(cc_py) + 1.0 and max(sc_py) < max(cc_py) - 1.0)
-        print(f"  Mirror {m_name:16s}: stalk_root_|X|={root_x_abs:.3f}m (<=1.16m A-pillar) | surface_inset_in_shell={'OK' if inset_ok else 'OVERHANG'}")
-        if root_x_abs > 1.16:
-            errors.append(f"BUG-V016-001 regression: {m_name} stalk detached from A-pillar (min|X|={root_x_abs:.3f}m > 1.16m)")
+        print(f"  Mirror {m_name:16s}: stalk_root_|X|={root_x_abs:.3f}m (<=1.15m A-pillar) | surface_inset_in_shell={'OK' if inset_ok else 'OVERHANG'}")
+        if root_x_abs > 1.15:
+            errors.append(f"{m_name} stalk detached from A-pillar (min|X|={root_x_abs:.3f}m > 1.15m)")
         if not inset_ok:
-            errors.append(f"BUG-V016-001 regression: {s_name} overhangs outside {m_name} maroon shell in 1P view!")
+            errors.append(f"{s_name} overhangs outside {m_name} maroon shell in 1P view!")
 
     for mname in ("MirrorSurface_L", "MirrorSurface_R"):
         pos = bus["nodes"][mname]["translation"]
@@ -452,7 +571,7 @@ def main() -> int:
         c_pxs = [project_1p_1280x720(pt)[0] for pt in mpts]
         c_pys = [project_1p_1280x720(pt)[1] for pt in mpts]
         ok_m = (70.0 <= px <= 1210.0 and 90.0 <= py <= 600.0 and min(c_pxs) >= 20.0 and max(c_pxs) <= 1260.0)
-        print(f"  Frame  {mname:16s}: center=({px:6.1f}, {py:5.1f}) x=[{min(c_pxs):.0f}..{max(c_pxs):.0f}] y=[{min(c_pys):.0f}..{max(c_pys):.0f}] [{'OK' if ok_m else 'OUT'}]")
+        print(f"  Frame  {mname:16s}: world=({pos[0]:+.3f},{pos[1]:+.3f},{pos[2]:+.3f}) -> center=({px:6.1f}, {py:5.1f}) x=[{min(c_pxs):.0f}..{max(c_pxs):.0f}] y=[{min(c_pys):.0f}..{max(c_pys):.0f}] [{'OK' if ok_m else 'OUT'}]")
         if not ok_m:
             errors.append(f"{mname} out of FOV={FOV_1P_DEG:.0f} 1280x720 1P frame: center=({px:.1f}, {py:.1f})")
 
@@ -464,7 +583,7 @@ def main() -> int:
         if not ok:
             errors.append(f"{bname} projected outside [700..980]x[440..600]: ({px:.1f}, {py:.1f})")
 
-    print("\n=== 2. MODULAR 20-VIP SLEEPER CABIN (modules/mod_cabin_20vip.glb) ===")
+    print("\n=== 2. CURVED 20-VIP LIMOUSINE CABIN + HALF-BULKHEAD (modules/mod_cabin_20vip.glb v0.1.8) ===")
     cab_tris = 0
     if not os.path.isfile(CABIN_GLB):
         errors.append(f"Missing production 20-VIP cabin GLB: {CABIN_GLB}")
@@ -475,13 +594,13 @@ def main() -> int:
         inst_bays = [k for k in cab["nodes"] if k.startswith("VIP_Bay_")]
         shared_mesh_ids = {cab["nodes"][k]["mesh_idx"] for k in inst_bays}
         print(f"  File Size : {cab['size_kb']:.1f} KB (budget < 1536 KB)")
-        print(f"  Triangles : Rendered={cab['tris']} (Unique={cab['unique_tris']} via {len(inst_bays)} instanced bays sharing {len(shared_mesh_ids)} glTF mesh!)")
+        print(f"  Triangles : Rendered={cab['tris']} (v0.1.8 budget 20,000 - 28,000 | Unique={cab['unique_tris']} via {len(inst_bays)} instanced bays sharing {len(shared_mesh_ids)} glTF mesh!)")
         print(f"  Materials : {len(cab['materials'])} (budget <= 6): {cab['materials']}")
         print(f"  Cabin AABB: X=[{cmin[0]:+.3f}..{cmax[0]:+.3f}] Y=[{cmin[1]:+.3f}..{cmax[1]:+.3f}] Z=[{cmin[2]:+.3f}..{cmax[2]:+.3f}]")
         if len(inst_bays) != 5 or len(shared_mesh_ids) != 1:
             errors.append(f"Expected 5 instanced VIP_Bay_* nodes sharing 1 mesh, got {len(inst_bays)} bays / {len(shared_mesh_ids)} meshes")
-        if not (18000 <= cab["tris"] <= 26000):
-            errors.append(f"Cabin 20-VIP rendered tris outside [18,000..26,000]: {cab['tris']}")
+        if not (20000 <= cab["tris"] <= 28000):
+            errors.append(f"Cabin 20-VIP rendered tris outside v0.1.8 [20,000..28,000]: {cab['tris']}")
         if len(cab["materials"]) > 6:
             errors.append(f"Cabin 20-VIP material count > 6: {len(cab['materials'])}")
         if cab["size_kb"] >= 1536.0:
@@ -492,6 +611,19 @@ def main() -> int:
             errors.append(f"Cabin 20-VIP pokes through floor/roof: Y=[{cmin[1]:.3f}..{cmax[1]:.3f}]")
         if cmin[2] < -3.82 or cmax[2] > 5.75:
             errors.append(f"Cabin 20-VIP pokes through cockpit/rear wall: Z=[{cmin[2]:.3f}..{cmax[2]:.3f}]")
+
+        # Verify Sculpted Cockpit-to-Cabin Half-Bulkhead Partition at Z ~ -3.73m (Left & Right present, center aisle |X| < 0.29m open!)
+        sh_nd = cab["nodes"].get("Cabin_Shell_Ceiling_Floor_WC")
+        if sh_nd is not None:
+            spts = sh_nd["world_verts"]
+            bh_l = spts[(spts[:, 0] < -0.30) & (spts[:, 1] > 1.50) & (spts[:, 1] < 2.45) & (spts[:, 2] < -3.68)]
+            bh_r = spts[(spts[:, 0] > +0.30) & (spts[:, 1] > 1.50) & (spts[:, 1] < 2.45) & (spts[:, 2] < -3.68)]
+            aisle_blk = spts[(np.abs(spts[:, 0]) < 0.28) & (spts[:, 1] > 1.35) & (spts[:, 1] < 2.85) & (spts[:, 2] < -3.65)]
+            print(f"  HalfBulkhd: left_verts={len(bh_l)}, right_verts={len(bh_r)}, center_aisle_blockers={len(aisle_blk)} (0)")
+            if len(bh_l) < 20 or len(bh_r) < 20:
+                errors.append(f"Missing sculpted left/right half-bulkhead partition at Z=-3.73m (L={len(bh_l)}, R={len(bh_r)})")
+            if len(aisle_blk) > 0:
+                errors.append(f"Half-bulkhead blocks center aisle |X|<0.28m ({len(aisle_blk)} verts)")
 
         bay0 = cab["nodes"].get("VIP_Bay_0")
         if bay0:
@@ -528,7 +660,7 @@ def main() -> int:
             if not (ef[0] > ef[1] > ef[2] and ef[0] >= 0.90 and ef[2] <= 0.65):
                 errors.append(f"Cabin mat_vip_led_glow not warm champagne-gold: {ef}")
 
-    print("\n=== 3. 8 EXTERNAL SWAPPABLE MODULAR GLBs (assets/models/buses/modules/) ===")
+    print("\n=== 3. 8 EXTERNAL SWAPPABLE MODULAR GLBs & BAKED-AO RIMS (assets/models/buses/modules/) ===")
     mod_tris = {}
     for fname in EXPECTED_MODULES:
         fpath = os.path.join(MOD_DIR, fname)
@@ -538,11 +670,14 @@ def main() -> int:
         mm = inspect_glb_metrics(fpath)
         mod_tris[fname] = mm["tris"]
         sp = mm["w_max"] - mm["w_min"]
-        print(f"  {fname:28s} | tris={mm['tris']:4d} | {mm['size_kb']:5.1f} KB | span=({sp[0]:.2f} x {sp[1]:.2f} x {sp[2]:.2f}m)")
+        has_rim_ao = any("occlusionTexture" in m for m in mm["materials_raw"])
+        ao_tag = f" | rimAO={'OK' if has_rim_ao else 'MISSING'}" if fname.startswith("mod_rim_") else ""
+        print(f"  {fname:28s} | tris={mm['tris']:4d} | {mm['size_kb']:5.1f} KB | span=({sp[0]:.2f} x {sp[1]:.2f} x {sp[2]:.2f}m){ao_tag}")
         if mm["tris"] >= 1800:
             errors.append(f"Modular GLB {fname} exceeds 1800 tri budget: {mm['tris']}")
+        if fname.startswith("mod_rim_") and not has_rim_ao:
+            errors.append(f"Rim module {fname} missing baked rim_alcoa_ao occlusionTexture!")
         if fname == "mod_sun_visor.glb":
-            # Verify visor center lip does NOT drop into 1P forward road view (Socket_SunVisor Y=3.02 -> Y_min >= 2.90m!)
             vis_y_ctr = 3.02 + float(mm["w_min"][1])
             if vis_y_ctr < 2.88:
                 errors.append(f"mod_sun_visor.glb hangs too low into 1P view: Y_world_min={vis_y_ctr:.3f}m (< 2.88m)")
@@ -555,9 +690,9 @@ def main() -> int:
         + 2 * mod_tris.get("mod_rim_alcoa_rear.glb", 0)
     )
     combined_tris = bus["tris"] + cab_tris + active_ext_mods
-    print(f"  COMBINED ACTIVE COACH: Base {bus['tris']} + Cabin20VIP {cab_tris} + ExtMods {active_ext_mods} = {combined_tris} tris (v0.1.6 budget <= 80,000)")
-    if combined_tris > 80000:
-        errors.append(f"Combined active coach + 20-VIP cabin + exterior modules > 80,000 tris: {combined_tris}")
+    print(f"  COMBINED ACTIVE COACH: Base {bus['tris']} + Cabin20VIP {cab_tris} + ExtMods {active_ext_mods} = {combined_tris} tris (v0.1.8 budget <= 92,000)")
+    if combined_tris > 92000:
+        errors.append(f"Combined active coach + 20-VIP cabin + exterior modules > 92,000 tris: {combined_tris}")
 
     print("\n=== 4. MODULAR VN ROADSIDE PROPS ===")
     for fname in EXPECTED_PROPS:
@@ -576,22 +711,35 @@ def main() -> int:
             if not fmat or fmat[0].get("alphaMode") != "MASK" or not fmat[0].get("doubleSided"):
                 errors.append(f"Palm tree foliage alphaMode/doubleSided violation: {fmat}")
 
-    print("\n=== 5. INTERIOR, LIVERY, ICON & WORLD TEXTURES ===")
+    print("\n=== 5. v0.1.8 INTERIOR, VEHICLE, LIVERY, ICON & WORLD PBR TEXTURES ===")
     tex_specs = [
+        ("interior/cockpit_ao_uv2.png",            (1024, 1024), "PNG"),
         ("interior/mobihome_dash_trim_wood.jpg",   (1024, 1024), "JPEG"),
         ("interior/mobihome_dash_trim_carbon.jpg", (1024, 1024), "JPEG"),
+        ("interior/dash_vinyl_charcoal_tile.jpg",  (512,  512),  "JPEG"),
+        ("interior/dash_vinyl_normal.png",         (512,  512),  "PNG"),
+        ("interior/swheel_leather_tile.jpg",       (512,  512),  "JPEG"),
+        ("interior/swheel_leather_normal.png",     (512,  512),  "PNG"),
+        ("interior/cabin_rearview_reflection.jpg", (256,  128),  "JPEG"),
+        ("interior/mobihome_dash_gauges.png",      (1024, 512),  "PNG"),
+        ("interior/cockpit_switches.png",          (512,  256),  "PNG"),
         ("interior/dash_grain_albedo.jpg",         (512,  512),  "JPEG"),
         ("interior/dash_trim_wood.jpg",            (512,  512),  "JPEG"),
         ("interior/dash_trim_carbon.jpg",          (512,  512),  "JPEG"),
-        ("interior/cockpit_switches.png",          (512,  256),  "PNG"),
         ("interior/led_route_dalat.png",           (512,  128),  "PNG"),
+        ("vehicles/tire_coach_albedo.jpg",         (512,  512),  "JPEG"),
+        ("vehicles/tire_coach_normal.png",         (512,  512),  "PNG"),
+        ("vehicles/rim_alcoa_ao.png",              (512,  512),  "PNG"),
+        ("vehicles/bus_body_ao.png",               (1024, 1024), "PNG"),
+        ("vehicles/bus_body_seams_normal.png",     (1024, 1024), "PNG"),
+        ("vehicles/bus_contact_ao.png",            (256,  512),  "PNG"),
         ("liveries/vn_sleeper_40_template.png",    (2048, 2048), "PNG"),
         ("liveries/vn_sleeper_40_default.png",     (2048, 2048), "PNG"),
         ("icon_bsvn_1024.png",                     (1024, 1024), "PNG"),
         ("world/asphalt_albedo.jpg",               (1024, 1024), "JPEG"),
         ("world/asphalt_roughness.png",            (512,  512),  "PNG"),
-        ("world/grass_tropical_albedo.jpg",        (512,  512),  "JPEG"),
-        ("world/rock_cliff_albedo.jpg",            (512,  512),  "JPEG"),
+        ("world/grass_tropical_albedo.jpg",        (1024, 1024), "JPEG"),
+        ("world/rock_cliff_albedo.jpg",            (1024, 1024), "JPEG"),
     ]
     for rel, exp_sz, exp_fmt in tex_specs:
         fp = os.path.join(TEX_DIR, rel)
@@ -622,6 +770,16 @@ def main() -> int:
             extra += f", mean_srgb={mean_srgb:.3f}"
             if not (0.39 <= mean_srgb <= 0.46):
                 errors.append(f"BUG-V015-001 regression: {rel} mean_srgb={mean_srgb:.3f} outside [0.39..0.46]")
+        elif rel == "vehicles/tire_coach_albedo.jpg":
+            mean_srgb = float(np.asarray(im.convert("RGB"), dtype=np.float32).mean() / 255.0)
+            extra += f", mean_srgb={mean_srgb:.3f}"
+            if not (0.075 <= mean_srgb <= 0.135):
+                errors.append(f"Tire albedo mean_srgb={mean_srgb:.3f} outside [0.075..0.135]")
+        elif rel == "interior/cockpit_ao_uv2.png":
+            arr_ao = np.asarray(im.convert("L"), dtype=np.float32) / 255.0
+            extra += f", ao=[{arr_ao.min():.3f}..{arr_ao.max():.3f}]"
+            if arr_ao.min() > 0.20 or arr_ao.max() < 0.95:
+                errors.append(f"cockpit_ao_uv2.png lacks deep crevice contrast: [{arr_ao.min():.3f}..{arr_ao.max():.3f}]")
         print(f"  {rel:42s} | {im.size[0]:4d}x{im.size[1]:4d} {im.format:4s} | {kb:6.1f} KB{extra}")
         if im.size != exp_sz or im.format != exp_fmt:
             errors.append(f"Texture mismatch for {rel}: got {im.size} {im.format}, exp {exp_sz} {exp_fmt}")
@@ -639,7 +797,7 @@ def main() -> int:
         for e in errors:
             print(f"[FAIL] {e}")
         return 1
-    print("[PASS] ALL v0.1.6 HERO MOBIHOME 20-VIP, MODULAR CABIN, EXTERIOR MODULES, PROPS, TEXTURES & STAGING BACKUP CHECKS PASSED (0 errors).")
+    print("[PASS] ALL v0.1.8 HERO SLEEPER BUS, DUAL-UV 1P COCKPIT, CURVED 20-VIP CABIN, BAKED-AO MODULES, PROPS, TEXTURES & STAGING CHECKS PASSED (0 errors).")
     return 0
 
 

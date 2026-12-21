@@ -1,7 +1,7 @@
 class_name DrivingHUD
 extends Control
 
-# BUSSID-Grade Vietnamese Mobile Driving HUD (v0.1.5, iOS + Android + Desktop)
+# BUSSID-Grade Vietnamese Mobile Driving HUD (v0.1.8, iOS + Android + Desktop)
 # - Dynamic DisplayServer.get_display_safe_area() layout (16:9 1280x720 & 19.5:9 notched)
 # - Ultra-Batched 3-Pass Mobile 2D Renderer (BUG-V010-P2-A):
 #     Pass 1: Single shared 128x32 SDF 9-slice/circle/white RGBA8 atlas -> ~1 Draw Call for ALL cards, borders & bars
@@ -347,6 +347,10 @@ func _notification(what: int) -> void:
 
 
 func _compute_safe_margins(vp: Vector2) -> Vector4:
+	# Desktop DisplayServer.get_display_safe_area() returns global monitor work-area
+	# (screen_get_usable_rect) rather than window-local mobile notch/cutout insets.
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
 	var win_size: Vector2i = DisplayServer.window_get_size()
 	if win_size.x <= 0 or win_size.y <= 0:
 		return Vector4.ZERO
@@ -448,29 +452,33 @@ func _update_layout() -> void:
 	var horn_size: float = 72.0
 	_rect_horn = Rect2(_rect_steer_box.end.x + 12.0, vp.y - pad_b - horn_size - 14.0, horn_size, horn_size)
 
-	# 6. Right Driving Cluster
-	var gas_w: float = 76.0
+	# 6. Right Driving Cluster (compact horizontal footprint on < 1.90 16:9 viewports
+	#    so gear_x >= 1054 on 1280x720, keeping >= 74px clear of 1P 3D switches [700..980])
+	var compact_right: bool = (vp.x / maxf(vp.y, 1.0)) < 1.90
+	var gas_w: float = 70.0 if compact_right else 76.0
 	var gas_h: float = clampf(vp.y * 0.245, 148.0, 178.0)
-	var brake_w: float = 76.0
+	var brake_w: float = 70.0 if compact_right else 76.0
 	var brake_h: float = clampf(vp.y * 0.215, 132.0, 156.0)
+	var pedal_gap: float = 10.0 if compact_right else 14.0
+	var gear_gap: float = 10.0 if compact_right else 14.0
 
 	var gas_x: float = vp.x - pad_r - gas_w
 	var gas_y: float = vp.y - pad_b - gas_h
 	_rect_gas = Rect2(gas_x, gas_y, gas_w, gas_h)
 
-	var brake_x: float = gas_x - 14.0 - brake_w
+	var brake_x: float = gas_x - pedal_gap - brake_w
 	var brake_y: float = vp.y - pad_b - brake_h
 	_rect_brake = Rect2(brake_x, brake_y, brake_w, brake_h)
 
-	# Retarder (above Gas) & Parking Brake (above Brake, 82px wide for clean icon + PHANH/TAY spacing)
+	# Retarder (above Gas) & Parking Brake (above Brake, sized for clean icon + PHANH/TAY spacing)
 	var aux_h: float = 54.0
 	_rect_retarder = Rect2(gas_x, gas_y - aux_h - 12.0, gas_w, aux_h)
-	var parking_w: float = 82.0
+	var parking_w: float = 76.0 if compact_right else 82.0
 	_rect_parking = Rect2(_rect_brake.end.x - parking_w, brake_y - aux_h - 14.0, parking_w, aux_h)
 
 	# Gearbox Shifter Strip (left of Brake)
-	var gear_w: float = 58.0
-	var gear_x: float = brake_x - 14.0 - gear_w
+	var gear_w: float = 52.0 if compact_right else 58.0
+	var gear_x: float = brake_x - gear_gap - gear_w
 	var shifter_h: float = gas_h
 	var shifter_top: float = vp.y - pad_b - shifter_h
 	_rect_am_toggle = Rect2(gear_x, shifter_top - 40.0, gear_w, 34.0)
@@ -1588,13 +1596,20 @@ func _draw_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
 
 	# 5. Retarder & Parking Brake Icons
 	var ret_on: bool = _retarder_level > 0
-	_push_icon(Rect2(_rect_retarder.position + Vector2(6.0, 5.0), Vector2(26.0, 26.0)), "retarder", Color(1.0, 0.80, 0.24) if ret_on else Color(0.84, 0.90, 0.96), 1.0)
-	_push_icon(Rect2(_rect_parking.position + Vector2(7.0, 10.0), Vector2(24.0, 24.0)), "parking_brake", Color(1.0, 0.92, 0.90) if _parking_brake else Color(0.82, 0.88, 0.96), 1.0)
+	var compact_ret: bool = _rect_retarder.size.x < 74.0
+	var ret_ic_pos: Vector2 = Vector2(5.0, 6.0) if compact_ret else Vector2(6.0, 5.0)
+	var ret_ic_sz: Vector2 = Vector2(24.0, 24.0) if compact_ret else Vector2(26.0, 26.0)
+	_push_icon(Rect2(_rect_retarder.position + ret_ic_pos, ret_ic_sz), "retarder", Color(1.0, 0.80, 0.24) if ret_on else Color(0.84, 0.90, 0.96), 1.0)
+	var compact_pk: bool = _rect_parking.size.x < 80.0
+	var pk_ic_pos: Vector2 = Vector2(5.0, 11.0) if compact_pk else Vector2(7.0, 10.0)
+	var pk_ic_sz: Vector2 = Vector2(22.0, 22.0) if compact_pk else Vector2(24.0, 24.0)
+	_push_icon(Rect2(_rect_parking.position + pk_ic_pos, pk_ic_sz), "parking_brake", Color(1.0, 0.92, 0.90) if _parking_brake else Color(0.82, 0.88, 0.96), 1.0)
 
 	# 6. Manual Gearbox Shift Arrows
 	if _gearbox_mode == GameConstants.GearboxMode.MANUAL:
-		_push_icon(Rect2(_rect_manual_up.position + Vector2(13.0, 8.0), Vector2(32.0, 28.0)), "gear_up", Color(0.52, 0.92, 1.0), 1.1)
-		_push_icon(Rect2(_rect_manual_down.position + Vector2(13.0, 8.0), Vector2(32.0, 28.0)), "gear_down", Color(1.0, 0.78, 0.34), 1.1)
+		var man_arrow_x: float = (_rect_manual_up.size.x - 32.0) * 0.5
+		_push_icon(Rect2(_rect_manual_up.position + Vector2(man_arrow_x, 8.0), Vector2(32.0, 28.0)), "gear_up", Color(0.52, 0.92, 1.0), 1.1)
+		_push_icon(Rect2(_rect_manual_down.position + Vector2(man_arrow_x, 8.0), Vector2(32.0, 28.0)), "gear_down", Color(1.0, 0.78, 0.34), 1.1)
 
 	# Flush ALL vector geometry in ONE SINGLE GPU Draw Call!
 	if _tri_idx.size() >= 3:
@@ -2108,12 +2123,16 @@ func _draw_pass3_text(
 
 	# 7. Retarder Text
 	var ret_on: bool = _retarder_level > 0
-	draw_string(font, Vector2(_rect_retarder.position.x + 34.0, _rect_retarder.position.y + 23.0), "RET %d" % _retarder_level, HORIZONTAL_ALIGNMENT_LEFT, 40.0, 11, Color(1.0, 0.90, 0.56) if ret_on else Color(0.86, 0.90, 0.96))
+	var ret_tx_off: float = 31.0 if _rect_retarder.size.x < 74.0 else 34.0
+	var ret_tx_w: float = maxf(34.0, _rect_retarder.size.x - ret_tx_off - 3.0)
+	draw_string(font, Vector2(_rect_retarder.position.x + ret_tx_off, _rect_retarder.position.y + 23.0), "RET %d" % _retarder_level, HORIZONTAL_ALIGNMENT_LEFT, ret_tx_w, 11, Color(1.0, 0.90, 0.56) if ret_on else Color(0.86, 0.90, 0.96))
 
 	# 8. Parking Brake Text (cleanly spaced right of (P) icon)
 	var pk_col: Color = Color(1.0, 0.94, 0.92) if _parking_brake else Color(0.84, 0.90, 0.96)
-	draw_string(font, Vector2(_rect_parking.position.x + 35.0, _rect_parking.position.y + 20.0), "PHANH", HORIZONTAL_ALIGNMENT_CENTER, _rect_parking.size.x - 40.0, 10, pk_col)
-	draw_string(font, Vector2(_rect_parking.position.x + 35.0, _rect_parking.position.y + 35.0), "TAY", HORIZONTAL_ALIGNMENT_CENTER, _rect_parking.size.x - 40.0, 10, Color(1.0, 0.78, 0.72) if _parking_brake else Color(0.68, 0.78, 0.88))
+	var pk_tx_off: float = 29.0 if _rect_parking.size.x < 80.0 else 35.0
+	var pk_tx_w: float = maxf(40.0, _rect_parking.size.x - pk_tx_off - 3.0)
+	draw_string(font, Vector2(_rect_parking.position.x + pk_tx_off, _rect_parking.position.y + 20.0), "PHANH", HORIZONTAL_ALIGNMENT_CENTER, pk_tx_w, 10, pk_col)
+	draw_string(font, Vector2(_rect_parking.position.x + pk_tx_off, _rect_parking.position.y + 35.0), "TAY", HORIZONTAL_ALIGNMENT_CENTER, pk_tx_w, 10, Color(1.0, 0.78, 0.72) if _parking_brake else Color(0.68, 0.78, 0.88))
 
 	# 9. Gearbox A/M + Shifter Text
 	var is_manual: bool = (_gearbox_mode == GameConstants.GearboxMode.MANUAL)

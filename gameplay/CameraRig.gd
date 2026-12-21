@@ -2,16 +2,19 @@ class_name CameraRig
 extends Node3D
 
 # 5-Mode Sleeper Bus Camera Rig + Dual 30Hz Alternating Real 3D Rear-View Mirrors
-# Calibrated 1P Cockpit & Mirror Anchors (v0.1.6 Hero Mobihome 20-VIP):
+# Calibrated 1P Cockpit & Mirror Anchors (v0.1.8 Hero Mobihome 20-VIP):
 # - Driver 1P Eye Base: (-0.68, 2.28, -4.24), Pitch -8.0 deg, FOV 62.0, near 0.06
-# - Mirror L Cam Mount: (-1.42, 2.26, -5.54)
-# - Mirror R Cam Mount: ( 1.32, 2.26, -6.36)
+# - Mirror L Cam Mount: (-1.42, 2.32, -5.54), Yaw +171.2 deg, Pitch -5.5 deg, FOV 44.0
+# - Mirror R Cam Mount: ( 1.38, 2.33, -6.32), Yaw -170.5 deg, Pitch -5.5 deg, FOV 44.0
 # - Reverse Cam Mount:  ( 0.00, 3.12,  6.22)
 
 const COCKPIT_EYE_BASE: Vector3 = Vector3(-0.68, 2.28, -4.24)
 const COCKPIT_BASE_PITCH_DEG: float = -8.0
-const MIRROR_L_POS: Vector3 = Vector3(-1.42, 2.26, -5.54)
-const MIRROR_R_POS: Vector3 = Vector3(1.32, 2.26, -6.36)
+const MIRROR_L_POS: Vector3 = Vector3(-1.42, 2.32, -5.54)
+const MIRROR_R_POS: Vector3 = Vector3(1.38, 2.33, -6.32)
+const MIRROR_L_YAW_DEG: float = 171.2
+const MIRROR_R_YAW_DEG: float = -170.5
+const MIRROR_PITCH_DEG: float = -5.5
 const REVERSE_CAM_POS: Vector3 = Vector3(0.0, 3.12, 6.22)
 
 const COCKPIT_FOV: float = 62.0
@@ -19,7 +22,7 @@ const CHASE_3P_FOV: float = 62.0
 const CHASE_FAR_FOV: float = 60.0
 const ORBIT_FOV: float = 54.0
 const REVERSE_FOV: float = 85.0
-const MIRROR_FOV: float = 42.0
+const MIRROR_FOV: float = 44.0
 
 const CHASE_3P_DIST: float = 14.5
 const CHASE_3P_HEIGHT: float = 5.2
@@ -102,6 +105,11 @@ func _exit_tree() -> void:
 	_mirror_mat_l = null
 	_mirror_mat_r = null
 	_mirror_disabled_mat = null
+	_mirror_vp_l = null
+	_mirror_vp_r = null
+	_mirror_cam_l = null
+	_mirror_cam_r = null
+	_main_camera = null
 	_bus = null
 
 
@@ -180,6 +188,14 @@ func get_cockpit_base_pitch_deg() -> float:
 
 func get_reverse_cam_pos() -> Vector3:
 	return _reverse_cam_pos
+
+
+func get_mirror_l_pos() -> Vector3:
+	return _mirror_l_pos
+
+
+func get_mirror_r_pos() -> Vector3:
+	return _mirror_r_pos
 
 
 func get_mirror_viewports() -> Array[SubViewport]:
@@ -473,9 +489,9 @@ func _update_mirrors() -> void:
 		_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 
-	# Sync mirror cameras to bus exterior mirror housings
-	var left_basis: Basis = Basis(Vector3.UP, deg_to_rad(172.0)) * Basis(Vector3.RIGHT, deg_to_rad(-6.0))
-	var right_basis: Basis = Basis(Vector3.UP, deg_to_rad(-172.0)) * Basis(Vector3.RIGHT, deg_to_rad(-6.0))
+	# Sync mirror cameras to bus exterior twin-tier upper mirror housings (inner ~15-18% frames own coach flank)
+	var left_basis: Basis = Basis(Vector3.UP, deg_to_rad(MIRROR_L_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
+	var right_basis: Basis = Basis(Vector3.UP, deg_to_rad(MIRROR_R_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
 	_mirror_cam_l.global_transform = _bus.global_transform * Transform3D(left_basis, _mirror_l_pos)
 	_mirror_cam_r.global_transform = _bus.global_transform * Transform3D(right_basis, _mirror_r_pos)
 

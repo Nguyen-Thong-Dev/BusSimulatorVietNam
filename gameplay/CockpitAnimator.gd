@@ -56,6 +56,9 @@ var _pedal_brake: Node3D = null
 var _pedal_brake_rest_basis: Basis = Basis.IDENTITY
 var _pedal_brake_sign: float = -1.0
 
+var _parking_brake_lever: Node3D = null
+var _parking_brake_rest_basis: Basis = Basis.IDENTITY
+
 var _wiper_l: Node3D = null
 var _wiper_l_rest_basis: Basis = Basis.IDENTITY
 var _wiper_r: Node3D = null
@@ -64,6 +67,8 @@ var _wiper_r_rest_basis: Basis = Basis.IDENTITY
 var _door_front: Node3D = null
 var _door_front_rest_pos: Vector3 = Vector3.ZERO
 var _door_front_rest_basis: Basis = Basis.IDENTITY
+var _door_front_arm: Node3D = null
+var _door_front_arm_rest_basis: Basis = Basis.IDENTITY
 
 var _door_mid: Node3D = null
 var _door_mid_rest_pos: Vector3 = Vector3.ZERO
@@ -76,7 +81,7 @@ var _button_nodes: Dictionary = {}
 var _button_rest_pos: Dictionary = {}
 var _button_mats: Dictionary = {}
 
-# --- 10Hz 3D Dashboard LCD SubViewport (1:1.4 Portrait 160x224) ---
+# --- 10Hz 3D Dashboard LCD SubViewport (1:1.4 Portrait 240x336) ---
 var _lcd_surface: MeshInstance3D = null
 var _lcd_vp: SubViewport = null
 var _lcd_mat: StandardMaterial3D = null
@@ -100,6 +105,7 @@ var _smooth_stalk_r_roll: float = 0.0
 var _smooth_stalk_r_yaw: float = 0.0
 var _smooth_pedal_gas: float = 0.0
 var _smooth_pedal_brake: float = 0.0
+var _smooth_pbrake_deg: float = 0.0
 var _wiper_phase: float = 0.0
 var _door_front_t: float = 0.0
 var _door_mid_t: float = 0.0
@@ -118,12 +124,31 @@ func _exit_tree() -> void:
 	_button_nodes.clear()
 	_button_rest_pos.clear()
 	_button_mats.clear()
+	for i: int in range(_wheels.size()):
+		_wheels[i] = null
+	_steering_wheel = null
+	_needle_speed = null
+	_needle_rpm = null
+	_gear_lever = null
 	_stalk_left = null
 	_stalk_right = null
 	_pedal_gas = null
 	_pedal_brake = null
+	_parking_brake_lever = null
+	_wiper_l = null
+	_wiper_r = null
+	_door_front = null
+	_door_front_arm = null
+	_door_mid = null
 	_lcd_surface = null
+	_lcd_vp = null
 	_lcd_mat = null
+	_lcd_lbl_speed = null
+	_lcd_lbl_gear = null
+	_lcd_lbl_air = null
+	_lcd_lbl_retarder = null
+	_lcd_lbl_flags = null
+	_lcd_air_bar = null
 	_bus_visual = null
 
 
@@ -186,6 +211,11 @@ func bind_visual(bus_visual: Node3D) -> void:
 		_pedal_brake_rest_basis = _pedal_brake.basis
 		_pedal_brake_sign = _detect_pedal_press_sign(_pedal_brake)
 
+	# Pneumatic Parking Brake Valve Lever (v0.1.8)
+	_parking_brake_lever = _find_node3d("ParkingBrakeLever")
+	if _parking_brake_lever != null:
+		_parking_brake_rest_basis = _parking_brake_lever.basis
+
 	# Windshield Wipers
 	_wiper_l = _find_node3d("Wiper_L")
 	if _wiper_l != null:
@@ -194,11 +224,14 @@ func bind_visual(bus_visual: Node3D) -> void:
 	if _wiper_r != null:
 		_wiper_r_rest_basis = _wiper_r.basis
 
-	# Hydraulic Out-Swing Doors
+	# Hydraulic Out-Swing Doors & Pantograph Front Door Arm (v0.1.8)
 	_door_front = _find_node3d("Door_Front")
 	if _door_front != null:
 		_door_front_rest_pos = _door_front.position
 		_door_front_rest_basis = _door_front.basis
+	_door_front_arm = _find_node3d("Door_Front_Arm")
+	if _door_front_arm != null:
+		_door_front_arm_rest_basis = _door_front_arm.basis
 	_door_mid = _find_node3d("Door_Mid")
 	if _door_mid != null:
 		_door_mid_rest_pos = _door_mid.position
@@ -286,6 +319,7 @@ func update_animations(delta: float, state: Dictionary) -> void:
 	_animate_gear_lever(dt, state)
 	_animate_stalks(dt, state)
 	_animate_pedals(dt, state)
+	_animate_parking_brake_lever(dt, state)
 	_animate_wipers(dt, int(state.get("wiper_level", 0)))
 	_animate_doors(dt, bool(state.get("door_front_open", false)), bool(state.get("door_mid_open", false)))
 	_animate_lights_and_buttons(dt, state)
@@ -423,6 +457,14 @@ func _animate_pedals(dt: float, state: Dictionary) -> void:
 		_pedal_brake.basis = _pedal_brake_rest_basis * Basis(Vector3.RIGHT, brake_angle)
 
 
+func _animate_parking_brake_lever(dt: float, state: Dictionary) -> void:
+	var target_deg: float = 28.0 if bool(state.get("parking_brake", false)) else 0.0
+	var alpha: float = 1.0 - exp(-14.0 * dt)
+	_smooth_pbrake_deg = lerpf(_smooth_pbrake_deg, target_deg, alpha)
+	if _parking_brake_lever != null:
+		_parking_brake_lever.basis = _parking_brake_rest_basis * Basis(Vector3.RIGHT, deg_to_rad(_smooth_pbrake_deg))
+
+
 func _animate_wipers(dt: float, wiper_level: int) -> void:
 	if wiper_level <= 0:
 		if _wiper_phase > 0.001:
@@ -453,6 +495,9 @@ func _animate_doors(dt: float, front_open: bool, mid_open: bool) -> void:
 	_door_mid_t = move_toward(_door_mid_t, 1.0 if mid_open else 0.0, door_speed * dt)
 
 	_apply_plug_door_transform(_door_front, _door_front_rest_pos, _door_front_rest_basis, _door_front_t)
+	if _door_front_arm != null:
+		var s_arm: float = _door_front_t * _door_front_t * (3.0 - 2.0 * _door_front_t)
+		_door_front_arm.basis = _door_front_arm_rest_basis * Basis(Vector3.UP, deg_to_rad(46.0 * s_arm))
 	_apply_plug_door_transform(_door_mid, _door_mid_rest_pos, _door_mid_rest_basis, _door_mid_t)
 
 
@@ -548,18 +593,18 @@ func _animate_lights_and_buttons(dt: float, state: Dictionary) -> void:
 				var target_e: float = 0.0
 				var target_col: Color = active_col
 				if has_tex:
-					# Textured cockpit_switches.png cap: illuminate crisp icon without blob washout
+					# Textured cockpit_switches.png cap: crisp DIN legend readability without neon washout
 					if is_on:
-						target_e = 1.55
+						target_e = 1.05
 						target_col = active_col
 					elif headlights_on:
-						target_e = 0.45
+						target_e = 0.38
 						target_col = night_backlight_color
 					else:
 						target_e = 0.0
 						target_col = night_backlight_color
 				else:
-					target_e = 1.45 if is_on else (0.12 if headlights_on else 0.0)
+					target_e = 1.05 if is_on else (0.12 if headlights_on else 0.0)
 					target_col = active_col
 				if bmat.emission != target_col:
 					bmat.emission = target_col
@@ -578,8 +623,8 @@ func _set_light_energy(lname: String, energy: float) -> void:
 func _build_lcd_subviewport() -> void:
 	_lcd_vp = SubViewport.new()
 	_lcd_vp.name = "DashLCDViewport"
-	# Exact 1:1.4 portrait aspect matching 0.10m x 0.14m Dash_LCD_Surface quad
-	_lcd_vp.size = Vector2i(160, 224)
+	# Exact 1:1.4 Retina-grade portrait aspect (1.5x scale) matching 0.10m x 0.14m Dash_LCD_Surface quad
+	_lcd_vp.size = Vector2i(240, 336)
 	_lcd_vp.disable_3d = true
 	_lcd_vp.transparent_bg = false
 	_lcd_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
@@ -594,24 +639,24 @@ func _build_lcd_subviewport() -> void:
 	var top_accent := ColorRect.new()
 	top_accent.color = Color(0.18, 0.62, 0.92, 1.0)
 	top_accent.position = Vector2(0, 0)
-	top_accent.size = Vector2(160, 4)
+	top_accent.size = Vector2(240, 6)
 	bg.add_child(top_accent)
 
 	# Top: Large digital speed digits + km/h unit below
 	_lcd_lbl_speed = Label.new()
-	_lcd_lbl_speed.position = Vector2(0, 8)
-	_lcd_lbl_speed.size = Vector2(160, 52)
+	_lcd_lbl_speed.position = Vector2(0, 12)
+	_lcd_lbl_speed.size = Vector2(240, 78)
 	_lcd_lbl_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lcd_lbl_speed.add_theme_font_size_override("font_size", 46)
+	_lcd_lbl_speed.add_theme_font_size_override("font_size", 69)
 	_lcd_lbl_speed.add_theme_color_override("font_color", Color(0.96, 0.99, 1.0))
 	_lcd_lbl_speed.text = "000"
 	bg.add_child(_lcd_lbl_speed)
 
 	var unit_lbl := Label.new()
-	unit_lbl.position = Vector2(0, 56)
-	unit_lbl.size = Vector2(160, 18)
+	unit_lbl.position = Vector2(0, 84)
+	unit_lbl.size = Vector2(240, 27)
 	unit_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	unit_lbl.add_theme_font_size_override("font_size", 13)
+	unit_lbl.add_theme_font_size_override("font_size", 20)
 	unit_lbl.add_theme_color_override("font_color", Color(0.58, 0.76, 0.90))
 	unit_lbl.text = "km/h"
 	bg.add_child(unit_lbl)
@@ -619,63 +664,63 @@ func _build_lcd_subviewport() -> void:
 	# Middle: Gear pill badge
 	var gear_pill := ColorRect.new()
 	gear_pill.color = Color(0.08, 0.16, 0.24, 1.0)
-	gear_pill.position = Vector2(36, 78)
-	gear_pill.size = Vector2(88, 38)
+	gear_pill.position = Vector2(54, 117)
+	gear_pill.size = Vector2(132, 57)
 	bg.add_child(gear_pill)
 
 	_lcd_lbl_gear = Label.new()
 	_lcd_lbl_gear.position = Vector2(0, 0)
-	_lcd_lbl_gear.size = Vector2(88, 38)
+	_lcd_lbl_gear.size = Vector2(132, 57)
 	_lcd_lbl_gear.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lcd_lbl_gear.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lcd_lbl_gear.add_theme_font_size_override("font_size", 28)
+	_lcd_lbl_gear.add_theme_font_size_override("font_size", 42)
 	_lcd_lbl_gear.add_theme_color_override("font_color", Color(0.30, 0.96, 0.56))
 	_lcd_lbl_gear.text = "D1"
 	gear_pill.add_child(_lcd_lbl_gear)
 
 	# Air pressure readout + horizontal bar
 	_lcd_lbl_air = Label.new()
-	_lcd_lbl_air.position = Vector2(10, 124)
-	_lcd_lbl_air.size = Vector2(140, 20)
+	_lcd_lbl_air.position = Vector2(15, 186)
+	_lcd_lbl_air.size = Vector2(210, 30)
 	_lcd_lbl_air.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lcd_lbl_air.add_theme_font_size_override("font_size", 14)
+	_lcd_lbl_air.add_theme_font_size_override("font_size", 21)
 	_lcd_lbl_air.add_theme_color_override("font_color", Color(0.42, 0.90, 1.0))
 	_lcd_lbl_air.text = "8.5 bar"
 	bg.add_child(_lcd_lbl_air)
 
 	var bar_track := ColorRect.new()
 	bar_track.color = Color(0.12, 0.17, 0.23, 1.0)
-	bar_track.position = Vector2(14, 146)
-	bar_track.size = Vector2(132, 16)
+	bar_track.position = Vector2(21, 219)
+	bar_track.size = Vector2(198, 24)
 	bg.add_child(bar_track)
 
 	_lcd_air_bar = ColorRect.new()
 	_lcd_air_bar.color = Color(0.24, 0.86, 0.52, 1.0)
-	_lcd_air_bar.position = Vector2(2, 2)
-	_lcd_air_bar.size = Vector2(108, 12)
+	_lcd_air_bar.position = Vector2(3, 3)
+	_lcd_air_bar.size = Vector2(162, 18)
 	bar_track.add_child(_lcd_air_bar)
 
 	var divider := ColorRect.new()
 	divider.color = Color(0.16, 0.24, 0.34, 1.0)
-	divider.position = Vector2(14, 170)
-	divider.size = Vector2(132, 1)
+	divider.position = Vector2(21, 255)
+	divider.size = Vector2(198, 2)
 	bg.add_child(divider)
 
 	# Bottom: Retarder level + compact status flags
 	_lcd_lbl_retarder = Label.new()
-	_lcd_lbl_retarder.position = Vector2(10, 174)
-	_lcd_lbl_retarder.size = Vector2(140, 22)
+	_lcd_lbl_retarder.position = Vector2(15, 261)
+	_lcd_lbl_retarder.size = Vector2(210, 33)
 	_lcd_lbl_retarder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lcd_lbl_retarder.add_theme_font_size_override("font_size", 16)
+	_lcd_lbl_retarder.add_theme_font_size_override("font_size", 24)
 	_lcd_lbl_retarder.add_theme_color_override("font_color", Color(0.50, 0.60, 0.70))
 	_lcd_lbl_retarder.text = "RET 0"
 	bg.add_child(_lcd_lbl_retarder)
 
 	_lcd_lbl_flags = Label.new()
-	_lcd_lbl_flags.position = Vector2(6, 198)
-	_lcd_lbl_flags.size = Vector2(148, 20)
+	_lcd_lbl_flags.position = Vector2(9, 297)
+	_lcd_lbl_flags.size = Vector2(222, 30)
 	_lcd_lbl_flags.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lcd_lbl_flags.add_theme_font_size_override("font_size", 13)
+	_lcd_lbl_flags.add_theme_font_size_override("font_size", 20)
 	_lcd_lbl_flags.add_theme_color_override("font_color", Color(0.75, 0.88, 0.98))
 	_lcd_lbl_flags.text = "OK"
 	bg.add_child(_lcd_lbl_flags)
@@ -715,7 +760,7 @@ func _update_lcd(dt: float, state: Dictionary) -> void:
 
 	_lcd_lbl_air.text = "%.1f bar" % air_bar
 	var air_ratio: float = clampf(air_bar / GameConstants.AIR_PRESSURE_MAX_BAR, 0.0, 1.0)
-	_lcd_air_bar.size.x = maxf(2.0, 128.0 * air_ratio)
+	_lcd_air_bar.size.x = maxf(3.0, 192.0 * air_ratio)
 	if low_air or air_bar < GameConstants.AIR_PRESSURE_LOW_BAR:
 		_lcd_air_bar.color = Color(1.0, 0.18, 0.15, 1.0)
 		_lcd_lbl_air.add_theme_color_override("font_color", Color(1.0, 0.26, 0.20))

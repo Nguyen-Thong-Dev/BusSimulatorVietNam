@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bffdsnso2i7f0"
-path="res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.ctex"
+path.s3tc="res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.s3tc.ctex"
+path.etc2="res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1ddfab78210e91cf975ec2301311016c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buses/modules/mod_led_board_led_route_dalat.png"
-dest_files=["res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.ctex"]
+dest_files=["res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.s3tc.ctex", "res://.godot/imported/mod_led_board_led_route_dalat.png-f5c8fc78e57f038304d3d23ac4d821a6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

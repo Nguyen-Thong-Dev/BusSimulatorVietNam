@@ -31,17 +31,20 @@ jobs:
       - name: Import Godot Project Headless
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
-      - name: "[1/5] Run Wave 0 Studio Boot Smoke Gate"
+      - name: "[1/6] Run Wave 0 Studio Boot Smoke Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave0_studio_boot.gd
 
-      - name: "[2/5] Run Wave 1 v0.1.0 Core Driving Sandbox Gate"
+      - name: "[2/6] Run Wave 1 v0.1.0 Core Driving Sandbox Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave1_v010_driving_sandbox.gd
 
-      - name: "[3/5] Run Wave 2 v0.1.5 High-Craft Modular Bus Gate"
+      - name: "[3/6] Run Wave 2 v0.1.5 High-Craft Modular Bus Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave2_v015_modular_bus.gd
 
-      - name: "[4/5] Run Wave 3 v0.1.6 Hero Mobihome 20-VIP Gate"
+      - name: "[4/6] Run Wave 3 v0.1.6 Hero Mobihome 20-VIP Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave3_v016_mobihome_20vip.gd
 
-      - name: "[5/5] Run Wave 4 v0.1.7 Graphics Overhaul Pillars 1-2 Gate"
+      - name: "[5/6] Run Wave 4 v0.1.7 Graphics Overhaul Pillars 1-2 Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave4_v017_graphics_env.gd
+
+      - name: "[6/6] Run Wave 5 v0.1.8 Hero Sleeper Bus & Cockpit Overhaul Gate"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave5_v018_hero_bus_overhaul.gd

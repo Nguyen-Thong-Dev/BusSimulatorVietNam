@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.7` (Graphics Overhaul Pillars 1 & 2 — **SIGNED OFF / UNANIMOUS 3-PILLAR QA PASS**)
+> **Current Version:** `v0.1.8` (Graphics Overhaul Pillar 3: Hero Sleeper Bus, Dual-UV 1P Cockpit & BUSSID/ETS2 Craft Overhaul — **DONE, Unanimous 3-Pillar QA Signed Off**)
 > **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
@@ -28,16 +28,24 @@
 ---
 
 ## In Progress
-*(Empty — `BSVN-017` signed off and moved to Done.)*
+*(Empty — `BSVN-018` completed.)*
 
 ---
 
 ## In QA
-*(Empty — `BSVN-017` received unanimous 3-Pillar Read-Only QA sign-off.)*
+*(Empty — `BSVN-018` received unanimous 3-Pillar Read-Only QA sign-off.)*
 
 ---
 
 ## Done
+- **`BSVN-018` (`v0.1.8` — 2026-12-21) — Graphics Overhaul Pillar 3: Hero Sleeper Bus (`vn_sleeper_40`), Dual-UV 1P Cockpit, Curved 20-VIP Limousine Cabin & BUSSID/ETS2 Craft Overhaul (Unanimous 3-Pillar Independent QA Sign-Off):**
+  - **Dual-UV 1P Cockpit & Zero-Orphan Stepwell (`vn_sleeper_40.glb`, `59,400` tris, `16` mats, `55/55` nodes):** Authored true Dual-UV (`TEXCOORD_0` `6.0-7.5 repeats/m` micro-pebbled vinyl, ~2.6mm 2x2 carbon weave, burled walnut wood, stitched Nappa leather + `TEXCOORD_1` non-overlapping `cockpit_ao_uv2.png` `[0.122..1.000]` with runtime `ao_on_uv2 = true`, `ao_light_affect = 0.82` preserved across Wood/Carbon swaps), eliminated all 76 floating stepwell orphan polygons (`0` tris), smoothed weighted-normal left/right A-pillars + 2-pane driver sliding window/divider/latch + fabric headliner + bolstered co-driver jump seat + pleated gear boot, added 3D recessed chrome/gunmetal gauge bezels + 6-dial cluster + Retina `240x336` `DashLCDViewport` (`+15.0 px` clear above wheel), low-profile DIN rocker switches (`1.05` active emission) + left 3D switch bank, warm 20-VIP Cabin Rearview Mirror reflection (`cabin_rearview_reflection.jpg`), and animated pneumatic `ParkingBrakeLever` (`+28 deg`) + pantograph `Door_Front_Arm` (`+46 deg`).
+  - **Curved 20-VIP Limousine Cabin & Half-Bulkhead (`modules/mod_cabin_20vip.glb`, `23,175` rendered / `6,671` unique tris, `425.4 KB`):** Rebuilt 5 instanced `VIP_Bay_0..4` bays with curved Warm Cream-Ivory ABS pod shells, smooth 4-corner beveled Honey-Walnut doorway arches, quilted mattresses, pleated burgundy curtains, satin ladders, and sculpted S-curve Cream-Ivory/Walnut Cockpit-to-Cabin Half-Bulkhead at `Z = -3.73m` (`90,015 <= 92,000` combined active coach tris).
+  - **BUSSID/ETS2 Exterior Craft, Livery-Independent Body AO/Seams, Tires & Own-Flank Mirrors:** Added ceramic-frit glazing borders, multi-chamber Bi-LED dual projector headlamps + U-DRLs, watertight `+18.2 cm` proud Pearl-White/Satin-Silver Roof AC pod (`Z = -1.65..+2.05m`, 8 side condenser louvers, 3 fan shrouds, rubber perimeter seal), twin-tier Rabbit-Ear mirrors + front-right crossover convex mirror, calibrated `MirrorCam_L` (`yaw +171.2 deg`) & `MirrorCam_R` (`(1.38, 2.33, -6.32)`, `yaw -170.5 deg`) framing `~17-19%` own coach flank in both mirrors, PBR vulcanized `mat_tire_rubber` `295/80R22.5` radial tires + baked-AO forged rims (`rim_alcoa_ao.png`), livery-independent `bus_body_ao.png` + `bus_body_seams_normal.png` preserved even on pure-white custom PNG skins, and closed `SCEN-v0.1.6-P2-01` (`+87.4 px` `16:9` & `+201.4 px` `19.5:9` right-HUD switch clearance).
+  - **Round 1 Defect Resolution & Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):** Closed `BUG-V018-001` (`P1`: proud Roof AC clearance + `verify_assets.py` `RoofACClr` guard), `BUG-V018-002` (`P1`: ~17-19% own-flank mirrors + `test_wave5` Check 8 guard), `AUDIT-V018-P2-01` (`P2`), and `SCEN-v0.1.6-P2-01` (`P2`):
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` new P2; `static_audit.py` 0 errors, `verify_assets.py` 0 errors, `51/51` VRAM `.import` sidecars, Wave 0-5 `100/100 PASS` on Dummy + Wave 5 `10/10 PASS` on WASAPI, `0` ObjectDB/Resource/Orphan leaks; exported `assets/` = `16.45 MB << 150 MB`).
+    - Pillar 2 (`qa-gameplay-tester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; Round 2 `14/14` Live Forward Mobile Vulkan screenshots `PASS`, Peak `238` DC `< 245` target `<< 350` cap, `179-184` driving DC, Day/Sunset `crushed <= 0.52% < 5.0%`, `clipped <= 0.28% < 1.5%`, `0` orphan leaks; all 14 Round 2 PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; all 6 no-cheat Live Forward Mobile Vulkan suites `25/25` + Round 2 `14/14 PASS`, `3,583.9 m` continuous driving across all 4 zones, `28` modular hot-swaps, `23` curb/Terrazzo/gutter/seam crossings with `0` sinks/snags/NaNs, Peak `188/350` DC, `orphan_delta = 0`).
 - **`BSVN-017` (`v0.1.7` — 2026-12-21) — Graphics Overhaul Pillars 1 & 2 (Unanimous 3-Pillar Independent QA Sign-Off):**
   - **Pillar 1 — Volumetric Sky, Tropical Atmosphere, Reflections & Contact AO:** Added 3 seamless `2048x1024` equirectangular volumetric cloud skyboxes (`assets/textures/sky/sky_vn_{day,sunset,night}.jpg`) driven by `shaders/vn_tropical_sky.gdshader` (slow cloud drift, sun/moon disc, horizon haze blend, wet overcast response), balanced Vietnamese tropical ACES grading in `world/EnvironmentLighting.gd` (with 1-frame `Sky` radiance refresh pulse eliminating Sunset-to-Night aerial pink bleed), corridor-wide static `UPDATE_ONCE` `BusEnvReflectionProbe` (`3200x220x3200`, `enable_shadows = false`), ground-hugging `ContactShadowAO` quad + clearcoat/glass reflection tuning preserved across `apply_custom_livery()` in `gameplay/BusController.gd`, and zero-scroll 3-tab `SettingsModal.gd` (`TAB_GRAPHICS = 2`, `"DO HOA & MOI TRUONG"` controlling Quality `low/medium/high`, Weather `dry/wet_after_rain`, and Time `day/sunset/night`).
   - **Pillar 2 — Anti-Tile Wet Road Shader, 4-Zone Mountable Curbs & 3-Layer Splat Terrain:** Authored 14 seamless photographic-grade PBR world textures (`5.57 MB` total across `18/18` verified assets; all `14/14` `.import` files configured with `compress/mode=2`, `mipmaps/generate=true`, and `compress/normal_map=1` on normal maps), dual-scale anti-tile + wet puddle Fresnel reflection shader (`shaders/vn_road_asphalt.gdshader`), GPU 3-layer vertex-splatted terrain shader (`shaders/vn_terrain_splat.gdshader`: laterite soil / desaturated olive grass `sat=0.367` / fractured highland rock cliff), and authentic 4-zone edge geometry in `world/RoadBuilder.gd` (`49` World DC): weathered concrete yard slabs + `13cm` 45-degree beveled mountable black-white curbs + `2.4m` Vietnamese Terrazzo sidewalk (`yard`), weathered Jersey concrete median + `13cm` beveled curb (`highway`), red-laterite verges (`bumps`), and uphill concrete drainage gutter + granite/laterite cliffs (`mountain`), all safely on `LAYER_ROAD_TERRAIN`.

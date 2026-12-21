@@ -25,6 +25,9 @@ const MOD_RIM_STANDARD_REAR_PATH: String = "res://assets/models/buses/modules/mo
 
 const DASH_TRIM_WOOD_PATH: String = "res://assets/textures/interior/dash_trim_wood.jpg"
 const DASH_TRIM_CARBON_PATH: String = "res://assets/textures/interior/dash_trim_carbon.jpg"
+const COCKPIT_AO_UV2_TEX_PATH: String = "res://assets/textures/interior/cockpit_ao_uv2.png"
+const BODY_AO_TEX_PATH: String = "res://assets/textures/vehicles/bus_body_ao.png"
+const BODY_NORMAL_TEX_PATH: String = "res://assets/textures/vehicles/bus_body_seams_normal.png"
 
 const MOD_MOUNT_NODE_NAME: String = "_ModMount"
 const MOD_RIM_NODE_NAME: String = "_ModRim"
@@ -56,6 +59,7 @@ const COCKPIT_LAYER_ROOTS: Array = [
 	"Pedal_Gas",
 	"Pedal_Brake",
 	"Dash_Trim_Inlay",
+	"ParkingBrakeLever",
 ]
 
 const MIRROR_SURFACE_NAMES: Array = [
@@ -107,6 +111,9 @@ var _applied_modular_config: Dictionary = {}
 var _modular_mounted_once: bool = false
 var _mounted_module_nodes: Array[Node] = []
 var _dash_trim_tex_cache: Dictionary = {}
+var _body_ao_tex: Texture2D = null
+var _body_normal_tex: Texture2D = null
+var _cockpit_ao_uv2_tex: Texture2D = null
 
 # --- Signal Cadence & Change Tracking ---
 var _telemetry_accum: float = 0.0
@@ -124,6 +131,7 @@ func _ready() -> void:
 	_apply_visual_layers(_bus_visual, GameConstants.VISUAL_LAYER_WORLD)
 	_setup_contact_shadow_ao()
 	_calibrate_exterior_reflections()
+	_calibrate_cockpit_pbr_materials()
 	_mount_cabin_module()
 	_apply_saved_profile_livery()
 	apply_modular_config(_read_profile_modular_config())
@@ -151,6 +159,9 @@ func _exit_tree() -> void:
 	_modular_mounted_once = false
 	_mounted_module_nodes.clear()
 	_dash_trim_tex_cache.clear()
+	_body_ao_tex = null
+	_body_normal_tex = null
+	_cockpit_ao_uv2_tex = null
 	_custom_livery_tex = null
 	_contact_shadow_mesh = null
 	_contact_shadow_mat = null
@@ -760,9 +771,54 @@ func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String
 	mount.name = mount_name
 	mount.rotation.y = local_rot_y
 	mount.add_child(inst)
+	if mount_name == MOD_RIM_NODE_NAME:
+		var rim_dup_cache: Dictionary = {}
+		_calibrate_rim_materials_recursive(inst, rim_dup_cache)
+		rim_dup_cache.clear()
 	_set_visual_layer_recursive(mount, visual_layer)
 	socket_node.add_child(mount)
 	_mounted_module_nodes.append(mount)
+
+
+func _calibrate_rim_materials_recursive(node: Node, dup_cache: Dictionary) -> void:
+	if node == null:
+		return
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.material_override != null:
+			var cal_ov: StandardMaterial3D = _get_or_calibrate_rim_material(mi.material_override, dup_cache)
+			if cal_ov != null:
+				mi.material_override = cal_ov
+		else:
+			var surf_count: int = mi.get_surface_override_material_count()
+			for s: int in range(surf_count):
+				var mat: Material = mi.get_active_material(s)
+				var cal_mat: StandardMaterial3D = _get_or_calibrate_rim_material(mat, dup_cache)
+				if cal_mat != null:
+					mi.set_surface_override_material(s, cal_mat)
+	for child: Node in node.get_children():
+		_calibrate_rim_materials_recursive(child, dup_cache)
+
+
+func _get_or_calibrate_rim_material(mat: Material, dup_cache: Dictionary) -> StandardMaterial3D:
+	if not (mat is StandardMaterial3D):
+		return null
+	var src_std: StandardMaterial3D = mat as StandardMaterial3D
+	if src_std.ao_texture == null:
+		return null
+	var src_id: int = src_std.get_instance_id()
+	if dup_cache.has(src_id):
+		return dup_cache[src_id] as StandardMaterial3D
+	var dup: StandardMaterial3D = src_std.duplicate() as StandardMaterial3D
+	if dup == null:
+		return null
+	dup.resource_name = src_std.resource_name
+	dup.ao_enabled = true
+	dup.ao_on_uv2 = false
+	dup.ao_light_affect = 0.75
+	dup_cache[src_id] = dup
+	dup_cache[dup.get_instance_id()] = dup
+	return dup
 
 
 func _set_visual_layer_recursive(node: Node, visual_layer: int) -> void:
@@ -864,6 +920,13 @@ func _make_dash_trim_material(src_mat: Material, trim_tex: Texture2D, target_rou
 		dup.albedo_color = fallback_color
 	dup.roughness = target_roughness
 	dup.metallic = target_metallic
+	var ao_tex: Texture2D = _get_cockpit_ao_uv2_texture(dup.ao_texture)
+	dup.ao_texture = ao_tex
+	dup.ao_enabled = (ao_tex != null)
+	dup.ao_on_uv2 = true
+	dup.ao_light_affect = 0.82
+	if dup.normal_texture != null:
+		dup.normal_enabled = true
 	return dup
 
 
@@ -1121,8 +1184,9 @@ func _get_or_calibrate_exterior_material(mat: Material, dup_cache: Dictionary) -
 		return null
 	var mat_lower: String = mat.resource_name.to_lower()
 	var is_livery: bool = (mat_lower == "livery_body")
-	var is_glass: bool = (not is_livery) and _is_exterior_glass_material_name(mat_lower)
-	if not is_livery and not is_glass:
+	var is_tire: bool = (not is_livery) and mat_lower.contains("mat_tire_rubber")
+	var is_glass: bool = (not is_livery) and (not is_tire) and _is_exterior_glass_material_name(mat_lower)
+	if not is_livery and not is_tire and not is_glass:
 		return null
 
 	var src_id: int = mat.get_instance_id()
@@ -1135,20 +1199,156 @@ func _get_or_calibrate_exterior_material(mat: Material, dup_cache: Dictionary) -
 	dup.resource_name = mat.resource_name
 	if is_livery:
 		_apply_livery_clearcoat_calibration(dup)
+	elif is_tire:
+		_apply_tire_rubber_calibration(dup)
 	else:
 		_apply_exterior_glass_calibration(dup)
 	dup_cache[src_id] = dup
+	dup_cache[dup.get_instance_id()] = dup
 	return dup
+
+
+func _get_body_ao_texture(existing: Texture2D = null) -> Texture2D:
+	if existing != null:
+		if _body_ao_tex == null:
+			_body_ao_tex = existing
+		return existing
+	if _body_ao_tex == null and ResourceLoader.exists(BODY_AO_TEX_PATH):
+		_body_ao_tex = ResourceLoader.load(BODY_AO_TEX_PATH, "Texture2D") as Texture2D
+	return _body_ao_tex
+
+
+func _get_body_normal_texture(existing: Texture2D = null) -> Texture2D:
+	if existing != null:
+		if _body_normal_tex == null:
+			_body_normal_tex = existing
+		return existing
+	if _body_normal_tex == null and ResourceLoader.exists(BODY_NORMAL_TEX_PATH):
+		_body_normal_tex = ResourceLoader.load(BODY_NORMAL_TEX_PATH, "Texture2D") as Texture2D
+	return _body_normal_tex
+
+
+func _get_cockpit_ao_uv2_texture(existing: Texture2D = null) -> Texture2D:
+	if existing != null:
+		if _cockpit_ao_uv2_tex == null:
+			_cockpit_ao_uv2_tex = existing
+		return existing
+	if _cockpit_ao_uv2_tex == null and ResourceLoader.exists(COCKPIT_AO_UV2_TEX_PATH):
+		_cockpit_ao_uv2_tex = ResourceLoader.load(COCKPIT_AO_UV2_TEX_PATH, "Texture2D") as Texture2D
+	return _cockpit_ao_uv2_tex
 
 
 func _apply_livery_clearcoat_calibration(mat: StandardMaterial3D) -> void:
 	if mat == null:
 		return
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.65
-	mat.clearcoat_roughness = 0.14
-	mat.roughness = clampf(mat.roughness, 0.18, 0.26)
+	mat.clearcoat = 0.72
+	mat.clearcoat_roughness = 0.12
+	mat.roughness = clampf(mat.roughness, 0.16, 0.24)
 	mat.metallic = clampf(mat.metallic, 0.18, 0.28)
+
+	var ao_tex: Texture2D = _get_body_ao_texture(mat.ao_texture)
+	if ao_tex != null:
+		mat.ao_texture = ao_tex
+		mat.ao_enabled = true
+		mat.ao_on_uv2 = false
+		mat.ao_light_affect = 0.72
+
+	var norm_tex: Texture2D = _get_body_normal_texture(mat.normal_texture)
+	if norm_tex != null:
+		mat.normal_texture = norm_tex
+		mat.normal_enabled = true
+		mat.normal_scale = 0.65
+
+
+func _apply_tire_rubber_calibration(mat: StandardMaterial3D) -> void:
+	if mat == null:
+		return
+	mat.roughness = clampf(mat.roughness, 0.82, 0.90)
+	mat.metallic = 0.0
+	if mat.normal_texture != null:
+		mat.normal_enabled = true
+
+
+func _calibrate_cockpit_pbr_materials() -> void:
+	if _bus_visual == null:
+		return
+	var dup_cache: Dictionary = {}
+	var visited_nodes: Dictionary = {}
+	var cockpit_pbr_roots: Array[String] = [
+		"Cockpit_Interior",
+		"Dash_Trim_Inlay",
+		"SteeringWheel",
+	]
+	for root_name: String in cockpit_pbr_roots:
+		var root_node: Node = _bus_visual.find_child(root_name, true, false)
+		if root_node != null:
+			_calibrate_cockpit_pbr_recursive(root_node, dup_cache, visited_nodes)
+	dup_cache.clear()
+	visited_nodes.clear()
+
+
+func _calibrate_cockpit_pbr_recursive(node: Node, dup_cache: Dictionary, visited_nodes: Dictionary) -> void:
+	if node == null:
+		return
+	var nid: int = node.get_instance_id()
+	if visited_nodes.has(nid):
+		return
+	visited_nodes[nid] = true
+
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.material_override != null:
+			var cal_ov: StandardMaterial3D = _get_or_calibrate_cockpit_pbr_material(mi.material_override, dup_cache)
+			if cal_ov != null:
+				mi.material_override = cal_ov
+		else:
+			var surf_count: int = mi.get_surface_override_material_count()
+			for s: int in range(surf_count):
+				var mat: Material = mi.get_active_material(s)
+				var cal_mat: StandardMaterial3D = _get_or_calibrate_cockpit_pbr_material(mat, dup_cache)
+				if cal_mat != null:
+					mi.set_surface_override_material(s, cal_mat)
+
+	for child: Node in node.get_children():
+		_calibrate_cockpit_pbr_recursive(child, dup_cache, visited_nodes)
+
+
+func _is_dual_uv_cockpit_material_name(mat_lower: String) -> bool:
+	return (
+		mat_lower.contains("mat_interior_dash")
+		or mat_lower.contains("mat_dash_trim")
+		or mat_lower.contains("mat_swheel_leather")
+	)
+
+
+func _get_or_calibrate_cockpit_pbr_material(mat: Material, dup_cache: Dictionary) -> StandardMaterial3D:
+	if not (mat is StandardMaterial3D):
+		return null
+	var src_std: StandardMaterial3D = mat as StandardMaterial3D
+	var mat_lower: String = src_std.resource_name.to_lower()
+	if not _is_dual_uv_cockpit_material_name(mat_lower):
+		return null
+
+	var src_id: int = src_std.get_instance_id()
+	if dup_cache.has(src_id):
+		return dup_cache[src_id] as StandardMaterial3D
+
+	var dup: StandardMaterial3D = src_std.duplicate() as StandardMaterial3D
+	if dup == null:
+		return null
+	dup.resource_name = src_std.resource_name
+	var ao_tex: Texture2D = _get_cockpit_ao_uv2_texture(dup.ao_texture)
+	if ao_tex != null:
+		dup.ao_texture = ao_tex
+		dup.ao_enabled = true
+		dup.ao_on_uv2 = true
+		dup.ao_light_affect = 0.82
+	if dup.normal_texture != null:
+		dup.normal_enabled = true
+	dup_cache[src_id] = dup
+	dup_cache[dup.get_instance_id()] = dup
+	return dup
 
 
 func _apply_exterior_glass_calibration(mat: StandardMaterial3D) -> void:

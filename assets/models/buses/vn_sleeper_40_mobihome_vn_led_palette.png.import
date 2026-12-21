@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jm8dqjcexkue"
-path="res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.ctex"
+path.s3tc="res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.s3tc.ctex"
+path.etc2="res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6e5f70eaf8447b1ddac9af6a14c88628"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buses/vn_sleeper_40_mobihome_vn_led_palette.png"
-dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.ctex"]
+dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.s3tc.ctex", "res://.godot/imported/vn_sleeper_40_mobihome_vn_led_palette.png-9791eda75f96cb22887f6ff42b349856.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

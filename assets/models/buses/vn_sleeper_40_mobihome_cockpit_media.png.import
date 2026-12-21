@@ -2,23 +2,25 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nd6kp3viis7t"
-path="res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.ctex"
+uid="uid://d08k24ubwymbk"
+path.s3tc="res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.s3tc.ctex"
+path.etc2="res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "6d9e6d7d33dc8a776ca582dd02add698"
+"md5": "a58c6dbd2b862379c5e7730cf4545801"
 }
 
 [deps]
 
 source_file="res://assets/models/buses/vn_sleeper_40_mobihome_cockpit_media.png"
-dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.ctex"]
+dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.s3tc.ctex", "res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
