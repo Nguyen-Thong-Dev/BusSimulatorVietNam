@@ -67,4 +67,17 @@ Promoted in `v0.1.6` (`BSVN-016`) as the studio's official production flagship (
   - Default bundled livery (`assets/textures/liveries/vn_sleeper_40_default.png`) uses original royal crimson + pearl white + champagne-gold `VIETBUS VIP 20` styling with zero real-world operator or OEM trademarks (`ADR-0006`).
 - Reproducible `v0.1.6` builders & verifiers in `tools/blender/`: `generate_mobihome_staging_textures.py`, `generate_mobihome_interior_trims.py`, `convert_ets2_mobihome.py`, `build_mobihome_modules.py`, `verify_assets.py`, `verify_mobihome_staging.py`.
 
+---
+
+## 7. `v0.1.7` Photographic Tropical World & Sky Standard (Pillars 1 & 2)
+- **Balanced Vietnam Tropical Color Grading (BUSSID Atmosphere + Modern PBR):**
+  - **Skyboxes (`assets/textures/sky/sky_vn_{day,sunset,night}.jpg`):** `2048x1024` seamless equirectangular panoramas with genuine sunlit tropical cumulus clouds (Day), warm golden-amber backlit clouds (Sunset), and readable cobalt-blue moonlit clouds + subtle stars (Night). Lower hemisphere smoothly fades into atmospheric horizon mist matching `Environment.fog_light_color`.
+  - **Terminal Concrete (`yard`):** Bright warm-grey weathered concrete slabs (`mean_luma ~ 0.50-0.58`) with subtle expansion joints and light rubber/oil aging.
+  - **Highway & Pass Asphalt (`bumps`, `mountain`, `highway`):** Mid-grey weathered Vietnamese basalt asphalt (`mean_luma ~ 0.36-0.44`) with dual-scale anti-tiling, subtle longitudinal wheel-track darkening, aggregate Normal Map, weathered lane paint (`0.86-0.90` max luma, never neon paper-white), and wet puddle roughness drop (`0.08-0.14`) during `wetness > 0`.
+  - **Curbs & Sidewalks:** Authentic `13cm` beveled black-and-white painted Southeast Asian concrete curbs (`curb_concrete_albedo.jpg`) with grime/wear + Vietnamese square grooved Terrazzo sidewalk tiles (`sidewalk_terrazzo_albedo.jpg`).
+  - **3-Layer Terrain & Cut-Bank Cliffs:** Desaturated natural tropical olive grass (`grass_tropical_albedo.jpg`, HSV saturation strictly `<= 0.48`, zero neon lime), compacted red-ochre laterite & gravel road shoulders (`dirt_laterite_albedo.jpg`), and fractured Central Highlands granite/laterite cut-bank rock faces (`rock_cliff_albedo.jpg` + `rock_cliff_normal.png`, zero synthetic sine-wave horizontal stripes).
+- **Vehicle Grounding & Reflections:**
+  - Soft baked `bus_contact_ao.png` quad beneath chassis (`Y = +0.028m`) + zone/time-synced `ReflectionProbe` (`enable_shadows = false`) reflected cleanly across automotive clearcoat paint & panoramic coach windows.
+- **Reproducible `v0.1.7` Pipeline:** `tools/pipeline/build_v017_world_textures.py` + `tools/pipeline/verify_v017_textures.py` (all textures validated for seamless wrap, normal map encoding, zero ICC profiles, and `ADR-0004` luminance floors/ceilings).
+
 

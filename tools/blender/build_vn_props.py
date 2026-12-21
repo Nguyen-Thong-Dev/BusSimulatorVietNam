@@ -16,7 +16,9 @@ NEVER calls bpy.ops.wm.read_factory_settings().
 import json
 import math
 import os
+import shutil
 import struct
+import tempfile
 import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
@@ -47,8 +49,10 @@ def clear_scene_safely() -> None:
                 col.remove(item)
 
 
-def load_image_packed(path: str, colorspace: str = "sRGB"):
+def load_image_packed(path: str, colorspace: str = "sRGB", gltf_name: str | None = None):
     img = bpy.data.images.load(path, check_existing=False)
+    if gltf_name:
+        img.name = gltf_name
     try:
         img.colorspace_settings.name = colorspace
     except Exception:
@@ -62,7 +66,7 @@ def load_image_packed(path: str, colorspace: str = "sRGB"):
 
 def make_mat(name: str, base_color=(0.5, 0.5, 0.5, 1.0), metallic=0.0, roughness=0.5,
              emission=None, emission_strength=0.0, image_path=None, use_alpha=False,
-             double_sided=False):
+             double_sided=False, gltf_image_name: str | None = None):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -77,7 +81,7 @@ def make_mat(name: str, base_color=(0.5, 0.5, 0.5, 1.0), metallic=0.0, roughness
 
     if image_path and os.path.isfile(image_path):
         tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image = load_image_packed(image_path, "sRGB")
+        tex.image = load_image_packed(image_path, "sRGB", gltf_name=gltf_image_name)
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
         if use_alpha:
             nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
@@ -499,12 +503,30 @@ def build_street_lamp():
 # ---------------------------------------------------------------------------
 def build_palm_tree():
     clear_scene_safely()
-    m_bark = make_mat("mat_palm_bark", (1.0, 1.0, 1.0, 1.0), 0.0, 0.88,
-                      image_path=os.path.join(CACHE_DIR, "palm_bark.jpg"))
-    m_nut = make_mat("mat_coconut", (0.22, 0.34, 0.12, 1.0), 0.0, 0.68)
-    m_frond = make_mat("mat_palm_frond", (1.0, 1.0, 1.0, 1.0), 0.0, 0.62,
-                       image_path=os.path.join(CACHE_DIR, "palm_frond.png"),
-                       use_alpha=True, double_sided=True)
+    bark_src = os.path.join(CACHE_DIR, "palm_bark.jpg")
+    if not os.path.isfile(bark_src):
+        bark_src = os.path.join(PROPS_DIR, "prop_palm_tree_palm_bark.jpg")
+    frond_src = os.path.join(PROPS_DIR, "prop_palm_tree_palm_frond.png")
+    if not os.path.isfile(frond_src):
+        frond_src = os.path.join(CACHE_DIR, "palm_frond.png")
+
+    # Stage images under canonical filenames ('palm_bark.jpg', 'palm_frond.png') so glTF
+    # image names match Godot's existing extracted sidecars (zero duplicate sidecar files!)
+    tmp_dir = tempfile.mkdtemp(prefix="bsvn_palm_")
+    try:
+        bark_path = os.path.join(tmp_dir, "palm_bark.jpg")
+        frond_path = os.path.join(tmp_dir, "palm_frond.png")
+        shutil.copy2(bark_src, bark_path)
+        shutil.copy2(frond_src, frond_path)
+
+        m_bark = make_mat("mat_palm_bark", (1.0, 1.0, 1.0, 1.0), 0.0, 0.88,
+                          image_path=bark_path, gltf_image_name="palm_bark.jpg")
+        m_nut = make_mat("mat_coconut", (0.22, 0.34, 0.12, 1.0), 0.0, 0.68)
+        m_frond = make_mat("mat_palm_frond", (1.0, 1.0, 1.0, 1.0), 0.0, 0.62,
+                           image_path=frond_path, gltf_image_name="palm_frond.png",
+                           use_alpha=True, double_sided=True)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
     bm = bmesh.new()
     # Naturally curving tropical coconut palm trunk from Y=0.0 up to crown Y=7.90 (fronds reach ~9.1m!)
@@ -578,8 +600,9 @@ def build_palm_tree():
 
     out_glb = os.path.join(PROPS_DIR, "prop_palm_tree.glb")
     finalize_and_export("Prop_PalmTree", bm, [m_bark, m_nut, m_frond], out_glb, smooth=True, recalc_normals=False)
-    # CRITICAL: enforce alphaMode="MASK", alphaCutoff=0.45, doubleSided=true (NEVER BLEND!)
-    patch_glb_foliage_mask(out_glb, ("mat_palm_frond",), alpha_cutoff=0.45)
+    # CRITICAL: enforce alphaMode="MASK", alphaCutoff=0.22, doubleSided=true (NEVER BLEND!)
+    # Lowered cutoff 0.45 -> 0.22 (BUG-V017-002) so distant palm crowns stay lush beyond 50-65m!
+    patch_glb_foliage_mask(out_glb, ("mat_palm_frond",), alpha_cutoff=0.22)
 
 
 # ---------------------------------------------------------------------------

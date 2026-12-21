@@ -7,6 +7,8 @@ extends Node
 const DEFAULT_ROUTE_ID: String = "rt00_test_corridor"
 const DEFAULT_SPAWN_ZONE: String = "yard"
 const ROUTE_PROGRESS_POLL_SEC: float = 0.15
+const REFLECTION_PROBE_UPDATE_DIST_M: float = 75.0
+const REFLECTION_PROBE_UPDATE_DIST_SQ: float = REFLECTION_PROBE_UPDATE_DIST_M * REFLECTION_PROBE_UPDATE_DIST_M
 
 @onready var _world_container: Node3D = $WorldContainer
 @onready var _env_lighting: EnvironmentLighting = $WorldContainer/EnvironmentLighting
@@ -19,6 +21,8 @@ const ROUTE_PROGRESS_POLL_SEC: float = 0.15
 @onready var _settings_modal: SettingsModal = $UILayer/SettingsModal
 
 var _route_poll_accum: float = 0.0
+var _last_probe_update_pos: Vector3 = Vector3.ZERO
+var _has_probe_update_pos: bool = false
 
 
 func _ready() -> void:
@@ -58,6 +62,8 @@ func _initialize_sandbox() -> void:
 		_player_bus.call("set_rescue_transform_provider", Callable(self, "_compute_safe_rescue_transform"))
 
 	_teleport_bus_to_zone(DEFAULT_SPAWN_ZONE)
+	if not _has_probe_update_pos and _player_bus != null and is_instance_valid(_player_bus):
+		_update_reflection_probe(_player_bus.global_position, true)
 
 	if _driving_hud != null:
 		_driving_hud.bind_context(_player_bus, _world_streamer, _env_lighting)
@@ -105,6 +111,7 @@ func _process(delta: float) -> void:
 
 	if _world_streamer.has_method("update_focus_position"):
 		_world_streamer.call("update_focus_position", _player_bus.global_position)
+	_update_reflection_probe(_player_bus.global_position, false)
 
 	_route_poll_accum += delta
 	if _route_poll_accum >= ROUTE_PROGRESS_POLL_SEC:
@@ -137,7 +144,20 @@ func _teleport_bus_to_zone(zone_id: String) -> void:
 		_player_bus.call("teleport_to_transform", spawn_xf)
 	else:
 		_player_bus.global_transform = spawn_xf
+	_update_reflection_probe(_player_bus.global_position, true)
 	_push_route_progress()
+
+
+func _update_reflection_probe(focus_pos: Vector3, force: bool = false) -> void:
+	if _env_lighting == null or not is_instance_valid(_env_lighting):
+		return
+	if not force and _has_probe_update_pos:
+		if focus_pos.distance_squared_to(_last_probe_update_pos) < REFLECTION_PROBE_UPDATE_DIST_SQ:
+			return
+	_last_probe_update_pos = focus_pos
+	_has_probe_update_pos = true
+	if _env_lighting.has_method("request_reflection_probe_update"):
+		_env_lighting.request_reflection_probe_update(focus_pos, force)
 
 
 func _compute_safe_rescue_transform(bus_pos: Vector3) -> Transform3D:

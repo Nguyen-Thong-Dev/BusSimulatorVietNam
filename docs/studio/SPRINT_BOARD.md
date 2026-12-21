@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.6` (Hero 20-VIP Sleeper Coach Replacement & Staging Archive — **SIGNED OFF / UNANIMOUS 3-PILLAR QA PASS**)
+> **Current Version:** `v0.1.7` (Graphics Overhaul Pillars 1 & 2 — **SIGNED OFF / UNANIMOUS 3-PILLAR QA PASS**)
 > **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
@@ -23,21 +23,29 @@
 ---
 
 ## Ready
-- **`BSVN-020` (`v0.2.0`):** Ready for Founder kickoff after real-device playtesting of `v0.1.6` Hero 20-VIP Sleeper Coach (or Round 5 polish if requested).
+- **`BSVN-020` (`v0.2.0`):** Ready for execution (Vietnamese Mixed Traffic AI, Traffic Lights, BOT Toll Gate, Terminal Boarding/Alighting & VND Economy) or optional Graphics Pillars 3-5 per Founder priority.
 
 ---
 
 ## In Progress
-*(Empty — `v0.1.6` closed out cleanly.)*
+*(Empty — `BSVN-017` signed off and moved to Done.)*
 
 ---
 
 ## In QA
-*(Empty — `0` open `P0`, `0` open `P1`, `2` non-blocking `P2` polish items.)*
+*(Empty — `BSVN-017` received unanimous 3-Pillar Read-Only QA sign-off.)*
 
 ---
 
 ## Done
+- **`BSVN-017` (`v0.1.7` — 2026-12-21) — Graphics Overhaul Pillars 1 & 2 (Unanimous 3-Pillar Independent QA Sign-Off):**
+  - **Pillar 1 — Volumetric Sky, Tropical Atmosphere, Reflections & Contact AO:** Added 3 seamless `2048x1024` equirectangular volumetric cloud skyboxes (`assets/textures/sky/sky_vn_{day,sunset,night}.jpg`) driven by `shaders/vn_tropical_sky.gdshader` (slow cloud drift, sun/moon disc, horizon haze blend, wet overcast response), balanced Vietnamese tropical ACES grading in `world/EnvironmentLighting.gd` (with 1-frame `Sky` radiance refresh pulse eliminating Sunset-to-Night aerial pink bleed), corridor-wide static `UPDATE_ONCE` `BusEnvReflectionProbe` (`3200x220x3200`, `enable_shadows = false`), ground-hugging `ContactShadowAO` quad + clearcoat/glass reflection tuning preserved across `apply_custom_livery()` in `gameplay/BusController.gd`, and zero-scroll 3-tab `SettingsModal.gd` (`TAB_GRAPHICS = 2`, `"DO HOA & MOI TRUONG"` controlling Quality `low/medium/high`, Weather `dry/wet_after_rain`, and Time `day/sunset/night`).
+  - **Pillar 2 — Anti-Tile Wet Road Shader, 4-Zone Mountable Curbs & 3-Layer Splat Terrain:** Authored 14 seamless photographic-grade PBR world textures (`5.57 MB` total across `18/18` verified assets; all `14/14` `.import` files configured with `compress/mode=2`, `mipmaps/generate=true`, and `compress/normal_map=1` on normal maps), dual-scale anti-tile + wet puddle Fresnel reflection shader (`shaders/vn_road_asphalt.gdshader`), GPU 3-layer vertex-splatted terrain shader (`shaders/vn_terrain_splat.gdshader`: laterite soil / desaturated olive grass `sat=0.367` / fractured highland rock cliff), and authentic 4-zone edge geometry in `world/RoadBuilder.gd` (`49` World DC): weathered concrete yard slabs + `13cm` 45-degree beveled mountable black-white curbs + `2.4m` Vietnamese Terrazzo sidewalk (`yard`), weathered Jersey concrete median + `13cm` beveled curb (`highway`), red-laterite verges (`bumps`), and uphill concrete drainage gutter + granite/laterite cliffs (`mountain`), all safely on `LAYER_ROAD_TERRAIN`.
+  - **Round 1 Defect Resolution & Asset Hardening:** Closed `BUG-V017-001` (`P0`: eliminated runtime `ReflectionProbe` `UPDATE_ALWAYS` toggling causing Forward Mobile Vulkan `MSAA_2X` TDR/pink scanlines), `BUG-V017-002` (`P1`: upgraded `prop_palm_tree.glb` frond leaflet alpha to `53.8%`, `alphaCutoff=0.22`, `meshes/generate_lods=false`, `mipmaps/limit=3` + runtime `_reinforce_palm_tree_mesh()` so distant canopies remain lush `15m-220m+`), `AUDIT-V017-P2-01` (mipmap/VRAM `.import` compression + zero `RGB8 -> RGBA8` conversion warnings), and `AUDIT-V017-P2-02` (`WorldStreamer._on_weather_changed` `"wet_after_rain"` fallback `0.85`). Logged non-blocking `BUG-V017-P2-01` (`P2`: 7 Godot 4.7.2 Vulkan Texture RID shutdown warnings on `SceneTree.quit()`, `0` ObjectDB/orphan leaks).
+  - **Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; `static_audit.py` 0 errors, `test_studio_guards.py` `15/15`, `verify_v017_textures.py` `18/18` `5.57 MB`, Wave 0-4 `--verbose` Dummy `90/90 PASS`, `0` ObjectDB/Resource leaks; exported `assets/` = `11.84 MB << 150 MB`, `7/7` CI placeholders intact).
+    - Pillar 2 (`qa-gameplay-tester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; Round 2 `21/21` consecutive Live Forward Mobile Vulkan captures spotless at `59-60 FPS`, `140-194` DC `<< 350`, Day/Sunset `clipped <= 0.03% < 1.5%`, Day 1P `crushed <= 0.33% < 5.0%`, `0` orphan leaks, continuous `92.2m` yard + `175.2m` highway drives spotless; all 19 Round 2 + 4 Pillar 3 PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; all 6 no-cheat Live Forward Mobile Vulkan suites PASS without `--accurate-breadcrumbs`, `2,496.2 m` driven across all 4 zones + `s=4536.85->0m` loop wrap, `34` mountable 13cm curb/Terrazzo/gutter crossings with `0` sinks/snags, `0` `VK_ERROR_DEVICE_LOST`, `0%` frame corruption, Peak `221/350` DC, `orphan_delta = 0`).
 - **`BSVN-016` (`v0.1.6` — 2026-12-21) — Official Hero 20-VIP Sleeper Coach Replacement & Staging Preservation (Unanimous 3-Pillar Independent QA Sign-Off):**
   - **Official Hero Coach Replacement (`vn_sleeper_40.glb` + `modules/mod_cabin_20vip.glb`):** Promoted approved Round 4 Hero Sleeper Coach directly into production (`47,932` base tris, `2,628.4 KB`, `15` materials, `53/53` contract nodes/sockets incl. `Anchor_CockpitEye`, `4,700`-tri Hero steering wheel with multifunction pods + PBR normal maps on dash vinyl & wheel leather, watertight A-pillar swan-neck mirror stalks & recessed mirror bezels, flush crimson visor-off roof brow, `99.8%` outward flank normals, multi-color VN night LEDs, `2048x2048` BUSSID default/template liveries) plus modular 5-bay instanced 20-VIP walnut cabin (`22,818` rendered / `5,102` unique tris, `470.8 KB`, `6` mats, zero-clip clearances `CurtVsBed +7.0cm`, `LadVsBed +6.0cm`, `BedWallInset +10.6cm`, full-length warm ceiling LED strip & rear WC door). Rebuilt all 4 front exterior modules (`mod_grille_chrome/sport`, `mod_sun_visor`, `mod_led_board`) contoured flush to the new coach nose + baked-AO Wood & 2x2 Carbon dash trim textures (`76,990 <= 80,000` combined active tris).
   - **Staging Backup Preserved & Export-Excluded:** Kept `assets/models/buses/staging/` 100% preserved & SHA-256 synced with production while excluding `assets/models/buses/staging/*` on both iOS & Android in `export_presets.cfg` (total exported mobile `assets/` = `6.76 MB << 150 MB`; exact `7/7` empty CI signing placeholders intact).

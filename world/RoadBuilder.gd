@@ -8,10 +8,23 @@ const ROAD_LATERAL_FRACS: Array = [-0.50, -0.35, -0.18, 0.0, 0.18, 0.35, 0.50]
 const TERRAIN_RING_DISTS: Array = [0.0, 2.2, 8.5, 20.0, 40.0, 65.0]
 const ZONE_ORDER: Array = ["yard", "bumps", "mountain", "highway"]
 
+const SHADER_ROAD_ASPHALT: String = "res://shaders/vn_road_asphalt.gdshader"
+const SHADER_TERRAIN_SPLAT: String = "res://shaders/vn_terrain_splat.gdshader"
+
 const TEX_ASPHALT_ALBEDO: String = "res://assets/textures/world/asphalt_albedo.jpg"
+const TEX_ASPHALT_NORMAL: String = "res://assets/textures/world/asphalt_normal.png"
+const TEX_ASPHALT_ROUGH_PUDDLE: String = "res://assets/textures/world/asphalt_rough_puddle.png"
 const TEX_ASPHALT_ROUGH: String = "res://assets/textures/world/asphalt_roughness.png"
+const TEX_YARD_CONCRETE_ALBEDO: String = "res://assets/textures/world/yard_concrete_albedo.jpg"
+const TEX_YARD_CONCRETE_NORMAL: String = "res://assets/textures/world/yard_concrete_normal.png"
+const TEX_SIDEWALK_ALBEDO: String = "res://assets/textures/world/sidewalk_terrazzo_albedo.jpg"
+const TEX_SIDEWALK_NORMAL: String = "res://assets/textures/world/sidewalk_terrazzo_normal.png"
+const TEX_CURB_ALBEDO: String = "res://assets/textures/world/curb_concrete_albedo.jpg"
 const TEX_GRASS_ALBEDO: String = "res://assets/textures/world/grass_tropical_albedo.jpg"
+const TEX_DIRT_ALBEDO: String = "res://assets/textures/world/dirt_laterite_albedo.jpg"
 const TEX_ROCK_ALBEDO: String = "res://assets/textures/world/rock_cliff_albedo.jpg"
+const TEX_ROCK_NORMAL: String = "res://assets/textures/world/rock_cliff_normal.png"
+const TEX_TERRAIN_DETAIL_NORMAL: String = "res://assets/textures/world/terrain_detail_normal.png"
 
 const VALLEY_FLOOR_Y: float = -0.45
 const ROAD_STEP_DEFAULT: float = 3.0
@@ -54,19 +67,23 @@ var _zone_aabbs: Dictionary = {}
 var _pooled_lamp_lights: Array[OmniLight3D] = []
 var _lamp_light_positions: PackedVector3Array = PackedVector3Array()
 
-var _mat_asphalt: StandardMaterial3D = null
+var _mat_asphalt: Material = null
+var _mat_yard_concrete: Material = null
 var _mat_markings: StandardMaterial3D = null
 var _mat_speed_bump: StandardMaterial3D = null
 var _mat_median: StandardMaterial3D = null
-var _mat_grass: StandardMaterial3D = null
-var _mat_rock: StandardMaterial3D = null
-var _mat_valley: StandardMaterial3D = null
+var _mat_terrain: Material = null
+var _mat_curb: StandardMaterial3D = null
+var _mat_sidewalk: StandardMaterial3D = null
+var _mat_gutter: StandardMaterial3D = null
 var _mat_guardrail: StandardMaterial3D = null
 var _mat_delineator: StandardMaterial3D = null
 var _mat_lamp_emissive: StandardMaterial3D = null
 
 var _night_factor: float = 0.0
 var _wetness: float = 0.0
+var _graphics_quality: String = "high"
+var _quality_tier: int = 2
 var _build_stats: Dictionary = {}
 
 
@@ -140,6 +157,7 @@ func build_route(route_id: String = "rt00_test_corridor") -> bool:
 		"total_length_m": _total_length_m,
 		"road_stations": 0,
 		"road_triangles": 0,
+		"curb_sidewalk_triangles": 0,
 		"terrain_triangles": 0,
 		"guardrail_triangles": 0,
 		"prop_instances": 0,
@@ -153,10 +171,12 @@ func build_route(route_id: String = "rt00_test_corridor") -> bool:
 	_build_zone_road_and_markings(stations)
 	_build_speed_bump_overlays()
 	_build_highway_jersey_median()
+	_build_zone_curbs_and_sidewalks(stations)
 	_build_terrain_skirts_and_valley(stations)
 	_build_guardrails()
 	_build_instanced_props()
 
+	_apply_shader_quality_uniforms()
 	set_time_lighting_factor(_night_factor)
 	set_wetness(_wetness)
 	return true
@@ -199,12 +219,14 @@ func _clear_internal_state(free_nodes: bool) -> void:
 	_coarse_grid.clear()
 
 	_mat_asphalt = null
+	_mat_yard_concrete = null
 	_mat_markings = null
 	_mat_speed_bump = null
 	_mat_median = null
-	_mat_grass = null
-	_mat_rock = null
-	_mat_valley = null
+	_mat_terrain = null
+	_mat_curb = null
+	_mat_sidewalk = null
+	_mat_gutter = null
 	_mat_guardrail = null
 	_mat_delineator = null
 	_mat_lamp_emissive = null
@@ -268,9 +290,68 @@ func set_zone_visibility(zone_id: String, is_visible: bool) -> void:
 
 func set_wetness(wet: float) -> void:
 	_wetness = clampf(wet, 0.0, 1.0)
-	if _mat_asphalt != null:
-		_mat_asphalt.roughness = lerpf(0.86, 0.30, _wetness)
-		_mat_asphalt.metallic = lerpf(0.0, 0.08, _wetness)
+	if _mat_asphalt is ShaderMaterial:
+		(_mat_asphalt as ShaderMaterial).set_shader_parameter("wetness", _wetness)
+	elif _mat_asphalt is StandardMaterial3D:
+		var m_a: StandardMaterial3D = _mat_asphalt as StandardMaterial3D
+		m_a.roughness = lerpf(0.86, 0.30, _wetness)
+		m_a.metallic = lerpf(0.0, 0.08, _wetness)
+	if _mat_yard_concrete is ShaderMaterial:
+		(_mat_yard_concrete as ShaderMaterial).set_shader_parameter("wetness", _wetness)
+	elif _mat_yard_concrete is StandardMaterial3D:
+		var m_y: StandardMaterial3D = _mat_yard_concrete as StandardMaterial3D
+		m_y.roughness = lerpf(0.84, 0.32, _wetness)
+	if _mat_terrain is ShaderMaterial:
+		(_mat_terrain as ShaderMaterial).set_shader_parameter("wetness", _wetness)
+	elif _mat_terrain is StandardMaterial3D:
+		(_mat_terrain as StandardMaterial3D).roughness = lerpf(0.92, 0.58, _wetness)
+	if _mat_markings != null:
+		_mat_markings.roughness = lerpf(0.72, 0.36, _wetness)
+	if _mat_curb != null:
+		_mat_curb.roughness = lerpf(0.84, 0.44, _wetness)
+	if _mat_sidewalk != null:
+		_mat_sidewalk.roughness = lerpf(0.78, 0.34, _wetness)
+	if _mat_gutter != null:
+		_mat_gutter.roughness = lerpf(0.86, 0.38, _wetness)
+	if _mat_median != null:
+		_mat_median.roughness = lerpf(0.84, 0.52, _wetness)
+
+
+func get_wetness() -> float:
+	return _wetness
+
+
+func set_graphics_quality(quality: String) -> void:
+	var q: String = quality.strip_edges().to_lower()
+	match q:
+		"low":
+			_graphics_quality = "low"
+			_quality_tier = 0
+		"medium":
+			_graphics_quality = "medium"
+			_quality_tier = 1
+		_:
+			_graphics_quality = "high"
+			_quality_tier = 2
+	_apply_shader_quality_uniforms()
+
+
+func _apply_shader_quality_uniforms() -> void:
+	if _mat_asphalt is ShaderMaterial:
+		(_mat_asphalt as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
+	if _mat_yard_concrete is ShaderMaterial:
+		(_mat_yard_concrete as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
+	if _mat_terrain is ShaderMaterial:
+		(_mat_terrain as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
+	var use_normals: bool = _quality_tier >= 1
+	if _mat_curb != null:
+		_mat_curb.normal_enabled = use_normals and (_mat_curb.normal_texture != null)
+	if _mat_sidewalk != null:
+		_mat_sidewalk.normal_enabled = use_normals and (_mat_sidewalk.normal_texture != null)
+	if _mat_gutter != null:
+		_mat_gutter.normal_enabled = use_normals and (_mat_gutter.normal_texture != null)
+	if _mat_median != null:
+		_mat_median.normal_enabled = use_normals and (_mat_median.normal_texture != null)
 
 
 func set_time_lighting_factor(night_factor: float) -> void:
@@ -818,77 +899,186 @@ func _load_texture_safe(res_path: String) -> Texture2D:
 	return null
 
 
-func _init_shared_materials() -> void:
-	var asphalt_alb: Texture2D = _load_texture_safe(TEX_ASPHALT_ALBEDO)
-	var asphalt_rough: Texture2D = _load_texture_safe(TEX_ASPHALT_ROUGH)
-	var grass_alb: Texture2D = _load_texture_safe(TEX_GRASS_ALBEDO)
-	var rock_alb: Texture2D = _load_texture_safe(TEX_ROCK_ALBEDO)
+func _load_shader_safe(res_path: String) -> Shader:
+	if not ResourceLoader.exists(res_path):
+		return null
+	var loaded: Resource = ResourceLoader.load(res_path)
+	if loaded is Shader:
+		return loaded as Shader
+	return null
 
-	_mat_asphalt = StandardMaterial3D.new()
-	_mat_asphalt.vertex_color_use_as_albedo = true
-	_mat_asphalt.metallic = 0.0
-	_mat_asphalt.roughness = 0.86
-	if asphalt_alb != null:
-		_mat_asphalt.albedo_texture = asphalt_alb
-		_mat_asphalt.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
+
+func _init_shared_materials() -> void:
+	var road_shader: Shader = _load_shader_safe(SHADER_ROAD_ASPHALT)
+	var terrain_shader: Shader = _load_shader_safe(SHADER_TERRAIN_SPLAT)
+
+	var asphalt_alb: Texture2D = _load_texture_safe(TEX_ASPHALT_ALBEDO)
+	var asphalt_nrm: Texture2D = _load_texture_safe(TEX_ASPHALT_NORMAL)
+	var asphalt_rp: Texture2D = _load_texture_safe(TEX_ASPHALT_ROUGH_PUDDLE)
+	var asphalt_rough: Texture2D = _load_texture_safe(TEX_ASPHALT_ROUGH)
+	var yard_alb: Texture2D = _load_texture_safe(TEX_YARD_CONCRETE_ALBEDO)
+	var yard_nrm: Texture2D = _load_texture_safe(TEX_YARD_CONCRETE_NORMAL)
+	var sidewalk_alb: Texture2D = _load_texture_safe(TEX_SIDEWALK_ALBEDO)
+	var sidewalk_nrm: Texture2D = _load_texture_safe(TEX_SIDEWALK_NORMAL)
+	var curb_alb: Texture2D = _load_texture_safe(TEX_CURB_ALBEDO)
+	var grass_alb: Texture2D = _load_texture_safe(TEX_GRASS_ALBEDO)
+	var dirt_alb: Texture2D = _load_texture_safe(TEX_DIRT_ALBEDO)
+	var rock_alb: Texture2D = _load_texture_safe(TEX_ROCK_ALBEDO)
+	var rock_nrm: Texture2D = _load_texture_safe(TEX_ROCK_NORMAL)
+	var detail_nrm: Texture2D = _load_texture_safe(TEX_TERRAIN_DETAIL_NORMAL)
+
+	if road_shader != null and asphalt_alb != null and asphalt_rp != null:
+		var sm_asphalt: ShaderMaterial = ShaderMaterial.new()
+		sm_asphalt.shader = road_shader
+		sm_asphalt.set_shader_parameter("albedo_tex", asphalt_alb)
+		if asphalt_nrm != null:
+			sm_asphalt.set_shader_parameter("normal_tex", asphalt_nrm)
+		sm_asphalt.set_shader_parameter("rough_puddle_tex", asphalt_rp)
+		sm_asphalt.set_shader_parameter("is_concrete_yard", 0.0)
+		sm_asphalt.set_shader_parameter("wetness", _wetness)
+		sm_asphalt.set_shader_parameter("quality_tier", _quality_tier)
+		sm_asphalt.set_shader_parameter("normal_strength", 0.85)
+		sm_asphalt.set_shader_parameter("macro_scale", 0.17)
+		_mat_asphalt = sm_asphalt
 	else:
-		_mat_asphalt.albedo_color = Color(0.28, 0.29, 0.31, 1.0)
-	if asphalt_rough != null:
-		_mat_asphalt.roughness_texture = asphalt_rough
+		var fb_asphalt: StandardMaterial3D = StandardMaterial3D.new()
+		fb_asphalt.vertex_color_use_as_albedo = true
+		fb_asphalt.metallic = 0.0
+		fb_asphalt.roughness = 0.86
+		if asphalt_alb != null:
+			fb_asphalt.albedo_texture = asphalt_alb
+			fb_asphalt.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
+		else:
+			fb_asphalt.albedo_color = Color(0.28, 0.29, 0.31, 1.0)
+		if asphalt_rough != null:
+			fb_asphalt.roughness_texture = asphalt_rough
+		_mat_asphalt = fb_asphalt
+
+	if road_shader != null and yard_alb != null and asphalt_rp != null:
+		var sm_yard: ShaderMaterial = ShaderMaterial.new()
+		sm_yard.shader = road_shader
+		sm_yard.set_shader_parameter("albedo_tex", yard_alb)
+		if yard_nrm != null:
+			sm_yard.set_shader_parameter("normal_tex", yard_nrm)
+		sm_yard.set_shader_parameter("rough_puddle_tex", asphalt_rp)
+		sm_yard.set_shader_parameter("is_concrete_yard", 1.0)
+		sm_yard.set_shader_parameter("wetness", _wetness)
+		sm_yard.set_shader_parameter("quality_tier", _quality_tier)
+		sm_yard.set_shader_parameter("normal_strength", 0.80)
+		sm_yard.set_shader_parameter("macro_scale", 0.17)
+		_mat_yard_concrete = sm_yard
+	else:
+		var fb_yard: StandardMaterial3D = StandardMaterial3D.new()
+		fb_yard.vertex_color_use_as_albedo = true
+		fb_yard.metallic = 0.0
+		fb_yard.roughness = 0.84
+		if yard_alb != null:
+			fb_yard.albedo_texture = yard_alb
+			fb_yard.albedo_color = Color(0.96, 0.96, 0.94, 1.0)
+		else:
+			fb_yard.albedo_color = Color(0.54, 0.53, 0.50, 1.0)
+		_mat_yard_concrete = fb_yard
+
+	if terrain_shader != null and dirt_alb != null and grass_alb != null and rock_alb != null:
+		var sm_terrain: ShaderMaterial = ShaderMaterial.new()
+		sm_terrain.shader = terrain_shader
+		sm_terrain.set_shader_parameter("dirt_albedo", dirt_alb)
+		sm_terrain.set_shader_parameter("grass_albedo", grass_alb)
+		sm_terrain.set_shader_parameter("rock_albedo", rock_alb)
+		if detail_nrm != null:
+			sm_terrain.set_shader_parameter("detail_normal", detail_nrm)
+		if rock_nrm != null:
+			sm_terrain.set_shader_parameter("rock_normal", rock_nrm)
+		sm_terrain.set_shader_parameter("wetness", _wetness)
+		sm_terrain.set_shader_parameter("quality_tier", _quality_tier)
+		sm_terrain.set_shader_parameter("rock_uv_scale", 0.14)
+		sm_terrain.set_shader_parameter("ground_uv_scale", 0.09)
+		_mat_terrain = sm_terrain
+	else:
+		var fb_terrain: StandardMaterial3D = StandardMaterial3D.new()
+		fb_terrain.vertex_color_use_as_albedo = true
+		fb_terrain.metallic = 0.0
+		fb_terrain.roughness = 0.92
+		if grass_alb != null:
+			fb_terrain.albedo_texture = grass_alb
+			fb_terrain.albedo_color = Color(0.94, 0.96, 0.90, 1.0)
+		else:
+			fb_terrain.albedo_color = Color(0.28, 0.38, 0.20, 1.0)
+		_mat_terrain = fb_terrain
+
+	_mat_curb = StandardMaterial3D.new()
+	_mat_curb.vertex_color_use_as_albedo = true
+	_mat_curb.metallic = 0.0
+	_mat_curb.roughness = 0.84
+	if curb_alb != null:
+		_mat_curb.albedo_texture = curb_alb
+		_mat_curb.albedo_color = Color(0.98, 0.98, 0.96, 1.0)
+	else:
+		_mat_curb.albedo_color = Color(0.76, 0.75, 0.72, 1.0)
+	if yard_nrm != null:
+		_mat_curb.normal_texture = yard_nrm
+		_mat_curb.normal_scale = 0.45
+		_mat_curb.normal_enabled = _quality_tier >= 1
+
+	_mat_sidewalk = StandardMaterial3D.new()
+	_mat_sidewalk.vertex_color_use_as_albedo = true
+	_mat_sidewalk.metallic = 0.0
+	_mat_sidewalk.roughness = 0.78
+	if sidewalk_alb != null:
+		_mat_sidewalk.albedo_texture = sidewalk_alb
+		_mat_sidewalk.albedo_color = Color(0.98, 0.98, 0.96, 1.0)
+	else:
+		_mat_sidewalk.albedo_color = Color(0.62, 0.60, 0.56, 1.0)
+	if sidewalk_nrm != null:
+		_mat_sidewalk.normal_texture = sidewalk_nrm
+		_mat_sidewalk.normal_scale = 0.85
+		_mat_sidewalk.normal_enabled = _quality_tier >= 1
+
+	_mat_gutter = StandardMaterial3D.new()
+	_mat_gutter.vertex_color_use_as_albedo = true
+	_mat_gutter.metallic = 0.0
+	_mat_gutter.roughness = 0.86
+	if yard_alb != null:
+		_mat_gutter.albedo_texture = yard_alb
+		_mat_gutter.albedo_color = Color(0.84, 0.81, 0.75, 1.0)
+	else:
+		_mat_gutter.albedo_color = Color(0.46, 0.44, 0.40, 1.0)
+	if yard_nrm != null:
+		_mat_gutter.normal_texture = yard_nrm
+		_mat_gutter.normal_scale = 0.75
+		_mat_gutter.normal_enabled = _quality_tier >= 1
 
 	_mat_markings = StandardMaterial3D.new()
 	_mat_markings.vertex_color_use_as_albedo = true
 	_mat_markings.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	_mat_markings.metallic = 0.0
-	_mat_markings.roughness = 0.58
+	_mat_markings.roughness = 0.72
 	_mat_markings.emission_enabled = true
-	_mat_markings.emission = Color(0.88, 0.86, 0.78, 1.0)
+	_mat_markings.emission = Color(0.84, 0.82, 0.74, 1.0)
 	_mat_markings.emission_energy_multiplier = 0.0
 
 	_mat_speed_bump = StandardMaterial3D.new()
 	_mat_speed_bump.vertex_color_use_as_albedo = true
 	_mat_speed_bump.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	_mat_speed_bump.metallic = 0.04
-	_mat_speed_bump.roughness = 0.50
+	_mat_speed_bump.roughness = 0.54
 	_mat_speed_bump.emission_enabled = true
 	_mat_speed_bump.emission = Color(0.42, 0.34, 0.04, 1.0)
 	_mat_speed_bump.emission_energy_multiplier = 0.14
 
 	_mat_median = StandardMaterial3D.new()
 	_mat_median.vertex_color_use_as_albedo = true
-	_mat_median.albedo_color = Color(0.94, 0.92, 0.88, 1.0)
 	_mat_median.metallic = 0.0
 	_mat_median.roughness = 0.84
-
-	_mat_grass = StandardMaterial3D.new()
-	_mat_grass.vertex_color_use_as_albedo = true
-	_mat_grass.metallic = 0.0
-	_mat_grass.roughness = 0.92
-	if grass_alb != null:
-		_mat_grass.albedo_texture = grass_alb
-		_mat_grass.albedo_color = Color(0.94, 0.98, 0.90, 1.0)
+	if yard_alb != null:
+		_mat_median.albedo_texture = yard_alb
+		_mat_median.albedo_color = Color(0.98, 0.96, 0.93, 1.0)
 	else:
-		_mat_grass.albedo_color = Color(0.25, 0.43, 0.19, 1.0)
-
-	_mat_rock = StandardMaterial3D.new()
-	_mat_rock.vertex_color_use_as_albedo = true
-	_mat_rock.metallic = 0.0
-	_mat_rock.roughness = 0.90
-	if rock_alb != null:
-		_mat_rock.albedo_texture = rock_alb
-		_mat_rock.albedo_color = Color(0.94, 0.92, 0.88, 1.0)
-	else:
-		_mat_rock.albedo_color = Color(0.43, 0.40, 0.36, 1.0)
-
-	_mat_valley = StandardMaterial3D.new()
-	_mat_valley.vertex_color_use_as_albedo = true
-	_mat_valley.metallic = 0.0
-	_mat_valley.roughness = 0.94
-	if grass_alb != null:
-		_mat_valley.albedo_texture = grass_alb
-		_mat_valley.albedo_color = Color(0.84, 0.90, 0.80, 1.0)
-	else:
-		_mat_valley.albedo_color = Color(0.22, 0.38, 0.18, 1.0)
+		_mat_median.albedo_color = Color(0.86, 0.84, 0.80, 1.0)
+	if yard_nrm != null:
+		_mat_median.normal_texture = yard_nrm
+		_mat_median.normal_scale = 0.70
+		_mat_median.normal_enabled = _quality_tier >= 1
 
 	_mat_guardrail = StandardMaterial3D.new()
 	_mat_guardrail.vertex_color_use_as_albedo = true
@@ -1000,10 +1190,11 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 
 				var f_j: float = float(ROAD_LATERAL_FRACS[j])
 				var f_j1: float = float(ROAD_LATERAL_FRACS[j + 1])
-				var u00: Vector2 = Vector2(f_j * w0 * 0.25, s0 * 0.25)
-				var u10: Vector2 = Vector2(f_j * w1 * 0.25, s1 * 0.25)
-				var u11: Vector2 = Vector2(f_j1 * w1 * 0.25, s1 * 0.25)
-				var u01: Vector2 = Vector2(f_j1 * w0 * 0.25, s0 * 0.25)
+				var uv_scale: float = (1.0 / 5.5) if z_key == "yard" else 0.25
+				var u00: Vector2 = Vector2(f_j * w0 * uv_scale, s0 * uv_scale)
+				var u10: Vector2 = Vector2(f_j * w1 * uv_scale, s1 * uv_scale)
+				var u11: Vector2 = Vector2(f_j1 * w1 * uv_scale, s1 * uv_scale)
+				var u01: Vector2 = Vector2(f_j1 * w0 * uv_scale, s0 * uv_scale)
 
 				_add_quad_cw_with_collision(
 					st_road, col_faces,
@@ -1034,7 +1225,7 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 			st_road.generate_normals()
 			st_road.generate_tangents()
 			var road_mesh: ArrayMesh = st_road.commit()
-			road_mesh.surface_set_material(0, _mat_asphalt)
+			road_mesh.surface_set_material(0, _mat_yard_concrete if z_key == "yard" else _mat_asphalt)
 
 			var road_mi: MeshInstance3D = MeshInstance3D.new()
 			road_mi.name = "RoadSurface_%s" % z_key
@@ -1080,9 +1271,9 @@ func _emit_segment_road_markings(st: SurfaceTool, st0: Dictionary, st1: Dictiona
 	var s1: float = float(st1["s_m"])
 	var w0: float = float(st0["width_m"])
 	var w1: float = float(st1["width_m"])
-	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
-	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
-	var col_red: Color = Color(0.92, 0.20, 0.14, 1.0)
+	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
+	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
+	var col_red: Color = Color(0.88, 0.22, 0.16, 1.0)
 
 	# Outer white edge lines on all zones
 	var edge_inset: float = 0.38
@@ -1127,9 +1318,9 @@ func _emit_segment_road_markings(st: SurfaceTool, st0: Dictionary, st1: Dictiona
 
 
 func _emit_yard_special_markings(st: SurfaceTool) -> void:
-	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
-	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
-	var col_orange: Color = Color(0.96, 0.46, 0.10, 1.0)
+	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
+	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
+	var col_orange: Color = Color(0.90, 0.44, 0.12, 1.0)
 
 	# 1. Three bus boarding bays aligned with 8m x 18m terminal canopy at s = 55m (pillars at X = +-3.65m)
 	_emit_road_rect_outline(st, 45.0, 65.0, -2.3, 2.3, 0.20, col_white)
@@ -1158,8 +1349,8 @@ func _emit_yard_special_markings(st: SurfaceTool) -> void:
 
 
 func _emit_bumps_warning_bars(st: SurfaceTool) -> void:
-	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
-	var col_white: Color = Color(0.96, 0.96, 0.94, 1.0)
+	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
+	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
 	# Transverse optical rumble strips approaching each suspension test section
 	for base_s: float in [602.0, 882.0, 1262.0]:
 		for k: int in range(3):
@@ -1169,9 +1360,9 @@ func _emit_bumps_warning_bars(st: SurfaceTool) -> void:
 
 
 func _emit_highway_braking_markers(st: SurfaceTool) -> void:
-	var col_white: Color = Color(0.97, 0.97, 0.95, 1.0)
-	var col_red: Color = Color(0.94, 0.22, 0.16, 1.0)
-	var col_yellow: Color = Color(0.98, 0.78, 0.10, 1.0)
+	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
+	var col_red: Color = Color(0.88, 0.22, 0.16, 1.0)
+	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
 
 	# Highway braking countdown markers (100m at s=4150, 50m at s=4200, 0m stop line at s=4250)
 	# 100m marker: 3 crisp white bars across right carriageway + roadside 3-stripe marker board
@@ -1383,9 +1574,11 @@ func _build_highway_jersey_median() -> void:
 		s += step
 	s_list.append(s_end)
 
-	var col_concrete: Color = Color(0.84, 0.83, 0.80, 1.0)
-	var col_yellow: Color = Color(0.95, 0.76, 0.10, 1.0)
-	var col_dark: Color = Color(0.18, 0.18, 0.19, 1.0)
+	var col_concrete: Color = Color(0.92, 0.91, 0.88, 1.0)
+	var col_splash: Color = Color(0.66, 0.63, 0.58, 1.0)
+	var col_splash_mid: Color = col_concrete.lerp(col_splash, 0.55)
+	var col_yellow: Color = Color(0.98, 0.78, 0.16, 1.0)
+	var col_dark: Color = Color(0.22, 0.22, 0.24, 1.0)
 
 	for i: int in range(s_list.size() - 1):
 		var s0: float = s_list[i]
@@ -1407,6 +1600,8 @@ func _build_highway_jersey_median() -> void:
 		var u1: Vector3 = smp1["up"]
 		var r_avg: Vector3 = (r0 + r1).normalized()
 		var u_avg: Vector3 = (u0 + u1).normalized()
+		var u_s0: float = s0 * 0.25
+		var u_s1: float = s1 * 0.25
 
 		for k: int in range(pcount - 1):
 			var v00: Vector3 = p0 + r0 * prof_x[k] + u0 * (prof_y[k] * h_scale0)
@@ -1420,10 +1615,32 @@ func _build_highway_jersey_median() -> void:
 			elif k >= 4:
 				exp_n = (r_avg + u_avg * 0.25).normalized()
 
-			var seg_col: Color = col_concrete
-			if k == 3:
-				seg_col = col_yellow if band_yel else col_dark
-			_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, seg_col, seg_col, seg_col, seg_col, exp_n)
+			var vk0: float = float(k) / 7.0
+			var vk1: float = float(k + 1) / 7.0
+			var uv00: Vector2 = Vector2(u_s0, vk0)
+			var uv10: Vector2 = Vector2(u_s1, vk0)
+			var uv11: Vector2 = Vector2(u_s1, vk1)
+			var uv01: Vector2 = Vector2(u_s0, vk1)
+
+			var c_lo: Color = col_concrete
+			var c_hi: Color = col_concrete
+			if k == 0:
+				c_lo = col_splash
+				c_hi = col_splash_mid
+			elif k == 1:
+				c_lo = col_splash_mid
+				c_hi = col_concrete
+			elif k == 3:
+				c_lo = col_yellow if band_yel else col_dark
+				c_hi = c_lo
+			elif k == 5:
+				c_lo = col_concrete
+				c_hi = col_splash_mid
+			elif k == 6:
+				c_lo = col_splash_mid
+				c_hi = col_splash
+
+			_add_quad_oriented(st, v00, v10, v11, v01, uv00, uv10, uv11, uv01, c_lo, c_lo, c_hi, c_hi, exp_n)
 
 		# Smooth 3-face box collision profile (left side, top, right side) so bus slides cleanly
 		var cl0_b: Vector3 = p0 - r0 * 0.36
@@ -1439,6 +1656,7 @@ func _build_highway_jersey_median() -> void:
 		_append_collision_quad(col_faces, cr0_b, cr1_b, cr1_t, cr0_t, r_avg)
 
 	st.generate_normals()
+	st.generate_tangents()
 	var mesh: ArrayMesh = st.commit()
 	if mesh.get_surface_count() > 0:
 		mesh.surface_set_material(0, _mat_median)
@@ -1464,7 +1682,229 @@ func _build_highway_jersey_median() -> void:
 
 
 # ==============================================================================
-# Surrounding Tropical Terrain Skirts, Mountain Rock Cliffs & Valley Floor
+# 4-Zone Authentic Edge Geometry: 13cm Beveled Curbs, Terrazzo Sidewalk & Gutter
+# (All Collision on LAYER_ROAD_TERRAIN — 100% Mountable, Zero Wheel Snag)
+# ==============================================================================
+
+func _eval_yard_curb_scale(s_m: float) -> float:
+	if s_m >= 550.0:
+		return 0.0
+	return clampf((550.0 - s_m) / 8.0, 0.0, 1.0)
+
+
+func _eval_yard_sidewalk_scale(s_m: float) -> float:
+	if s_m >= 550.0:
+		return 0.0
+	var start_t: float = clampf(s_m / 6.0, 0.0, 1.0)
+	var end_t: float = clampf((550.0 - s_m) / 8.0, 0.0, 1.0)
+	return minf(start_t, end_t)
+
+
+func _eval_highway_curb_scale(s_m: float) -> float:
+	if s_m < 100.0:
+		return 1.0
+	if s_m < 3200.0:
+		return 0.0
+	return clampf((s_m - 3200.0) / 8.0, 0.0, 1.0)
+
+
+func _eval_mountain_gutter_scale(s_q: float, side_sign: float, right: Vector3, kappa: float) -> float:
+	var rock_w: float = _eval_rock_cliff_strength(s_q, side_sign, right, kappa)
+	if rock_w <= 0.18:
+		return 0.0
+	return clampf((rock_w - 0.18) / 0.18, 0.0, 1.0)
+
+
+func _get_station_edge_and_out_dir(st: Dictionary, side_sign: float) -> Array[Vector3]:
+	var s_q: float = float(st["s_query"])
+	var pos: Vector3 = st["pos"]
+	var right: Vector3 = st["right"]
+	var up: Vector3 = st["up"]
+	var w: float = float(st["width_m"])
+	var edge_lat: float = side_sign * w * 0.5
+	var edge_pert: float = _eval_surface_perturbation(s_q, edge_lat, w)
+	var edge_pos: Vector3 = pos + right * edge_lat + up * edge_pert
+
+	var flat_right: Vector3 = Vector3(right.x, 0.0, right.z)
+	if flat_right.length_squared() < 1e-6:
+		flat_right = Vector3(1.0, 0.0, 0.0)
+	else:
+		flat_right = flat_right.normalized()
+	return [edge_pos, flat_right * side_sign]
+
+
+func _emit_profile_strip_quad(
+	st: SurfaceTool,
+	col_faces: PackedVector3Array,
+	e0: Vector3, out0: Vector3,
+	e1: Vector3, out1: Vector3,
+	d_a: float, y_a0: float, y_a1: float,
+	d_b: float, y_b0: float, y_b1: float,
+	u0: float, u1: float, v_a: float, v_b: float,
+	c_a: Color, c_b: Color
+) -> void:
+	var v00: Vector3 = e0 + out0 * d_a + Vector3(0.0, y_a0, 0.0)
+	var v10: Vector3 = e1 + out1 * d_a + Vector3(0.0, y_a1, 0.0)
+	var v11: Vector3 = e1 + out1 * d_b + Vector3(0.0, y_b1, 0.0)
+	var v01: Vector3 = e0 + out0 * d_b + Vector3(0.0, y_b0, 0.0)
+
+	var out_avg: Vector3 = (out0 + out1).normalized()
+	var dd: float = d_b - d_a
+	var dy: float = 0.5 * ((y_b0 - y_a0) + (y_b1 - y_a1))
+	var exp_n: Vector3 = (-out_avg * dy + Vector3.UP * dd).normalized()
+	if exp_n.length_squared() < 1e-6:
+		exp_n = Vector3.UP
+
+	_add_quad_cw_with_collision(
+		st, col_faces,
+		v00, v10, v11, v01,
+		Vector2(u0, v_a), Vector2(u1, v_a), Vector2(u1, v_b), Vector2(u0, v_b),
+		c_a, c_a, c_b, c_b,
+		exp_n
+	)
+
+
+func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
+	var n_st: int = stations.size()
+	if n_st < 2:
+		return
+
+	var st_yard_curb: SurfaceTool = SurfaceTool.new()
+	st_yard_curb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_yard_sw: SurfaceTool = SurfaceTool.new()
+	st_yard_sw.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_hwy_curb: SurfaceTool = SurfaceTool.new()
+	st_hwy_curb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_mtn_gutter: SurfaceTool = SurfaceTool.new()
+	st_mtn_gutter.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var col_faces: PackedVector3Array = PackedVector3Array()
+	var yard_curb_tris: int = 0
+	var yard_sw_tris: int = 0
+	var hwy_curb_tris: int = 0
+	var mtn_gutter_tris: int = 0
+
+	var c_white: Color = Color(1.0, 1.0, 1.0, 1.0)
+	var c_sw_edge: Color = Color(0.96, 0.95, 0.93, 1.0)
+	var c_sw_back: Color = Color(0.84, 0.82, 0.78, 1.0)
+	var c_gut_edge: Color = Color(0.88, 0.86, 0.82, 1.0)
+	var c_gut_trough: Color = Color(0.66, 0.63, 0.57, 1.0)
+	var c_gut_crest: Color = Color(0.86, 0.83, 0.77, 1.0)
+	var c_gut_back: Color = Color(0.72, 0.65, 0.58, 1.0)
+
+	for i: int in range(n_st - 1):
+		var st0: Dictionary = stations[i]
+		var st1: Dictionary = stations[i + 1]
+		var seg_zone: String = str(st0["zone"])
+		if seg_zone == "bumps":
+			continue
+
+		var s0: float = float(st0["s_m"])
+		var s1: float = float(st1["s_m"])
+
+		for side_sign: float in [-1.0, 1.0]:
+			var eo0: Array[Vector3] = _get_station_edge_and_out_dir(st0, side_sign)
+			var eo1: Array[Vector3] = _get_station_edge_and_out_dir(st1, side_sign)
+			var e0: Vector3 = eo0[0]
+			var out0: Vector3 = eo0[1]
+			var e1: Vector3 = eo1[0]
+			var out1: Vector3 = eo1[1]
+
+			if seg_zone == "yard":
+				var cs0: float = _eval_yard_curb_scale(s0)
+				var cs1: float = _eval_yard_curb_scale(s1)
+				var sw0: float = _eval_yard_sidewalk_scale(s0)
+				var sw1: float = _eval_yard_sidewalk_scale(s1)
+
+				# 13cm 45-degree beveled mountable black-and-white curb (u = s * 0.5 -> 1m white + 1m black)
+				var cu0: float = s0 * 0.5
+				var cu1: float = s1 * 0.5
+				var yc_top0: float = 0.13 * cs0
+				var yc_top1: float = 0.13 * cs1
+				_emit_profile_strip_quad(st_yard_curb, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yc_top0, yc_top1, cu0, cu1, 0.98, 0.32, c_white, c_white)
+				_emit_profile_strip_quad(st_yard_curb, col_faces, e0, out0, e1, out1, 0.13, yc_top0, yc_top1, 0.28, yc_top0, yc_top1, cu0, cu1, 0.32, 0.04, c_white, c_white)
+				yard_curb_tris += 4
+
+				# 2.40m Vietnamese Terrazzo Sidewalk (1.6m per 4x4 tile sheet = 40cm square tiles) + back-drop
+				var su0: float = s0 / 1.6
+				var su1: float = s1 / 1.6
+				var ysw_out0: float = lerpf(-0.06, 0.10, sw0)
+				var ysw_out1: float = lerpf(-0.06, 0.10, sw1)
+				_emit_profile_strip_quad(st_yard_sw, col_faces, e0, out0, e1, out1, 0.28, yc_top0, yc_top1, 2.68, ysw_out0, ysw_out1, su0, su1, 0.0, 1.50, c_sw_edge, c_sw_edge)
+				_emit_profile_strip_quad(st_yard_sw, col_faces, e0, out0, e1, out1, 2.68, ysw_out0, ysw_out1, 2.95, -0.08, -0.08, su0, su1, 1.50, 1.67, c_sw_edge, c_sw_back)
+				yard_sw_tris += 4
+
+			elif seg_zone == "highway":
+				var hs0: float = _eval_highway_curb_scale(s0)
+				var hs1: float = _eval_highway_curb_scale(s1)
+				var hu0: float = s0 * 0.5
+				var hu1: float = s1 * 0.5
+				var yh_top0: float = 0.13 * hs0
+				var yh_top1: float = 0.13 * hs1
+				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yh_top0, yh_top1, hu0, hu1, 0.98, 0.32, c_white, c_white)
+				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.13, yh_top0, yh_top1, 0.28, yh_top0, yh_top1, hu0, hu1, 0.32, 0.04, c_white, c_white)
+				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.28, yh_top0, yh_top1, 0.52, -0.06, -0.06, hu0, hu1, 0.04, 0.80, c_white, c_sw_back)
+				hwy_curb_tris += 6
+
+			elif seg_zone == "mountain":
+				var gs0: float = _eval_mountain_gutter_scale(float(st0["s_query"]), side_sign, st0["right"], float(st0["kappa"]))
+				var gs1: float = _eval_mountain_gutter_scale(float(st1["s_query"]), side_sign, st1["right"], float(st1["kappa"]))
+				if gs0 <= 0.001 and gs1 <= 0.001:
+					continue
+				var gu0: float = s0 * 0.25
+				var gu1: float = s1 * 0.25
+				var yg_dip0: float = -0.07 * gs0
+				var yg_dip1: float = -0.07 * gs1
+				var yg_top0: float = 0.10 * gs0
+				var yg_top1: float = 0.10 * gs1
+				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.45, yg_dip0, yg_dip1, gu0, gu1, 0.0, 0.38, c_gut_edge, c_gut_trough)
+				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.45, yg_dip0, yg_dip1, 0.95, yg_top0, yg_top1, gu0, gu1, 0.38, 0.78, c_gut_trough, c_gut_crest)
+				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.95, yg_top0, yg_top1, 1.20, -0.11, -0.11, gu0, gu1, 0.78, 1.00, c_gut_crest, c_gut_back)
+				mtn_gutter_tris += 6
+
+	if yard_curb_tris > 0:
+		_commit_edge_surface(st_yard_curb, _mat_curb, "Curb_yard", "yard")
+	if yard_sw_tris > 0:
+		_commit_edge_surface(st_yard_sw, _mat_sidewalk, "Sidewalk_yard", "yard")
+	if hwy_curb_tris > 0:
+		_commit_edge_surface(st_hwy_curb, _mat_curb, "Curb_highway", "highway")
+	if mtn_gutter_tris > 0:
+		_commit_edge_surface(st_mtn_gutter, _mat_gutter, "MountainDrainageGutter", "mountain")
+
+	if col_faces.size() >= 3:
+		var cs_body: StaticBody3D = StaticBody3D.new()
+		cs_body.name = "CurbSidewalkCollision"
+		cs_body.collision_layer = GameConstants.LAYER_ROAD_TERRAIN
+		cs_body.collision_mask = 0
+		var cs_shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		cs_shape.set_faces(col_faces)
+		var cs_col: CollisionShape3D = CollisionShape3D.new()
+		cs_col.shape = cs_shape
+		cs_body.add_child(cs_col)
+		_world_root.add_child(cs_body)
+
+	_build_stats["curb_sidewalk_triangles"] = yard_curb_tris + yard_sw_tris + hwy_curb_tris + mtn_gutter_tris
+
+
+func _commit_edge_surface(st: SurfaceTool, mat: Material, node_name: String, zone_id: String) -> void:
+	st.generate_normals()
+	st.generate_tangents()
+	var mesh: ArrayMesh = st.commit()
+	if mesh.get_surface_count() <= 0:
+		return
+	mesh.surface_set_material(0, mat)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	mi.layers = GameConstants.VISUAL_LAYER_WORLD
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var parent_vis: Node3D = _zone_visual_roots.get(zone_id, _world_root) as Node3D
+	parent_vis.add_child(mi)
+	_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+
+# ==============================================================================
+# Surrounding 3-Layer Splat Tropical Terrain Skirts, Rock Cliffs & Valley Horizon
 # ==============================================================================
 
 func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
@@ -1490,106 +1930,100 @@ func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
 	var rings: int = TERRAIN_RING_DISTS.size()
 	var total_terrain_tris: int = 0
 
-	# Dedicated rock-cut cliff SurfaceTool for mountain ascent & descent inner cut banks (1 Draw Call total)
-	var st_rock: SurfaceTool = SurfaceTool.new()
-	st_rock.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rock_tris: int = 0
+	# Precompute exact ring positions & 3-layer splat colors for every station and side so adjacent
+	# rings and zone borders share bit-identical vertices & weights (0.000mm seam).
+	var side_pts: Array = [[], []]
+	var side_cols: Array = [[], []]
+	for si: int in range(2):
+		var side_sign: float = -1.0 if si == 0 else 1.0
+		var pts_arr: Array = []
+		var cols_arr: Array = []
+		pts_arr.resize(n_t)
+		cols_arr.resize(n_t)
+		for i: int in range(n_t):
+			var st: Dictionary = t_stations[i]
+			var s_q: float = float(st["s_query"])
+			var zid: String = str(st["zone"])
+			var rock_w: float = _eval_rock_cliff_strength(s_q, side_sign, st["right"], float(st["kappa"]))
+			var row_p: PackedVector3Array = PackedVector3Array()
+			var row_c: PackedColorArray = PackedColorArray()
+			row_p.resize(rings)
+			row_c.resize(rings)
+			for r_idx: int in range(rings):
+				row_p[r_idx] = _eval_terrain_point_from_station(st, side_sign, float(TERRAIN_RING_DISTS[r_idx]))
+			var edge_y: float = (st["pos"] as Vector3).y
+			var is_cut_slope: bool = (rock_w > 0.12) and (row_p[3].y > edge_y + 1.0)
+			for r_idx: int in range(rings):
+				row_c[r_idx] = _eval_terrain_splat_color(row_p[r_idx], r_idx, zid, rock_w if is_cut_slope else 0.0)
+			pts_arr[i] = row_p
+			cols_arr[i] = row_c
+		side_pts[si] = pts_arr
+		side_cols[si] = cols_arr
 
 	# Shoulder physics collision (d = 0..8.5m) on LAYER_ROAD_TERRAIN so leaving asphalt stays solid
 	var shoulder_col_faces: PackedVector3Array = PackedVector3Array()
 
 	for z_key: String in ZONE_ORDER:
-		var st_grass: SurfaceTool = SurfaceTool.new()
-		st_grass.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var grass_tris: int = 0
+		var st_terrain: SurfaceTool = SurfaceTool.new()
+		st_terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var zone_tris: int = 0
 
 		for i: int in range(n_t - 1):
 			var st0: Dictionary = t_stations[i]
-			var st1: Dictionary = t_stations[i + 1]
 			if str(st0["zone"]) != z_key:
 				continue
 
-			var s0: float = float(st0["s_m"])
-			var s1: float = float(st1["s_m"])
-			var up_avg: Vector3 = Vector3.UP
+			for si: int in range(2):
+				var side_sign: float = -1.0 if si == 0 else 1.0
+				var rp0: PackedVector3Array = side_pts[si][i]
+				var rp1: PackedVector3Array = side_pts[si][i + 1]
+				var rc0: PackedColorArray = side_cols[si][i]
+				var rc1: PackedColorArray = side_cols[si][i + 1]
 
-			for side_sign: float in [-1.0, 1.0]:
-				var rock_w0: float = _eval_rock_cliff_strength(float(st0["s_query"]), side_sign, st0["right"], float(st0["kappa"]))
-				var rock_w1: float = _eval_rock_cliff_strength(float(st1["s_query"]), side_sign, st1["right"], float(st1["kappa"]))
-				var is_rock_cliff: bool = maxf(rock_w0, rock_w1) > 0.18
 				for r_idx: int in range(rings - 1):
-					var d0: float = float(TERRAIN_RING_DISTS[r_idx])
-					var d1: float = float(TERRAIN_RING_DISTS[r_idx + 1])
-
-					var p00: Vector3 = _eval_terrain_point_from_station(st0, side_sign, d0)
-					var p01: Vector3 = _eval_terrain_point_from_station(st0, side_sign, d1)
-					var p10: Vector3 = _eval_terrain_point_from_station(st1, side_sign, d0)
-					var p11: Vector3 = _eval_terrain_point_from_station(st1, side_sign, d1)
+					var p00: Vector3 = rp0[r_idx]
+					var p01: Vector3 = rp0[r_idx + 1]
+					var p10: Vector3 = rp1[r_idx]
+					var p11: Vector3 = rp1[r_idx + 1]
 
 					# Skip collapsed outer rings inside tight hairpins to prevent degenerate zero-area normals
 					if p00.distance_squared_to(p01) < 1e-4 and p10.distance_squared_to(p11) < 1e-4:
 						continue
 
-					var rises_as_cut: bool = maxf(p01.y, p11.y) > minf(p00.y, p10.y) + 0.35
-					var use_rock: bool = is_rock_cliff and r_idx >= 1 and r_idx <= 3 and rises_as_cut
-					if use_rock:
-						var rock_n: Vector3 = (-(st0["right"] as Vector3) * side_sign + Vector3.UP * 0.45).normalized()
-						var u00: Vector2 = Vector2(s0 * 0.12, p00.y * 0.18 + d0 * 0.05)
-						var u10: Vector2 = Vector2(s1 * 0.12, p10.y * 0.18 + d0 * 0.05)
-						var u11: Vector2 = Vector2(s1 * 0.12, p11.y * 0.18 + d1 * 0.05)
-						var u01: Vector2 = Vector2(s0 * 0.12, p01.y * 0.18 + d1 * 0.05)
-						var rc00: Color = _eval_rock_strata_color(p00, s0, r_idx == 1)
-						var rc10: Color = _eval_rock_strata_color(p10, s1, r_idx == 1)
-						var rc11: Color = _eval_rock_strata_color(p11, s1, false)
-						var rc01: Color = _eval_rock_strata_color(p01, s0, false)
-						_add_quad_oriented(st_rock, p00, p10, p11, p01, u00, u10, u11, u01, rc00, rc10, rc11, rc01, rock_n)
-						rock_tris += 2
+					var u00: Vector2 = Vector2(p00.x * 0.09, p00.z * 0.09)
+					var u10: Vector2 = Vector2(p10.x * 0.09, p10.z * 0.09)
+					var u11: Vector2 = Vector2(p11.x * 0.09, p11.z * 0.09)
+					var u01: Vector2 = Vector2(p01.x * 0.09, p01.z * 0.09)
+					var c00: Color = rc0[r_idx]
+					var c01: Color = rc0[r_idx + 1]
+					var c10: Color = rc1[r_idx]
+					var c11: Color = rc1[r_idx + 1]
+
+					if side_sign > 0.0:
+						_add_quad_oriented(st_terrain, p00, p10, p11, p01, u00, u10, u11, u01, c00, c10, c11, c01, Vector3.UP)
 					else:
-						var c00: Color = _eval_terrain_color(p00, d0, z_key)
-						var c01: Color = _eval_terrain_color(p01, d1, z_key)
-						var c10: Color = _eval_terrain_color(p10, d0, z_key)
-						var c11: Color = _eval_terrain_color(p11, d1, z_key)
-						var u00: Vector2 = Vector2(p00.x * 0.08, p00.z * 0.08)
-						var u10: Vector2 = Vector2(p10.x * 0.08, p10.z * 0.08)
-						var u11: Vector2 = Vector2(p11.x * 0.08, p11.z * 0.08)
-						var u01: Vector2 = Vector2(p01.x * 0.08, p01.z * 0.08)
-						if side_sign > 0.0:
-							_add_quad_oriented(st_grass, p00, p10, p11, p01, u00, u10, u11, u01, c00, c10, c11, c01, up_avg)
-						else:
-							_add_quad_oriented(st_grass, p01, p11, p10, p00, u01, u11, u10, u00, c01, c11, c10, c00, up_avg)
-						grass_tris += 2
+						_add_quad_oriented(st_terrain, p01, p11, p10, p00, u01, u11, u10, u00, c01, c11, c10, c00, Vector3.UP)
+					zone_tris += 2
 
-					# Solid shoulder collision for inner 2 rings (0..8.5m)
-					if r_idx <= 1:
-						_append_collision_quad(shoulder_col_faces, p00, p10, p11, p01, up_avg)
+					# Solid shoulder collision for inner 2 rings (skip yard ring 0 where CurbSidewalkCollision covers 0..2.95m)
+					if r_idx == 1 or (r_idx == 0 and z_key != "yard"):
+						_append_collision_quad(shoulder_col_faces, p00, p10, p11, p01, Vector3.UP)
 
-		if grass_tris > 0:
-			st_grass.generate_normals()
-			var g_mesh: ArrayMesh = st_grass.commit()
-			g_mesh.surface_set_material(0, _mat_grass)
-			var g_mi: MeshInstance3D = MeshInstance3D.new()
-			g_mi.name = "TerrainSkirt_%s" % z_key
-			g_mi.mesh = g_mesh
-			g_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-			g_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if zone_tris > 0:
+			st_terrain.index()
+			st_terrain.generate_normals()
+			st_terrain.generate_tangents()
+			var t_mesh: ArrayMesh = st_terrain.commit()
+			t_mesh.surface_set_material(0, _mat_terrain)
+			var t_mi: MeshInstance3D = MeshInstance3D.new()
+			t_mi.name = "TerrainSkirt_%s" % z_key
+			t_mi.mesh = t_mesh
+			t_mi.layers = GameConstants.VISUAL_LAYER_WORLD
+			t_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if z_key == "mountain" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var parent_vis: Node3D = _zone_visual_roots.get(z_key, _world_root) as Node3D
-			parent_vis.add_child(g_mi)
+			parent_vis.add_child(t_mi)
 			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
-			total_terrain_tris += grass_tris
-
-	if rock_tris > 0:
-		st_rock.generate_normals()
-		var r_mesh: ArrayMesh = st_rock.commit()
-		r_mesh.surface_set_material(0, _mat_rock)
-		var r_mi: MeshInstance3D = MeshInstance3D.new()
-		r_mi.name = "MountainRockCliffs"
-		r_mi.mesh = r_mesh
-		r_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-		r_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var parent_vis: Node3D = _zone_visual_roots.get("mountain", _world_root) as Node3D
-		parent_vis.add_child(r_mi)
-		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
-		total_terrain_tris += rock_tris
+			total_terrain_tris += zone_tris
 
 	# Add solid shoulder collision body
 	if shoulder_col_faces.size() >= 3:
@@ -1639,16 +2073,96 @@ func _eval_rock_cliff_strength(s_m: float, side_sign: float, right: Vector3, kap
 	return mtn_fade * inside_curve_fade * maxf(climb_w, desc_w)
 
 
-func _eval_rock_strata_color(world_p: Vector3, s_m: float, is_base: bool) -> Color:
-	# Warm Central Highlands laterite-granite strata tint (calibrated within ADR-0004 luminance range)
-	var strata: float = 0.90 + 0.09 * sin(world_p.y * 0.65 + s_m * 0.035)
-	if is_base:
-		return Color(strata * 0.92, strata * 0.85, strata * 0.77, 1.0)
-	return Color(strata * 0.99, strata * 0.92, strata * 0.84, 1.0)
+func _eval_terrain_splat_color(world_p: Vector3, r_idx: int, zone_id: String, cliff_w: float) -> Color:
+	# 3-layer splat weights for shaders/vn_terrain_splat.gdshader:
+	#   R = red laterite dirt & crushed gravel verge
+	#   G = desaturated tropical olive grass
+	#   B = Central Highlands granite/laterite rock cliff
+	#   A = subtle macro shade [0.75..1.10]
+	var shade: float = clampf(
+		0.95 + 0.08 * sin(world_p.x * 0.019 + world_p.z * 0.023) + 0.04 * cos((world_p.x - world_p.z) * 0.011),
+		0.78,
+		1.08
+	)
+	var patch_r: float = clampf(0.10 + 0.10 * sin(world_p.x * 0.031 - world_p.z * 0.027), 0.04, 0.22)
+
+	var base_r: float = patch_r
+	var base_g: float = 1.0 - patch_r
+	var base_b: float = 0.0
+
+	if r_idx == 0:
+		if zone_id == "bumps":
+			base_r = 0.92
+			base_g = 0.08
+		else:
+			base_r = 0.86
+			base_g = 0.14
+		shade *= 0.94
+	elif r_idx == 1:
+		if zone_id == "bumps":
+			base_r = 0.78
+			base_g = 0.22
+		else:
+			base_r = 0.66
+			base_g = 0.34
+		shade *= 0.96
+	elif r_idx == 2:
+		base_r = 0.14 + patch_r * 0.45
+		base_g = 1.0 - base_r
+	else:
+		base_r = 0.08
+		base_g = 0.92
+		if zone_id == "mountain" and world_p.y > 14.0 and r_idx >= 3:
+			base_b = 0.08
+			base_g = 0.84
+
+	if cliff_w > 0.01:
+		var cw: float = clampf(cliff_w, 0.0, 1.0)
+		var rock_r: float = base_r
+		var rock_g: float = base_g
+		var rock_b: float = base_b
+		if r_idx == 0:
+			rock_r = 0.88
+			rock_g = 0.08
+			rock_b = 0.04
+		elif r_idx == 1:
+			# Talus red-laterite foot blending cleanly into granite cliff base
+			rock_r = 0.34
+			rock_g = 0.08
+			rock_b = 0.58
+			shade *= 0.92
+		elif r_idx == 2:
+			# Bold fractured granite/laterite rock cliff lower face
+			rock_r = 0.18
+			rock_g = 0.08
+			rock_b = 0.74
+		elif r_idx == 3:
+			# Dramatic upper cliff wall
+			rock_r = 0.14
+			rock_g = 0.12
+			rock_b = 0.74
+			shade *= 1.02
+		elif r_idx == 4:
+			# Grass organically caps the top cliff crest
+			rock_r = 0.08
+			rock_g = 0.28
+			rock_b = 0.64
+		else:
+			# Outer highland ridge blending smoothly back to olive valley
+			rock_r = 0.06
+			rock_g = 0.76
+			rock_b = 0.18
+		base_r = lerpf(base_r, rock_r, cw)
+		base_g = lerpf(base_g, rock_g, cw)
+		base_b = lerpf(base_b, rock_b, cw)
+
+	return Color(base_r, base_g, base_b, clampf(shade, 0.75, 1.10))
 
 
 func _eval_terrain_point_from_station(st: Dictionary, side_sign: float, raw_out_dist: float) -> Vector3:
 	var s_q: float = float(st["s_query"])
+	var s_m: float = float(st.get("s_m", s_q))
+	var zid: String = str(st.get("zone", ""))
 	var pos: Vector3 = st["pos"]
 	var right: Vector3 = st["right"]
 	var up: Vector3 = st["up"]
@@ -1659,6 +2173,17 @@ func _eval_terrain_point_from_station(st: Dictionary, side_sign: float, raw_out_
 	var edge_pert: float = _eval_surface_perturbation(s_q, edge_lat, w)
 	var edge_pos: Vector3 = pos + right * edge_lat + up * edge_pert
 	if raw_out_dist <= 0.001:
+		# Tuck inner terrain skirt edge cleanly below curbs, sidewalk, and mountain drainage gutter (ZERO Z-fighting!)
+		if zid == "yard":
+			var cs: float = _eval_yard_curb_scale(s_m)
+			return edge_pos - Vector3(0.0, 0.06 * cs, 0.0)
+		elif zid == "highway":
+			var hs: float = _eval_highway_curb_scale(s_m)
+			return edge_pos - Vector3(0.0, 0.06 * hs, 0.0)
+		elif zid == "mountain":
+			var gs: float = _eval_mountain_gutter_scale(s_q, side_sign, right, kappa)
+			if gs > 0.001:
+				return edge_pos - Vector3(0.0, 0.12 * gs, 0.0)
 		return edge_pos
 
 	# Prevent inside-hairpin ribbon bow-tie self-intersection by clamping reach smoothly inside tight turns
@@ -1678,8 +2203,8 @@ func _eval_terrain_point_from_station(st: Dictionary, side_sign: float, raw_out_
 	var target_y: float = edge_pos.y
 
 	if raw_out_dist <= 2.3:
-		# Stable flat-ish road verge where guardrails, lamps, and signs sit firmly
-		target_y = edge_pos.y - 0.05
+		# Stable flat-ish road verge where guardrails, lamps, and signs sit firmly (tucked cleanly beneath yard sidewalk)
+		target_y = edge_pos.y - (0.06 if zid == "yard" else 0.05)
 	else:
 		# Always derive slope height from clamped eff_dist so clamped inner hairpin rings converge cleanly
 		# to a single smooth downhill bowl point with zero vertical curtains or hollow arches.
@@ -1740,16 +2265,40 @@ func _eval_terrain_point_at_s(s_m: float, lateral_m: float) -> Vector3:
 	var fn: Vector2 = Vector2(f_next.x, f_next.z).normalized()
 	var kappa: float = atan2(fp.x * fn.y - fp.y * fn.x, clampf(fp.dot(fn), -1.0, 1.0)) / 8.0
 
+	var s_q: float = fposmod(s_m, _total_length_m) if _is_closed_loop else clampf(s_m, 0.0, _total_length_m)
+	var zone_id: String = str(smp["zone"])
+	var side_sign: float = 1.0 if lateral_m >= 0.0 else -1.0
+	var out_dist: float = absf(lateral_m) - half_w
+
+	# Props mounted on the yard Terrazzo sidewalk (e.g. street_lamp at lat = +-13.8m) sit FLUSH on top of the sidewalk
+	if zone_id == "yard" and out_dist >= 0.28 and out_dist <= 2.75:
+		var right_v: Vector3 = smp["right"]
+		var up_v: Vector3 = smp["up"]
+		var edge_lat: float = side_sign * half_w
+		var edge_pos: Vector3 = (smp["pos"] as Vector3) + right_v * edge_lat + up_v * _eval_surface_perturbation(s_q, edge_lat, w)
+		var flat_r: Vector3 = Vector3(right_v.x, 0.0, right_v.z)
+		if flat_r.length_squared() < 1e-6:
+			flat_r = Vector3(1.0, 0.0, 0.0)
+		else:
+			flat_r = flat_r.normalized()
+		var cs: float = _eval_yard_curb_scale(s_q)
+		var sw: float = _eval_yard_sidewalk_scale(s_q)
+		var y_in: float = 0.13 * cs
+		var y_out: float = lerpf(-0.06, 0.10, sw)
+		var sw_t: float = clampf((out_dist - 0.28) / 2.40, 0.0, 1.0)
+		var p_sw: Vector3 = edge_pos + flat_r * (side_sign * out_dist)
+		return Vector3(p_sw.x, edge_pos.y + lerpf(y_in, y_out, sw_t), p_sw.z)
+
 	var pseudo_st: Dictionary = {
-		"s_query": fposmod(s_m, _total_length_m) if _is_closed_loop else clampf(s_m, 0.0, _total_length_m),
+		"s_m": s_q,
+		"s_query": s_q,
+		"zone": zone_id,
 		"pos": smp["pos"],
 		"right": smp["right"],
 		"up": smp["up"],
 		"width_m": w,
 		"kappa": kappa,
 	}
-	var side_sign: float = 1.0 if lateral_m >= 0.0 else -1.0
-	var out_dist: float = absf(lateral_m) - half_w
 	var rings: int = TERRAIN_RING_DISTS.size()
 	if out_dist >= float(TERRAIN_RING_DISTS[rings - 1]):
 		return _eval_terrain_point_from_station(pseudo_st, side_sign, out_dist)
@@ -1797,19 +2346,6 @@ func _clamp_terrain_y_against_other_roads(wx: float, wy: float, wz: float, own_s
 	return out_y
 
 
-func _eval_terrain_color(world_p: Vector3, out_dist: float, zone_id: String) -> Color:
-	if out_dist <= 0.1:
-		# Subtle dusty gravel road-edge transition
-		return Color(0.76, 0.74, 0.66, 1.0)
-	if out_dist <= 2.3:
-		return Color(0.82, 0.84, 0.72, 1.0)
-	var shade: float = 0.88 + 0.10 * sin(world_p.x * 0.021 + world_p.z * 0.017)
-	if zone_id == "mountain" and world_p.y > 12.0:
-		# Slightly richer emerald highland vegetation tint
-		return Color(shade * 0.84, shade * 0.96, shade * 0.80, 1.0)
-	return Color(shade * 0.90, shade * 0.98, shade * 0.84, 1.0)
-
-
 func _build_valley_floor_and_horizon() -> int:
 	# Wide rolling tropical valley & distant mountain rim surrounding the 4.5 km corridor
 	var min_x: float = -480.0
@@ -1847,13 +2383,13 @@ func _build_valley_floor_and_horizon() -> int:
 				wy = VALLEY_FLOOR_Y + rim_t * rim_t * 95.0 * ridge
 
 			row_v[gx] = Vector3(wx, wy, wz)
-			var elev_t: float = clampf(wy / 90.0, 0.0, 1.0)
-			row_c[gx] = Color(
-				lerpf(0.84, 0.62, elev_t),
-				lerpf(0.92, 0.74, elev_t),
-				lerpf(0.80, 0.72, elev_t),
-				1.0
-			)
+			# 3-layer splat weights matching TerrainSkirt_* at valley floor and blending to rocky ridges
+			var elev_t: float = clampf((wy - VALLEY_FLOOR_Y) / 85.0, 0.0, 1.0)
+			var w_dirt: float = lerpf(0.08, 0.06, elev_t)
+			var w_grass: float = lerpf(0.92, 0.56, elev_t)
+			var w_rock: float = lerpf(0.0, 0.38, elev_t)
+			var v_shade: float = lerpf(0.95, 0.84, elev_t)
+			row_c[gx] = Color(w_dirt, w_grass, w_rock, v_shade)
 		verts[gz] = row_v
 		cols[gz] = row_c
 
@@ -1866,10 +2402,10 @@ func _build_valley_floor_and_horizon() -> int:
 			var v01: Vector3 = verts[gz][gx + 1]
 			var v10: Vector3 = verts[gz + 1][gx]
 			var v11: Vector3 = verts[gz + 1][gx + 1]
-			var u00: Vector2 = Vector2(v00.x * 0.025, v00.z * 0.025)
-			var u01: Vector2 = Vector2(v01.x * 0.025, v01.z * 0.025)
-			var u10: Vector2 = Vector2(v10.x * 0.025, v10.z * 0.025)
-			var u11: Vector2 = Vector2(v11.x * 0.025, v11.z * 0.025)
+			var u00: Vector2 = Vector2(v00.x * 0.09, v00.z * 0.09)
+			var u01: Vector2 = Vector2(v01.x * 0.09, v01.z * 0.09)
+			var u10: Vector2 = Vector2(v10.x * 0.09, v10.z * 0.09)
+			var u11: Vector2 = Vector2(v11.x * 0.09, v11.z * 0.09)
 			_add_quad_oriented(
 				st, v00, v01, v11, v10,
 				u00, u01, u11, u10,
@@ -1878,9 +2414,11 @@ func _build_valley_floor_and_horizon() -> int:
 			)
 			tris += 2
 
+	st.index()
 	st.generate_normals()
+	st.generate_tangents()
 	var v_mesh: ArrayMesh = st.commit()
-	v_mesh.surface_set_material(0, _mat_valley)
+	v_mesh.surface_set_material(0, _mat_terrain)
 	var v_mi: MeshInstance3D = MeshInstance3D.new()
 	v_mi.name = "TropicalValleyHorizon"
 	v_mi.mesh = v_mesh
@@ -2262,8 +2800,54 @@ func _load_or_build_prop_mesh(ptype: String) -> Mesh:
 	var glb_path: String = "res://assets/models/props/prop_%s.glb" % ptype
 	var extracted: Mesh = _extract_merged_mesh_from_glb(glb_path)
 	if extracted != null:
+		if ptype == "palm_tree":
+			return _reinforce_palm_tree_mesh(extracted)
 		return extracted
 	return _build_fallback_prop_mesh(ptype)
+
+
+func _reinforce_palm_tree_mesh(src_mesh: Mesh) -> Mesh:
+	# BUG-V017-002 runtime reinforcement: strip auto-generated LODs so palm fronds never decimate
+	# away at 50-220m, and enforce double-sided alpha-scissor threshold <= 0.22 without mutating
+	# shared cached GLB materials.
+	var scount: int = src_mesh.get_surface_count()
+	if scount <= 0:
+		return src_mesh
+
+	var clean_mesh: ArrayMesh = ArrayMesh.new()
+	var dup_mat_cache: Dictionary = {}
+	var src_arr_mesh: ArrayMesh = src_mesh as ArrayMesh
+
+	for si: int in range(scount):
+		var arrays: Array = src_mesh.surface_get_arrays(si)
+		if arrays.is_empty():
+			continue
+		var prim: Mesh.PrimitiveType = src_mesh.surface_get_primitive_type(si)
+		var new_si: int = clean_mesh.get_surface_count()
+		clean_mesh.add_surface_from_arrays(prim, arrays)
+		if src_arr_mesh != null:
+			var sname: String = src_arr_mesh.surface_get_name(si)
+			if not sname.is_empty():
+				clean_mesh.surface_set_name(new_si, sname)
+
+		var mat: Material = src_mesh.surface_get_material(si)
+		if mat is BaseMaterial3D:
+			var bm: BaseMaterial3D = mat as BaseMaterial3D
+			if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+				var mat_id: int = bm.get_instance_id()
+				if not dup_mat_cache.has(mat_id):
+					var dup_mat: BaseMaterial3D = bm.duplicate() as BaseMaterial3D
+					if dup_mat != null:
+						dup_mat.alpha_scissor_threshold = minf(dup_mat.alpha_scissor_threshold, 0.22)
+						dup_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup_mat_cache[mat_id] = dup_mat
+					else:
+						dup_mat_cache[mat_id] = bm
+				mat = dup_mat_cache[mat_id] as Material
+		if mat != null:
+			clean_mesh.surface_set_material(new_si, mat)
+
+	return clean_mesh if clean_mesh.get_surface_count() > 0 else src_mesh
 
 
 func _extract_merged_mesh_from_glb(glb_path: String) -> Mesh:

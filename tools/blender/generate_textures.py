@@ -811,67 +811,7 @@ def generate_cache_textures() -> None:
     sc.save(os.path.join(CACHE_DIR, "qcvn_curve.png"), format="PNG", optimize=True)
 
     # --- 4D. Tropical Coconut Palm Frond Alpha-Dilated RGBA PNG (512x1024) ---
-    fw, fh = 512, 1024
-    frond = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(frond)
-    rng = np.random.default_rng(707)
-
-    # Central tapered rachis (stem) from base y=1008 to tip y=28
-    stem_pts = [
-        (fw // 2 - 12, fh - 12),
-        (fw // 2 + 12, fh - 12),
-        (fw // 2 + 3, 28),
-        (fw // 2 - 3, 28),
-    ]
-    fd.polygon(stem_pts, fill=(108, 128, 52, 255))
-
-    # ~28 pairs of lush curved tropical coconut palm leaflets along both sides of rachis
-    n_pairs = 28
-    for i in range(n_pairs):
-        t = i / (n_pairs - 1)  # 0 at base, 1 at tip
-        y_base = int(950 - t * 885)
-        # Leaflet length envelope: medium at base, longest in middle, tapered at tip
-        env = math.sin(math.pow(t, 0.78) * math.pi * 0.92 + 0.14)
-        length = int(68 + env * 176)
-        width = int(11 + env * 10)
-        for side in (-1, 1):
-            ang_deg = 32 + (1.0 - t) * 26 + float(rng.uniform(-4.0, 4.0))
-            ang = math.radians(ang_deg)
-            x0 = fw // 2 + side * 4
-            x_mid = x0 + side * int(math.sin(ang) * length * 0.56)
-            y_mid = y_base - int(math.cos(ang) * length * 0.44)
-            x_tip = x0 + side * int(math.sin(ang) * length)
-            y_tip = y_base - int(math.cos(ang) * length * 0.72) + int(env * 28)
-
-            # Natural sunlit tropical green variation per leaflet
-            g_var = int(rng.integers(-14, 18))
-            col_main = (
-                int(np.clip(58 + t * 24 + g_var * 0.5, 36, 122)),
-                int(np.clip(118 + t * 26 + g_var, 82, 174)),
-                int(np.clip(38 + g_var * 0.3, 24, 72)),
-                255,
-            )
-            col_hi = (
-                min(255, col_main[0] + 22),
-                min(255, col_main[1] + 26),
-                min(255, col_main[2] + 10),
-                255,
-            )
-            poly = [
-                (x0, y_base + width // 2),
-                (x_mid, y_mid + width),
-                (x_tip, y_tip),
-                (x_mid, y_mid - width // 2),
-                (x0, y_base - width // 2),
-            ]
-            fd.polygon(poly, fill=col_main)
-            # Midrib sunlit ridge
-            fd.line([(x0, y_base), (x_mid, y_mid), (x_tip, y_tip)], fill=col_hi, width=2)
-
-    # Slight anti-alias then harden alpha threshold & dilate RGB outward to eliminate dark halos!
-    frond_np = np.array(frond, dtype=np.uint8)
-    frond_np = dilate_rgb_alpha(frond_np, iterations=18)
-    Image.fromarray(frond_np, "RGBA").save(os.path.join(CACHE_DIR, "palm_frond.png"), format="PNG", optimize=True)
+    generate_palm_frond_texture(os.path.join(CACHE_DIR, "palm_frond.png"))
 
     # --- 4E. Ringed Coconut Palm Trunk Bark (512x512 JPEG) ---
     bsz = 512
@@ -885,6 +825,102 @@ def generate_cache_textures() -> None:
     bark_rgb = np.stack([br, bg, bb], axis=-1).astype(np.uint8)
     save_clean_jpeg(Image.fromarray(bark_rgb, "RGB"), os.path.join(CACHE_DIR, "palm_bark.jpg"), quality=88)
     print("      Cache textures saved to tools/blender/_tex_cache/")
+
+
+def generate_palm_frond_texture(out_path: str) -> float:
+    """Generate lush tropical coconut palm frond RGBA PNG (512x1024, 48-58% opaque alpha, RGB edge-dilated)."""
+    fw, fh = 512, 1024
+    frond = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(frond)
+    rng = np.random.default_rng(707)
+
+    # Sturdy tapered central rachis (stem) from base y=1016 to tip y=20
+    stem_pts = [
+        (fw // 2 - 17, fh - 8),
+        (fw // 2 + 17, fh - 8),
+        (fw // 2 + 5, 20),
+        (fw // 2 - 5, 20),
+    ]
+    fd.polygon(stem_pts, fill=(98, 122, 48, 255))
+    fd.line([(fw // 2, fh - 10), (fw // 2, 24)], fill=(124, 146, 62, 255), width=5)
+
+    # 38 pairs of lush arching tropical coconut palm leaflets along both sides of rachis:
+    # Dense overlapping inner crown (~52% opaque alpha -> survives 120m+ mipmaps!) tapering into feathery drooping tips!
+    n_pairs = 38
+    for i in range(n_pairs):
+        t = i / (n_pairs - 1)  # 0 at base, 1 at tip
+        y_base = int(984 - t * 934)
+        env = math.sin(math.pow(t, 0.72) * math.pi * 0.90 + 0.20)
+        # Natural organic length variation so outer palm silhouette looks breezy & authentic (not geometric!)
+        len_jit = float(rng.uniform(0.92, 1.08))
+        length = int((116 + env * 164) * len_jit)
+        # Wide overlapping inner blade tapering into crisp separated feathery tips!
+        w_base = int(20 + env * 15)
+        w_mid = int(14 + env * 9)
+        for side in (-1, 1):
+            ang_deg = 36 + (1.0 - t) * 28 + float(rng.uniform(-4.5, 4.5))
+            ang = math.radians(ang_deg)
+            x0 = fw // 2 + side * 3
+            x_q1 = x0 + side * int(math.sin(ang) * length * 0.34)
+            y_q1 = y_base - int(math.cos(ang) * length * 0.30)
+            x_mid = x0 + side * int(math.sin(ang) * length * 0.68)
+            y_mid = y_base - int(math.cos(ang) * length * 0.46) + int(env * 14)
+            x_tip = x0 + side * int(math.sin(ang) * length)
+            y_tip = y_base - int(math.cos(ang) * length * 0.52) + int(env * 46)
+
+            # Natural sunlit Vietnam coastal palm green (rich olive-emerald, zero neon)
+            g_var = int(rng.integers(-16, 18))
+            col_main = (
+                int(np.clip(54 + t * 22 + g_var * 0.45, 34, 114)),
+                int(np.clip(108 + t * 24 + g_var, 74, 158)),
+                int(np.clip(36 + g_var * 0.30, 22, 66)),
+                255,
+            )
+            col_hi = (
+                min(255, col_main[0] + 24),
+                min(255, col_main[1] + 28),
+                min(255, col_main[2] + 10),
+                255,
+            )
+            col_sh = (
+                max(18, col_main[0] - 15),
+                max(36, col_main[1] - 20),
+                max(14, col_main[2] - 8),
+                255,
+            )
+            poly = [
+                (x0, y_base + int(w_base * 0.60)),
+                (x_q1, y_q1 + int(w_base * 0.85)),
+                (x_mid, y_mid + int(w_mid * 0.72)),
+                (x_tip, y_tip),
+                (x_mid, y_mid - int(w_mid * 0.46)),
+                (x_q1, y_q1 - int(w_base * 0.52)),
+                (x0, y_base - int(w_base * 0.48)),
+            ]
+            fd.polygon(poly, fill=col_main)
+            fd.line([(x0, y_base + 3), (x_q1, y_q1 + 3), (x_mid, y_mid + 2)], fill=col_sh, width=3)
+            fd.line([(x0, y_base), (x_q1, y_q1), (x_mid, y_mid), (x_tip, y_tip)], fill=col_hi, width=2)
+
+    # Crown-tip terminal tuft pair so frond tip stays crisp and lush
+    for side in (-1, 1):
+        fd.polygon(
+            [
+                (fw // 2, 54),
+                (fw // 2 + side * 34, 24),
+                (fw // 2 + side * 56, 8),
+                (fw // 2 + side * 18, 38),
+            ],
+            fill=(74, 130, 44, 255),
+        )
+
+    # Dilate RGB outward into transparent pixels (24 passes) to guarantee zero dark mipmap halos!
+    frond_np = np.array(frond, dtype=np.uint8)
+    frond_np = dilate_rgb_alpha(frond_np, iterations=24)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    Image.fromarray(frond_np, "RGBA").save(out_path, format="PNG", optimize=True)
+    opaque_pct = float(np.mean(frond_np[:, :, 3] >= 128) * 100.0)
+    print(f"[PALM] Saved {out_path} ({fw}x{fh} RGBA, opaque_alpha={opaque_pct:.1f}%)")
+    return opaque_pct
 
 
 if __name__ == "__main__":

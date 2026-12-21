@@ -1,15 +1,17 @@
 class_name SettingsModal
 extends Control
 
-# Pause, Driving Settings & Modular Bus Customization Modal (v0.1.5, PROCESS_MODE_ALWAYS)
-# 2-Tab compact zero-scroll modal fitting 16:9 (1280x720) & 19.5:9 (1560x720):
+# Pause, Driving Settings, Modular Bus & Graphics/Environment Modal (v0.1.7, PROCESS_MODE_ALWAYS)
+# 3-Tab compact zero-scroll modal fitting 16:9 (1280x720) & 19.5:9 (1560x720):
 #   Tab 0: CAI DAT LAI XE (7 driving & audio settings)
 #   Tab 1: TUY BIEN XE (MODULAR) (5 live 3D modular sleeper bus customization variants)
+#   Tab 2: DO HOA & MOI TRUONG (Graphics quality tier, dry/wet road weather, time of day)
 
 signal modal_visibility_changed(is_open: bool)
 
 const TAB_DRIVING: int = 0
 const TAB_MODULAR: int = 1
+const TAB_GRAPHICS: int = 2
 
 var _backdrop: ColorRect = null
 var _card: PanelContainer = null
@@ -18,6 +20,7 @@ var _tab_btns: Array[Button] = []
 var _active_tab: int = TAB_DRIVING
 var _driving_tab_box: VBoxContainer = null
 var _modular_tab_box: VBoxContainer = null
+var _graphics_tab_box: VBoxContainer = null
 
 # Tab 0: Driving Settings buttons
 var _steer_btns: Array[Button] = []
@@ -35,6 +38,13 @@ var _visor_btns: Array[Button] = []
 var _led_board_btns: Array[Button] = []
 var _rim_btns: Array[Button] = []
 var _dash_trim_btns: Array[Button] = []
+
+# Tab 2: Graphics & Environment buttons + live tracked state
+var _quality_btns: Array[Button] = []
+var _weather_btns: Array[Button] = []
+var _time_preset_btns: Array[Button] = []
+var _current_wet_enabled: bool = false
+var _current_time_preset: int = GameConstants.TimePreset.DAY
 
 var _updating_ui: bool = false
 
@@ -56,13 +66,33 @@ func _ready() -> void:
 	visible = false
 	_init_styles()
 	_build_ui()
+	_connect_signals()
 	_sync_from_profile()
 	select_tab(TAB_DRIVING)
 
 
 func _exit_tree() -> void:
+	_disconnect_signals()
 	if visible and is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
+
+
+func _connect_signals() -> void:
+	if EventBus == null:
+		return
+	if not EventBus.weather_changed.is_connected(_on_event_weather_changed):
+		EventBus.weather_changed.connect(_on_event_weather_changed)
+	if not EventBus.time_of_day_changed.is_connected(_on_event_time_of_day_changed):
+		EventBus.time_of_day_changed.connect(_on_event_time_of_day_changed)
+
+
+func _disconnect_signals() -> void:
+	if EventBus == null:
+		return
+	if EventBus.weather_changed.is_connected(_on_event_weather_changed):
+		EventBus.weather_changed.disconnect(_on_event_weather_changed)
+	if EventBus.time_of_day_changed.is_connected(_on_event_time_of_day_changed):
+		EventBus.time_of_day_changed.disconnect(_on_event_time_of_day_changed)
 
 
 func is_open() -> bool:
@@ -74,11 +104,13 @@ func get_active_tab() -> int:
 
 
 func select_tab(tab_index: int) -> void:
-	_active_tab = clampi(tab_index, TAB_DRIVING, TAB_MODULAR)
+	_active_tab = clampi(tab_index, TAB_DRIVING, TAB_GRAPHICS)
 	if _driving_tab_box != null:
 		_driving_tab_box.visible = (_active_tab == TAB_DRIVING)
 	if _modular_tab_box != null:
 		_modular_tab_box.visible = (_active_tab == TAB_MODULAR)
+	if _graphics_tab_box != null:
+		_graphics_tab_box.visible = (_active_tab == TAB_GRAPHICS)
 	for i: int in range(_tab_btns.size()):
 		var is_sel: bool = (i == _active_tab)
 		_tab_btns[i].add_theme_stylebox_override("normal", _sb_tab_active if is_sel else _sb_tab_normal)
@@ -158,7 +190,7 @@ func _build_ui() -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "SettingsCard"
-	_card.custom_minimum_size = Vector2(640.0, 472.0)
+	_card.custom_minimum_size = Vector2(652.0, 472.0)
 	_card.add_theme_stylebox_override("panel", _sb_card)
 	center.add_child(_card)
 
@@ -188,19 +220,23 @@ func _build_ui() -> void:
 	close_x.pressed.connect(close_modal)
 	header.add_child(close_x)
 
-	# 2-Button Segmented Tab Switcher
+	# 3-Button Segmented Tab Switcher
 	var tab_bar: HBoxContainer = HBoxContainer.new()
 	tab_bar.name = "TabSwitcher"
 	tab_bar.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(tab_bar)
 
 	_tab_btns.clear()
-	var tab_titles: Array[String] = ["CAI DAT LAI XE", "TUY BIEN XE (MODULAR)"]
+	var tab_titles: Array[String] = [
+		"CAI DAT LAI XE",
+		"TUY BIEN XE (MODULAR)",
+		"DO HOA & MOI TRUONG",
+	]
 	for tidx: int in range(tab_titles.size()):
-		var tb: Button = _create_styled_button(tab_titles[tidx], _sb_tab_normal, 180.0, 34.0)
+		var tb: Button = _create_styled_button(tab_titles[tidx], _sb_tab_normal, 160.0, 34.0)
 		tb.name = "TabBtn_%d" % tidx
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.add_theme_font_size_override("font_size", 13)
+		tb.add_theme_font_size_override("font_size", 12)
 		tb.pressed.connect(select_tab.bind(tidx))
 		tab_bar.add_child(tb)
 		_tab_btns.append(tb)
@@ -208,10 +244,10 @@ func _build_ui() -> void:
 	var sep_top: HSeparator = HSeparator.new()
 	root_vbox.add_child(sep_top)
 
-	# Fixed-height content container (zero-scroll, steady height across both tabs)
+	# Fixed-height content container (zero-scroll, steady height across all 3 tabs)
 	var content_holder: VBoxContainer = VBoxContainer.new()
 	content_holder.name = "TabContentHolder"
-	content_holder.custom_minimum_size = Vector2(596.0, 286.0)
+	content_holder.custom_minimum_size = Vector2(612.0, 286.0)
 	content_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vbox.add_child(content_holder)
 
@@ -319,6 +355,48 @@ func _build_ui() -> void:
 		_on_dash_trim_selected,
 		36.0
 	)
+
+	# --- TAB 2: GRAPHICS & ENVIRONMENT ---
+	_graphics_tab_box = VBoxContainer.new()
+	_graphics_tab_box.name = "GraphicsEnvTab"
+	_graphics_tab_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_graphics_tab_box.add_theme_constant_override("separation", 14)
+	_graphics_tab_box.visible = false
+	content_holder.add_child(_graphics_tab_box)
+
+	var gfx_hint: Label = Label.new()
+	gfx_hint.text = "Tuy chinh chat luong do hoa, mat duong sau mua va khung gio lai xe:"
+	gfx_hint.add_theme_font_size_override("font_size", 12)
+	gfx_hint.add_theme_color_override("font_color", Color(0.62, 0.84, 0.98, 1.0))
+	_graphics_tab_box.add_child(gfx_hint)
+
+	_quality_btns = _add_segmented_row(
+		_graphics_tab_box,
+		"Chat luong do hoa",
+		["Thap", "Vua", "Cao"],
+		_on_quality_selected,
+		40.0
+	)
+	_weather_btns = _add_segmented_row(
+		_graphics_tab_box,
+		"Mat duong & Thoi tiet",
+		["Kho rao", "Uot sau mua"],
+		_on_weather_selected,
+		40.0
+	)
+	_time_preset_btns = _add_segmented_row(
+		_graphics_tab_box,
+		"Khung gio lai xe",
+		["Ngay", "Chieu", "Dem"],
+		_on_time_preset_selected,
+		40.0
+	)
+
+	var gfx_note: Label = Label.new()
+	gfx_note.text = "Cao: Phan chieu + MSAA 2x + Glow | Vua: Can bang | Thap: Toi uu pin va FPS"
+	gfx_note.add_theme_font_size_override("font_size", 12)
+	gfx_note.add_theme_color_override("font_color", Color(0.68, 0.76, 0.84, 0.92))
+	_graphics_tab_box.add_child(gfx_note)
 
 	var sep_bot: HSeparator = HSeparator.new()
 	root_vbox.add_child(sep_bot)
@@ -431,7 +509,32 @@ func _sync_from_profile() -> void:
 	_set_active_index(_led_board_btns, 0 if ProfileState.bus_led_board_enabled else 1)
 	_set_active_index(_rim_btns, 0 if ProfileState.bus_wheel_rim_style == "alcoa" else 1)
 	_set_active_index(_dash_trim_btns, 0 if ProfileState.bus_dash_trim_style == "wood" else 1)
+
+	# Tab 2: Graphics & Environment
+	_set_active_index(_quality_btns, _quality_to_index(ProfileState.graphics_quality))
+	_set_active_index(_weather_btns, 1 if _current_wet_enabled else 0)
+	_set_active_index(_time_preset_btns, _current_time_preset)
 	_updating_ui = false
+
+
+func _quality_to_index(quality: String) -> int:
+	match quality.strip_edges().to_lower():
+		"low":
+			return 0
+		"medium":
+			return 1
+		_:
+			return 2
+
+
+func _index_to_quality(idx: int) -> String:
+	match idx:
+		0:
+			return "low"
+		1:
+			return "medium"
+		_:
+			return "high"
 
 
 func _commit_settings_change() -> void:
@@ -549,6 +652,56 @@ func _on_dash_trim_selected(idx: int) -> void:
 	ProfileState.bus_dash_trim_style = "wood" if idx == 0 else "carbon"
 	_set_active_index(_dash_trim_btns, idx)
 	_commit_modular_change()
+
+
+# --- Tab 2 Handlers (Graphics & Environment) ---
+
+func _on_quality_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	var clamped: int = clampi(idx, 0, 2)
+	ProfileState.graphics_quality = _index_to_quality(clamped)
+	_set_active_index(_quality_btns, clamped)
+	_commit_settings_change()
+
+
+func _on_weather_selected(idx: int) -> void:
+	if _updating_ui:
+		return
+	var is_wet: bool = (idx == 1)
+	_current_wet_enabled = is_wet
+	_set_active_index(_weather_btns, 1 if is_wet else 0)
+	if EventBus != null:
+		EventBus.weather_changed.emit(
+			"wet_after_rain" if is_wet else "dry_sunny",
+			0.85 if is_wet else 0.0
+		)
+
+
+func _on_time_preset_selected(idx: int) -> void:
+	if _updating_ui:
+		return
+	var preset: int = clampi(idx, GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
+	_current_time_preset = preset
+	_set_active_index(_time_preset_btns, preset)
+	if EventBus != null:
+		EventBus.sandbox_time_preset_requested.emit(preset)
+
+
+func _on_event_weather_changed(weather_id: String, rain_intensity: float) -> void:
+	var clean_id: String = weather_id.strip_edges().to_lower()
+	_current_wet_enabled = (rain_intensity > 0.15) or (clean_id == "wet_after_rain" and rain_intensity >= 0.0)
+	_set_active_index(_weather_btns, 1 if _current_wet_enabled else 0)
+
+
+func _on_event_time_of_day_changed(hour_24: float) -> void:
+	if hour_24 >= 19.5 or hour_24 < 5.0:
+		_current_time_preset = GameConstants.TimePreset.NIGHT
+	elif hour_24 >= 15.5:
+		_current_time_preset = GameConstants.TimePreset.SUNSET
+	else:
+		_current_time_preset = GameConstants.TimePreset.DAY
+	_set_active_index(_time_preset_btns, _current_time_preset)
 
 
 # --- Footer Handlers ---

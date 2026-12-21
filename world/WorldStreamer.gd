@@ -45,6 +45,7 @@ func initialize_route(route_id: String = "rt00_test_corridor") -> bool:
 	_zone_aabbs = _road_builder.get_zone_aabbs()
 	_last_focus_pos = Vector3(INF, INF, INF)
 	_current_zone_id = "yard"
+	_apply_profile_graphics_quality()
 
 	# Ensure all zones start visible until focus updates refine culling
 	for z_key: String in ZONE_RING_ORDER:
@@ -90,6 +91,17 @@ func get_spline_sample_at_s(s_m: float) -> Dictionary:
 func get_road_builder() -> RoadBuilder:
 	_ensure_road_builder()
 	return _road_builder
+
+
+func set_graphics_quality(quality: String) -> void:
+	_ensure_road_builder()
+	_road_builder.set_graphics_quality(quality)
+
+
+func get_wetness() -> float:
+	if _road_builder == null or not is_instance_valid(_road_builder):
+		return 0.0
+	return _road_builder.get_wetness()
 
 
 func get_world_stats() -> Dictionary:
@@ -161,6 +173,8 @@ func _connect_event_bus() -> void:
 		eb.connect("time_of_day_changed", _on_time_of_day_changed)
 	if eb.has_signal("sandbox_time_preset_requested") and not eb.is_connected("sandbox_time_preset_requested", _on_time_preset_requested):
 		eb.connect("sandbox_time_preset_requested", _on_time_preset_requested)
+	if eb.has_signal("settings_changed") and not eb.is_connected("settings_changed", _on_settings_changed):
+		eb.connect("settings_changed", _on_settings_changed)
 	_signals_connected = true
 
 
@@ -175,12 +189,37 @@ func _disconnect_event_bus() -> void:
 			eb.disconnect("time_of_day_changed", _on_time_of_day_changed)
 		if eb.is_connected("sandbox_time_preset_requested", _on_time_preset_requested):
 			eb.disconnect("sandbox_time_preset_requested", _on_time_preset_requested)
+		if eb.is_connected("settings_changed", _on_settings_changed):
+			eb.disconnect("settings_changed", _on_settings_changed)
 	_signals_connected = false
 
 
-func _on_weather_changed(_weather_id: String, rain_intensity: float) -> void:
-	if _road_builder != null and is_instance_valid(_road_builder):
-		_road_builder.set_wetness(rain_intensity)
+func _on_settings_changed() -> void:
+	_apply_profile_graphics_quality()
+
+
+func _apply_profile_graphics_quality() -> void:
+	if _road_builder == null or not is_instance_valid(_road_builder):
+		return
+	var ps: Node = get_node_or_null("/root/ProfileState")
+	if ps != null:
+		var q_var: Variant = ps.get("graphics_quality")
+		if typeof(q_var) == TYPE_STRING and not (q_var as String).strip_edges().is_empty():
+			_road_builder.set_graphics_quality(q_var as String)
+			return
+	_road_builder.set_graphics_quality("high")
+
+
+func _on_weather_changed(weather_id: String, rain_intensity: float) -> void:
+	if _road_builder == null or not is_instance_valid(_road_builder):
+		return
+	var clean_id: String = weather_id.strip_edges().to_lower()
+	var wet: float = clampf(rain_intensity, 0.0, 1.0)
+	if (clean_id == "wet_after_rain" or clean_id == "monsoon_rain" or clean_id == "rain") and wet <= 0.0:
+		wet = 0.85
+	elif (clean_id == "dry_sunny" or clean_id == "dry") and rain_intensity <= 0.0:
+		wet = 0.0
+	_road_builder.set_wetness(wet)
 
 
 func _on_time_of_day_changed(hour_24: float) -> void:

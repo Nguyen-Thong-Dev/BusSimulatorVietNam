@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.6` (Hero Mobihome 20-VIP Sleeper Coach Replacement — Frozen for Wave 3)
+> **Version:** `v0.1.7` (Graphics Overhaul Pillars 1 & 2 — Frozen for Wave 4)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -167,3 +167,44 @@ Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
 - All HUD controls respect `DisplayServer.get_display_safe_area()` for `19.5:9` notched iPhones & Android devices.
 - Zero emoji glyphs anywhere; all HUD icons drawn via `ui/VectorIconDrawer.gd`.
 - `export_presets.cfg` keeps empty `application/app_store_team_id=""` (1 occurrence) for iOS CI and empty Android keystore fields (1 occurrence each) for Android CI.
+
+---
+
+## 9. Frozen `v0.1.7` Graphics Overhaul Pillars 1 & 2 Contract
+### 9.1 Photographic Skybox, World PBR & Contact AO Asset Paths
+- **Skyboxes (`2048x1024`, ICC-free baseline JPEG q88):**
+  - `res://assets/textures/sky/sky_vn_day.jpg`
+  - `res://assets/textures/sky/sky_vn_sunset.jpg`
+  - `res://assets/textures/sky/sky_vn_night.jpg`
+- **World PBR Surfaces (`res://assets/textures/world/`):**
+  - Highway/Pass Asphalt: `asphalt_albedo.jpg` (`1024x1024`), `asphalt_normal.png` (`1024x1024` lossless RGB), `asphalt_rough_puddle.png` (`512x512` lossless RGB: R=roughness, G=puddle_mask, B=macro_wear) — plus legacy `asphalt_roughness.png` preserved for backward compatibility.
+  - Terminal Concrete Apron (`yard`): `yard_concrete_albedo.jpg` (`1024x1024`), `yard_concrete_normal.png` (`512x512`).
+  - Sidewalk & Curbs: `sidewalk_terrazzo_albedo.jpg` (`512x512`), `sidewalk_terrazzo_normal.png` (`512x512`), `curb_concrete_albedo.jpg` (`512x512` weathered black-white painted concrete curb).
+  - 3-Layer Terrain & Cliffs: `grass_tropical_albedo.jpg` (`1024x1024` desaturated tropical olive), `dirt_laterite_albedo.jpg` (`512x512` VN red laterite + crushed gravel), `rock_cliff_albedo.jpg` (`1024x1024` natural highland granite/laterite cut face), `rock_cliff_normal.png` (`512x512`), `terrain_detail_normal.png` (`512x512`).
+- **Under-Bus Contact AO (`res://assets/textures/vehicles/`):**
+  - `res://assets/textures/vehicles/bus_contact_ao.png` (`256x512` lossless RGBA8 soft oval AO footprint).
+
+### 9.2 Frozen Forward Mobile Shaders (`res://shaders/`)
+- `res://shaders/vn_tropical_sky.gdshader` (`shader_type sky`): 2K equirectangular cloud panorama, slow cloud yaw drift, crisp sun/moon disc, smooth horizon haze tint, mobile-safe (`+0` extra DC).
+- `res://shaders/vn_road_asphalt.gdshader` (`shader_type spatial`): dual-scale anti-tiling macro/micro blend, tire-track wear, Normal Map, dynamic wetness & reflective puddle mask (`wetness` in `[0.0..1.0]`, `quality_tier` `0=low, 1=medium, 2=high`).
+- `res://shaders/vn_terrain_splat.gdshader` (`shader_type spatial`): GPU 3-layer vertex-color splatting (`R` = red laterite/gravel verge, `G` = desaturated tropical olive grass, `B` = granite/laterite rock cliff) with distance anti-tiling and Normal Maps.
+
+### 9.3 Frozen Runtime APIs & 4-Zone Curb/Sidewalk Geometry (`v0.1.7`)
+- **`EnvironmentLighting` (`world/EnvironmentLighting.gd`):**
+  - `apply_graphics_quality(quality: String) -> void` (`"low" | "medium" | "high"`)
+  - `get_graphics_quality() -> String`
+  - `request_reflection_probe_update(focus_pos: Vector3) -> void` (owns a single `ReflectionProbe` with `enable_shadows = false`, `cull_mask = VISUAL_LAYER_WORLD`, `update_mode = UPDATE_ONCE`)
+  - `get_reflection_probe() -> ReflectionProbe`
+  - `is_wet_weather_active() -> bool`
+- **`RoadBuilder` & `WorldStreamer` (`world/RoadBuilder.gd`, `world/WorldStreamer.gd`):**
+  - `set_graphics_quality(quality: String) -> void`
+  - `get_wetness() -> float`
+  - **4-Zone Edge Geometry (`LAYER_ROAD_TERRAIN`, 13cm 45-deg beveled mountable curbs — zero wheel snag):**
+    - `yard`: weathered concrete apron + `13cm` beveled black-white curb + `2.4m` Terrazzo sidewalk clear of lamps (`+-13.8m`) and terminal pillars.
+    - `highway`: anti-tiled asphalt + weathered textured Jersey median with reflective base stripe + `13cm` beveled black-white outer curb & shoulder verge.
+    - `bumps`: provincial asphalt + packed red-laterite/gravel shoulder blending smoothly into tropical olive grass.
+    - `mountain`: asphalt + uphill concrete drainage gutter/curb on rock-cut side + red-laterite shoulder + 3-layer slope-blended granite/laterite rock cliff.
+- **`BusController` (`gameplay/BusController.gd`):**
+  - Mounts child `ContactShadowAO` (`MeshInstance3D` on `VISUAL_LAYER_WORLD`, `cast_shadow = OFF`, `Y = +0.028m` ground-hugging plane under chassis) + tunes exterior `livery_body` clearcoat/roughness & glazing reflection response.
+- **`SettingsModal` (`ui/SettingsModal.gd`):**
+  - Preserves `TAB_DRIVING = 0` and `TAB_MODULAR = 1`; adds `TAB_GRAPHICS = 2` (`"DO HOA & MOI TRUONG"`) with compact zero-scroll controls for `Do hoa (Thap / Vua / Cao)`, `Mat duong (Kho / Uot Sau Mua)`, and `Thoi diem (Ngay / Chieu / Dem)`.

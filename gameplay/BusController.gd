@@ -34,6 +34,15 @@ const HEADLIGHT_L_POS: Vector3 = Vector3(-0.91, 0.94, -6.08)
 const HEADLIGHT_R_POS: Vector3 = Vector3(0.91, 0.94, -6.08)
 const HEADLIGHT_XENON_COLOR: Color = Color(1.0, 0.96, 0.88)
 
+const CONTACT_SHADOW_AO_PATH: String = "res://assets/textures/vehicles/bus_contact_ao.png"
+const CONTACT_SHADOW_SIZE: Vector2 = Vector2(3.38, 13.50)
+const CONTACT_SHADOW_BASE_POS: Vector3 = Vector3(0.0, 0.032, 0.07)
+const CONTACT_SHADOW_BASE_ALPHA: float = 0.86
+const CONTACT_SHADOW_MIN_Y: float = 0.028
+const CONTACT_SHADOW_MAX_Y: float = 0.065
+const CONTACT_SHADOW_UPRIGHT_FULL_COS: float = 0.8192 # cos(35 deg)
+const CONTACT_SHADOW_UPRIGHT_ZERO_COS: float = 0.50   # cos(60 deg)
+
 const COCKPIT_LAYER_ROOTS: Array = [
 	"Cockpit_Interior",
 	"SteeringWheel",
@@ -82,6 +91,9 @@ var _cockpit_animator: CockpitAnimatorScript = null
 var _camera_rig: CameraRigScript = null
 var _headlight_l: SpotLight3D = null
 var _headlight_r: SpotLight3D = null
+var _contact_shadow_mesh: MeshInstance3D = null
+var _contact_shadow_mat: StandardMaterial3D = null
+var _time_of_day_hour: float = 10.5
 var _custom_livery_tex: ImageTexture = null
 var _rescue_transform_provider: Callable = Callable()
 var _modular_config: Dictionary = {
@@ -110,6 +122,8 @@ func _ready() -> void:
 	_sync_initial_profile_settings()
 	_load_bus_visual()
 	_apply_visual_layers(_bus_visual, GameConstants.VISUAL_LAYER_WORLD)
+	_setup_contact_shadow_ao()
+	_calibrate_exterior_reflections()
 	_mount_cabin_module()
 	_apply_saved_profile_livery()
 	apply_modular_config(_read_profile_modular_config())
@@ -138,6 +152,8 @@ func _exit_tree() -> void:
 	_mounted_module_nodes.clear()
 	_dash_trim_tex_cache.clear()
 	_custom_livery_tex = null
+	_contact_shadow_mesh = null
+	_contact_shadow_mat = null
 	_bus_visual = null
 	_cockpit_animator = null
 	_camera_rig = null
@@ -160,6 +176,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_contact_shadow_ao(delta)
 	if _cockpit_animator != null:
 		_cockpit_animator.update_animations(delta, _build_animation_state())
 	if _camera_rig != null:
@@ -400,6 +417,7 @@ func try_interact_cockpit_screen_pos(screen_pos: Vector2) -> String:
 
 func teleport_to_transform(target_transform: Transform3D) -> void:
 	reset_physics_state(target_transform)
+	_update_contact_shadow_ao(0.0)
 	if _camera_rig != null:
 		_camera_rig.snap_to_bus()
 	_emit_drivetrain_changed()
@@ -948,6 +966,201 @@ func _apply_visual_layers(node: Node, inherited_layer: int) -> void:
 		_apply_visual_layers(child, current_layer)
 
 
+func _setup_contact_shadow_ao() -> void:
+	var existing: Node = get_node_or_null("ContactShadowAO")
+	if existing != null:
+		remove_child(existing)
+		existing.free()
+
+	var plane := PlaneMesh.new()
+	plane.size = CONTACT_SHADOW_SIZE
+	plane.orientation = PlaneMesh.FACE_Y
+
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "bus_contact_ao"
+	mat.albedo_color = Color(0.0, 0.0, 0.0, CONTACT_SHADOW_BASE_ALPHA)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.no_depth_test = false
+	mat.render_priority = 1
+
+	var ao_tex: Texture2D = null
+	if ResourceLoader.exists(CONTACT_SHADOW_AO_PATH):
+		ao_tex = ResourceLoader.load(CONTACT_SHADOW_AO_PATH, "Texture2D") as Texture2D
+	if ao_tex != null:
+		mat.albedo_texture = ao_tex
+	else:
+		push_warning("[BusController] Contact shadow AO texture missing: %s" % CONTACT_SHADOW_AO_PATH)
+
+	plane.material = mat
+
+	var shadow_mesh := MeshInstance3D.new()
+	shadow_mesh.name = "ContactShadowAO"
+	shadow_mesh.mesh = plane
+	shadow_mesh.material_override = mat
+	shadow_mesh.position = CONTACT_SHADOW_BASE_POS
+	shadow_mesh.layers = GameConstants.VISUAL_LAYER_WORLD
+	shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow_mesh.visible = (ao_tex != null)
+	add_child(shadow_mesh)
+
+	_contact_shadow_mesh = shadow_mesh
+	_contact_shadow_mat = mat
+
+
+func _update_contact_shadow_ao(delta: float = 0.016) -> void:
+	if _contact_shadow_mesh == null or _contact_shadow_mat == null:
+		return
+	if _contact_shadow_mat.albedo_texture == null:
+		_contact_shadow_mesh.visible = false
+		return
+
+	# Uprightness fade: full strength up to 35 deg tilt, fading cleanly to 0 by 60 deg
+	var up_y: float = global_basis.y.y
+	var upright_factor: float = 1.0
+	if up_y < CONTACT_SHADOW_UPRIGHT_FULL_COS:
+		upright_factor = smoothstep(CONTACT_SHADOW_UPRIGHT_ZERO_COS, CONTACT_SHADOW_UPRIGHT_FULL_COS, up_y)
+
+	# Ground-hugging height & droop clearance from parent VehiclePhysics wheel compressions
+	var avg_comp: float = _static_sag_m
+	if wheel_compressions.size() >= WHEEL_COUNT:
+		var comp_sum: float = 0.0
+		for i: int in range(WHEEL_COUNT):
+			comp_sum += wheel_compressions[i]
+		avg_comp = comp_sum / float(WHEEL_COUNT)
+
+	var avg_comp_delta: float = avg_comp - _static_sag_m
+	var target_y: float = clampf(
+		CONTACT_SHADOW_BASE_POS.y + avg_comp_delta * 0.65,
+		CONTACT_SHADOW_MIN_Y,
+		CONTACT_SHADOW_MAX_Y
+	)
+
+	var comp_ratio: float = clampf(avg_comp / maxf(_static_sag_m, 0.05), 0.0, 1.25)
+	var clearance_factor: float = smoothstep(0.08, 0.65, comp_ratio)
+
+	# Mild softening at deep night while remaining crisp under canopies, day, sunset & wet tarmac
+	var time_factor: float = 0.72 if (_time_of_day_hour >= 19.5 or _time_of_day_hour <= 5.0) else 1.0
+
+	var target_alpha: float = clampf(
+		CONTACT_SHADOW_BASE_ALPHA * upright_factor * clearance_factor * time_factor,
+		0.0,
+		CONTACT_SHADOW_BASE_ALPHA
+	)
+
+	var blend: float = 1.0 if delta <= 0.0 else clampf(delta * 14.0, 0.0, 1.0)
+	var cur_pos: Vector3 = _contact_shadow_mesh.position
+	cur_pos.y = lerpf(cur_pos.y, target_y, blend)
+	_contact_shadow_mesh.position = cur_pos
+
+	var cur_col: Color = _contact_shadow_mat.albedo_color
+	cur_col.a = lerpf(cur_col.a, target_alpha, blend)
+	_contact_shadow_mat.albedo_color = cur_col
+	_contact_shadow_mesh.visible = (cur_col.a > 0.015)
+
+
+func _calibrate_exterior_reflections() -> void:
+	if _bus_visual == null:
+		return
+	var dup_cache: Dictionary = {}
+	_calibrate_exterior_reflections_recursive(_bus_visual, dup_cache)
+	dup_cache.clear()
+
+
+func _calibrate_exterior_reflections_recursive(node: Node, dup_cache: Dictionary) -> void:
+	if _is_excluded_from_exterior_calibration(node):
+		return
+
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.material_override != null:
+			var calibrated_ov: StandardMaterial3D = _get_or_calibrate_exterior_material(mi.material_override, dup_cache)
+			if calibrated_ov != null:
+				mi.material_override = calibrated_ov
+		else:
+			var surf_count: int = mi.get_surface_override_material_count()
+			for s: int in range(surf_count):
+				var mat: Material = mi.get_active_material(s)
+				var calibrated: StandardMaterial3D = _get_or_calibrate_exterior_material(mat, dup_cache)
+				if calibrated != null:
+					mi.set_surface_override_material(s, calibrated)
+
+	for child: Node in node.get_children():
+		_calibrate_exterior_reflections_recursive(child, dup_cache)
+
+
+func _is_excluded_from_exterior_calibration(node: Node) -> bool:
+	if node == null:
+		return true
+	var nname: String = node.name
+	if nname in COCKPIT_LAYER_ROOTS:
+		return true
+	if nname in MIRROR_SURFACE_NAMES:
+		return true
+	if nname == "SteeringWheel" or nname == MOD_CABIN_NODE_NAME or nname == "Socket_CabinInterior":
+		return true
+	if nname.begins_with("Dash_") or nname.begins_with("Btn_"):
+		return true
+	if node is VisualInstance3D:
+		var vi_layers: int = (node as VisualInstance3D).layers
+		if (vi_layers & GameConstants.VISUAL_LAYER_COCKPIT) != 0 or (vi_layers & GameConstants.VISUAL_LAYER_MIRROR_SURFACE) != 0:
+			return true
+	return false
+
+
+func _is_exterior_glass_material_name(mat_lower: String) -> bool:
+	if mat_lower.is_empty() or mat_lower.contains("mirror") or mat_lower.contains("cockpit"):
+		return false
+	return mat_lower.contains("glass") or mat_lower.contains("window") or mat_lower.contains("windshield")
+
+
+func _get_or_calibrate_exterior_material(mat: Material, dup_cache: Dictionary) -> StandardMaterial3D:
+	if not (mat is StandardMaterial3D):
+		return null
+	var mat_lower: String = mat.resource_name.to_lower()
+	var is_livery: bool = (mat_lower == "livery_body")
+	var is_glass: bool = (not is_livery) and _is_exterior_glass_material_name(mat_lower)
+	if not is_livery and not is_glass:
+		return null
+
+	var src_id: int = mat.get_instance_id()
+	if dup_cache.has(src_id):
+		return dup_cache[src_id] as StandardMaterial3D
+
+	var dup: StandardMaterial3D = mat.duplicate() as StandardMaterial3D
+	if dup == null:
+		return null
+	dup.resource_name = mat.resource_name
+	if is_livery:
+		_apply_livery_clearcoat_calibration(dup)
+	else:
+		_apply_exterior_glass_calibration(dup)
+	dup_cache[src_id] = dup
+	return dup
+
+
+func _apply_livery_clearcoat_calibration(mat: StandardMaterial3D) -> void:
+	if mat == null:
+		return
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.65
+	mat.clearcoat_roughness = 0.14
+	mat.roughness = clampf(mat.roughness, 0.18, 0.26)
+	mat.metallic = clampf(mat.metallic, 0.18, 0.28)
+
+
+func _apply_exterior_glass_calibration(mat: StandardMaterial3D) -> void:
+	if mat == null:
+		return
+	mat.roughness = minf(mat.roughness, 0.08)
+	mat.metallic_specular = maxf(mat.metallic_specular, 0.65)
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.55
+	mat.clearcoat_roughness = 0.06
+
+
 func _setup_headlights() -> void:
 	_headlight_l = _create_headlight("Headlight_L", HEADLIGHT_L_POS)
 	_headlight_r = _create_headlight("Headlight_R", HEADLIGHT_R_POS)
@@ -1055,6 +1268,7 @@ func _apply_livery_texture_to_subtree(node: Node, tex: Texture2D) -> bool:
 				dup.resource_name = "livery_body"
 				dup.albedo_texture = tex
 				dup.albedo_color = Color.WHITE
+				_apply_livery_clearcoat_calibration(dup)
 				mi.set_surface_override_material(s, dup)
 				any_applied = true
 		if not any_applied and mi.material_override != null and mi.material_override.resource_name.to_lower() == "livery_body":
@@ -1062,6 +1276,7 @@ func _apply_livery_texture_to_subtree(node: Node, tex: Texture2D) -> bool:
 			dup_ov.resource_name = "livery_body"
 			dup_ov.albedo_texture = tex
 			dup_ov.albedo_color = Color.WHITE
+			_apply_livery_clearcoat_calibration(dup_ov)
 			mi.material_override = dup_ov
 			any_applied = true
 
@@ -1114,6 +1329,8 @@ func _connect_event_bus() -> void:
 		eb.connect("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested"))
 	if not eb.is_connected("settings_changed", Callable(self, "_on_settings_changed")):
 		eb.connect("settings_changed", Callable(self, "_on_settings_changed"))
+	if not eb.is_connected("time_of_day_changed", Callable(self, "_on_time_of_day_changed")):
+		eb.connect("time_of_day_changed", Callable(self, "_on_time_of_day_changed"))
 	_signals_connected = true
 
 
@@ -1130,6 +1347,8 @@ func _disconnect_event_bus() -> void:
 			eb.disconnect("sandbox_rescue_requested", Callable(self, "_on_sandbox_rescue_requested"))
 		if eb.is_connected("settings_changed", Callable(self, "_on_settings_changed")):
 			eb.disconnect("settings_changed", Callable(self, "_on_settings_changed"))
+		if eb.is_connected("time_of_day_changed", Callable(self, "_on_time_of_day_changed")):
+			eb.disconnect("time_of_day_changed", Callable(self, "_on_time_of_day_changed"))
 	_signals_connected = false
 
 
@@ -1174,6 +1393,10 @@ func _on_settings_changed() -> void:
 		)
 		if target_gmode != gearbox_mode:
 			set_gearbox_mode(target_gmode)
+
+
+func _on_time_of_day_changed(hour_24: float) -> void:
+	_time_of_day_hour = hour_24
 
 
 func _emit_initial_states() -> void:
