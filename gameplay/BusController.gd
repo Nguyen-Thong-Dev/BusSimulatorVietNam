@@ -135,6 +135,7 @@ func _ready() -> void:
 	_mount_cabin_module()
 	_apply_saved_profile_livery()
 	apply_modular_config(_read_profile_modular_config())
+	_sanitize_surface_materials_subtree(_bus_visual)
 	_setup_headlights()
 	_setup_cockpit_button_colliders()
 
@@ -663,6 +664,7 @@ func apply_custom_livery(png_path: String) -> bool:
 			return false
 		var res_applied: bool = _apply_livery_texture_to_subtree(_bus_visual, res_tex)
 		if res_applied:
+			_sanitize_surface_materials_subtree(_bus_visual)
 			_custom_livery_tex = null
 		return res_applied
 
@@ -711,8 +713,13 @@ func apply_custom_livery(png_path: String) -> bool:
 
 	var applied: bool = _apply_livery_texture_to_subtree(_bus_visual, new_tex)
 	if applied:
+		_sanitize_surface_materials_subtree(_bus_visual)
 		_custom_livery_tex = new_tex
 	return applied
+
+
+func count_material_attribute_mismatches() -> int:
+	return _count_material_attribute_mismatches_recursive(self)
 
 
 func _apply_saved_profile_livery() -> void:
@@ -776,6 +783,7 @@ func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String
 		_calibrate_rim_materials_recursive(inst, rim_dup_cache)
 		rim_dup_cache.clear()
 	_set_visual_layer_recursive(mount, visual_layer)
+	_sanitize_surface_materials_subtree(mount)
 	socket_node.add_child(mount)
 	_mounted_module_nodes.append(mount)
 
@@ -857,6 +865,8 @@ func _apply_dash_trim_style(style: String) -> void:
 					mi.set_surface_override_material(0, dup)
 				else:
 					mi.material_override = dup
+
+	_sanitize_surface_materials_subtree(_bus_visual)
 
 
 func _resolve_dash_trim_path(is_carbon: bool) -> String:
@@ -1359,6 +1369,129 @@ func _apply_exterior_glass_calibration(mat: StandardMaterial3D) -> void:
 	mat.clearcoat_enabled = true
 	mat.clearcoat = 0.55
 	mat.clearcoat_roughness = 0.06
+
+
+func _sanitize_surface_materials_subtree(root_node: Node) -> void:
+	if root_node == null:
+		return
+	var dup_cache: Dictionary = {}
+	_sanitize_surface_materials_recursive(root_node, dup_cache)
+	dup_cache.clear()
+
+
+func _sanitize_surface_materials_recursive(node: Node, dup_cache: Dictionary) -> void:
+	if node == null:
+		return
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var surf_count: int = mi.mesh.get_surface_count()
+			for s: int in range(surf_count):
+				var has_col: bool = false
+				var has_uv1: bool = true
+				var has_uv2: bool = false
+				var has_tan: bool = true
+				if mi.mesh is ArrayMesh:
+					var fmt: int = (mi.mesh as ArrayMesh).surface_get_format(s)
+					has_col = (fmt & Mesh.ARRAY_FORMAT_COLOR) != 0
+					has_uv1 = (fmt & Mesh.ARRAY_FORMAT_TEX_UV) != 0
+					has_uv2 = (fmt & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+					has_tan = (fmt & Mesh.ARRAY_FORMAT_TANGENT) != 0
+
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var sm: StandardMaterial3D = mat as StandardMaterial3D
+					var bad_vcol: bool = sm.vertex_color_use_as_albedo and not has_col
+					var bad_ao_uv2: bool = sm.ao_enabled and sm.ao_on_uv2 and not has_uv2
+					var bad_ao_uv1: bool = sm.ao_enabled and (not sm.ao_on_uv2 or not has_uv2) and not has_uv1
+					var bad_norm: bool = sm.normal_enabled and not has_tan
+					var bad_cc: bool = sm.clearcoat_enabled and not has_tan
+					var bad_alb_uv1: bool = (sm.albedo_texture != null) and not has_uv1
+					var bad_emis_uv1: bool = (sm.emission_enabled and sm.emission_texture != null) and not has_uv1
+
+					if bad_vcol or bad_ao_uv2 or bad_ao_uv1 or bad_norm or bad_cc or bad_alb_uv1 or bad_emis_uv1:
+						var attr_mask: int = (1 if has_col else 0) | (2 if has_uv1 else 0) | (4 if has_uv2 else 0) | (8 if has_tan else 0)
+						var ckey: String = "%d|%d" % [sm.get_instance_id(), attr_mask]
+						var dup: StandardMaterial3D = null
+						if dup_cache.has(ckey):
+							dup = dup_cache[ckey] as StandardMaterial3D
+						else:
+							dup = sm.duplicate() as StandardMaterial3D
+							if dup != null:
+								dup.resource_name = sm.resource_name
+								if bad_vcol:
+									dup.vertex_color_use_as_albedo = false
+								if bad_ao_uv2:
+									if has_uv1:
+										dup.ao_on_uv2 = false
+									else:
+										dup.ao_on_uv2 = false
+										dup.ao_enabled = false
+										dup.ao_texture = null
+								if bad_ao_uv1:
+									dup.ao_enabled = false
+									dup.ao_texture = null
+								if bad_norm:
+									dup.normal_enabled = false
+								if bad_cc:
+									dup.clearcoat_enabled = false
+								if bad_alb_uv1:
+									dup.albedo_texture = null
+								if bad_emis_uv1:
+									dup.emission_texture = null
+								dup_cache[ckey] = dup
+
+						if dup != null:
+							if mi.material_override != null and surf_count == 1:
+								mi.material_override = dup
+							elif mi.material_override != null:
+								var prev_ov: Material = mi.material_override
+								for ov_idx: int in range(surf_count):
+									if mi.get_surface_override_material(ov_idx) == null:
+										mi.set_surface_override_material(ov_idx, prev_ov)
+								mi.material_override = null
+								mi.set_surface_override_material(s, dup)
+							else:
+								mi.set_surface_override_material(s, dup)
+
+	for child: Node in node.get_children():
+		_sanitize_surface_materials_recursive(child, dup_cache)
+
+
+func _count_material_attribute_mismatches_recursive(node: Node) -> int:
+	if node == null:
+		return 0
+	var mismatch_count: int = 0
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var surf_count: int = mi.mesh.get_surface_count()
+			for s: int in range(surf_count):
+				var mat: Material = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var has_col: bool = false
+					var has_uv1: bool = true
+					var has_uv2: bool = false
+					var has_tan: bool = true
+					if mi.mesh is ArrayMesh:
+						var fmt: int = (mi.mesh as ArrayMesh).surface_get_format(s)
+						has_col = (fmt & Mesh.ARRAY_FORMAT_COLOR) != 0
+						has_uv1 = (fmt & Mesh.ARRAY_FORMAT_TEX_UV) != 0
+						has_uv2 = (fmt & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+						has_tan = (fmt & Mesh.ARRAY_FORMAT_TANGENT) != 0
+					var sm: StandardMaterial3D = mat as StandardMaterial3D
+					var bad_vcol: bool = sm.vertex_color_use_as_albedo and not has_col
+					var bad_ao_uv2: bool = sm.ao_enabled and sm.ao_on_uv2 and not has_uv2
+					var bad_ao_uv1: bool = sm.ao_enabled and (not sm.ao_on_uv2 or not has_uv2) and not has_uv1
+					var bad_norm: bool = sm.normal_enabled and not has_tan
+					var bad_cc: bool = sm.clearcoat_enabled and not has_tan
+					var bad_alb_uv1: bool = (sm.albedo_texture != null) and not has_uv1
+					var bad_emis_uv1: bool = (sm.emission_enabled and sm.emission_texture != null) and not has_uv1
+					if bad_vcol or bad_ao_uv2 or bad_ao_uv1 or bad_norm or bad_cc or bad_alb_uv1 or bad_emis_uv1:
+						mismatch_count += 1
+	for child: Node in node.get_children():
+		mismatch_count += _count_material_attribute_mismatches_recursive(child)
+	return mismatch_count
 
 
 func _setup_headlights() -> void:

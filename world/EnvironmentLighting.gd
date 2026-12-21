@@ -1,7 +1,7 @@
 class_name EnvironmentLighting
 extends Node3D
 
-# Vietnamese Tropical Lighting, Sky Shader, ReflectionProbe & Quality Controller (v0.1.7)
+# Vietnamese Tropical Lighting, Sky Shader, ReflectionProbe & Quality Controller (v0.1.9)
 # Forward Mobile Vulkan/Metal Safe — tuned strictly to ADR-0004 luminance readability targets:
 #   - DAY / SUNSET: clipped > 0.98 < 1.5%, crushed < 0.06 < 5.0%, mean_luma ~ 0.44-0.54
 #   - NIGHT: readable cobalt moonlit silhouette with dramatic bus dual-headlight contrast
@@ -37,35 +37,43 @@ var _has_probe_pos: bool = false
 var _last_probe_focus_pos: Vector3 = Vector3.ZERO
 var _probe_initial_placed: bool = false
 var _sky_refresh_pending: bool = false
+var _initial_boot_frames_settled: bool = false
 
 
 func _ready() -> void:
-	set_process(false)
+	_initial_boot_frames_settled = not OS.has_feature("mobile")
+	set_process(not _initial_boot_frames_settled)
 	_ensure_nodes()
 	_connect_signals()
 	var initial_quality: String = ProfileState.graphics_quality if ProfileState != null else "high"
 	_graphics_quality = _sanitize_quality(initial_quality)
 	_apply_quality_hardware_settings(_graphics_quality)
 	set_time_preset(GameConstants.TimePreset.DAY)
+	if _sky_refresh_pending or not _initial_boot_frames_settled:
+		set_process(true)
 
 
 func _process(_delta: float) -> void:
-	if not _sky_refresh_pending:
+	if _sky_refresh_pending:
+		# Frame 0 finished refreshing the Sky radiance cubemap in REALTIME mode; return to
+		# cached QUALITY mode with zero per-frame sky cubemap baking. ReflectionProbe stays
+		# permanently in UPDATE_ONCE (never toggled to UPDATE_ALWAYS — avoids Vulkan MSAA_2X
+		# VK_ERROR_DEVICE_LOST / framebuffer corruption, BUG-V017-001).
+		if _sky != null:
+			_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+		_sky_refresh_pending = false
+	if not _initial_boot_frames_settled:
+		_initial_boot_frames_settled = true
+		if _reflection_probe != null and is_instance_valid(_reflection_probe):
+			_reflection_probe.visible = (_graphics_quality != "low")
+	if not _sky_refresh_pending and _initial_boot_frames_settled:
 		set_process(false)
-		return
-	# Frame 0 finished refreshing the Sky radiance cubemap in REALTIME mode; return to
-	# cached QUALITY mode with zero per-frame sky cubemap baking. ReflectionProbe stays
-	# permanently in UPDATE_ONCE (never toggled to UPDATE_ALWAYS — avoids Vulkan MSAA_2X
-	# VK_ERROR_DEVICE_LOST / framebuffer corruption, BUG-V017-001).
-	if _sky != null:
-		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	_sky_refresh_pending = false
-	set_process(false)
 
 
 func _exit_tree() -> void:
 	_disconnect_signals()
 	_sky_refresh_pending = false
+	_initial_boot_frames_settled = true
 	set_process(false)
 	if _reflection_probe != null and is_instance_valid(_reflection_probe):
 		_reflection_probe.visible = false
@@ -304,6 +312,8 @@ func _apply_quality_hardware_settings(quality: String) -> void:
 		return
 
 	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var is_ios: bool = (OS.get_name() == "iOS")
+	var defer_probe_on_boot: bool = OS.has_feature("mobile") and (not _initial_boot_frames_settled)
 	match quality:
 		"low":
 			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -317,15 +327,17 @@ func _apply_quality_hardware_settings(quality: String) -> void:
 			_sun_light.directional_shadow_max_distance = 115.0
 			_sun_light.shadow_blur = 1.1
 			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_2X
-			_reflection_probe.visible = true
+				vp.msaa_3d = Viewport.MSAA_DISABLED if is_ios else Viewport.MSAA_2X
+			_reflection_probe.visible = false if defer_probe_on_boot else true
 		_:
 			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			_sun_light.directional_shadow_max_distance = 150.0
 			_sun_light.shadow_blur = 1.4
 			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_2X
-			_reflection_probe.visible = true
+				vp.msaa_3d = Viewport.MSAA_DISABLED if is_ios else Viewport.MSAA_2X
+			_reflection_probe.visible = false if defer_probe_on_boot else true
+	if _sky_refresh_pending or not _initial_boot_frames_settled:
+		set_process(true)
 
 
 func _apply_current_lighting_state(emit_time_signal: bool) -> void:

@@ -7,8 +7,8 @@ config_version=5
 
 config/name="Bus Simulator Viet Nam"
 config/description="Authentic Vietnamese Sleeper Bus Simulator (iOS SideStore/App Store & Android APK/Google Play)"
-config/version="0.1.8"
-run/main_scene="res://scenes/Main.tscn"
+config/version="0.1.9"
+run/main_scene="res://scenes/BootSplash.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/textures/icon_bsvn_1024.png"
 
@@ -51,10 +51,10 @@ pointing/emulate_touch_from_mouse=false
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
-rendering_device/driver.ios="metal"
+rendering_device/driver.ios="vulkan"
 rendering_device/driver.android="vulkan"
 textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d=0
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
 environment/defaults/default_clear_color=Color(0.08, 0.10, 0.12, 1)

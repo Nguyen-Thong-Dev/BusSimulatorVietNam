@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.8` (Graphics Overhaul Pillar 3 — Hero Vehicle, Dual-UV 1P Cockpit & BUSSID/ETS2 Craft Overhaul — Frozen for Wave 5)
+> **Version:** `v0.1.9` (iOS Boot Splash Hang Hotfix, MoltenVK Driver Parity, Asynchronous 2D BootSplash & Mesh/Shader Attribute Safety — Frozen for Wave 6)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -213,3 +213,18 @@ Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
   - Mounts child `ContactShadowAO` (`MeshInstance3D` on `VISUAL_LAYER_WORLD`, `cast_shadow = OFF`, `Y = +0.028m` ground-hugging plane under chassis) + tunes exterior `livery_body` clearcoat/roughness & glazing reflection response.
 - **`SettingsModal` (`ui/SettingsModal.gd`):**
   - Preserves `TAB_DRIVING = 0` and `TAB_MODULAR = 1`; adds `TAB_GRAPHICS = 2` (`"DO HOA & MOI TRUONG"`) with compact zero-scroll controls for `Do hoa (Thap / Vua / Cao)`, `Mat duong (Kho / Uot Sau Mua)`, and `Thoi diem (Ngay / Chieu / Dem)`.
+
+---
+
+## 10. Frozen `v0.1.9` iOS Boot Splash, Rendering Driver & Material-Attribute Safety Contract
+- **Engine Boot & Driver Configuration (`project.godot`):**
+  - `application/config/version = "0.1.9"`
+  - `application/run/main_scene = "res://scenes/BootSplash.tscn"` (`res://scenes/Main.tscn` remains the full 3D driving sandbox scene loaded asynchronously by `BootSplash.tscn` and directly loadable by headless/visual QA suites).
+  - `rendering/rendering_device/driver.ios = "vulkan"` (runs Forward Mobile over statically linked `MoltenVK` + `RenderingDeviceDriverVulkan` on `GDTMetalLayer`, bypassing Godot `4.7.2` native `drivers/metal/` regressions `#124186`, `#115893`, and `#119436`).
+  - `rendering/anti_aliasing/quality/msaa_3d = 0` (`MSAA_DISABLED` on engine boot swapchain; `EnvironmentLighting` keeps `Viewport.MSAA_DISABLED` when `OS.get_name() == "iOS"` and enables `Viewport.MSAA_2X` on non-iOS `medium`/`high`).
+- **Version-Stamped Shader Cache Currency (`core/ProfileState.gd`):**
+  - `ensure_shader_cache_version_currency(target_version: String = "") -> bool` runs automatically in `ProfileState._ready()` (before `Main.tscn` loads), checking `user://shader_cache_version.txt` against `application/config/version` and recursively purging stale compiled files inside `user://shader_cache` on every app version upgrade (`SideStore` / `APK` / `App Store` / `Google Play`).
+- **2D Fast-Presenting Boot Loader (`scenes/BootSplash.tscn`, `scenes/BootSplash.gd`):**
+  - Pure 2D `Control` (`0` 3D nodes, `0` GLBs, `0` `SubViewport`s, `0` emojis) that presents Frame 1 immediately to dismiss the native Godot boot splash screen and yield to the iOS `CADisplayLink` run loop (preventing iOS launch watchdog timeouts and Godot `#105921` splash-touch deadlocks), then loads `res://scenes/Main.tscn` via `ResourceLoader.load_threaded_request` across yielded frames with deterministic synchronous fallback and zero leaked orphan nodes.
+- **Mesh Vertex-Format vs `StandardMaterial3D` Attribute Parity (`gameplay/BusController.gd`):**
+  - After calibrating exterior, cockpit Dual-UV, modular socket, and dash-trim materials, `BusController` sanitizes every `MeshInstance3D` surface so no surface ever enables `vertex_color_use_as_albedo` without `Mesh.ARRAY_FORMAT_COLOR`, `ao_on_uv2` without `Mesh.ARRAY_FORMAT_TEX_UV2`, or `normal_enabled` / `clearcoat_enabled` without `Mesh.ARRAY_FORMAT_TANGENT`.

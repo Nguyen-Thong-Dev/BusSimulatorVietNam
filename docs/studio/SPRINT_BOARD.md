@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.8` (Graphics Overhaul Pillar 3: Hero Sleeper Bus, Dual-UV 1P Cockpit & BUSSID/ETS2 Craft Overhaul — **DONE, Unanimous 3-Pillar QA Signed Off**)
+> **Current Version:** `v0.1.9` (iOS Boot Splash Hang Hotfix, MoltenVK Driver Parity, Asynchronous 2D BootSplash & Material-Attribute Safety — **DONE, Unanimous 3-Pillar QA Signed Off**)
 > **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
@@ -33,11 +33,18 @@
 ---
 
 ## In QA
-*(Empty — `BSVN-018` received unanimous 3-Pillar Read-Only QA sign-off.)*
+*(Empty — `BSVN-019` received unanimous 3-Pillar Read-Only QA sign-off.)*
 
 ---
 
 ## Done
+- **`BSVN-019` (`v0.1.9` — 2026-12-21) — `P0` iOS SideStore Boot Splash Hang Hotfix & Mobile Export Hardening (`BUG-V018-P0-IOS-BOOT`, Unanimous 3-Pillar Independent QA Sign-Off):**
+  - **Root-Cause Resolution (`project.godot`, `core/ProfileState.gd`, `world/EnvironmentLighting.gd`):** Switched `rendering_device/driver.ios="vulkan"` (statically linked `MoltenVK` + `RenderingDeviceDriverVulkan` on `GDTMetalLayer`, bypassing Godot `4.7.2` native `drivers/metal/` regressions `#124186`, `#115893`, and `#119436`), set boot swapchain `anti_aliasing/quality/msaa_3d=0` + permanent `Viewport.MSAA_DISABLED` on iOS Retina (`MSAA_2X` preserved on non-iOS `medium`/`high`) + 1-frame mobile `BusEnvReflectionProbe` boot stagger, and added version-stamped `ProfileState.ensure_shader_cache_version_currency()` automatically purging stale `user://shader_cache` across OTA SideStore/APK/Store updates (`v0.1.7`/`v0.1.8` -> `v0.1.9`).
+  - **Instant 2D `BootSplash` & Mesh/Material Attribute Sanitizer (`scenes/BootSplash.tscn`, `scenes/BootSplash.gd`, `gameplay/BusController.gd`):** Added pure-2D `BootSplash.tscn` presenting Frame 1 in **`37-49 ms`** (`8` Draw Calls, `0` `Node3D`, `0` `SubViewport`, `0` emojis) to immediately dismiss the native Godot splash screen and yield to `CADisplayLink`/`UIKit` (`#105921` splash-touch deadlock eliminated) while streaming `Main.tscn` via `ResourceLoader.load_threaded_request`, plus `BusController._sanitize_surface_materials_subtree()` + `count_material_attribute_mismatches() == 0` across all 55+ coach & modular surfaces while preserving 100% of `v0.1.8` Dual-UV cockpit AO & exterior clearcoat+AO+normal PBR.
+  - **Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; `static_audit.py` 0 errors across `98` files & `103` unique `.import` UIDs, `test_studio_guards.py` `15/15`, `verify_assets.py` 0 errors, Waves 0-6 `106/106 PASS` on Dummy + Wave 6 `6/6 PASS` on WASAPI, `0` ObjectDB/Resource/Orphan leaks; iOS `.pck` payload `28.97 MB << 150 MB`, `7/7` empty signing placeholders intact).
+    - Pillar 2 (`qa-gameplay-tester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; `BootSplash` Frame 1 `49.47 ms` @ `8` DC, Peak Live Vulkan `224 < 350` DC, wet sunset driving `166` DC @ `60.0 FPS`, `count_material_attribute_mismatches() == 0`, Day/Sunset `crushed <= 1.70% < 5.0%`, `clipped <= 0.31% < 1.5%`, `orphan_delta = 0`; all `6/6` PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`): **`PASS_WITH_P2`** (`0` P0, `0` P1, `0` new P2; `BootSplash` Frame 1 `37.16 ms` under 60-frame 4-finger splash-touch fuzzing with `0` errors, `5,919.4 m` no-cheat multi-zone drive, `59/59` modular & white-PNG livery transitions with `0` attribute mismatches, `27` curb/Terrazzo/gutter/seam crossings with `0` snags, Peak `225 < 350` DC, `orphan_delta = 0`, exported `test_v019_ios.pck` `29.01 MiB` binary TOC verified).
 - **`BSVN-018` (`v0.1.8` — 2026-12-21) — Graphics Overhaul Pillar 3: Hero Sleeper Bus (`vn_sleeper_40`), Dual-UV 1P Cockpit, Curved 20-VIP Limousine Cabin & BUSSID/ETS2 Craft Overhaul (Unanimous 3-Pillar Independent QA Sign-Off):**
   - **Dual-UV 1P Cockpit & Zero-Orphan Stepwell (`vn_sleeper_40.glb`, `59,400` tris, `16` mats, `55/55` nodes):** Authored true Dual-UV (`TEXCOORD_0` `6.0-7.5 repeats/m` micro-pebbled vinyl, ~2.6mm 2x2 carbon weave, burled walnut wood, stitched Nappa leather + `TEXCOORD_1` non-overlapping `cockpit_ao_uv2.png` `[0.122..1.000]` with runtime `ao_on_uv2 = true`, `ao_light_affect = 0.82` preserved across Wood/Carbon swaps), eliminated all 76 floating stepwell orphan polygons (`0` tris), smoothed weighted-normal left/right A-pillars + 2-pane driver sliding window/divider/latch + fabric headliner + bolstered co-driver jump seat + pleated gear boot, added 3D recessed chrome/gunmetal gauge bezels + 6-dial cluster + Retina `240x336` `DashLCDViewport` (`+15.0 px` clear above wheel), low-profile DIN rocker switches (`1.05` active emission) + left 3D switch bank, warm 20-VIP Cabin Rearview Mirror reflection (`cabin_rearview_reflection.jpg`), and animated pneumatic `ParkingBrakeLever` (`+28 deg`) + pantograph `Door_Front_Arm` (`+46 deg`).
   - **Curved 20-VIP Limousine Cabin & Half-Bulkhead (`modules/mod_cabin_20vip.glb`, `23,175` rendered / `6,671` unique tris, `425.4 KB`):** Rebuilt 5 instanced `VIP_Bay_0..4` bays with curved Warm Cream-Ivory ABS pod shells, smooth 4-corner beveled Honey-Walnut doorway arches, quilted mattresses, pleated burgundy curtains, satin ladders, and sculpted S-curve Cream-Ivory/Walnut Cockpit-to-Cabin Half-Bulkhead at `Z = -3.73m` (`90,015 <= 92,000` combined active coach tris).
