@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g6pv3fttnp0j"
-path="res://.godot/imported/vn_sleeper_40_dash_grain_albedo.jpg-3c5bc42823953c423410f55f832a9208.ctex"
+uid="uid://vf3bpj80b18r"
+path="res://.godot/imported/vn_sleeper_40_mobihome_dash_normal.png-aaf972c3233aeb17645149010755ae3a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "c8d09be6b182e9612d5f82002077a2c8"
+"md5": "48515a4d02161ea0e6053f2d3117f561"
 }
 
 [deps]
 
-source_file="res://assets/models/buses/vn_sleeper_40_dash_grain_albedo.jpg"
-dest_files=["res://.godot/imported/vn_sleeper_40_dash_grain_albedo.jpg-3c5bc42823953c423410f55f832a9208.ctex"]
+source_file="res://assets/models/buses/vn_sleeper_40_mobihome_dash_normal.png"
+dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_dash_normal.png-aaf972c3233aeb17645149010755ae3a.ctex"]
 
 [params]
 

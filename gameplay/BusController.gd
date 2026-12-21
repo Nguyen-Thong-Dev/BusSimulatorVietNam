@@ -9,6 +9,7 @@ const CockpitAnimatorScript = preload("res://gameplay/CockpitAnimator.gd")
 const CameraRigScript = preload("res://gameplay/CameraRig.gd")
 
 const DEFAULT_GLB_PATH: String = "res://assets/models/buses/vn_sleeper_40.glb"
+const DEFAULT_CABIN_MODULE_PATH: String = "res://assets/models/buses/modules/mod_cabin_20vip.glb"
 const TELEMETRY_EMIT_INTERVAL_SEC: float = 0.05
 const MAX_LIVERY_DIM: int = 2048
 const MAX_LIVERY_BYTES: int = 16 * 1024 * 1024
@@ -27,9 +28,10 @@ const DASH_TRIM_CARBON_PATH: String = "res://assets/textures/interior/dash_trim_
 
 const MOD_MOUNT_NODE_NAME: String = "_ModMount"
 const MOD_RIM_NODE_NAME: String = "_ModRim"
+const MOD_CABIN_NODE_NAME: String = "_ModCabin"
 
-const HEADLIGHT_L_POS: Vector3 = Vector3(-0.92, 0.95, -6.08)
-const HEADLIGHT_R_POS: Vector3 = Vector3(0.92, 0.95, -6.08)
+const HEADLIGHT_L_POS: Vector3 = Vector3(-0.91, 0.94, -6.08)
+const HEADLIGHT_R_POS: Vector3 = Vector3(0.91, 0.94, -6.08)
 const HEADLIGHT_XENON_COLOR: Color = Color(1.0, 0.96, 0.88)
 
 const COCKPIT_LAYER_ROOTS: Array = [
@@ -108,6 +110,7 @@ func _ready() -> void:
 	_sync_initial_profile_settings()
 	_load_bus_visual()
 	_apply_visual_layers(_bus_visual, GameConstants.VISUAL_LAYER_WORLD)
+	_mount_cabin_module()
 	_apply_saved_profile_livery()
 	apply_modular_config(_read_profile_modular_config())
 	_setup_headlights()
@@ -516,6 +519,15 @@ func get_camera_rig() -> CameraRigScript:
 	return _camera_rig
 
 
+func get_cabin_module_node() -> Node3D:
+	if _bus_visual == null or not is_instance_valid(_bus_visual):
+		return null
+	var socket_cabin: Node3D = _bus_visual.find_child("Socket_CabinInterior", true, false) as Node3D
+	if socket_cabin == null:
+		return null
+	return socket_cabin.get_node_or_null(MOD_CABIN_NODE_NAME) as Node3D
+
+
 func get_modular_config() -> Dictionary:
 	return _modular_config.duplicate(true)
 
@@ -606,6 +618,25 @@ func apply_custom_livery(png_path: String) -> bool:
 	if not (clean_path.begins_with("user://liveries/") or clean_path.begins_with("res://assets/textures/liveries/")):
 		push_warning("[BusController] Rejected livery outside allowed directories: %s" % clean_path)
 		return false
+
+	# Bundled res:// liveries are remapped to .ctex inside exported mobile .pck archives:
+	# load them via ResourceLoader instead of raw FileAccess / Image.load().
+	if clean_path.begins_with("res://assets/textures/liveries/"):
+		if not ResourceLoader.exists(clean_path):
+			return false
+		var res_tex: Texture2D = ResourceLoader.load(clean_path, "Texture2D") as Texture2D
+		if res_tex == null:
+			return false
+		var rw: int = res_tex.get_width()
+		var rh: int = res_tex.get_height()
+		if rw < 1 or rh < 1 or rw > MAX_LIVERY_DIM or rh > MAX_LIVERY_DIM:
+			push_warning("[BusController] Rejected oversized resource livery (%dx%d > %d): %s" % [rw, rh, MAX_LIVERY_DIM, clean_path])
+			return false
+		var res_applied: bool = _apply_livery_texture_to_subtree(_bus_visual, res_tex)
+		if res_applied:
+			_custom_livery_tex = null
+		return res_applied
+
 	if not FileAccess.file_exists(clean_path):
 		return false
 
@@ -673,6 +704,18 @@ func _read_profile_modular_config() -> Dictionary:
 	return _modular_config.duplicate(true)
 
 
+func _mount_cabin_module() -> void:
+	if _bus_visual == null:
+		return
+	var socket_cabin: Node3D = _bus_visual.find_child("Socket_CabinInterior", true, false) as Node3D
+	if socket_cabin == null:
+		return
+	var cabin_path: String = str(_bus_spec.get("cabin_module_glb", DEFAULT_CABIN_MODULE_PATH)).strip_edges()
+	if cabin_path.is_empty():
+		cabin_path = DEFAULT_CABIN_MODULE_PATH
+	_mount_socket_glb(socket_cabin, MOD_CABIN_NODE_NAME, cabin_path, 0.0, GameConstants.VISUAL_LAYER_WORLD)
+
+
 func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String, local_rot_y: float, visual_layer: int) -> void:
 	if socket_node == null:
 		return
@@ -717,12 +760,13 @@ func _apply_dash_trim_style(style: String) -> void:
 	if _bus_visual == null:
 		return
 	var is_carbon: bool = (style == "carbon")
-	var tex_path: String = DASH_TRIM_CARBON_PATH if is_carbon else DASH_TRIM_WOOD_PATH
+	var tex_path: String = _resolve_dash_trim_path(is_carbon)
+	var fallback_path: String = DASH_TRIM_CARBON_PATH if is_carbon else DASH_TRIM_WOOD_PATH
 	var target_roughness: float = 0.28 if is_carbon else 0.24
 	var target_metallic: float = 0.16 if is_carbon else 0.04
 	var fallback_color: Color = Color(0.14, 0.15, 0.17) if is_carbon else Color(0.36, 0.20, 0.10)
 
-	var trim_tex: Texture2D = _load_dash_trim_texture(style, tex_path)
+	var trim_tex: Texture2D = _load_dash_trim_texture(style, tex_path, fallback_path)
 	var applied_any: bool = _apply_dash_trim_recursive(_bus_visual, trim_tex, target_roughness, target_metallic, fallback_color)
 
 	var inlay_node: Node = _bus_visual.find_child("Dash_Trim_Inlay", true, false)
@@ -741,14 +785,29 @@ func _apply_dash_trim_style(style: String) -> void:
 					mi.material_override = dup
 
 
-func _load_dash_trim_texture(style: String, tex_path: String) -> Texture2D:
-	if _dash_trim_tex_cache.has(style):
-		return _dash_trim_tex_cache[style] as Texture2D
+func _resolve_dash_trim_path(is_carbon: bool) -> String:
+	var spec_key: String = "dash_trim_carbon_path" if is_carbon else "dash_trim_wood_path"
+	var fallback_path: String = DASH_TRIM_CARBON_PATH if is_carbon else DASH_TRIM_WOOD_PATH
+	var candidate: String = str(_bus_spec.get(spec_key, "")).strip_edges()
+	if not candidate.is_empty() and ResourceLoader.exists(candidate):
+		return candidate
+	return fallback_path
+
+
+func _load_dash_trim_texture(style: String, tex_path: String, fallback_path: String) -> Texture2D:
+	var cache_key: String = "%s|%s" % [style, tex_path]
+	if _dash_trim_tex_cache.has(cache_key):
+		return _dash_trim_tex_cache[cache_key] as Texture2D
 	if ResourceLoader.exists(tex_path):
 		var loaded: Texture2D = ResourceLoader.load(tex_path, "Texture2D") as Texture2D
 		if loaded != null:
-			_dash_trim_tex_cache[style] = loaded
+			_dash_trim_tex_cache[cache_key] = loaded
 			return loaded
+	if fallback_path != tex_path and ResourceLoader.exists(fallback_path):
+		var fb_loaded: Texture2D = ResourceLoader.load(fallback_path, "Texture2D") as Texture2D
+		if fb_loaded != null:
+			_dash_trim_tex_cache[cache_key] = fb_loaded
+			return fb_loaded
 	return null
 
 

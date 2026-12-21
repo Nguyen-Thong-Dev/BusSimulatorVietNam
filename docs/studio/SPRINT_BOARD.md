@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.5` (High-Craft Modular Sleeper Bus Platform — **RELEASED / UNANIMOUS 3-PILLAR QA PASS**)
+> **Current Version:** `v0.1.6` (Hero 20-VIP Sleeper Coach Replacement & Staging Archive — **SIGNED OFF / UNANIMOUS 3-PILLAR QA PASS**)
 > **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
@@ -23,21 +23,29 @@
 ---
 
 ## Ready
-- **`BSVN-020` (`v0.2.0`):** Ready for Founder kickoff after playtesting `v0.1.5` High-Craft Modular Coach on SideStore `.ipa` & Android `.apk`.
+- **`BSVN-020` (`v0.2.0`):** Ready for Founder kickoff after real-device playtesting of `v0.1.6` Hero 20-VIP Sleeper Coach (or Round 5 polish if requested).
 
 ---
 
 ## In Progress
-*(Empty — `v0.1.5` closed out cleanly.)*
+*(Empty — `v0.1.6` closed out cleanly.)*
 
 ---
 
 ## In QA
-*(Empty — `0` open `P0`, `0` open `P1`, `0` open `P2`.)*
+*(Empty — `0` open `P0`, `0` open `P1`, `2` non-blocking `P2` polish items.)*
 
 ---
 
 ## Done
+- **`BSVN-016` (`v0.1.6` — 2026-12-21) — Official Hero 20-VIP Sleeper Coach Replacement & Staging Preservation (Unanimous 3-Pillar Independent QA Sign-Off):**
+  - **Official Hero Coach Replacement (`vn_sleeper_40.glb` + `modules/mod_cabin_20vip.glb`):** Promoted approved Round 4 Hero Sleeper Coach directly into production (`47,932` base tris, `2,628.4 KB`, `15` materials, `53/53` contract nodes/sockets incl. `Anchor_CockpitEye`, `4,700`-tri Hero steering wheel with multifunction pods + PBR normal maps on dash vinyl & wheel leather, watertight A-pillar swan-neck mirror stalks & recessed mirror bezels, flush crimson visor-off roof brow, `99.8%` outward flank normals, multi-color VN night LEDs, `2048x2048` BUSSID default/template liveries) plus modular 5-bay instanced 20-VIP walnut cabin (`22,818` rendered / `5,102` unique tris, `470.8 KB`, `6` mats, zero-clip clearances `CurtVsBed +7.0cm`, `LadVsBed +6.0cm`, `BedWallInset +10.6cm`, full-length warm ceiling LED strip & rear WC door). Rebuilt all 4 front exterior modules (`mod_grille_chrome/sport`, `mod_sun_visor`, `mod_led_board`) contoured flush to the new coach nose + baked-AO Wood & 2x2 Carbon dash trim textures (`76,990 <= 80,000` combined active tris).
+  - **Staging Backup Preserved & Export-Excluded:** Kept `assets/models/buses/staging/` 100% preserved & SHA-256 synced with production while excluding `assets/models/buses/staging/*` on both iOS & Android in `export_presets.cfg` (total exported mobile `assets/` = `6.76 MB << 150 MB`; exact `7/7` empty CI signing placeholders intact).
+  - **Runtime & Optics Upgrades (`BusController.gd`, `CameraRig.gd`, `data/buses.json`):** Auto-mounted `Socket_CabinInterior` (`_ModCabin` on `VISUAL_LAYER_WORLD` + `get_cabin_module_node()`), upgraded `CameraRig` to commanding `Anchor_CockpitEye (-0.68, 2.28, -4.24)` / `FOV=62` / `Pitch=-8` / `near=0.06` / unobstructed `REVERSE_CAM (Z=+6.22)` / per-bus `buses.json` optics & dash trim paths, made `apply_custom_livery()` mobile `.pck` export-safe (`ResourceLoader.load` for `res://`, pre-decode JetSam OOM protection for `user://liveries/`), and added `test_wave3_v016_mobihome_20vip.gd` (`[4/4]` CI gate).
+  - **Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; Wave 0 `9/9`, Wave 1 `29/29`, Wave 2 `21/21`, Wave 3 `13/13`, `0` ObjectDB/Resource leaks on Dummy & WASAPI; `6.76 MB` exported `assets/`).
+    - Pillar 2 (`qa-gameplay-tester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; Round 2 Live Vulkan `24/24 PASS`, Peak `170` DC, daytime 1P crushed blacks `1.54-2.08% < 5.0%`, `0` leaks; all 12 official + 6 diagnostic PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`): **`PASS_WITH_P2`** (`0` P0, `0` P1; all 6 no-cheat Live Vulkan suites PASS, `4,992.2 m` driven, `906` inputs, `3/3` hairpins, `4/4` seams, `20/20` mid-drive modular swaps at `43.8 km/h`, `4/4` save migration profiles, Peak `220/350` DC, `0` leaks).
 - **`BSVN-015` (`v0.1.5` — 2026-12-21) — High-Craft Modular Sleeper Bus Platform (Unanimous 3-Pillar Independent QA PASS):**
   - **Continuous Sculpted Unibody Coach (`vn_sleeper_40.glb`):** Zero Box-Stacking BUSSID-grade rebuild in Blender 5.3 MCP (`31,892` base tris / `38,072` combined with all active modules `<= 44,500`, exact `12` materials, `1.45 MB`, `52/52` nodes & sockets): rounded aerodynamic nose, Bi-LED twin projectors + DRL, true circular cut wheel arches + deep wheel wells + mudflaps, flush curved glazing & dark-backed rear window cleanly above intact `"VIETBUS 120S"`, yellow `"51B-12040"` front & rear VN commercial plates, aerodynamic curved mirror arms, flush roof brow, and sharp-bevel doors.
   - **High-Craft 1P Cockpit:** Continuous contoured dashboard (`dash_grain_albedo.jpg` calibrated to `2.91-3.44%` daytime crushed black), swappable glossy Burled Walnut Wood & 2x2 Woven Carbon Fiber dash trim inlay (`mat_dash_trim`), sculpted 4-spoke leather steering wheel with `+22.2 px` clear margin (`0%` LCD/dial overlap), animated `Stalk_Left`/`Stalk_Right` column stalks, `Pedal_Gas`/`Pedal_Brake` floor pedals, 4 chrome AC vents, curved chrome entry grab rail, and 8 backlit ISO icon automotive rocker switches (`8/8` live 3D raycast hits).

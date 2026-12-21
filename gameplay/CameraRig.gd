@@ -2,19 +2,19 @@ class_name CameraRig
 extends Node3D
 
 # 5-Mode Sleeper Bus Camera Rig + Dual 30Hz Alternating Real 3D Rear-View Mirrors
-# Calibrated 1P Cockpit & Mirror Anchors (BUG-V010-004):
-# - Driver 1P Eye Base: (-0.68, 2.20, -4.18), Pitch -6.5 deg, FOV 74
-# - Mirror L Cam Mount: (-1.38, 2.22, -5.60)
-# - Mirror R Cam Mount: ( 1.32, 2.22, -6.20)
-# - Reverse Cam Mount:  ( 0.00, 3.15,  6.10)
+# Calibrated 1P Cockpit & Mirror Anchors (v0.1.6 Hero Mobihome 20-VIP):
+# - Driver 1P Eye Base: (-0.68, 2.28, -4.24), Pitch -8.0 deg, FOV 62.0, near 0.06
+# - Mirror L Cam Mount: (-1.42, 2.26, -5.54)
+# - Mirror R Cam Mount: ( 1.32, 2.26, -6.36)
+# - Reverse Cam Mount:  ( 0.00, 3.12,  6.22)
 
-const COCKPIT_EYE_BASE: Vector3 = Vector3(-0.68, 2.20, -4.18)
-const COCKPIT_BASE_PITCH_DEG: float = -6.5
-const MIRROR_L_POS: Vector3 = Vector3(-1.38, 2.22, -5.60)
-const MIRROR_R_POS: Vector3 = Vector3(1.32, 2.22, -6.20)
-const REVERSE_CAM_POS: Vector3 = Vector3(0.0, 3.15, 6.10)
+const COCKPIT_EYE_BASE: Vector3 = Vector3(-0.68, 2.28, -4.24)
+const COCKPIT_BASE_PITCH_DEG: float = -8.0
+const MIRROR_L_POS: Vector3 = Vector3(-1.42, 2.26, -5.54)
+const MIRROR_R_POS: Vector3 = Vector3(1.32, 2.26, -6.36)
+const REVERSE_CAM_POS: Vector3 = Vector3(0.0, 3.12, 6.22)
 
-const COCKPIT_FOV: float = 74.0
+const COCKPIT_FOV: float = 62.0
 const CHASE_3P_FOV: float = 62.0
 const CHASE_FAR_FOV: float = 60.0
 const ORBIT_FOV: float = 54.0
@@ -42,6 +42,14 @@ var camera_mode: int = GameConstants.CameraMode.COCKPIT_1P
 
 var _bus: VehiclePhysicsScript = null
 var _main_camera: Camera3D = null
+
+# --- Per-Bus Calibrated Camera Anchors & Optics (v0.1.6) ---
+var _cockpit_eye_local: Vector3 = COCKPIT_EYE_BASE
+var _cockpit_base_pitch_deg: float = COCKPIT_BASE_PITCH_DEG
+var _cockpit_fov: float = COCKPIT_FOV
+var _mirror_l_pos: Vector3 = MIRROR_L_POS
+var _mirror_r_pos: Vector3 = MIRROR_R_POS
+var _reverse_cam_pos: Vector3 = REVERSE_CAM_POS
 
 # --- Dual Mirror SubViewports (256x384, alternating 30Hz, Layer 1 ONLY) ---
 var _mirror_vp_l: SubViewport = null
@@ -99,6 +107,7 @@ func _exit_tree() -> void:
 
 func setup(bus: VehiclePhysicsScript, bus_visual: Node3D) -> void:
 	_bus = bus
+	_apply_bus_spec_optics()
 	bind_mirror_surfaces(bus_visual)
 	snap_to_bus()
 
@@ -106,8 +115,15 @@ func setup(bus: VehiclePhysicsScript, bus_visual: Node3D) -> void:
 func bind_mirror_surfaces(bus_visual: Node3D) -> void:
 	_mirror_surface_l = null
 	_mirror_surface_r = null
+	_cockpit_eye_local = COCKPIT_EYE_BASE
 	if bus_visual == null:
 		return
+
+	var eye_anchor: Node3D = bus_visual.find_child("Anchor_CockpitEye", true, false) as Node3D
+	if eye_anchor != null:
+		var local_pos: Vector3 = _compute_local_pos_in_root(eye_anchor, bus_visual)
+		if local_pos.is_finite():
+			_cockpit_eye_local = local_pos
 
 	_mirror_surface_l = _find_mesh_by_name(bus_visual, "MirrorSurface_L")
 	_mirror_surface_r = _find_mesh_by_name(bus_visual, "MirrorSurface_R")
@@ -148,6 +164,22 @@ func get_camera_mode_id() -> String:
 
 func get_main_camera() -> Camera3D:
 	return _main_camera
+
+
+func get_cockpit_eye_local() -> Vector3:
+	return _cockpit_eye_local
+
+
+func get_cockpit_fov() -> float:
+	return _cockpit_fov
+
+
+func get_cockpit_base_pitch_deg() -> float:
+	return _cockpit_base_pitch_deg
+
+
+func get_reverse_cam_pos() -> Vector3:
+	return _reverse_cam_pos
 
 
 func get_mirror_viewports() -> Array[SubViewport]:
@@ -232,8 +264,8 @@ func _build_main_camera() -> void:
 	_main_camera.name = "MainCamera"
 	_main_camera.top_level = true
 	_main_camera.cull_mask = GameConstants.VISUAL_MASK_MAIN_CAM
-	_main_camera.fov = COCKPIT_FOV
-	_main_camera.near = 0.08
+	_main_camera.fov = _cockpit_fov
+	_main_camera.near = 0.06
 	_main_camera.far = 1800.0
 	_main_camera.current = true
 	add_child(_main_camera)
@@ -345,14 +377,14 @@ func _update_seat_suspension(dt: float) -> void:
 
 
 func _update_cockpit_camera() -> void:
-	var local_eye: Vector3 = COCKPIT_EYE_BASE + Vector3(0.0, _seat_y, 0.0)
-	var base_pitch_rad: float = deg_to_rad(COCKPIT_BASE_PITCH_DEG)
+	var local_eye: Vector3 = _cockpit_eye_local + Vector3(0.0, _seat_y, 0.0)
+	var base_pitch_rad: float = deg_to_rad(_cockpit_base_pitch_deg)
 	var look_basis: Basis = (
 		Basis(Vector3.UP, _cockpit_look_yaw)
 		* Basis(Vector3.RIGHT, base_pitch_rad + _cockpit_look_pitch + _seat_pitch_rad)
 		* Basis(Vector3.BACK, _seat_roll_rad)
 	)
-	_main_camera.fov = COCKPIT_FOV
+	_main_camera.fov = _cockpit_fov
 	_main_camera.global_transform = _bus.global_transform * Transform3D(look_basis, local_eye)
 
 
@@ -403,10 +435,10 @@ func _update_orbit_camera(dt: float) -> void:
 
 
 func _update_reverse_camera() -> void:
-	# Mounted at (0.0, 3.15, 6.10) looking rear (+Z) and downward (-26 deg), wide FOV 85
+	# Mounted at _reverse_cam_pos looking rear (+Z) and downward (-26 deg), wide FOV 85
 	var rev_basis: Basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-26.0))
 	_main_camera.fov = REVERSE_FOV
-	_main_camera.global_transform = _bus.global_transform * Transform3D(rev_basis, REVERSE_CAM_POS)
+	_main_camera.global_transform = _bus.global_transform * Transform3D(rev_basis, _reverse_cam_pos)
 
 
 func _cast_camera_spring(pivot: Vector3, dir: Vector3, max_dist: float, min_dist: float) -> float:
@@ -444,8 +476,8 @@ func _update_mirrors() -> void:
 	# Sync mirror cameras to bus exterior mirror housings
 	var left_basis: Basis = Basis(Vector3.UP, deg_to_rad(172.0)) * Basis(Vector3.RIGHT, deg_to_rad(-6.0))
 	var right_basis: Basis = Basis(Vector3.UP, deg_to_rad(-172.0)) * Basis(Vector3.RIGHT, deg_to_rad(-6.0))
-	_mirror_cam_l.global_transform = _bus.global_transform * Transform3D(left_basis, MIRROR_L_POS)
-	_mirror_cam_r.global_transform = _bus.global_transform * Transform3D(right_basis, MIRROR_R_POS)
+	_mirror_cam_l.global_transform = _bus.global_transform * Transform3D(left_basis, _mirror_l_pos)
+	_mirror_cam_r.global_transform = _bus.global_transform * Transform3D(right_basis, _mirror_r_pos)
 
 	# Warmup guarantees both mirrors render on entry to 1P, then alternating 30Hz (1 viewport/frame)
 	if _mirror_warmup_frames > 0:
@@ -484,6 +516,70 @@ func _is_seat_suspension_enabled() -> bool:
 	if ps != null:
 		return bool(ps.get("cockpit_seat_suspension"))
 	return true
+
+
+func _apply_bus_spec_optics() -> void:
+	_cockpit_base_pitch_deg = COCKPIT_BASE_PITCH_DEG
+	_cockpit_fov = COCKPIT_FOV
+	_mirror_l_pos = MIRROR_L_POS
+	_mirror_r_pos = MIRROR_R_POS
+	_reverse_cam_pos = REVERSE_CAM_POS
+	if _bus == null or not is_instance_valid(_bus) or not _bus.has_method("get_bus_spec"):
+		return
+	var spec_v: Variant = _bus.call("get_bus_spec")
+	if not (spec_v is Dictionary):
+		return
+	var spec: Dictionary = spec_v as Dictionary
+	if spec.has("cockpit_fov_deg"):
+		var raw_fov: Variant = spec["cockpit_fov_deg"]
+		if typeof(raw_fov) == TYPE_FLOAT or typeof(raw_fov) == TYPE_INT:
+			var parsed_fov: float = float(raw_fov)
+			if is_finite(parsed_fov):
+				_cockpit_fov = clampf(parsed_fov, 35.0, 100.0)
+	if spec.has("cockpit_pitch_deg"):
+		var raw_pitch: Variant = spec["cockpit_pitch_deg"]
+		if typeof(raw_pitch) == TYPE_FLOAT or typeof(raw_pitch) == TYPE_INT:
+			var parsed_pitch: float = float(raw_pitch)
+			if is_finite(parsed_pitch):
+				_cockpit_base_pitch_deg = clampf(parsed_pitch, -45.0, 45.0)
+	_mirror_l_pos = _parse_vec3_spec(spec, "mirror_l_cam_pos", MIRROR_L_POS)
+	_mirror_r_pos = _parse_vec3_spec(spec, "mirror_r_cam_pos", MIRROR_R_POS)
+	_reverse_cam_pos = _parse_vec3_spec(spec, "reverse_cam_pos", REVERSE_CAM_POS)
+
+
+func _parse_vec3_spec(spec: Dictionary, key: String, fallback: Vector3) -> Vector3:
+	if not spec.has(key):
+		return fallback
+	var raw: Variant = spec[key]
+	if raw is Vector3:
+		var v3: Vector3 = raw as Vector3
+		return v3 if v3.is_finite() else fallback
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() == 3:
+			var valid_nums: bool = true
+			for i: int in range(3):
+				var t: int = typeof(arr[i])
+				if t != TYPE_FLOAT and t != TYPE_INT:
+					valid_nums = false
+					break
+			if valid_nums:
+				var parsed := Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+				if parsed.is_finite():
+					return parsed
+	return fallback
+
+
+func _compute_local_pos_in_root(node: Node3D, root_node: Node3D) -> Vector3:
+	if node == null or root_node == null or node == root_node:
+		return Vector3.ZERO
+	var xform: Transform3D = Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != root_node:
+		if cur is Node3D:
+			xform = (cur as Node3D).transform * xform
+		cur = cur.get_parent()
+	return xform.origin
 
 
 func _find_mesh_by_name(root_node: Node, target_name: String) -> MeshInstance3D:

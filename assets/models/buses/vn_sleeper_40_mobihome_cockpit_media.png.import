@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cyn330v218bgb"
-path="res://.godot/imported/vn_sleeper_40_vn_sleeper_40_default.png-d769468f937182b54f6666ad3f0631dc.ctex"
+uid="uid://nd6kp3viis7t"
+path="res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "cbb16efc297b1d1aeadc74f6917e8370"
+"md5": "6d9e6d7d33dc8a776ca582dd02add698"
 }
 
 [deps]
 
-source_file="res://assets/models/buses/vn_sleeper_40_vn_sleeper_40_default.png"
-dest_files=["res://.godot/imported/vn_sleeper_40_vn_sleeper_40_default.png-d769468f937182b54f6666ad3f0631dc.ctex"]
+source_file="res://assets/models/buses/vn_sleeper_40_mobihome_cockpit_media.png"
+dest_files=["res://.godot/imported/vn_sleeper_40_mobihome_cockpit_media.png-d8d3a8319a247d7f4a3e656c67bb6be6.ctex"]
 
 [params]
 

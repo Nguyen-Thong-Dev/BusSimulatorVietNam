@@ -42,3 +42,29 @@ Reproducible Blender 5.3 builders live in `tools/blender/` (`generate_textures.p
 - **High-Craft 1P Cockpit Standard:** Continuous wrap-around molded dashboard (textured matte automotive grain + swappable glossy walnut wood / woven carbon trim inlay `mat_dash_trim`), sculpted 4-spoke leather steering wheel with wide upper window guaranteeing **0% occlusion of `Dash_LCD_Surface` and analog Speed/RPM dials at 0 deg neutral**, dual animated steering-column stalks (`Stalk_Left`, `Stalk_Right`), floor pedals (`Pedal_Gas`, `Pedal_Brake`), 8 backlit symbol-labeled automotive rocker switches (`Btn_*`), louvered AC vents, curved chrome entry grab rail, bolstered air-ride driver seat, and a cleanly integrated frosted sliding glass rear partition.
 - **Modular Attachment Sockets (`Socket_*`):** Base coach stays `~32,000 - 38,000` tris (`<= 44,000` tris combined with all active modular attachments, `<= 12` material slots on base chassis, `< 8 MB` total GLB + module payload) so multiple coach generations and variants scale cleanly on mobile.
 
+## 6. Hero Mobihome 20-VIP Sleeper Platform Standard (`v0.1.6+`)
+Promoted in `v0.1.6` (`BSVN-016`) as the studio's official production flagship (`assets/models/buses/vn_sleeper_40.glb` + `assets/models/buses/modules/mod_cabin_20vip.glb`), replacing the legacy v0.1.5 procedural shell while preserving `assets/models/buses/staging/` as a non-exported Founder reference archive (`export_presets.cfg` `exclude_filter`).
+
+### 6.1 Hero Coach Geometry, Material & Draw-Call Budgets
+- **Base Coach (`vn_sleeper_40.glb`):**
+  - Dimensions: `2.51m W x 3.60m H x 12.22m L` (`Z: -6.04m..+6.18m`), tires flush on `Y = 0.0`, forward `-Z`.
+  - Triangle Budget: `41,000 - 52,000` tris (production build `~47,200` tris, `< 4.5 MB` GLB, `<= 15` materials).
+  - Direct-Sightline Hero Steering Wheel (`SteeringWheel`): `3,500 - 5,600` tris (`~4,700` tris), factory straight-ahead 4-spoke dish with illuminated multifunction thumb pods, chrome U-bezel, neutral VietBus diamond crest (zero real trademarks), and `512x512` lossless PNG stitched-leather normal map (`mat_swheel_leather`).
+  - Seamless OEM Cockpit (`Cockpit_Interior` + `Dash_Trim_Inlay`): continuous sculpted curved dashboard with weighted normals, `512x512` lossless PNG soft-touch vinyl normal map (`mat_interior_dash`), baked-AO swappable Wood (`mobihome_dash_trim_wood.jpg`) / 2x2 twill Carbon (`mobihome_dash_trim_carbon.jpg`, calibrated `mean_srgb` in `[0.32..0.44]`) trim, flush 8-switch walnut surround bezel, OEM `22.0 C AUTO A/C` climate panel, ribbed anti-slip rubber cab floor (`mat_cab_floor`), and contoured overhead header + passenger-cabin rearview mirror.
+  - Commanding 1P Perspective (`Anchor_CockpitEye` at `(-0.68, 2.28, -4.24)`, `Pitch = -8.0 deg`, `FOV = 62.0 deg`): strictly `> 0 px` LCD/gauge clearance above steering wheel rim, `0` eye-cone obstructions, both `MirrorSurface_L/R` (`doubleSided=false`) inside `1280x720`, and `8/8` `Btn_*` switches inside `[700..980] x [440..600]`.
+  - Iconic Vietnamese Night Accent Lighting (`mat_vn_led_glow`): multi-color roof-eave, waist, lower-skirt amber markers, and underbody LED strips (`emissiveStrength >= 2.2`, zero flare locators, zero rear-spoiler poke-through, zero luggage livery text overlap).
+- **Modular 20-VIP Private Sleeper Cabin (`modules/mod_cabin_20vip.glb` mounted at `Socket_CabinInterior` `(0,0,0)`):**
+  - 5 instanced bay nodes (`VIP_Bay_0..4`) sharing 1 glTF prototype mesh (`Proto_VIP_Bay_4Rooms`) = 20 enclosed honey-walnut private rooms (2 sides x 2 decks x 5 bays) + continuous sealed suede ceiling (`doubleSided=true`), woven corridor carpet with champagne-gold runner LEDs, chrome upper-bunk ladders, and rear `WC / NO SMOKING` door.
+  - Budget: `18,000 - 26,000` rendered tris (`~5,090` unique tris, `<= 6` materials, `< 1.5 MB` GLB).
+  - Zero-Clipping Invariant: pleated velvet curtains stop `>= 4.0 cm` above quilted mattresses, chrome ladders maintain `>= 3.0 cm` horizontal clearance from lower beds, mattresses stay inset `>= 2.0 cm` inside chamfered walnut privacy walls, and entire cabin stays strictly inside exterior shell AABB.
+- **Swappable Exterior Modules (`modules/mod_*.glb`):**
+  - All 8 exterior modules (`mod_grille_chrome`, `mod_grille_sport`, `mod_sun_visor`, `mod_led_board`, `mod_rim_alcoa_front/rear`, `mod_rim_standard_front/rear`) strictly `< 1,800` tris each, contoured directly to the Mobihome nose, upper windshield brow (zero 1P road obstruction at `FOV = 62`), and passenger dash curvature.
+  - Combined active coach + 20-VIP cabin + active exterior modules strictly `<= 80,000` rendered tris, holding Live Forward Mobile Vulkan Peak Draw Calls strictly `< 220` DC (well under studio `350` DC cap) at 60 FPS.
+
+### 6.2 `v0.1.6` Mobihome Custom Livery BUSSID UV Contract (`2048x2048` PNG)
+- Material slot `livery_body` preserves the exact orthographic Mobihome body-shell UV layout (verified non-flipped V against `vn_sleeper_40_template.png` and `vn_sleeper_40_default.png`, `2048x2048` lossless PNG):
+  - **LEFT FLANK (`HONG TRAI`), RIGHT FLANK (`HONG PHAI`), FRONT FASCIA (`MAT TRUOC`), REAR PANEL (`MAT SAU`), ROOF (`NOC XE`), and FRONT PLUG DOOR (`CUA TRUOC`)** with clean panel labels and thin wireframe guides on `assets/textures/liveries/vn_sleeper_40_template.png`.
+  - Default bundled livery (`assets/textures/liveries/vn_sleeper_40_default.png`) uses original royal crimson + pearl white + champagne-gold `VIETBUS VIP 20` styling with zero real-world operator or OEM trademarks (`ADR-0006`).
+- Reproducible `v0.1.6` builders & verifiers in `tools/blender/`: `generate_mobihome_staging_textures.py`, `generate_mobihome_interior_trims.py`, `convert_ets2_mobihome.py`, `build_mobihome_modules.py`, `verify_assets.py`, `verify_mobihome_staging.py`.
+
+

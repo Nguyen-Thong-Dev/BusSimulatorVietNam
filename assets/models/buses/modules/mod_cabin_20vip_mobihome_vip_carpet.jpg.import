@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mrk7d6l6i4oy"
-path="res://.godot/imported/vn_sleeper_40_dash_trim_wood.jpg-814cbf5436f6737333fe12d3cfdc8bf2.ctex"
+uid="uid://xaoqu882bwuc"
+path="res://.godot/imported/mod_cabin_20vip_mobihome_vip_carpet.jpg-d7e9a0bb6a24ea0ad236668bb715e7d7.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "72931cbb87ea1bf08965d50b36869fcd"
+"md5": "ed241a2f6accb63652db7667bbec5885"
 }
 
 [deps]
 
-source_file="res://assets/models/buses/vn_sleeper_40_dash_trim_wood.jpg"
-dest_files=["res://.godot/imported/vn_sleeper_40_dash_trim_wood.jpg-814cbf5436f6737333fe12d3cfdc8bf2.ctex"]
+source_file="res://assets/models/buses/modules/mod_cabin_20vip_mobihome_vip_carpet.jpg"
+dest_files=["res://.godot/imported/mod_cabin_20vip_mobihome_vip_carpet.jpg-d7e9a0bb6a24ea0ad236668bb715e7d7.ctex"]
 
 [params]
 

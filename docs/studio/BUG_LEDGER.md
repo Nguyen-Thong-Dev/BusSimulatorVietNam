@@ -6,10 +6,12 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 0 open `P2` — unanimous triple-PASS at `v0.1.5`!)*
+*(0 open `P0`, 0 open `P1`, 2 non-blocking `P2` polish items — unanimous 3-Pillar Independent QA Sign-Off at `v0.1.6`!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
+| `SCEN-v0.1.6-P2-01` | `P2` | `v0.1.6-qa1` | `eng-ux-av` | At `16:9` (`1280x720`), 2D `DrivingHUD` right gearbox strip overlaps `3/8` 3D cockpit switches (`0/8` overlap on `19.5:9` mobile; direct 3D raycasts work `8/8`) | OPEN |
+| `BUG-V016-P2-C` | `P2` | `v0.1.6-qa1` | `art-blender-lead` / `eng-vehicle-physics` | At resting `COCKPIT_1P` (`FOV=62, Pitch=-8`), `22.0 C AUTO A/C` is partially cropped at bottom edge and `VIETBUS NAV` sits below frame (visible cleanly on downward look) | OPEN |
 
 ---
 
@@ -39,3 +41,11 @@
 | `BUG-V015-004` | `P2` | `v0.1.5-qa1` | `art-blender-lead` | Smooth-shading dark smudges on 90-deg door borders & tiny bottom front-right corner slit | Conformed doors to tumblehome + split sharp perimeter bevels (`> 36 deg`), unified nose/flank corner & tucked kick-panel inside `X<1.16` | CLOSED |
 | `BUG-V015-005` | `P2` | `v0.1.5-qa1` | `eng-ux-av` | Player-facing `"Mam duc Alcoa"` label contained third-party wheel trademark (`ADR-0006`) | Renamed UI label in `ui/SettingsModal.gd:311` to `"Mam duc hop kim"` & cleaned Blender script comment | CLOSED |
 | `BUG-V015-006` | `P2` | `v0.1.5-qa1` | `eng-vehicle-physics` | `apply_modular_config()` unconditionally rebuilt all 7 sockets when only 1 option changed | Added `_applied_modular_config` diff check (with defensive missing-mount self-heal) in `gameplay/BusController.gd` | CLOSED |
+| `BUG-V016-001` | `P1` | `v0.1.6-qa1` | `art-blender-lead` | Shifting ETS2 `Mirror_R` arm inward/forward detached root from A-pillar (exposing open back-face hole on `19.5:9`) and hardcoded `MirrorSurface_L/R` quads slightly overhung curved maroon housings | Rebuilt watertight tubular swan-neck mirror arms anchored solidly into A-pillar bosses (`|X|=1.084/1.080m <= 1.16m`) + recessed `MirrorSurface_L/R` strictly inside dark inner bezels & maroon shells; guarded in `verify_assets.py` and verified in `qa_v016_visual_r2` | CLOSED |
+| `BUG-V016-002` | `P1` | `v0.1.6-qa1` | `art-blender-lead` | Original ETS2 exterior black brow bar remained baked inside `Body_Chassis` (`mat_trim_dark`) when `sun_visor_enabled=false`, causing `BUG-V015-003` regression & double-stacking with `mod_sun_visor.glb` | Stripped baked brow bar from `Body_Chassis` leaving clean flush crimson roof crown when visor OFF + single flush aerodynamic `mod_sun_visor.glb` when ON; automated `BrowClr=0` guard added in `verify_assets.py` & verified in `qa_v016_visual_r2` | CLOSED |
+| `BUG-V016-003` | `P1` | `v0.1.6-qa1` | `art-blender-lead` | Dark charcoal A-pillar/window frame (`mat_trim_dark`), lower dash (`mobihome_cockpit_charcoal_ao.jpg`) & wheel rim pushed daytime 1P `crushed < 0.06` to `5.59-5.66% >= 5.0%` | Lifted `mat_trim_dark` & baked cockpit/wheel charcoal shadow floors to satin automotive charcoal; daytime 1P crushed dropped to `1.54-2.08% < 5.0%` (both open sun & under canopy) and improved night wheel silhouette | CLOSED |
+| `BUG-V016-P2-A` | `P2` | `v0.1.6-qa1` | `art-blender-lead` | Tiny asphalt sliver visible at lower front-right bumper-to-skirt seam | Sealed lower front-right bumper corner with flush dark valance cap; verified in `qa_v016_visual_r2` | CLOSED |
+| `BUG-V016-P2-B` | `P2` | `v0.1.6-qa1` | `art-blender-lead` | High-chrome 20-VIP cabin ladders picked up bright blue sky IBL and corridor was dim (`luma=0.153`, `crush=8.39%`) | Added warm full-length ceiling LED strip & softened ladder finish to satin aluminum (`luma 0.173`, `crush 3.75%`); verified in `qa_v016_visual_r2` | CLOSED |
+| `AUDIT-V016-P2-01` | `P2` | `v0.1.6-qa1` | `eng-vehicle-physics` + `art-blender-lead` | Player-facing `buses.json` `display_name` & livery template legend contained `"Mobihome"` trademark string (`ADR-0006`) | Renamed `buses.json:5` to `"VietBus Grand VIP 20 (20 Phong VIP)"` and updated template legend to `"Model: vn_sleeper_40 (VietBus VIP 20)"`; verified by Pillar 1 Round 2 `PASS` | CLOSED |
+| `AUDIT-V016-P2-02` | `P2` | `v0.1.6-qa1` | `eng-platform-devops` | `test_wave3_v016_mobihome_20vip.gd` Check 5 checked non-existent `get_cockpit_eye_base` instead of `CameraRig.get_cockpit_eye_local()` | Wired direct `cam_rig.call("get_cockpit_eye_local")` assertion with hard fail sentinel; verified `13/13 PASS` | CLOSED |
+| `AUDIT-V016-P2-03` | `P2` | `v0.1.6-qa1` | `art-blender-lead` | Blender conversion/module scripts hardcoded local Windows session paths and ran `os.makedirs` at import time | Switched to `__file__`-derived `REPO_ROOT`, env vars (`BSVN_SCS_PATH`, `BSVN_FITMENT_DIR`, `BSVN_AUDIT_DIR`) + `tempfile.gettempdir()` fallback, and guarded `os.makedirs` inside `main()` / `--render-fitment` | CLOSED |
