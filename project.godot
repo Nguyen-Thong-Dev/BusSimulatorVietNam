@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Bus Simulator Viet Nam"
 config/description="Authentic Vietnamese Sleeper Bus Simulator (iOS SideStore/App Store & Android APK/Google Play)"
-config/version="0.1.9"
+config/version="0.1.10"
 run/main_scene="res://scenes/BootSplash.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/textures/icon_bsvn_1024.png"
@@ -33,6 +33,10 @@ window/vsync/vsync_mode=1
 [input_devices]
 
 pointing/emulate_touch_from_mouse=false
+
+[threading]
+
+worker_pool/max_threads=32
 
 [layer_names]
 

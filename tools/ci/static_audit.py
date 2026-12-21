@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import struct
 import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -11,6 +12,14 @@ EMOJI_RE = re.compile(
     r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\u25A0-\u25FF\uFE0F]"
 )
 IMPORT_UID_RE = re.compile(r'^uid="(uid://[^"]+)"', re.MULTILINE)
+COMPRESS_MODE2_RE = re.compile(r"^compress/mode=2\s*$", re.MULTILINE)
+SOURCE_FILE_RE = re.compile(r'^source_file="res://([^"]+)"', re.MULTILINE)
+JPEG_SOF_MARKERS = {
+    0xC0, 0xC1, 0xC2, 0xC3,
+    0xC5, 0xC6, 0xC7,
+    0xC9, 0xCA, 0xCB,
+    0xCD, 0xCE, 0xCF,
+}
 TEXT_EXTS = (".gd", ".json", ".gdshader", ".tscn", ".tres", ".md", ".cfg", ".yml", ".yaml", ".ps1", ".py")
 FORBIDDEN_DLC_EXTS = (
     ".gd", ".gdc", ".gde", ".gdshader", ".gdextension", ".cs",
@@ -20,12 +29,55 @@ FORBIDDEN_SECRET_EXTS = (".keystore", ".jks", ".p12", ".mobileprovision")
 SKIP_DIRS = {".git", ".godot", "__pycache__", "_staging", "build", "dist"}
 
 
+def _read_image_dims(abs_path: str):
+    ext = os.path.splitext(abs_path)[1].lower()
+    if ext == ".png":
+        with open(abs_path, "rb") as f:
+            hdr = f.read(24)
+        if len(hdr) >= 24 and hdr[:8] == b"\x89PNG\r\n\x1a\n" and hdr[12:16] == b"IHDR":
+            width, height = struct.unpack(">II", hdr[16:24])
+            return width, height
+        return None
+    if ext in (".jpg", ".jpeg"):
+        with open(abs_path, "rb") as f:
+            if f.read(2) != b"\xff\xd8":
+                return None
+            while True:
+                b = f.read(1)
+                if not b:
+                    return None
+                if b != b"\xff":
+                    continue
+                while b == b"\xff":
+                    b = f.read(1)
+                if not b:
+                    return None
+                marker = b[0]
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    continue
+                seg_len_bytes = f.read(2)
+                if len(seg_len_bytes) < 2:
+                    return None
+                seg_len = struct.unpack(">H", seg_len_bytes)[0]
+                if seg_len < 2:
+                    return None
+                if marker in JPEG_SOF_MARKERS:
+                    sof = f.read(5)
+                    if len(sof) < 5:
+                        return None
+                    _, height, width = struct.unpack(">BHH", sof)
+                    return width, height
+                f.seek(seg_len - 2, os.SEEK_CUR)
+    return None
+
+
 def main() -> int:
     errors = []
     scanned = 0
     json_count = 0
     glb_count = 0
     import_uid_count = 0
+    vram_tex_checked = 0
     seen_import_uids = {}
 
     for root, dirs, files in os.walk(REPO_ROOT):
@@ -52,22 +104,39 @@ def main() -> int:
                     errors.append(f"[GLB] Unreadable GLB {rel}: {exc}")
 
             if (
-                lower.startswith("assets/")
-                and lower.endswith(".import")
+                lower.endswith(".import")
                 and not lower.startswith("assets/models/buses/staging/")
             ):
                 try:
                     with open(fpath, "r", encoding="utf-8") as imp_f:
                         imp_text = imp_f.read()
-                    for uid_match in IMPORT_UID_RE.finditer(imp_text):
-                        uid_val = uid_match.group(1)
-                        import_uid_count += 1
-                        if uid_val in seen_import_uids and seen_import_uids[uid_val] != rel:
-                            errors.append(
-                                f"[UID] Duplicate .import UID {uid_val} across {seen_import_uids[uid_val]} and {rel}"
-                            )
-                        else:
-                            seen_import_uids[uid_val] = rel
+                    if lower.startswith("assets/"):
+                        for uid_match in IMPORT_UID_RE.finditer(imp_text):
+                            uid_val = uid_match.group(1)
+                            import_uid_count += 1
+                            if uid_val in seen_import_uids and seen_import_uids[uid_val] != rel:
+                                errors.append(
+                                    f"[UID] Duplicate .import UID {uid_val} across {seen_import_uids[uid_val]} and {rel}"
+                                )
+                            else:
+                                seen_import_uids[uid_val] = rel
+                    if COMPRESS_MODE2_RE.search(imp_text):
+                        src_match = SOURCE_FILE_RE.search(imp_text)
+                        src_rel = src_match.group(1) if src_match else rel[:-7]
+                        src_ext = os.path.splitext(src_rel)[1].lower()
+                        src_abs = os.path.join(REPO_ROOT, *src_rel.split("/"))
+                        if os.path.isfile(src_abs) and src_ext in (".png", ".jpg", ".jpeg"):
+                            vram_tex_checked += 1
+                            dims = _read_image_dims(src_abs)
+                            if dims is None:
+                                errors.append(
+                                    f"[VRAM_TEX] Unreadable PNG/JPEG header for compress/mode=2 texture {src_rel} ({rel})"
+                                )
+                            elif dims[0] != dims[1]:
+                                errors.append(
+                                    f"[VRAM_TEX] Non-square compress/mode=2 (.etc2.ctex) texture {src_rel} "
+                                    f"({dims[0]}x{dims[1]}) in {rel}; must be square or use compress/mode=0"
+                                )
                 except Exception as exc:
                     errors.append(f"[IMPORT] Failed reading {rel}: {exc}")
 
@@ -131,6 +200,7 @@ def main() -> int:
                 }
             required_project_settings = [
                 'run/main_scene="res://scenes/BootSplash.tscn"',
+                "worker_pool/max_threads=32",
                 'rendering_device/driver.ios="vulkan"',
                 "anti_aliasing/quality/msaa_3d=0",
                 "textures/vram_compression/import_etc2_astc=true",
@@ -145,7 +215,8 @@ def main() -> int:
 
     print(
         f"[AUDIT] Scanned {scanned} text/code/config files "
-        f"({json_count} JSON validated, {glb_count} GLB verified, {import_uid_count} .import UIDs checked)."
+        f"({json_count} JSON validated, {glb_count} GLB verified, "
+        f"{import_uid_count} .import UIDs checked, {vram_tex_checked} VRAM textures verified)."
     )
     if errors:
         for err in errors:

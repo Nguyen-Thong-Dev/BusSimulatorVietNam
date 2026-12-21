@@ -61,9 +61,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.9")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.10")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.9"
+		ver = "0.1.10"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -132,9 +132,10 @@ func _remove_dir_contents_recursive(abs_dir: String) -> void:
 					child_files.append(child_abs)
 			entry = da.get_next()
 		da.list_dir_end()
+	# Preserve subdirectories created at engine boot by ShaderRD (Main::setup2)
+	# so ShaderRD::_save_to_cache() writes all newly pre-warmed .cache files cleanly.
 	for sub_abs: String in child_dirs:
 		_remove_dir_contents_recursive(sub_abs)
-		DirAccess.remove_absolute(sub_abs)
 	for file_abs: String in child_files:
 		DirAccess.remove_absolute(file_abs)
 

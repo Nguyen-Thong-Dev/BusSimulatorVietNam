@@ -1,14 +1,15 @@
 extends SceneTree
 
-# Wave 6 v0.1.9 iOS Boot Splash, MoltenVK Driver & Material-Attribute Safety Gate
+# Wave 6 v0.1.10 iOS Boot Splash, #125817 Shader Pre-Warmer, MoltenVK Driver & Material-Attribute Safety Gate
 # Verifies:
-# 1. ProjectSettings & export_presets.cfg v0.1.9 iOS boot-safety invariants
-#    (version="0.1.9", main_scene="res://scenes/BootSplash.tscn", driver.ios="vulkan",
-#     msaa_3d=0, import_etc2_astc=true, 7/7 empty signing placeholders)
-# 2. ProfileState.ensure_shader_cache_version_currency isolated upgrade purge ("0.1.8" -> "0.1.9"),
-#    same-version preservation ("0.1.9" -> false), traversal rejection, and temp cleanup
-# 3. Simulated v0.1.7/v0.1.8 iPhone player profile + res://scenes/BootSplash.tscn fast Frame 1
-#    (< 500 ms, 0 Node3D, 0 SubViewport) and clean threaded/fallback transition to Main
+# 1. ProjectSettings & export_presets.cfg v0.1.10 iOS boot-safety invariants
+#    (version="0.1.10", main_scene="res://scenes/BootSplash.tscn", worker_pool/max_threads>=32,
+#     driver.ios="vulkan", msaa_3d=0, import_etc2_astc=true, 7/7 empty signing placeholders)
+# 2. ProfileState.ensure_shader_cache_version_currency isolated upgrade purge ("0.1.9" -> "0.1.10"),
+#    same-version preservation ("0.1.10" -> false), traversal rejection, and temp cleanup
+# 3. Simulated upgraded iPhone player profile + res://scenes/BootSplash.tscn fast Frame 1
+#    (< 500 ms, 0 Node3D, 0 SubViewport), 4-phase sequential pre-warmer (>= 38 shaders, >= 18 assets),
+#    BUG-V019-P2-01 parent_node == tree.root current_scene guard, and clean transition to Main
 # 4. Main scene integrity after BootSplash transition (EnvironmentLighting, WorldStreamer,
 #    PlayerBus, BusVisual 55/55 contract nodes incl. ParkingBrakeLever & Door_Front_Arm,
 #    DrivingHUD, SettingsModal, modular_config["dash_trim_style"] == "carbon")
@@ -90,6 +91,18 @@ func _count_3d_and_subviewports(node: Node, counts: Dictionary) -> void:
 		counts["subvp"] = int(counts["subvp"]) + 1
 	for child: Node in node.get_children():
 		_count_3d_and_subviewports(child, counts)
+
+
+func _sample_boot_splash_counters(splash_id: int) -> Vector2i:
+	if not is_instance_id_valid(splash_id):
+		return Vector2i(-1, -1)
+	var obj: Object = instance_from_id(splash_id)
+	if obj == null or not (obj is Node):
+		return Vector2i(-1, -1)
+	var n: Node = obj as Node
+	var warmed: int = int(n.call("get_warmed_shader_count")) if n.has_method("get_warmed_shader_count") else 0
+	var preloaded: int = int(n.call("get_preloaded_asset_count")) if n.has_method("get_preloaded_asset_count") else 0
+	return Vector2i(warmed, preloaded)
 
 
 func _find_first_mesh(node: Node) -> MeshInstance3D:
@@ -207,7 +220,7 @@ func _teardown_main(main_node: Node) -> void:
 
 func _run_all() -> void:
 	var t_start_ms: int = Time.get_ticks_msec()
-	print("=== BSVN WAVE 6 v0.1.9 iOS BOOT SPLASH & MOBILE DRIVER GUARD GATE ===")
+	print("=== BSVN WAVE 6 v0.1.10 iOS BOOT SPLASH, SHADER PRE-WARMER & DRIVER GUARD GATE ===")
 	root.size = Vector2i(1280, 720)
 	if DisplayServer.get_name() == "headless":
 		root.content_scale_size = Vector2i(1280, 720)
@@ -223,7 +236,7 @@ func _run_all() -> void:
 	var dlc: Node = root.get_node_or_null("DLCManager")
 	if eb == null or gc == null or dc == null or ps == null or dlc == null:
 		_check("Boot 0: Core autoloads active", false, "missing_core_autoloads")
-		print("=== BSVN WAVE 6 v0.1.9 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+		print("=== BSVN WAVE 6 v0.1.10 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 		quit(1)
 		return
 
@@ -232,16 +245,18 @@ func _run_all() -> void:
 	var existing_save_bytes: PackedByteArray = FileAccess.get_file_as_bytes(gc.SAVE_FILE_PATH) if had_existing_save else PackedByteArray()
 
 	# ------------------------------------------------------------------------
-	# Check 1: ProjectSettings & export_presets.cfg v0.1.9 iOS Boot Invariants
+	# Check 1: ProjectSettings & export_presets.cfg v0.1.10 iOS Boot Invariants
 	# ------------------------------------------------------------------------
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var main_scene_setting: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
+	var worker_max_threads: int = int(ProjectSettings.get_setting("threading/worker_pool/max_threads", -1))
 	var ios_driver: String = str(ProjectSettings.get_setting("rendering/rendering_device/driver.ios", ""))
 	var msaa_3d: int = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", -1))
 	var etc2_astc: bool = bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc", false))
 
 	var proj_cfg := ConfigFile.new()
 	var proj_err: Error = proj_cfg.load("res://project.godot")
+	var raw_worker_max_threads: int = int(proj_cfg.get_value("threading", "worker_pool/max_threads", -1)) if proj_err == OK else -1
 	var raw_ios_driver: String = str(proj_cfg.get_value("rendering", "rendering_device/driver.ios", "")) if proj_err == OK else ""
 	var raw_msaa_3d: int = int(proj_cfg.get_value("rendering", "anti_aliasing/quality/msaa_3d", -1)) if proj_err == OK else -1
 	proj_cfg = null
@@ -268,25 +283,28 @@ func _run_all() -> void:
 	)
 
 	_check(
-		"Check 1: ProjectSettings & export_presets.cfg enforce v0.1.9 BootSplash.tscn, driver.ios=vulkan, msaa_3d=0, ETC2/ASTC=true & 7/7 signing placeholders",
-		cfg_ver == "0.1.9"
+		"Check 1: ProjectSettings & export_presets.cfg enforce v0.1.10 BootSplash.tscn, worker_pool/max_threads>=32, driver.ios=vulkan, msaa_3d=0, ETC2/ASTC=true & 7/7 signing placeholders",
+		cfg_ver == "0.1.10"
 		and main_scene_setting == "res://scenes/BootSplash.tscn"
+		and worker_max_threads >= 32
 		and ios_driver == "vulkan"
 		and msaa_3d == 0
 		and etc2_astc == true
 		and proj_err == OK
+		and raw_worker_max_threads >= 32
 		and raw_ios_driver == "vulkan"
 		and raw_msaa_3d == 0
 		and exp_err == OK
-		and ios_short_ver == "0.1.9"
-		and ios_build_ver == "6"
-		and and_ver_name == "0.1.9"
-		and and_ver_code == 6
+		and ios_short_ver == "0.1.10"
+		and ios_build_ver == "7"
+		and and_ver_name == "0.1.10"
+		and and_ver_code == 7
 		and ios_excl.contains("assets/models/buses/staging/*")
 		and and_excl.contains("assets/models/buses/staging/*")
 		and placeholders_ok,
-		"ver=%s main=%s ios_drv=(%s,%s) msaa=(%d,%d) astc=%s ios=(%s,%s) and=(%s,%d) placeholders=%s" % [
-			cfg_ver, main_scene_setting, ios_driver, raw_ios_driver, msaa_3d, raw_msaa_3d, str(etc2_astc),
+		"ver=%s main=%s threads=(%d,%d) ios_drv=(%s,%s) msaa=(%d,%d) astc=%s ios=(%s,%s) and=(%s,%d) placeholders=%s" % [
+			cfg_ver, main_scene_setting, worker_max_threads, raw_worker_max_threads,
+			ios_driver, raw_ios_driver, msaa_3d, raw_msaa_3d, str(etc2_astc),
 			ios_short_ver, ios_build_ver, and_ver_name, and_ver_code, str(placeholders_ok)
 		]
 	)
@@ -308,59 +326,59 @@ func _run_all() -> void:
 	DirAccess.make_dir_recursive_absolute(qa_nested_abs)
 	var f_ver_seed: FileAccess = FileAccess.open(qa_ver_path, FileAccess.WRITE)
 	if f_ver_seed != null:
-		f_ver_seed.store_string("0.1.8")
+		f_ver_seed.store_string("0.1.9")
 		f_ver_seed.close()
 	var f_dummy: FileAccess = FileAccess.open(qa_dummy_path, FileAccess.WRITE)
 	if f_dummy != null:
-		f_dummy.store_string("stale_v018_pipeline_cache")
+		f_dummy.store_string("stale_v019_pipeline_cache")
 		f_dummy.close()
 	var seeded_dummy_ok: bool = FileAccess.file_exists(qa_dummy_path)
 
 	var has_scache_api: bool = ps.has_method("ensure_shader_cache_version_currency")
 	var upgrade_returned_true: bool = false
 	var dummy_deleted_ok: bool = false
-	var stamped_ver_019: String = ""
+	var stamped_ver_0110: String = ""
 	var repeat_returned_false: bool = true
 	var fresh_preserved_ok: bool = false
 	var traversal_rejected_ok: bool = false
 
 	if has_scache_api:
-		upgrade_returned_true = bool(ps.call("ensure_shader_cache_version_currency", "0.1.9", qa_cache_dir, qa_ver_path))
+		upgrade_returned_true = bool(ps.call("ensure_shader_cache_version_currency", "0.1.10", qa_cache_dir, qa_ver_path))
 		dummy_deleted_ok = not FileAccess.file_exists(qa_dummy_path)
-		stamped_ver_019 = FileAccess.get_file_as_string(qa_ver_path).strip_edges() if FileAccess.file_exists(qa_ver_path) else ""
+		stamped_ver_0110 = FileAccess.get_file_as_string(qa_ver_path).strip_edges() if FileAccess.file_exists(qa_ver_path) else ""
 
 		DirAccess.make_dir_recursive_absolute(qa_nested_abs)
 		var f_fresh: FileAccess = FileAccess.open(qa_fresh_path, FileAccess.WRITE)
 		if f_fresh != null:
-			f_fresh.store_string("fresh_v019_moltenvk_cache")
+			f_fresh.store_string("fresh_v0110_moltenvk_cache")
 			f_fresh.close()
-		repeat_returned_false = not bool(ps.call("ensure_shader_cache_version_currency", "0.1.9", qa_cache_dir, qa_ver_path))
+		repeat_returned_false = not bool(ps.call("ensure_shader_cache_version_currency", "0.1.10", qa_cache_dir, qa_ver_path))
 		fresh_preserved_ok = FileAccess.file_exists(qa_fresh_path)
-		traversal_rejected_ok = not bool(ps.call("ensure_shader_cache_version_currency", "0.1.9", "user://_qa_wave6_scache/../shader_cache", qa_ver_path))
+		traversal_rejected_ok = not bool(ps.call("ensure_shader_cache_version_currency", "0.1.10", "user://_qa_wave6_scache/../shader_cache", qa_ver_path))
 
 	_remove_abs_tree(qa_scache_root_abs)
 	var cleaned_scache_tmp: bool = not DirAccess.dir_exists_absolute(qa_scache_root_abs)
 
 	_check(
-		"Check 2: ProfileState.ensure_shader_cache_version_currency purges stale 0.1.8 cache on 0.1.9 upgrade, preserves fresh 0.1.9 cache, rejects traversal & cleans temp",
+		"Check 2: ProfileState.ensure_shader_cache_version_currency purges stale 0.1.9 cache on 0.1.10 upgrade, preserves fresh 0.1.10 cache, rejects traversal & cleans temp",
 		has_scache_api
 		and seeded_dummy_ok
 		and upgrade_returned_true
 		and dummy_deleted_ok
-		and stamped_ver_019 == "0.1.9"
+		and stamped_ver_0110 == "0.1.10"
 		and repeat_returned_false
 		and fresh_preserved_ok
 		and traversal_rejected_ok
 		and cleaned_scache_tmp,
 		"api=%s seeded=%s upg=%s del=%s ver=%s rep_false=%s fresh=%s trav_rej=%s clean=%s" % [
 			str(has_scache_api), str(seeded_dummy_ok), str(upgrade_returned_true),
-			str(dummy_deleted_ok), stamped_ver_019, str(repeat_returned_false),
+			str(dummy_deleted_ok), stamped_ver_0110, str(repeat_returned_false),
 			str(fresh_preserved_ok), str(traversal_rejected_ok), str(cleaned_scache_tmp)
 		]
 	)
 
 	# ------------------------------------------------------------------------
-	# Check 3: Simulated Upgraded iPhone Profile + BootSplash.tscn Fast 2D Frame 1 & Transition to Main
+	# Check 3: Upgraded iPhone Profile + BootSplash.tscn 4-Phase Pre-Warmer, BUG-V019-P2-01 Guard & Main Handover
 	# ------------------------------------------------------------------------
 	if ps.has_method("reset_to_defaults"):
 		ps.call("reset_to_defaults")
@@ -377,17 +395,21 @@ func _run_all() -> void:
 	var t_splash_0_usec: int = Time.get_ticks_usec()
 	var splash_ps: PackedScene = load("res://scenes/BootSplash.tscn") as PackedScene
 	if splash_ps == null:
-		_check("Check 3: BootSplash.tscn fast 2D Frame 1 & transition to Main", false, "BootSplash.tscn_load_failed")
+		_check("Check 3: BootSplash.tscn fast 2D Frame 1, 4-Phase shader pre-warmer & transition to Main", false, "BootSplash.tscn_load_failed")
 		if ps.has_method("reset_to_defaults"):
 			ps.call("reset_to_defaults")
 		_restore_profile_save(gc, had_existing_save, existing_save_bytes, save_abs_path)
-		print("=== BSVN WAVE 6 v0.1.9 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+		print("=== BSVN WAVE 6 v0.1.10 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 		quit(1)
 		return
 
 	var splash_node: Node = splash_ps.instantiate()
 	splash_ps = null
 	var splash_is_2d_control: bool = splash_node is Control
+	var has_warmer_apis: bool = (
+		splash_node.has_method("get_warmed_shader_count")
+		and splash_node.has_method("get_preloaded_asset_count")
+	)
 	var splash_tree_counts: Dictionary = {"node3d": 0, "subvp": 0}
 	_count_3d_and_subviewports(splash_node, splash_tree_counts)
 	var splash_id: int = splash_node.get_instance_id()
@@ -398,10 +420,24 @@ func _run_all() -> void:
 	await process_frame
 	var frame1_ms: float = float(Time.get_ticks_usec() - t_splash_0_usec) / 1000.0
 
+	var max_warmed_shaders: int = 0
+	var max_preloaded_assets: int = 0
+	var initial_counts: Vector2i = _sample_boot_splash_counters(splash_id)
+	if initial_counts.x > max_warmed_shaders:
+		max_warmed_shaders = initial_counts.x
+	if initial_counts.y > max_preloaded_assets:
+		max_preloaded_assets = initial_counts.y
+
 	var transition_frame: int = -1
 	var t_wait_0: int = Time.get_ticks_msec()
 	var f_idx: int = 0
-	while (Time.get_ticks_msec() - t_wait_0) < 20000:
+	while (Time.get_ticks_msec() - t_wait_0) < 25000:
+		var live_counts: Vector2i = _sample_boot_splash_counters(splash_id)
+		if live_counts.x > max_warmed_shaders:
+			max_warmed_shaders = live_counts.x
+		if live_counts.y > max_preloaded_assets:
+			max_preloaded_assets = live_counts.y
+
 		var pbus_probe: Node = root.find_child("PlayerBus", true, false)
 		var has_pbus: bool = pbus_probe != null
 		pbus_probe = null
@@ -426,23 +462,40 @@ func _run_all() -> void:
 			main_node = pbus_any.get_parent().get_parent()
 
 	var splash_freed_ok: bool = (not is_instance_id_valid(splash_id)) and (root.get_node_or_null("BootSplash") == null)
+	var current_scene_bound_ok: bool = (main_node != null and current_scene == main_node)
+	var boot_splash_src: String = FileAccess.get_file_as_string("res://scenes/BootSplash.gd") if FileAccess.file_exists("res://scenes/BootSplash.gd") else ""
+	var has_root_parent_guard: bool = (
+		boot_splash_src.contains("parent_node == tree.root")
+		or boot_splash_src.contains("tree.root == parent_node")
+		or boot_splash_src.contains("== get_tree().root")
+	)
+	var bug_p2_01_guard_ok: bool = current_scene_bound_ok and has_root_parent_guard
+
 	_check(
-		"Check 3: BootSplash.tscn presents pure-2D Frame 1 (< 500 ms, 0 Node3D, 0 SubViewport) & transitions cleanly to Main while freeing itself",
+		"Check 3: BootSplash.tscn presents pure-2D Frame 1 (< 500 ms, 0 Node3D, 0 SubViewport), pre-warms >= 38 shaders & >= 18 assets, enforces BUG-V019-P2-01 guard & transitions cleanly to Main",
 		splash_is_2d_control
+		and has_warmer_apis
 		and int(splash_tree_counts["node3d"]) == 0
 		and int(splash_tree_counts["subvp"]) == 0
 		and frame1_ms < 500.0
+		and max_warmed_shaders >= 38
+		and max_preloaded_assets >= 18
 		and transition_frame >= 0
 		and main_node != null
-		and splash_freed_ok,
-		"is_ctrl=%s 3d=%d subvp=%d frame1_ms=%.2f trans_frame=%d main=%s splash_freed=%s" % [
+		and splash_freed_ok
+		and bug_p2_01_guard_ok,
+		"is_ctrl=%s apis=%s 3d=%d subvp=%d frame1_ms=%.2f shaders=%d assets=%d trans_frame=%d main=%s splash_freed=%s p2_01_guard=%s" % [
 			str(splash_is_2d_control),
+			str(has_warmer_apis),
 			int(splash_tree_counts["node3d"]),
 			int(splash_tree_counts["subvp"]),
 			frame1_ms,
+			max_warmed_shaders,
+			max_preloaded_assets,
 			transition_frame,
 			str(main_node != null),
-			str(splash_freed_ok)
+			str(splash_freed_ok),
+			str(bug_p2_01_guard_ok)
 		]
 	)
 
@@ -454,7 +507,7 @@ func _run_all() -> void:
 		if ps.has_method("reset_to_defaults"):
 			ps.call("reset_to_defaults")
 		_restore_profile_save(gc, had_existing_save, existing_save_bytes, save_abs_path)
-		print("=== BSVN WAVE 6 v0.1.9 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+		print("=== BSVN WAVE 6 v0.1.10 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 		quit(1)
 		return
 
@@ -584,5 +637,5 @@ func _run_all() -> void:
 	)
 
 	var elapsed_sec: float = float(Time.get_ticks_msec() - t_start_ms) / 1000.0
-	print("=== BSVN WAVE 6 v0.1.9 SUMMARY: PASSED=%d FAILED=%d TIME=%.2fs ===" % [_passed, _failed, elapsed_sec])
+	print("=== BSVN WAVE 6 v0.1.10 SUMMARY: PASSED=%d FAILED=%d TIME=%.2fs ===" % [_passed, _failed, elapsed_sec])
 	quit(0 if _failed == 0 else 1)
