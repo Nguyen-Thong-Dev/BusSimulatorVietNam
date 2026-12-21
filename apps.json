@@ -21,12 +21,21 @@
       "tintColor": "#D9381E",
       "category": "games",
       "screenshotURLs": [],
-      "version": "0.1.0",
-      "versionDate": "2026-12-20",
-      "versionDescription": "Bus Simulator Viet Nam v0.1.0 Market Test build - Core Sleeper Bus Driving Sandbox.",
-      "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.0/BusSimulatorVietNam-0.1.0-unsigned.ipa",
-      "size": 28109126,
+      "version": "0.1.5",
+      "versionDate": "2026-12-21",
+      "versionDescription": "Bus Simulator Viet Nam v0.1.5 Market Test build.",
+      "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.5/BusSimulatorVietNam-0.1.5-unsigned.ipa",
+      "size": 29622854,
       "versions": [
+        {
+          "version": "0.1.5",
+          "buildVersion": "2",
+          "date": "2026-12-21",
+          "localizedDescription": "Bus Simulator Viet Nam v0.1.5 Market Test build.",
+          "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.5/BusSimulatorVietNam-0.1.5-unsigned.ipa",
+          "size": 29622854,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "0.1.0",
           "buildVersion": "1",
