@@ -34,6 +34,17 @@ const ROAD_STEP_SPEEDBUMP: float = 0.35
 const SPEEDBUMP_MARGIN_M: float = 1.6
 const LUT_SUBSTEPS_PER_CP: int = 8
 
+const VIS_RANGE_FINE_DETAILS_M: float = 210.0
+const VIS_RANGE_EDGE_BARRIERS_M: float = 280.0
+const VIS_RANGE_TALL_PROPS_M: float = 310.0
+const VIS_RANGE_CANOPY_M: float = 420.0
+const VIS_RANGE_ROAD_TERRAIN_M: float = 520.0
+const VIS_RANGE_INFINITE_M: float = 0.0
+const SUBCHUNK_AABB_GROW_M: float = 18.0
+const LOCAL_CURSOR_MAX_DIST_SQ: float = 2500.0
+const LOCAL_CURSOR_LUT_HALF_WINDOW: int = 28
+const LOCAL_CURSOR_FALLBACK_DIST_SQ: float = 900.0
+
 var _route_id: String = ""
 var _is_closed_loop: bool = true
 var _total_length_m: float = 0.0
@@ -64,8 +75,16 @@ var _coarse_grid: Dictionary = {}
 var _world_root: Node3D = null
 var _zone_visual_roots: Dictionary = {}
 var _zone_aabbs: Dictionary = {}
+var _subchunk_roots: Array[Node3D] = []
+var _subchunk_aabbs: Array[AABB] = []
+var _subchunk_has_aabb: Array[bool] = []
+var _shared_prop_shapes: Dictionary = {}
 var _pooled_lamp_lights: Array[OmniLight3D] = []
 var _lamp_light_positions: PackedVector3Array = PackedVector3Array()
+
+# O(1) local-cursor cache for get_nearest_route_progress()
+var _last_nearest_lut_idx: int = -1
+var _last_nearest_query_pos: Vector3 = Vector3(INF, INF, INF)
 
 var _mat_asphalt: Material = null
 var _mat_yard_concrete: Material = null
@@ -95,7 +114,7 @@ func _exit_tree() -> void:
 	_clear_internal_state(false)
 
 
-func build_route(route_id: String = "rt00_test_corridor") -> bool:
+func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool = false) -> bool:
 	clear_route()
 
 	var route_dict: Dictionary = _load_route_json(route_id)
@@ -144,17 +163,40 @@ func build_route(route_id: String = "rt00_test_corridor") -> bool:
 		clear_route()
 		return false
 
-	_build_coarse_clearance_table()
 	_init_shared_materials()
+
+	var baked_path: String = "%s/%s.scn" % [GameConstants.BAKED_ROUTE_CACHE_DIR, _route_id]
+	if not force_procedural and ResourceLoader.exists(baked_path):
+		if _mount_baked_route_cache(baked_path):
+			_apply_shader_quality_uniforms()
+			set_time_lighting_factor(_night_factor)
+			set_wetness(_wetness)
+			return true
+		push_warning("RoadBuilder: baked cache '%s' failed to mount; falling back to procedural build." % baked_path)
+
+	_build_coarse_clearance_table()
 
 	_world_root = Node3D.new()
 	_world_root.name = "GeneratedRoute_%s" % _route_id
 	_world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world_root)
 
+	_subchunk_roots.clear()
+	_subchunk_roots.resize(GameConstants.ROUTE_TOTAL_SUBCHUNKS)
+	_subchunk_aabbs.clear()
+	_subchunk_aabbs.resize(GameConstants.ROUTE_TOTAL_SUBCHUNKS)
+	_subchunk_has_aabb.clear()
+	_subchunk_has_aabb.resize(GameConstants.ROUTE_TOTAL_SUBCHUNKS)
+	for ci: int in range(GameConstants.ROUTE_TOTAL_SUBCHUNKS):
+		_subchunk_aabbs[ci] = AABB()
+		_subchunk_has_aabb[ci] = false
+
 	_build_stats = {
 		"route_id": _route_id,
 		"total_length_m": _total_length_m,
+		"subchunk_count": GameConstants.ROUTE_TOTAL_SUBCHUNKS,
+		"total_subchunks": GameConstants.ROUTE_TOTAL_SUBCHUNKS,
+		"loaded_from_baked_cache": false,
 		"road_stations": 0,
 		"road_triangles": 0,
 		"curb_sidewalk_triangles": 0,
@@ -176,6 +218,12 @@ func build_route(route_id: String = "rt00_test_corridor") -> bool:
 	_build_guardrails()
 	_build_instanced_props()
 
+	# Persist pre-computed AABBs, stats & lamp anchor positions as metadata for < 25 ms .scn fast-mount
+	_world_root.set_meta("bsvn_subchunk_aabbs", _subchunk_aabbs.duplicate())
+	_world_root.set_meta("bsvn_zone_aabbs", _zone_aabbs.duplicate(true))
+	_world_root.set_meta("bsvn_build_stats", _build_stats.duplicate(true))
+	_world_root.set_meta("bsvn_lamp_positions", _lamp_light_positions.duplicate())
+
 	_apply_shader_quality_uniforms()
 	set_time_lighting_factor(_night_factor)
 	set_wetness(_wetness)
@@ -195,8 +243,14 @@ func _clear_internal_state(free_nodes: bool) -> void:
 
 	_zone_visual_roots.clear()
 	_zone_aabbs.clear()
+	_subchunk_roots.clear()
+	_subchunk_aabbs.clear()
+	_subchunk_has_aabb.clear()
+	_shared_prop_shapes.clear()
 	_pooled_lamp_lights.clear()
 	_lamp_light_positions = PackedVector3Array()
+	_last_nearest_lut_idx = -1
+	_last_nearest_query_pos = Vector3(INF, INF, INF)
 
 	_control_points.clear()
 	_zones.clear()
@@ -277,8 +331,16 @@ func get_build_stats() -> Dictionary:
 	return _build_stats.duplicate(true)
 
 
+func get_world_root() -> Node3D:
+	return _world_root
+
+
 func get_zone_aabbs() -> Dictionary:
 	return _zone_aabbs.duplicate(true)
+
+
+func get_subchunk_aabbs() -> Array[AABB]:
+	return _subchunk_aabbs.duplicate()
 
 
 func set_zone_visibility(zone_id: String, is_visible: bool) -> void:
@@ -286,6 +348,32 @@ func set_zone_visibility(zone_id: String, is_visible: bool) -> void:
 		var root: Node3D = _zone_visual_roots[zone_id] as Node3D
 		if root != null and is_instance_valid(root):
 			root.visible = is_visible
+
+
+func set_subchunk_visibility(chunk_idx: int, is_visible: bool) -> void:
+	if chunk_idx < 0 or chunk_idx >= _subchunk_roots.size():
+		return
+	var sc_root: Node3D = _subchunk_roots[chunk_idx]
+	if sc_root != null and is_instance_valid(sc_root):
+		sc_root.visible = is_visible
+
+
+func get_visible_subchunk_count() -> int:
+	var count: int = 0
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	for idx: int in range(_subchunk_roots.size()):
+		var sc: Node3D = _subchunk_roots[idx]
+		if sc == null or not is_instance_valid(sc) or not sc.visible:
+			continue
+		var z_idx: int = int(floor(float(idx) / float(maxi(subs_per_zone, 1))))
+		if z_idx >= 0 and z_idx < ZONE_ORDER.size():
+			var z_key: String = str(ZONE_ORDER[z_idx])
+			if _zone_visual_roots.has(z_key):
+				var z_vis: Node3D = _zone_visual_roots[z_key] as Node3D
+				if z_vis != null and is_instance_valid(z_vis) and not z_vis.visible:
+					continue
+		count += 1
+	return count
 
 
 func set_wetness(wet: float) -> void:
@@ -397,29 +485,57 @@ func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 			"lateral_m": 0.0,
 		}
 
-	var stride: int = 8
-	var best_coarse_idx: int = 0
+	var best_idx: int = 0
 	var best_dist_sq: float = INF
-	var i: int = 0
-	while i < n:
-		var d_sq: float = world_pos.distance_squared_to(_lut_pos[i])
-		if d_sq < best_dist_sq:
-			best_dist_sq = d_sq
-			best_coarse_idx = i
-		i += stride
+	var used_local_cursor: bool = false
 
-	var best_idx: int = best_coarse_idx
-	best_dist_sq = INF
-	for offset: int in range(-stride, stride + 1):
-		var idx: int = best_coarse_idx + offset
-		if _is_closed_loop:
-			idx = posmod(idx, n - 1)
-		else:
-			idx = clampi(idx, 0, n - 1)
-		var d_sq: float = world_pos.distance_squared_to(_lut_pos[idx])
-		if d_sq < best_dist_sq:
-			best_dist_sq = d_sq
-			best_idx = idx
+	# O(1) local-cursor window scan when query moved <= 50m from previous frame
+	if (
+		_last_nearest_lut_idx >= 0
+		and _last_nearest_lut_idx < n
+		and _last_nearest_query_pos.is_finite()
+		and world_pos.distance_squared_to(_last_nearest_query_pos) <= LOCAL_CURSOR_MAX_DIST_SQ
+	):
+		for offset: int in range(-LOCAL_CURSOR_LUT_HALF_WINDOW, LOCAL_CURSOR_LUT_HALF_WINDOW + 1):
+			var idx: int = _last_nearest_lut_idx + offset
+			if _is_closed_loop:
+				idx = posmod(idx, n - 1)
+			else:
+				idx = clampi(idx, 0, n - 1)
+			var d_sq: float = world_pos.distance_squared_to(_lut_pos[idx])
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_idx = idx
+		if best_dist_sq <= LOCAL_CURSOR_FALLBACK_DIST_SQ:
+			used_local_cursor = true
+
+	if not used_local_cursor:
+		var stride: int = 8
+		var best_coarse_idx: int = 0
+		best_dist_sq = INF
+		var i: int = 0
+		while i < n:
+			var d_sq: float = world_pos.distance_squared_to(_lut_pos[i])
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_coarse_idx = i
+			i += stride
+
+		best_idx = best_coarse_idx
+		best_dist_sq = INF
+		for offset: int in range(-stride, stride + 1):
+			var idx: int = best_coarse_idx + offset
+			if _is_closed_loop:
+				idx = posmod(idx, n - 1)
+			else:
+				idx = clampi(idx, 0, n - 1)
+			var d_sq: float = world_pos.distance_squared_to(_lut_pos[idx])
+			if d_sq < best_dist_sq:
+				best_dist_sq = d_sq
+				best_idx = idx
+
+	_last_nearest_lut_idx = best_idx
+	_last_nearest_query_pos = world_pos
 
 	# Refine continuously onto the adjacent LUT segments
 	var best_s: float = _lut_s[best_idx]
@@ -663,11 +779,86 @@ func _resolve_zone_id_at_s(s_m: float, fallback_zone: String) -> String:
 		var zs: float = float(zd.get("s_start", -1.0))
 		var ze: float = float(zd.get("s_end", -1.0))
 		if zs >= 0.0 and ze > zs:
-			if s_m >= zs and (s_m < ze or (z_key == "highway" and s_m <= ze + 1.0)):
+			if s_m >= zs and (s_m < ze or (z_key == "highway" and s_m <= maxf(ze, _total_length_m) + 1.0)):
 				return z_key
 	if not fallback_zone.is_empty():
 		return fallback_zone
 	return "yard"
+
+
+func _get_zone_s_range(zone_id: String) -> Vector2:
+	var z_idx: int = maxi(0, ZONE_ORDER.find(zone_id))
+	var z_count: int = maxi(1, ZONE_ORDER.size())
+	var default_span: float = maxf(_total_length_m, 1.0) / float(z_count)
+	var zs: float = float(z_idx) * default_span
+	var ze: float = float(z_idx + 1) * default_span
+	if _zones.has(zone_id):
+		var zd: Dictionary = _zones[zone_id] as Dictionary
+		var raw_s: float = float(zd.get("s_start", -1.0))
+		var raw_e: float = float(zd.get("s_end", -1.0))
+		if raw_s >= 0.0 and raw_e > raw_s:
+			zs = raw_s
+			ze = raw_e
+			if z_idx == z_count - 1 and _total_length_m > ze:
+				ze = _total_length_m
+	return Vector2(zs, maxf(ze, zs + 1.0))
+
+
+func _get_local_sub_at_s(zone_id: String, s_m: float) -> int:
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	var z_range: Vector2 = _get_zone_s_range(zone_id)
+	var span: float = maxf(z_range.y - z_range.x, 1.0)
+	var rel: float = (s_m - z_range.x) / span
+	return clampi(int(floor(rel * float(subs_per_zone))), 0, subs_per_zone - 1)
+
+
+func get_subchunk_index_at_s(s_m: float, zone_hint: String = "") -> int:
+	var s_q: float = s_m
+	if _total_length_m > 0.0:
+		s_q = fposmod(s_m, _total_length_m) if _is_closed_loop else clampf(s_m, 0.0, _total_length_m)
+	var z_key: String = zone_hint if ZONE_ORDER.has(zone_hint) else _resolve_zone_id_at_s(s_q, "yard")
+	var z_idx: int = maxi(0, ZONE_ORDER.find(z_key))
+	var sub: int = _get_local_sub_at_s(z_key, s_q)
+	return z_idx * GameConstants.ROUTE_SUBCHUNKS_PER_ZONE + sub
+
+
+func _collect_all_subchunk_boundaries() -> Array[float]:
+	var bounds: Array[float] = []
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	for z_key: String in ZONE_ORDER:
+		var z_range: Vector2 = _get_zone_s_range(z_key)
+		var span: float = z_range.y - z_range.x
+		for sub: int in range(subs_per_zone):
+			var b_s: float = z_range.x + span * (float(sub) / float(subs_per_zone))
+			if b_s > 0.05 and b_s < _total_length_m - 0.05:
+				bounds.append(b_s)
+	bounds.sort()
+	return bounds
+
+
+func _insert_subchunk_boundaries_into_span(base_pts: Array[float], s_start: float, s_end: float) -> Array[float]:
+	var merged: Array[float] = base_pts.duplicate()
+	for b_s: float in _collect_all_subchunk_boundaries():
+		if b_s > s_start + 0.10 and b_s < s_end - 0.10:
+			merged.append(b_s)
+	merged.sort()
+	var clean: Array[float] = []
+	for v: float in merged:
+		if clean.is_empty() or absf(v - clean[clean.size() - 1]) > 0.05:
+			clean.append(v)
+	if not clean.is_empty():
+		clean[clean.size() - 1] = s_end
+	return clean
+
+
+func _expand_subchunk_aabb(chunk_idx: int, pt: Vector3) -> void:
+	if chunk_idx < 0 or chunk_idx >= _subchunk_aabbs.size():
+		return
+	if not _subchunk_has_aabb[chunk_idx]:
+		_subchunk_aabbs[chunk_idx] = AABB(pt, Vector3.ZERO)
+		_subchunk_has_aabb[chunk_idx] = true
+	else:
+		_subchunk_aabbs[chunk_idx] = _subchunk_aabbs[chunk_idx].expand(pt)
 
 
 func _build_coarse_clearance_table() -> void:
@@ -706,14 +897,10 @@ func _arc_distance_closed(sa: float, sb: float) -> float:
 func _generate_adaptive_stations() -> Array[Dictionary]:
 	var stations: Array[Dictionary] = []
 
-	# Collect exact mandatory boundary s values (zones + feature starts/ends + speed bump bounds)
+	# Collect exact mandatory boundary s values (all 16 sub-chunks + zones + feature starts/ends)
 	var mandatory_s: Array[float] = [0.0]
-	for z_key: String in ZONE_ORDER:
-		if _zones.has(z_key):
-			var zd: Dictionary = _zones[z_key] as Dictionary
-			var zs: float = float(zd.get("s_start", -1.0))
-			if zs > 0.0 and zs < _total_length_m:
-				mandatory_s.append(zs)
+	for b_s: float in _collect_all_subchunk_boundaries():
+		mandatory_s.append(b_s)
 
 	for feat: Dictionary in _surface_features:
 		var fs: float = float(feat.get("s_start", 0.0))
@@ -724,6 +911,10 @@ func _generate_adaptive_stations() -> Array[Dictionary]:
 			mandatory_s.append(fe)
 
 	mandatory_s.sort()
+	var dedup_mandatory: Array[float] = []
+	for m_val: float in mandatory_s:
+		if dedup_mandatory.is_empty() or absf(m_val - dedup_mandatory[dedup_mandatory.size() - 1]) > 0.05:
+			dedup_mandatory.append(m_val)
 
 	var s_vals: Array[float] = []
 	var s_curr: float = 0.0
@@ -732,8 +923,8 @@ func _generate_adaptive_stations() -> Array[Dictionary]:
 		var step: float = _desired_step_at_s(s_curr)
 		var next_s: float = s_curr + step
 		# Snap cleanly onto any mandatory boundary inside (s_curr, next_s]
-		for m_s: float in mandatory_s:
-			if m_s > s_curr + 0.05 and m_s < next_s - 0.05:
+		for m_s: float in dedup_mandatory:
+			if m_s > s_curr + 0.02 and m_s <= next_s + 0.02:
 				next_s = m_s
 				break
 		s_curr = next_s
@@ -1103,6 +1294,168 @@ func _init_shared_materials() -> void:
 	_mat_lamp_emissive.emission_energy_multiplier = 1.2
 
 
+func _get_material_by_key(mat_key: String) -> Material:
+	match mat_key:
+		"asphalt":
+			return _mat_asphalt
+		"yard_concrete":
+			return _mat_yard_concrete
+		"markings":
+			return _mat_markings
+		"speed_bump":
+			return _mat_speed_bump
+		"median":
+			return _mat_median
+		"terrain":
+			return _mat_terrain
+		"curb":
+			return _mat_curb
+		"sidewalk":
+			return _mat_sidewalk
+		"gutter":
+			return _mat_gutter
+		"guardrail":
+			return _mat_guardrail
+		"delineator":
+			return _mat_delineator
+		_:
+			return null
+
+
+func _configure_geometry_lod(
+	gi: GeometryInstance3D,
+	range_end: float,
+	shadow_mode: GeometryInstance3D.ShadowCastingSetting
+) -> void:
+	gi.layers = GameConstants.VISUAL_LAYER_WORLD
+	gi.cast_shadow = shadow_mode
+	gi.visibility_range_begin = 0.0
+	gi.visibility_range_begin_margin = 0.0
+	gi.visibility_range_end = range_end
+	gi.visibility_range_end_margin = 0.0
+	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+func _bind_lamp_emissive_to_prop_mesh(mesh: Mesh) -> void:
+	if mesh == null or _mat_lamp_emissive == null:
+		return
+	for si: int in range(mesh.get_surface_count()):
+		var smat: Material = mesh.surface_get_material(si)
+		if smat == _mat_lamp_emissive:
+			continue
+		if smat is StandardMaterial3D:
+			var std_m: StandardMaterial3D = smat as StandardMaterial3D
+			if std_m.emission_enabled and std_m.albedo_texture == null:
+				mesh.surface_set_material(si, _mat_lamp_emissive)
+
+
+func _mount_baked_route_cache(baked_path: String) -> bool:
+	var loaded: Resource = ResourceLoader.load(baked_path, "PackedScene")
+	if not (loaded is PackedScene):
+		return false
+	var inst: Node = (loaded as PackedScene).instantiate()
+	if not (inst is Node3D):
+		if inst != null:
+			inst.free()
+		return false
+
+	_world_root = inst as Node3D
+	_world_root.name = "GeneratedRoute_%s" % _route_id
+	_world_root.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_world_root)
+
+	var total_chunks: int = GameConstants.ROUTE_TOTAL_SUBCHUNKS
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	_zone_visual_roots.clear()
+	_subchunk_roots.clear()
+	_subchunk_roots.resize(total_chunks)
+
+	for z_idx: int in range(ZONE_ORDER.size()):
+		var z_key: String = str(ZONE_ORDER[z_idx])
+		var z_vis: Node3D = _world_root.get_node_or_null("Zone_%s/Visuals" % z_key) as Node3D
+		if z_vis == null:
+			clear_route()
+			return false
+		_zone_visual_roots[z_key] = z_vis
+		for sub: int in range(subs_per_zone):
+			var sc_node: Node3D = z_vis.get_node_or_null("SubChunk_%d" % sub) as Node3D
+			if sc_node == null:
+				clear_route()
+				return false
+			_subchunk_roots[z_idx * subs_per_zone + sub] = sc_node
+
+	_subchunk_aabbs.clear()
+	_subchunk_aabbs.resize(total_chunks)
+	for ci: int in range(total_chunks):
+		_subchunk_aabbs[ci] = AABB()
+	var raw_sc_aabbs: Variant = _world_root.get_meta("bsvn_subchunk_aabbs", [])
+	if raw_sc_aabbs is Array:
+		var src_arr: Array = raw_sc_aabbs as Array
+		for ci: int in range(mini(src_arr.size(), total_chunks)):
+			if src_arr[ci] is AABB:
+				_subchunk_aabbs[ci] = src_arr[ci] as AABB
+
+	_zone_aabbs.clear()
+	var raw_z_aabbs: Variant = _world_root.get_meta("bsvn_zone_aabbs", {})
+	if raw_z_aabbs is Dictionary:
+		_zone_aabbs = (raw_z_aabbs as Dictionary).duplicate(true)
+
+	_build_stats.clear()
+	var raw_stats: Variant = _world_root.get_meta("bsvn_build_stats", {})
+	if raw_stats is Dictionary:
+		_build_stats = (raw_stats as Dictionary).duplicate(true)
+	_build_stats["route_id"] = _route_id
+	_build_stats["total_length_m"] = _total_length_m
+	_build_stats["subchunk_count"] = total_chunks
+	_build_stats["total_subchunks"] = total_chunks
+	_build_stats["loaded_from_baked_cache"] = true
+
+	_pooled_lamp_lights.clear()
+	_lamp_light_positions = PackedVector3Array()
+	_rebind_baked_world_tree(_world_root)
+
+	var raw_lamp_pos: Variant = _world_root.get_meta("bsvn_lamp_positions", PackedVector3Array())
+	if raw_lamp_pos is PackedVector3Array and (raw_lamp_pos as PackedVector3Array).size() == _pooled_lamp_lights.size():
+		_lamp_light_positions = (raw_lamp_pos as PackedVector3Array).duplicate()
+
+	return true
+
+
+func _rebind_baked_world_tree(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.has_meta("bsvn_mat_key"):
+			var mat_key: String = str(mi.get_meta("bsvn_mat_key"))
+			var live_mat: Material = _get_material_by_key(mat_key)
+			if live_mat != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				mi.mesh.surface_set_material(0, live_mat)
+	elif node is MultiMeshInstance3D:
+		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+		if mmi.multimesh != null:
+			if mmi.has_meta("bsvn_mm_buffer"):
+				var raw_buf: Variant = mmi.get_meta("bsvn_mm_buffer")
+				if raw_buf is PackedFloat32Array:
+					var saved_buf: PackedFloat32Array = raw_buf as PackedFloat32Array
+					if saved_buf.size() == mmi.multimesh.instance_count * 12:
+						mmi.multimesh.buffer = saved_buf
+			if mmi.has_meta("bsvn_mm_aabb"):
+				var raw_aabb: Variant = mmi.get_meta("bsvn_mm_aabb")
+				if raw_aabb is AABB:
+					mmi.multimesh.custom_aabb = raw_aabb as AABB
+			var ptype: String = str(mmi.get_meta("bsvn_prop_type", ""))
+			if ptype == "street_lamp" or ptype == "terminal_canopy" or mmi.name.begins_with("MM_street_lamp") or mmi.name.begins_with("MM_terminal_canopy"):
+				if mmi.multimesh.mesh != null:
+					_bind_lamp_emissive_to_prop_mesh(mmi.multimesh.mesh)
+	elif node is OmniLight3D:
+		var omni: OmniLight3D = node as OmniLight3D
+		if omni.name.begins_with("PooledLampLight_"):
+			_pooled_lamp_lights.append(omni)
+			_lamp_light_positions.append(omni.position)
+
+	for child: Node in node.get_children():
+		_rebind_baked_world_tree(child)
+
+
 # ==============================================================================
 # Zone Chunked Road Surface + Exact 1:1 ConcavePolygonShape3D + Markings
 # ==============================================================================
@@ -1142,9 +1495,12 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 		station_verts[i] = row_v
 		station_colors[i] = row_c
 
-	# Build one visual + physics chunk per zone
+	# Build 4 zones x 4 spatial sub-chunks = 16 visual sub-chunks + exact 1:1 zone physics collision
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
 	var total_road_tris: int = 0
-	for z_key: String in ZONE_ORDER:
+
+	for z_idx: int in range(ZONE_ORDER.size()):
+		var z_key: String = str(ZONE_ORDER[z_idx])
 		var z_container: Node3D = Node3D.new()
 		z_container.name = "Zone_%s" % z_key
 		_world_root.add_child(z_container)
@@ -1154,15 +1510,36 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 		z_container.add_child(z_visual)
 		_zone_visual_roots[z_key] = z_visual
 
-		var st_road: SurfaceTool = SurfaceTool.new()
-		st_road.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var col_faces: PackedVector3Array = PackedVector3Array()
-		var st_mark: SurfaceTool = SurfaceTool.new()
-		st_mark.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var st_road_subs: Array[SurfaceTool] = []
+		var st_mark_subs: Array[SurfaceTool] = []
+		var road_seg_counts: PackedInt32Array = PackedInt32Array()
+		var mark_prim_counts: PackedInt32Array = PackedInt32Array()
+		st_road_subs.resize(subs_per_zone)
+		st_mark_subs.resize(subs_per_zone)
+		road_seg_counts.resize(subs_per_zone)
+		mark_prim_counts.resize(subs_per_zone)
 
+		for sub: int in range(subs_per_zone):
+			var sc_node: Node3D = Node3D.new()
+			sc_node.name = "SubChunk_%d" % sub
+			z_visual.add_child(sc_node)
+			_subchunk_roots[z_idx * subs_per_zone + sub] = sc_node
+
+			var st_r: SurfaceTool = SurfaceTool.new()
+			st_r.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st_road_subs[sub] = st_r
+
+			var st_m: SurfaceTool = SurfaceTool.new()
+			st_m.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st_mark_subs[sub] = st_m
+
+			road_seg_counts[sub] = 0
+			mark_prim_counts[sub] = 0
+
+		var col_faces: PackedVector3Array = PackedVector3Array()
 		var chunk_aabb: AABB = AABB()
 		var has_aabb: bool = false
-		var seg_added: int = 0
+		var zone_seg_added: int = 0
 
 		for i: int in range(n_stations - 1):
 			var st0: Dictionary = stations[i]
@@ -1173,6 +1550,10 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 
 			var s0: float = float(st0["s_m"])
 			var s1: float = float(st1["s_m"])
+			var s_mid: float = 0.5 * (s0 + s1)
+			var sub: int = _get_local_sub_at_s(z_key, s_mid)
+			var chunk_idx: int = z_idx * subs_per_zone + sub
+
 			var w0: float = float(st0["width_m"])
 			var w1: float = float(st1["width_m"])
 			var up_avg: Vector3 = ((st0["up"] as Vector3) + (st1["up"] as Vector3)).normalized()
@@ -1181,6 +1562,7 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 			var rv1: PackedVector3Array = station_verts[i + 1]
 			var rc0: PackedColorArray = station_colors[i]
 			var rc1: PackedColorArray = station_colors[i + 1]
+			var st_road: SurfaceTool = st_road_subs[sub]
 
 			for j: int in range(cols - 1):
 				var v00: Vector3 = rv0[j]
@@ -1210,32 +1592,62 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 				has_aabb = true
 			chunk_aabb = chunk_aabb.expand(rv0[0]).expand(rv0[cols - 1]).expand(rv1[0]).expand(rv1[cols - 1])
 
-			_emit_segment_road_markings(st_mark, st0, st1, z_key)
-			seg_added += 1
+			_expand_subchunk_aabb(chunk_idx, rv0[0])
+			_expand_subchunk_aabb(chunk_idx, rv0[cols - 1])
+			_expand_subchunk_aabb(chunk_idx, rv1[0])
+			_expand_subchunk_aabb(chunk_idx, rv1[cols - 1])
 
-		# Add zone-specific painted markings (yard bays, reverse box, rumble strips, highway braking markers)
+			_emit_segment_road_markings(st_mark_subs[sub], st0, st1, z_key)
+			road_seg_counts[sub] += 1
+			mark_prim_counts[sub] += 1
+			zone_seg_added += 1
+
+		# Add zone-specific painted markings routed into their owning SubChunk_<sub>
 		if z_key == "yard":
-			_emit_yard_special_markings(st_mark)
+			_emit_yard_special_markings(st_mark_subs, mark_prim_counts)
 		elif z_key == "bumps":
-			_emit_bumps_warning_bars(st_mark)
+			_emit_bumps_warning_bars(st_mark_subs, mark_prim_counts)
 		elif z_key == "highway":
-			_emit_highway_braking_markers(st_mark)
+			_emit_highway_braking_markers(st_mark_subs, mark_prim_counts)
 
-		if seg_added > 0:
-			st_road.generate_normals()
-			st_road.generate_tangents()
-			var road_mesh: ArrayMesh = st_road.commit()
-			road_mesh.surface_set_material(0, _mat_yard_concrete if z_key == "yard" else _mat_asphalt)
+		var road_mat_key: String = "yard_concrete" if z_key == "yard" else "asphalt"
+		var road_mat: Material = _mat_yard_concrete if z_key == "yard" else _mat_asphalt
 
-			var road_mi: MeshInstance3D = MeshInstance3D.new()
-			road_mi.name = "RoadSurface_%s" % z_key
-			road_mi.mesh = road_mesh
-			road_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-			road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			z_visual.add_child(road_mi)
-			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+		for sub: int in range(subs_per_zone):
+			var sc_parent: Node3D = _subchunk_roots[z_idx * subs_per_zone + sub]
+			if road_seg_counts[sub] > 0:
+				var st_r: SurfaceTool = st_road_subs[sub]
+				st_r.index()
+				st_r.generate_normals()
+				st_r.generate_tangents()
+				var road_mesh: ArrayMesh = st_r.commit()
+				if road_mesh.get_surface_count() > 0:
+					road_mesh.surface_set_material(0, road_mat)
+					var road_mi: MeshInstance3D = MeshInstance3D.new()
+					road_mi.name = ("RoadSurface_%s" % z_key) if sub == 0 else ("RoadSurface_%s_%d" % [z_key, sub])
+					road_mi.mesh = road_mesh
+					_configure_geometry_lod(road_mi, VIS_RANGE_ROAD_TERRAIN_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+					road_mi.set_meta("bsvn_mat_key", road_mat_key)
+					sc_parent.add_child(road_mi)
+					_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
-			# 1:1 exact ConcavePolygonShape3D collision on LAYER_ROAD_TERRAIN
+			if mark_prim_counts[sub] > 0:
+				var st_m: SurfaceTool = st_mark_subs[sub]
+				st_m.index()
+				st_m.generate_normals()
+				var mark_mesh: ArrayMesh = st_m.commit()
+				if mark_mesh.get_surface_count() > 0:
+					mark_mesh.surface_set_material(0, _mat_markings)
+					var mark_mi: MeshInstance3D = MeshInstance3D.new()
+					mark_mi.name = "RoadMarkings_%s_%d" % [z_key, sub]
+					mark_mi.mesh = mark_mesh
+					_configure_geometry_lod(mark_mi, VIS_RANGE_FINE_DETAILS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+					mark_mi.set_meta("bsvn_mat_key", "markings")
+					sc_parent.add_child(mark_mi)
+					_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+		if zone_seg_added > 0 and col_faces.size() >= 3:
+			# 1:1 exact ConcavePolygonShape3D collision on LAYER_ROAD_TERRAIN (outside Visuals so always active)
 			var body: StaticBody3D = StaticBody3D.new()
 			body.name = "RoadCollision_%s" % z_key
 			body.collision_layer = GameConstants.LAYER_ROAD_TERRAIN
@@ -1246,19 +1658,6 @@ func _build_zone_road_and_markings(stations: Array[Dictionary]) -> void:
 			col_node.shape = shape
 			body.add_child(col_node)
 			z_container.add_child(body)
-
-			# Markings mesh
-			st_mark.generate_normals()
-			var mark_mesh: ArrayMesh = st_mark.commit()
-			if mark_mesh.get_surface_count() > 0:
-				mark_mesh.surface_set_material(0, _mat_markings)
-				var mark_mi: MeshInstance3D = MeshInstance3D.new()
-				mark_mi.name = "RoadMarkings_%s" % z_key
-				mark_mi.mesh = mark_mesh
-				mark_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-				mark_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				z_visual.add_child(mark_mi)
-				_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
 		if has_aabb:
 			_zone_aabbs[z_key] = chunk_aabb.grow(70.0)
@@ -1317,74 +1716,87 @@ func _emit_segment_road_markings(st: SurfaceTool, st0: Dictionary, st1: Dictiona
 				_emit_marking_ribbon(st, st0, st1, 0.0, 0.0, 0.16, col_yellow)
 
 
-func _emit_yard_special_markings(st: SurfaceTool) -> void:
+func _emit_yard_special_markings(st_subs: Array[SurfaceTool], prim_counts: PackedInt32Array) -> void:
 	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
 	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
 	var col_orange: Color = Color(0.90, 0.44, 0.12, 1.0)
 
 	# 1. Three bus boarding bays aligned with 8m x 18m terminal canopy at s = 55m (pillars at X = +-3.65m)
-	_emit_road_rect_outline(st, 45.0, 65.0, -2.3, 2.3, 0.20, col_white)
-	_emit_road_rect_outline(st, 45.0, 65.0, -9.8, -5.4, 0.20, col_white)
-	_emit_road_rect_outline(st, 45.0, 65.0, 5.4, 9.8, 0.20, col_white)
-	# Yellow stop bar in front of terminal bay
-	_emit_road_filled_rect(st, 68.0, 69.0, -10.0, 10.0, col_yellow)
+	var sub_bay: int = _get_local_sub_at_s("yard", 55.0)
+	_emit_road_rect_outline(st_subs[sub_bay], 45.0, 65.0, -2.3, 2.3, 0.20, col_white)
+	_emit_road_rect_outline(st_subs[sub_bay], 45.0, 65.0, -9.8, -5.4, 0.20, col_white)
+	_emit_road_rect_outline(st_subs[sub_bay], 45.0, 65.0, 5.4, 9.8, 0.20, col_white)
+	_emit_road_filled_rect(st_subs[sub_bay], 68.0, 69.0, -10.0, 10.0, col_yellow)
+	prim_counts[sub_bay] += 4
 
 	# 2. Pedestrian zebra crosswalk at s = 26..30m and s = 78..82m
 	for cross_s: float in [26.0, 78.0]:
+		var sub_c: int = _get_local_sub_at_s("yard", cross_s + 1.6)
 		var lat: float = -9.5
 		while lat < 9.5:
-			_emit_road_filled_rect(st, cross_s, cross_s + 3.2, lat, lat + 0.65, col_white)
+			_emit_road_filled_rect(st_subs[sub_c], cross_s, cross_s + 3.2, lat, lat + 0.65, col_white)
+			prim_counts[sub_c] += 1
 			lat += 1.45
 
 	# 3. Reverse Parking Bay ("Lui Chuong") matching the 4 left slalom cones (s = 110..128, lat = -10.5..-6.2)
-	_emit_road_rect_outline(st, 108.0, 130.0, -10.5, -6.2, 0.24, col_yellow)
-	_emit_road_filled_rect(st, 108.0, 109.2, -10.5, -6.2, col_yellow)
-	_emit_road_filled_rect(st, 128.8, 130.0, -10.5, -6.2, col_yellow)
+	var sub_rev: int = _get_local_sub_at_s("yard", 119.0)
+	_emit_road_rect_outline(st_subs[sub_rev], 108.0, 130.0, -10.5, -6.2, 0.24, col_yellow)
+	_emit_road_filled_rect(st_subs[sub_rev], 108.0, 109.2, -10.5, -6.2, col_yellow)
+	_emit_road_filled_rect(st_subs[sub_rev], 128.8, 130.0, -10.5, -6.2, col_yellow)
+	prim_counts[sub_rev] += 3
 
 	# 4. Slalom guide dashes connecting the 6 right slalom cones (s = 96..234, lat = +7.5)
 	var sl_s: float = 96.0
 	while sl_s < 232.0:
-		_emit_road_filled_rect(st, sl_s, minf(sl_s + 3.0, 234.0), 7.35, 7.65, col_orange)
+		var sl_end: float = minf(sl_s + 3.0, 234.0)
+		var sub_sl: int = _get_local_sub_at_s("yard", 0.5 * (sl_s + sl_end))
+		_emit_road_filled_rect(st_subs[sub_sl], sl_s, sl_end, 7.35, 7.65, col_orange)
+		prim_counts[sub_sl] += 1
 		sl_s += 6.5
 
 
-func _emit_bumps_warning_bars(st: SurfaceTool) -> void:
+func _emit_bumps_warning_bars(st_subs: Array[SurfaceTool], prim_counts: PackedInt32Array) -> void:
 	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
 	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
 	# Transverse optical rumble strips approaching each suspension test section
 	for base_s: float in [602.0, 882.0, 1262.0]:
 		for k: int in range(3):
 			var rs: float = base_s + float(k) * 2.4
+			var sub_b: int = _get_local_sub_at_s("bumps", rs + 0.22)
 			var col: Color = col_yellow if k == 2 else col_white
-			_emit_road_filled_rect(st, rs, rs + 0.45, -4.6, 4.6, col)
+			_emit_road_filled_rect(st_subs[sub_b], rs, rs + 0.45, -4.6, 4.6, col)
+			prim_counts[sub_b] += 1
 
 
-func _emit_highway_braking_markers(st: SurfaceTool) -> void:
+func _emit_highway_braking_markers(st_subs: Array[SurfaceTool], prim_counts: PackedInt32Array) -> void:
 	var col_white: Color = Color(0.88, 0.87, 0.84, 1.0)
 	var col_red: Color = Color(0.88, 0.22, 0.16, 1.0)
 	var col_yellow: Color = Color(0.92, 0.74, 0.14, 1.0)
 
 	# Highway braking countdown markers (100m at s=4150, 50m at s=4200, 0m stop line at s=4250)
-	# 100m marker: 3 crisp white bars across right carriageway + roadside 3-stripe marker board
+	var sub_100: int = _get_local_sub_at_s("highway", 4150.0)
 	for k: int in range(3):
-		_emit_road_filled_rect(st, 4147.0 + float(k) * 1.8, 4147.6 + float(k) * 1.8, 1.1, 7.4, col_white)
-	_emit_roadside_countdown_board(st, 4150.0, 9.2, 3, col_white, col_red)
+		_emit_road_filled_rect(st_subs[sub_100], 4147.0 + float(k) * 1.8, 4147.6 + float(k) * 1.8, 1.1, 7.4, col_white)
+	_emit_roadside_countdown_board(st_subs[sub_100], 4150.0, 9.2, 3, col_white, col_red)
+	prim_counts[sub_100] += 4
 
-	# 50m marker: 2 crisp yellow-white bars + roadside 2-stripe marker board
+	var sub_50: int = _get_local_sub_at_s("highway", 4200.0)
 	for k: int in range(2):
-		_emit_road_filled_rect(st, 4198.0 + float(k) * 2.0, 4198.7 + float(k) * 2.0, 1.1, 7.4, col_yellow)
-	_emit_roadside_countdown_board(st, 4200.0, 9.2, 2, col_white, col_red)
+		_emit_road_filled_rect(st_subs[sub_50], 4198.0 + float(k) * 2.0, 4198.7 + float(k) * 2.0, 1.1, 7.4, col_yellow)
+	_emit_roadside_countdown_board(st_subs[sub_50], 4200.0, 9.2, 2, col_white, col_red)
+	prim_counts[sub_50] += 3
 
-	# 0m target braking line: bold red-white checkerboard stop strip + roadside 1-stripe marker board
-	_emit_road_filled_rect(st, 4249.0, 4251.0, 1.1, 7.4, col_white)
+	var sub_0: int = _get_local_sub_at_s("highway", 4250.0)
+	_emit_road_filled_rect(st_subs[sub_0], 4249.0, 4251.0, 1.1, 7.4, col_white)
 	var lat: float = 1.1
 	var flip: bool = true
 	while lat < 7.3:
 		var seg_col: Color = col_red if flip else col_white
-		_emit_road_filled_rect(st, 4251.0, 4252.2, lat, minf(lat + 0.9, 7.4), seg_col)
+		_emit_road_filled_rect(st_subs[sub_0], 4251.0, 4252.2, lat, minf(lat + 0.9, 7.4), seg_col)
 		lat += 0.9
 		flip = not flip
-	_emit_roadside_countdown_board(st, 4250.0, 9.2, 1, col_white, col_red)
+	_emit_roadside_countdown_board(st_subs[sub_0], 4250.0, 9.2, 1, col_white, col_red)
+	prim_counts[sub_0] += 3
 
 
 func _emit_roadside_countdown_board(st: SurfaceTool, s_m: float, lateral_m: float, stripes: int, col_bg: Color, col_stripe: Color) -> void:
@@ -1481,12 +1893,21 @@ func _emit_marking_ribbon(st: SurfaceTool, st0: Dictionary, st1: Dictionary, lat
 # ==============================================================================
 
 func _build_speed_bump_overlays() -> void:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	var bumps_z_idx: int = maxi(0, ZONE_ORDER.find("bumps"))
+	var st_subs: Array[SurfaceTool] = []
+	var sub_counts: PackedInt32Array = PackedInt32Array()
+	st_subs.resize(subs_per_zone)
+	sub_counts.resize(subs_per_zone)
+	for sub: int in range(subs_per_zone):
+		var st_s: SurfaceTool = SurfaceTool.new()
+		st_s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_subs[sub] = st_s
+		sub_counts[sub] = 0
+
 	var col_yellow: Color = Color(0.98, 0.78, 0.06, 1.0)
 	var col_black: Color = Color(0.08, 0.08, 0.09, 1.0)
 
-	var bump_count: int = 0
 	for feat: Dictionary in _surface_features:
 		if str(feat.get("type", "")) != "speed_bump":
 			continue
@@ -1497,6 +1918,8 @@ func _build_speed_bump_overlays() -> void:
 
 		var s_b: float = fs
 		while s_b <= fe - 0.1:
+			var sub: int = _get_local_sub_at_s("bumps", s_b + bw * 0.5)
+			var st: SurfaceTool = st_subs[sub]
 			var s_sub_steps: int = 6
 			var lat_stripes: int = 12
 			for si: int in range(s_sub_steps):
@@ -1512,7 +1935,7 @@ func _build_speed_bump_overlays() -> void:
 					var f0: float = lerpf(-0.46, 0.46, float(li) / float(lat_stripes))
 					var f1: float = lerpf(-0.46, 0.46, float(li + 1) / float(lat_stripes))
 					# Diagonal shift per s-band for crisp yellow-black chevron look
-					var is_yel: bool = ((li + (si / 2)) % 2) == 0
+					var is_yel: bool = ((li + (si >> 1)) % 2) == 0
 					var c: Color = col_yellow if is_yel else col_black
 
 					var la0: float = f0 * wa
@@ -1526,19 +1949,27 @@ func _build_speed_bump_overlays() -> void:
 					var v10: Vector3 = (smpb["pos"] as Vector3) + (smpb["right"] as Vector3) * lb0 + (smpb["up"] as Vector3) * (_eval_surface_perturbation(sb, lb0, wb) + lift)
 					var v11: Vector3 = (smpb["pos"] as Vector3) + (smpb["right"] as Vector3) * lb1 + (smpb["up"] as Vector3) * (_eval_surface_perturbation(sb, lb1, wb) + lift)
 					_add_quad_oriented(st, v00, v10, v11, v01, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, c, c, c, c, up_avg)
-			bump_count += 1
+			sub_counts[sub] += 1
 			s_b += wl
 
-	if bump_count > 0:
-		st.generate_normals()
-		var mesh: ArrayMesh = st.commit()
+	for sub: int in range(subs_per_zone):
+		if sub_counts[sub] <= 0:
+			continue
+		var st_s: SurfaceTool = st_subs[sub]
+		st_s.index()
+		st_s.generate_normals()
+		var mesh: ArrayMesh = st_s.commit()
+		if mesh.get_surface_count() <= 0:
+			continue
 		mesh.surface_set_material(0, _mat_speed_bump)
 		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.name = "SpeedBumpStripes"
+		mi.name = "SpeedBumpStripes_%d" % sub
 		mi.mesh = mesh
-		mi.layers = GameConstants.VISUAL_LAYER_WORLD
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var parent_node: Node3D = _zone_visual_roots.get("bumps", _world_root) as Node3D
+		_configure_geometry_lod(mi, VIS_RANGE_FINE_DETAILS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		mi.set_meta("bsvn_mat_key", "speed_bump")
+		var parent_node: Node3D = _subchunk_roots[bumps_z_idx * subs_per_zone + sub]
+		if parent_node == null:
+			parent_node = _zone_visual_roots.get("bumps", _world_root) as Node3D
 		parent_node.add_child(mi)
 		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
@@ -1557,8 +1988,18 @@ func _build_highway_jersey_median() -> void:
 	if s_end <= s_start + 10.0:
 		return
 
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	var hwy_z_idx: int = maxi(0, ZONE_ORDER.find("highway"))
+	var st_subs: Array[SurfaceTool] = []
+	var sub_seg_counts: PackedInt32Array = PackedInt32Array()
+	st_subs.resize(subs_per_zone)
+	sub_seg_counts.resize(subs_per_zone)
+	for sub: int in range(subs_per_zone):
+		var st_m: SurfaceTool = SurfaceTool.new()
+		st_m.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_subs[sub] = st_m
+		sub_seg_counts[sub] = 0
+
 	var col_faces: PackedVector3Array = PackedVector3Array()
 
 	# Jersey barrier cross-section: (lateral_x, height_y) from left base to right base
@@ -1567,12 +2008,13 @@ func _build_highway_jersey_median() -> void:
 	var pcount: int = prof_x.size()
 
 	var step: float = 4.0
-	var s_list: Array[float] = []
+	var base_s_list: Array[float] = []
 	var s: float = s_start
 	while s < s_end:
-		s_list.append(s)
+		base_s_list.append(s)
 		s += step
-	s_list.append(s_end)
+	base_s_list.append(s_end)
+	var s_list: Array[float] = _insert_subchunk_boundaries_into_span(base_s_list, s_start, s_end)
 
 	var col_concrete: Color = Color(0.92, 0.91, 0.88, 1.0)
 	var col_splash: Color = Color(0.66, 0.63, 0.58, 1.0)
@@ -1587,6 +2029,9 @@ func _build_highway_jersey_median() -> void:
 		var smp1: Dictionary = get_spline_sample_at_s(s1)
 		if float(smp0["width_m"]) < 14.5 or float(smp1["width_m"]) < 14.5:
 			continue
+
+		var sub: int = _get_local_sub_at_s("highway", 0.5 * (s0 + s1))
+		var st: SurfaceTool = st_subs[sub]
 
 		var h_scale0: float = minf(clampf((s0 - s_start) / 4.0, 0.12, 1.0), clampf((s_end - s0) / 4.0, 0.12, 1.0))
 		var h_scale1: float = minf(clampf((s1 - s_start) / 4.0, 0.12, 1.0), clampf((s_end - s1) / 4.0, 0.12, 1.0))
@@ -1642,6 +2087,8 @@ func _build_highway_jersey_median() -> void:
 
 			_add_quad_oriented(st, v00, v10, v11, v01, uv00, uv10, uv11, uv01, c_lo, c_lo, c_hi, c_hi, exp_n)
 
+		sub_seg_counts[sub] += 1
+
 		# Smooth 3-face box collision profile (left side, top, right side) so bus slides cleanly
 		var cl0_b: Vector3 = p0 - r0 * 0.36
 		var cl0_t: Vector3 = p0 - r0 * 0.36 + u0 * (0.70 * h_scale0)
@@ -1655,20 +2102,29 @@ func _build_highway_jersey_median() -> void:
 		_append_collision_quad(col_faces, cl0_t, cr0_t, cr1_t, cl1_t, u_avg)
 		_append_collision_quad(col_faces, cr0_b, cr1_b, cr1_t, cr0_t, r_avg)
 
-	st.generate_normals()
-	st.generate_tangents()
-	var mesh: ArrayMesh = st.commit()
-	if mesh.get_surface_count() > 0:
+	for sub: int in range(subs_per_zone):
+		if sub_seg_counts[sub] <= 0:
+			continue
+		var st_m: SurfaceTool = st_subs[sub]
+		st_m.index()
+		st_m.generate_normals()
+		st_m.generate_tangents()
+		var mesh: ArrayMesh = st_m.commit()
+		if mesh.get_surface_count() <= 0:
+			continue
 		mesh.surface_set_material(0, _mat_median)
 		var mi: MeshInstance3D = MeshInstance3D.new()
-		mi.name = "HighwayJerseyMedian"
+		mi.name = "HighwayJerseyMedian_%d" % sub
 		mi.mesh = mesh
-		mi.layers = GameConstants.VISUAL_LAYER_WORLD
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var parent_vis: Node3D = _zone_visual_roots.get("highway", _world_root) as Node3D
+		_configure_geometry_lod(mi, VIS_RANGE_EDGE_BARRIERS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		mi.set_meta("bsvn_mat_key", "median")
+		var parent_vis: Node3D = _subchunk_roots[hwy_z_idx * subs_per_zone + sub]
+		if parent_vis == null:
+			parent_vis = _zone_visual_roots.get("highway", _world_root) as Node3D
 		parent_vis.add_child(mi)
 		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
+	if col_faces.size() >= 3:
 		var body: StaticBody3D = StaticBody3D.new()
 		body.name = "HighwayJerseyMedianCollision"
 		body.collision_layer = GameConstants.LAYER_STATIC_PROPS
@@ -1769,20 +2225,48 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 	if n_st < 2:
 		return
 
-	var st_yard_curb: SurfaceTool = SurfaceTool.new()
-	st_yard_curb.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_yard_sw: SurfaceTool = SurfaceTool.new()
-	st_yard_sw.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_hwy_curb: SurfaceTool = SurfaceTool.new()
-	st_hwy_curb.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_mtn_gutter: SurfaceTool = SurfaceTool.new()
-	st_mtn_gutter.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
+	var st_yard_curbs: Array[SurfaceTool] = []
+	var st_yard_sws: Array[SurfaceTool] = []
+	var st_hwy_curbs: Array[SurfaceTool] = []
+	var st_mtn_gutters: Array[SurfaceTool] = []
+	var yard_curb_sub_tris: PackedInt32Array = PackedInt32Array()
+	var yard_sw_sub_tris: PackedInt32Array = PackedInt32Array()
+	var hwy_curb_sub_tris: PackedInt32Array = PackedInt32Array()
+	var mtn_gutter_sub_tris: PackedInt32Array = PackedInt32Array()
+
+	st_yard_curbs.resize(subs_per_zone)
+	st_yard_sws.resize(subs_per_zone)
+	st_hwy_curbs.resize(subs_per_zone)
+	st_mtn_gutters.resize(subs_per_zone)
+	yard_curb_sub_tris.resize(subs_per_zone)
+	yard_sw_sub_tris.resize(subs_per_zone)
+	hwy_curb_sub_tris.resize(subs_per_zone)
+	mtn_gutter_sub_tris.resize(subs_per_zone)
+
+	for sub: int in range(subs_per_zone):
+		var syc: SurfaceTool = SurfaceTool.new()
+		syc.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_yard_curbs[sub] = syc
+		yard_curb_sub_tris[sub] = 0
+
+		var sysw: SurfaceTool = SurfaceTool.new()
+		sysw.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_yard_sws[sub] = sysw
+		yard_sw_sub_tris[sub] = 0
+
+		var shc: SurfaceTool = SurfaceTool.new()
+		shc.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_hwy_curbs[sub] = shc
+		hwy_curb_sub_tris[sub] = 0
+
+		var smg: SurfaceTool = SurfaceTool.new()
+		smg.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_mtn_gutters[sub] = smg
+		mtn_gutter_sub_tris[sub] = 0
 
 	var col_faces: PackedVector3Array = PackedVector3Array()
-	var yard_curb_tris: int = 0
-	var yard_sw_tris: int = 0
-	var hwy_curb_tris: int = 0
-	var mtn_gutter_tris: int = 0
+	var total_edge_tris: int = 0
 
 	var c_white: Color = Color(1.0, 1.0, 1.0, 1.0)
 	var c_sw_edge: Color = Color(0.96, 0.95, 0.93, 1.0)
@@ -1801,6 +2285,7 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 
 		var s0: float = float(st0["s_m"])
 		var s1: float = float(st1["s_m"])
+		var sub: int = _get_local_sub_at_s(seg_zone, 0.5 * (s0 + s1))
 
 		for side_sign: float in [-1.0, 1.0]:
 			var eo0: Array[Vector3] = _get_station_edge_and_out_dir(st0, side_sign)
@@ -1816,23 +2301,23 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 				var sw0: float = _eval_yard_sidewalk_scale(s0)
 				var sw1: float = _eval_yard_sidewalk_scale(s1)
 
-				# 13cm 45-degree beveled mountable black-and-white curb (u = s * 0.5 -> 1m white + 1m black)
 				var cu0: float = s0 * 0.5
 				var cu1: float = s1 * 0.5
 				var yc_top0: float = 0.13 * cs0
 				var yc_top1: float = 0.13 * cs1
-				_emit_profile_strip_quad(st_yard_curb, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yc_top0, yc_top1, cu0, cu1, 0.98, 0.32, c_white, c_white)
-				_emit_profile_strip_quad(st_yard_curb, col_faces, e0, out0, e1, out1, 0.13, yc_top0, yc_top1, 0.28, yc_top0, yc_top1, cu0, cu1, 0.32, 0.04, c_white, c_white)
-				yard_curb_tris += 4
+				_emit_profile_strip_quad(st_yard_curbs[sub], col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yc_top0, yc_top1, cu0, cu1, 0.98, 0.32, c_white, c_white)
+				_emit_profile_strip_quad(st_yard_curbs[sub], col_faces, e0, out0, e1, out1, 0.13, yc_top0, yc_top1, 0.28, yc_top0, yc_top1, cu0, cu1, 0.32, 0.04, c_white, c_white)
+				yard_curb_sub_tris[sub] += 4
+				total_edge_tris += 4
 
-				# 2.40m Vietnamese Terrazzo Sidewalk (1.6m per 4x4 tile sheet = 40cm square tiles) + back-drop
 				var su0: float = s0 / 1.6
 				var su1: float = s1 / 1.6
 				var ysw_out0: float = lerpf(-0.06, 0.10, sw0)
 				var ysw_out1: float = lerpf(-0.06, 0.10, sw1)
-				_emit_profile_strip_quad(st_yard_sw, col_faces, e0, out0, e1, out1, 0.28, yc_top0, yc_top1, 2.68, ysw_out0, ysw_out1, su0, su1, 0.0, 1.50, c_sw_edge, c_sw_edge)
-				_emit_profile_strip_quad(st_yard_sw, col_faces, e0, out0, e1, out1, 2.68, ysw_out0, ysw_out1, 2.95, -0.08, -0.08, su0, su1, 1.50, 1.67, c_sw_edge, c_sw_back)
-				yard_sw_tris += 4
+				_emit_profile_strip_quad(st_yard_sws[sub], col_faces, e0, out0, e1, out1, 0.28, yc_top0, yc_top1, 2.68, ysw_out0, ysw_out1, su0, su1, 0.0, 1.50, c_sw_edge, c_sw_edge)
+				_emit_profile_strip_quad(st_yard_sws[sub], col_faces, e0, out0, e1, out1, 2.68, ysw_out0, ysw_out1, 2.95, -0.08, -0.08, su0, su1, 1.50, 1.67, c_sw_edge, c_sw_back)
+				yard_sw_sub_tris[sub] += 4
+				total_edge_tris += 4
 
 			elif seg_zone == "highway":
 				var hs0: float = _eval_highway_curb_scale(s0)
@@ -1841,10 +2326,11 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 				var hu1: float = s1 * 0.5
 				var yh_top0: float = 0.13 * hs0
 				var yh_top1: float = 0.13 * hs1
-				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yh_top0, yh_top1, hu0, hu1, 0.98, 0.32, c_white, c_white)
-				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.13, yh_top0, yh_top1, 0.28, yh_top0, yh_top1, hu0, hu1, 0.32, 0.04, c_white, c_white)
-				_emit_profile_strip_quad(st_hwy_curb, col_faces, e0, out0, e1, out1, 0.28, yh_top0, yh_top1, 0.52, -0.06, -0.06, hu0, hu1, 0.04, 0.80, c_white, c_sw_back)
-				hwy_curb_tris += 6
+				_emit_profile_strip_quad(st_hwy_curbs[sub], col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.13, yh_top0, yh_top1, hu0, hu1, 0.98, 0.32, c_white, c_white)
+				_emit_profile_strip_quad(st_hwy_curbs[sub], col_faces, e0, out0, e1, out1, 0.13, yh_top0, yh_top1, 0.28, yh_top0, yh_top1, hu0, hu1, 0.32, 0.04, c_white, c_white)
+				_emit_profile_strip_quad(st_hwy_curbs[sub], col_faces, e0, out0, e1, out1, 0.28, yh_top0, yh_top1, 0.52, -0.06, -0.06, hu0, hu1, 0.04, 0.80, c_white, c_sw_back)
+				hwy_curb_sub_tris[sub] += 6
+				total_edge_tris += 6
 
 			elif seg_zone == "mountain":
 				var gs0: float = _eval_mountain_gutter_scale(float(st0["s_query"]), side_sign, st0["right"], float(st0["kappa"]))
@@ -1857,19 +2343,21 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 				var yg_dip1: float = -0.07 * gs1
 				var yg_top0: float = 0.10 * gs0
 				var yg_top1: float = 0.10 * gs1
-				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.45, yg_dip0, yg_dip1, gu0, gu1, 0.0, 0.38, c_gut_edge, c_gut_trough)
-				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.45, yg_dip0, yg_dip1, 0.95, yg_top0, yg_top1, gu0, gu1, 0.38, 0.78, c_gut_trough, c_gut_crest)
-				_emit_profile_strip_quad(st_mtn_gutter, col_faces, e0, out0, e1, out1, 0.95, yg_top0, yg_top1, 1.20, -0.11, -0.11, gu0, gu1, 0.78, 1.00, c_gut_crest, c_gut_back)
-				mtn_gutter_tris += 6
+				_emit_profile_strip_quad(st_mtn_gutters[sub], col_faces, e0, out0, e1, out1, 0.0, 0.0, 0.0, 0.45, yg_dip0, yg_dip1, gu0, gu1, 0.0, 0.38, c_gut_edge, c_gut_trough)
+				_emit_profile_strip_quad(st_mtn_gutters[sub], col_faces, e0, out0, e1, out1, 0.45, yg_dip0, yg_dip1, 0.95, yg_top0, yg_top1, gu0, gu1, 0.38, 0.78, c_gut_trough, c_gut_crest)
+				_emit_profile_strip_quad(st_mtn_gutters[sub], col_faces, e0, out0, e1, out1, 0.95, yg_top0, yg_top1, 1.20, -0.11, -0.11, gu0, gu1, 0.78, 1.00, c_gut_crest, c_gut_back)
+				mtn_gutter_sub_tris[sub] += 6
+				total_edge_tris += 6
 
-	if yard_curb_tris > 0:
-		_commit_edge_surface(st_yard_curb, _mat_curb, "Curb_yard", "yard")
-	if yard_sw_tris > 0:
-		_commit_edge_surface(st_yard_sw, _mat_sidewalk, "Sidewalk_yard", "yard")
-	if hwy_curb_tris > 0:
-		_commit_edge_surface(st_hwy_curb, _mat_curb, "Curb_highway", "highway")
-	if mtn_gutter_tris > 0:
-		_commit_edge_surface(st_mtn_gutter, _mat_gutter, "MountainDrainageGutter", "mountain")
+	for sub: int in range(subs_per_zone):
+		if yard_curb_sub_tris[sub] > 0:
+			_commit_edge_surface(st_yard_curbs[sub], _mat_curb, "curb", "Curb_yard_%d" % sub, "yard", sub)
+		if yard_sw_sub_tris[sub] > 0:
+			_commit_edge_surface(st_yard_sws[sub], _mat_sidewalk, "sidewalk", "Sidewalk_yard_%d" % sub, "yard", sub)
+		if hwy_curb_sub_tris[sub] > 0:
+			_commit_edge_surface(st_hwy_curbs[sub], _mat_curb, "curb", "Curb_highway_%d" % sub, "highway", sub)
+		if mtn_gutter_sub_tris[sub] > 0:
+			_commit_edge_surface(st_mtn_gutters[sub], _mat_gutter, "gutter", "MountainDrainageGutter_%d" % sub, "mountain", sub)
 
 	if col_faces.size() >= 3:
 		var cs_body: StaticBody3D = StaticBody3D.new()
@@ -1883,10 +2371,11 @@ func _build_zone_curbs_and_sidewalks(stations: Array[Dictionary]) -> void:
 		cs_body.add_child(cs_col)
 		_world_root.add_child(cs_body)
 
-	_build_stats["curb_sidewalk_triangles"] = yard_curb_tris + yard_sw_tris + hwy_curb_tris + mtn_gutter_tris
+	_build_stats["curb_sidewalk_triangles"] = total_edge_tris
 
 
-func _commit_edge_surface(st: SurfaceTool, mat: Material, node_name: String, zone_id: String) -> void:
+func _commit_edge_surface(st: SurfaceTool, mat: Material, mat_key: String, node_name: String, zone_id: String, sub: int) -> void:
+	st.index()
 	st.generate_normals()
 	st.generate_tangents()
 	var mesh: ArrayMesh = st.commit()
@@ -1896,9 +2385,13 @@ func _commit_edge_surface(st: SurfaceTool, mat: Material, node_name: String, zon
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
-	mi.layers = GameConstants.VISUAL_LAYER_WORLD
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var parent_vis: Node3D = _zone_visual_roots.get(zone_id, _world_root) as Node3D
+	_configure_geometry_lod(mi, VIS_RANGE_EDGE_BARRIERS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	mi.set_meta("bsvn_mat_key", mat_key)
+	var z_idx: int = maxi(0, ZONE_ORDER.find(zone_id))
+	var chunk_idx: int = z_idx * GameConstants.ROUTE_SUBCHUNKS_PER_ZONE + sub
+	var parent_vis: Node3D = _subchunk_roots[chunk_idx] if chunk_idx < _subchunk_roots.size() else null
+	if parent_vis == null:
+		parent_vis = _zone_visual_roots.get(zone_id, _world_root) as Node3D
 	parent_vis.add_child(mi)
 	_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
@@ -1908,30 +2401,34 @@ func _commit_edge_surface(st: SurfaceTool, mat: Material, node_name: String, zon
 # ==============================================================================
 
 func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
-	# Decimate high-density bumps stations slightly for outer terrain while keeping exact zone borders
+	# Decimate high-density bumps stations slightly for outer terrain while keeping exact zone & sub-chunk borders
 	var t_stations: Array[Dictionary] = []
 	var last_s: float = -999.0
 	var last_zone: String = ""
+	var last_chunk: int = -1
 	var n_all: int = stations.size()
 	for i: int in range(n_all):
 		var st: Dictionary = stations[i]
 		var s: float = float(st["s_m"])
 		var zid: String = str(st["zone"])
-		var must_keep: bool = (i == 0) or (i == n_all - 1) or (zid != last_zone) or (s - last_s >= 2.1)
+		var c_idx: int = get_subchunk_index_at_s(float(st["s_query"]), zid)
+		var must_keep: bool = (i == 0) or (i == n_all - 1) or (zid != last_zone) or (c_idx != last_chunk) or (s - last_s >= 2.1)
 		if must_keep:
 			t_stations.append(st)
 			last_s = s
 			last_zone = zid
+			last_chunk = c_idx
 
 	var n_t: int = t_stations.size()
 	if n_t < 2:
 		return
 
+	var subs_per_zone: int = GameConstants.ROUTE_SUBCHUNKS_PER_ZONE
 	var rings: int = TERRAIN_RING_DISTS.size()
 	var total_terrain_tris: int = 0
 
 	# Precompute exact ring positions & 3-layer splat colors for every station and side so adjacent
-	# rings and zone borders share bit-identical vertices & weights (0.000mm seam).
+	# rings, sub-chunks, and zone borders share bit-identical vertices & weights (0.000mm seam).
 	var side_pts: Array = [[], []]
 	var side_cols: Array = [[], []]
 	for si: int in range(2):
@@ -1963,15 +2460,28 @@ func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
 	# Shoulder physics collision (d = 0..8.5m) on LAYER_ROAD_TERRAIN so leaving asphalt stays solid
 	var shoulder_col_faces: PackedVector3Array = PackedVector3Array()
 
-	for z_key: String in ZONE_ORDER:
-		var st_terrain: SurfaceTool = SurfaceTool.new()
-		st_terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var zone_tris: int = 0
+	for z_idx: int in range(ZONE_ORDER.size()):
+		var z_key: String = str(ZONE_ORDER[z_idx])
+		var st_subs: Array[SurfaceTool] = []
+		var sub_tris: PackedInt32Array = PackedInt32Array()
+		st_subs.resize(subs_per_zone)
+		sub_tris.resize(subs_per_zone)
+		for sub: int in range(subs_per_zone):
+			var st_t: SurfaceTool = SurfaceTool.new()
+			st_t.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st_subs[sub] = st_t
+			sub_tris[sub] = 0
 
 		for i: int in range(n_t - 1):
 			var st0: Dictionary = t_stations[i]
+			var st1: Dictionary = t_stations[i + 1]
 			if str(st0["zone"]) != z_key:
 				continue
+
+			var s_mid: float = 0.5 * (float(st0["s_m"]) + float(st1["s_m"]))
+			var sub: int = _get_local_sub_at_s(z_key, s_mid)
+			var chunk_idx: int = z_idx * subs_per_zone + sub
+			var st_terrain: SurfaceTool = st_subs[sub]
 
 			for si: int in range(2):
 				var side_sign: float = -1.0 if si == 0 else 1.0
@@ -1990,6 +2500,11 @@ func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
 					if p00.distance_squared_to(p01) < 1e-4 and p10.distance_squared_to(p11) < 1e-4:
 						continue
 
+					_expand_subchunk_aabb(chunk_idx, p00)
+					_expand_subchunk_aabb(chunk_idx, p01)
+					_expand_subchunk_aabb(chunk_idx, p10)
+					_expand_subchunk_aabb(chunk_idx, p11)
+
 					var u00: Vector2 = Vector2(p00.x * 0.09, p00.z * 0.09)
 					var u10: Vector2 = Vector2(p10.x * 0.09, p10.z * 0.09)
 					var u11: Vector2 = Vector2(p11.x * 0.09, p11.z * 0.09)
@@ -2003,27 +2518,44 @@ func _build_terrain_skirts_and_valley(stations: Array[Dictionary]) -> void:
 						_add_quad_oriented(st_terrain, p00, p10, p11, p01, u00, u10, u11, u01, c00, c10, c11, c01, Vector3.UP)
 					else:
 						_add_quad_oriented(st_terrain, p01, p11, p10, p00, u01, u11, u10, u00, c01, c11, c10, c00, Vector3.UP)
-					zone_tris += 2
+					sub_tris[sub] += 2
 
 					# Solid shoulder collision for inner 2 rings (skip yard ring 0 where CurbSidewalkCollision covers 0..2.95m)
 					if r_idx == 1 or (r_idx == 0 and z_key != "yard"):
 						_append_collision_quad(shoulder_col_faces, p00, p10, p11, p01, Vector3.UP)
 
-		if zone_tris > 0:
-			st_terrain.index()
-			st_terrain.generate_normals()
-			st_terrain.generate_tangents()
-			var t_mesh: ArrayMesh = st_terrain.commit()
+		var skirt_shadow: GeometryInstance3D.ShadowCastingSetting = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if z_key == "mountain"
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		for sub: int in range(subs_per_zone):
+			if sub_tris[sub] <= 0:
+				continue
+			var st_t: SurfaceTool = st_subs[sub]
+			st_t.index()
+			st_t.generate_normals()
+			st_t.generate_tangents()
+			var t_mesh: ArrayMesh = st_t.commit()
+			if t_mesh.get_surface_count() <= 0:
+				continue
 			t_mesh.surface_set_material(0, _mat_terrain)
 			var t_mi: MeshInstance3D = MeshInstance3D.new()
-			t_mi.name = "TerrainSkirt_%s" % z_key
+			t_mi.name = "TerrainSkirt_%s_%d" % [z_key, sub]
 			t_mi.mesh = t_mesh
-			t_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-			t_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if z_key == "mountain" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var parent_vis: Node3D = _zone_visual_roots.get(z_key, _world_root) as Node3D
+			_configure_geometry_lod(t_mi, VIS_RANGE_ROAD_TERRAIN_M, skirt_shadow)
+			t_mi.set_meta("bsvn_mat_key", "terrain")
+			var parent_vis: Node3D = _subchunk_roots[z_idx * subs_per_zone + sub]
+			if parent_vis == null:
+				parent_vis = _zone_visual_roots.get(z_key, _world_root) as Node3D
 			parent_vis.add_child(t_mi)
 			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
-			total_terrain_tris += zone_tris
+			total_terrain_tris += sub_tris[sub]
+
+	# Finalize tight road + terrain skirt subchunk AABBs grown by 18.0m (NOT 70.0m)
+	for ci: int in range(_subchunk_aabbs.size()):
+		if ci < _subchunk_has_aabb.size() and _subchunk_has_aabb[ci]:
+			_subchunk_aabbs[ci] = _subchunk_aabbs[ci].grow(SUBCHUNK_AABB_GROW_M)
 
 	# Add solid shoulder collision body
 	if shoulder_col_faces.size() >= 3:
@@ -2422,8 +2954,8 @@ func _build_valley_floor_and_horizon() -> int:
 	var v_mi: MeshInstance3D = MeshInstance3D.new()
 	v_mi.name = "TropicalValleyHorizon"
 	v_mi.mesh = v_mesh
-	v_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-	v_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_configure_geometry_lod(v_mi, VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	v_mi.set_meta("bsvn_mat_key", "terrain")
 	_world_root.add_child(v_mi)
 	_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
@@ -2451,10 +2983,27 @@ func _build_guardrails() -> void:
 	if _guardrail_spans.is_empty():
 		return
 
-	var st_rail: SurfaceTool = SurfaceTool.new()
-	st_rail.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var st_delin: SurfaceTool = SurfaceTool.new()
-	st_delin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var total_chunks: int = GameConstants.ROUTE_TOTAL_SUBCHUNKS
+	var st_rail_chunks: Array[SurfaceTool] = []
+	var st_delin_chunks: Array[SurfaceTool] = []
+	var rail_chunk_tris: PackedInt32Array = PackedInt32Array()
+	var delin_chunk_tris: PackedInt32Array = PackedInt32Array()
+	st_rail_chunks.resize(total_chunks)
+	st_delin_chunks.resize(total_chunks)
+	rail_chunk_tris.resize(total_chunks)
+	delin_chunk_tris.resize(total_chunks)
+
+	for ci: int in range(total_chunks):
+		var sr: SurfaceTool = SurfaceTool.new()
+		sr.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_rail_chunks[ci] = sr
+		rail_chunk_tris[ci] = 0
+
+		var sd: SurfaceTool = SurfaceTool.new()
+		sd.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_delin_chunks[ci] = sd
+		delin_chunk_tris[ci] = 0
+
 	var col_faces: PackedVector3Array = PackedVector3Array()
 
 	# Authentic corrugated W-beam cross-section: depth_inward (toward road = negative), height_y
@@ -2467,7 +3016,7 @@ func _build_guardrails() -> void:
 	var col_red: Color = Color(0.96, 0.18, 0.14, 1.0)
 	var col_white: Color = Color(0.98, 0.98, 0.96, 1.0)
 
-	var rail_tris: int = 0
+	var total_rail_tris: int = 0
 	var step: float = 3.0
 
 	for span: Dictionary in _guardrail_spans:
@@ -2483,17 +3032,22 @@ func _build_guardrails() -> void:
 		if side_str == "both" or side_str == "right":
 			sides.append(1.0)
 
-		var s_pts: Array[float] = []
+		var base_pts: Array[float] = []
 		var s: float = s_start
 		while s < s_end - 0.2:
-			s_pts.append(s)
+			base_pts.append(s)
 			s += step
-		s_pts.append(s_end)
+		base_pts.append(s_end)
+		var s_pts: Array[float] = _insert_subchunk_boundaries_into_span(base_pts, s_start, s_end)
 
 		for side_sign: float in sides:
 			for i: int in range(s_pts.size() - 1):
 				var s0: float = s_pts[i]
 				var s1: float = s_pts[i + 1]
+				var chunk_idx: int = get_subchunk_index_at_s(0.5 * (s0 + s1))
+				var st_rail: SurfaceTool = st_rail_chunks[chunk_idx]
+				var st_delin: SurfaceTool = st_delin_chunks[chunk_idx]
+
 				var smp0: Dictionary = get_spline_sample_at_s(s0)
 				var smp1: Dictionary = get_spline_sample_at_s(s1)
 
@@ -2518,7 +3072,8 @@ func _build_guardrails() -> void:
 					var shade: float = 1.0 if (k % 2 == 0) else 0.84
 					var c: Color = Color(col_steel.r * shade, col_steel.g * shade, col_steel.b * shade, 1.0)
 					_add_quad_oriented(st_rail, f00, f01, f11, f10, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, c, c, c, c, inward_n)
-					rail_tris += 2
+					rail_chunk_tris[chunk_idx] += 2
+					total_rail_tris += 2
 
 				# Back face + top cap so W-beam looks solid from 3P chase & mountain hairpins
 				var b0_lo: Vector3 = p0 + r0 * (side_sign * 0.08) + u0 * 0.42
@@ -2529,18 +3084,21 @@ func _build_guardrails() -> void:
 				var t0_in: Vector3 = p0 + r0 * (side_sign * 0.04) + u0 * 0.78
 				var t1_in: Vector3 = p1 + r1 * (side_sign * 0.04) + u1 * 0.78
 				_add_quad_oriented(st_rail, t0_in, b0_hi, b1_hi, t1_in, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_steel, col_steel, col_steel, col_steel, Vector3.UP)
-				rail_tris += 4
+				rail_chunk_tris[chunk_idx] += 4
+				total_rail_tris += 4
 
 				# Steel support I-post every 3m
 				var post_center: Vector3 = p0 + r0 * (side_sign * 0.14)
 				_emit_box_to_st(st_rail, post_center + u0 * 0.34, r0, u0, smp0["forward"], Vector3(0.11, 0.96, 0.11), col_post)
-				rail_tris += 12
+				rail_chunk_tris[chunk_idx] += 12
+				total_rail_tris += 12
 
 				# Reflective red/white delineator cap every 6m
 				if (i % 2) == 0:
 					var d_col: Color = col_red if side_sign > 0.0 else col_white
 					_emit_box_to_st(st_delin, post_center + u0 * 0.90, r0, u0, smp0["forward"], Vector3(0.10, 0.16, 0.08), d_col)
-					rail_tris += 12
+					delin_chunk_tris[chunk_idx] += 12
+					total_rail_tris += 12
 
 				# Smooth continuous physical guardrail wall (zero step snags!)
 				var cw_in0_b: Vector3 = p0 - r0 * (side_sign * 0.06)
@@ -2555,30 +3113,42 @@ func _build_guardrails() -> void:
 				_append_collision_quad(col_faces, cw_in0_t, cw_out0_t, cw_out1_t, cw_in1_t, Vector3.UP)
 				_append_collision_quad(col_faces, cw_out0_b, cw_out1_b, cw_out1_t, cw_out0_t, outward_n)
 
-	if rail_tris > 0:
-		st_rail.generate_normals()
-		var rail_mesh: ArrayMesh = st_rail.commit()
-		rail_mesh.surface_set_material(0, _mat_guardrail)
-		var rail_mi: MeshInstance3D = MeshInstance3D.new()
-		rail_mi.name = "GuardrailWBeam"
-		rail_mi.mesh = rail_mesh
-		rail_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-		rail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_world_root.add_child(rail_mi)
-		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+	for ci: int in range(total_chunks):
+		var sc_parent: Node3D = _subchunk_roots[ci] if ci < _subchunk_roots.size() else null
+		if sc_parent == null:
+			sc_parent = _world_root
 
-		st_delin.generate_normals()
-		var del_mesh: ArrayMesh = st_delin.commit()
-		if del_mesh.get_surface_count() > 0:
-			del_mesh.surface_set_material(0, _mat_delineator)
-			var del_mi: MeshInstance3D = MeshInstance3D.new()
-			del_mi.name = "GuardrailDelineators"
-			del_mi.mesh = del_mesh
-			del_mi.layers = GameConstants.VISUAL_LAYER_WORLD
-			del_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_world_root.add_child(del_mi)
-			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+		if rail_chunk_tris[ci] > 0:
+			var st_r: SurfaceTool = st_rail_chunks[ci]
+			st_r.index()
+			st_r.generate_normals()
+			var rail_mesh: ArrayMesh = st_r.commit()
+			if rail_mesh.get_surface_count() > 0:
+				rail_mesh.surface_set_material(0, _mat_guardrail)
+				var rail_mi: MeshInstance3D = MeshInstance3D.new()
+				rail_mi.name = "GuardrailWBeam_c%d" % ci
+				rail_mi.mesh = rail_mesh
+				_configure_geometry_lod(rail_mi, VIS_RANGE_EDGE_BARRIERS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				rail_mi.set_meta("bsvn_mat_key", "guardrail")
+				sc_parent.add_child(rail_mi)
+				_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
 
+		if delin_chunk_tris[ci] > 0:
+			var st_d: SurfaceTool = st_delin_chunks[ci]
+			st_d.index()
+			st_d.generate_normals()
+			var del_mesh: ArrayMesh = st_d.commit()
+			if del_mesh.get_surface_count() > 0:
+				del_mesh.surface_set_material(0, _mat_delineator)
+				var del_mi: MeshInstance3D = MeshInstance3D.new()
+				del_mi.name = "GuardrailDelineators_c%d" % ci
+				del_mi.mesh = del_mesh
+				_configure_geometry_lod(del_mi, VIS_RANGE_FINE_DETAILS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				del_mi.set_meta("bsvn_mat_key", "delineator")
+				sc_parent.add_child(del_mi)
+				_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + 1
+
+	if col_faces.size() >= 3:
 		var body: StaticBody3D = StaticBody3D.new()
 		body.name = "GuardrailCollision"
 		body.collision_layer = GameConstants.LAYER_STATIC_PROPS
@@ -2590,17 +3160,28 @@ func _build_guardrails() -> void:
 		body.add_child(col_node)
 		_world_root.add_child(body)
 
-	_build_stats["guardrail_triangles"] = rail_tris
+	_build_stats["guardrail_triangles"] = total_rail_tris
 
 
 # ==============================================================================
 # MultiMeshInstance3D Props Instancing + Colliders + Pooled Night Lamp Lights
 # ==============================================================================
 
+func _get_prop_visibility_range_end(ptype: String) -> float:
+	if ptype == "terminal_canopy":
+		return VIS_RANGE_CANOPY_M
+	if ptype == "palm_tree" or ptype == "street_lamp":
+		return VIS_RANGE_TALL_PROPS_M
+	if ptype == "slalom_cone" or ptype == "convex_mirror" or ptype.begins_with("qcvn_sign"):
+		return VIS_RANGE_FINE_DETAILS_M
+	return VIS_RANGE_EDGE_BARRIERS_M
+
+
 func _build_instanced_props() -> void:
 	if _props_data.is_empty():
 		return
 
+	var total_chunks: int = GameConstants.ROUTE_TOTAL_SUBCHUNKS
 	var grouped: Dictionary = {}
 	for p: Dictionary in _props_data:
 		var ptype: String = str(p.get("prop_type", "")).strip_edges()
@@ -2610,6 +3191,7 @@ func _build_instanced_props() -> void:
 			grouped[ptype] = []
 		(grouped[ptype] as Array).append(p)
 
+	# Keep PropsCollision and PooledLampLight_* directly under _world_root/InstancedProps (always active)
 	var props_root: Node3D = Node3D.new()
 	props_root.name = "InstancedProps"
 	_world_root.add_child(props_root)
@@ -2620,6 +3202,7 @@ func _build_instanced_props() -> void:
 	col_body.collision_mask = 0
 	props_root.add_child(col_body)
 
+	_shared_prop_shapes.clear()
 	var total_instances: int = 0
 	var total_multimeshes: int = 0
 
@@ -2636,13 +3219,16 @@ func _build_instanced_props() -> void:
 		var prop_mesh: Mesh = _load_or_build_prop_mesh(ptype)
 		if prop_mesh == null:
 			continue
-
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = prop_mesh
-		mm.instance_count = items.size()
+		if ptype == "street_lamp" or ptype == "terminal_canopy":
+			_bind_lamp_emissive_to_prop_mesh(prop_mesh)
 
 		var prop_aabb: AABB = prop_mesh.get_aabb()
+		if prop_aabb.size.length_squared() <= 1e-6:
+			prop_aabb = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 2.0, 1.0))
+		var chunk_xforms: Array = []
+		chunk_xforms.resize(total_chunks)
+		for ci: int in range(total_chunks):
+			chunk_xforms[ci] = []
 
 		for idx: int in range(items.size()):
 			var item: Dictionary = items[idx] as Dictionary
@@ -2651,24 +3237,87 @@ func _build_instanced_props() -> void:
 			var yaw_deg: float = float(item.get("yaw_offset_deg", 0.0))
 
 			var xform: Transform3D = _compute_prop_transform(ptype, s_m, lat_m, yaw_deg)
-			mm.set_instance_transform(idx, xform)
+			var chunk_idx: int = get_subchunk_index_at_s(s_m)
+			(chunk_xforms[chunk_idx] as Array).append(xform)
 			_add_prop_collider(col_body, ptype, xform, prop_aabb)
 
 			if ptype == "street_lamp":
 				lamp_transforms.append(xform)
 				lamp_s_list.append(s_m)
 
-		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		mmi.name = "MM_%s" % ptype
-		mmi.multimesh = mm
-		mmi.layers = GameConstants.VISUAL_LAYER_WORLD
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if ptype == "slalom_cone" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		props_root.add_child(mmi)
-
-		total_instances += items.size()
-		total_multimeshes += 1
+		var vis_range: float = _get_prop_visibility_range_end(ptype)
+		# Smart Prop Shadow Budget: preserve lush ground shadows on palm_tree & terminal_canopy;
+		# disable directional shadow casting on thin poles, cones, signs, and mirrors.
+		var shadow_mode: GeometryInstance3D.ShadowCastingSetting = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if (ptype == "palm_tree" or ptype == "terminal_canopy")
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
 		var surf_cnt: int = maxi(1, prop_mesh.get_surface_count())
-		_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + surf_cnt
+
+		for ci: int in range(total_chunks):
+			var xf_list: Array = chunk_xforms[ci] as Array
+			if xf_list.is_empty():
+				continue
+
+			var inst_cnt: int = xf_list.size()
+			var packed_buf: PackedFloat32Array = PackedFloat32Array()
+			packed_buf.resize(inst_cnt * 12)
+			var chunk_prop_aabb: AABB = AABB()
+			var has_chunk_prop_aabb: bool = false
+
+			for inst_i: int in range(inst_cnt):
+				var xf: Transform3D = xf_list[inst_i] as Transform3D
+				var base_off: int = inst_i * 12
+				# Godot 4 MultiMesh TRANSFORM_3D 3x4 row-major buffer layout
+				packed_buf[base_off + 0] = xf.basis.x.x
+				packed_buf[base_off + 1] = xf.basis.y.x
+				packed_buf[base_off + 2] = xf.basis.z.x
+				packed_buf[base_off + 3] = xf.origin.x
+				packed_buf[base_off + 4] = xf.basis.x.y
+				packed_buf[base_off + 5] = xf.basis.y.y
+				packed_buf[base_off + 6] = xf.basis.z.y
+				packed_buf[base_off + 7] = xf.origin.y
+				packed_buf[base_off + 8] = xf.basis.x.z
+				packed_buf[base_off + 9] = xf.basis.y.z
+				packed_buf[base_off + 10] = xf.basis.z.z
+				packed_buf[base_off + 11] = xf.origin.z
+
+				for corner_i: int in range(8):
+					var world_corner: Vector3 = xf * prop_aabb.get_endpoint(corner_i)
+					if not has_chunk_prop_aabb:
+						chunk_prop_aabb = AABB(world_corner, Vector3.ZERO)
+						has_chunk_prop_aabb = true
+					else:
+						chunk_prop_aabb = chunk_prop_aabb.expand(world_corner)
+
+			chunk_prop_aabb = chunk_prop_aabb.grow(0.5)
+
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = prop_mesh
+			mm.instance_count = inst_cnt
+			mm.buffer = packed_buf
+			mm.custom_aabb = chunk_prop_aabb
+
+			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_c%d" % [ptype, ci]
+			mmi.multimesh = mm
+			_configure_geometry_lod(mmi, vis_range, shadow_mode)
+			mmi.set_meta("bsvn_prop_type", ptype)
+			# Persist CPU transform buffer & custom AABB in metadata so --headless RenderingServerDummy
+			# bake never drops MultiMesh instance transforms (BUG-V0111-P1-001).
+			mmi.set_meta("bsvn_mm_buffer", packed_buf)
+			mmi.set_meta("bsvn_mm_aabb", chunk_prop_aabb)
+
+			var sc_parent: Node3D = _subchunk_roots[ci] if ci < _subchunk_roots.size() else null
+			if sc_parent == null:
+				sc_parent = props_root
+			sc_parent.add_child(mmi)
+
+			total_instances += inst_cnt
+			total_multimeshes += 1
+			_build_stats["estimated_world_draw_calls"] = int(_build_stats["estimated_world_draw_calls"]) + surf_cnt
 
 	_build_pooled_street_lights(props_root, lamp_transforms, lamp_s_list)
 
@@ -2713,14 +3362,29 @@ func _compute_prop_transform(ptype: String, s_m: float, lat_m: float, yaw_deg: f
 	return Transform3D(basis, ground_pos)
 
 
+func _get_or_create_prop_cylinder_shape(shape_key: String, radius: float, height: float) -> CylinderShape3D:
+	if _shared_prop_shapes.has(shape_key):
+		return _shared_prop_shapes[shape_key] as CylinderShape3D
+	var cyl: CylinderShape3D = CylinderShape3D.new()
+	cyl.radius = radius
+	cyl.height = height
+	_shared_prop_shapes[shape_key] = cyl
+	return cyl
+
+
 func _add_prop_collider(col_body: StaticBody3D, ptype: String, xform: Transform3D, mesh_aabb: AABB) -> void:
 	if ptype == "terminal_canopy":
 		# Matches prop_terminal_canopy.glb (8m W x 18m L x 5.25m clear): 8 outer columns at X=+-3.65m, Z=-7.5/-2.5/+2.5/+7.5.
 		# Center bay (-3.35..+3.35m, 6.70m wide) remains 100% clear for the 2.50m-wide sleeper bus spawn.
 		var pillar_x: float = maxf(3.65, mesh_aabb.size.x * 0.5 - 0.35)
 		var pillar_h: float = 5.20
-		var box_shape: BoxShape3D = BoxShape3D.new()
-		box_shape.size = Vector3(0.58, pillar_h, 0.58)
+		var box_shape: BoxShape3D = null
+		if _shared_prop_shapes.has("terminal_canopy_pillar"):
+			box_shape = _shared_prop_shapes["terminal_canopy_pillar"] as BoxShape3D
+		else:
+			box_shape = BoxShape3D.new()
+			box_shape.size = Vector3(0.58, pillar_h, 0.58)
+			_shared_prop_shapes["terminal_canopy_pillar"] = box_shape
 		for sx: float in [-pillar_x, pillar_x]:
 			for cz: float in [-7.5, -2.5, 2.5, 7.5]:
 				var cs: CollisionShape3D = CollisionShape3D.new()
@@ -2729,7 +3393,7 @@ func _add_prop_collider(col_body: StaticBody3D, ptype: String, xform: Transform3
 				col_body.add_child(cs)
 		return
 
-	var cyl: CylinderShape3D = CylinderShape3D.new()
+	var shape_key: String = ptype
 	var height: float = 2.6
 	var radius: float = 0.14
 	if ptype == "palm_tree":
@@ -2741,14 +3405,14 @@ func _add_prop_collider(col_body: StaticBody3D, ptype: String, xform: Transform3
 	elif ptype == "slalom_cone":
 		radius = 0.20
 		height = 0.68
-	elif ptype == "qcvn_sign_steep" or ptype == "qcvn_sign_curve" or ptype == "convex_mirror":
+	elif ptype == "qcvn_sign_steep" or ptype == "qcvn_sign_curve" or ptype == "convex_mirror" or ptype.begins_with("qcvn_sign"):
+		shape_key = "qcvn_sign"
 		radius = 0.08
 		height = 2.7
 	else:
 		return
 
-	cyl.radius = radius
-	cyl.height = height
+	var cyl: CylinderShape3D = _get_or_create_prop_cylinder_shape(shape_key, radius, height)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.shape = cyl
 	cs.transform = Transform3D(Basis.IDENTITY, xform.origin + Vector3(0.0, height * 0.5, 0.0))
@@ -2909,6 +3573,7 @@ func _extract_merged_mesh_from_glb(glb_path: String) -> Mesh:
 	var combined: ArrayMesh = ArrayMesh.new()
 	for key: String in surf_keys:
 		var st: SurfaceTool = surf_tools[key] as SurfaceTool
+		st.index()
 		var prev_count: int = combined.get_surface_count()
 		st.commit(combined)
 		if combined.get_surface_count() > prev_count and surf_mats[key] != null:
@@ -2994,6 +3659,7 @@ func _build_fallback_palm_tree() -> ArrayMesh:
 				var out_n: Vector3 = ((ring[k] + ring[kn]) * 0.5 - Vector3(curve_x, y, 0.0)).normalized()
 				_add_quad_oriented(st_trunk, prev_ring[k], ring[k], ring[kn], prev_ring[kn], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_bark, col_bark, col_bark, col_bark, out_n)
 		prev_ring = ring
+	st_trunk.index()
 	st_trunk.generate_normals()
 	st_trunk.commit(mesh)
 	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.90, 0.0, false))
@@ -3015,6 +3681,7 @@ func _build_fallback_palm_tree() -> ArrayMesh:
 		_add_quad_oriented(st_leaf, p0 - side * 0.18, p1 - side * 0.55, p1 + side * 0.55, p0 + side * 0.18, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_frond_base, col_frond_tip, col_frond_tip, col_frond_base, Vector3.UP)
 		_add_quad_oriented(st_leaf, p1 - side * 0.55, p2 - side * 0.42, p2 + side * 0.42, p1 + side * 0.55, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_frond_tip, col_frond_tip, col_frond_tip, col_frond_tip, Vector3.UP)
 		_add_tri_oriented(st_leaf, p2 - side * 0.42, p3, p2 + side * 0.42, col_frond_tip, col_frond_tip, col_frond_tip, Vector3.UP)
+	st_leaf.index()
 	st_leaf.generate_normals()
 	st_leaf.commit(mesh)
 	mesh.surface_set_material(1, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.80, 0.0, true))
@@ -3032,6 +3699,7 @@ func _build_fallback_street_lamp() -> ArrayMesh:
 	_emit_box_to_st(st_pole, Vector3(0.0, 4.25, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.16, 8.30, 0.16), col_metal)
 	_emit_box_to_st(st_pole, Vector3(0.0, 8.44, -1.05), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.12, 0.12, 2.15), col_metal)
 	_emit_box_to_st(st_pole, Vector3(0.0, 8.49, -2.18), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.34, 0.12, 0.64), col_head)
+	st_pole.index()
 	st_pole.generate_normals()
 	st_pole.commit(mesh)
 	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.42, 0.65, false))
@@ -3039,6 +3707,7 @@ func _build_fallback_street_lamp() -> ArrayMesh:
 	var st_bulb: SurfaceTool = SurfaceTool.new()
 	st_bulb.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_emit_box_to_st(st_bulb, Vector3(0.0, 8.41, -2.20), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.26, 0.05, 0.50), Color(1.0, 0.96, 0.84, 1.0))
+	st_bulb.index()
 	st_bulb.generate_normals()
 	st_bulb.commit(mesh)
 	mesh.surface_set_material(1, _mat_lamp_emissive)
@@ -3057,6 +3726,7 @@ func _build_fallback_slalom_cone() -> ArrayMesh:
 	_emit_taper_frustum(st, 0.06, 0.30, 0.17, 0.11, 8, col_orange)
 	_emit_taper_frustum(st, 0.30, 0.48, 0.11, 0.075, 8, col_white)
 	_emit_taper_frustum(st, 0.48, 0.72, 0.075, 0.035, 8, col_orange)
+	st.index()
 	st.generate_normals()
 	st.commit(mesh)
 	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.45, 0.0, false))
@@ -3094,6 +3764,7 @@ func _build_fallback_qcvn_sign(is_steep: bool) -> ArrayMesh:
 	else:
 		_add_quad_oriented(st, Vector3(-0.07, 2.06, z_f - 0.02), Vector3(-0.07, 2.38, z_f - 0.02), Vector3(0.07, 2.38, z_f - 0.02), Vector3(0.07, 2.06, z_f - 0.02), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col_dark, col_dark, col_dark, col_dark, Vector3(0.0, 0.0, -1.0))
 
+	st.index()
 	st.generate_normals()
 	st.commit(mesh)
 	var sign_mat: StandardMaterial3D = _make_simple_mat(Color(1.0, 1.0, 1.0), 0.35, 0.10, false)
@@ -3109,6 +3780,7 @@ func _build_fallback_convex_mirror() -> ArrayMesh:
 	var col_white: Color = Color(0.95, 0.95, 0.95, 1.0)
 	_emit_box_to_st(st_frame, Vector3(0.0, 1.15, 0.0), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.10, 2.30, 0.10), col_white)
 	_emit_box_to_st(st_frame, Vector3(0.0, 2.05, -0.10), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.84, 0.84, 0.14), col_orange)
+	st_frame.index()
 	st_frame.generate_normals()
 	st_frame.commit(mesh)
 	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.42, 0.05, false))
@@ -3117,6 +3789,7 @@ func _build_fallback_convex_mirror() -> ArrayMesh:
 	st_glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var col_silver: Color = Color(0.88, 0.92, 0.96, 1.0)
 	_emit_box_to_st(st_glass, Vector3(0.0, 2.05, -0.18), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.72, 0.72, 0.04), col_silver)
+	st_glass.index()
 	st_glass.generate_normals()
 	st_glass.commit(mesh)
 	mesh.surface_set_material(1, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.08, 0.92, false))
@@ -3147,6 +3820,7 @@ func _build_fallback_terminal_canopy() -> ArrayMesh:
 		_emit_box_to_st(st_body, Vector3(0.0, 5.74, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(8.04, 0.64, 0.12), col_teal)
 		_emit_box_to_st(st_body, Vector3(0.0, 5.36, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(8.08, 0.14, 0.14), col_orange)
 
+	st_body.index()
 	st_body.generate_normals()
 	st_body.commit(mesh)
 	mesh.surface_set_material(0, _make_simple_mat(Color(1.0, 1.0, 1.0), 0.48, 0.25, false))
@@ -3156,6 +3830,7 @@ func _build_fallback_terminal_canopy() -> ArrayMesh:
 	for sz: float in [-6.0, 0.0, 6.0]:
 		for sx: float in [-1.45, 1.45]:
 			_emit_box_to_st(st_led, Vector3(sx, 5.36, sz), Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, Vector3(0.36, 0.06, 1.65), Color(1.0, 0.96, 0.88, 1.0))
+	st_led.index()
 	st_led.generate_normals()
 	st_led.commit(mesh)
 	mesh.surface_set_material(1, _mat_lamp_emissive)

@@ -1,17 +1,20 @@
 class_name BootSplash
 extends Control
 
-# Fast-Presenting 2D iOS/Mobile Boot Loader & #125817 Shader Pre-Warmer (v0.1.10)
+# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.11)
 # - Strictly 100% pure 2D Control (0 Node3D, 0 SubViewports, 0 emojis at all times)
 # - Stage 0 (0%): Presents Frame 1 immediately (< 50 ms) to dismiss the native Godot splash
 #   screen and yield to the iOS CADisplayLink / UIKit run loop (#105921).
-# - Stage 1 (4%): Verifies version-stamped shader cache currency, then builds the 40-entry
-#   SceneForwardMobileShaderRD material catalog and sequential 3D asset preload queue.
-# - Stage 2 (6% -> 52%): Pre-warms all 40 shaders on a strict 2-frame cadence (1 shader per
-#   2 frames on real GPUs -> 0 competing WorkerThreadPool PipelineCompilation tasks, eliminating
-#   Godot 4.7.2 SceneShaderForwardMobile::singleton_mutex deadlock #125817).
-# - Stage 3 (54% -> 94%): Streams all coach/module/prop GLBs, PBR textures, and Main.tscn
-#   strictly one asset at a time via ResourceLoader.load_threaded_request.
+# - Stage 1 (4%): Reads ProfileState.was_shader_cache_cold_on_boot() (without re-running version
+#   purge), builds the 40-entry SceneForwardMobileShaderRD material catalog, and builds the
+#   active-variant-only 3D/world/audio/baked-route preload queue (with Main.tscn at index 0).
+# - Stage 2 (6% -> 52%): Warm-vs-Cold 2-frame shader warmup:
+#     * Warm Cache or Headless: batch_size = 20 (validates all 40 materials in 2 cycles = 4 frames / < 70 ms!)
+#     * Cold Cache: batch_size = 4 (20 frames, safe against 32-thread WorkerThreadPool #125817)
+#       + pure-resource MultiMesh pipeline warmup (0 Node3D, 0 leaked RIDs).
+# - Stage 3 (54% -> 94%): 6-lane concurrent ResourceLoader.load_threaded_request pipeline
+#   launching Main.tscn at index 0 concurrently alongside baked route, GLBs, textures & WAVs,
+#   draining all queued assets to 100% RAM residency before advancing to Stage 4/5.
 # - Stage 4 -> 5 (97% -> 100%): Warm in-memory handover attaching Main.tscn while _warm_materials
 #   and _preloaded_resources remain resident in RAM (0 cold shader misses), guarded against
 #   non-root parent assignment (BUG-V019-P2-01), with 0 leaked orphans or resources.
@@ -20,25 +23,29 @@ const MAIN_SCENE_PATH: String = "res://scenes/Main.tscn"
 const SHADER_ROAD_ASPHALT_PATH: String = "res://shaders/vn_road_asphalt.gdshader"
 const SHADER_TERRAIN_SPLAT_PATH: String = "res://shaders/vn_terrain_splat.gdshader"
 const MAX_THREAD_WAIT_MSEC: int = 15000
-const HEADLESS_SHADER_BATCH_SIZE: int = 8
+const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
+const COLD_SHADER_BATCH_SIZE: int = 4
+const MAX_CONCURRENT_THREAD_LOADS: int = 6
 
 var _stage: int = 0
 var _progress: float = 0.0
 var _warmed_shader_count: int = 0
 var _preloaded_asset_count: int = 0
+var _is_cold_shader_cache: bool = true
 
 var _dummy_tex: ImageTexture = null
 var _shader_catalog: Array[Material] = []
 var _warm_materials: Array[Material] = []
 var _warm_meshes: Array[ArrayMesh] = []
+var _warm_multimeshes: Array[MultiMesh] = []
 var _shader_idx: int = 0
 var _shader_subphase: int = 0
 
 var _asset_queue: Array[String] = []
 var _preloaded_resources: Array[Resource] = []
-var _asset_idx: int = 0
-var _threaded_path: String = ""
-var _thread_start_msec: int = 0
+var _next_request_idx: int = 0
+var _completed_assets: int = 0
+var _active_loads: Array[Dictionary] = []
 var _loaded_scene: PackedScene = null
 
 var _card_style: StyleBoxFlat = null
@@ -56,11 +63,12 @@ func _ready() -> void:
 	_stage = 0
 	_warmed_shader_count = 0
 	_preloaded_asset_count = 0
+	_is_cold_shader_cache = true
 	_shader_idx = 0
 	_shader_subphase = 0
-	_asset_idx = 0
-	_threaded_path = ""
-	_thread_start_msec = 0
+	_next_request_idx = 0
+	_completed_assets = 0
+	_active_loads.clear()
 	_loaded_scene = null
 	_set_boot_status("Dang khoi tao he thong...", 0.0)
 	set_process(true)
@@ -104,16 +112,21 @@ func _process(_delta: float) -> void:
 			return
 		1:
 			_set_boot_status("Dang kiem tra bo nho dem shader...", 0.04)
-			if ProfileState != null and ProfileState.has_method("ensure_shader_cache_version_currency"):
-				ProfileState.call("ensure_shader_cache_version_currency")
+			_is_cold_shader_cache = true
+			if ProfileState != null:
+				if ProfileState.has_method("was_shader_cache_cold_on_boot"):
+					_is_cold_shader_cache = bool(ProfileState.call("was_shader_cache_cold_on_boot"))
+				elif ProfileState.has_method("ensure_shader_cache_version_currency"):
+					_is_cold_shader_cache = bool(ProfileState.call("ensure_shader_cache_version_currency"))
 			_build_shader_catalog()
 			_build_asset_queue()
 			_shader_idx = 0
 			_shader_subphase = 0
 			_warmed_shader_count = 0
-			_asset_idx = 0
+			_next_request_idx = 0
+			_completed_assets = 0
 			_preloaded_asset_count = 0
-			_threaded_path = ""
+			_active_loads.clear()
 			_stage = 2
 			return
 		2:
@@ -138,6 +151,7 @@ func _build_shader_catalog() -> void:
 	_shader_catalog.clear()
 	_warm_materials.clear()
 	_warm_meshes.clear()
+	_clear_warm_multimeshes()
 
 	var img: Image = Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.8, 0.8, 0.8, 1.0))
@@ -232,25 +246,60 @@ func _build_asset_queue() -> void:
 	_asset_queue.clear()
 	_preloaded_resources.clear()
 
+	var grille_style: String = ProfileState.bus_grille_style if ProfileState != null else "chrome"
+	var sun_visor_on: bool = ProfileState.bus_sun_visor_enabled if ProfileState != null else true
+	var led_board_on: bool = ProfileState.bus_led_board_enabled if ProfileState != null else true
+	var rim_style: String = ProfileState.bus_wheel_rim_style if ProfileState != null else "alcoa"
+	var dash_trim_style: String = ProfileState.bus_dash_trim_style if ProfileState != null else "wood"
+
+	var active_grille_glb: String = (
+		"res://assets/models/buses/modules/mod_grille_sport.glb"
+		if grille_style == "sport"
+		else "res://assets/models/buses/modules/mod_grille_chrome.glb"
+	)
+	var active_rim_front_glb: String = (
+		"res://assets/models/buses/modules/mod_rim_standard_front.glb"
+		if rim_style == "standard"
+		else "res://assets/models/buses/modules/mod_rim_alcoa_front.glb"
+	)
+	var active_rim_rear_glb: String = (
+		"res://assets/models/buses/modules/mod_rim_standard_rear.glb"
+		if rim_style == "standard"
+		else "res://assets/models/buses/modules/mod_rim_alcoa_rear.glb"
+	)
+	var active_dash_trim_tex: String = (
+		"res://assets/textures/interior/mobihome_dash_trim_carbon.jpg"
+		if dash_trim_style == "carbon"
+		else "res://assets/textures/interior/mobihome_dash_trim_wood.jpg"
+	)
+
 	var candidates: Array[String] = [
+		# Pre-baked route cache (checked via ResourceLoader.exists for .scn or .res)
+		"res://assets/routes_baked/rt00_test_corridor.scn",
+		"res://assets/routes_baked/rt00_test_corridor.res",
+		# Sky shader & initial Day skybox only (Sunset/Night load on-demand)
 		"res://shaders/vn_tropical_sky.gdshader",
 		"res://assets/textures/sky/sky_vn_day.jpg",
+		# Hero sleeper coach, 20-VIP cabin & ONLY active ProfileState modular variants
+		"res://assets/models/buses/vn_sleeper_40.glb",
+		"res://assets/models/buses/modules/mod_cabin_20vip.glb",
+		active_grille_glb,
+	]
+	if sun_visor_on:
+		candidates.append("res://assets/models/buses/modules/mod_sun_visor.glb")
+	if led_board_on:
+		candidates.append("res://assets/models/buses/modules/mod_led_board.glb")
+	candidates.append(active_rim_front_glb)
+	candidates.append(active_rim_rear_glb)
+	candidates.append(active_dash_trim_tex)
+
+	var shared_assets: Array[String] = [
+		# Vehicle & cockpit AO/normal textures
 		"res://assets/textures/vehicles/bus_contact_ao.png",
 		"res://assets/textures/vehicles/bus_body_ao.png",
 		"res://assets/textures/vehicles/bus_body_seams_normal.png",
 		"res://assets/textures/interior/cockpit_ao_uv2.png",
-		"res://assets/textures/interior/mobihome_dash_trim_wood.jpg",
-		"res://assets/textures/interior/mobihome_dash_trim_carbon.jpg",
-		"res://assets/models/buses/vn_sleeper_40.glb",
-		"res://assets/models/buses/modules/mod_cabin_20vip.glb",
-		"res://assets/models/buses/modules/mod_grille_chrome.glb",
-		"res://assets/models/buses/modules/mod_grille_sport.glb",
-		"res://assets/models/buses/modules/mod_sun_visor.glb",
-		"res://assets/models/buses/modules/mod_led_board.glb",
-		"res://assets/models/buses/modules/mod_rim_alcoa_front.glb",
-		"res://assets/models/buses/modules/mod_rim_alcoa_rear.glb",
-		"res://assets/models/buses/modules/mod_rim_standard_front.glb",
-		"res://assets/models/buses/modules/mod_rim_standard_rear.glb",
+		# 7 Roadside VN props
 		"res://assets/models/props/prop_palm_tree.glb",
 		"res://assets/models/props/prop_street_lamp.glb",
 		"res://assets/models/props/prop_terminal_canopy.glb",
@@ -258,40 +307,66 @@ func _build_asset_queue() -> void:
 		"res://assets/models/props/prop_qcvn_sign_steep.glb",
 		"res://assets/models/props/prop_convex_mirror.glb",
 		"res://assets/models/props/prop_slalom_cone.glb",
-		"res://assets/models/world/prop_palm_tree.glb",
-		"res://assets/models/world/prop_street_lamp.glb",
-		"res://assets/models/world/prop_terminal_canopy.glb",
-		"res://assets/models/world/prop_qcvn_sign_curve.glb",
-		"res://assets/models/world/prop_qcvn_sign_steep.glb",
-		"res://assets/models/world/prop_qcvn_sign_speed60.glb",
-		"res://assets/models/world/prop_slalom_cone.glb",
-		"res://assets/models/world/prop_milestone_marker.glb",
+		# 14 World PBR textures
+		"res://assets/textures/world/asphalt_albedo.jpg",
+		"res://assets/textures/world/asphalt_normal.png",
+		"res://assets/textures/world/asphalt_rough_puddle.png",
+		"res://assets/textures/world/asphalt_roughness.png",
+		"res://assets/textures/world/yard_concrete_albedo.jpg",
+		"res://assets/textures/world/yard_concrete_normal.png",
+		"res://assets/textures/world/sidewalk_terrazzo_albedo.jpg",
+		"res://assets/textures/world/sidewalk_terrazzo_normal.png",
+		"res://assets/textures/world/curb_concrete_albedo.jpg",
+		"res://assets/textures/world/grass_tropical_albedo.jpg",
+		"res://assets/textures/world/dirt_laterite_albedo.jpg",
+		"res://assets/textures/world/rock_cliff_albedo.jpg",
+		"res://assets/textures/world/rock_cliff_normal.png",
+		"res://assets/textures/world/terrain_detail_normal.png",
+		# 10 Vietnamese bus audio SFX
+		"res://assets/audio/air_brake_hiss.wav",
+		"res://assets/audio/air_horn_vn.wav",
+		"res://assets/audio/diesel_idle.wav",
+		"res://assets/audio/diesel_load.wav",
+		"res://assets/audio/door_pneumatic.wav",
+		"res://assets/audio/low_air_beep.wav",
+		"res://assets/audio/parking_brake_pssh.wav",
+		"res://assets/audio/retarder_whine.wav",
+		"res://assets/audio/suspension_thump.wav",
+		"res://assets/audio/turn_tick.wav",
 	]
+	for p: String in shared_assets:
+		candidates.append(p)
 
 	var seen: Dictionary = {}
+	# Place MAIN_SCENE_PATH first (index 0) so background GDScript dependency loading
+	# runs concurrently alongside the other 5 lanes from Frame 0 of Stage 3; Main.tscn
+	# is instantiated ONLY in Stage 5 after all queued assets finish loading.
+	if ResourceLoader.exists(MAIN_SCENE_PATH):
+		seen[MAIN_SCENE_PATH] = true
+		_asset_queue.append(MAIN_SCENE_PATH)
+
 	for path: String in candidates:
-		if seen.has(path) or path == MAIN_SCENE_PATH:
+		if seen.has(path):
 			continue
 		if ResourceLoader.exists(path):
 			seen[path] = true
 			_asset_queue.append(path)
-
-	# MAIN_SCENE_PATH MUST strictly be the final entry in _asset_queue.
-	if ResourceLoader.exists(MAIN_SCENE_PATH):
-		_asset_queue.append(MAIN_SCENE_PATH)
 
 
 func _step_shader_prewarm() -> void:
 	var total_shaders: int = _shader_catalog.size()
 	if total_shaders <= 0 or _shader_idx >= total_shaders:
 		_set_progress(maxf(_progress, 0.52))
-		_asset_idx = 0
-		_threaded_path = ""
+		_next_request_idx = 0
+		_completed_assets = 0
+		_active_loads.clear()
 		_stage = 3
 		return
 
 	var is_headless: bool = (DisplayServer.get_name() == "headless")
-	var batch_size: int = HEADLESS_SHADER_BATCH_SIZE if is_headless else 1
+	var batch_size: int = WARM_OR_HEADLESS_SHADER_BATCH_SIZE
+	if not is_headless and _is_cold_shader_cache:
+		batch_size = COLD_SHADER_BATCH_SIZE
 	var end_idx: int = mini(_shader_idx + batch_size, total_shaders)
 
 	if _shader_subphase == 0:
@@ -315,6 +390,14 @@ func _step_shader_prewarm() -> void:
 			var wm: ArrayMesh = _create_warmup_mesh(mat)
 			if wm != null:
 				_warm_meshes.append(wm)
+				if _is_cold_shader_cache and _warm_multimeshes.is_empty() and mat is StandardMaterial3D:
+					if (mat as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+						var mm: MultiMesh = MultiMesh.new()
+						mm.transform_format = MultiMesh.TRANSFORM_3D
+						mm.mesh = wm
+						mm.instance_count = 1
+						mm.set_instance_transform(0, Transform3D.IDENTITY)
+						_warm_multimeshes.append(mm)
 			_warmed_shader_count += 1
 
 	_shader_idx = end_idx
@@ -326,8 +409,9 @@ func _step_shader_prewarm() -> void:
 	)
 
 	if _shader_idx >= total_shaders:
-		_asset_idx = 0
-		_threaded_path = ""
+		_next_request_idx = 0
+		_completed_assets = 0
+		_active_loads.clear()
 		_stage = 3
 
 
@@ -360,80 +444,80 @@ func _create_warmup_mesh(mat: Material) -> ArrayMesh:
 
 func _step_asset_preload() -> void:
 	var total_assets: int = _asset_queue.size()
-	if total_assets <= 0 or _asset_idx >= total_assets:
+	if total_assets <= 0:
 		_set_progress(maxf(_progress, 0.94))
 		_stage = 4
 		return
 
-	var cur_path: String = _asset_queue[_asset_idx]
+	# 1. Poll ALL active concurrent loads and collect every completed/failed item in the SAME frame.
+	var now_msec: int = Time.get_ticks_msec()
+	var in_progress_sub_sum: float = 0.0
+	var idx: int = 0
+	while idx < _active_loads.size():
+		var entry: Dictionary = _active_loads[idx]
+		var cur_path: String = str(entry["path"])
+		var start_ms: int = int(entry["start_msec"])
+		var prog: Array = []
+		var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(cur_path, prog)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if (now_msec - start_ms) > MAX_THREAD_WAIT_MSEC:
+				var joined_res: Resource = ResourceLoader.load_threaded_get(cur_path)
+				if joined_res == null:
+					joined_res = ResourceLoader.load(cur_path)
+				_active_loads.remove_at(idx)
+				_record_completed_asset(cur_path, joined_res)
+				continue
+			var sub_ratio: float = clampf(float(prog[0]), 0.0, 1.0) if prog.size() > 0 else 0.0
+			in_progress_sub_sum += sub_ratio
+			idx += 1
+		elif st == ResourceLoader.THREAD_LOAD_LOADED:
+			var loaded_res: Resource = ResourceLoader.load_threaded_get(cur_path)
+			_active_loads.remove_at(idx)
+			_record_completed_asset(cur_path, loaded_res)
+		else:
+			# THREAD_LOAD_FAILED or THREAD_LOAD_INVALID_RESOURCE -> deterministic sync fallback
+			_active_loads.remove_at(idx)
+			var fb_res: Resource = ResourceLoader.load(cur_path)
+			_record_completed_asset(cur_path, fb_res)
 
-	if _threaded_path.is_empty():
-		var start_ratio: float = float(_asset_idx) / float(maxi(total_assets, 1))
-		_set_boot_status(
-			"Dang tai mo hinh 3D & tuyen duong (%d/%d)..." % [_asset_idx + 1, total_assets],
-			maxf(_progress, lerpf(0.54, 0.94, start_ratio))
-		)
-		var err: Error = ResourceLoader.load_threaded_request(cur_path)
+	# 2. Backfill up to MAX_CONCURRENT_THREAD_LOADS (6) requests immediately in the SAME frame.
+	while _active_loads.size() < MAX_CONCURRENT_THREAD_LOADS and _next_request_idx < total_assets:
+		var req_path: String = _asset_queue[_next_request_idx]
+		_next_request_idx += 1
+		var err: Error = ResourceLoader.load_threaded_request(req_path)
 		if err == OK:
-			_threaded_path = cur_path
-			_thread_start_msec = Time.get_ticks_msec()
-			return
+			_active_loads.append({
+				"path": req_path,
+				"start_msec": Time.get_ticks_msec(),
+			})
+		else:
+			var sync_res: Resource = ResourceLoader.load(req_path)
+			_record_completed_asset(req_path, sync_res)
 
-		var sync_res: Resource = ResourceLoader.load(cur_path)
-		_record_preloaded_asset(cur_path, sync_res, total_assets)
-		_asset_idx += 1
-		if _asset_idx >= total_assets:
-			_stage = 4
-		return
-
-	var prog: Array = []
-	var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(cur_path, prog)
-	var elapsed_msec: int = Time.get_ticks_msec() - _thread_start_msec
-
-	if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		var sub_ratio: float = clampf(float(prog[0]), 0.0, 1.0) if prog.size() > 0 else 0.0
-		var overall_ratio: float = (float(_asset_idx) + sub_ratio) / float(maxi(total_assets, 1))
-		_set_progress(maxf(_progress, lerpf(0.54, 0.94, overall_ratio)))
-		if elapsed_msec > MAX_THREAD_WAIT_MSEC:
-			var joined_res: Resource = ResourceLoader.load_threaded_get(cur_path)
-			if joined_res == null:
-				joined_res = ResourceLoader.load(cur_path)
-			_threaded_path = ""
-			_record_preloaded_asset(cur_path, joined_res, total_assets)
-			_asset_idx += 1
-			if _asset_idx >= total_assets:
-				_stage = 4
-		return
-
-	if st == ResourceLoader.THREAD_LOAD_LOADED:
-		var loaded_res: Resource = ResourceLoader.load_threaded_get(cur_path)
-		_threaded_path = ""
-		_record_preloaded_asset(cur_path, loaded_res, total_assets)
-		_asset_idx += 1
-		if _asset_idx >= total_assets:
-			_stage = 4
-		return
-
-	# THREAD_LOAD_FAILED or THREAD_LOAD_INVALID_RESOURCE -> deterministic sync fallback
-	_threaded_path = ""
-	var fb_res: Resource = ResourceLoader.load(cur_path)
-	_record_preloaded_asset(cur_path, fb_res, total_assets)
-	_asset_idx += 1
-	if _asset_idx >= total_assets:
+	if _next_request_idx >= total_assets and _active_loads.is_empty():
+		_set_boot_status(
+			"Dang tai mo hinh 3D & tuyen duong (%d/%d)..." % [total_assets, total_assets],
+			maxf(_progress, 0.94)
+		)
 		_stage = 4
+		return
+
+	var eff_done: float = float(_completed_assets) + in_progress_sub_sum
+	var overall_ratio: float = clampf(eff_done / float(maxi(total_assets, 1)), 0.0, 1.0)
+	var shown_idx: int = clampi(_completed_assets + (1 if not _active_loads.is_empty() else 0), 1, total_assets)
+	_set_boot_status(
+		"Dang tai mo hinh 3D & tuyen duong (%d/%d)..." % [shown_idx, total_assets],
+		maxf(_progress, lerpf(0.54, 0.94, overall_ratio))
+	)
 
 
-func _record_preloaded_asset(path: String, res: Resource, total_assets: int) -> void:
+func _record_completed_asset(path: String, res: Resource) -> void:
+	_completed_assets += 1
 	if res != null:
 		_preloaded_resources.append(res)
 		if path == MAIN_SCENE_PATH and res is PackedScene:
 			_loaded_scene = res as PackedScene
 		_preloaded_asset_count += 1
-	var done_ratio: float = float(_asset_idx + 1) / float(maxi(total_assets, 1))
-	_set_boot_status(
-		"Dang tai mo hinh 3D & tuyen duong (%d/%d)..." % [mini(_asset_idx + 1, total_assets), total_assets],
-		maxf(_progress, lerpf(0.54, 0.94, done_ratio))
-	)
 
 
 func _transition_to_main_scene() -> void:
@@ -470,15 +554,26 @@ func _transition_to_main_scene() -> void:
 	queue_free()
 
 
+func _clear_warm_multimeshes() -> void:
+	for mm: MultiMesh in _warm_multimeshes:
+		if mm != null:
+			mm.instance_count = 0
+			mm.mesh = null
+	_warm_multimeshes.clear()
+
+
 func _release_preload_caches() -> void:
-	if not _threaded_path.is_empty():
-		var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_threaded_path)
-		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS or st == ResourceLoader.THREAD_LOAD_LOADED:
-			var _discard: Resource = ResourceLoader.load_threaded_get(_threaded_path)
-			_discard = null
-		_threaded_path = ""
+	for entry: Dictionary in _active_loads:
+		var p: String = str(entry.get("path", ""))
+		if not p.is_empty():
+			var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(p)
+			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS or st == ResourceLoader.THREAD_LOAD_LOADED:
+				var _discard: Resource = ResourceLoader.load_threaded_get(p)
+				_discard = null
+	_active_loads.clear()
 	_loaded_scene = null
 	_preloaded_resources.clear()
+	_clear_warm_multimeshes()
 	_warm_meshes.clear()
 	_warm_materials.clear()
 	_shader_catalog.clear()
@@ -569,11 +664,13 @@ func _ensure_ui() -> void:
 	if sub_lbl == null:
 		sub_lbl = Label.new()
 		sub_lbl.name = "SubtitleLabel"
-		sub_lbl.text = "Xe Khach Giuong Nam - v0.1.10"
+		sub_lbl.text = "Xe Khach Giuong Nam - v0.1.11"
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_lbl.add_theme_font_size_override("font_size", 14)
 		sub_lbl.add_theme_color_override("font_color", Color(0.56, 0.80, 0.98, 0.95))
 		vbox.add_child(sub_lbl)
+	else:
+		sub_lbl.text = "Xe Khach Giuong Nam - v0.1.11"
 
 	var divider: ColorRect = vbox.get_node_or_null("Divider") as ColorRect
 	if divider == null:

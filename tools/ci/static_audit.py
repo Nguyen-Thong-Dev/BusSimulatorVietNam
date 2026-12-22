@@ -173,6 +173,8 @@ def main() -> int:
         "scenes/BootSplash.tscn",
         "scenes/BootSplash.gd",
         "scenes/Main.tscn",
+        "assets/routes_baked/rt00_test_corridor.scn",
+        "tools/pipeline/bake_route_cache.gd",
         "data/buses.json",
         "data/routes.json",
         "data/economy.json",
@@ -204,6 +206,11 @@ def main() -> int:
                 'rendering_device/driver.ios="vulkan"',
                 "anti_aliasing/quality/msaa_3d=0",
                 "textures/vram_compression/import_etc2_astc=true",
+                "reflections/reflection_atlas/reflection_size=128",
+                "reflections/reflection_atlas/reflection_count=4",
+                "lights_and_shadows/positional_shadow/atlas_size=0",
+                "lights_and_shadows/positional_shadow/atlas_size.mobile=0",
+                "lights_and_shadows/directional_shadow/size.mobile=1024",
             ]
             for req_setting in required_project_settings:
                 if req_setting not in proj_lines:

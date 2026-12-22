@@ -6,6 +6,8 @@ extends Node
 
 const BLINK_HZ: float = 1.6
 const LCD_UPDATE_INTERVAL_SEC: float = 0.10
+const TRANSFORM_DIRTY_EPS: float = 0.00015
+const UNSET_APPLIED_SENTINEL: float = -99999.0
 
 const WHEEL_NODE_NAMES: Array = [
 	"Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"
@@ -112,6 +114,27 @@ var _door_mid_t: float = 0.0
 var _blink_timer: float = 0.0
 var _last_turn_active: bool = false
 
+# --- Dirty-Checked Last Applied Transform Scalars (Wave 7) ---
+var _applied_wheel_y: PackedFloat32Array = PackedFloat32Array([UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL])
+var _applied_wheel_spin: PackedFloat32Array = PackedFloat32Array([UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL])
+var _applied_wheel_steer: PackedFloat32Array = PackedFloat32Array([UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL, UNSET_APPLIED_SENTINEL])
+var _applied_steer_rad: float = 0.0
+var _applied_spd_rad: float = UNSET_APPLIED_SENTINEL
+var _applied_rpm_rad: float = UNSET_APPLIED_SENTINEL
+var _applied_lever_p: float = UNSET_APPLIED_SENTINEL
+var _applied_lever_r: float = UNSET_APPLIED_SENTINEL
+var _applied_stalk_lr: float = 0.0
+var _applied_stalk_ly: float = 0.0
+var _applied_stalk_rr: float = 0.0
+var _applied_stalk_ry: float = 0.0
+var _applied_gas_rad: float = 0.0
+var _applied_brk_rad: float = 0.0
+var _applied_pbrk_deg: float = 0.0
+var _applied_wiper_rad: float = 0.0
+var _applied_door_f_t: float = 0.0
+var _applied_door_m_t: float = 0.0
+var _button_last_on: Dictionary = {}
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -124,6 +147,7 @@ func _exit_tree() -> void:
 	_button_nodes.clear()
 	_button_rest_pos.clear()
 	_button_mats.clear()
+	_button_last_on.clear()
 	for i: int in range(_wheels.size()):
 		_wheels[i] = null
 	_steering_wheel = null
@@ -159,6 +183,7 @@ func bind_visual(bus_visual: Node3D) -> void:
 	_button_nodes.clear()
 	_button_rest_pos.clear()
 	_button_mats.clear()
+	_reset_applied_transform_cache()
 
 	if _bus_visual == null:
 		return
@@ -308,21 +333,58 @@ func bind_visual(bus_visual: Node3D) -> void:
 		_lcd_force_once = true
 
 
+func _reset_applied_transform_cache() -> void:
+	for i: int in range(4):
+		_applied_wheel_y[i] = UNSET_APPLIED_SENTINEL
+		_applied_wheel_spin[i] = UNSET_APPLIED_SENTINEL
+		_applied_wheel_steer[i] = UNSET_APPLIED_SENTINEL
+	_smooth_stalk_l_roll = 0.0
+	_smooth_stalk_l_yaw = 0.0
+	_smooth_stalk_r_roll = 0.0
+	_smooth_stalk_r_yaw = 0.0
+	_smooth_pedal_gas = 0.0
+	_smooth_pedal_brake = 0.0
+	_smooth_pbrake_deg = 0.0
+	_wiper_phase = 0.0
+	_door_front_t = 0.0
+	_door_mid_t = 0.0
+	_applied_steer_rad = 0.0
+	_applied_spd_rad = UNSET_APPLIED_SENTINEL
+	_applied_rpm_rad = UNSET_APPLIED_SENTINEL
+	_applied_lever_p = UNSET_APPLIED_SENTINEL
+	_applied_lever_r = UNSET_APPLIED_SENTINEL
+	_applied_stalk_lr = 0.0
+	_applied_stalk_ly = 0.0
+	_applied_stalk_rr = 0.0
+	_applied_stalk_ry = 0.0
+	_applied_gas_rad = 0.0
+	_applied_brk_rad = 0.0
+	_applied_pbrk_deg = 0.0
+	_applied_wiper_rad = 0.0
+	_applied_door_f_t = 0.0
+	_applied_door_m_t = 0.0
+	_button_last_on.clear()
+	for bname: String in BUTTON_NAMES:
+		_button_last_on[bname] = false
+
+
 func update_animations(delta: float, state: Dictionary) -> void:
 	if delta <= 0.0:
 		return
 	var dt: float = minf(delta, 0.05)
+	var is_cockpit_1p: bool = (int(state.get("camera_mode", GameConstants.CameraMode.COCKPIT_1P)) == GameConstants.CameraMode.COCKPIT_1P)
 
 	_animate_wheels(state)
 	_animate_steering_wheel(state)
-	_animate_gauges(dt, state)
-	_animate_gear_lever(dt, state)
-	_animate_stalks(dt, state)
-	_animate_pedals(dt, state)
+	if is_cockpit_1p:
+		_animate_gauges(dt, state)
+		_animate_gear_lever(dt, state)
+		_animate_stalks(dt, state)
+		_animate_pedals(dt, state)
 	_animate_parking_brake_lever(dt, state)
 	_animate_wipers(dt, int(state.get("wiper_level", 0)))
 	_animate_doors(dt, bool(state.get("door_front_open", false)), bool(state.get("door_mid_open", false)))
-	_animate_lights_and_buttons(dt, state)
+	_animate_lights_and_buttons(dt, state, is_cockpit_1p)
 	_update_lcd(dt, state)
 
 
@@ -345,8 +407,13 @@ func _animate_wheels(state: Dictionary) -> void:
 		var spin_rad: float = spins[i] if i < spins.size() else 0.0
 		var steer_rad: float = steers[i] if i < steers.size() else 0.0
 
-		w.position = _wheel_rest_pos[i] + Vector3(0.0, y_off, 0.0)
-		w.basis = _wheel_rest_basis[i] * Basis(Vector3.UP, steer_rad) * Basis(Vector3.RIGHT, spin_rad)
+		if absf(y_off - _applied_wheel_y[i]) > TRANSFORM_DIRTY_EPS:
+			_applied_wheel_y[i] = y_off
+			w.position = _wheel_rest_pos[i] + Vector3(0.0, y_off, 0.0)
+		if absf(spin_rad - _applied_wheel_spin[i]) > TRANSFORM_DIRTY_EPS or absf(steer_rad - _applied_wheel_steer[i]) > TRANSFORM_DIRTY_EPS:
+			_applied_wheel_spin[i] = spin_rad
+			_applied_wheel_steer[i] = steer_rad
+			w.basis = _wheel_rest_basis[i] * Basis(Vector3.UP, steer_rad) * Basis(Vector3.RIGHT, spin_rad)
 
 
 func _animate_steering_wheel(state: Dictionary) -> void:
@@ -355,7 +422,9 @@ func _animate_steering_wheel(state: Dictionary) -> void:
 	# 900 deg lock-to-lock (+-450 deg); negative steer_input = LEFT = counter-clockwise
 	var steer_val: float = clampf(float(state.get("smoothed_steer_input", 0.0)), -1.0, 1.0)
 	var wheel_angle_rad: float = -steer_val * deg_to_rad(450.0)
-	_steering_wheel.basis = _steering_rest_basis * Basis(_steering_axis, wheel_angle_rad)
+	if absf(wheel_angle_rad - _applied_steer_rad) > TRANSFORM_DIRTY_EPS:
+		_applied_steer_rad = wheel_angle_rad
+		_steering_wheel.basis = _steering_rest_basis * Basis(_steering_axis, wheel_angle_rad)
 
 
 func _animate_gauges(dt: float, state: Dictionary) -> void:
@@ -365,15 +434,25 @@ func _animate_gauges(dt: float, state: Dictionary) -> void:
 	var rpm: float = clampf(float(state.get("rpm", 650.0)), 0.0, 3000.0)
 
 	var alpha: float = 1.0 - exp(-12.0 * dt)
-	_smooth_speed_norm = lerpf(_smooth_speed_norm, speed_kmh / 140.0, alpha)
-	_smooth_rpm_norm = lerpf(_smooth_rpm_norm, rpm / 3000.0, alpha)
+	var target_spd_norm: float = speed_kmh / 140.0
+	var target_rpm_norm: float = rpm / 3000.0
+	_smooth_speed_norm = lerpf(_smooth_speed_norm, target_spd_norm, alpha)
+	_smooth_rpm_norm = lerpf(_smooth_rpm_norm, target_rpm_norm, alpha)
+	if absf(target_spd_norm - _smooth_speed_norm) <= 0.00002:
+		_smooth_speed_norm = target_spd_norm
+	if absf(target_rpm_norm - _smooth_rpm_norm) <= 0.00002:
+		_smooth_rpm_norm = target_rpm_norm
 
 	if _needle_speed != null:
 		var spd_angle: float = deg_to_rad(135.0 - _smooth_speed_norm * 270.0)
-		_needle_speed.basis = _needle_speed_rest_basis * Basis(_needle_speed_axis, spd_angle)
+		if absf(spd_angle - _applied_spd_rad) > TRANSFORM_DIRTY_EPS:
+			_applied_spd_rad = spd_angle
+			_needle_speed.basis = _needle_speed_rest_basis * Basis(_needle_speed_axis, spd_angle)
 	if _needle_rpm != null:
 		var rpm_angle: float = deg_to_rad(135.0 - _smooth_rpm_norm * 270.0)
-		_needle_rpm.basis = _needle_rpm_rest_basis * Basis(_needle_rpm_axis, rpm_angle)
+		if absf(rpm_angle - _applied_rpm_rad) > TRANSFORM_DIRTY_EPS:
+			_applied_rpm_rad = rpm_angle
+			_needle_rpm.basis = _needle_rpm_rest_basis * Basis(_needle_rpm_axis, rpm_angle)
 
 
 func _animate_gear_lever(dt: float, state: Dictionary) -> void:
@@ -412,9 +491,19 @@ func _animate_gear_lever(dt: float, state: Dictionary) -> void:
 			target_roll_deg = lerpf(-6.0, 9.0, float(clampi(cgear - 1, 0, 5)) / 5.0)
 
 	var alpha: float = 1.0 - exp(-14.0 * dt)
-	_smooth_lever_pitch = lerpf(_smooth_lever_pitch, deg_to_rad(target_pitch_deg), alpha)
-	_smooth_lever_roll = lerpf(_smooth_lever_roll, deg_to_rad(target_roll_deg), alpha)
-	_gear_lever.basis = _gear_lever_rest_basis * Basis(Vector3.RIGHT, _smooth_lever_pitch) * Basis(Vector3.BACK, _smooth_lever_roll)
+	var target_p_rad: float = deg_to_rad(target_pitch_deg)
+	var target_r_rad: float = deg_to_rad(target_roll_deg)
+	_smooth_lever_pitch = lerpf(_smooth_lever_pitch, target_p_rad, alpha)
+	_smooth_lever_roll = lerpf(_smooth_lever_roll, target_r_rad, alpha)
+	if absf(target_p_rad - _smooth_lever_pitch) <= TRANSFORM_DIRTY_EPS:
+		_smooth_lever_pitch = target_p_rad
+	if absf(target_r_rad - _smooth_lever_roll) <= TRANSFORM_DIRTY_EPS:
+		_smooth_lever_roll = target_r_rad
+
+	if absf(_smooth_lever_pitch - _applied_lever_p) > TRANSFORM_DIRTY_EPS or absf(_smooth_lever_roll - _applied_lever_r) > TRANSFORM_DIRTY_EPS:
+		_applied_lever_p = _smooth_lever_pitch
+		_applied_lever_r = _smooth_lever_roll
+		_gear_lever.basis = _gear_lever_rest_basis * Basis(Vector3.RIGHT, _smooth_lever_pitch) * Basis(Vector3.BACK, _smooth_lever_roll)
 
 
 func _animate_stalks(dt: float, state: Dictionary) -> void:
@@ -428,7 +517,14 @@ func _animate_stalks(dt: float, state: Dictionary) -> void:
 		var target_yaw: float = deg_to_rad(10.0) if high_beam else 0.0
 		_smooth_stalk_l_roll = lerpf(_smooth_stalk_l_roll, target_roll, alpha)
 		_smooth_stalk_l_yaw = lerpf(_smooth_stalk_l_yaw, target_yaw, alpha)
-		_stalk_left.basis = _stalk_left_rest_basis * Basis(Vector3.UP, -_smooth_stalk_l_yaw) * Basis(Vector3.BACK, _smooth_stalk_l_roll)
+		if absf(target_roll - _smooth_stalk_l_roll) <= TRANSFORM_DIRTY_EPS:
+			_smooth_stalk_l_roll = target_roll
+		if absf(target_yaw - _smooth_stalk_l_yaw) <= TRANSFORM_DIRTY_EPS:
+			_smooth_stalk_l_yaw = target_yaw
+		if absf(_smooth_stalk_l_roll - _applied_stalk_lr) > TRANSFORM_DIRTY_EPS or absf(_smooth_stalk_l_yaw - _applied_stalk_ly) > TRANSFORM_DIRTY_EPS:
+			_applied_stalk_lr = _smooth_stalk_l_roll
+			_applied_stalk_ly = _smooth_stalk_l_yaw
+			_stalk_left.basis = _stalk_left_rest_basis * Basis(Vector3.UP, -_smooth_stalk_l_yaw) * Basis(Vector3.BACK, _smooth_stalk_l_roll)
 
 	# Right Stalk: steps cleanly for wiper_level (0/1/2) and retarder_level (0..3)
 	if _stalk_right != null:
@@ -438,7 +534,14 @@ func _animate_stalks(dt: float, state: Dictionary) -> void:
 		var target_r_yaw: float = deg_to_rad(float(ret_lvl) * 7.5)
 		_smooth_stalk_r_roll = lerpf(_smooth_stalk_r_roll, target_r_roll, alpha)
 		_smooth_stalk_r_yaw = lerpf(_smooth_stalk_r_yaw, target_r_yaw, alpha)
-		_stalk_right.basis = _stalk_right_rest_basis * Basis(Vector3.UP, _smooth_stalk_r_yaw) * Basis(Vector3.BACK, _smooth_stalk_r_roll)
+		if absf(target_r_roll - _smooth_stalk_r_roll) <= TRANSFORM_DIRTY_EPS:
+			_smooth_stalk_r_roll = target_r_roll
+		if absf(target_r_yaw - _smooth_stalk_r_yaw) <= TRANSFORM_DIRTY_EPS:
+			_smooth_stalk_r_yaw = target_r_yaw
+		if absf(_smooth_stalk_r_roll - _applied_stalk_rr) > TRANSFORM_DIRTY_EPS or absf(_smooth_stalk_r_yaw - _applied_stalk_ry) > TRANSFORM_DIRTY_EPS:
+			_applied_stalk_rr = _smooth_stalk_r_roll
+			_applied_stalk_ry = _smooth_stalk_r_yaw
+			_stalk_right.basis = _stalk_right_rest_basis * Basis(Vector3.UP, _smooth_stalk_r_yaw) * Basis(Vector3.BACK, _smooth_stalk_r_roll)
 
 
 func _animate_pedals(dt: float, state: Dictionary) -> void:
@@ -448,20 +551,31 @@ func _animate_pedals(dt: float, state: Dictionary) -> void:
 
 	_smooth_pedal_gas = lerpf(_smooth_pedal_gas, gas_in, alpha)
 	_smooth_pedal_brake = lerpf(_smooth_pedal_brake, brake_in, alpha)
+	if absf(gas_in - _smooth_pedal_gas) <= TRANSFORM_DIRTY_EPS:
+		_smooth_pedal_gas = gas_in
+	if absf(brake_in - _smooth_pedal_brake) <= TRANSFORM_DIRTY_EPS:
+		_smooth_pedal_brake = brake_in
 
 	if _pedal_gas != null:
 		var gas_angle: float = _pedal_gas_sign * deg_to_rad(_smooth_pedal_gas * 22.0)
-		_pedal_gas.basis = _pedal_gas_rest_basis * Basis(Vector3.RIGHT, gas_angle)
+		if absf(gas_angle - _applied_gas_rad) > TRANSFORM_DIRTY_EPS:
+			_applied_gas_rad = gas_angle
+			_pedal_gas.basis = _pedal_gas_rest_basis * Basis(Vector3.RIGHT, gas_angle)
 	if _pedal_brake != null:
 		var brake_angle: float = _pedal_brake_sign * deg_to_rad(_smooth_pedal_brake * 20.0)
-		_pedal_brake.basis = _pedal_brake_rest_basis * Basis(Vector3.RIGHT, brake_angle)
+		if absf(brake_angle - _applied_brk_rad) > TRANSFORM_DIRTY_EPS:
+			_applied_brk_rad = brake_angle
+			_pedal_brake.basis = _pedal_brake_rest_basis * Basis(Vector3.RIGHT, brake_angle)
 
 
 func _animate_parking_brake_lever(dt: float, state: Dictionary) -> void:
 	var target_deg: float = 28.0 if bool(state.get("parking_brake", false)) else 0.0
 	var alpha: float = 1.0 - exp(-14.0 * dt)
 	_smooth_pbrake_deg = lerpf(_smooth_pbrake_deg, target_deg, alpha)
-	if _parking_brake_lever != null:
+	if absf(target_deg - _smooth_pbrake_deg) <= TRANSFORM_DIRTY_EPS:
+		_smooth_pbrake_deg = target_deg
+	if _parking_brake_lever != null and absf(_smooth_pbrake_deg - _applied_pbrk_deg) > TRANSFORM_DIRTY_EPS:
+		_applied_pbrk_deg = _smooth_pbrake_deg
 		_parking_brake_lever.basis = _parking_brake_rest_basis * Basis(Vector3.RIGHT, deg_to_rad(_smooth_pbrake_deg))
 
 
@@ -483,10 +597,12 @@ func _animate_wipers(dt: float, wiper_level: int) -> void:
 	var sweep_angle: float = sweep_norm * deg_to_rad(78.0)
 
 	# Opposed butterfly wipers: Wiper_L extends -X so negative Z rotation sweeps UP across windshield
-	if _wiper_l != null:
-		_wiper_l.basis = _wiper_l_rest_basis * Basis(Vector3.BACK, -sweep_angle)
-	if _wiper_r != null:
-		_wiper_r.basis = _wiper_r_rest_basis * Basis(Vector3.BACK, sweep_angle)
+	if absf(sweep_angle - _applied_wiper_rad) > TRANSFORM_DIRTY_EPS:
+		_applied_wiper_rad = sweep_angle
+		if _wiper_l != null:
+			_wiper_l.basis = _wiper_l_rest_basis * Basis(Vector3.BACK, -sweep_angle)
+		if _wiper_r != null:
+			_wiper_r.basis = _wiper_r_rest_basis * Basis(Vector3.BACK, sweep_angle)
 
 
 func _animate_doors(dt: float, front_open: bool, mid_open: bool) -> void:
@@ -494,11 +610,16 @@ func _animate_doors(dt: float, front_open: bool, mid_open: bool) -> void:
 	_door_front_t = move_toward(_door_front_t, 1.0 if front_open else 0.0, door_speed * dt)
 	_door_mid_t = move_toward(_door_mid_t, 1.0 if mid_open else 0.0, door_speed * dt)
 
-	_apply_plug_door_transform(_door_front, _door_front_rest_pos, _door_front_rest_basis, _door_front_t)
-	if _door_front_arm != null:
-		var s_arm: float = _door_front_t * _door_front_t * (3.0 - 2.0 * _door_front_t)
-		_door_front_arm.basis = _door_front_arm_rest_basis * Basis(Vector3.UP, deg_to_rad(46.0 * s_arm))
-	_apply_plug_door_transform(_door_mid, _door_mid_rest_pos, _door_mid_rest_basis, _door_mid_t)
+	if absf(_door_front_t - _applied_door_f_t) > TRANSFORM_DIRTY_EPS:
+		_applied_door_f_t = _door_front_t
+		_apply_plug_door_transform(_door_front, _door_front_rest_pos, _door_front_rest_basis, _door_front_t)
+		if _door_front_arm != null:
+			var s_arm: float = _door_front_t * _door_front_t * (3.0 - 2.0 * _door_front_t)
+			_door_front_arm.basis = _door_front_arm_rest_basis * Basis(Vector3.UP, deg_to_rad(46.0 * s_arm))
+
+	if absf(_door_mid_t - _applied_door_m_t) > TRANSFORM_DIRTY_EPS:
+		_applied_door_m_t = _door_mid_t
+		_apply_plug_door_transform(_door_mid, _door_mid_rest_pos, _door_mid_rest_basis, _door_mid_t)
 
 
 func _apply_plug_door_transform(door_node: Node3D, rest_pos: Vector3, rest_basis: Basis, t: float) -> void:
@@ -516,7 +637,39 @@ func _apply_plug_door_transform(door_node: Node3D, rest_pos: Vector3, rest_basis
 	door_node.basis = rest_basis * Basis(Vector3.UP, swing_yaw)
 
 
-func _animate_lights_and_buttons(dt: float, state: Dictionary) -> void:
+func _is_cockpit_button_active(
+	bname: String,
+	headlights_on: bool,
+	high_beam_on: bool,
+	hazard_blinking: bool,
+	wiper_active: bool,
+	door_front_open: bool,
+	door_mid_open: bool,
+	parking_brake_on: bool,
+	retarder_active: bool
+) -> bool:
+	match bname:
+		"Btn_Headlights":
+			return headlights_on
+		"Btn_HighBeam":
+			return high_beam_on
+		"Btn_Hazard":
+			return hazard_blinking
+		"Btn_Wiper":
+			return wiper_active
+		"Btn_DoorFront":
+			return door_front_open
+		"Btn_DoorMid":
+			return door_mid_open
+		"Btn_ParkingBrake":
+			return parking_brake_on
+		"Btn_Retarder":
+			return retarder_active
+		_:
+			return false
+
+
+func _animate_lights_and_buttons(dt: float, state: Dictionary, is_cockpit_1p: bool = true) -> void:
 	var headlights_on: bool = bool(state.get("headlights_on", false))
 	var high_beam_on: bool = bool(state.get("high_beam_on", false))
 	var turn_dir: int = int(state.get("turn_signal_dir", 0))
@@ -565,24 +718,33 @@ func _animate_lights_and_buttons(dt: float, state: Dictionary) -> void:
 			gmat.emission_energy_multiplier = gauge_energy
 	_set_light_energy("Dash_Backlight", 0.55 if headlights_on else 0.15)
 
-	# 3D Dashboard Switch Visual State
-	var btn_active_map: Dictionary = {
-		"Btn_Headlights": headlights_on,
-		"Btn_HighBeam": high_beam_on,
-		"Btn_Hazard": hazard_on and blink_on,
-		"Btn_Wiper": int(state.get("wiper_level", 0)) > 0,
-		"Btn_DoorFront": bool(state.get("door_front_open", false)),
-		"Btn_DoorMid": bool(state.get("door_mid_open", false)),
-		"Btn_ParkingBrake": bool(state.get("parking_brake", false)),
-		"Btn_Retarder": int(state.get("retarder_level", 0)) > 0,
-	}
+	# 3D Dashboard Switch Visual State (zero per-frame Dictionary allocations + dirty-checked push position)
+	var hazard_blinking: bool = hazard_on and blink_on
+	var wiper_active: bool = int(state.get("wiper_level", 0)) > 0
+	var door_f_open: bool = bool(state.get("door_front_open", false))
+	var door_m_open: bool = bool(state.get("door_mid_open", false))
+	var pbrake_on: bool = bool(state.get("parking_brake", false))
+	var retarder_active: bool = int(state.get("retarder_level", 0)) > 0
 	var night_backlight_color := Color(0.84, 0.90, 1.0)
+
 	for bname: String in BUTTON_NAMES:
-		var is_on: bool = bool(btn_active_map.get(bname, false))
-		if _button_nodes.has(bname):
-			var bnode: Node3D = _button_nodes[bname] as Node3D
-			var rpos: Vector3 = _button_rest_pos[bname] as Vector3
-			bnode.position = rpos + (Vector3(0.0, -0.005, 0.004) if is_on else Vector3.ZERO)
+		var is_on: bool = _is_cockpit_button_active(
+			bname,
+			headlights_on,
+			high_beam_on,
+			hazard_blinking,
+			wiper_active,
+			door_f_open,
+			door_m_open,
+			pbrake_on,
+			retarder_active
+		)
+		if is_cockpit_1p and _button_nodes.has(bname):
+			if (not _button_last_on.has(bname)) or bool(_button_last_on[bname]) != is_on:
+				_button_last_on[bname] = is_on
+				var bnode: Node3D = _button_nodes[bname] as Node3D
+				var rpos: Vector3 = _button_rest_pos[bname] as Vector3
+				bnode.position = rpos + (Vector3(0.0, -0.005, 0.004) if is_on else Vector3.ZERO)
 		if _button_mats.has(bname):
 			var entries: Array = _button_mats[bname] as Array
 			for entry_v: Variant in entries:
@@ -626,6 +788,7 @@ func _build_lcd_subviewport() -> void:
 	# Exact 1:1.4 Retina-grade portrait aspect (1.5x scale) matching 0.10m x 0.14m Dash_LCD_Surface quad
 	_lcd_vp.size = Vector2i(240, 336)
 	_lcd_vp.disable_3d = true
+	_lcd_vp.positional_shadow_atlas_size = 0
 	_lcd_vp.transparent_bg = false
 	_lcd_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	_lcd_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED

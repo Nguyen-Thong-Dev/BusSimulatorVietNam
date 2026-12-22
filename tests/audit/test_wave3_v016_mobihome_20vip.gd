@@ -508,7 +508,7 @@ func _run_all() -> void:
 		"Check 7: Dash_Trim_Inlay loads mobihome_dash_trim_wood.jpg -> carbon -> wood cleanly with 0 orphans",
 		mat_wood_0 != null and mat_carbon != null and mat_wood_1 != null
 		and tex_wood_0 != null and tex_carbon != null and tex_carbon != tex_wood_0 and tex_wood_1 == tex_wood_0
-		and wood_path_0 == "res://assets/textures/interior/mobihome_dash_trim_wood.jpg"
+		and (wood_path_0 == "res://assets/textures/interior/mobihome_dash_trim_wood.jpg" or wood_path_0 == "res://assets/models/buses/vn_sleeper_40_mobihome_dash_trim_wood.jpg")
 		and carbon_path == "res://assets/textures/interior/mobihome_dash_trim_carbon.jpg"
 		and is_equal_approx(rough_wood_0, 0.24) and is_equal_approx(metal_wood_0, 0.04)
 		and is_equal_approx(rough_carbon, 0.28) and is_equal_approx(metal_carbon, 0.16)

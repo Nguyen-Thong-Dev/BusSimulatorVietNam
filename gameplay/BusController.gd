@@ -29,6 +29,11 @@ const COCKPIT_AO_UV2_TEX_PATH: String = "res://assets/textures/interior/cockpit_
 const BODY_AO_TEX_PATH: String = "res://assets/textures/vehicles/bus_body_ao.png"
 const BODY_NORMAL_TEX_PATH: String = "res://assets/textures/vehicles/bus_body_seams_normal.png"
 
+const SIDECAR_DASH_TRIM_WOOD_PATH: String = "res://assets/models/buses/vn_sleeper_40_mobihome_dash_trim_wood.jpg"
+const SIDECAR_COCKPIT_AO_UV2_TEX_PATH: String = "res://assets/models/buses/vn_sleeper_40_cockpit_ao_uv2.png"
+const SIDECAR_BODY_AO_TEX_PATH: String = "res://assets/models/buses/vn_sleeper_40_bus_body_ao.png"
+const SIDECAR_BODY_NORMAL_TEX_PATH: String = "res://assets/models/buses/vn_sleeper_40_bus_body_seams_normal.png"
+
 const MOD_MOUNT_NODE_NAME: String = "_ModMount"
 const MOD_RIM_NODE_NAME: String = "_ModRim"
 const MOD_CABIN_NODE_NAME: String = "_ModCabin"
@@ -114,6 +119,9 @@ var _dash_trim_tex_cache: Dictionary = {}
 var _body_ao_tex: Texture2D = null
 var _body_normal_tex: Texture2D = null
 var _cockpit_ao_uv2_tex: Texture2D = null
+var _cockpit_button_hitboxes: Array[Dictionary] = []
+var _anim_state: Dictionary = {}
+var _boot_initializing: bool = false
 
 # --- Signal Cadence & Change Tracking ---
 var _telemetry_accum: float = 0.0
@@ -126,6 +134,7 @@ var _signals_connected: bool = false
 
 func _ready() -> void:
 	super._ready()
+	_boot_initializing = true
 	_sync_initial_profile_settings()
 	_load_bus_visual()
 	_apply_visual_layers(_bus_visual, GameConstants.VISUAL_LAYER_WORLD)
@@ -135,6 +144,7 @@ func _ready() -> void:
 	_mount_cabin_module()
 	_apply_saved_profile_livery()
 	apply_modular_config(_read_profile_modular_config())
+	_boot_initializing = false
 	_sanitize_surface_materials_subtree(_bus_visual)
 	_setup_headlights()
 	_setup_cockpit_button_colliders()
@@ -148,6 +158,7 @@ func _ready() -> void:
 	_camera_rig.name = "CameraRig"
 	add_child(_camera_rig)
 	_camera_rig.setup(self, _bus_visual)
+	_sync_cabin_visibility_for_camera()
 
 	_connect_event_bus()
 	_emit_initial_states()
@@ -158,8 +169,11 @@ func _exit_tree() -> void:
 	_rescue_transform_provider = Callable()
 	_applied_modular_config.clear()
 	_modular_mounted_once = false
+	_boot_initializing = false
 	_mounted_module_nodes.clear()
 	_dash_trim_tex_cache.clear()
+	_cockpit_button_hitboxes.clear()
+	_anim_state.clear()
 	_body_ao_tex = null
 	_body_normal_tex = null
 	_cockpit_ao_uv2_tex = null
@@ -171,6 +185,7 @@ func _exit_tree() -> void:
 	_camera_rig = null
 	_headlight_l = null
 	_headlight_r = null
+	super._exit_tree()
 
 
 func _physics_process(delta: float) -> void:
@@ -376,6 +391,7 @@ func set_camera_mode(mode: int) -> void:
 	if _camera_rig == null:
 		return
 	_camera_rig.set_camera_mode(mode)
+	_sync_cabin_visibility_for_camera()
 	if _event_bus != null:
 		_event_bus.emit_signal("bus_camera_mode_changed", _camera_rig.get_camera_mode_id())
 
@@ -391,40 +407,40 @@ func reset_camera_look() -> void:
 
 
 func try_interact_cockpit_screen_pos(screen_pos: Vector2) -> String:
-	if _camera_rig == null:
+	if _camera_rig == null or _cockpit_button_hitboxes.is_empty():
 		return ""
 	var cam: Camera3D = _camera_rig.get_main_camera()
 	if cam == null:
-		return ""
-	var world: World3D = get_world_3d()
-	if world == null or world.direct_space_state == null:
 		return ""
 
 	var ray_from: Vector3 = cam.project_ray_origin(screen_pos)
 	var ray_dir: Vector3 = cam.project_ray_normal(screen_pos)
 	var ray_to: Vector3 = ray_from + ray_dir * 3.2
 
-	var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to, GameConstants.LAYER_COCKPIT_INTERACT)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return ""
+	var best_t: float = 2.0
+	var best_action_id: String = ""
+	for entry: Dictionary in _cockpit_button_hitboxes:
+		var space_node: Node3D = entry.get("space_node", null) as Node3D
+		if space_node == null or not is_instance_valid(space_node):
+			continue
+		var xf_inv: Transform3D = space_node.global_transform.affine_inverse()
+		var local_from: Vector3 = xf_inv * ray_from
+		var local_to: Vector3 = xf_inv * ray_to
+		var box: AABB = entry["aabb"] as AABB
+		var hit_t: float = _ray_segment_intersect_aabb(local_from, local_to, box)
+		if hit_t >= 0.0 and hit_t < best_t:
+			best_t = hit_t
+			best_action_id = str(entry.get("action_id", ""))
 
-	var collider: Object = hit.get("collider", null)
-	if collider == null or not collider.has_meta("cockpit_action_id"):
-		return ""
-
-	var action_id: String = str(collider.get_meta("cockpit_action_id"))
-	if action_id.is_empty():
+	if best_action_id.is_empty():
 		return ""
 
 	# Route through EventBus so both direct 3D clicks and external listeners observe the action cleanly
 	if _event_bus != null:
-		_event_bus.emit_signal("cockpit_button_pressed", action_id)
+		_event_bus.emit_signal("cockpit_button_pressed", best_action_id)
 	else:
-		_on_cockpit_button_pressed(action_id)
-	return action_id
+		_on_cockpit_button_pressed(best_action_id)
+	return best_action_id
 
 
 func teleport_to_transform(target_transform: Transform3D) -> void:
@@ -750,6 +766,15 @@ func _mount_cabin_module() -> void:
 	if cabin_path.is_empty():
 		cabin_path = DEFAULT_CABIN_MODULE_PATH
 	_mount_socket_glb(socket_cabin, MOD_CABIN_NODE_NAME, cabin_path, 0.0, GameConstants.VISUAL_LAYER_WORLD)
+	_sync_cabin_visibility_for_camera()
+
+
+func _sync_cabin_visibility_for_camera() -> void:
+	var cabin_node: Node3D = get_cabin_module_node()
+	if cabin_node == null:
+		return
+	var cam_mode: int = _camera_rig.get_camera_mode() if _camera_rig != null else GameConstants.CameraMode.COCKPIT_1P
+	cabin_node.visible = (cam_mode != GameConstants.CameraMode.COCKPIT_1P)
 
 
 func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String, local_rot_y: float, visual_layer: int) -> void:
@@ -782,7 +807,8 @@ func _mount_socket_glb(socket_node: Node3D, mount_name: String, glb_path: String
 		var rim_dup_cache: Dictionary = {}
 		_calibrate_rim_materials_recursive(inst, rim_dup_cache)
 		rim_dup_cache.clear()
-	_set_visual_layer_recursive(mount, visual_layer)
+	var disable_shadows: bool = (mount_name == MOD_CABIN_NODE_NAME)
+	_set_visual_layer_recursive(mount, visual_layer, disable_shadows)
 	_sanitize_surface_materials_subtree(mount)
 	socket_node.add_child(mount)
 	_mounted_module_nodes.append(mount)
@@ -829,13 +855,16 @@ func _get_or_calibrate_rim_material(mat: Material, dup_cache: Dictionary) -> Sta
 	return dup
 
 
-func _set_visual_layer_recursive(node: Node, visual_layer: int) -> void:
+func _set_visual_layer_recursive(node: Node, visual_layer: int, disable_shadows: bool = false) -> void:
 	if node == null:
 		return
+	var no_shadow: bool = disable_shadows or ((visual_layer & (GameConstants.VISUAL_LAYER_COCKPIT | GameConstants.VISUAL_LAYER_MIRROR_SURFACE)) != 0)
 	if node is VisualInstance3D:
 		(node as VisualInstance3D).layers = visual_layer
+		if no_shadow and node is GeometryInstance3D:
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child: Node in node.get_children():
-		_set_visual_layer_recursive(child, visual_layer)
+		_set_visual_layer_recursive(child, visual_layer, no_shadow)
 
 
 func _apply_dash_trim_style(style: String) -> void:
@@ -870,6 +899,8 @@ func _apply_dash_trim_style(style: String) -> void:
 
 
 func _resolve_dash_trim_path(is_carbon: bool) -> String:
+	if not is_carbon and bus_id == "vn_sleeper_40" and ResourceLoader.exists(SIDECAR_DASH_TRIM_WOOD_PATH):
+		return SIDECAR_DASH_TRIM_WOOD_PATH
 	var spec_key: String = "dash_trim_carbon_path" if is_carbon else "dash_trim_wood_path"
 	var fallback_path: String = DASH_TRIM_CARBON_PATH if is_carbon else DASH_TRIM_WOOD_PATH
 	var candidate: String = str(_bus_spec.get(spec_key, "")).strip_edges()
@@ -885,11 +916,13 @@ func _load_dash_trim_texture(style: String, tex_path: String, fallback_path: Str
 	if ResourceLoader.exists(tex_path):
 		var loaded: Texture2D = ResourceLoader.load(tex_path, "Texture2D") as Texture2D
 		if loaded != null:
+			_dash_trim_tex_cache.clear()
 			_dash_trim_tex_cache[cache_key] = loaded
 			return loaded
 	if fallback_path != tex_path and ResourceLoader.exists(fallback_path):
 		var fb_loaded: Texture2D = ResourceLoader.load(fallback_path, "Texture2D") as Texture2D
 		if fb_loaded != null:
+			_dash_trim_tex_cache.clear()
 			_dash_trim_tex_cache[cache_key] = fb_loaded
 			return fb_loaded
 	return null
@@ -1034,6 +1067,8 @@ func _apply_visual_layers(node: Node, inherited_layer: int) -> void:
 
 	if node is VisualInstance3D:
 		(node as VisualInstance3D).layers = current_layer
+		if node is GeometryInstance3D and (current_layer & (GameConstants.VISUAL_LAYER_COCKPIT | GameConstants.VISUAL_LAYER_MIRROR_SURFACE)) != 0:
+			(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	for child: Node in node.get_children():
 		_apply_visual_layers(child, current_layer)
@@ -1223,8 +1258,11 @@ func _get_body_ao_texture(existing: Texture2D = null) -> Texture2D:
 		if _body_ao_tex == null:
 			_body_ao_tex = existing
 		return existing
-	if _body_ao_tex == null and ResourceLoader.exists(BODY_AO_TEX_PATH):
-		_body_ao_tex = ResourceLoader.load(BODY_AO_TEX_PATH, "Texture2D") as Texture2D
+	if _body_ao_tex == null:
+		if ResourceLoader.exists(SIDECAR_BODY_AO_TEX_PATH):
+			_body_ao_tex = ResourceLoader.load(SIDECAR_BODY_AO_TEX_PATH, "Texture2D") as Texture2D
+		elif ResourceLoader.exists(BODY_AO_TEX_PATH):
+			_body_ao_tex = ResourceLoader.load(BODY_AO_TEX_PATH, "Texture2D") as Texture2D
 	return _body_ao_tex
 
 
@@ -1233,8 +1271,11 @@ func _get_body_normal_texture(existing: Texture2D = null) -> Texture2D:
 		if _body_normal_tex == null:
 			_body_normal_tex = existing
 		return existing
-	if _body_normal_tex == null and ResourceLoader.exists(BODY_NORMAL_TEX_PATH):
-		_body_normal_tex = ResourceLoader.load(BODY_NORMAL_TEX_PATH, "Texture2D") as Texture2D
+	if _body_normal_tex == null:
+		if ResourceLoader.exists(SIDECAR_BODY_NORMAL_TEX_PATH):
+			_body_normal_tex = ResourceLoader.load(SIDECAR_BODY_NORMAL_TEX_PATH, "Texture2D") as Texture2D
+		elif ResourceLoader.exists(BODY_NORMAL_TEX_PATH):
+			_body_normal_tex = ResourceLoader.load(BODY_NORMAL_TEX_PATH, "Texture2D") as Texture2D
 	return _body_normal_tex
 
 
@@ -1243,8 +1284,11 @@ func _get_cockpit_ao_uv2_texture(existing: Texture2D = null) -> Texture2D:
 		if _cockpit_ao_uv2_tex == null:
 			_cockpit_ao_uv2_tex = existing
 		return existing
-	if _cockpit_ao_uv2_tex == null and ResourceLoader.exists(COCKPIT_AO_UV2_TEX_PATH):
-		_cockpit_ao_uv2_tex = ResourceLoader.load(COCKPIT_AO_UV2_TEX_PATH, "Texture2D") as Texture2D
+	if _cockpit_ao_uv2_tex == null:
+		if ResourceLoader.exists(SIDECAR_COCKPIT_AO_UV2_TEX_PATH):
+			_cockpit_ao_uv2_tex = ResourceLoader.load(SIDECAR_COCKPIT_AO_UV2_TEX_PATH, "Texture2D") as Texture2D
+		elif ResourceLoader.exists(COCKPIT_AO_UV2_TEX_PATH):
+			_cockpit_ao_uv2_tex = ResourceLoader.load(COCKPIT_AO_UV2_TEX_PATH, "Texture2D") as Texture2D
 	return _cockpit_ao_uv2_tex
 
 
@@ -1372,7 +1416,7 @@ func _apply_exterior_glass_calibration(mat: StandardMaterial3D) -> void:
 
 
 func _sanitize_surface_materials_subtree(root_node: Node) -> void:
-	if root_node == null:
+	if _boot_initializing or root_node == null:
 		return
 	var dup_cache: Dictionary = {}
 	_sanitize_surface_materials_recursive(root_node, dup_cache)
@@ -1535,14 +1579,13 @@ func _update_headlight_nodes() -> void:
 
 
 func _setup_cockpit_button_colliders() -> void:
+	_cockpit_button_hitboxes.clear()
 	if _bus_visual == null:
 		return
 
 	for btn_name: String in COCKPIT_BUTTON_MAP.keys():
 		var btn_node: Node3D = _bus_visual.find_child(btn_name, true, false) as Node3D
 		if btn_node == null:
-			continue
-		if btn_node.get_node_or_null("ClickCol_" + btn_name) != null:
 			continue
 
 		var action_id: String = str(COCKPIT_BUTTON_MAP[btn_name])
@@ -1552,6 +1595,7 @@ func _setup_cockpit_button_colliders() -> void:
 		var mesh_inst: MeshInstance3D = btn_node as MeshInstance3D
 		if mesh_inst == null:
 			mesh_inst = _find_first_mesh_descendant(btn_node)
+		var space_node: Node3D = mesh_inst if mesh_inst != null else btn_node
 		if mesh_inst != null and mesh_inst.mesh != null:
 			var aabb: AABB = mesh_inst.get_aabb()
 			box_center = aabb.get_center()
@@ -1561,20 +1605,70 @@ func _setup_cockpit_button_colliders() -> void:
 				maxf(aabb.size.z + 0.016, 0.060)
 			)
 
-		var static_body := StaticBody3D.new()
-		static_body.name = "ClickCol_" + btn_name
-		static_body.collision_layer = GameConstants.LAYER_COCKPIT_INTERACT
-		static_body.collision_mask = 0
-		static_body.set_meta("cockpit_action_id", action_id)
-		static_body.set_meta("cockpit_btn_name", btn_name)
+		_cockpit_button_hitboxes.append({
+			"node": btn_node,
+			"space_node": space_node,
+			"action_id": action_id,
+			"aabb": AABB(box_center - box_size * 0.5, box_size),
+		})
 
-		var col := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = box_size
-		col.shape = shape
-		col.position = box_center
-		static_body.add_child(col)
-		btn_node.add_child(static_body)
+
+func _ray_segment_intersect_aabb(local_from: Vector3, local_to: Vector3, box: AABB) -> float:
+	var d: Vector3 = local_to - local_from
+	var bmin: Vector3 = box.position
+	var bmax: Vector3 = box.position + box.size
+	var t_min: float = 0.0
+	var t_max: float = 1.0
+
+	if absf(d.x) < 0.0000001:
+		if local_from.x < bmin.x or local_from.x > bmax.x:
+			return -1.0
+	else:
+		var inv_dx: float = 1.0 / d.x
+		var t1x: float = (bmin.x - local_from.x) * inv_dx
+		var t2x: float = (bmax.x - local_from.x) * inv_dx
+		if t1x > t2x:
+			var tmpx: float = t1x
+			t1x = t2x
+			t2x = tmpx
+		t_min = maxf(t_min, t1x)
+		t_max = minf(t_max, t2x)
+		if t_min > t_max:
+			return -1.0
+
+	if absf(d.y) < 0.0000001:
+		if local_from.y < bmin.y or local_from.y > bmax.y:
+			return -1.0
+	else:
+		var inv_dy: float = 1.0 / d.y
+		var t1y: float = (bmin.y - local_from.y) * inv_dy
+		var t2y: float = (bmax.y - local_from.y) * inv_dy
+		if t1y > t2y:
+			var tmpy: float = t1y
+			t1y = t2y
+			t2y = tmpy
+		t_min = maxf(t_min, t1y)
+		t_max = minf(t_max, t2y)
+		if t_min > t_max:
+			return -1.0
+
+	if absf(d.z) < 0.0000001:
+		if local_from.z < bmin.z or local_from.z > bmax.z:
+			return -1.0
+	else:
+		var inv_dz: float = 1.0 / d.z
+		var t1z: float = (bmin.z - local_from.z) * inv_dz
+		var t2z: float = (bmax.z - local_from.z) * inv_dz
+		if t1z > t2z:
+			var tmpz: float = t1z
+			t1z = t2z
+			t2z = tmpz
+		t_min = maxf(t_min, t1z)
+		t_max = minf(t_max, t2z)
+		if t_min > t_max:
+			return -1.0
+
+	return t_min
 
 
 func _find_first_mesh_descendant(node: Node) -> MeshInstance3D:
@@ -1620,32 +1714,31 @@ func _apply_livery_texture_to_subtree(node: Node, tex: Texture2D) -> bool:
 
 
 func _build_animation_state() -> Dictionary:
-	return {
-		"speed_kmh": speed_kmh,
-		"rpm": rpm,
-		"gear_label": gear_label,
-		"gearbox_mode": gearbox_mode,
-		"auto_gear": auto_gear,
-		"current_gear": current_gear,
-		"retarder_level": retarder_level,
-		"parking_brake": parking_brake,
-		"air_pressure_bar": air_pressure_bar,
-		"low_air_warning": low_air_warning,
-		"smoothed_steer_input": smoothed_steer_input,
-		"throttle_input": throttle_input,
-		"brake_input": brake_input,
-		"wheel_visual_offsets": wheel_visual_offsets,
-		"wheel_spin_angles": wheel_spin_angles,
-		"wheel_steer_rad": wheel_steer_rad,
-		"headlights_on": headlights_on,
-		"high_beam_on": high_beam_on,
-		"turn_signal_dir": turn_signal_dir,
-		"hazard_on": hazard_on,
-		"wiper_level": wiper_level,
-		"door_front_open": door_front_open,
-		"door_mid_open": door_mid_open,
-		"camera_mode": _camera_rig.get_camera_mode() if _camera_rig != null else GameConstants.CameraMode.COCKPIT_1P,
-	}
+	_anim_state["speed_kmh"] = speed_kmh
+	_anim_state["rpm"] = rpm
+	_anim_state["gear_label"] = gear_label
+	_anim_state["gearbox_mode"] = gearbox_mode
+	_anim_state["auto_gear"] = auto_gear
+	_anim_state["current_gear"] = current_gear
+	_anim_state["retarder_level"] = retarder_level
+	_anim_state["parking_brake"] = parking_brake
+	_anim_state["air_pressure_bar"] = air_pressure_bar
+	_anim_state["low_air_warning"] = low_air_warning
+	_anim_state["smoothed_steer_input"] = smoothed_steer_input
+	_anim_state["throttle_input"] = throttle_input
+	_anim_state["brake_input"] = brake_input
+	_anim_state["wheel_visual_offsets"] = wheel_visual_offsets
+	_anim_state["wheel_spin_angles"] = wheel_spin_angles
+	_anim_state["wheel_steer_rad"] = wheel_steer_rad
+	_anim_state["headlights_on"] = headlights_on
+	_anim_state["high_beam_on"] = high_beam_on
+	_anim_state["turn_signal_dir"] = turn_signal_dir
+	_anim_state["hazard_on"] = hazard_on
+	_anim_state["wiper_level"] = wiper_level
+	_anim_state["door_front_open"] = door_front_open
+	_anim_state["door_mid_open"] = door_mid_open
+	_anim_state["camera_mode"] = _camera_rig.get_camera_mode() if _camera_rig != null else GameConstants.CameraMode.COCKPIT_1P
+	return _anim_state
 
 
 func _connect_event_bus() -> void:

@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.10` (`P0` iOS `BootSplash 100% -> Main.tscn` `#125817` Deadlock Hotfix, 4-Phase Sequential 40-Shader Pre-Warmer & Square-Only Mobile VRAM Invariant — **DONE, Unanimous 3-Pillar QA Signed Off**)
+> **Current Version:** `v0.1.11` (Mobile Loading Speed, Pre-Baked 16-Chunk Route Streaming, VRAM & Zero-Hitch Frame-Pacing Overhaul — **DONE**, Unanimous 3-Pillar QA Signed Off)
 > **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
@@ -28,16 +28,24 @@
 ---
 
 ## In Progress
-*(Empty — `BSVN-018` completed.)*
+*(Empty — `BSVN-0111` moved to 3-Pillar Independent QA Gate.)*
 
 ---
 
 ## In QA
-*(Empty — `BSVN-0110` received unanimous 3-Pillar Read-Only QA sign-off.)*
+*(Empty — `BSVN-0111` received unanimous 3-Pillar Read-Only QA sign-off.)*
 
 ---
 
 ## Done
+- **`BSVN-0111` (`v0.1.11` — 2026-12-22) — Mobile Loading Speed, Pre-Baked 16-Subchunk Route Streaming, ReflectionAtlas VRAM Fix, Mirror Shadow Isolation & Zero-Hitch Frame-Pacing Overhaul (Unanimous 3-Pillar Independent QA Sign-Off):**
+  - **VRAM & Shadow Cascade Overhaul (`project.godot`, `world/EnvironmentLighting.gd`, `gameplay/CameraRig.gd`, `gameplay/BusController.gd`):** Shrunk `reflection_atlas` from `64 x 256px` (`250.4 MB` empty cubemap array) to `4 x 128px` (`< 2 MB`), disabled unused `positional_shadow/atlas_size = 0` + `directional_shadow/size.mobile = 1024`, isolated `SunMoonLight.layers = VISUAL_LAYER_MIRROR_SURFACE` (`4`) from `MirrorCam_L/R` (`cull_mask = 1`, eliminating duplicate 2-split directional shadow cascade passes in mirrors), disabled `cast_shadow` on all interior `VISUAL_LAYER_COCKPIT` & `_ModCabin` meshes, gated `_ModCabin.visible = (camera_mode != COCKPIT_1P)` (`-23,175` tris in 1P & mirrors), loaded only 1 active `sky_vn_*.jpg` panorama on demand, and enabled Adaptive Mobile Retina `Viewport.scaling_3d_scale` (`0.55 / 0.68 / 0.80` with mobile default `"medium"` `0.68x` + razor-sharp native 2D HUD).
+  - **Pre-Baked 16-Subchunk Binary Route Cache & Fast 6-Lane `BootSplash` (`world/RoadBuilder.gd`, `world/WorldStreamer.gd`, `tools/pipeline/bake_route_cache.gd`, `assets/routes_baked/rt00_test_corridor.scn`, `scenes/BootSplash.gd`):** Partitioned `rt00_test_corridor` into `16` zero-seam (`0.000mm`) spatial sub-chunks (`3..6/16` visible vs `100%` unculled) with `SurfaceTool.index()` indexed geometry, hardware `visibility_range_end` (`210m-520m`), shared prop `Shape3D` colliders (`139` colliders -> `5` shapes), `O(1)` local-cursor `get_nearest_route_progress()` (`0.0000m` error), and CPU-authoritative `bsvn_mm_buffer` / `bsvn_mm_aabb` `MultiMesh` persistence in `rt00_test_corridor.scn` (`2.32 MB`, cutting `Main._ready()` handover `8x` from `2,053 ms -> 255-346 ms`), paired with Warm-Cache `4`-frame shader validation + 6-lane concurrent `ResourceLoader` streaming (`Main.tscn` at lane 0, warm transition `1.98-2.01s`).
+  - **Zero-Node 3D Ray-OBB Switches, Preallocated Suspension Rays & Split 2-Layer `DrivingHUD` (`gameplay/VehiclePhysics.gd`, `gameplay/CockpitAnimator.gd`, `ui/DrivingHUD.gd`):** Replaced 8 moving `StaticBody3D` cockpit switch colliders with analytical 3D Ray-OBB slab intersection (`8/8` hits, `0` BVH churn), preallocated `_wheel_ray_query` & `_anim_state`, dirty-checked `CockpitAnimator` transforms, and split `DrivingHUD` into `0 Hz` static Layer 0 + quantized child `_dyn_canvas` Layer 1.
+  - **Round 1 Defect Closure & Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):** Closed `BUG-V0111-P1-001` (`P1`: CPU `bsvn_mm_buffer` persistence for all `42/42` MultiMeshes under `--headless` `RenderingServerDummy`), `AUDIT-V0111-P2-01` (`P2`: `[8/8]` CI Wave 7 gate), `AUDIT-V0111-P2-02` (`P2`), and `SCEN-v0.1.11-P2-01` (`P2`: single-active `_dash_trim_tex_cache` eviction with `0.00 MB` drift across 24 swaps):
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; `static_audit.py` 0 errors across `100` files & `56/56` square VRAM textures, `test_studio_guards.py` `15/15`, Waves 0-7 `118/118 PASS` `--verbose` on Dummy & WASAPI, `0` ObjectDB/Resource/Orphan leaks; iOS `.pck` `30.59 MB << 150 MB`, `7/7` empty signing placeholders intact).
+    - Pillar 2 (`qa-gameplay-tester`): **`PASS_WITH_P2`** (`0` P0, `0` P1, `0` new P2; Live Vulkan `169.83 MB` 720p VRAM, `100-112` 1P Mirrors DC / Peak `134 << 350` DC, `176k-209k <= 280k` 1P Prims, `42/42` baked MultiMeshes active, Day/Sunset `crushed <= 2.66% < 5.0%`, `clipped <= 0.07% < 1.5%`, `orphan_delta = 0`; all `9/9` Round 2 PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`): **`PASS_WITH_P2`** (`0` P0, `0` P1, `0` new P2; `4,627.5m` + `1,214.2m` continuous real-physics drives across all `16/16` subchunks, `1,731` 4-finger touch events, `157/157` culled-chunk colliders solid, `69` modular/livery swaps with `0.00 MB` trim-cache drift, Peak `133 << 350` DC, `orphan_delta = 0`, all Round 2 PNGs inspected via `read_file`).
 - **`BSVN-0110` (`v0.1.10` — 2026-12-21) — `P0` iOS `BootSplash 100% -> Main.tscn` `#125817` Deadlock Hotfix, 4-Phase Sequential Shader Pre-Warmer & Square-Only Mobile VRAM Invariant (`BUG-V019-P0-IOS-MAIN-DEADLOCK` + `BUG-V019-P2-01`, Unanimous 3-Pillar Independent QA Sign-Off):**
   - **WorkerThreadPool Headroom & Directory-Preserving Version-Stamped Cache Purge (`project.godot`, `export_presets.cfg`, `core/ProfileState.gd`):** Bumped version to `v0.1.10` (iOS build `"7"`, Android `version/code=7`), added `[threading]` `worker_pool/max_threads=32` to prevent 6-core iOS `WorkerThreadPool` exhaustion in exported `template_release` builds (`godotengine/godot#125817`), and preserved `ShaderRD`'s startup-created `<ShaderName>/<group_sha256>/` directories during `ProfileState.ensure_shader_cache_version_currency()` OTA purges so `ShaderRD::_save_to_cache()` persists all `38/38` unique shader files on upgrade launches.
   - **4-Phase Zero-Miss Shader Pre-Warmer, Sequential Threaded Asset Queue & Warm Handover (`scenes/BootSplash.gd`, `scenes/BootSplash.tscn`):** Pre-warms all `40` `SceneForwardMobileShaderRD` shader permutations (`2` custom spatial `.gdshader`s + `38` `StandardMaterial3D` `MaterialKey` permutations) strictly one shader per 2-frame cycle (`0` competing `PipelineCompilation` tasks), streams all `26` 3D `.glb`s/textures/`Main.tscn` sequentially one-by-one via `ResourceLoader.load_threaded_request`, hands over warm in-memory `Main.tscn` (`0` cold shader misses) before releasing preload arrays, and closes `BUG-V019-P2-01` (`if tree != null and parent_node == tree.root:`).

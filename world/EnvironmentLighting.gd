@@ -1,7 +1,7 @@
 class_name EnvironmentLighting
 extends Node3D
 
-# Vietnamese Tropical Lighting, Sky Shader, ReflectionProbe & Quality Controller (v0.1.9)
+# Vietnamese Tropical Lighting, Sky Shader, ReflectionProbe & Quality Controller (v0.1.11)
 # Forward Mobile Vulkan/Metal Safe — tuned strictly to ADR-0004 luminance readability targets:
 #   - DAY / SUNSET: clipped > 0.98 < 1.5%, crushed < 0.06 < 5.0%, mean_luma ~ 0.44-0.54
 #   - NIGHT: readable cobalt moonlit silhouette with dramatic bus dual-headlight contrast
@@ -22,9 +22,8 @@ var _sky: Sky = null
 var _sky_shader: Shader = null
 var _sky_shader_mat: ShaderMaterial = null
 var _fallback_sky_mat: ProceduralSkyMaterial = null
-var _sky_tex_day: Texture2D = null
-var _sky_tex_sunset: Texture2D = null
-var _sky_tex_night: Texture2D = null
+var _active_sky_tex: Texture2D = null
+var _active_sky_preset: int = -1
 
 var _sun_light: DirectionalLight3D = null
 var _reflection_probe: ReflectionProbe = null
@@ -90,9 +89,8 @@ func _exit_tree() -> void:
 	_sky_shader_mat = null
 	_fallback_sky_mat = null
 	_sky_shader = null
-	_sky_tex_day = null
-	_sky_tex_sunset = null
-	_sky_tex_night = null
+	_active_sky_tex = null
+	_active_sky_preset = -1
 	_sky = null
 	_env = null
 
@@ -140,6 +138,9 @@ func _ensure_nodes() -> void:
 		_sun_light.name = "SunMoonLight"
 		add_child(_sun_light)
 
+	# Exclude directional shadow cascade rendering from MirrorCam_L/R (cull_mask = 1)
+	# while keeping full sun + shadows in MainCamera (cull_mask = 7 = 1 | 2 | 4).
+	_sun_light.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun_light.directional_shadow_split_1 = 0.25
@@ -174,12 +175,32 @@ func _ensure_nodes() -> void:
 func _load_sky_assets() -> void:
 	if _sky_shader == null and ResourceLoader.exists(SKY_SHADER_PATH):
 		_sky_shader = ResourceLoader.load(SKY_SHADER_PATH) as Shader
-	if _sky_tex_day == null and ResourceLoader.exists(SKY_TEX_DAY_PATH):
-		_sky_tex_day = ResourceLoader.load(SKY_TEX_DAY_PATH) as Texture2D
-	if _sky_tex_sunset == null and ResourceLoader.exists(SKY_TEX_SUNSET_PATH):
-		_sky_tex_sunset = ResourceLoader.load(SKY_TEX_SUNSET_PATH) as Texture2D
-	if _sky_tex_night == null and ResourceLoader.exists(SKY_TEX_NIGHT_PATH):
-		_sky_tex_night = ResourceLoader.load(SKY_TEX_NIGHT_PATH) as Texture2D
+
+
+func _get_or_load_sky_texture(preset: int) -> Texture2D:
+	var norm_preset: int = posmod(preset, 3)
+	if _active_sky_tex != null and _active_sky_preset == norm_preset:
+		return _active_sky_tex
+
+	var path: String = SKY_TEX_DAY_PATH
+	match norm_preset:
+		GameConstants.TimePreset.SUNSET:
+			path = SKY_TEX_SUNSET_PATH
+		GameConstants.TimePreset.NIGHT:
+			path = SKY_TEX_NIGHT_PATH
+		_:
+			path = SKY_TEX_DAY_PATH
+
+	_active_sky_tex = null
+	_active_sky_preset = -1
+	if _sky_shader_mat != null:
+		_sky_shader_mat.set_shader_parameter("sky_panorama", null)
+
+	if ResourceLoader.exists(path):
+		_active_sky_tex = ResourceLoader.load(path, "Texture2D") as Texture2D
+		if _active_sky_tex != null:
+			_active_sky_preset = norm_preset
+	return _active_sky_tex
 
 
 func _connect_signals() -> void:
@@ -307,13 +328,27 @@ func _compute_probe_intensity() -> float:
 			return 0.95 * wet_boost
 
 
+func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+	match _sanitize_quality(quality):
+		"low":
+			return 0.55 if is_mobile else 0.75
+		"medium":
+			return 0.68 if is_mobile else 1.0
+		_:
+			return 0.80 if is_mobile else 1.0
+
+
 func _apply_quality_hardware_settings(quality: String) -> void:
 	if _sun_light == null or _reflection_probe == null:
 		return
 
 	var vp: Viewport = get_viewport() if is_inside_tree() else null
 	var is_ios: bool = (OS.get_name() == "iOS")
-	var defer_probe_on_boot: bool = OS.has_feature("mobile") and (not _initial_boot_frames_settled)
+	var is_mobile: bool = OS.has_feature("mobile")
+	var defer_probe_on_boot: bool = is_mobile and (not _initial_boot_frames_settled)
+	if vp != null:
+		vp.positional_shadow_atlas_size = 0
+		vp.scaling_3d_scale = compute_target_3d_scale(quality, is_mobile)
 	match quality:
 		"low":
 			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -400,8 +435,9 @@ func _apply_day_preset(emit_time_signal: bool) -> void:
 	_sun_light.shadow_opacity = 0.74 * wet_shadow_scale
 
 	var horizon_col: Color = Color(0.64, 0.76, 0.86, 1.0).lerp(Color(0.54, 0.63, 0.71, 1.0), _wetness * 0.35)
+	var day_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.DAY)
 	if not _configure_sky_shader(
-		_sky_tex_day,
+		day_sky_tex,
 		0.0022,
 		lerpf(0.95, 0.78, _wetness),
 		Color(0.96, 0.99, 1.03, 1.0),
@@ -464,8 +500,9 @@ func _apply_sunset_preset(emit_time_signal: bool) -> void:
 	_sun_light.shadow_opacity = 0.70 * wet_shadow_scale
 
 	var horizon_col: Color = Color(0.80, 0.56, 0.40, 1.0).lerp(Color(0.60, 0.52, 0.48, 1.0), _wetness * 0.30)
+	var sunset_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.SUNSET)
 	if not _configure_sky_shader(
-		_sky_tex_sunset,
+		sunset_sky_tex,
 		0.0020,
 		lerpf(0.98, 0.80, _wetness),
 		Color(1.0, 0.97, 0.94, 1.0),
@@ -528,8 +565,9 @@ func _apply_night_preset(emit_time_signal: bool) -> void:
 	_sun_light.shadow_opacity = 0.55 * wet_shadow_scale
 
 	var horizon_col: Color = Color(0.08, 0.13, 0.22, 1.0)
+	var night_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.NIGHT)
 	if not _configure_sky_shader(
-		_sky_tex_night,
+		night_sky_tex,
 		0.0014,
 		lerpf(0.92, 0.82, _wetness),
 		Color(0.92, 0.96, 1.0, 1.0),
@@ -567,7 +605,7 @@ func _apply_night_preset(emit_time_signal: bool) -> void:
 	_env.fog_density = 0.00085 * wet_fog_scale
 	_env.fog_sky_affect = 0.15
 
-	if _graphics_quality != "low":
+	if _graphics_quality == "high":
 		_env.glow_enabled = true
 		_env.glow_intensity = 0.30
 		_env.glow_strength = 0.52

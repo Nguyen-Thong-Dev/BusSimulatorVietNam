@@ -2,8 +2,8 @@ extends SceneTree
 
 # Wave 6 v0.1.10 iOS Boot Splash, #125817 Shader Pre-Warmer, MoltenVK Driver & Material-Attribute Safety Gate
 # Verifies:
-# 1. ProjectSettings & export_presets.cfg v0.1.10 iOS boot-safety invariants
-#    (version="0.1.10", main_scene="res://scenes/BootSplash.tscn", worker_pool/max_threads>=32,
+# 1. ProjectSettings & export_presets.cfg v0.1.11 iOS boot-safety invariants
+#    (version="0.1.11", main_scene="res://scenes/BootSplash.tscn", worker_pool/max_threads>=32,
 #     driver.ios="vulkan", msaa_3d=0, import_etc2_astc=true, 7/7 empty signing placeholders)
 # 2. ProfileState.ensure_shader_cache_version_currency isolated upgrade purge ("0.1.9" -> "0.1.10"),
 #    same-version preservation ("0.1.10" -> false), traversal rejection, and temp cleanup
@@ -245,7 +245,7 @@ func _run_all() -> void:
 	var existing_save_bytes: PackedByteArray = FileAccess.get_file_as_bytes(gc.SAVE_FILE_PATH) if had_existing_save else PackedByteArray()
 
 	# ------------------------------------------------------------------------
-	# Check 1: ProjectSettings & export_presets.cfg v0.1.10 iOS Boot Invariants
+	# Check 1: ProjectSettings & export_presets.cfg v0.1.11 iOS Boot Invariants
 	# ------------------------------------------------------------------------
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var main_scene_setting: String = str(ProjectSettings.get_setting("application/run/main_scene", ""))
@@ -283,8 +283,8 @@ func _run_all() -> void:
 	)
 
 	_check(
-		"Check 1: ProjectSettings & export_presets.cfg enforce v0.1.10 BootSplash.tscn, worker_pool/max_threads>=32, driver.ios=vulkan, msaa_3d=0, ETC2/ASTC=true & 7/7 signing placeholders",
-		cfg_ver == "0.1.10"
+		"Check 1: ProjectSettings & export_presets.cfg enforce v0.1.11 BootSplash.tscn, worker_pool/max_threads>=32, driver.ios=vulkan, msaa_3d=0, ETC2/ASTC=true & 7/7 signing placeholders",
+		cfg_ver == "0.1.11"
 		and main_scene_setting == "res://scenes/BootSplash.tscn"
 		and worker_max_threads >= 32
 		and ios_driver == "vulkan"
@@ -295,10 +295,10 @@ func _run_all() -> void:
 		and raw_ios_driver == "vulkan"
 		and raw_msaa_3d == 0
 		and exp_err == OK
-		and ios_short_ver == "0.1.10"
-		and ios_build_ver == "7"
-		and and_ver_name == "0.1.10"
-		and and_ver_code == 7
+		and ios_short_ver == "0.1.11"
+		and ios_build_ver == "8"
+		and and_ver_name == "0.1.11"
+		and and_ver_code == 8
 		and ios_excl.contains("assets/models/buses/staging/*")
 		and and_excl.contains("assets/models/buses/staging/*")
 		and placeholders_ok,

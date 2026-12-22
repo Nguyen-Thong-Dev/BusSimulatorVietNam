@@ -66,7 +66,12 @@ var _mirror_mat_r: StandardMaterial3D = null
 var _mirror_disabled_mat: StandardMaterial3D = null
 var _mirror_frame_toggle: bool = false
 var _mirror_warmup_frames: int = 2
+var _last_mirror_step_frame: int = -1
 var _mirrors_bound_enabled: bool = true
+var _mirror_l_basis: Basis = Basis.IDENTITY
+var _mirror_r_basis: Basis = Basis.IDENTITY
+var _camera_spring_query: PhysicsRayQueryParameters3D = null
+var _camera_exclude_rids: Array[RID] = []
 
 # --- Look & Orbit Offsets ---
 var _cockpit_look_yaw: float = 0.0
@@ -95,11 +100,15 @@ var _prev_fwd_speed: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_mirror_l_basis = Basis(Vector3.UP, deg_to_rad(MIRROR_L_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
+	_mirror_r_basis = Basis(Vector3.UP, deg_to_rad(MIRROR_R_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
 	_build_main_camera()
 	_build_mirror_subviewports()
 
 
 func _exit_tree() -> void:
+	_camera_spring_query = null
+	_camera_exclude_rids.clear()
 	_mirror_surface_l = null
 	_mirror_surface_r = null
 	_mirror_mat_l = null
@@ -115,9 +124,25 @@ func _exit_tree() -> void:
 
 func setup(bus: VehiclePhysicsScript, bus_visual: Node3D) -> void:
 	_bus = bus
+	_init_camera_spring_query()
 	_apply_bus_spec_optics()
 	bind_mirror_surfaces(bus_visual)
 	snap_to_bus()
+
+
+func _init_camera_spring_query() -> void:
+	_camera_exclude_rids.clear()
+	if _bus != null and is_instance_valid(_bus):
+		var bus_rid: RID = _bus.get_rid()
+		if bus_rid.is_valid():
+			_camera_exclude_rids.append(bus_rid)
+	if _camera_spring_query == null:
+		_camera_spring_query = PhysicsRayQueryParameters3D.new()
+	_camera_spring_query.hit_from_inside = false
+	_camera_spring_query.collide_with_bodies = true
+	_camera_spring_query.collide_with_areas = false
+	_camera_spring_query.collision_mask = GameConstants.MASK_CAMERA_SPRING
+	_camera_spring_query.exclude = _camera_exclude_rids
 
 
 func bind_mirror_surfaces(bus_visual: Node3D) -> void:
@@ -138,12 +163,15 @@ func bind_mirror_surfaces(bus_visual: Node3D) -> void:
 
 	if _mirror_surface_l != null:
 		_mirror_surface_l.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
+		_mirror_surface_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _mirror_surface_r != null:
 		_mirror_surface_r.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
+		_mirror_surface_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	_mirrors_bound_enabled = not _is_mirrors_enabled()
 	_refresh_mirror_surface_materials()
 	_mirror_warmup_frames = 2
+	_last_mirror_step_frame = -1
 
 
 func set_camera_mode(mode: int) -> void:
@@ -154,6 +182,7 @@ func set_camera_mode(mode: int) -> void:
 	reset_camera_look()
 	if camera_mode == GameConstants.CameraMode.COCKPIT_1P:
 		_mirror_warmup_frames = 2
+		_last_mirror_step_frame = -1
 	elif camera_mode == GameConstants.CameraMode.CHASE_3P:
 		_chase_current_dist = CHASE_3P_DIST
 	elif camera_mode == GameConstants.CameraMode.CHASE_FAR:
@@ -313,6 +342,7 @@ func _create_mirror_viewport(vp_name: String) -> SubViewport:
 	vp.name = vp_name
 	vp.size = Vector2i(256, 384)
 	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 0
 	vp.use_occlusion_culling = false
 	vp.scaling_3d_scale = 1.0
 	vp.own_world_3d = false
@@ -327,7 +357,7 @@ func _create_mirror_camera(cam_name: String) -> Camera3D:
 	cam.cull_mask = GameConstants.VISUAL_MASK_MIRROR_CAM
 	cam.fov = MIRROR_FOV
 	cam.near = 0.25
-	cam.far = 360.0
+	cam.far = 210.0
 	cam.current = true
 	return cam
 
@@ -461,13 +491,12 @@ func _cast_camera_spring(pivot: Vector3, dir: Vector3, max_dist: float, min_dist
 	var world: World3D = get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return max_dist
+	if _camera_spring_query == null:
+		_init_camera_spring_query()
 	var end_pos: Vector3 = pivot + dir * max_dist
-	var exclude: Array[RID] = []
-	if _bus != null:
-		exclude.append(_bus.get_rid())
-	var query := PhysicsRayQueryParameters3D.create(pivot, end_pos, GameConstants.MASK_CAMERA_SPRING, exclude)
-	query.hit_from_inside = false
-	var res: Dictionary = world.direct_space_state.intersect_ray(query)
+	_camera_spring_query.from = pivot
+	_camera_spring_query.to = end_pos
+	var res: Dictionary = world.direct_space_state.intersect_ray(_camera_spring_query)
 	if res.is_empty():
 		return max_dist
 	var hit_pos: Vector3 = res["position"] as Vector3
@@ -482,24 +511,37 @@ func _update_mirrors() -> void:
 	var mirrors_enabled: bool = _is_mirrors_enabled()
 	if mirrors_enabled != _mirrors_bound_enabled:
 		_refresh_mirror_surface_materials()
+		if mirrors_enabled:
+			_mirror_warmup_frames = 2
+			_last_mirror_step_frame = -1
 
 	var mirrors_active: bool = (camera_mode == GameConstants.CameraMode.COCKPIT_1P) and mirrors_enabled
 	if not mirrors_active:
 		_mirror_vp_l.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_last_mirror_step_frame = -1
 		return
 
 	# Sync mirror cameras to bus exterior twin-tier upper mirror housings (inner ~15-18% frames own coach flank)
-	var left_basis: Basis = Basis(Vector3.UP, deg_to_rad(MIRROR_L_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
-	var right_basis: Basis = Basis(Vector3.UP, deg_to_rad(MIRROR_R_YAW_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(MIRROR_PITCH_DEG))
-	_mirror_cam_l.global_transform = _bus.global_transform * Transform3D(left_basis, _mirror_l_pos)
-	_mirror_cam_r.global_transform = _bus.global_transform * Transform3D(right_basis, _mirror_r_pos)
+	_mirror_cam_l.global_transform = _bus.global_transform * Transform3D(_mirror_l_basis, _mirror_l_pos)
+	_mirror_cam_r.global_transform = _bus.global_transform * Transform3D(_mirror_r_basis, _mirror_r_pos)
 
-	# Warmup guarantees both mirrors render on entry to 1P, then alternating 30Hz (1 viewport/frame)
+	var cur_frame: int = Engine.get_process_frames()
+	if cur_frame == _last_mirror_step_frame:
+		return
+	_last_mirror_step_frame = cur_frame
+
+	# Staggered 2-frame warmup (warmup==2 -> Left only, warmup==1 -> Right only) so Frame 0/1 never render
+	# both mirror viewports simultaneously alongside ReflectionProbe cubemap baking, then alternating 30Hz.
 	if _mirror_warmup_frames > 0:
+		if _mirror_warmup_frames == 2:
+			_mirror_vp_l.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		else:
+			_mirror_vp_l.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_mirror_frame_toggle = false
 		_mirror_warmup_frames -= 1
-		_mirror_vp_l.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
 
 	_mirror_frame_toggle = not _mirror_frame_toggle

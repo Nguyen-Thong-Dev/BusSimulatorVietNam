@@ -1,7 +1,7 @@
 class_name SettingsModal
 extends Control
 
-# Pause, Driving Settings, Modular Bus & Graphics/Environment Modal (v0.1.7, PROCESS_MODE_ALWAYS)
+# Pause, Driving Settings, Modular Bus & Graphics/Environment Modal (v0.1.11, PROCESS_MODE_ALWAYS)
 # 3-Tab compact zero-scroll modal fitting 16:9 (1280x720) & 19.5:9 (1560x720):
 #   Tab 0: CAI DAT LAI XE (7 driving & audio settings)
 #   Tab 1: TUY BIEN XE (MODULAR) (5 live 3D modular sleeper bus customization variants)
@@ -393,7 +393,7 @@ func _build_ui() -> void:
 	)
 
 	var gfx_note: Label = Label.new()
-	gfx_note.text = "Cao: Phan chieu + MSAA 2x + Glow | Vua: Can bang | Thap: Toi uu pin va FPS"
+	gfx_note.text = "Cao: 80% Retina + Phan chieu + Glow | Vua: 68% Retina 60FPS mat may | Thap: 55% tiet kiem pin"
 	gfx_note.add_theme_font_size_override("font_size", 12)
 	gfx_note.add_theme_color_override("font_color", Color(0.68, 0.76, 0.84, 0.92))
 	_graphics_tab_box.add_child(gfx_note)

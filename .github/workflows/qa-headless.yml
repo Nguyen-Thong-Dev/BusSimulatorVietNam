@@ -31,23 +31,26 @@ jobs:
       - name: Import Godot Project Headless
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
-      - name: "[1/7] Run Wave 0 Studio Boot Smoke Gate"
+      - name: "[1/8] Run Wave 0 Studio Boot Smoke Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave0_studio_boot.gd
 
-      - name: "[2/7] Run Wave 1 v0.1.0 Core Driving Sandbox Gate"
+      - name: "[2/8] Run Wave 1 v0.1.0 Core Driving Sandbox Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave1_v010_driving_sandbox.gd
 
-      - name: "[3/7] Run Wave 2 v0.1.5 High-Craft Modular Bus Gate"
+      - name: "[3/8] Run Wave 2 v0.1.5 High-Craft Modular Bus Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave2_v015_modular_bus.gd
 
-      - name: "[4/7] Run Wave 3 v0.1.6 Hero Mobihome 20-VIP Gate"
+      - name: "[4/8] Run Wave 3 v0.1.6 Hero Mobihome 20-VIP Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave3_v016_mobihome_20vip.gd
 
-      - name: "[5/7] Run Wave 4 v0.1.7 Graphics Overhaul Pillars 1-2 Gate"
+      - name: "[5/8] Run Wave 4 v0.1.7 Graphics Overhaul Pillars 1-2 Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave4_v017_graphics_env.gd
 
-      - name: "[6/7] Run Wave 5 v0.1.8 Hero Sleeper Bus & Cockpit Overhaul Gate"
+      - name: "[6/8] Run Wave 5 v0.1.8 Hero Sleeper Bus & Cockpit Overhaul Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave5_v018_hero_bus_overhaul.gd
 
-      - name: "[7/7] Run Wave 6 v0.1.9 iOS Boot Splash & Mobile Driver Guard Gate"
+      - name: "[7/8] Run Wave 6 v0.1.9 iOS Boot Splash & Mobile Driver Guard Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave6_v019_ios_boot_guard.gd
+
+      - name: "[8/8] Run Wave 7 v0.1.11 Mobile Perf, Pre-Baked Streaming & VRAM Guard Gate"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --fixed-fps 60 --path . --script res://tests/audit/test_wave7_v0111_perf_loading_guard.gd

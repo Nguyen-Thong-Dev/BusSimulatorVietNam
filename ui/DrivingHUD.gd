@@ -1,13 +1,12 @@
 class_name DrivingHUD
 extends Control
 
-# BUSSID-Grade Vietnamese Mobile Driving HUD (v0.1.8, iOS + Android + Desktop)
+# BUSSID-Grade Vietnamese Mobile Driving HUD (v0.1.11, iOS + Android + Desktop)
 # - Dynamic DisplayServer.get_display_safe_area() layout (16:9 1280x720 & 19.5:9 notched)
-# - Ultra-Batched 3-Pass Mobile 2D Renderer (BUG-V010-P2-A):
-#     Pass 1: Single shared 128x32 SDF 9-slice/circle/white RGBA8 atlas -> ~1 Draw Call for ALL cards, borders & bars
-#     Pass 2: Single batched RenderingServer.canvas_item_add_triangle_array -> 1 Draw Call for ALL icons & wheel
-#     Pass 3: Consecutive draw_string calls on shared default font atlas -> ~1-4 Draw Calls
-#   Total DrivingHUD overhead drops from ~189 DC down to ~3-10 DC on Forward Mobile Vulkan/Metal!
+# - Split 2-Layer Dirty-Checked 3-Pass Mobile 2D Renderer (v0.1.11 + BUG-V010-P2-A):
+#     Layer 0 (Parent DrivingHUD): Static/state-toggled cards, borders, icons & labels (0 Hz redraw at cruise/idle!)
+#     Layer 1 (Child _dyn_canvas): Fast-changing telemetry digits, bars, wheel/gyro, active pedal fill & toast banner
+#     Each layer uses: Pass 1 (128x32 SDF atlas) + Pass 2 (single triangle array) + Pass 3 (batched font strings) -> <= 10 DC!
 # - True multi-touch finger tracking: simultaneous Wheel/Buttons/Gyro + Analog Swipe Pedals + Horn
 # - Strict InputEvent.DEVICE_ID_EMULATION suppression (zero iOS double-taps)
 # - 1P Cockpit tap-through to 3D dashboard switches & optional aux HUD auto-hide
@@ -50,11 +49,17 @@ var _bus: Node = null
 var _world_streamer: Node = null
 var _env_lighting: Node = null
 
-# Single shared procedural SDF UI atlas & reusable Pass-2 triangle mesh buffers (zero per-frame allocs)
+# Single shared procedural SDF UI atlas & disjoint Static / Dynamic Pass-2 triangle mesh buffers (zero per-frame allocs)
 var _ui_atlas_tex: ImageTexture = null
 var _tri_pts: PackedVector2Array = PackedVector2Array()
 var _tri_cols: PackedColorArray = PackedColorArray()
 var _tri_idx: PackedInt32Array = PackedInt32Array()
+
+var _dyn_canvas: Control = null
+var _dyn_tri_pts: PackedVector2Array = PackedVector2Array()
+var _dyn_tri_cols: PackedColorArray = PackedColorArray()
+var _dyn_tri_idx: PackedInt32Array = PackedInt32Array()
+var _building_dynamic_tris: bool = false
 
 # Computed responsive layout rects (logical viewport coords)
 var _safe_margins: Vector4 = Vector4.ZERO # left, top, right, bottom
@@ -143,11 +148,77 @@ var _toast_text: String = ""
 var _toast_timer: float = 0.0
 var _was_paused: bool = false
 
+# Zero-allocation banner cache & dirty-check tracking state for Static + Dynamic CanvasItems
+var _banner_kind: int = 0
+var _banner_pulse: bool = false
+var _banner_alpha_q: int = 0
+var _banner_msg: String = ""
+var _banner_bg: Color = Color(0.06, 0.12, 0.20, 0.86)
+var _banner_border: Color = Color(0.42, 0.82, 1.0, 0.90)
+var _banner_txt_col: Color = Color(0.95, 0.98, 1.0, 1.0)
+var _banner_border_w: int = 1
+
+var _static_dirty: bool = true
+var _dynamic_dirty: bool = true
+var _drawn_hide_aux: bool = false
+var _drawn_steer_mode: int = -1
+var _drawn_tlm_on: bool = false
+var _drawn_time_lbl: String = ""
+var _drawn_cam_id: String = ""
+var _drawn_teleport_open: bool = false
+var _drawn_pressed_top_id: String = ""
+var _drawn_gear_label: String = ""
+var _drawn_gearbox_mode: int = -1
+var _drawn_auto_gear: int = -1
+var _drawn_retarder_level: int = -1
+var _drawn_parking_brake: bool = true
+var _drawn_headlights_on: bool = false
+var _drawn_high_beam_on: bool = false
+var _drawn_turn_dir: int = 99
+var _drawn_hazard_on: bool = false
+var _drawn_wiper_level: int = -1
+var _drawn_door_front: bool = false
+var _drawn_door_mid: bool = false
+var _drawn_low_air_blink: bool = false
+var _drawn_tl_lit: bool = false
+var _drawn_hz_lit: bool = false
+var _drawn_tr_lit: bool = false
+var _drawn_horn_on: bool = false
+var _drawn_gas_on: bool = false
+var _drawn_brk_on: bool = false
+var _drawn_btn_l_on: bool = false
+var _drawn_btn_r_on: bool = false
+
+var _drawn_dyn_steer_mode: int = -1
+var _drawn_speed_int: int = -1
+var _drawn_pct_int: int = -1
+var _drawn_zone_label: String = ""
+var _drawn_rpm_quant: int = -1
+var _drawn_air_quant: int = -1
+var _drawn_dyn_low_air: bool = false
+var _drawn_dyn_low_air_blink: bool = false
+var _drawn_steer: float = -99.0
+var _drawn_touch_steer_active: bool = false
+var _drawn_throttle: float = -99.0
+var _drawn_brake: float = -99.0
+var _drawn_gas_fill_active: bool = false
+var _drawn_brk_fill_active: bool = false
+var _drawn_banner_kind: int = -1
+var _drawn_banner_pulse: bool = false
+var _drawn_banner_alpha_q: int = -1
+var _drawn_banner_msg: String = ""
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui_atlas_texture()
+	_dyn_canvas = Control.new()
+	_dyn_canvas.name = "DynamicOverlay"
+	_dyn_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dyn_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dyn_canvas.draw.connect(_draw_dynamic_overlay)
+	add_child(_dyn_canvas)
 	_connect_signals()
 	resized.connect(_update_layout)
 	_sync_from_profile()
@@ -157,10 +228,17 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_disconnect_signals()
 	_clear_active_touches()
+	if _dyn_canvas != null and is_instance_valid(_dyn_canvas):
+		if _dyn_canvas.draw.is_connected(_draw_dynamic_overlay):
+			_dyn_canvas.draw.disconnect(_draw_dynamic_overlay)
+	_dyn_canvas = null
 	_ui_atlas_tex = null
 	_tri_pts.clear()
 	_tri_cols.clear()
 	_tri_idx.clear()
+	_dyn_tri_pts.clear()
+	_dyn_tri_cols.clear()
+	_dyn_tri_idx.clear()
 	_bus = null
 	_world_streamer = null
 	_env_lighting = null
@@ -235,7 +313,8 @@ func bind_context(bus: Node, world_streamer: Node, env_lighting: Node) -> void:
 		if snap is Dictionary:
 			_on_bus_telemetry_updated(snap as Dictionary)
 	_update_layout()
-	queue_redraw()
+	_mark_static_dirty()
+	_mark_dynamic_dirty()
 
 
 func update_route_progress(info: Dictionary) -> void:
@@ -260,12 +339,14 @@ func update_route_progress(info: Dictionary) -> void:
 		_route_progress_ratio = clampf(float(info["progress"]), 0.0, 1.0)
 	elif info.has("s_m") and info.has("total_length_m") and float(info["total_length_m"]) > 0.1:
 		_route_progress_ratio = clampf(float(info["s_m"]) / float(info["total_length_m"]), 0.0, 1.0)
+	if visible:
+		_check_and_queue_dirty_layers()
 
 
 func show_toast(msg: String, duration: float = 1.8) -> void:
 	_toast_text = msg
 	_toast_timer = duration
-	queue_redraw()
+	_mark_dynamic_dirty()
 
 
 func get_hud_layout_rects() -> Dictionary:
@@ -344,6 +425,9 @@ func _disconnect_signals() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_SIZE_CHANGED:
 		_update_layout()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and visible:
+		_mark_static_dirty()
+		_mark_dynamic_dirty()
 
 
 func _compute_safe_margins(vp: Vector2) -> Vector4:
@@ -495,7 +579,9 @@ func _update_layout() -> void:
 	_rect_manual_disp = Rect2(gear_x, shifter_top + man_btn_h + 4.0, gear_w, man_disp_h)
 	_rect_manual_down = Rect2(gear_x, shifter_top + man_btn_h + man_disp_h + 8.0, gear_w, man_btn_h)
 
-	queue_redraw()
+	_drawn_hide_aux = hide_aux
+	_mark_static_dirty()
+	_mark_dynamic_dirty()
 
 
 func _sync_from_profile() -> void:
@@ -566,7 +652,7 @@ func _process(delta: float) -> void:
 
 	_update_driving_inputs(dt)
 	if visible:
-		queue_redraw()
+		_check_and_queue_dirty_layers()
 
 
 func _sample_gyro_raw_tilt() -> float:
@@ -783,7 +869,7 @@ func _on_pointer_down(finger_id: int, pos: Vector2) -> void:
 	# Dismiss teleport dropdown if tapping anywhere outside dropdown & top bar
 	if _teleport_open:
 		_teleport_open = false
-		queue_redraw()
+		_mark_static_dirty()
 
 	# 2. Digital Cluster Pill (non-interactive backdrop)
 	if _rect_cluster_pill.has_point(pos):
@@ -1087,7 +1173,7 @@ func _on_btn_time() -> void:
 
 func _on_btn_teleport_toggle() -> void:
 	_teleport_open = not _teleport_open
-	queue_redraw()
+	_mark_static_dirty()
 
 
 func _on_zone_selected(zone_id: String, label_vi: String) -> void:
@@ -1121,6 +1207,8 @@ func _on_bus_speed_changed(speed_kmh: float, rpm: float, gear_label: String) -> 
 	_speed_kmh = speed_kmh
 	_rpm = rpm
 	_gear_label = gear_label
+	if visible and not is_processing():
+		_check_and_queue_dirty_layers()
 
 
 func _on_bus_drivetrain_changed(
@@ -1137,6 +1225,9 @@ func _on_bus_drivetrain_changed(
 	_retarder_level = clampi(retarder_level, 0, GameConstants.RETARDER_MAX_LEVEL)
 	_parking_brake = parking_brake
 	_air_bar = clampf(air_pressure_bar, 0.0, GameConstants.AIR_PRESSURE_MAX_BAR)
+	_mark_static_dirty()
+	if visible and not is_processing():
+		_check_and_queue_dirty_layers()
 
 
 func _on_bus_lights_changed(headlights_on: bool, high_beam_on: bool, turn_dir: int, hazard_on: bool) -> void:
@@ -1144,15 +1235,18 @@ func _on_bus_lights_changed(headlights_on: bool, high_beam_on: bool, turn_dir: i
 	_high_beam_on = high_beam_on
 	_turn_dir = turn_dir
 	_hazard_on = hazard_on
+	_mark_static_dirty()
 
 
 func _on_bus_wipers_changed(wiper_level: int) -> void:
 	_wiper_level = wiper_level
+	_mark_static_dirty()
 
 
 func _on_bus_doors_state_changed(front_open: bool, mid_open: bool) -> void:
 	_door_front_open = front_open
 	_door_mid_open = mid_open
+	_mark_static_dirty()
 
 
 func _on_bus_camera_mode_changed(mode_id: String) -> void:
@@ -1162,6 +1256,8 @@ func _on_bus_camera_mode_changed(mode_id: String) -> void:
 	if next_is_1p != _is_cockpit_1p:
 		_is_cockpit_1p = next_is_1p
 		_update_layout()
+	else:
+		_mark_static_dirty()
 
 
 func _on_bus_telemetry_updated(telemetry: Dictionary) -> void:
@@ -1205,19 +1301,216 @@ func _on_bus_telemetry_updated(telemetry: Dictionary) -> void:
 		var cid: String = str(telemetry["camera_mode_id"])
 		if cid != _camera_mode_id:
 			_on_bus_camera_mode_changed(cid)
+	if visible and not is_processing():
+		_check_and_queue_dirty_layers()
 
 
 func _on_settings_changed() -> void:
 	_sync_from_profile()
-	queue_redraw()
+	_mark_static_dirty()
+	_mark_dynamic_dirty()
 
 
 func _on_time_of_day_changed(_hour_24: float) -> void:
-	queue_redraw()
+	_mark_static_dirty()
+
+
+func _mark_static_dirty() -> void:
+	_static_dirty = true
+	if is_inside_tree():
+		queue_redraw()
+
+
+func _mark_dynamic_dirty() -> void:
+	_dynamic_dirty = true
+	if _dyn_canvas != null and is_instance_valid(_dyn_canvas) and _dyn_canvas.is_inside_tree():
+		_dyn_canvas.queue_redraw()
+
+
+func _refresh_banner_scalars() -> void:
+	_banner_msg = ""
+	_banner_bg = Color(0.06, 0.12, 0.20, 0.86)
+	_banner_border = Color(0.42, 0.82, 1.0, 0.90)
+	_banner_txt_col = Color(0.95, 0.98, 1.0, 1.0)
+	_banner_border_w = 1
+	_banner_kind = 0
+	_banner_pulse = false
+	_banner_alpha_q = 0
+
+	if _is_tipped:
+		_banner_kind = 1
+		_banner_pulse = fmod(_blink_time, 0.76) < 0.42
+		_banner_msg = "XE BI LAT - BAM CUU HO"
+		_banner_bg = Color(0.58, 0.12, 0.10, 0.92 if _banner_pulse else 0.72)
+		_banner_border = Color(1.0, 0.50, 0.24, 1.0)
+		_banner_txt_col = Color(1.0, 0.96, 0.88, 1.0)
+		_banner_border_w = 2
+	elif _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR:
+		_banner_kind = 2
+		_banner_pulse = fmod(_blink_time, 0.76) < 0.42
+		_banner_msg = "AP SUAT HOI THAP - DUNG RETARDER"
+		_banner_bg = Color(0.52, 0.18, 0.08, 0.90 if _banner_pulse else 0.72)
+		_banner_border = Color(1.0, 0.72, 0.22, 1.0)
+		_banner_txt_col = Color(1.0, 0.95, 0.82, 1.0)
+		_banner_border_w = 2
+	elif _toast_timer > 0.0 and not _toast_text.is_empty():
+		_banner_kind = 3
+		var alpha: float = clampf(_toast_timer / 0.35, 0.0, 1.0)
+		_banner_alpha_q = int(round(alpha * 50.0))
+		_banner_msg = _toast_text
+		_banner_bg.a *= alpha
+		_banner_border.a *= alpha
+		_banner_txt_col.a *= alpha
+
+
+func _check_and_queue_dirty_layers() -> void:
+	var steer_mode: int = ProfileState.steering_mode if ProfileState != null else GameConstants.SteeringMode.WHEEL
+	var tlm_on: bool = ProfileState.telemetry_overlay_enabled if ProfileState != null else false
+	var hide_aux: bool = (ProfileState != null and ProfileState.hide_aux_hud_in_cockpit and _is_cockpit_1p)
+	if hide_aux != _drawn_hide_aux:
+		_update_layout()
+
+	var time_lbl: String = _get_time_short_label()
+	var blink_fast: bool = fmod(_blink_time, 0.70) < 0.35
+	var blink_turn: bool = fmod(_blink_time, 0.84) < 0.42
+	var low_air: bool = _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR
+	var low_air_blink: bool = low_air and blink_fast
+	var tl_lit: bool = (_turn_dir < 0 or _hazard_on) and blink_turn
+	var hz_lit: bool = _hazard_on and blink_turn
+	var tr_lit: bool = (_turn_dir > 0 or _hazard_on) and blink_turn
+	var horn_on: bool = _sent_horn_active
+	var gas_on: bool = _final_throttle > 0.02
+	var brk_on: bool = _final_brake > 0.02
+	var btn_l_on: bool = (steer_mode == GameConstants.SteeringMode.BUTTONS) and (_touch_btn_left or _final_steer < -0.15)
+	var btn_r_on: bool = (steer_mode == GameConstants.SteeringMode.BUTTONS) and (_touch_btn_right or _final_steer > 0.15)
+
+	var need_static: bool = (
+		_static_dirty
+		or steer_mode != _drawn_steer_mode
+		or tlm_on != _drawn_tlm_on
+		or time_lbl != _drawn_time_lbl
+		or _camera_mode_id != _drawn_cam_id
+		or _teleport_open != _drawn_teleport_open
+		or _pressed_top_btn_id != _drawn_pressed_top_id
+		or _gear_label != _drawn_gear_label
+		or _gearbox_mode != _drawn_gearbox_mode
+		or _auto_gear != _drawn_auto_gear
+		or _retarder_level != _drawn_retarder_level
+		or _parking_brake != _drawn_parking_brake
+		or _headlights_on != _drawn_headlights_on
+		or _high_beam_on != _drawn_high_beam_on
+		or _turn_dir != _drawn_turn_dir
+		or _hazard_on != _drawn_hazard_on
+		or _wiper_level != _drawn_wiper_level
+		or _door_front_open != _drawn_door_front
+		or _door_mid_open != _drawn_door_mid
+		or low_air_blink != _drawn_low_air_blink
+		or tl_lit != _drawn_tl_lit
+		or hz_lit != _drawn_hz_lit
+		or tr_lit != _drawn_tr_lit
+		or horn_on != _drawn_horn_on
+		or gas_on != _drawn_gas_on
+		or brk_on != _drawn_brk_on
+		or btn_l_on != _drawn_btn_l_on
+		or btn_r_on != _drawn_btn_r_on
+	)
+	if need_static:
+		_static_dirty = false
+		_drawn_steer_mode = steer_mode
+		_drawn_tlm_on = tlm_on
+		_drawn_time_lbl = time_lbl
+		_drawn_cam_id = _camera_mode_id
+		_drawn_teleport_open = _teleport_open
+		_drawn_pressed_top_id = _pressed_top_btn_id
+		_drawn_gear_label = _gear_label
+		_drawn_gearbox_mode = _gearbox_mode
+		_drawn_auto_gear = _auto_gear
+		_drawn_retarder_level = _retarder_level
+		_drawn_parking_brake = _parking_brake
+		_drawn_headlights_on = _headlights_on
+		_drawn_high_beam_on = _high_beam_on
+		_drawn_turn_dir = _turn_dir
+		_drawn_hazard_on = _hazard_on
+		_drawn_wiper_level = _wiper_level
+		_drawn_door_front = _door_front_open
+		_drawn_door_mid = _door_mid_open
+		_drawn_low_air_blink = low_air_blink
+		_drawn_tl_lit = tl_lit
+		_drawn_hz_lit = hz_lit
+		_drawn_tr_lit = tr_lit
+		_drawn_horn_on = horn_on
+		_drawn_gas_on = gas_on
+		_drawn_brk_on = brk_on
+		_drawn_btn_l_on = btn_l_on
+		_drawn_btn_r_on = btn_r_on
+		queue_redraw()
+
+	var speed_int: int = int(round(absf(_speed_kmh)))
+	var pct_int: int = int(round(_route_progress_ratio * 100.0))
+	var rpm_quant: int = int(round(clampf((_rpm - 500.0) / 1900.0, 0.0, 1.0) * 200.0))
+	var air_quant: int = int(round(clampf(_air_bar, 0.0, GameConstants.AIR_PRESSURE_MAX_BAR) * 20.0))
+	_refresh_banner_scalars()
+
+	var steer_changed: bool = (steer_mode != _drawn_dyn_steer_mode)
+	if steer_mode == GameConstants.SteeringMode.WHEEL:
+		steer_changed = steer_changed or (absf(_final_steer - _drawn_steer) > 0.002) or (_touch_steer_active != _drawn_touch_steer_active)
+	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
+		steer_changed = steer_changed or (absf(_final_steer - _drawn_steer) > 0.002)
+
+	var gas_fill_active: bool = _final_throttle > 0.01
+	var brk_fill_active: bool = _final_brake > 0.01
+	var pedal_changed: bool = (
+		gas_fill_active != _drawn_gas_fill_active
+		or brk_fill_active != _drawn_brk_fill_active
+		or absf(_final_throttle - _drawn_throttle) > 0.004
+		or absf(_final_brake - _drawn_brake) > 0.004
+	)
+	var banner_changed: bool = (
+		_banner_kind != _drawn_banner_kind
+		or _banner_pulse != _drawn_banner_pulse
+		or _banner_alpha_q != _drawn_banner_alpha_q
+		or _banner_msg != _drawn_banner_msg
+	)
+
+	var need_dynamic: bool = (
+		_dynamic_dirty
+		or speed_int != _drawn_speed_int
+		or pct_int != _drawn_pct_int
+		or _zone_label_vi != _drawn_zone_label
+		or rpm_quant != _drawn_rpm_quant
+		or air_quant != _drawn_air_quant
+		or low_air != _drawn_dyn_low_air
+		or low_air_blink != _drawn_dyn_low_air_blink
+		or steer_changed
+		or pedal_changed
+		or banner_changed
+	)
+	if need_dynamic:
+		_dynamic_dirty = false
+		_drawn_dyn_steer_mode = steer_mode
+		_drawn_speed_int = speed_int
+		_drawn_pct_int = pct_int
+		_drawn_zone_label = _zone_label_vi
+		_drawn_rpm_quant = rpm_quant
+		_drawn_air_quant = air_quant
+		_drawn_dyn_low_air = low_air
+		_drawn_dyn_low_air_blink = low_air_blink
+		_drawn_steer = _final_steer
+		_drawn_touch_steer_active = _touch_steer_active
+		_drawn_throttle = _final_throttle
+		_drawn_brake = _final_brake
+		_drawn_gas_fill_active = gas_fill_active
+		_drawn_brk_fill_active = brk_fill_active
+		_drawn_banner_kind = _banner_kind
+		_drawn_banner_pulse = _banner_pulse
+		_drawn_banner_alpha_q = _banner_alpha_q
+		_drawn_banner_msg = _banner_msg
+		if _dyn_canvas != null and is_instance_valid(_dyn_canvas):
+			_dyn_canvas.queue_redraw()
 
 
 # ============================================================================
-# ULTRA-BATCHED 3-PASS MOBILE 2D HUD RENDERER (BUG-V010-P2-A: ~3-10 DC TOTAL!)
+# SPLIT 2-LAYER DIRTY-CHECKED 3-PASS MOBILE 2D HUD RENDERER (v0.1.11)
 # ============================================================================
 
 func _draw() -> void:
@@ -1229,19 +1522,38 @@ func _draw() -> void:
 	var blink_fast: bool = fmod(_blink_time, 0.70) < 0.35
 	var blink_turn: bool = fmod(_blink_time, 0.84) < 0.42
 	var low_air: bool = _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR
-	var banner_state: Dictionary = _resolve_banner_state()
 
-	# PASS 1 (~1 DC): ALL 9-slice rounded cards, borders, solid bars & wheel backdrop disc via _ui_atlas_tex
-	_draw_pass1_atlas_rects(steer_mode, blink_fast, blink_turn, low_air, banner_state)
-
-	# PASS 2 (1 DC): ALL vector icons, wheel rim/spokes/arcs, pedal ribs via single triangle array
-	_draw_pass2_batched_vectors(steer_mode, blink_turn)
-
-	# PASS 3 (~1-4 DC): ALL text strings consecutively on default font atlas
-	_draw_pass3_text(font, steer_mode, blink_fast, low_air, banner_state)
+	# LAYER 0 (STATIC / BUTTON-STATE BACKDROP):
+	#   Pass 1 (~1 DC): Static cards, borders, empty bar tracks, wheel backdrop disc & pedal ribs
+	#   Pass 2 (1 DC): Static button vector icons & gyro track
+	#   Pass 3 (~1-2 DC): Static button labels & gear badge label
+	_draw_static_pass1_atlas_rects(steer_mode, blink_fast, blink_turn, low_air)
+	_draw_static_pass2_batched_vectors(steer_mode, blink_turn)
+	_draw_static_pass3_text(font, steer_mode, blink_fast, low_air)
 
 
-func _draw_9slice(rect: Rect2, tile_x: float, corner_px: float, col: Color, draw_center: bool) -> void:
+func _draw_dynamic_overlay() -> void:
+	if _dyn_canvas == null or not is_instance_valid(_dyn_canvas):
+		return
+	var font: Font = get_theme_default_font()
+	if font == null or _ui_atlas_tex == null:
+		return
+
+	var steer_mode: int = ProfileState.steering_mode if ProfileState != null else GameConstants.SteeringMode.WHEEL
+	var blink_fast: bool = fmod(_blink_time, 0.70) < 0.35
+	var low_air: bool = _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR
+	_refresh_banner_scalars()
+
+	# LAYER 1 (FAST-CHANGING TELEMETRY, WHEEL/GYRO, ACTIVE PEDALS & BANNER):
+	#   Pass 1 (~1 DC): RPM/Air fill bars, active pedal fill + ribs, center alert/toast banner
+	#   Pass 2 (1 DC): Rotating steering wheel / gyro indicator dot (+ active pedal icon overlay)
+	#   Pass 3 (~1 DC): Speed integer, zone + route %, air bar digits, active pedal %, banner text
+	_draw_dynamic_pass1_atlas_rects(low_air)
+	_draw_dynamic_pass2_batched_vectors(steer_mode)
+	_draw_dynamic_pass3_text(font, blink_fast, low_air)
+
+
+func _draw_9slice_on(target: CanvasItem, rect: Rect2, tile_x: float, corner_px: float, col: Color, draw_center: bool) -> void:
 	var w: float = rect.size.x
 	var h: float = rect.size.y
 	if w <= 1.0 or h <= 1.0 or col.a <= 0.002:
@@ -1263,36 +1575,44 @@ func _draw_9slice(rect: Rect2, tile_x: float, corner_px: float, col: Color, draw
 	var sx2: float = tile_x + ATLAS_TILE_SIZE - sm
 
 	# 4 Corners
-	draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y0, m, m), Rect2(sx0, 0.0, sm, sm), col)
-	draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y0, m, m), Rect2(sx2, 0.0, sm, sm), col)
-	draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y2, m, m), Rect2(sx0, ATLAS_TILE_SIZE - sm, sm, sm), col)
-	draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y2, m, m), Rect2(sx2, ATLAS_TILE_SIZE - sm, sm, sm), col)
+	target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y0, m, m), Rect2(sx0, 0.0, sm, sm), col)
+	target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y0, m, m), Rect2(sx2, 0.0, sm, sm), col)
+	target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y2, m, m), Rect2(sx0, ATLAS_TILE_SIZE - sm, sm, sm), col)
+	target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y2, m, m), Rect2(sx2, ATLAS_TILE_SIZE - sm, sm, sm), col)
 
 	# Top & bottom edges
 	if mid_w > 0.2:
-		draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y0, mid_w, m), Rect2(sx1, 0.0, smid, sm), col)
-		draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y2, mid_w, m), Rect2(sx1, ATLAS_TILE_SIZE - sm, smid, sm), col)
+		target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y0, mid_w, m), Rect2(sx1, 0.0, smid, sm), col)
+		target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y2, mid_w, m), Rect2(sx1, ATLAS_TILE_SIZE - sm, smid, sm), col)
 	# Left & right edges
 	if mid_h > 0.2:
-		draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y1, m, mid_h), Rect2(sx0, sm, sm, smid), col)
-		draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y1, m, mid_h), Rect2(sx2, sm, sm, smid), col)
+		target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x0, y1, m, mid_h), Rect2(sx0, sm, sm, smid), col)
+		target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x2, y1, m, mid_h), Rect2(sx2, sm, sm, smid), col)
 	# Center fill
 	if draw_center and mid_w > 0.2 and mid_h > 0.2:
-		draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y1, mid_w, mid_h), Rect2(sx1, sm, smid, smid), col)
+		target.draw_texture_rect_region(_ui_atlas_tex, Rect2(x1, y1, mid_w, mid_h), Rect2(sx1, sm, smid, smid), col)
+
+
+func _draw_box_on(target: CanvasItem, rect: Rect2, bg: Color, border: Color, radius: int = 10, border_w: int = 1) -> void:
+	var corner_px: float = float(radius) + 1.5
+	_draw_9slice_on(target, rect, ATLAS_FILL_X, corner_px, bg, true)
+	_draw_9slice_on(target, rect, ATLAS_BORDER_X, corner_px, border, false)
+	if border_w >= 2:
+		_draw_9slice_on(target, rect.grow(-0.9), ATLAS_BORDER_X, maxf(corner_px - 0.9, 3.0), border, false)
+
+
+func _draw_solid_bar_on(target: CanvasItem, rect: Rect2, col: Color) -> void:
+	if rect.size.x <= 0.1 or rect.size.y <= 0.1 or col.a <= 0.002:
+		return
+	target.draw_texture_rect_region(_ui_atlas_tex, rect, ATLAS_WHITE_SRC, col)
 
 
 func _draw_box(rect: Rect2, bg: Color, border: Color, radius: int = 10, border_w: int = 1) -> void:
-	var corner_px: float = float(radius) + 1.5
-	_draw_9slice(rect, ATLAS_FILL_X, corner_px, bg, true)
-	_draw_9slice(rect, ATLAS_BORDER_X, corner_px, border, false)
-	if border_w >= 2:
-		_draw_9slice(rect.grow(-0.9), ATLAS_BORDER_X, maxf(corner_px - 0.9, 3.0), border, false)
+	_draw_box_on(self, rect, bg, border, radius, border_w)
 
 
 func _draw_solid_bar(rect: Rect2, col: Color) -> void:
-	if rect.size.x <= 0.1 or rect.size.y <= 0.1 or col.a <= 0.002:
-		return
-	draw_texture_rect_region(_ui_atlas_tex, rect, ATLAS_WHITE_SRC, col)
+	_draw_solid_bar_on(self, rect, col)
 
 
 func _draw_atlas_circle(center: Vector2, radius: float, col: Color) -> void:
@@ -1318,52 +1638,13 @@ func _is_top_btn_active(bid: String) -> bool:
 			return false
 
 
-func _resolve_banner_state() -> Dictionary:
-	var msg: String = ""
-	var bg: Color = Color(0.06, 0.12, 0.20, 0.86)
-	var border: Color = Color(0.42, 0.82, 1.0, 0.90)
-	var txt_col: Color = Color(0.95, 0.98, 1.0, 1.0)
-	var border_w: int = 1
-	var pulse: bool = fmod(_blink_time, 0.76) < 0.42
-
-	if _is_tipped:
-		msg = "XE BI LAT - BAM CUU HO"
-		bg = Color(0.58, 0.12, 0.10, 0.92 if pulse else 0.72)
-		border = Color(1.0, 0.50, 0.24, 1.0)
-		txt_col = Color(1.0, 0.96, 0.88, 1.0)
-		border_w = 2
-	elif _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR:
-		msg = "AP SUAT HOI THAP - DUNG RETARDER"
-		bg = Color(0.52, 0.18, 0.08, 0.90 if pulse else 0.72)
-		border = Color(1.0, 0.72, 0.22, 1.0)
-		txt_col = Color(1.0, 0.95, 0.82, 1.0)
-		border_w = 2
-	elif _toast_timer > 0.0 and not _toast_text.is_empty():
-		var alpha: float = clampf(_toast_timer / 0.35, 0.0, 1.0)
-		msg = _toast_text
-		bg.a *= alpha
-		border.a *= alpha
-		txt_col.a *= alpha
-
-	return {
-		"msg": msg,
-		"bg": bg,
-		"border": border,
-		"txt_col": txt_col,
-		"border_w": border_w,
-	}
-
-
-func _draw_pass1_atlas_rects(
+func _draw_static_pass1_atlas_rects(
 	steer_mode: int,
 	blink_fast: bool,
 	blink_turn: bool,
-	low_air: bool,
-	banner_state: Dictionary
+	low_air: bool
 ) -> void:
-	# Every single draw call in Pass 1 uses _ui_atlas_tex -> batches into ~1 single GPU instanced Draw Call!
-
-	# 1. Digital Cluster Pill + Gear Badge
+	# 1. Digital Cluster Pill + Gear Badge + Empty Bar Tracks
 	var r: Rect2 = _rect_cluster_pill
 	if r.size.x > 10.0:
 		var border_col: Color = Color(1.0, 0.36, 0.28, 0.95) if (low_air and blink_fast) else Color(0.32, 0.46, 0.62, 0.78)
@@ -1380,6 +1661,16 @@ func _draw_pass1_atlas_rects(
 			gear_bd = Color(1.0, 0.78, 0.28, 0.95)
 		_draw_box(gear_rect, gear_bg, gear_bd, 7, 1)
 
+		var rx: float = r.position.x + 132.0
+		var rw: float = r.end.x - rx - 10.0
+		var bar_x: float = rx + 28.0
+		var bar_w: float = rw - 28.0
+		var rpm_y: float = r.position.y + 26.0
+		_draw_solid_bar(Rect2(bar_x, rpm_y + 1.0, bar_w, 9.0), Color(0.12, 0.16, 0.22, 0.95))
+		var air_y: float = r.position.y + 44.0
+		var air_bar_w: float = bar_w - 44.0
+		_draw_solid_bar(Rect2(bar_x, air_y + 2.0, air_bar_w, 9.0), Color(0.12, 0.16, 0.22, 0.95))
+
 	# 2. Top Action Bar Cards
 	for bid: String in _top_visible_ids:
 		var br: Rect2 = _top_btn_rects[bid] as Rect2
@@ -1392,11 +1683,7 @@ func _draw_pass1_atlas_rects(
 			2 if is_on else 1
 		)
 
-	# 3. Center Banner
-	if not str(banner_state["msg"]).is_empty():
-		_draw_box(_rect_banner, banner_state["bg"] as Color, banner_state["border"] as Color, 9, int(banner_state["border_w"]))
-
-	# 4. Left Steering Backdrop (Wheel disc / Buttons pads / Gyro boxes)
+	# 3. Left Steering Backdrop (Wheel disc / Buttons pads / Gyro boxes)
 	if steer_mode == GameConstants.SteeringMode.WHEEL:
 		var wc: Vector2 = _rect_steer_box.position + _rect_steer_box.size * 0.5
 		var wr: float = _rect_steer_box.size.x * 0.45
@@ -1422,7 +1709,7 @@ func _draw_pass1_atlas_rects(
 		_draw_box(_rect_gyro_cal, Color(0.08, 0.18, 0.28, 0.86), Color(0.42, 0.80, 1.0, 0.88), 9, 1)
 		_draw_box(_rect_gyro_bar, Color(0.05, 0.08, 0.13, 0.80), Color(0.34, 0.48, 0.62, 0.78), 9, 1)
 
-	# 5. Left Aux: Turn L, Hazard, Turn R, Horn
+	# 4. Left Aux: Turn L, Hazard, Turn R, Horn
 	var tl_active: bool = (_turn_dir < 0 or _hazard_on)
 	var tl_lit: bool = tl_active and blink_turn
 	_draw_box(_rect_turn_l, Color(0.56, 0.36, 0.06, 0.92) if tl_lit else Color(0.05, 0.08, 0.13, 0.78), Color(1.0, 0.80, 0.22, 1.0) if tl_active else Color(0.32, 0.45, 0.58, 0.72), 9, 2 if tl_active else 1)
@@ -1443,13 +1730,19 @@ func _draw_pass1_atlas_rects(
 		2
 	)
 
-	# 6. Right Gas & Brake Pedal Cards
+	# 5. Right Gas & Brake Pedal Cards + Static Grip Ribs
 	var gas_on: bool = _final_throttle > 0.02
 	_draw_box(_rect_gas, Color(0.06, 0.09, 0.14, 0.84), Color(0.38, 0.95, 0.62, 1.0) if gas_on else Color(0.34, 0.46, 0.60, 0.78), 11, 2 if gas_on else 1)
 	var brk_on: bool = _final_brake > 0.02
 	_draw_box(_rect_brake, Color(0.06, 0.09, 0.14, 0.84), Color(1.0, 0.44, 0.38, 1.0) if brk_on else Color(0.34, 0.46, 0.60, 0.78), 11, 2 if brk_on else 1)
 
-	# 7. Right Retarder & Parking Brake Cards
+	for rib_i: int in range(5):
+		var ryg: float = lerpf(_rect_gas.position.y + 34.0, _rect_gas.end.y - 42.0, float(rib_i) / 4.0)
+		_draw_solid_bar(Rect2(_rect_gas.position.x + 12.0, ryg - 1.0, _rect_gas.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
+		var ryb: float = lerpf(_rect_brake.position.y + 34.0, _rect_brake.end.y - 42.0, float(rib_i) / 4.0)
+		_draw_solid_bar(Rect2(_rect_brake.position.x + 12.0, ryb - 1.0, _rect_brake.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
+
+	# 6. Right Retarder & Parking Brake Cards + Status Pips
 	var ret_on: bool = _retarder_level > 0
 	_draw_box(
 		_rect_retarder,
@@ -1466,7 +1759,18 @@ func _draw_pass1_atlas_rects(
 		2 if _parking_brake else 1
 	)
 
-	# 8. Right Gearbox Cards
+	var step_w: float = (_rect_retarder.size.x - 20.0) / 3.0
+	for lvl: int in range(1, 4):
+		var sx: float = _rect_retarder.position.x + 7.0 + float(lvl - 1) * (step_w + 3.0)
+		var sy: float = _rect_retarder.end.y - 12.0
+		_draw_solid_bar(Rect2(sx, sy, step_w, 6.0), Color(1.0, 0.76, 0.18, 1.0) if _retarder_level >= lvl else Color(0.18, 0.24, 0.32, 0.90))
+
+	_draw_solid_bar(
+		Rect2(_rect_parking.position.x + 8.0, _rect_parking.end.y - 9.0, _rect_parking.size.x - 16.0, 4.0),
+		Color(1.0, 0.42, 0.36, 1.0) if _parking_brake else Color(0.18, 0.24, 0.32, 0.90)
+	)
+
+	# 7. Right Gearbox Cards
 	var is_manual: bool = (_gearbox_mode == GameConstants.GearboxMode.MANUAL)
 	_draw_box(_rect_am_toggle, Color(0.14, 0.36, 0.56, 0.92) if is_manual else Color(0.07, 0.12, 0.19, 0.86), Color(0.46, 0.86, 1.0, 0.95), 8, 1)
 
@@ -1492,13 +1796,16 @@ func _draw_pass1_atlas_rects(
 		_draw_box(_rect_manual_disp, Color(0.12, 0.30, 0.22, 0.95), Color(0.38, 0.92, 0.62, 0.95), 7, 1)
 		_draw_box(_rect_manual_down, Color(0.07, 0.16, 0.26, 0.88), Color(0.40, 0.82, 1.0, 0.85), 9, 1)
 
-	# 9. Teleport Dropdown Panel & Items
+	# 8. Teleport Dropdown Panel & Items
 	if _teleport_open:
 		_draw_box(_rect_teleport_panel, Color(0.05, 0.08, 0.13, 0.95), Color(0.38, 0.62, 0.84, 0.90), 9, 1)
 		for zr: Rect2 in _rect_teleport_items:
 			_draw_box(zr, Color(0.09, 0.14, 0.21, 0.92), Color(0.32, 0.46, 0.62, 0.78), 7, 1)
 
-	# 10. Solid Progress Bars & Status Pips (using ATLAS_WHITE_SRC -> stays inside the SAME single Pass-1 batch!)
+
+func _draw_dynamic_pass1_atlas_rects(low_air: bool) -> void:
+	# 1. Active RPM & Air Fill Bars inside Digital Cluster Pill
+	var r: Rect2 = _rect_cluster_pill
 	if r.size.x > 10.0:
 		var rx: float = r.position.x + 132.0
 		var rw: float = r.end.x - rx - 10.0
@@ -1507,50 +1814,45 @@ func _draw_pass1_atlas_rects(
 
 		var rpm_ratio: float = clampf((_rpm - 500.0) / 1900.0, 0.0, 1.0)
 		var rpm_y: float = r.position.y + 26.0
-		_draw_solid_bar(Rect2(bar_x, rpm_y + 1.0, bar_w, 9.0), Color(0.12, 0.16, 0.22, 0.95))
 		var rpm_col: Color = Color(0.32, 0.88, 0.54) if rpm_ratio < 0.72 else (Color(1.0, 0.76, 0.22) if rpm_ratio < 0.88 else Color(1.0, 0.34, 0.30))
-		_draw_solid_bar(Rect2(bar_x + 1.0, rpm_y + 2.0, maxf(2.0, (bar_w - 2.0) * rpm_ratio), 7.0), rpm_col)
+		_draw_solid_bar_on(_dyn_canvas, Rect2(bar_x + 1.0, rpm_y + 2.0, maxf(2.0, (bar_w - 2.0) * rpm_ratio), 7.0), rpm_col)
 
 		var air_ratio: float = clampf(_air_bar / GameConstants.AIR_PRESSURE_MAX_BAR, 0.0, 1.0)
 		var air_y: float = r.position.y + 44.0
 		var air_bar_w: float = bar_w - 44.0
-		_draw_solid_bar(Rect2(bar_x, air_y + 2.0, air_bar_w, 9.0), Color(0.12, 0.16, 0.22, 0.95))
 		var air_fill_col: Color = Color(1.0, 0.30, 0.26) if low_air else Color(0.30, 0.82, 0.98)
-		_draw_solid_bar(Rect2(bar_x + 1.0, air_y + 3.0, maxf(2.0, (air_bar_w - 2.0) * air_ratio), 7.0), air_fill_col)
+		_draw_solid_bar_on(_dyn_canvas, Rect2(bar_x + 1.0, air_y + 3.0, maxf(2.0, (air_bar_w - 2.0) * air_ratio), 7.0), air_fill_col)
 
-	_draw_pedal_fill_bar(_rect_gas, _final_throttle, Color(0.22, 0.84, 0.46, 0.88))
-	_draw_pedal_fill_bar(_rect_brake, _final_brake, Color(0.88, 0.24, 0.22, 0.88))
+	# 2. Active Gas & Brake Pedal Fill Bars (+ grip ribs when depressed so ribs stay visible above fill)
+	if _final_throttle > 0.01:
+		_draw_pedal_fill_bar_on(_dyn_canvas, _rect_gas, _final_throttle, Color(0.22, 0.84, 0.46, 0.88))
+		for rib_i: int in range(5):
+			var ryg: float = lerpf(_rect_gas.position.y + 34.0, _rect_gas.end.y - 42.0, float(rib_i) / 4.0)
+			_draw_solid_bar_on(_dyn_canvas, Rect2(_rect_gas.position.x + 12.0, ryg - 1.0, _rect_gas.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
 
-	var step_w: float = (_rect_retarder.size.x - 20.0) / 3.0
-	for lvl: int in range(1, 4):
-		var sx: float = _rect_retarder.position.x + 7.0 + float(lvl - 1) * (step_w + 3.0)
-		var sy: float = _rect_retarder.end.y - 12.0
-		_draw_solid_bar(Rect2(sx, sy, step_w, 6.0), Color(1.0, 0.76, 0.18, 1.0) if _retarder_level >= lvl else Color(0.18, 0.24, 0.32, 0.90))
+	if _final_brake > 0.01:
+		_draw_pedal_fill_bar_on(_dyn_canvas, _rect_brake, _final_brake, Color(0.88, 0.24, 0.22, 0.88))
+		for rib_i: int in range(5):
+			var ryb: float = lerpf(_rect_brake.position.y + 34.0, _rect_brake.end.y - 42.0, float(rib_i) / 4.0)
+			_draw_solid_bar_on(_dyn_canvas, Rect2(_rect_brake.position.x + 12.0, ryb - 1.0, _rect_brake.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
 
-	_draw_solid_bar(
-		Rect2(_rect_parking.position.x + 8.0, _rect_parking.end.y - 9.0, _rect_parking.size.x - 16.0, 4.0),
-		Color(1.0, 0.42, 0.36, 1.0) if _parking_brake else Color(0.18, 0.24, 0.32, 0.90)
-	)
-
-	# Pedal horizontal grip ribs (straight white bars -> batch right into Pass 1!)
-	for rib_i: int in range(5):
-		var ryg: float = lerpf(_rect_gas.position.y + 34.0, _rect_gas.end.y - 42.0, float(rib_i) / 4.0)
-		_draw_solid_bar(Rect2(_rect_gas.position.x + 12.0, ryg - 1.0, _rect_gas.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
-		var ryb: float = lerpf(_rect_brake.position.y + 34.0, _rect_brake.end.y - 42.0, float(rib_i) / 4.0)
-		_draw_solid_bar(Rect2(_rect_brake.position.x + 12.0, ryb - 1.0, _rect_brake.size.x - 24.0, 2.0), Color(0.90, 0.95, 1.0, 0.22))
+	# 3. Center Alert / Toast Banner
+	if not _banner_msg.is_empty():
+		_draw_box_on(_dyn_canvas, _rect_banner, _banner_bg, _banner_border, 9, _banner_border_w)
 
 
-func _draw_pedal_fill_bar(rect: Rect2, amount: float, fill_col: Color) -> void:
+func _draw_pedal_fill_bar_on(target: CanvasItem, rect: Rect2, amount: float, fill_col: Color) -> void:
 	if amount > 0.01:
 		var inner_pad: float = 4.0
 		var max_h: float = rect.size.y - inner_pad * 2.0
 		var fill_h: float = clampf(max_h * amount, 4.0, max_h)
-		_draw_solid_bar(Rect2(rect.position.x + inner_pad, rect.end.y - inner_pad - fill_h, rect.size.x - inner_pad * 2.0, fill_h), fill_col)
+		_draw_solid_bar_on(target, Rect2(rect.position.x + inner_pad, rect.end.y - inner_pad - fill_h, rect.size.x - inner_pad * 2.0, fill_h), fill_col)
 
 
-# --- Pass 2: Single-Draw-Call Batched Triangle Array for ALL Vector Icons & Steering Wheel ---
+# --- Pass 2: Disjoint Single-Draw-Call Batched Triangle Arrays for Static vs Dynamic Vectors ---
 
-func _draw_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
+func _draw_static_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
+	_building_dynamic_tris = false
 	_tri_pts.clear()
 	_tri_cols.clear()
 	_tri_idx.clear()
@@ -1563,13 +1865,11 @@ func _draw_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
 		var ic_rect: Rect2 = Rect2(br.position.x + (br.size.x - 22.0) * 0.5, br.position.y + 5.0, 22.0, 22.0)
 		_push_icon(ic_rect, icon_id, ic_col, 1.0)
 
-	# 2. Left Steering Cluster Vectors
-	if steer_mode == GameConstants.SteeringMode.WHEEL:
-		_push_steering_wheel_vectors()
-	elif steer_mode == GameConstants.SteeringMode.BUTTONS:
+	# 2. Left Steering Cluster Static Vectors (BUTTONS arrows or GYRO icon + static track)
+	if steer_mode == GameConstants.SteeringMode.BUTTONS:
 		_push_icon(Rect2(_rect_btn_steer_l.position + Vector2(20.0, 16.0), Vector2(_rect_btn_steer_l.size.x - 40.0, 52.0)), "arrow_left", Color(0.96, 0.99, 1.0), 1.2)
 		_push_icon(Rect2(_rect_btn_steer_r.position + Vector2(20.0, 16.0), Vector2(_rect_btn_steer_r.size.x - 40.0, 52.0)), "arrow_right", Color(0.96, 0.99, 1.0), 1.2)
-	else:
+	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
 		_push_icon(Rect2(_rect_gyro_cal.position + Vector2(12.0, 8.0), Vector2(28.0, 28.0)), "gyro", Color(0.48, 0.88, 1.0), 1.0)
 		var track_y: float = _rect_gyro_bar.position.y + 48.0
 		var x_l: float = _rect_gyro_bar.position.x + 18.0
@@ -1577,9 +1877,6 @@ func _draw_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
 		var x_mid: float = (x_l + x_r) * 0.5
 		_push_seg(Vector2(x_l, track_y), Vector2(x_r, track_y), 4.0, Color(0.28, 0.40, 0.52, 0.90))
 		_push_seg(Vector2(x_mid, track_y - 10.0), Vector2(x_mid, track_y + 10.0), 2.0, Color(0.65, 0.75, 0.85, 0.80))
-		var dot_x: float = lerpf(x_l, x_r, (_final_steer + 1.0) * 0.5)
-		_push_seg(Vector2(x_mid, track_y), Vector2(dot_x, track_y), 5.0, Color(0.36, 0.88, 1.0, 0.95))
-		_push_disc(Vector2(dot_x, track_y), 9.0, 18, Color(1.0, 0.80, 0.24, 1.0))
 
 	# 3. Left Aux Icons (Turn L, Hazard, Turn R, Horn)
 	var tl_lit: bool = (_turn_dir < 0 or _hazard_on) and blink_turn
@@ -1611,12 +1908,55 @@ func _draw_pass2_batched_vectors(steer_mode: int, blink_turn: bool) -> void:
 		_push_icon(Rect2(_rect_manual_up.position + Vector2(man_arrow_x, 8.0), Vector2(32.0, 28.0)), "gear_up", Color(0.52, 0.92, 1.0), 1.1)
 		_push_icon(Rect2(_rect_manual_down.position + Vector2(man_arrow_x, 8.0), Vector2(32.0, 28.0)), "gear_down", Color(1.0, 0.78, 0.34), 1.1)
 
-	# Flush ALL vector geometry in ONE SINGLE GPU Draw Call!
 	if _tri_idx.size() >= 3:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _tri_idx, _tri_pts, _tri_cols)
 
 
+func _draw_dynamic_pass2_batched_vectors(steer_mode: int) -> void:
+	_building_dynamic_tris = true
+	_dyn_tri_pts.clear()
+	_dyn_tri_cols.clear()
+	_dyn_tri_idx.clear()
+
+	if steer_mode == GameConstants.SteeringMode.WHEEL:
+		_push_steering_wheel_vectors()
+	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
+		var track_y: float = _rect_gyro_bar.position.y + 48.0
+		var x_l: float = _rect_gyro_bar.position.x + 18.0
+		var x_r: float = _rect_gyro_bar.end.x - 18.0
+		var x_mid: float = (x_l + x_r) * 0.5
+		var dot_x: float = lerpf(x_l, x_r, (_final_steer + 1.0) * 0.5)
+		_push_seg(Vector2(x_mid, track_y), Vector2(dot_x, track_y), 5.0, Color(0.36, 0.88, 1.0, 0.95))
+		_push_disc(Vector2(dot_x, track_y), 9.0, 18, Color(1.0, 0.80, 0.24, 1.0))
+
+	if _final_throttle > 0.01:
+		_push_icon(Rect2(_rect_gas.position.x + (_rect_gas.size.x - 32.0) * 0.5, _rect_gas.position.y + 10.0, 32.0, 32.0), "pedal_gas", Color(1.0, 1.0, 1.0, 0.96), 1.0)
+	if _final_brake > 0.01:
+		_push_icon(Rect2(_rect_brake.position.x + (_rect_brake.size.x - 32.0) * 0.5, _rect_brake.position.y + 10.0, 32.0, 32.0), "pedal_brake", Color(1.0, 1.0, 1.0, 0.96), 1.0)
+
+	_building_dynamic_tris = false
+	if _dyn_tri_idx.size() >= 3:
+		RenderingServer.canvas_item_add_triangle_array(_dyn_canvas.get_canvas_item(), _dyn_tri_idx, _dyn_tri_pts, _dyn_tri_cols)
+
+
 func _push_quad(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, col: Color) -> void:
+	if _building_dynamic_tris:
+		var dbase: int = _dyn_tri_pts.size()
+		_dyn_tri_pts.append(p0)
+		_dyn_tri_pts.append(p1)
+		_dyn_tri_pts.append(p2)
+		_dyn_tri_pts.append(p3)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_idx.append(dbase)
+		_dyn_tri_idx.append(dbase + 1)
+		_dyn_tri_idx.append(dbase + 2)
+		_dyn_tri_idx.append(dbase)
+		_dyn_tri_idx.append(dbase + 2)
+		_dyn_tri_idx.append(dbase + 3)
+		return
 	var base: int = _tri_pts.size()
 	_tri_pts.append(p0)
 	_tri_pts.append(p1)
@@ -1635,6 +1975,18 @@ func _push_quad(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, col: Color) 
 
 
 func _push_tri(p0: Vector2, p1: Vector2, p2: Vector2, col: Color) -> void:
+	if _building_dynamic_tris:
+		var dbase: int = _dyn_tri_pts.size()
+		_dyn_tri_pts.append(p0)
+		_dyn_tri_pts.append(p1)
+		_dyn_tri_pts.append(p2)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_cols.append(col)
+		_dyn_tri_idx.append(dbase)
+		_dyn_tri_idx.append(dbase + 1)
+		_dyn_tri_idx.append(dbase + 2)
+		return
 	var base: int = _tri_pts.size()
 	_tri_pts.append(p0)
 	_tri_pts.append(p1)
@@ -1691,6 +2043,24 @@ func _push_arc(c: Vector2, radius: float, a0: float, a1: float, segs: int, width
 	var n: int = maxi(segs, 3)
 	var r_in: float = maxf(0.1, radius - width * 0.5)
 	var r_out: float = radius + width * 0.5
+	if _building_dynamic_tris:
+		var dbase: int = _dyn_tri_pts.size()
+		for i: int in range(n + 1):
+			var a: float = lerpf(a0, a1, float(i) / float(n))
+			var dir: Vector2 = Vector2(cos(a), sin(a))
+			_dyn_tri_pts.append(c + dir * r_in)
+			_dyn_tri_pts.append(c + dir * r_out)
+			_dyn_tri_cols.append(col)
+			_dyn_tri_cols.append(col)
+		for i: int in range(n):
+			var v: int = dbase + i * 2
+			_dyn_tri_idx.append(v)
+			_dyn_tri_idx.append(v + 1)
+			_dyn_tri_idx.append(v + 3)
+			_dyn_tri_idx.append(v)
+			_dyn_tri_idx.append(v + 3)
+			_dyn_tri_idx.append(v + 2)
+		return
 	var base: int = _tri_pts.size()
 	for i: int in range(n + 1):
 		var a: float = lerpf(a0, a1, float(i) / float(n))
@@ -1711,6 +2081,20 @@ func _push_arc(c: Vector2, radius: float, a0: float, a1: float, segs: int, width
 
 func _push_disc(c: Vector2, radius: float, segs: int, col: Color) -> void:
 	var n: int = maxi(segs, 6)
+	if _building_dynamic_tris:
+		var dbase: int = _dyn_tri_pts.size()
+		_dyn_tri_pts.append(c)
+		_dyn_tri_cols.append(col)
+		for i: int in range(n):
+			var a: float = float(i) * (TAU / float(n))
+			_dyn_tri_pts.append(c + Vector2(cos(a), sin(a)) * radius)
+			_dyn_tri_cols.append(col)
+		for i: int in range(n):
+			var next_i: int = (i + 1) % n
+			_dyn_tri_idx.append(dbase)
+			_dyn_tri_idx.append(dbase + 1 + i)
+			_dyn_tri_idx.append(dbase + 1 + next_i)
+		return
 	var base: int = _tri_pts.size()
 	_tri_pts.append(c)
 	_tri_cols.append(col)
@@ -2054,41 +2438,29 @@ func _get_top_btn_label(bid: String) -> String:
 			return "Cai"
 
 
-# --- Pass 3: Consecutive Batched Font Text Rendering ---
+# --- Pass 3: Consecutive Batched Font Text Rendering (Static vs Dynamic Layers) ---
 
-func _draw_pass3_text(
+func _draw_static_pass3_text(
 	font: Font,
 	steer_mode: int,
 	blink_fast: bool,
-	low_air: bool,
-	banner_state: Dictionary
+	low_air: bool
 ) -> void:
-	# 1. Digital Cluster Pill Text (Full untruncated Vietnamese zone names!)
+	# 1. Digital Cluster Pill Static Labels & Gear Badge
 	var r: Rect2 = _rect_cluster_pill
 	if r.size.x > 10.0:
-		var spd_str: String = "%d" % int(round(absf(_speed_kmh)))
-		draw_string(font, Vector2(r.position.x + 12.0, r.position.y + 39.0), spd_str, HORIZONTAL_ALIGNMENT_RIGHT, 62.0, 30, Color(0.97, 0.99, 1.0, 1.0))
 		draw_string(font, Vector2(r.position.x + 28.0, r.position.y + 56.0), "km/h", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.68, 0.78, 0.88, 1.0))
 
 		var gear_rect: Rect2 = Rect2(r.position.x + 82.0, r.position.y + 13.0, 40.0, 40.0)
 		draw_string(font, Vector2(gear_rect.position.x, gear_rect.position.y + 27.0), _gear_label, HORIZONTAL_ALIGNMENT_CENTER, gear_rect.size.x, 18, Color(1.0, 1.0, 1.0, 1.0))
 
 		var rx: float = r.position.x + 132.0
-		var rw: float = r.end.x - rx - 10.0
-		var pct: int = int(round(_route_progress_ratio * 100.0))
-		draw_string(font, Vector2(rx, r.position.y + 18.0), _zone_label_vi, HORIZONTAL_ALIGNMENT_LEFT, rw - 34.0, 11, Color(0.66, 0.90, 1.0, 1.0))
-		draw_string(font, Vector2(rx + rw - 36.0, r.position.y + 18.0), "%d%%" % pct, HORIZONTAL_ALIGNMENT_RIGHT, 36.0, 11, Color(0.95, 0.88, 0.56, 1.0))
-
 		var rpm_y: float = r.position.y + 26.0
 		draw_string(font, Vector2(rx, rpm_y + 9.0), "RPM", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.72, 0.78, 0.86, 1.0))
 
-		var bar_x: float = rx + 28.0
-		var bar_w: float = rw - 28.0
-		var air_bar_w: float = bar_w - 44.0
 		var air_y: float = r.position.y + 44.0
 		var air_lbl_col: Color = Color(1.0, 0.36, 0.30) if (low_air and blink_fast) else Color(0.50, 0.88, 1.0, 1.0)
 		draw_string(font, Vector2(rx, air_y + 10.0), "AIR", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, air_lbl_col)
-		draw_string(font, Vector2(bar_x + air_bar_w + 4.0, air_y + 10.0), "%.1fb" % _air_bar, HORIZONTAL_ALIGNMENT_RIGHT, 40.0, 10, air_lbl_col)
 
 	# 2. Top Action Bar Micro-Labels
 	for bid: String in _top_visible_ids:
@@ -2096,12 +2468,7 @@ func _draw_pass3_text(
 		var lbl_col: Color = Color(1.0, 0.95, 0.80, 1.0) if _is_top_btn_active(bid) else Color(0.84, 0.90, 0.96, 1.0)
 		draw_string(font, Vector2(br.position.x, br.end.y - 6.0), _get_top_btn_label(bid), HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 10, lbl_col)
 
-	# 3. Center Banner Text
-	var b_msg: String = str(banner_state["msg"])
-	if not b_msg.is_empty():
-		draw_string(font, Vector2(_rect_banner.position.x, _rect_banner.position.y + 22.0), b_msg, HORIZONTAL_ALIGNMENT_CENTER, _rect_banner.size.x, 13, banner_state["txt_col"] as Color)
-
-	# 4. Left Steering Labels (BUTTONS / TILT_GYRO)
+	# 3. Left Steering Labels (BUTTONS / TILT_GYRO)
 	if steer_mode == GameConstants.SteeringMode.BUTTONS:
 		draw_string(font, Vector2(_rect_btn_steer_l.position.x, _rect_btn_steer_l.end.y - 12.0), "TRAI", HORIZONTAL_ALIGNMENT_CENTER, _rect_btn_steer_l.size.x, 12, Color(0.86, 0.93, 1.0))
 		draw_string(font, Vector2(_rect_btn_steer_r.position.x, _rect_btn_steer_r.end.y - 12.0), "PHAI", HORIZONTAL_ALIGNMENT_CENTER, _rect_btn_steer_r.size.x, 12, Color(0.86, 0.93, 1.0))
@@ -2109,32 +2476,27 @@ func _draw_pass3_text(
 		draw_string(font, Vector2(_rect_gyro_cal.position.x + 36.0, _rect_gyro_cal.position.y + 27.0), "CAN BANG 0", HORIZONTAL_ALIGNMENT_CENTER, _rect_gyro_cal.size.x - 44.0, 13, Color(0.95, 0.98, 1.0))
 		draw_string(font, Vector2(_rect_gyro_bar.position.x, _rect_gyro_bar.position.y + 18.0), "NGHIENG MAY (GYRO)", HORIZONTAL_ALIGNMENT_CENTER, _rect_gyro_bar.size.x, 11, Color(0.70, 0.84, 0.96))
 
-	# 5. Left Horn Label
+	# 4. Left Horn Label
 	draw_string(font, Vector2(_rect_horn.position.x, _rect_horn.end.y - 8.0), "COI", HORIZONTAL_ALIGNMENT_CENTER, _rect_horn.size.x, 12, Color(1.0, 0.94, 0.78))
 
-	# 6. Right Pedals Labels & Live Analog %
-	if _final_throttle > 0.02:
-		draw_string(font, Vector2(_rect_gas.position.x, _rect_gas.end.y - 26.0), "%d%%" % int(round(_final_throttle * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, _rect_gas.size.x, 12, Color(1.0, 1.0, 1.0))
+	# 5. Right Pedals Static Labels
 	draw_string(font, Vector2(_rect_gas.position.x, _rect_gas.end.y - 10.0), "GA", HORIZONTAL_ALIGNMENT_CENTER, _rect_gas.size.x, 12, Color(0.96, 0.98, 1.0))
-
-	if _final_brake > 0.02:
-		draw_string(font, Vector2(_rect_brake.position.x, _rect_brake.end.y - 26.0), "%d%%" % int(round(_final_brake * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, _rect_brake.size.x, 12, Color(1.0, 1.0, 1.0))
 	draw_string(font, Vector2(_rect_brake.position.x, _rect_brake.end.y - 10.0), "PHANH", HORIZONTAL_ALIGNMENT_CENTER, _rect_brake.size.x, 12, Color(0.96, 0.98, 1.0))
 
-	# 7. Retarder Text
+	# 6. Retarder Text
 	var ret_on: bool = _retarder_level > 0
 	var ret_tx_off: float = 31.0 if _rect_retarder.size.x < 74.0 else 34.0
 	var ret_tx_w: float = maxf(34.0, _rect_retarder.size.x - ret_tx_off - 3.0)
 	draw_string(font, Vector2(_rect_retarder.position.x + ret_tx_off, _rect_retarder.position.y + 23.0), "RET %d" % _retarder_level, HORIZONTAL_ALIGNMENT_LEFT, ret_tx_w, 11, Color(1.0, 0.90, 0.56) if ret_on else Color(0.86, 0.90, 0.96))
 
-	# 8. Parking Brake Text (cleanly spaced right of (P) icon)
+	# 7. Parking Brake Text (cleanly spaced right of (P) icon)
 	var pk_col: Color = Color(1.0, 0.94, 0.92) if _parking_brake else Color(0.84, 0.90, 0.96)
 	var pk_tx_off: float = 29.0 if _rect_parking.size.x < 80.0 else 35.0
 	var pk_tx_w: float = maxf(40.0, _rect_parking.size.x - pk_tx_off - 3.0)
 	draw_string(font, Vector2(_rect_parking.position.x + pk_tx_off, _rect_parking.position.y + 20.0), "PHANH", HORIZONTAL_ALIGNMENT_CENTER, pk_tx_w, 10, pk_col)
 	draw_string(font, Vector2(_rect_parking.position.x + pk_tx_off, _rect_parking.position.y + 35.0), "TAY", HORIZONTAL_ALIGNMENT_CENTER, pk_tx_w, 10, Color(1.0, 0.78, 0.72) if _parking_brake else Color(0.68, 0.78, 0.88))
 
-	# 9. Gearbox A/M + Shifter Text
+	# 8. Gearbox A/M + Shifter Text
 	var is_manual: bool = (_gearbox_mode == GameConstants.GearboxMode.MANUAL)
 	draw_string(font, Vector2(_rect_am_toggle.position.x, _rect_am_toggle.position.y + 22.0), "M" if is_manual else "AUTO", HORIZONTAL_ALIGNMENT_CENTER, _rect_am_toggle.size.x, 12, Color(0.96, 0.99, 1.0))
 
@@ -2149,9 +2511,49 @@ func _draw_pass3_text(
 		draw_string(font, Vector2(_rect_manual_disp.position.x, _rect_manual_disp.position.y + 23.0), _gear_label, HORIZONTAL_ALIGNMENT_CENTER, _rect_manual_disp.size.x, 15, Color(1.0, 1.0, 1.0))
 		draw_string(font, Vector2(_rect_manual_down.position.x, _rect_manual_down.end.y - 10.0), "M-", HORIZONTAL_ALIGNMENT_CENTER, _rect_manual_down.size.x, 13, Color(0.95, 0.98, 1.0))
 
-	# 10. Teleport Dropdown Header + Zone Labels
+	# 9. Teleport Dropdown Header + Zone Labels
 	if _teleport_open:
 		draw_string(font, Vector2(_rect_teleport_panel.position.x, _rect_teleport_panel.position.y + 19.0), "DICH CHUYEN KHU VUC", HORIZONTAL_ALIGNMENT_CENTER, _rect_teleport_panel.size.x, 10, Color(0.54, 0.84, 1.0, 1.0))
 		for zi: int in range(mini(ZONE_ITEMS.size(), _rect_teleport_items.size())):
 			var zr: Rect2 = _rect_teleport_items[zi]
 			draw_string(font, Vector2(zr.position.x + 10.0, zr.position.y + 21.0), str(ZONE_ITEMS[zi]["short"]), HORIZONTAL_ALIGNMENT_LEFT, zr.size.x - 16.0, 12, Color(0.95, 0.98, 1.0, 1.0))
+
+
+func _draw_dynamic_pass3_text(
+	font: Font,
+	blink_fast: bool,
+	low_air: bool
+) -> void:
+	# 1. Digital Cluster Pill Live Telemetry Strings (Speed, Zone + Route %, Air Pressure)
+	var r: Rect2 = _rect_cluster_pill
+	if r.size.x > 10.0:
+		var spd_str: String = "%d" % int(round(absf(_speed_kmh)))
+		_dyn_canvas.draw_string(font, Vector2(r.position.x + 12.0, r.position.y + 39.0), spd_str, HORIZONTAL_ALIGNMENT_RIGHT, 62.0, 30, Color(0.97, 0.99, 1.0, 1.0))
+
+		var rx: float = r.position.x + 132.0
+		var rw: float = r.end.x - rx - 10.0
+		var pct: int = int(round(_route_progress_ratio * 100.0))
+		_dyn_canvas.draw_string(font, Vector2(rx, r.position.y + 18.0), _zone_label_vi, HORIZONTAL_ALIGNMENT_LEFT, rw - 34.0, 11, Color(0.66, 0.90, 1.0, 1.0))
+		_dyn_canvas.draw_string(font, Vector2(rx + rw - 36.0, r.position.y + 18.0), "%d%%" % pct, HORIZONTAL_ALIGNMENT_RIGHT, 36.0, 11, Color(0.95, 0.88, 0.56, 1.0))
+
+		var bar_x: float = rx + 28.0
+		var bar_w: float = rw - 28.0
+		var air_bar_w: float = bar_w - 44.0
+		var air_y: float = r.position.y + 44.0
+		var air_lbl_col: Color = Color(1.0, 0.36, 0.30) if (low_air and blink_fast) else Color(0.50, 0.88, 1.0, 1.0)
+		_dyn_canvas.draw_string(font, Vector2(bar_x + air_bar_w + 4.0, air_y + 10.0), "%.1fb" % _air_bar, HORIZONTAL_ALIGNMENT_RIGHT, 40.0, 10, air_lbl_col)
+
+	# 2. Active Pedal Live Analog % (+ GA/PHANH label overlay above green/red fill bar)
+	if _final_throttle > 0.01:
+		if _final_throttle > 0.02:
+			_dyn_canvas.draw_string(font, Vector2(_rect_gas.position.x, _rect_gas.end.y - 26.0), "%d%%" % int(round(_final_throttle * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, _rect_gas.size.x, 12, Color(1.0, 1.0, 1.0))
+		_dyn_canvas.draw_string(font, Vector2(_rect_gas.position.x, _rect_gas.end.y - 10.0), "GA", HORIZONTAL_ALIGNMENT_CENTER, _rect_gas.size.x, 12, Color(0.96, 0.98, 1.0))
+
+	if _final_brake > 0.01:
+		if _final_brake > 0.02:
+			_dyn_canvas.draw_string(font, Vector2(_rect_brake.position.x, _rect_brake.end.y - 26.0), "%d%%" % int(round(_final_brake * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, _rect_brake.size.x, 12, Color(1.0, 1.0, 1.0))
+		_dyn_canvas.draw_string(font, Vector2(_rect_brake.position.x, _rect_brake.end.y - 10.0), "PHANH", HORIZONTAL_ALIGNMENT_CENTER, _rect_brake.size.x, 12, Color(0.96, 0.98, 1.0))
+
+	# 3. Center Banner Text
+	if not _banner_msg.is_empty():
+		_dyn_canvas.draw_string(font, Vector2(_rect_banner.position.x, _rect_banner.position.y + 22.0), _banner_msg, HORIZONTAL_ALIGNMENT_CENTER, _rect_banner.size.x, 13, _banner_txt_col)

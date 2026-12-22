@@ -96,6 +96,13 @@ var _prev_local_up_vel: float = 0.0
 var _fuel_emit_accum: float = 0.0
 var _last_emitted_fuel: float = 400.0
 var _tipped_timer: float = 0.0
+var _wheel_ray_query: PhysicsRayQueryParameters3D = null
+var _exclude_self_rids: Array[RID] = []
+var _hit_grounded: Array[bool] = [false, false, false, false]
+var _hit_normals: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
+var _contact_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _raw_spring_forces: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _arb_forces: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 
 func _ready() -> void:
@@ -105,7 +112,29 @@ func _ready() -> void:
 	_configure_rigid_body()
 	_ensure_collision_hull()
 	_rebuild_suspension_geometry()
+	_init_wheel_ray_query()
 	_update_gear_label()
+
+
+func _exit_tree() -> void:
+	_wheel_ray_query = null
+	_exclude_self_rids.clear()
+	_event_bus = null
+	_hull_collider = null
+
+
+func _init_wheel_ray_query() -> void:
+	_exclude_self_rids.clear()
+	var self_rid: RID = get_rid()
+	if self_rid.is_valid():
+		_exclude_self_rids.append(self_rid)
+	if _wheel_ray_query == null:
+		_wheel_ray_query = PhysicsRayQueryParameters3D.new()
+	_wheel_ray_query.hit_from_inside = false
+	_wheel_ray_query.collide_with_bodies = true
+	_wheel_ray_query.collide_with_areas = false
+	_wheel_ray_query.collision_mask = GameConstants.MASK_WHEEL_RAY
+	_wheel_ray_query.exclude = _exclude_self_rids
 
 
 func _load_bus_spec() -> void:
@@ -513,16 +542,20 @@ func _step_suspension_and_tires(dt: float) -> void:
 	if space_state == null:
 		return
 
+	if _wheel_ray_query == null:
+		_init_wheel_ray_query()
+
 	var bus_up: Vector3 = global_basis.y
 	var bus_down: Vector3 = -bus_up
 	var global_com: Vector3 = global_position + global_basis * center_of_mass
-	var exclude_rids: Array[RID] = [get_rid()]
 	var grav_vec: Vector3 = Vector3(0.0, -GRAVITY_ACCEL, 0.0)
 
-	var hit_grounded: Array[bool] = [false, false, false, false]
-	var hit_normals: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
-	var contact_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	var raw_spring_forces: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for w_idx: int in range(WHEEL_COUNT):
+		_hit_grounded[w_idx] = false
+		_hit_normals[w_idx] = Vector3.UP
+		_contact_points[w_idx] = Vector3.ZERO
+		_raw_spring_forces[w_idx] = 0.0
+		_arb_forces[w_idx] = 0.0
 
 	# Pass 1: Multi-ray ground sampling & air-spring + damper calculation
 	for i: int in range(WHEEL_COUNT):
@@ -542,9 +575,9 @@ func _step_suspension_and_tires(dt: float) -> void:
 			var ray_len: float = suspension_rest_m + r_eff
 			var ray_end: Vector3 = ray_origin + bus_down * ray_len
 
-			var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end, GameConstants.MASK_WHEEL_RAY, exclude_rids)
-			query.hit_from_inside = false
-			var res: Dictionary = space_state.intersect_ray(query)
+			_wheel_ray_query.from = ray_origin
+			_wheel_ray_query.to = ray_end
+			var res: Dictionary = space_state.intersect_ray(_wheel_ray_query)
 			if not res.is_empty():
 				var hit_pos: Vector3 = res["position"] as Vector3
 				var hit_dist: float = (hit_pos - ray_origin).dot(bus_down)
@@ -558,7 +591,7 @@ func _step_suspension_and_tires(dt: float) -> void:
 					best_normal = n
 					any_hit = true
 
-		hit_grounded[i] = any_hit
+		_hit_grounded[i] = any_hit
 		wheel_grounded[i] = any_hit
 
 		if any_hit:
@@ -568,8 +601,8 @@ func _step_suspension_and_tires(dt: float) -> void:
 			wheel_compressions[i] = comp
 			wheel_comp_velocities[i] = comp_vel
 			wheel_visual_offsets[i] = clampf(comp - _static_sag_m, -_static_sag_m, suspension_travel_m * 0.85)
-			hit_normals[i] = best_normal
-			contact_points[i] = mount_global + bus_down * (clamped_len + wheel_radius)
+			_hit_normals[i] = best_normal
+			_contact_points[i] = mount_global + bus_down * (clamped_len + wheel_radius)
 
 			# Suspension bump thump event detection (rate-limited per wheel)
 			if comp_vel > 0.72 and _bump_cooldowns[i] <= 0.0:
@@ -598,7 +631,7 @@ func _step_suspension_and_tires(dt: float) -> void:
 			var damp_k: float = c_comp if comp_vel >= 0.0 else c_reb
 			var damp_force: float = comp_vel * damp_k
 
-			raw_spring_forces[i] = spring_force + damp_force
+			_raw_spring_forces[i] = spring_force + damp_force
 			_prev_compressions[i] = comp
 		else:
 			# Droop smoothly toward full extension in air
@@ -607,21 +640,20 @@ func _step_suspension_and_tires(dt: float) -> void:
 			wheel_comp_velocities[i] = (droop_comp - _prev_compressions[i]) / dt
 			wheel_visual_offsets[i] = clampf(droop_comp - _static_sag_m, -_static_sag_m, suspension_travel_m * 0.85)
 			_prev_compressions[i] = droop_comp
-			raw_spring_forces[i] = 0.0
+			_raw_spring_forces[i] = 0.0
 
 	# Pass 2: Anti-Roll Bars (left/right transfer per axle)
-	var arb_forces: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var k_arb_front: float = 32000.0
 	var k_arb_rear: float = 45000.0
 
-	if hit_grounded[WHEEL_FL] and hit_grounded[WHEEL_FR]:
+	if _hit_grounded[WHEEL_FL] and _hit_grounded[WHEEL_FR]:
 		var f_arb_f: float = k_arb_front * (wheel_compressions[WHEEL_FL] - wheel_compressions[WHEEL_FR])
-		arb_forces[WHEEL_FL] = f_arb_f
-		arb_forces[WHEEL_FR] = -f_arb_f
-	if hit_grounded[WHEEL_RL] and hit_grounded[WHEEL_RR]:
+		_arb_forces[WHEEL_FL] = f_arb_f
+		_arb_forces[WHEEL_FR] = -f_arb_f
+	if _hit_grounded[WHEEL_RL] and _hit_grounded[WHEEL_RR]:
 		var f_arb_r: float = k_arb_rear * (wheel_compressions[WHEEL_RL] - wheel_compressions[WHEEL_RR])
-		arb_forces[WHEEL_RL] = f_arb_r
-		arb_forces[WHEEL_RR] = -f_arb_r
+		_arb_forces[WHEEL_RL] = f_arb_r
+		_arb_forces[WHEEL_RR] = -f_arb_r
 
 	# Pass 3: Apply suspension normal force + tire traction/braking/lateral forces
 	var drive_force_rear: float = _compute_drive_force_per_rear_wheel()
@@ -633,7 +665,7 @@ func _step_suspension_and_tires(dt: float) -> void:
 	var service_brake_rear: float = 25536.0 * clampf(brake_input, 0.0, 1.0) * air_eff
 
 	for i: int in range(WHEEL_COUNT):
-		if not hit_grounded[i]:
+		if not _hit_grounded[i]:
 			wheel_normal_loads[i] = 0.0
 			# Gently spin down airborne wheels
 			var air_spin_v: float = forward_speed_mps * 0.96
@@ -641,13 +673,13 @@ func _step_suspension_and_tires(dt: float) -> void:
 			continue
 
 		# Tires only push UP against asphalt (never pull down) -> authentic inner-wheel lift & rollover!
-		var f_normal: float = maxf(0.0, raw_spring_forces[i] + arb_forces[i])
+		var f_normal: float = maxf(0.0, _raw_spring_forces[i] + _arb_forces[i])
 		wheel_normal_loads[i] = f_normal
 		if f_normal <= 1.0:
 			continue
 
-		var normal: Vector3 = hit_normals[i]
-		var contact_pt: Vector3 = contact_points[i]
+		var normal: Vector3 = _hit_normals[i]
+		var contact_pt: Vector3 = _contact_points[i]
 		var force_offset: Vector3 = contact_pt - global_position
 
 		# Apply upward suspension force along road contact normal (projected gently onto bus_up)

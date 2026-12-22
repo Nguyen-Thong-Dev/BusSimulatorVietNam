@@ -45,13 +45,57 @@ var bus_sun_visor_enabled: bool = DEFAULT_BUS_SUN_VISOR_ENABLED
 var bus_led_board_enabled: bool = DEFAULT_BUS_LED_BOARD_ENABLED
 var bus_wheel_rim_style: String = DEFAULT_BUS_WHEEL_RIM_STYLE
 var bus_dash_trim_style: String = DEFAULT_BUS_DASH_TRIM_STYLE
-var graphics_quality: String = DEFAULT_GRAPHICS_QUALITY
+var graphics_quality: String = get_platform_default_graphics_quality()
 var target_fps: int = DEFAULT_TARGET_FPS
+
+var _shader_cache_cold_this_boot: bool = true
+
+
+static func get_platform_default_graphics_quality() -> String:
+	return "medium" if OS.has_feature("mobile") else DEFAULT_GRAPHICS_QUALITY
 
 
 func _ready() -> void:
-	ensure_shader_cache_version_currency()
+	var pre_existing_cache_files: int = count_persisted_shader_cache_files()
+	var purged: bool = ensure_shader_cache_version_currency()
+	_shader_cache_cold_this_boot = purged or (pre_existing_cache_files < 30)
 	load_profile()
+
+
+func was_shader_cache_cold_on_boot() -> bool:
+	return _shader_cache_cold_this_boot
+
+
+func count_persisted_shader_cache_files(cache_dir_override: String = "") -> int:
+	var raw_cache_dir: String = cache_dir_override.strip_edges()
+	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
+	if not cache_dir.begins_with("user://") or cache_dir.contains(".."):
+		return 0
+	var abs_cache_dir: String = ProjectSettings.globalize_path(cache_dir)
+	if abs_cache_dir.is_empty() or not DirAccess.dir_exists_absolute(abs_cache_dir):
+		return 0
+	return _count_cache_files_recursive(abs_cache_dir)
+
+
+func _count_cache_files_recursive(abs_dir: String) -> int:
+	var da: DirAccess = DirAccess.open(abs_dir)
+	if da == null:
+		return 0
+	da.include_navigational = false
+	da.include_hidden = true
+	var count: int = 0
+	if da.list_dir_begin() == OK:
+		var entry: String = da.get_next()
+		while not entry.is_empty():
+			if entry != "." and entry != "..":
+				var child_abs: String = abs_dir.path_join(entry)
+				if da.current_is_dir():
+					count += _count_cache_files_recursive(child_abs)
+				elif entry.to_lower().ends_with(".cache"):
+					count += 1
+			entry = da.get_next()
+		da.list_dir_end()
+	return count
 
 
 func ensure_shader_cache_version_currency(
@@ -61,9 +105,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.10")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.11")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.10"
+		ver = "0.1.11"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -157,7 +201,7 @@ func reset_to_defaults() -> void:
 	bus_led_board_enabled = DEFAULT_BUS_LED_BOARD_ENABLED
 	bus_wheel_rim_style = DEFAULT_BUS_WHEEL_RIM_STYLE
 	bus_dash_trim_style = DEFAULT_BUS_DASH_TRIM_STYLE
-	graphics_quality = DEFAULT_GRAPHICS_QUALITY
+	graphics_quality = get_platform_default_graphics_quality()
 	target_fps = DEFAULT_TARGET_FPS
 
 
@@ -285,8 +329,8 @@ func apply_from_dictionary(d: Dictionary) -> void:
 	var loaded_dash_trim: String = _safe_string(d, "bus_dash_trim_style", DEFAULT_BUS_DASH_TRIM_STYLE).strip_edges().to_lower()
 	bus_dash_trim_style = loaded_dash_trim if ALLOWED_DASH_TRIM_STYLES.has(loaded_dash_trim) else DEFAULT_BUS_DASH_TRIM_STYLE
 
-	var loaded_quality: String = _safe_string(d, "graphics_quality", DEFAULT_GRAPHICS_QUALITY).strip_edges().to_lower()
-	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else DEFAULT_GRAPHICS_QUALITY
+	var loaded_quality: String = _safe_string(d, "graphics_quality", get_platform_default_graphics_quality()).strip_edges().to_lower()
+	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else get_platform_default_graphics_quality()
 	target_fps = clampi(_safe_int(d, "target_fps", DEFAULT_TARGET_FPS), 30, 120)
 
 
