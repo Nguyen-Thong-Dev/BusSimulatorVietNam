@@ -1,77 +1,138 @@
 extends Node
 
-# Entry Scene Controller — Bus Simulator Viet Nam (v0.1.0 Core Driving Sandbox)
-# Wires WorldStreamer, EnvironmentLighting, PlayerBus, AudioManager, DrivingHUD,
-# TelemetryOverlay, and SettingsModal with strict pause safety and zero orphan leaks.
+# Entry Scene Controller — Bus Simulator Viet Nam (World & Environment Sandbox)
+# Wires WorldStreamer, EnvironmentLighting, WorldCamera, and SettingsModal
+# with pause safety, multi-zone camera preview, and zero orphan leaks.
 
 const DEFAULT_ROUTE_ID: String = "rt00_test_corridor"
 const DEFAULT_SPAWN_ZONE: String = "yard"
-const ROUTE_PROGRESS_POLL_SEC: float = 0.15
+const CAMERA_HEIGHT_M: float = 4.2
+const CAMERA_BACK_OFFSET_M: float = 8.0
+const CAMERA_LOOK_AHEAD_M: float = 35.0
+const CAMERA_MOVE_SPEED_MPS: float = 22.0
+const CAMERA_LOOK_SENSITIVITY: float = 0.0045
 const REFLECTION_PROBE_UPDATE_DIST_M: float = 75.0
 const REFLECTION_PROBE_UPDATE_DIST_SQ: float = REFLECTION_PROBE_UPDATE_DIST_M * REFLECTION_PROBE_UPDATE_DIST_M
 
 @onready var _world_container: Node3D = $WorldContainer
 @onready var _env_lighting: EnvironmentLighting = $WorldContainer/EnvironmentLighting
 @onready var _world_streamer: Node3D = $WorldContainer/WorldStreamer
-@onready var _player_bus: RigidBody3D = $WorldContainer/PlayerBus
-@onready var _audio_manager: AudioManager = $AudioManager
+@onready var _world_camera: Camera3D = $WorldContainer/WorldCamera
 @onready var _ui_layer: CanvasLayer = $UILayer
-@onready var _driving_hud: DrivingHUD = $UILayer/DrivingHUD
-@onready var _telemetry_overlay: TelemetryOverlay = $UILayer/TelemetryOverlay
 @onready var _settings_modal: SettingsModal = $UILayer/SettingsModal
 
-var _route_poll_accum: float = 0.0
+var _top_bar: HBoxContainer = null
+var _zone_label: Label = null
+var _settings_btn: Button = null
+var _sb_pill: StyleBoxFlat = null
+var _sb_btn: StyleBoxFlat = null
+
+var _cam_yaw: float = 0.0
+var _cam_pitch: float = deg_to_rad(-8.0)
+var _dragging_look: bool = false
 var _last_probe_update_pos: Vector3 = Vector3.ZERO
 var _has_probe_update_pos: bool = false
 
 
 func _ready() -> void:
 	_enforce_pause_modes()
+	_build_world_topbar()
 	_connect_signals()
-	_initialize_sandbox()
+	_initialize_world()
 
 
 func _exit_tree() -> void:
 	_disconnect_signals()
-	if _player_bus != null and is_instance_valid(_player_bus) and _player_bus.has_method("set_rescue_transform_provider"):
-		_player_bus.call("set_rescue_transform_provider", Callable())
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
+	_sb_pill = null
+	_sb_btn = null
+	_top_bar = null
+	_zone_label = null
+	_settings_btn = null
 
 
 func _enforce_pause_modes() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _world_container != null:
 		_world_container.process_mode = Node.PROCESS_MODE_PAUSABLE
-	if _audio_manager != null:
-		_audio_manager.process_mode = Node.PROCESS_MODE_ALWAYS
 	if _ui_layer != null:
 		_ui_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	if _settings_modal != null:
 		_settings_modal.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func _initialize_sandbox() -> void:
+func _build_world_topbar() -> void:
+	if _ui_layer == null:
+		return
+	_sb_pill = StyleBoxFlat.new()
+	_sb_pill.bg_color = Color(0.06, 0.09, 0.14, 0.82)
+	_sb_pill.border_color = Color(0.32, 0.52, 0.72, 0.72)
+	_sb_pill.set_border_width_all(1)
+	_sb_pill.set_corner_radius_all(8)
+	_sb_pill.content_margin_left = 12.0
+	_sb_pill.content_margin_right = 12.0
+	_sb_pill.content_margin_top = 6.0
+	_sb_pill.content_margin_bottom = 6.0
+
+	_sb_btn = StyleBoxFlat.new()
+	_sb_btn.bg_color = Color(0.11, 0.24, 0.38, 0.92)
+	_sb_btn.border_color = Color(0.42, 0.78, 0.98, 0.90)
+	_sb_btn.set_border_width_all(1)
+	_sb_btn.set_corner_radius_all(8)
+	_sb_btn.content_margin_left = 14.0
+	_sb_btn.content_margin_right = 14.0
+	_sb_btn.content_margin_top = 6.0
+	_sb_btn.content_margin_bottom = 6.0
+
+	_top_bar = HBoxContainer.new()
+	_top_bar.name = "WorldTopBar"
+	_top_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_top_bar.offset_left = -360.0
+	_top_bar.offset_top = 14.0
+	_top_bar.offset_right = -16.0
+	_top_bar.offset_bottom = 52.0
+	_top_bar.alignment = BoxContainer.ALIGNMENT_END
+	_top_bar.add_theme_constant_override("separation", 10)
+	_ui_layer.add_child(_top_bar)
+	if _settings_modal != null:
+		_ui_layer.move_child(_top_bar, _settings_modal.get_index())
+
+	var zone_panel := PanelContainer.new()
+	zone_panel.add_theme_stylebox_override("panel", _sb_pill)
+	_top_bar.add_child(zone_panel)
+
+	_zone_label = Label.new()
+	_zone_label.text = "San Ben Xe"
+	_zone_label.add_theme_font_size_override("font_size", 13)
+	_zone_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
+	zone_panel.add_child(_zone_label)
+
+	_settings_btn = Button.new()
+	_settings_btn.name = "SettingsButton"
+	_settings_btn.text = "CAI DAT"
+	_settings_btn.focus_mode = Control.FOCUS_NONE
+	_settings_btn.add_theme_font_size_override("font_size", 13)
+	_settings_btn.add_theme_color_override("font_color", Color(0.96, 0.99, 1.0, 1.0))
+	_settings_btn.add_theme_stylebox_override("normal", _sb_btn)
+	_settings_btn.add_theme_stylebox_override("hover", _sb_btn)
+	_settings_btn.add_theme_stylebox_override("pressed", _sb_btn)
+	_settings_btn.pressed.connect(_on_request_pause_toggle)
+	_top_bar.add_child(_settings_btn)
+
+
+func _initialize_world() -> void:
+	if _world_camera != null:
+		_world_camera.cull_mask = GameConstants.VISUAL_MASK_MAIN_CAM
+		_world_camera.current = true
+
 	if _world_streamer != null and _world_streamer.has_method("initialize_route"):
 		_world_streamer.call("initialize_route", DEFAULT_ROUTE_ID)
 
 	if _env_lighting != null:
 		_env_lighting.set_time_preset(_env_lighting.get_time_preset())
 
-	if _player_bus != null and _player_bus.has_method("set_rescue_transform_provider"):
-		_player_bus.call("set_rescue_transform_provider", Callable(self, "_compute_safe_rescue_transform"))
-
-	_teleport_bus_to_zone(DEFAULT_SPAWN_ZONE)
-	if not _has_probe_update_pos and _player_bus != null and is_instance_valid(_player_bus):
-		_update_reflection_probe(_player_bus.global_position, true)
-
-	if _driving_hud != null:
-		_driving_hud.bind_context(_player_bus, _world_streamer, _env_lighting)
-	if _telemetry_overlay != null:
-		_telemetry_overlay.bind_bus(_player_bus)
-
-	# Sync initial route progress label on frame 0
-	_push_route_progress()
+	_move_camera_to_zone(DEFAULT_SPAWN_ZONE)
 
 
 func _connect_signals() -> void:
@@ -83,8 +144,6 @@ func _connect_signals() -> void:
 		EventBus.sandbox_teleport_requested.connect(_on_sandbox_teleport_requested)
 	if not EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
 		EventBus.request_pause_toggle.connect(_on_request_pause_toggle)
-	if not EventBus.settings_changed.is_connected(_on_settings_changed):
-		EventBus.settings_changed.connect(_on_settings_changed)
 
 
 func _disconnect_signals() -> void:
@@ -97,40 +156,68 @@ func _disconnect_signals() -> void:
 		EventBus.sandbox_teleport_requested.disconnect(_on_sandbox_teleport_requested)
 	if EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
 		EventBus.request_pause_toggle.disconnect(_on_request_pause_toggle)
-	if EventBus.settings_changed.is_connected(_on_settings_changed):
-		EventBus.settings_changed.disconnect(_on_settings_changed)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if key_ev.pressed and not key_ev.echo and (key_ev.keycode == KEY_ESCAPE or key_ev.keycode == KEY_M):
+			_on_request_pause_toggle()
+			get_viewport().set_input_as_handled()
+			return
+	if get_tree().paused:
+		_dragging_look = false
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
+			_dragging_look = mb.pressed
+	elif event is InputEventMouseMotion and _dragging_look:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_apply_look_delta(mm.relative)
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_apply_look_delta(sd.relative)
+
+
+func _apply_look_delta(rel_px: Vector2) -> void:
+	if _world_camera == null:
+		return
+	_cam_yaw -= rel_px.x * CAMERA_LOOK_SENSITIVITY
+	_cam_pitch = clampf(_cam_pitch - rel_px.y * CAMERA_LOOK_SENSITIVITY, deg_to_rad(-65.0), deg_to_rad(65.0))
+	_world_camera.basis = Basis(Vector3.UP, _cam_yaw) * Basis(Vector3.RIGHT, _cam_pitch)
 
 
 func _process(delta: float) -> void:
-	if get_tree().paused:
-		return
-	if _player_bus == null or not is_instance_valid(_player_bus):
-		return
-	if _world_streamer == null or not is_instance_valid(_world_streamer):
+	if get_tree().paused or _world_camera == null:
 		return
 
-	if _world_streamer.has_method("update_focus_position"):
-		_world_streamer.call("update_focus_position", _player_bus.global_position)
-	_update_reflection_probe(_player_bus.global_position, false)
+	var move_local := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		move_local.z -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		move_local.z += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		move_local.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		move_local.x += 1.0
+	if Input.is_key_pressed(KEY_E):
+		move_local.y += 1.0
+	if Input.is_key_pressed(KEY_Q):
+		move_local.y -= 1.0
 
-	_route_poll_accum += delta
-	if _route_poll_accum >= ROUTE_PROGRESS_POLL_SEC:
-		_route_poll_accum = 0.0
-		_push_route_progress()
+	if move_local.length_squared() > 0.001:
+		var speed: float = CAMERA_MOVE_SPEED_MPS * (2.5 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		var world_dir: Vector3 = (_world_camera.global_basis * move_local).normalized()
+		_world_camera.global_position += world_dir * speed * clampf(delta, 0.001, 0.05)
+
+	if _world_streamer != null and _world_streamer.has_method("update_focus_position"):
+		_world_streamer.call("update_focus_position", _world_camera.global_position)
+	_update_reflection_probe(_world_camera.global_position, false)
 
 
-func _push_route_progress() -> void:
-	if _driving_hud == null or _player_bus == null or _world_streamer == null:
-		return
-	if not _world_streamer.has_method("get_nearest_route_progress"):
-		return
-	var info: Variant = _world_streamer.call("get_nearest_route_progress", _player_bus.global_position)
-	if info is Dictionary:
-		_driving_hud.update_route_progress(info as Dictionary)
-
-
-func _teleport_bus_to_zone(zone_id: String) -> void:
-	if _player_bus == null or _world_streamer == null:
+func _move_camera_to_zone(zone_id: String) -> void:
+	if _world_camera == null or _world_streamer == null:
 		return
 	if not _world_streamer.has_method("get_zone_spawn_transform"):
 		return
@@ -138,14 +225,39 @@ func _teleport_bus_to_zone(zone_id: String) -> void:
 	if not (xf_var is Transform3D):
 		return
 	var spawn_xf: Transform3D = xf_var as Transform3D
+	var fwd: Vector3 = -spawn_xf.basis.z
+	var flat_fwd := Vector3(fwd.x, 0.0, fwd.z)
+	if flat_fwd.length_squared() < 0.0001:
+		flat_fwd = Vector3.FORWARD
+	flat_fwd = flat_fwd.normalized()
+
+	var cam_pos: Vector3 = spawn_xf.origin - flat_fwd * CAMERA_BACK_OFFSET_M + Vector3.UP * CAMERA_HEIGHT_M
+	var look_target: Vector3 = spawn_xf.origin + flat_fwd * CAMERA_LOOK_AHEAD_M + Vector3.UP * 1.5
+	_world_camera.global_position = cam_pos
+	_world_camera.look_at(look_target, Vector3.UP)
+
+	var euler: Vector3 = _world_camera.basis.get_euler()
+	_cam_yaw = euler.y
+	_cam_pitch = euler.x
+
 	if _world_streamer.has_method("update_focus_position"):
-		_world_streamer.call("update_focus_position", spawn_xf.origin)
-	if _player_bus.has_method("teleport_to_transform"):
-		_player_bus.call("teleport_to_transform", spawn_xf)
-	else:
-		_player_bus.global_transform = spawn_xf
-	_update_reflection_probe(_player_bus.global_position, true)
-	_push_route_progress()
+		_world_streamer.call("update_focus_position", cam_pos)
+	_update_reflection_probe(cam_pos, true)
+	_update_zone_label(zone_id)
+
+
+func _update_zone_label(zone_id: String) -> void:
+	if _zone_label == null:
+		return
+	match zone_id.strip_edges().to_lower():
+		"bumps":
+			_zone_label.text = "Duong Loi Lom"
+		"mountain":
+			_zone_label.text = "Doc Deo 10%"
+		"highway":
+			_zone_label.text = "Quoc Lo 4 Lan"
+		_:
+			_zone_label.text = "San Ben Xe"
 
 
 func _update_reflection_probe(focus_pos: Vector3, force: bool = false) -> void:
@@ -160,53 +272,8 @@ func _update_reflection_probe(focus_pos: Vector3, force: bool = false) -> void:
 		_env_lighting.request_reflection_probe_update(focus_pos, force)
 
 
-func _compute_safe_rescue_transform(bus_pos: Vector3) -> Transform3D:
-	if _world_streamer == null or not is_instance_valid(_world_streamer):
-		return Transform3D(Basis.IDENTITY, bus_pos + Vector3.UP * 0.6)
-	if not _world_streamer.has_method("get_nearest_route_progress"):
-		return Transform3D(Basis.IDENTITY, bus_pos + Vector3.UP * 0.6)
-
-	var progress_v: Variant = _world_streamer.call("get_nearest_route_progress", bus_pos)
-	if not (progress_v is Dictionary):
-		return Transform3D(Basis.IDENTITY, bus_pos + Vector3.UP * 0.6)
-	var progress: Dictionary = progress_v as Dictionary
-	var s_m: float = float(progress.get("s_m", 0.0))
-	var zone_id: String = str(progress.get("zone_id", "yard"))
-	var lateral_m: float = float(progress.get("lateral_m", 0.0))
-
-	var sample_v: Variant = null
-	if _world_streamer.has_method("get_spline_sample_at_s"):
-		sample_v = _world_streamer.call("get_spline_sample_at_s", s_m)
-	elif _world_streamer.has_method("get_road_builder"):
-		var rb: Object = _world_streamer.call("get_road_builder")
-		if rb != null and rb.has_method("get_spline_sample_at_s"):
-			sample_v = rb.call("get_spline_sample_at_s", s_m)
-	if not (sample_v is Dictionary) or (sample_v as Dictionary).is_empty():
-		return Transform3D(Basis.IDENTITY, bus_pos + Vector3.UP * 0.6)
-
-	var sample: Dictionary = sample_v as Dictionary
-	var pos: Vector3 = sample.get("pos", bus_pos) as Vector3
-	var forward: Vector3 = sample.get("forward", Vector3.FORWARD) as Vector3
-	var right: Vector3 = sample.get("right", Vector3.RIGHT) as Vector3
-
-	# Highway has a 0.7m concrete center median -> rescue cleanly onto right/left clear lane (+-3.2m).
-	# Yard, bumps, and mountain zones have unobstructed centerline (0.0m).
-	var safe_lat: float = 0.0
-	if zone_id == "highway":
-		safe_lat = 3.2 if lateral_m >= 0.0 else -3.2
-
-	var flat_fwd: Vector3 = Vector3(forward.x, 0.0, forward.z)
-	if flat_fwd.length_squared() < 0.0001:
-		flat_fwd = Vector3.FORWARD
-	flat_fwd = flat_fwd.normalized()
-
-	var safe_pos: Vector3 = pos + right * safe_lat + Vector3.UP * 0.45
-	var upright_basis: Basis = Basis.looking_at(flat_fwd, Vector3.UP)
-	return Transform3D(upright_basis, safe_pos)
-
-
 func _on_sandbox_teleport_requested(zone_id: String) -> void:
-	_teleport_bus_to_zone(zone_id)
+	_move_camera_to_zone(zone_id)
 
 
 func _on_request_pause_toggle() -> void:
@@ -215,18 +282,5 @@ func _on_request_pause_toggle() -> void:
 
 
 func _on_settings_modal_visibility_changed(is_open: bool) -> void:
-	# Hide HUD layers beneath SettingsModal to eliminate ~200+ redundant pause draw calls.
-	if _driving_hud != null and is_instance_valid(_driving_hud):
-		_driving_hud.visible = not is_open
-	if _telemetry_overlay != null and is_instance_valid(_telemetry_overlay):
-		if is_open:
-			_telemetry_overlay.visible = false
-		else:
-			var tlm_on: bool = ProfileState.telemetry_overlay_enabled if ProfileState != null else false
-			_telemetry_overlay.set_overlay_enabled(tlm_on)
-
-
-func _on_settings_changed() -> void:
-	if _settings_modal != null and _settings_modal.is_open():
-		if _telemetry_overlay != null and is_instance_valid(_telemetry_overlay):
-			_telemetry_overlay.visible = false
+	if _top_bar != null and is_instance_valid(_top_bar):
+		_top_bar.visible = not is_open

@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current Version:** `v0.1.11` (Mobile Loading Speed, Pre-Baked 16-Chunk Route Streaming, VRAM & Zero-Hitch Frame-Pacing Overhaul — **DONE**, Unanimous 3-Pillar QA Signed Off)
-> **Active Focus:** **Stage A — Core Sleeper Bus Driving & Market Test Foundation (`v0.1.0` -> `v0.4.0`, SideStore `.ipa` + Android `.apk`)** per `ADR-0001` & `ADR-0006`.
+> **Current State:** `World-Only Clean Baseline` (post-`v0.1.11` Founder-approved full bus wipe — all legacy/ETS2 bus 3D models, textures, audio, Blender bus scripts, `gameplay/`, `data/buses.json`, driving HUD & Wave 1-7 bus tests removed; clean 4.54km 16-subchunk Vietnam route, lighting, shaders, `BootSplash`, `WorldCamera`, and Graphics/Zone `SettingsModal` verified green in Headless & Live Forward Mobile Vulkan, ready for clean commercial-licensed bus integration).
+> **Active Focus:** **Stage A — Commercial-Licensed Clean Bus Integration & Core Driving Rebuild (`SideStore .ipa + Android .apk`)** per `ADR-0001` & `ADR-0006`.
 
 ---
 

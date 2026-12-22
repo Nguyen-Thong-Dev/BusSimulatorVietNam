@@ -13,7 +13,7 @@ func _ready() -> void:
 
 
 func reload_all() -> void:
-	buses = _load_json_dict("res://data/buses.json")
+	buses = {}
 	routes = _load_json_dict("res://data/routes.json")
 	economy = _load_json_dict("res://data/economy.json")
 

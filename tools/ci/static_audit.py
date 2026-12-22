@@ -103,10 +103,7 @@ def main() -> int:
                 except OSError as exc:
                     errors.append(f"[GLB] Unreadable GLB {rel}: {exc}")
 
-            if (
-                lower.endswith(".import")
-                and not lower.startswith("assets/models/buses/staging/")
-            ):
+            if lower.endswith(".import"):
                 try:
                     with open(fpath, "r", encoding="utf-8") as imp_f:
                         imp_text = imp_f.read()
@@ -175,7 +172,6 @@ def main() -> int:
         "scenes/Main.tscn",
         "assets/routes_baked/rt00_test_corridor.scn",
         "tools/pipeline/bake_route_cache.gd",
-        "data/buses.json",
         "data/routes.json",
         "data/economy.json",
         "docs/studio/STUDIO_CHARTER.md",

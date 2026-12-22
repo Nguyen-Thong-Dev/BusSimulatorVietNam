@@ -136,7 +136,7 @@ func _process(_delta: float) -> void:
 			_step_asset_preload()
 			return
 		4:
-			_set_boot_status("Dang vao buong lai...", 0.97)
+			_set_boot_status("Dang mo ban do...", 0.97)
 			_stage = 5
 			return
 		5:
@@ -246,33 +246,6 @@ func _build_asset_queue() -> void:
 	_asset_queue.clear()
 	_preloaded_resources.clear()
 
-	var grille_style: String = ProfileState.bus_grille_style if ProfileState != null else "chrome"
-	var sun_visor_on: bool = ProfileState.bus_sun_visor_enabled if ProfileState != null else true
-	var led_board_on: bool = ProfileState.bus_led_board_enabled if ProfileState != null else true
-	var rim_style: String = ProfileState.bus_wheel_rim_style if ProfileState != null else "alcoa"
-	var dash_trim_style: String = ProfileState.bus_dash_trim_style if ProfileState != null else "wood"
-
-	var active_grille_glb: String = (
-		"res://assets/models/buses/modules/mod_grille_sport.glb"
-		if grille_style == "sport"
-		else "res://assets/models/buses/modules/mod_grille_chrome.glb"
-	)
-	var active_rim_front_glb: String = (
-		"res://assets/models/buses/modules/mod_rim_standard_front.glb"
-		if rim_style == "standard"
-		else "res://assets/models/buses/modules/mod_rim_alcoa_front.glb"
-	)
-	var active_rim_rear_glb: String = (
-		"res://assets/models/buses/modules/mod_rim_standard_rear.glb"
-		if rim_style == "standard"
-		else "res://assets/models/buses/modules/mod_rim_alcoa_rear.glb"
-	)
-	var active_dash_trim_tex: String = (
-		"res://assets/textures/interior/mobihome_dash_trim_carbon.jpg"
-		if dash_trim_style == "carbon"
-		else "res://assets/textures/interior/mobihome_dash_trim_wood.jpg"
-	)
-
 	var candidates: Array[String] = [
 		# Pre-baked route cache (checked via ResourceLoader.exists for .scn or .res)
 		"res://assets/routes_baked/rt00_test_corridor.scn",
@@ -280,25 +253,6 @@ func _build_asset_queue() -> void:
 		# Sky shader & initial Day skybox only (Sunset/Night load on-demand)
 		"res://shaders/vn_tropical_sky.gdshader",
 		"res://assets/textures/sky/sky_vn_day.jpg",
-		# Hero sleeper coach, 20-VIP cabin & ONLY active ProfileState modular variants
-		"res://assets/models/buses/vn_sleeper_40.glb",
-		"res://assets/models/buses/modules/mod_cabin_20vip.glb",
-		active_grille_glb,
-	]
-	if sun_visor_on:
-		candidates.append("res://assets/models/buses/modules/mod_sun_visor.glb")
-	if led_board_on:
-		candidates.append("res://assets/models/buses/modules/mod_led_board.glb")
-	candidates.append(active_rim_front_glb)
-	candidates.append(active_rim_rear_glb)
-	candidates.append(active_dash_trim_tex)
-
-	var shared_assets: Array[String] = [
-		# Vehicle & cockpit AO/normal textures
-		"res://assets/textures/vehicles/bus_contact_ao.png",
-		"res://assets/textures/vehicles/bus_body_ao.png",
-		"res://assets/textures/vehicles/bus_body_seams_normal.png",
-		"res://assets/textures/interior/cockpit_ao_uv2.png",
 		# 7 Roadside VN props
 		"res://assets/models/props/prop_palm_tree.glb",
 		"res://assets/models/props/prop_street_lamp.glb",
@@ -322,20 +276,7 @@ func _build_asset_queue() -> void:
 		"res://assets/textures/world/rock_cliff_albedo.jpg",
 		"res://assets/textures/world/rock_cliff_normal.png",
 		"res://assets/textures/world/terrain_detail_normal.png",
-		# 10 Vietnamese bus audio SFX
-		"res://assets/audio/air_brake_hiss.wav",
-		"res://assets/audio/air_horn_vn.wav",
-		"res://assets/audio/diesel_idle.wav",
-		"res://assets/audio/diesel_load.wav",
-		"res://assets/audio/door_pneumatic.wav",
-		"res://assets/audio/low_air_beep.wav",
-		"res://assets/audio/parking_brake_pssh.wav",
-		"res://assets/audio/retarder_whine.wav",
-		"res://assets/audio/suspension_thump.wav",
-		"res://assets/audio/turn_tick.wav",
 	]
-	for p: String in shared_assets:
-		candidates.append(p)
 
 	var seen: Dictionary = {}
 	# Place MAIN_SCENE_PATH first (index 0) so background GDScript dependency loading
@@ -545,7 +486,7 @@ func _transition_to_main_scene() -> void:
 		_show_boot_error("Khong tim thay nut cha SceneTree")
 		return
 
-	_set_boot_status("Dang vao buong lai...", 1.0)
+	_set_boot_status("Dang mo ban do...", 1.0)
 	parent_node.add_child(main_node)
 	if tree != null and parent_node == tree.root:
 		tree.current_scene = main_node

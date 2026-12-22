@@ -8,43 +8,17 @@ const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
 const SHADER_CACHE_VERSION_FILE: String = "user://shader_cache_version.txt"
 
 const DEFAULT_BALANCE_VND: int = 25000000
-const DEFAULT_ACTIVE_BUS_ID: String = "vn_sleeper_40"
+const DEFAULT_ACTIVE_BUS_ID: String = ""
 const DEFAULT_ACTIVE_LIVERY_PATH: String = ""
-const DEFAULT_STEERING_MODE: int = 0
-const DEFAULT_GEARBOX_MODE: int = 0
-const DEFAULT_MIRRORS_ENABLED: bool = true
-const DEFAULT_COCKPIT_SEAT_SUSPENSION: bool = true
-const DEFAULT_HIDE_AUX_HUD_IN_COCKPIT: bool = false
-const DEFAULT_TELEMETRY_OVERLAY_ENABLED: bool = false
 const DEFAULT_MASTER_VOLUME: float = 0.85
-const DEFAULT_BUS_GRILLE_STYLE: String = "chrome"
-const DEFAULT_BUS_SUN_VISOR_ENABLED: bool = true
-const DEFAULT_BUS_LED_BOARD_ENABLED: bool = true
-const DEFAULT_BUS_WHEEL_RIM_STYLE: String = "alcoa"
-const DEFAULT_BUS_DASH_TRIM_STYLE: String = "wood"
 const DEFAULT_GRAPHICS_QUALITY: String = "high"
 const DEFAULT_TARGET_FPS: int = 60
 
-const ALLOWED_GRILLE_STYLES: PackedStringArray = ["chrome", "sport"]
-const ALLOWED_WHEEL_RIM_STYLES: PackedStringArray = ["alcoa", "standard"]
-const ALLOWED_DASH_TRIM_STYLES: PackedStringArray = ["wood", "carbon"]
-
 var balance_vnd: int = DEFAULT_BALANCE_VND
-var owned_buses: Array[String] = [DEFAULT_ACTIVE_BUS_ID]
+var owned_buses: Array[String] = []
 var active_bus_id: String = DEFAULT_ACTIVE_BUS_ID
 var active_livery_path: String = DEFAULT_ACTIVE_LIVERY_PATH
-var steering_mode: int = DEFAULT_STEERING_MODE
-var gearbox_mode: int = DEFAULT_GEARBOX_MODE
-var mirrors_enabled: bool = DEFAULT_MIRRORS_ENABLED
-var cockpit_seat_suspension: bool = DEFAULT_COCKPIT_SEAT_SUSPENSION
-var hide_aux_hud_in_cockpit: bool = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
-var telemetry_overlay_enabled: bool = DEFAULT_TELEMETRY_OVERLAY_ENABLED
 var master_volume: float = DEFAULT_MASTER_VOLUME
-var bus_grille_style: String = DEFAULT_BUS_GRILLE_STYLE
-var bus_sun_visor_enabled: bool = DEFAULT_BUS_SUN_VISOR_ENABLED
-var bus_led_board_enabled: bool = DEFAULT_BUS_LED_BOARD_ENABLED
-var bus_wheel_rim_style: String = DEFAULT_BUS_WHEEL_RIM_STYLE
-var bus_dash_trim_style: String = DEFAULT_BUS_DASH_TRIM_STYLE
 var graphics_quality: String = get_platform_default_graphics_quality()
 var target_fps: int = DEFAULT_TARGET_FPS
 
@@ -186,33 +160,12 @@ func _remove_dir_contents_recursive(abs_dir: String) -> void:
 
 func reset_to_defaults() -> void:
 	balance_vnd = DEFAULT_BALANCE_VND
-	owned_buses = [DEFAULT_ACTIVE_BUS_ID]
+	owned_buses = []
 	active_bus_id = DEFAULT_ACTIVE_BUS_ID
 	active_livery_path = DEFAULT_ACTIVE_LIVERY_PATH
-	steering_mode = DEFAULT_STEERING_MODE
-	gearbox_mode = DEFAULT_GEARBOX_MODE
-	mirrors_enabled = DEFAULT_MIRRORS_ENABLED
-	cockpit_seat_suspension = DEFAULT_COCKPIT_SEAT_SUSPENSION
-	hide_aux_hud_in_cockpit = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
-	telemetry_overlay_enabled = DEFAULT_TELEMETRY_OVERLAY_ENABLED
 	master_volume = DEFAULT_MASTER_VOLUME
-	bus_grille_style = DEFAULT_BUS_GRILLE_STYLE
-	bus_sun_visor_enabled = DEFAULT_BUS_SUN_VISOR_ENABLED
-	bus_led_board_enabled = DEFAULT_BUS_LED_BOARD_ENABLED
-	bus_wheel_rim_style = DEFAULT_BUS_WHEEL_RIM_STYLE
-	bus_dash_trim_style = DEFAULT_BUS_DASH_TRIM_STYLE
 	graphics_quality = get_platform_default_graphics_quality()
 	target_fps = DEFAULT_TARGET_FPS
-
-
-func get_bus_modular_config() -> Dictionary:
-	return {
-		"grille_style": bus_grille_style,
-		"sun_visor_enabled": bus_sun_visor_enabled,
-		"led_board_enabled": bus_led_board_enabled,
-		"wheel_rim_style": bus_wheel_rim_style,
-		"dash_trim_style": bus_dash_trim_style,
-	}
 
 
 func load_profile() -> bool:
@@ -269,18 +222,7 @@ func to_dictionary() -> Dictionary:
 		"owned_buses": buses_export,
 		"active_bus_id": active_bus_id,
 		"active_livery_path": active_livery_path,
-		"steering_mode": steering_mode,
-		"gearbox_mode": gearbox_mode,
-		"mirrors_enabled": mirrors_enabled,
-		"cockpit_seat_suspension": cockpit_seat_suspension,
-		"hide_aux_hud_in_cockpit": hide_aux_hud_in_cockpit,
-		"telemetry_overlay_enabled": telemetry_overlay_enabled,
 		"master_volume": master_volume,
-		"bus_grille_style": bus_grille_style,
-		"bus_sun_visor_enabled": bus_sun_visor_enabled,
-		"bus_led_board_enabled": bus_led_board_enabled,
-		"bus_wheel_rim_style": bus_wheel_rim_style,
-		"bus_dash_trim_style": bus_dash_trim_style,
 		"graphics_quality": graphics_quality,
 		"target_fps": target_fps,
 	}
@@ -297,37 +239,11 @@ func apply_from_dictionary(d: Dictionary) -> void:
 				var bus_id: String = (item as String).strip_edges()
 				if not bus_id.is_empty() and not loaded_buses.has(bus_id):
 					loaded_buses.append(bus_id)
-	if loaded_buses.is_empty():
-		loaded_buses.append(DEFAULT_ACTIVE_BUS_ID)
 	owned_buses = loaded_buses
 
-	var loaded_active_bus: String = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
-	active_bus_id = loaded_active_bus if not loaded_active_bus.is_empty() else DEFAULT_ACTIVE_BUS_ID
+	active_bus_id = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
 	active_livery_path = _safe_string(d, "active_livery_path", DEFAULT_ACTIVE_LIVERY_PATH)
-	steering_mode = clampi(
-		_safe_int(d, "steering_mode", DEFAULT_STEERING_MODE),
-		GameConstants.SteeringMode.WHEEL,
-		GameConstants.SteeringMode.TILT_GYRO
-	)
-	gearbox_mode = clampi(
-		_safe_int(d, "gearbox_mode", DEFAULT_GEARBOX_MODE),
-		GameConstants.GearboxMode.AUTO,
-		GameConstants.GearboxMode.MANUAL
-	)
-	mirrors_enabled = _safe_bool(d, "mirrors_enabled", DEFAULT_MIRRORS_ENABLED)
-	cockpit_seat_suspension = _safe_bool(d, "cockpit_seat_suspension", DEFAULT_COCKPIT_SEAT_SUSPENSION)
-	hide_aux_hud_in_cockpit = _safe_bool(d, "hide_aux_hud_in_cockpit", DEFAULT_HIDE_AUX_HUD_IN_COCKPIT)
-	telemetry_overlay_enabled = _safe_bool(d, "telemetry_overlay_enabled", DEFAULT_TELEMETRY_OVERLAY_ENABLED)
 	master_volume = clampf(_safe_float(d, "master_volume", DEFAULT_MASTER_VOLUME), 0.0, 1.0)
-
-	var loaded_grille: String = _safe_string(d, "bus_grille_style", DEFAULT_BUS_GRILLE_STYLE).strip_edges().to_lower()
-	bus_grille_style = loaded_grille if ALLOWED_GRILLE_STYLES.has(loaded_grille) else DEFAULT_BUS_GRILLE_STYLE
-	bus_sun_visor_enabled = _safe_bool(d, "bus_sun_visor_enabled", DEFAULT_BUS_SUN_VISOR_ENABLED)
-	bus_led_board_enabled = _safe_bool(d, "bus_led_board_enabled", DEFAULT_BUS_LED_BOARD_ENABLED)
-	var loaded_rim: String = _safe_string(d, "bus_wheel_rim_style", DEFAULT_BUS_WHEEL_RIM_STYLE).strip_edges().to_lower()
-	bus_wheel_rim_style = loaded_rim if ALLOWED_WHEEL_RIM_STYLES.has(loaded_rim) else DEFAULT_BUS_WHEEL_RIM_STYLE
-	var loaded_dash_trim: String = _safe_string(d, "bus_dash_trim_style", DEFAULT_BUS_DASH_TRIM_STYLE).strip_edges().to_lower()
-	bus_dash_trim_style = loaded_dash_trim if ALLOWED_DASH_TRIM_STYLES.has(loaded_dash_trim) else DEFAULT_BUS_DASH_TRIM_STYLE
 
 	var loaded_quality: String = _safe_string(d, "graphics_quality", get_platform_default_graphics_quality()).strip_edges().to_lower()
 	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else get_platform_default_graphics_quality()
