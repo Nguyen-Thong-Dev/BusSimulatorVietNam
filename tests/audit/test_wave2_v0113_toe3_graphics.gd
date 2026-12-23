@@ -1,8 +1,8 @@
 extends SceneTree
 
-# Wave 2 v0.1.13 / v0.1.14 Truckers of Europe 3 Graphics, Neutral Interior & Configurable AA Audit Suite
+# Wave 2 v0.1.13 - v0.1.15 Truckers of Europe 3 Graphics, Neutral Interior & Configurable AA Audit Suite
 # Verifies all frozen TECH_CONTRACTS.md Sections 13 & 14 contracts inside Main.tscn & BootSplash.tscn:
-#   1. project.godot v0.1.14 renderer=mobile, driver.ios=metal, driver.android=vulkan, msaa_3d=1 (Viewport.MSAA_2X),
+#   1. project.godot v0.1.15 renderer=mobile, driver.ios=metal, driver.android=vulkan, msaa_3d=1 (Viewport.MSAA_2X),
 #      reflection_size=256, reflection_count=4, positional_shadow=0, live boot MSAA/FXAA parity, SSAO/SSIL/SDFGI/Volumetric Fog all false
 #   2. EnvironmentLighting across DAY, SUNSET, NIGHT (and wet_after_rain): AgX tonemap, balanced neutral sky+fill ambient
 #      (Day [0.45..0.65] neutral warm fill, Sunset [0.55..0.75], Night [0.60..0.80]), sky AT_CUBEMAP_PASS ground bounce,
@@ -298,7 +298,7 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
-	print("=== BSVN WAVE 2 v0.1.14 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT ===")
+	print("=== BSVN WAVE 2 v0.1.15 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT ===")
 	await process_frame
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		cfg_ver == "0.1.14"
+		cfg_ver == "0.1.15"
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -349,7 +349,7 @@ func _run_all() -> void:
 		and cfg_pos_sh_mob == 0
 	)
 	_check(
-		"Check 1a (AUDIT-V0113-P1-01 / v0.1.14): project.godot v0.1.14 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
+		"Check 1a (AUDIT-V0113-P1-01 / v0.1.15): project.godot v0.1.15 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
 		c1a_ok,
 		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d pos_sh=%d/%d" % [
 			cfg_ver, cfg_rm, cfg_rm_mob, cfg_ios, cfg_and,
@@ -1366,5 +1366,5 @@ func _finish_and_quit(
 		orphans_after - orphans_before == 0,
 		"before=%d after=%d" % [orphans_before, orphans_after]
 	)
-	print("=== BSVN WAVE 2 v0.1.14 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+	print("=== BSVN WAVE 2 v0.1.15 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

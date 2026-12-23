@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.13` (Truckers of Europe 3 Graphics Overhaul: Forward Mobile Metal iOS / Vulkan Android, MSAA 2x, AgX Filmic Lighting & Shadows, Bus/Glass/Cockpit/World PBR Materials, Bus Child `ReflectionProbe` 256px + `ContactShadowAO`, Stripped Mirror `SubViewport` Environment & `vn_bluesky_45` v2 Asset Sync — Frozen)
+> **Version:** `v0.1.15` (Heavy-Coach Sim-Realism Physics, True Polytropic ECAS Air-Ride `1.05-1.15 Hz`, Anti-Fishtail Neutral-Understeer + ESC, High-Speed Multi-Zone Road Micro-Profile, Pneumatic Air-Brake Feel, Synchronized 1P Air-Seat / 3P Inertial Camera & Mobile Weighted Controls — Frozen)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -396,3 +396,57 @@ Every entry in `data/buses.json` defines structured real-world specs consumed by
   - Adds segmented `"Khu rang cua"` row (`["Tat", "FXAA", "MSAA 2x", "MSAA 2x+FXAA"]`) right under `"Chat luong do hoa"`, fitting zero-scroll inside the `680 x 460` card on both `1280x720` and `1560x720`.
   - Selecting a Graphics Quality preset (`Thap`/`Vua`/`Cao`) suggests the matching AA preset (`Tat`/`MSAA 2x`/`MSAA 2x+FXAA`) and persists both; subsequently selecting any AA button overrides ONLY `ProfileState.anti_aliasing_mode` and persists immediately across restarts.
 - **`BootSplash`:** Subtitle updated to `"Xe Khach 45 Cho - v0.1.14"`, retaining pure-2D architecture and `0` cold `StandardMaterial3D` `MaterialKey` misses.
+
+---
+
+## 15. Frozen `v0.1.15` Heavy-Coach Physics, True ECAS Air-Ride, ESC, Road Micro-Profile & Mobile Handling Contract
+
+### 15.1 Version Bump & Persistent ESC Assist Contract (`project.godot`, `export_presets.cfg`, `core/ProfileState.gd`, `scenes/BootSplash.*`)
+- **Version & Build Bump:** `application/config/version = "0.1.15"`, iOS `short_version = "0.1.15"` / `version = "12"`, Android `version/name = "0.1.15"` / `version/code = 12` / `export_path = "dist/BusSimulatorVietNam-0.1.15-arm64.apk"` (triggers automatic OTA `user://shader_cache` purge; preserves all `7/7` empty signing placeholders and `assets/models/buses/staging/*` exclusions).
+- **BootSplash Parity:** Subtitle updated to `"Xe Khach 45 Cho - v0.1.15"`, keeping pure-2D `0 Node3D` / `0 SubViewport` / `0` cold shader misses.
+- **Persistent `ESC` Assist Field (`core/ProfileState.gd`):**
+  - `const DEFAULT_ESC_ENABLED: bool = true`
+  - `var esc_enabled: bool = DEFAULT_ESC_ENABLED`
+  - Persisted in `to_dictionary()` (`"esc_enabled"`), restored in `apply_from_dictionary()` (backward-compatible default `true` for legacy saves lacking `"esc_enabled"`), and reset in `reset_to_defaults()`.
+
+### 15.2 Authentic 12.8t-17.2t Heavy-Coach Drivetrain, Turbo Lag & Shift Cadence (`data/buses.json`, `gameplay/VehiclePhysics.gd`)
+- **Engine & Spec Preservation:** Preserves `vn_bluesky_45` official commercial identity (`375 HP / 276 kW`, `1,800 Nm`, `12,800 kg` curb / `17,200 kg` max GVW, `RWD`, `BS-6MT` 6-speed `[6.39, 3.97, 2.40, 1.48, 1.00, 0.73]`, `final_drive = 3.909`, `4` independent wheels).
+- **Heavy Launch & Acceleration Realism (ETS2 / ToE3 Standard):**
+  - Diesel fuel-rack throttle slew (`rise ~2.4/s`, `fall ~4.2/s`) replacing instant throttle snap.
+  - Off-boost naturally aspirated diesel floor `0.52` (`turbo_mult = 0.52 + 0.48 * boost_norm`) with realistic spool rate (`~1.45 bar/s`), preserving partial boost across shifts so upshifts feel heavy yet continuous.
+  - Reflected flywheel/driveline rotational inertia (`driveline_inertia_kg_m2 = 1.35`) plus grade-adaptive low-gear ECU torque protection (`low_gear_torque_limits = [0.60, 0.84, 0.96, 1.00, 1.00, 1.00]` on flat ground; scaling smoothly up to `0.92-1.00` on uphill `>= 8%` grades so `17.2t` full-load climbs `10%` mountain passes cleanly).
+  - Heavy commercial gearbox shift duration (`SHIFT_DURATION_SEC = 0.55s`) with brief torque interruption producing realistic nose-nod.
+  - **Quantitative Targets:** Full-load (`17.2t`) launch acceleration `~1.3-1.9 m/s^2`, `0-60 km/h` in **`13.0 - 16.5 s`**; Empty (`~13.1t`) `0-60 km/h` in **`9.8 - 12.5 s`**; Medium (`15.3t`) clears `>= 25 km/h` in `6.0s` and `>= 50 km/h` within `11.5s`.
+
+### 15.3 Weighted Speed-Sensitive Steering, Planted Neutral-Understeer Chassis & Electronic Stability Control (`ESC`) (`data/buses.json`, `gameplay/VehiclePhysics.gd`, `gameplay/BusController.gd`)
+- **Speed-Sensitive Heavy Coach Steering:**
+  - Full `45.0 deg` inner Ackermann lock preserved below `12 km/h` for yard docking & tight hairpins (`~24 deg` at `32 km/h` clearing `R=21m` hairpins), smoothly tapering down to **`~6.5 deg` at `100 km/h`** (`speed_assist_min_scale = 0.145`).
+  - Weighted steering rack rate (`~1.22 -> 0.92 /s`, `~0.85-1.1s` center-to-lock, `~1.8-2.1s` lock-to-lock), weighted caster return, and non-linear center precision shaping (`0.48 * |s| + 0.52 * s^2`).
+- **Anti-Fishtail Neutral-Understeer Balance:**
+  - Front ARB stiffer than Rear ARB (`front_arb_n_m = 108000`, `rear_arb_n_m = 88000`) keeping inside rear dual tires firmly planted in corners.
+  - True dual-tire rear cornering stiffness (`cornering_stiffness_front = 96000`, `cornering_stiffness_rear = 235000`) creating positive safe understeer gradient (`K_us > 0`), paired with velocity-scaled long-wheelbase yaw stability damping and lateral-slip RWD torque moderation.
+- **Electronic Stability Control (`ESC`):**
+  - Backward-compatible API: `VehiclePhysics.set_driver_assists(abs_on: bool, tcs_on: bool, hill_assist_on: bool, esc_on: bool = true)`.
+  - Compares live chassis yaw rate & sideslip angle (`beta`) against grip-capped Ackermann bicycle model target above `18 km/h`; applies smooth selective counter-yaw braking + engine torque reduction when oversteer/fishtail develops.
+  - Exposes `"esc_enabled"` and `"esc_active"` in `VehiclePhysics.get_telemetry_snapshot()`.
+
+### 15.4 True Polytropic ECAS 6-Bellows Air-Ride (`1.05-1.15 Hz`) & High-Speed Multi-Zone Road Micro-Profile (`data/buses.json`, `gameplay/VehiclePhysics.gd`, `gameplay/BusController.gd`, `scenes/Main.gd`)
+- **Thermodynamic Polytropic Air-Spring Model:**
+  - Travel `max_travel_m = 0.26m` (`sag_nom = 0.13m`, visual bump `0.105m` / droop `0.115m`).
+  - Uses true polytropic gas law `F_air(c) = (F_eq + F_atm) * pow(h_air / max(h_air - (c - sag_nom), 0.06), gamma) - F_atm` + progressive jounce bump-stop above `84%` compression, producing load-invariant luxury coach natural frequency **`1.00 - 1.21 Hz`** (`front_air_height_m = 0.385m`, `rear_air_height_m = 0.340m`, `polytropic_gamma = 1.32`, `air_atm_ratio = 0.16`).
+  - **Asymmetric Digressive Damping (Soft Bump + Controlled Rebound + High-Speed Blow-Off):**
+    - Load-scaled asymmetric damping ratios: plush compression (`bump_damping_ratio ~ 0.28`) for unmistakable multi-ton downward absorption + composed rebound (`rebound_damping_ratio ~ 0.62`) settling cleanly in `~1` cycle with zero wallow or truck harshness.
+    - Digressive high-speed blow-off knee (`damper_blowoff_vel_mps ~ 0.28 m/s`, post-knee slope `0.38`) absorbs sharp highway joints smoothly without jarring the chassis.
+- **High-Speed Multi-Zone Road Micro-Profile (`0` Extra Draw Calls):**
+  - Frozen API: `VehiclePhysics.set_road_zone_id(zone_id: String)` & `BusController.set_road_zone_id(zone_id: String)` updated by `Main.gd` from `WorldStreamer` zone tracking.
+  - Deterministic world-space micro-profile sampled at each wheel's contact patch above `1.5 m/s` (smooth fade-in `1.5..6.0 m/s`, `0.000m` at rest) so rear axle hits the exact same highway undulation & `38m` bridge expansion joint `6.20m` after front axle (`highway`: `+-9mm`/`+-4.5mm` long waves + `-8mm` expansion joints; `mountain`: `+-7mm` wave + fine ripple; `yard`: `-5mm` concrete slab joints every `8.5m`; `bumps`: `0.35x` light overlay). High-speed straight roll stays tightly controlled (`|body_roll_deg| < 2.5 deg` at `90-100 km/h`).
+
+### 15.5 Pneumatic Air-Brake Valve Feel, Synchronized 1P/3P Camera & Mobile UI (`gameplay/VehiclePhysics.gd`, `gameplay/CameraRig.gd`, `ui/DrivingHUD.gd`, `ui/SettingsModal.gd`, `ui/TelemetryOverlay.gd`)
+- **Pneumatic Brake Valve & Pitch Dynamics:** `~0.15s` air-valve pressure build-up (`rise ~6.5/s`) + progressive pedal curve (`pow(eff_brake, 1.35)`) for smooth low-speed modulation while preserving full emergency stopping power (`~26-30m` dry / `~40-46m` wet from `50 km/h`, wet ratio `>= +15%`).
+- **1P Air-Ride Driver Seat & 3P Inertial Camera (`gameplay/CameraRig.gd`):**
+  - 1P driver pneumatic seat (`~1.45 Hz`, `+-0.055m` vertical heave) with realistic gravity-aligned inertial pitch (subtle forward lean on heavy brake, rearward settle on launch/shift, clamped `+-2.2 deg`) and gentle lateral sway (removing counter-roll cancellation).
+  - 3P chase camera adds subtle longitudinal G elasticity (`+-0.65m`) and smoothed vertical tracking (`7.5/s`) so chassis air-ride motion is visibly showcased.
+- **Mobile Weighted Controls & Compact Zero-Scroll UI:**
+  - `DrivingHUD.gd`: wider mobile steering wheel full-lock drag (`~382 deg` rim rotation / `120px+` hub drag), weighted button steering slew (`3.2 / 4.2`), and smooth progressive analog vertical-swipe pedals (`0.18 -> 1.00`, `pow(scaled, 1.25)`).
+  - `SettingsModal.gd` Tab 1 (`TAB_SPECS_LOAD`): adds `"ESC"` toggle right beside `ABS | TCS | Ngang doc | Tu ha gam` inside the existing zero-scroll `680 x 460` card (`1280x720` & `1560x720`).
+  - `TelemetryOverlay.gd`: adds live `"ESC"` flag pill alongside `ABS | TCS | RET | KNEEL | HILL`.

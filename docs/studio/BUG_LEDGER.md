@@ -6,14 +6,17 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 4 non-blocking `P2` polish items — `BUG-V0114-P1-01` surgically resolved across Round 2 & Round 3 Live Vulkan QA with unanimous 3-Pillar Independent QA Sign-Off!)*
+*(0 open `P0`, 0 open `P1`, 7 non-blocking `P2` polish items — `BSVN-0115` / `v0.1.15` received unanimous 3-Pillar Independent QA Sign-Off: Pillar 1 `PASS_WITH_P2`, Pillar 2 `PASS_WITH_P2`, Pillar 3 `PASS_WITH_P2`!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
 | `BUG-V017-P2-01` | `P2` | `v0.1.7-qa1` | `eng-platform-devops` | Godot 4.7.2 Forward Mobile Vulkan logs `WARNING: 7 RIDs of type "Texture" were leaked` at `rendering_device.cpp:8900` on `SceneTree.quit()` (`0` orphan nodes and `0` ObjectDB/Resource leaks) | OPEN |
-| `BUG-V0112-P2-01` | `P2` | `v0.1.12-qa1` | `art-blender-lead` / `eng-vehicle-physics` | At resting `COCKPIT_1P` (`FOV 52, Pitch -14`), upper `SteeringWheel` rim occludes `40-80 km/h`, `15-20 x100 RPM`, and top LCD `"BLUESKY 45 | R0"` header (digital speed/gear/bars/needles remain readable) | OPEN |
-| `BUG-V0113-P2-01` | `P2` | `v0.1.13-qa1` | `eng-ux-av` | Night 1P Cockpit (`95m` headlights & glowing LCD/gauges crystal-clear) leaves unlit interior dash cowl/A-pillar dark (`38.49% < 0.06`, compliant with `ADR-0004` night readability; optional faint cab ambient lift for future polish) | OPEN |
-| `SCEN-v0.1.13-P2-01` | `P2` | `v0.1.13-qa1` | `eng-vehicle-physics` | Uncompressed `2048x2048` `RGBA8` `user://liveries/*.png` upload briefly spikes Vulkan 720p staging VRAM (`+45.3 MB`, returning cleanly with `0.00 MB` leak across 20 swaps); optional GPU/RGB8 runtime compression for future memory polish | OPEN |
+| `BUG-V0112-P2-01` | `P2` | `v0.1.12-qa1` | `art-blender-lead` / `eng-vehicle-physics` | At resting `COCKPIT_1P` (`FOV 52, Pitch -14`), upper `SteeringWheel` rim occludes `40-80 km/h`, `15-20 x100 RPM`, and top LCD `"BLUESKY 45 \| R0"` header (digital speed/gear/bars/needles remain readable) | OPEN |
+| `BUG-V0113-P2-01` | `P2` | `v0.1.13-qa1` | `eng-ux-av` | Night 1P Cockpit (`95m` headlights & glowing LCD/gauges crystal-clear) leaves unlit interior dash cowl/A-pillar dark (`35.39% < 0.06` in `v0.1.15`, improved from `38.49%`; compliant with `ADR-0004` night readability) | OPEN |
+| `SCEN-v0.1.13-P2-01` | `P2` | `v0.1.13-qa1` | `eng-vehicle-physics` | Uncompressed `2048x2048` `RGBA8` `user://liveries/*.png` upload briefly spikes Vulkan 720p staging VRAM (`+45.3 MB`, returning cleanly with `0.00 MB` leak across swaps); optional GPU/RGB8 runtime compression for future memory polish | OPEN |
+| `AUDIT-V0115-P2-02` | `P2` | `v0.1.15-qa1` | `eng-vehicle-physics` | `VehiclePhysics.teleport_pose()` does not re-call `_prime_ecas_trim()` or zero `_shift_timer`/`_auto_shift_cooldown`, which can leave a minor `< 1-2 cm` ECAS trim transient or brief shift cutout if teleported mid-shift | OPEN |
+| `AUDIT-V0115-P2-03` | `P2` | `v0.1.15-qa1` | `eng-vehicle-physics` | `VehiclePhysics.configure_from_bus_data()` reads `dimensions.wheelbase` without a `>= 1.0` lower-bound clamp (safe on `vn_bluesky_45` `6.20m`; defensive guard recommended for future bus JSONs) | OPEN |
+| `SCEN-v0.1.15-P2-01` | `P2` | `v0.1.15-qa1` | `eng-ux-av` | Dev `TelemetryOverlay` (OFF by default) overlaps the left portion of the temporary center-top `DrivingHUD` toast banner on `1280x720` when both are visible simultaneously | OPEN |
 
 ---
 
@@ -79,3 +82,4 @@
 | `BUG-V0113-P2-02` | `P2` | `v0.1.13-qa1` | `eng-vehicle-physics` | `BusReflectionProbe.size.y=8.5` caused Godot 4.7.2 to clamp `origin_offset.y=4.5` down to `4.24m` | Raised `BusReflectionProbe.size` to `Vector3(16.0, 9.2, 22.0)` in `gameplay/BusController.gd:781` so `origin_offset=(0, 4.5, 0)` stays unclamped (`Y=6.35m` capture origin) | CLOSED |
 | `AUDIT-V0113-P2-02` | `P2` | `v0.1.13-qa1` | `art-blender-lead` | Hardcoded Windows `REPO_ROOT = r"C:\BusSimulatorVietNam"` in `tools/blender/bluesky_45/blueprint.py:24` | Replaced with portable `__file__`-derived `os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))` | CLOSED |
 | `BUG-V0114-P1-01` | `P1` | `v0.1.14-qa1` | `eng-vehicle-physics` + `eng-ux-av` | Lowering `mat_trim_black` (`0.175`) & `mat_dash_vinyl` (`0.20`) + wet/sunset ambient pushed shaded 1P A-pillars & dash into `ADR-0004` crushed blacks (`6.11%` Day Side-Lit, `12.35%` Day Wet Overcast, `25.46%` Sunset 1P `>= 5.0%`) | Kept strictly neutral RGB (`|B-R| = 0.005`, `-92.6%` blue-cast elimination preserved) while restoring luminance floors (`mat_trim_black` `0.22/0.22/0.225`, `mat_dash_vinyl` `0.25/0.25/0.255`) + balanced Day wet (`0.44->0.46`) & Sunset (`0.56->0.54`, ground `(0.50, 0.44, 0.38)`) neutral ambient; Round 3 Live Vulkan verified Day Canopy `0.00%`, Open Sun `0.00%`, Side-Lit `0.00%`, Wet Overcast `0.40%`, Sunset `1.47% << 5.0%` | CLOSED |
+| `AUDIT-V0115-P2-01` | `P2` | `v0.1.15-qa1` | Producer | `docs/studio/TECH_CONTRACTS.md` Section 15.2/15.4 listed preliminary draft values (`0.56/0.80/0.95`, `0.335/0.292m`) instead of shipped calibrated `data/buses.json` values (`0.60/0.84/0.96`, `0.385/0.340m`, `air_atm_ratio=0.16`, `driveline_inertia=1.35`) | Synced `docs/studio/TECH_CONTRACTS.md` Section 15.2 & 15.4 to exact shipped `data/buses.json` & `VehiclePhysics.gd` values | CLOSED |

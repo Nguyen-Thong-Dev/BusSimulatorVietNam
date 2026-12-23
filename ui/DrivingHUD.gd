@@ -830,11 +830,11 @@ func _update_driving_inputs(dt: float) -> void:
 	_key_horn_active = Input.is_key_pressed(KEY_H)
 	_quick_look_hold_key = Input.is_key_pressed(KEY_TAB)
 
-	# 2. Mobile Steering Mode resolution
+	# 2. Mobile Steering Mode resolution (v0.1.15 weighted heavy-coach steering feel)
 	var mobile_steer: float = 0.0
 	if steer_mode == GameConstants.SteeringMode.WHEEL:
 		if not _touch_steer_active:
-			_touch_steer = move_toward(_touch_steer, 0.0, 3.8 * dt)
+			_touch_steer = move_toward(_touch_steer, 0.0, 2.6 * dt)
 		mobile_steer = _touch_steer
 	elif steer_mode == GameConstants.SteeringMode.BUTTONS:
 		var btn_target: float = 0.0
@@ -842,7 +842,7 @@ func _update_driving_inputs(dt: float) -> void:
 			btn_target -= 1.0
 		if _touch_btn_right:
 			btn_target += 1.0
-		var rate: float = 4.5 if absf(btn_target) > 0.01 else 5.2
+		var rate: float = 3.2 if absf(btn_target) > 0.01 else 4.2
 		_touch_steer = move_toward(_touch_steer, btn_target, rate * dt)
 		mobile_steer = _touch_steer
 	else:
@@ -1237,12 +1237,12 @@ func _update_wheel_from_pos(finger_id: int, pos: Vector2) -> void:
 			var prev_ang: float = float(state.get("prev_angle", cur_ang))
 			var delta_ang: float = wrapf(cur_ang - prev_ang, -PI, PI)
 			state["prev_angle"] = cur_ang
-			# 1.25 full rotations of wheel rim -> full lock (-1..+1)
-			var max_rad: float = deg_to_rad(WHEEL_MAX_VISUAL_DEG * 0.55)
+			# ~382 deg rim rotation -> full lock (-1..+1) for weighted highway precision
+			var max_rad: float = deg_to_rad(WHEEL_MAX_VISUAL_DEG * 0.85)
 			_touch_steer = clampf(_touch_steer + delta_ang / maxf(max_rad, 0.5), -1.0, 1.0)
 	else:
-		# Smooth horizontal drag when gesture starts at wheel hub center
-		var full_lock_px: float = maxf(84.0, _rect_steer_box.size.x * 0.48)
+		# Smooth weighted horizontal drag when gesture starts at wheel hub center
+		var full_lock_px: float = maxf(120.0, _rect_steer_box.size.x * 0.68)
 		_touch_steer = clampf(_touch_steer + dx_step / full_lock_px, -1.0, 1.0)
 
 
@@ -1250,8 +1250,8 @@ func _compute_analog_pedal(pos: Vector2, rect: Rect2) -> float:
 	if rect.size.y <= 1.0:
 		return 1.0
 	var norm_y: float = clampf((rect.end.y - pos.y) / rect.size.y, 0.0, 1.0)
-	var scaled: float = clampf(norm_y / 0.88, 0.0, 1.0)
-	return clampf(0.35 + scaled * 0.65, 0.35, 1.0)
+	var scaled: float = clampf(norm_y / 0.90, 0.0, 1.0)
+	return clampf(0.18 + 0.82 * pow(scaled, 1.25), 0.18, 1.0)
 
 
 func _calibrate_gyro_zero() -> void:

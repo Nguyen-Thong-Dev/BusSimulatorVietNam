@@ -1,7 +1,7 @@
 extends Node
 
 # Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
-# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12 & Section 14)
+# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12, Section 14 & Section 15)
 
 const SAVE_VERSION: int = 2
 const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
@@ -27,6 +27,7 @@ const DEFAULT_HIDE_AUX_HUD_IN_COCKPIT: bool = false
 const DEFAULT_TELEMETRY_OVERLAY_ENABLED: bool = false
 const DEFAULT_ABS_ENABLED: bool = true
 const DEFAULT_TCS_ENABLED: bool = true
+const DEFAULT_ESC_ENABLED: bool = true
 const DEFAULT_HILL_ASSIST_ENABLED: bool = true
 const DEFAULT_AUTO_KNEEL_ON_DOOR: bool = true
 const DEFAULT_PASSENGER_COUNT: int = 28
@@ -46,6 +47,7 @@ var hide_aux_hud_in_cockpit: bool = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
 var telemetry_overlay_enabled: bool = DEFAULT_TELEMETRY_OVERLAY_ENABLED
 var abs_enabled: bool = DEFAULT_ABS_ENABLED
 var tcs_enabled: bool = DEFAULT_TCS_ENABLED
+var esc_enabled: bool = DEFAULT_ESC_ENABLED
 var hill_assist_enabled: bool = DEFAULT_HILL_ASSIST_ENABLED
 var auto_kneel_on_door: bool = DEFAULT_AUTO_KNEEL_ON_DOOR
 var passenger_count: int = DEFAULT_PASSENGER_COUNT
@@ -137,9 +139,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.14")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.15")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.14"
+		ver = "0.1.15"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -228,6 +230,7 @@ func reset_to_defaults() -> void:
 	telemetry_overlay_enabled = DEFAULT_TELEMETRY_OVERLAY_ENABLED
 	abs_enabled = DEFAULT_ABS_ENABLED
 	tcs_enabled = DEFAULT_TCS_ENABLED
+	esc_enabled = DEFAULT_ESC_ENABLED
 	hill_assist_enabled = DEFAULT_HILL_ASSIST_ENABLED
 	auto_kneel_on_door = DEFAULT_AUTO_KNEEL_ON_DOOR
 	passenger_count = DEFAULT_PASSENGER_COUNT
@@ -302,6 +305,7 @@ func to_dictionary() -> Dictionary:
 		"telemetry_overlay_enabled": telemetry_overlay_enabled,
 		"abs_enabled": abs_enabled,
 		"tcs_enabled": tcs_enabled,
+		"esc_enabled": esc_enabled,
 		"hill_assist_enabled": hill_assist_enabled,
 		"auto_kneel_on_door": auto_kneel_on_door,
 		"passenger_count": passenger_count,
@@ -351,6 +355,7 @@ func apply_from_dictionary(d: Dictionary) -> void:
 	telemetry_overlay_enabled = _safe_bool(d, "telemetry_overlay_enabled", DEFAULT_TELEMETRY_OVERLAY_ENABLED)
 	abs_enabled = _safe_bool(d, "abs_enabled", DEFAULT_ABS_ENABLED)
 	tcs_enabled = _safe_bool(d, "tcs_enabled", DEFAULT_TCS_ENABLED)
+	esc_enabled = _safe_bool(d, "esc_enabled", DEFAULT_ESC_ENABLED)
 	hill_assist_enabled = _safe_bool(d, "hill_assist_enabled", DEFAULT_HILL_ASSIST_ENABLED)
 	auto_kneel_on_door = _safe_bool(d, "auto_kneel_on_door", DEFAULT_AUTO_KNEEL_ON_DOOR)
 	passenger_count = clampi(_safe_int(d, "passenger_count", DEFAULT_PASSENGER_COUNT), 0, 45)

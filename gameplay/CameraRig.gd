@@ -2,7 +2,7 @@ class_name CameraRig
 extends Node3D
 
 # Heavy-Coach 5-Mode Camera Rig, 1P Air-Ride Seat Suspension, Smart Dual Mirrors
-# & Anti-Clip Spring Raycast Controller (v0.1.13 — vn_bluesky_45 BlueSky 45 Touring)
+# & Anti-Clip Spring Raycast Controller (v0.1.15 — vn_bluesky_45 BlueSky 45 Touring)
 
 const MIRROR_VP_SIZE: Vector2i = Vector2i(256, 384)
 const MIRROR_VP_SIZE_MOBILE_OPT: Vector2i = Vector2i(192, 384)
@@ -71,6 +71,8 @@ var _seat_pitch_deg: float = 0.0
 
 # 3P Chase & Orbit State (Default orbit: Hero Front-Right 3/4 showcasing nose, Door_Front & R1..R3)
 var _chase_yaw_rad: float = 0.0
+var _chase_pivot_y: float = 2.35
+var _chase_dist_offset_m: float = 0.0
 var _chase_initialized: bool = false
 var _orbit_yaw_rad: float = deg_to_rad(138.0)
 var _orbit_pitch_rad: float = deg_to_rad(12.0)
@@ -453,19 +455,23 @@ func _update_cockpit_1p(bus_xf: Transform3D, bus_basis: Basis, dt: float, immedi
 		_look_yaw_deg = lerpf(_look_yaw_deg, _target_look_yaw_deg, look_k)
 		_look_pitch_deg = lerpf(_look_pitch_deg, _target_look_pitch_deg, look_k)
 
-	# 1P Air-Ride Driver Seat Spring-Damper Heave + Subtle Roll/Pitch Response
+	# 1P Air-Ride Driver Seat (~1.45 Hz pneumatic heave + gravity-aligned inertial G pitch/sway)
 	var seat_on: bool = true if ProfileState == null else ProfileState.cockpit_seat_suspension
 	if seat_on and not immediate:
 		var tel: Dictionary = _physics.get_telemetry_snapshot()
 		var vert_acc: float = float(tel.get("vertical_accel_mps2", 0.0))
-		var roll_deg: float = float(tel.get("body_roll_deg", 0.0))
-		var pitch_deg: float = float(tel.get("body_pitch_deg", 0.0))
-		# Soft pneumatic driver seat oscillator (~2.1 Hz, well-damped)
-		var seat_acc: float = -vert_acc * 0.12 - 175.0 * _seat_heave_m - 19.0 * _seat_heave_vel
+		var g_lon: float = float(tel.get("g_lon", 0.0))
+		var g_lat: float = float(tel.get("g_lat", 0.0))
+		# Soft pneumatic driver seat oscillator (~1.45 Hz: k=83.0, c=11.5, vertical clamp +-0.055m)
+		var seat_acc: float = -vert_acc * 0.14 - 83.0 * _seat_heave_m - 11.5 * _seat_heave_vel
 		_seat_heave_vel += seat_acc * dt
-		_seat_heave_m = clampf(_seat_heave_m + _seat_heave_vel * dt, -0.045, 0.045)
-		_seat_roll_deg = lerpf(_seat_roll_deg, clampf(-roll_deg * 0.25, -2.5, 2.5), clampf(dt * 6.0, 0.0, 1.0))
-		_seat_pitch_deg = lerpf(_seat_pitch_deg, clampf(-pitch_deg * 0.18, -2.0, 2.0), clampf(dt * 6.0, 0.0, 1.0))
+		_seat_heave_m = clampf(_seat_heave_m + _seat_heave_vel * dt, -0.055, 0.055)
+		# Subtle gravity-aligned inertial pitch (leans gently forward on brake, back on launch/shift) & lateral G sway
+		var g_alpha: float = clampf(dt * 5.5, 0.0, 1.0)
+		var target_pitch_deg: float = clampf(g_lon * 3.8, -2.2, 2.2)
+		var target_roll_deg: float = clampf(g_lat * 3.6, -1.8, 1.8)
+		_seat_pitch_deg = lerpf(_seat_pitch_deg, target_pitch_deg, g_alpha)
+		_seat_roll_deg = lerpf(_seat_roll_deg, target_roll_deg, g_alpha)
 	else:
 		_seat_heave_m = 0.0
 		_seat_heave_vel = 0.0
@@ -498,15 +504,25 @@ func _update_chase_camera(
 	flat_fwd = flat_fwd.normalized()
 
 	var target_yaw: float = atan2(-flat_fwd.x, -flat_fwd.z)
+	var target_pivot_y: float = bus_pos.y + 2.35
 	if not _chase_initialized or immediate:
 		_chase_yaw_rad = target_yaw
+		_chase_pivot_y = target_pivot_y
+		_chase_dist_offset_m = 0.0
 		_chase_initialized = true
 	else:
 		_chase_yaw_rad = lerp_angle(_chase_yaw_rad, target_yaw, clampf(dt * 4.5, 0.0, 1.0))
+		_chase_pivot_y = lerpf(_chase_pivot_y, target_pivot_y, clampf(dt * 7.5, 0.0, 1.0))
+		_chase_pivot_y = clampf(_chase_pivot_y, target_pivot_y - 0.65, target_pivot_y + 0.65)
+		var tel: Dictionary = _physics.get_telemetry_snapshot()
+		var g_lon: float = float(tel.get("g_lon", 0.0))
+		var target_dist_off: float = clampf(g_lon * 1.45, -0.65, 0.65)
+		_chase_dist_offset_m = lerpf(_chase_dist_offset_m, target_dist_off, clampf(dt * 4.5, 0.0, 1.0))
 
 	var back_dir := Vector3(sin(_chase_yaw_rad), 0.0, cos(_chase_yaw_rad))
-	var pivot_world: Vector3 = bus_pos + Vector3(0.0, 2.35, 0.0)
-	var desired_pos: Vector3 = pivot_world + back_dir * dist_m + Vector3(0.0, height_m - 2.35, 0.0)
+	var pivot_world := Vector3(bus_pos.x, _chase_pivot_y, bus_pos.z)
+	var eff_dist_m: float = dist_m + _chase_dist_offset_m
+	var desired_pos: Vector3 = pivot_world + back_dir * eff_dist_m + Vector3(0.0, height_m - 2.35, 0.0)
 	var safe_pos: Vector3 = _solve_camera_spring(pivot_world, desired_pos)
 
 	_main_camera.fov = 60.0

@@ -1057,6 +1057,11 @@ func set_wetness(wetness: float) -> void:
 		_physics.set_wetness(wetness)
 
 
+func set_road_zone_id(zone_id: String) -> void:
+	if _physics != null:
+		_physics.set_road_zone_id(zone_id)
+
+
 func toggle_front_door() -> bool:
 	return set_front_door_open(not _front_door_open)
 
@@ -1346,10 +1351,13 @@ func apply_profile_settings() -> void:
 		return
 	if _physics != null:
 		_physics.set_gearbox_mode(ProfileState.gearbox_mode)
+		var esc_val: Variant = ProfileState.get("esc_enabled")
+		var esc_on: bool = bool(esc_val) if esc_val != null else true
 		_physics.set_driver_assists(
 			ProfileState.abs_enabled,
 			ProfileState.tcs_enabled,
-			ProfileState.hill_assist_enabled
+			ProfileState.hill_assist_enabled,
+			esc_on
 		)
 		var load_changed: bool = (
 			_last_profile_pax != ProfileState.passenger_count

@@ -55,6 +55,7 @@ var _pitch_deg: float = 0.0
 # Active flags
 var _abs_active: bool = false
 var _tcs_active: bool = false
+var _esc_active: bool = false
 var _retarder_level: int = 0
 var _is_kneeling: bool = false
 var _hill_assist_active: bool = false
@@ -372,6 +373,8 @@ func _apply_telemetry_dict(d: Dictionary) -> void:
 		_tcs_active = bool(d["tcs_active"])
 	elif d.has("asr_active"):
 		_tcs_active = bool(d["asr_active"])
+	if d.has("esc_active"):
+		_esc_active = bool(d["esc_active"])
 	if d.has("retarder_level"):
 		_retarder_level = int(d["retarder_level"])
 	if d.has("kneeling_enabled"):
@@ -549,11 +552,14 @@ func _draw() -> void:
 	draw_string(font, Vector2(x0, ly), "NGHIENG: Roll %+.1fd | Pitch %+.1fd" % [_roll_deg, _pitch_deg], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col_lbl)
 	ly += 18.0
 
-	# 9. Active System Flag Pills (ABS, TCS, RET, KNEEL, HILL)
-	var flag_names: Array[String] = ["ABS", "TCS", "RET", "KNEEL", "HILL"]
+	# 9. Active System Flag Pills (ABS, TCS, ESC, RET, KNEEL, HILL)
+	#    Total width = 40+40+40+41+47+41 + 3*5 = 264px <= 268px before split divider (split_x - 8)
+	var flag_names: Array[String] = ["ABS", "TCS", "ESC", "RET", "KNEEL", "HILL"]
+	var flag_widths: Array[float] = [40.0, 40.0, 40.0, 41.0, 47.0, 41.0]
 	var flag_states: Array[bool] = [
 		_abs_active,
 		_tcs_active,
+		_esc_active,
 		_retarder_level > 0,
 		_is_kneeling,
 		_hill_assist_active,
@@ -561,14 +567,15 @@ func _draw() -> void:
 	var flag_cols: Array[Color] = [
 		Color(1.0, 0.74, 0.20),
 		Color(1.0, 0.52, 0.24),
+		Color(0.32, 0.82, 1.0),
 		Color(0.98, 0.72, 0.18),
-		Color(0.36, 0.88, 1.0),
+		Color(0.52, 0.76, 1.0),
 		Color(0.38, 0.94, 0.56),
 	]
 	var pill_x: float = x0
 	var pill_h: float = 20.0
 	for fi: int in range(flag_names.size()):
-		var pw: float = 50.0 if fi != 3 else 56.0
+		var pw: float = flag_widths[fi]
 		var pr: Rect2 = Rect2(pill_x, ly - 4.0, pw, pill_h)
 		var is_on: bool = flag_states[fi]
 		var fc: Color = flag_cols[fi]
@@ -576,9 +583,9 @@ func _draw() -> void:
 		var bd: Color = fc if is_on else Color(0.28, 0.36, 0.46, 0.65)
 		draw_rect(pr, bg, true)
 		draw_rect(pr, bd, false, 1.2 if is_on else 1.0)
-		var txt: String = ("RET%d" % _retarder_level) if (fi == 2 and _retarder_level > 0) else flag_names[fi]
+		var txt: String = ("RET%d" % _retarder_level) if (fi == 3 and _retarder_level > 0) else flag_names[fi]
 		draw_string(font, Vector2(pr.position.x, pr.position.y + 14.0), txt, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 10, Color(1.0, 1.0, 1.0) if is_on else Color(0.54, 0.62, 0.72))
-		pill_x += pw + 4.0
+		pill_x += pw + 3.0
 
 	# --- RIGHT COLUMN: 4-Corner Independent Bus Chassis & Wheel Schematic ---
 	_draw_4wheel_schematic(font, Rect2(split_x, y + 6.0, r.end.x - split_x - 8.0, r.end.y - y - 12.0))

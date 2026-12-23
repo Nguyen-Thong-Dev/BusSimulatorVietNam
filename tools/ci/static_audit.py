@@ -192,6 +192,7 @@ def main() -> int:
         "tests/audit/test_wave0_studio_boot.gd",
         "tests/audit/test_wave1_v0112_bluesky_physics.gd",
         "tests/audit/test_wave2_v0113_toe3_graphics.gd",
+        "tests/audit/test_wave3_v0115_heavy_physics.gd",
         "docs/studio/STUDIO_CHARTER.md",
         "docs/studio/TECH_CONTRACTS.md",
         "docs/studio/SPRINT_BOARD.md",

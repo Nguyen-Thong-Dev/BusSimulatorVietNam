@@ -1,6 +1,6 @@
 extends Node
 
-# Entry Scene Controller — Bus Simulator Viet Nam (v0.1.13 Core Driving Sandbox)
+# Entry Scene Controller — Bus Simulator Viet Nam (v0.1.15 Core Driving Sandbox)
 # Wires WorldStreamer, EnvironmentLighting (AgX + stripped mirror env + BusReflectionProbe),
 # BusController, AudioManager, DrivingHUD, TelemetryOverlay, and 3-tab SettingsModal with
 # strict pause safety, clear-lane highway rescue (BUG-V010-009), modal HUD hiding
@@ -33,6 +33,7 @@ const REFLECTION_PROBE_UPDATE_DIST_SQ: float = REFLECTION_PROBE_UPDATE_DIST_M * 
 var _route_progress_accum: float = 0.0
 var _last_probe_update_pos: Vector3 = Vector3.ZERO
 var _has_probe_update_pos: bool = false
+var _last_road_zone_id: String = ""
 
 
 func _ready() -> void:
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_signals()
+	_last_road_zone_id = ""
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
 
@@ -115,6 +117,7 @@ func _initialize_world() -> void:
 			var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(DEFAULT_SPAWN_ZONE)
 			_bus_controller.teleport_to_transform(spawn_xf)
 			_bus_controller.set_wetness(_world_streamer.get_wetness())
+			_sync_bus_road_zone(DEFAULT_SPAWN_ZONE)
 
 	if _driving_hud != null:
 		_driving_hud.bind_context(_bus_controller, _world_streamer, _env_lighting)
@@ -126,8 +129,9 @@ func _initialize_world() -> void:
 	var bus_pos: Vector3 = _get_bus_world_position()
 	if _world_streamer != null:
 		_world_streamer.update_focus_position(bus_pos)
+		var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
+		_sync_bus_road_zone(str(progress.get("zone_id", DEFAULT_SPAWN_ZONE)))
 		if _driving_hud != null:
-			var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
 			_driving_hud.update_route_progress(progress)
 	_update_reflection_probe(bus_pos, true)
 
@@ -187,8 +191,9 @@ func _process(delta: float) -> void:
 		_route_progress_accum += clampf(delta, 0.0, 0.1)
 		if _route_progress_accum >= ROUTE_PROGRESS_INTERVAL_SEC:
 			_route_progress_accum = 0.0
+			var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
+			_sync_bus_road_zone(str(progress.get("zone_id", DEFAULT_SPAWN_ZONE)))
 			if _driving_hud != null and is_instance_valid(_driving_hud):
-				var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
 				_driving_hud.update_route_progress(progress)
 
 	_update_reflection_probe(bus_pos, false)
@@ -223,6 +228,19 @@ func _sync_bus_wetness() -> void:
 	_bus_controller.set_wetness(_world_streamer.get_wetness())
 
 
+func _sync_bus_road_zone(zone_id: String) -> void:
+	var clean_zone: String = zone_id.strip_edges().to_lower()
+	if clean_zone.is_empty():
+		clean_zone = DEFAULT_SPAWN_ZONE
+	if clean_zone == _last_road_zone_id:
+		return
+	if _bus_controller == null or not is_instance_valid(_bus_controller):
+		return
+	_last_road_zone_id = clean_zone
+	if _bus_controller.has_method("set_road_zone_id"):
+		_bus_controller.call("set_road_zone_id", clean_zone)
+
+
 func _zone_label_vi(zone_id: String) -> String:
 	match zone_id.strip_edges().to_lower():
 		"bumps":
@@ -243,12 +261,14 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 	var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(zone_id)
 	_bus_controller.teleport_to_transform(spawn_xf)
 	_sync_bus_wetness()
+	_sync_bus_road_zone(zone_id)
 
 	var bus_pos: Vector3 = _get_bus_world_position()
 	_world_streamer.update_focus_position(bus_pos)
 	_update_reflection_probe(bus_pos, true)
+	var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
+	_sync_bus_road_zone(str(progress.get("zone_id", zone_id)))
 	if _driving_hud != null and is_instance_valid(_driving_hud):
-		var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
 		_driving_hud.update_route_progress(progress)
 		_driving_hud.show_toast("Dich chuyen: %s" % _zone_label_vi(zone_id), 1.8)
 
@@ -286,6 +306,7 @@ func _on_sandbox_rescue_requested() -> void:
 	var safe_xf: Transform3D = Transform3D(safe_basis, safe_pos)
 
 	_bus_controller.rescue_upright(safe_xf)
+	_sync_bus_road_zone(zone_id)
 	_world_streamer.update_focus_position(safe_pos)
 	_update_reflection_probe(safe_pos, false)
 	if _driving_hud != null and is_instance_valid(_driving_hud):

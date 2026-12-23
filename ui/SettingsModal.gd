@@ -1,11 +1,11 @@
 class_name SettingsModal
 extends Control
 
-# Compact Zero-Scroll 3-Tab Settings, Bus Specs & Dynamic Load Modal (v0.1.14)
+# Compact Zero-Scroll 3-Tab Settings, Bus Specs & Dynamic Load Modal (v0.1.15)
 # - PROCESS_MODE_ALWAYS (pauses gameplay tree cleanly while open)
 # - Fits 680 x 460 centered cleanly inside 16:9 (1280x720) & 19.5:9 (1560x720)
 # - Tab 0 (TAB_DRIVING): Steering mode, Gearbox, Mirrors/PiP/Seat/HUD/Telemetry toggles, Volume, Rescue
-# - Tab 1 (TAB_SPECS_LOAD): Live BlueSky 45 specs, dynamic load (Passengers/Luggage/Fuel), Assists & Livery switcher
+# - Tab 1 (TAB_SPECS_LOAD): Live BlueSky 45 specs, dynamic load (Passengers/Luggage/Fuel), Assists (ABS/TCS/ESC/Hill/Auto-Kneel) & Livery switcher
 # - Tab 2 (TAB_GRAPHICS): Graphics quality, Anti-Aliasing (Tat/FXAA/MSAA 2x/MSAA 2x+FXAA), Weather, Time, Zone teleport
 
 signal modal_visibility_changed(is_open: bool)
@@ -53,6 +53,7 @@ var _luggage_btns: Array[Button] = []
 var _fuel_btns: Array[Button] = []
 var _btn_abs: Button = null
 var _btn_tcs: Button = null
+var _btn_esc: Button = null
 var _btn_hill: Button = null
 var _btn_auto_kneel: Button = null
 var _livery_btns: Array[Button] = []
@@ -124,6 +125,11 @@ func _exit_tree() -> void:
 	_weather_btns.clear()
 	_time_preset_btns.clear()
 	_zone_btns.clear()
+	_btn_abs = null
+	_btn_tcs = null
+	_btn_esc = null
+	_btn_hill = null
+	_btn_auto_kneel = null
 	_bus_ref = null
 	_sb_card = null
 	_sb_spec_box = null
@@ -457,20 +463,24 @@ func _build_tab_specs_load(parent: Control) -> Control:
 	_luggage_btns = _add_segmented_row(box, "Hanh ly cop", ["0 kg", "420 kg", "900 kg"], _on_luggage_selected, 26.0, 102.0)
 	_fuel_btns = _add_segmented_row(box, "Nhien lieu", ["25%", "50%", "85%", "100%"], _on_fuel_selected, 26.0, 102.0)
 
-	# Driver Assist Toggles Row
+	# Driver Assist Toggles Row (5 compact toggles fitting zero-scroll inside 680x460)
 	var assist_row: HBoxContainer = HBoxContainer.new()
 	assist_row.add_theme_constant_override("separation", 6)
 	box.add_child(assist_row)
 	_btn_abs = _create_toggle_button("ABS", _on_toggle_abs, 26.0, 11)
-	_btn_abs.custom_minimum_size = Vector2(74.0, 26.0)
+	_btn_abs.custom_minimum_size = Vector2(68.0, 26.0)
 	_btn_abs.size_flags_horizontal = Control.SIZE_FILL
 	_btn_tcs = _create_toggle_button("TCS", _on_toggle_tcs, 26.0, 11)
-	_btn_tcs.custom_minimum_size = Vector2(74.0, 26.0)
+	_btn_tcs.custom_minimum_size = Vector2(68.0, 26.0)
 	_btn_tcs.size_flags_horizontal = Control.SIZE_FILL
-	_btn_hill = _create_toggle_button("Ho tro ngang doc", _on_toggle_hill, 26.0, 11)
-	_btn_auto_kneel = _create_toggle_button("Tu ha gam khi mo cua", _on_toggle_auto_kneel, 26.0, 11)
+	_btn_esc = _create_toggle_button("ESC", _on_toggle_esc, 26.0, 11)
+	_btn_esc.custom_minimum_size = Vector2(68.0, 26.0)
+	_btn_esc.size_flags_horizontal = Control.SIZE_FILL
+	_btn_hill = _create_toggle_button("Ngang doc", _on_toggle_hill, 26.0, 11)
+	_btn_auto_kneel = _create_toggle_button("Tu ha gam", _on_toggle_auto_kneel, 26.0, 11)
 	assist_row.add_child(_btn_abs)
 	assist_row.add_child(_btn_tcs)
+	assist_row.add_child(_btn_esc)
 	assist_row.add_child(_btn_hill)
 	assist_row.add_child(_btn_auto_kneel)
 
@@ -616,8 +626,9 @@ func _sync_from_profile() -> void:
 		# Tab 1
 		_set_toggle_visual(_btn_abs, "ABS", ProfileState.abs_enabled)
 		_set_toggle_visual(_btn_tcs, "TCS", ProfileState.tcs_enabled)
-		_set_toggle_visual(_btn_hill, "Ho tro ngang doc", ProfileState.hill_assist_enabled)
-		_set_toggle_visual(_btn_auto_kneel, "Tu ha gam khi mo cua", ProfileState.auto_kneel_on_door)
+		_set_toggle_visual(_btn_esc, "ESC", _get_profile_esc_enabled())
+		_set_toggle_visual(_btn_hill, "Ngang doc", ProfileState.hill_assist_enabled)
+		_set_toggle_visual(_btn_auto_kneel, "Tu ha gam", ProfileState.auto_kneel_on_door)
 
 		var pax_idx: int = PASSENGER_PRESETS.find(ProfileState.passenger_count)
 		_set_active_index(_pax_btns, pax_idx)
@@ -833,16 +844,40 @@ func _apply_live_load_to_bus() -> void:
 	_commit_settings_change()
 
 
+func _get_profile_esc_enabled() -> bool:
+	if ProfileState == null:
+		return true
+	var raw_esc: Variant = ProfileState.get("esc_enabled")
+	return true if raw_esc == null else bool(raw_esc)
+
+
+func _call_set_driver_assists(target: Object, abs_on: bool, tcs_on: bool, hill_on: bool, esc_on: bool) -> void:
+	if target == null or not target.has_method("set_driver_assists"):
+		return
+	var supports_esc: bool = false
+	for m: Dictionary in target.get_method_list():
+		if str(m.get("name", "")) == "set_driver_assists":
+			var args: Variant = m.get("args", [])
+			if args is Array and (args as Array).size() >= 4:
+				supports_esc = true
+			break
+	if supports_esc:
+		target.call("set_driver_assists", abs_on, tcs_on, hill_on, esc_on)
+	else:
+		target.call("set_driver_assists", abs_on, tcs_on, hill_on)
+
+
 func _apply_driver_assists_to_bus() -> void:
 	if ProfileState == null:
 		return
+	var esc_on: bool = _get_profile_esc_enabled()
 	if _bus_ref != null and is_instance_valid(_bus_ref):
 		if _bus_ref.has_method("set_driver_assists"):
-			_bus_ref.call("set_driver_assists", ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled)
+			_call_set_driver_assists(_bus_ref, ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled, esc_on)
 		elif _bus_ref.has_method("get_physics"):
 			var phys: Variant = _bus_ref.call("get_physics")
 			if phys != null and is_instance_valid(phys) and (phys as Object).has_method("set_driver_assists"):
-				(phys as Object).call("set_driver_assists", ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled)
+				_call_set_driver_assists(phys as Object, ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled, esc_on)
 	_commit_settings_change()
 
 
@@ -974,11 +1009,20 @@ func _on_toggle_tcs() -> void:
 	_apply_driver_assists_to_bus()
 
 
+func _on_toggle_esc() -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	var next_esc: bool = not _get_profile_esc_enabled()
+	ProfileState.set("esc_enabled", next_esc)
+	_set_toggle_visual(_btn_esc, "ESC", next_esc)
+	_apply_driver_assists_to_bus()
+
+
 func _on_toggle_hill() -> void:
 	if _updating_ui or ProfileState == null:
 		return
 	ProfileState.hill_assist_enabled = not ProfileState.hill_assist_enabled
-	_set_toggle_visual(_btn_hill, "Ho tro ngang doc", ProfileState.hill_assist_enabled)
+	_set_toggle_visual(_btn_hill, "Ngang doc", ProfileState.hill_assist_enabled)
 	_apply_driver_assists_to_bus()
 
 
@@ -986,7 +1030,7 @@ func _on_toggle_auto_kneel() -> void:
 	if _updating_ui or ProfileState == null:
 		return
 	ProfileState.auto_kneel_on_door = not ProfileState.auto_kneel_on_door
-	_set_toggle_visual(_btn_auto_kneel, "Tu ha gam khi mo cua", ProfileState.auto_kneel_on_door)
+	_set_toggle_visual(_btn_auto_kneel, "Tu ha gam", ProfileState.auto_kneel_on_door)
 	_commit_settings_change()
 
 

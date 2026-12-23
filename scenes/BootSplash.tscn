@@ -49,7 +49,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.56, 0.8, 0.98, 0.95)
 theme_override_font_sizes/font_size = 14
-text = "Xe Khach 45 Cho - v0.1.14"
+text = "Xe Khach 45 Cho - v0.1.15"
 horizontal_alignment = 1
 
 [node name="Divider" type="ColorRect" parent="CenterWrap/BootCard/CardVBox"]
