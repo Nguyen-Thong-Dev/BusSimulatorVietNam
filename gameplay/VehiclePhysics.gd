@@ -442,7 +442,7 @@ func configure_from_bus_data(bus_data: Dictionary) -> void:
 		_length_m = float(dims.get("length", _length_m))
 		_width_m = float(dims.get("width", _width_m))
 		_height_m = float(dims.get("height", _height_m))
-		_wheelbase_m = float(dims.get("wheelbase", _wheelbase_m))
+		_wheelbase_m = maxf(float(dims.get("wheelbase", _wheelbase_m)), 1.0)
 		_front_track_m = float(dims.get("front_track", _front_track_m))
 		_rear_track_m = float(dims.get("rear_track", _rear_track_m))
 		_wheel_radius_m = maxf(float(dims.get("wheel_radius", _wheel_radius_m)), 0.30)
@@ -824,6 +824,11 @@ func teleport_pose(target_xf: Transform3D) -> void:
 	_speed_kmh = 0.0
 	_effective_throttle = 0.0
 	_effective_brake = 0.0
+	_smooth_steer = 0.0
+	_inner_wheel_deg = 0.0
+	_outer_wheel_deg = 0.0
+	_shift_timer = 0.0
+	_auto_shift_cooldown = 0.0
 	_shift_entry_boost_bar = 0.0
 	_esc_active = false
 	_esc_drive_scale = 1.0
@@ -833,12 +838,14 @@ func teleport_pose(target_xf: Transform3D) -> void:
 		_w_comp[i] = sag_nom
 		_w_prev_comp[i] = sag_nom
 		_w_comp_vel[i] = 0.0
+		_w_steer_rad[i] = 0.0
 		_w_lon_slip[i] = 0.0
 		_w_lat_slip_deg[i] = 0.0
 		_w_vis_offset_y[i] = 0.0
 		_w_bump_sound_cd[i] = 0.0
 		_w_abs_active[i] = false
 		_w_tcs_active[i] = false
+	_prime_ecas_trim()
 	_refresh_wheel_state_dicts()
 	_refresh_telemetry_dict()
 
