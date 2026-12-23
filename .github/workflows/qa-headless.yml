@@ -22,6 +22,9 @@ jobs:
       - name: Run Static Audit, 0-Emoji, Asset-Only DLC & Secret Gate
         run: python3 tools/ci/static_audit.py
 
+      - name: Verify Official Primary Bus Asset (vn_bluesky_45)
+        run: python3 tools/pipeline/verify_bus_asset.py
+
       - name: Install Godot 4.7.2 Linux Headless
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -O /tmp/godot.zip
@@ -31,5 +34,8 @@ jobs:
       - name: Import Godot Project Headless
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
-      - name: "[1/1] Run Wave 0 Studio Boot Smoke Gate (World-Only Clean Baseline)"
+      - name: "[1/2] Run Wave 0 Studio Boot Smoke Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave0_studio_boot.gd
+
+      - name: "[2/2] Run Wave 1 v0.1.12 BlueSky 45 Physics & Cockpit Audit Gate"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave1_v0112_bluesky_physics.gd

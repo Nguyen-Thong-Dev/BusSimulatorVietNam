@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.11` (Mobile Loading Speed, Pre-Baked 16-Chunk Route Streaming, ReflectionAtlas VRAM Fix, Mirror Shadow Isolation & Zero-Hitch Frame-Pacing Overhaul — Frozen for Wave 7)
+> **Version:** `v0.1.12` (Official Commercial-Licensed Primary Bus `vn_bluesky_45` — BlueSky 45 Touring, Realistic Bus Spec & Dynamic Load System, Full Heavy-Coach Sim-Realism Physics, MultiMesh 40-Seat + 14-Curtain Optimizer, Swing-Plug + 6 Luggage Doors, 1P FOV 52 + Right PiP Mirror & Full Audio/HUD Rebuild — Frozen)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -128,6 +128,11 @@ Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform
   - `bus_wipers_changed(wiper_level: int)`
   - `bus_doors_changed(is_open: bool)`
   - `bus_doors_state_changed(front_open: bool, mid_open: bool)`
+  - `bus_luggage_doors_changed(mode_id: String, door_states: Array)`
+  - `bus_kneeling_changed(is_kneeling: bool, kneel_offset_m: float)`
+  - `bus_load_changed(passengers: int, luggage_kg: float, fuel_liters: float, total_mass_kg: float)`
+  - `bus_livery_changed(livery_path: String)`
+  - `bus_specs_updated(specs: Dictionary)`
   - `bus_horn_triggered(horn_id: String, active: bool)`
   - `bus_camera_mode_changed(mode_id: String)`
   - `bus_telemetry_updated(telemetry: Dictionary)`
@@ -148,21 +153,19 @@ Every playable sleeper bus GLB (`assets/models/buses/<bus_id>.glb`) MUST conform
 ---
 
 ## 7. Profile Persistence Contract (`core/ProfileState.gd`)
-Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
-- `balance_vnd: int`, `owned_buses: Array[String]`, `active_bus_id: String`, `active_livery_path: String`
+Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 2`) with fields:
+- `balance_vnd: int`, `owned_buses: Array[String]` (default `["vn_bluesky_45"]`), `active_bus_id: String` (default `"vn_bluesky_45"`, auto-migrates legacy `"vn_sleeper_40"`), `active_livery_path: String` (default `"res://assets/textures/liveries/vn_bluesky_45_default.png"`)
 - `steering_mode: int` (`0=WHEEL, 1=BUTTONS, 2=TILT_GYRO`)
 - `gearbox_mode: int` (`0=AUTO, 1=MANUAL`)
 - `mirrors_enabled: bool` (default `true`)
+- `right_pip_mirror_enabled: bool` (default `false`)
 - `cockpit_seat_suspension: bool` (default `true`)
 - `hide_aux_hud_in_cockpit: bool` (default `false`)
 - `telemetry_overlay_enabled: bool` (default `false`)
+- `abs_enabled: bool` (default `true`), `tcs_enabled: bool` (default `true`), `hill_assist_enabled: bool` (default `true`), `auto_kneel_on_door: bool` (default `true`)
+- `passenger_count: int` (`0..45`, default `28`), `luggage_mass_kg: float` (`0.0..900.0`, default `420.0`), `fuel_fill_ratio: float` (`0.05..1.0`, default `0.85`)
 - `master_volume: float` (default `0.85`)
-- `bus_grille_style: String` (`"chrome"` | `"sport"`, default `"chrome"`)
-- `bus_sun_visor_enabled: bool` (default `true`)
-- `bus_led_board_enabled: bool` (default `true`)
-- `bus_wheel_rim_style: String` (`"alcoa"` | `"standard"`, default `"alcoa"`)
-- `bus_dash_trim_style: String` (`"wood"` | `"carbon"`, default `"wood"`)
-- `graphics_quality: String` (default `"high"`), `target_fps: int` (default `60`)
+- `graphics_quality: String` (default `"medium"` on mobile / `"high"` on desktop), `target_fps: int` (default `60`)
 
 ---
 
@@ -255,3 +258,43 @@ Persists to `user://bsvn_profile_save.json` (`SAVE_VERSION = 1`) with fields:
   - `SunMoonLight` sets `layers = VISUAL_LAYER_MIRROR_SURFACE` (`4`, included in `MainCamera.cull_mask = 7` and excluded from `MirrorCam_L/R.cull_mask = 1`, eliminating double directional shadow cascade passes in mirrors); `MirrorViewport_L/R` set `positional_shadow_atlas_size = 0`, `MirrorCam.far = 210.0`, and stagger initial warmup `1` mirror per frame.
   - `EnvironmentLighting` loads only the single active `sky_vn_*.jpg` texture on demand and applies Adaptive Mobile Retina `Viewport.scaling_3d_scale` (`compute_target_3d_scale(quality, is_mobile)` -> `0.55 / 0.68 / 0.80` on mobile; `0.75 / 1.0 / 1.0` on desktop `<= 1600px`).
   - `BusController` performs single-pass `BusVisual` calibration, disables `cast_shadow` on all interior `VISUAL_LAYER_COCKPIT` & `_ModCabin` meshes, keeps `_ModCabin` on `VISUAL_LAYER_WORLD` (`1`) while toggling `_ModCabin.visible = (camera_mode != CameraMode.COCKPIT_1P)`, replaces the 8 child `StaticBody3D` cockpit button colliders with zero-node 3D Ray-OBB intersection in `try_interact_cockpit_screen_pos()`, reuses a single `PhysicsRayQueryParameters3D` in `VehiclePhysics`, eliminates per-frame `Dictionary`/array allocations between `BusController` and `CockpitAnimator`, and splits `DrivingHUD` into dirty-checked Static Backdrop and Dynamic Telemetry CanvasItems.
+
+---
+
+## 12. Frozen `v0.1.12` Primary Flagship Coach (`vn_bluesky_45`), Realistic Bus Specs & Full Heavy-Coach Physics Contract
+
+### 12.1 Official Primary Bus Asset (`vn_bluesky_45` — BlueSky 45 Touring)
+- **Production Paths (Staging Excluded From Mobile Exports):**
+  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 49,800` tris, `16` materials, `CULL_BACK` 16/16, `9/9` square PoT textures, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tire bottom `Y = 0.0`).
+  - 2K BUSSID Livery: `res://assets/textures/liveries/vn_bluesky_45_default.png` & `res://assets/textures/liveries/vn_bluesky_45_template.png` (`2048x2048` square).
+  - Contact Shadow AO: `res://assets/textures/vehicles/bus_contact_ao.png` (`512x512` square RGBA8).
+  - Staging Archive: `assets/models/buses/staging/` preserved with `.gdignore` + excluded in `export_presets.cfg` (`assets/models/buses/staging/*`).
+- **Locked Coordinates & Pivots (Godot local space, `-Z` forward, `+X` right, `+Y` up):**
+  - Envelope: `12.18m` L (`Z: -6.04..+6.14`), `2.50m` W (`X: -1.25..+1.25`), `3.56m` H (`Y: 0.0..3.56`), wheelbase `6.20m`.
+  - 4 Independent Wheels (`R = 0.51m`): `Wheel_FL (-1.06, 0.51, -3.35)`, `Wheel_FR (1.06, 0.51, -3.35)`, `Wheel_RL (-1.00, 0.51, 2.85)` (dual), `Wheel_RR (1.00, 0.51, 2.85)` (dual).
+  - 1P Driver Camera Anchor: `Anchor_CockpitEye` at `(-0.64, 2.14, -4.18)` with GLB extras/meta `fov_deg = 52.0`, `pitch_deg = -14.0`, `yaw_deg = -2.0` (read dynamically by `CameraRig`).
+  - Rearward Swing-Plug Front Door: `Door_Front` at `(1.21, 1.50, -4.64)` + `Door_Front_Arm` at `(1.06, 0.72, -4.74)` (meta `open_angle_deg = -118.0`, arm attaches at `(1.185, 0.90, -5.19)`; pantograph motion swings `Door_Front_Arm` by `-118 deg` around `+Y` while translating `Door_Front` along exact arm-tip arc `(dx = +0.214m, dz = +0.772m)` parallel to B-pillar).
+  - 6 Upward-Lift Luggage Doors: `LuggageDoor_L1..L3` (`X = -1.215, Y = 1.34`, open `-62 deg` around `+Z`) & `LuggageDoor_R1..R3` (`X = +1.215, Y = 1.34`, open `+62 deg` around `+Z`), reading `open_angle_deg` meta (`62.0`) with `0.08s` bay stagger.
+  - Cockpit & Exterior Animated Parts: `SteeringWheel` at `(-0.64, 1.62, -4.84)` tilted `47 deg` (`axis = Vector3(0, sin(47), cos(47))`, `+-540 deg`), `Needle_Speed` & `Needle_RPM` tilted `43 deg` (`axis = Vector3(0, sin(43), cos(43))`, `0..140 km/h` & `0..3000 RPM` over `270 deg` dial), `Dash_LCD_Surface` (`224x240` `DashLCDViewport` on surface 0 `mat_lens_clear`), `GearLever`, `ParkingBrakeLever`, `Pedal_Gas`, `Pedal_Brake`, `Stalk_Left`, `Stalk_Right`, 8 `Btn_*` switches (3D Ray-OBB click), `Wiper_L/R`, 11 `Light_*` (`Light_Head_L/R`, `Light_Brake_L/R`, `Light_Brake_High`, `Light_Turn_FL/FR/RL/RR`, `Light_Reverse_L/R`), `MirrorSurface_L/R` (material `mat_mirror_glass`, UV `[0..1]`, horizontally mirrored for rear-view `SubViewport`).
+  - 10 Standardized Attachment Sockets: `Socket_Emblem_Front` (`Emblem_Default_Front`), `Socket_Emblem_Rear` (`Emblem_Default_Rear`), `Socket_CabinInterior`, `Socket_Grille`, `Socket_SunVisor`, `Socket_LedBoard`, `Socket_PlateFront`, `Socket_PlateRear`, `Socket_Mirrors`, `Socket_RoofAC`.
+- **Mandatory MultiMeshInstance3D Cabin Optimization:**
+  - At bus boot, `BusController` extracts and caches all `45` passenger seat transforms (`40` from `Seat_L01..R10` + `5` from `Seat_RearBench_5`, exposed via `get_passenger_seat_anchors() -> Array[Transform3D]`), then converts the `40` instanced seats (`Proto_Seat_Bluesky`, `3` surfaces) and `14` curtains (`Proto_Curtain_L` x7 + `Proto_Curtain_R` x7) under `Socket_CabinInterior` into `3` `MultiMeshInstance3D` nodes (`CabinSeatsMultiMesh`, `CabinCurtainsLMultiMesh`, `CabinCurtainsRMultiMesh`), cutting `134` draw calls down to **`5`** (`cast_shadow = OFF`, `layers = VISUAL_LAYER_WORLD`).
+- **Livery-Preserving PBR Contract (`apply_custom_livery(path)`):**
+  - Strictly replaces ONLY `albedo_texture` on `livery_body` while preserving `ao_texture` (`vn_bluesky_45_body_ao`), `normal_texture` (`vn_bluesky_45_seams_normal`), `clearcoat`, `metallic`, and `roughness`. Pre-decode PNG magic + IHDR `<= 2048x2048` validation enforced for `user://liveries/` files; `.pck`-safe `ResourceLoader.load` for `res://` skins.
+
+### 12.2 Realistic Bus Specification & Dynamic Load Schema (`data/buses.json`)
+Every entry in `data/buses.json` defines structured real-world specs consumed by `VehiclePhysics`, `BusController`, `SettingsModal`, and `TelemetryOverlay`:
+- `vn_bluesky_45` (`BlueSky 45 Touring (BS-120S)`):
+  - **Engine:** `BS-D950 9.5L I6 Turbo Intercooler`, `375 HP` (`276 kW`) @ `1,900 RPM`, `1,800 Nm` @ `1,000-1,400 RPM`, 9-point `torque_curve`, idle `620 RPM`, redline `2,250 RPM`, turbo max boost `2.1 bar` with spool lag.
+  - **Drivetrain:** `RWD` (rear dual-wheel drive only), 6-speed `BS-6MT 6-Cap` ratios `[6.39, 3.97, 2.40, 1.48, 1.00, 0.73]`, reverse `6.13`, final drive `3.909`, governed top speed `110 km/h`.
+  - **Dynamic Mass & CoG:** Curb `12,800 kg` (38% F / 62% R), GVW cap `17,200 kg`, live load = `curb + passengers * 65 kg (0..45) + luggage_kg (0..900) + fuel_L * 0.84 (0..380 L)`, updating `RigidBody3D.mass`, `center_of_mass`, and inertia dynamically.
+  - **Pneumatic Air Suspension (ECAS 6 Bellows):** 2 front + 4 rear progressive polytropic air springs, asymmetric bump/rebound damping, front/rear Anti-Roll Bars, auto-leveling ride height compensation, and Kneeling `-0.06m` at stops (`< 5 km/h`).
+  - **Steering, Tires & Braking:** Front-only Ackermann geometry (`45 deg` max inner lock, `11.5m` turning radius, speed-sensitive assist, caster self-centering), Pacejka-lite/Brush longitudinal+lateral friction circle with wet-road grip reduction (`WorldStreamer.get_wetness()`), `ABS` + `ASR/TCS` + `Hill-Start Assist`, dual-circuit `10.0 bar` air brakes with thermal fade (`> 320 C`), `3.5 bar` spring-brake emergency lock, and `3`-level rear-axle Retarder (`0..2,800 Nm`, zero brake heat).
+
+### 12.3 Frozen Public APIs Across `gameplay/*`, `ui/*`, `world/AudioManager.gd`
+- **`VehiclePhysics` (`gameplay/VehiclePhysics.gd`):** `configure_from_bus_data(bus_data: Dictionary)`, `set_control_inputs(throttle, brake, steer)`, `set_dynamic_load(passengers: int, luggage_kg: float, fuel_ratio: float)`, `set_driver_assists(abs_on: bool, tcs_on: bool, hill_assist_on: bool)`, `set_kneeling(enabled: bool)`, `set_gearbox_mode(mode: int)`, `set_auto_gear(gear: int)`, `shift_manual_gear(delta: int)`, `set_retarder_level(level: int)`, `set_parking_brake(enabled: bool)`, `set_wetness(wetness: float)`, `consume_air(bar_amount: float)`, `get_telemetry_snapshot() -> Dictionary`, `get_wheel_states() -> Array`, `get_specs_summary() -> Dictionary`, `rescue_upright(safe_xf: Transform3D)`.
+- **`BusController` (`gameplay/BusController.gd`):** `initialize_bus(bus_id: String)`, `get_physics() -> VehiclePhysics`, `get_camera_rig() -> CameraRig`, `get_cockpit_animator() -> CockpitAnimator`, `apply_custom_livery(livery_path: String) -> bool`, `get_passenger_seat_anchors() -> Array[Transform3D]`, `get_cabin_multimesh_stats() -> Dictionary`, `get_socket_node(socket_name: String) -> Node3D`, `get_all_socket_names() -> PackedStringArray`, `toggle_front_door()`, `cycle_luggage_doors()`, `set_luggage_doors_mode(mode: int)`, `toggle_single_luggage_door(idx: int)`, `toggle_kneeling()`, `set_dynamic_load(passengers: int, luggage_kg: float, fuel_ratio: float)`, `try_interact_cockpit_screen_pos(screen_pos: Vector2, cam: Camera3D) -> bool`, `try_interact_exterior_screen_pos(screen_pos: Vector2, cam: Camera3D) -> bool`, `count_material_attribute_mismatches() -> int`, `get_specs_summary() -> Dictionary`.
+- **`CameraRig` (`gameplay/CameraRig.gd`):** `set_camera_mode(mode: int)`, `cycle_camera_mode()`, `get_camera_mode() -> int`, `get_active_camera() -> Camera3D`, `get_cockpit_eye_local() -> Vector3`, `get_cockpit_fov() -> float`, `set_quick_look(dir: int)` (`-1=LEFT, 0=CENTER, +1=RIGHT`), `apply_look_drag(delta_px: Vector2)`, `set_mirrors_enabled(enabled: bool)`, `set_right_pip_enabled(enabled: bool)`, `get_right_mirror_texture() -> Texture2D`, `is_right_mirror_rendering() -> bool`.
+- **`SettingsModal` (`ui/SettingsModal.gd`):** 3 tabs (`TAB_DRIVING = 0`, `TAB_SPECS_LOAD = 1`, `TAB_GRAPHICS = 2`), zero-scroll on `1280x720` & `1560x720`.
+- **`DrivingHUD` (`ui/DrivingHUD.gd`):** Batched mobile HUD (`<= 18` DC), Safe Area `19.5:9` mobile-guarded, `DEVICE_ID_EMULATION` suppressed, optional Right PiP Mirror overlay, Door/Luggage/Kneel/Quick-Look controls.
+- **`AudioManager` (`world/AudioManager.gd`):** Leak-free synthesized diesel RPM/load + turbo + air-brake + retarder + door/luggage + suspension + VN air-horn audio (`0` ObjectDB/Resource leaks on Dummy & WASAPI).

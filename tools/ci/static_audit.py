@@ -103,7 +103,7 @@ def main() -> int:
                 except OSError as exc:
                     errors.append(f"[GLB] Unreadable GLB {rel}: {exc}")
 
-            if lower.endswith(".import"):
+            if lower.endswith(".import") and not lower.startswith("assets/models/buses/staging/"):
                 try:
                     with open(fpath, "r", encoding="utf-8") as imp_f:
                         imp_text = imp_f.read()
@@ -160,6 +160,7 @@ def main() -> int:
 
     required_paths = [
         "project.godot",
+        "export_presets.cfg",
         "AGENTS.md",
         "ROADMAP.md",
         "core/EventBus.gd",
@@ -172,8 +173,24 @@ def main() -> int:
         "scenes/Main.tscn",
         "assets/routes_baked/rt00_test_corridor.scn",
         "tools/pipeline/bake_route_cache.gd",
+        "tools/pipeline/verify_bus_asset.py",
+        "data/buses.json",
         "data/routes.json",
         "data/economy.json",
+        "assets/models/buses/vn_bluesky_45.glb",
+        "assets/models/buses/staging/.gdignore",
+        "assets/textures/liveries/vn_bluesky_45_default.png",
+        "assets/textures/liveries/vn_bluesky_45_template.png",
+        "assets/textures/vehicles/bus_contact_ao.png",
+        "gameplay/VehiclePhysics.gd",
+        "gameplay/BusController.gd",
+        "gameplay/CockpitAnimator.gd",
+        "gameplay/CameraRig.gd",
+        "world/AudioManager.gd",
+        "ui/DrivingHUD.gd",
+        "ui/TelemetryOverlay.gd",
+        "tests/audit/test_wave0_studio_boot.gd",
+        "tests/audit/test_wave1_v0112_bluesky_physics.gd",
         "docs/studio/STUDIO_CHARTER.md",
         "docs/studio/TECH_CONTRACTS.md",
         "docs/studio/SPRINT_BOARD.md",
@@ -186,6 +203,41 @@ def main() -> int:
     for rp in required_paths:
         if not os.path.isfile(os.path.join(REPO_ROOT, rp)):
             errors.append(f"[MISSING] Required studio/project file absent: {rp}")
+
+    export_presets_path = os.path.join(REPO_ROOT, "export_presets.cfg")
+    if os.path.isfile(export_presets_path):
+        try:
+            with open(export_presets_path, "r", encoding="utf-8") as epf:
+                ep_lines = [ln.strip() for ln in epf.read().splitlines() if ln.strip()]
+            staging_excl_count = sum(
+                1
+                for ln in ep_lines
+                if ln.startswith("exclude_filter=") and "assets/models/buses/staging/*" in ln
+            )
+            if staging_excl_count < 2:
+                errors.append(
+                    f"[EXPORT_PRESETS] Expected 'assets/models/buses/staging/*' in both iOS & Android "
+                    f"exclude_filter lines (>=2), found {staging_excl_count}"
+                )
+            required_empty_signing = [
+                'application/app_store_team_id=""',
+                'keystore/debug=""',
+                'keystore/debug_user=""',
+                'keystore/debug_password=""',
+                'keystore/release=""',
+                'keystore/release_user=""',
+                'keystore/release_password=""',
+            ]
+            for req_empty in required_empty_signing:
+                key_prefix = req_empty.split("=", 1)[0] + "="
+                matching = [ln for ln in ep_lines if ln.startswith(key_prefix)]
+                if len(matching) != 1 or matching[0] != req_empty:
+                    errors.append(
+                        f"[EXPORT_PRESETS] Signing credential placeholder mismatch for {key_prefix} "
+                        f"(expected exact 1 empty occurrence '{req_empty}', found {matching})"
+                    )
+        except OSError as exc:
+            errors.append(f"[EXPORT_PRESETS] Failed reading export_presets.cfg: {exc}")
 
     proj_path = os.path.join(REPO_ROOT, "project.godot")
     if os.path.isfile(proj_path):

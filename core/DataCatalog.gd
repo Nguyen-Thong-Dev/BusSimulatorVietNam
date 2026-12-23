@@ -13,9 +13,21 @@ func _ready() -> void:
 
 
 func reload_all() -> void:
-	buses = {}
+	buses = _load_json_dict("res://data/buses.json")
 	routes = _load_json_dict("res://data/routes.json")
 	economy = _load_json_dict("res://data/economy.json")
+
+
+func get_default_bus() -> Dictionary:
+	var primary: Dictionary = get_bus_by_id(GameConstants.DEFAULT_PRIMARY_BUS_ID)
+	if not primary.is_empty():
+		return primary
+	var raw_list: Variant = buses.get("buses", [])
+	if raw_list is Array and not (raw_list as Array).is_empty():
+		var first: Variant = (raw_list as Array)[0]
+		if first is Dictionary:
+			return first as Dictionary
+	return {}
 
 
 func get_bus_by_id(bus_id: String) -> Dictionary:

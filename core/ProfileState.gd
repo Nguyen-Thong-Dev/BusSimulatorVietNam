@@ -1,23 +1,51 @@
 extends Node
 
-# Player Career, Fleet, Livery & Settings Persistence (Autoload: ProfileState)
-# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7)
+# Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
+# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7 & Section 12)
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
 const SHADER_CACHE_VERSION_FILE: String = "user://shader_cache_version.txt"
 
 const DEFAULT_BALANCE_VND: int = 25000000
-const DEFAULT_ACTIVE_BUS_ID: String = ""
-const DEFAULT_ACTIVE_LIVERY_PATH: String = ""
+const DEFAULT_ACTIVE_BUS_ID: String = "vn_bluesky_45"
+const DEFAULT_ACTIVE_LIVERY_PATH: String = "res://assets/textures/liveries/vn_bluesky_45_default.png"
 const DEFAULT_MASTER_VOLUME: float = 0.85
 const DEFAULT_GRAPHICS_QUALITY: String = "high"
 const DEFAULT_TARGET_FPS: int = 60
+const DEFAULT_STEERING_MODE: int = GameConstants.SteeringMode.WHEEL
+const DEFAULT_GEARBOX_MODE: int = GameConstants.GearboxMode.AUTO
+const DEFAULT_MIRRORS_ENABLED: bool = true
+const DEFAULT_RIGHT_PIP_MIRROR_ENABLED: bool = false
+const DEFAULT_COCKPIT_SEAT_SUSPENSION: bool = true
+const DEFAULT_HIDE_AUX_HUD_IN_COCKPIT: bool = false
+const DEFAULT_TELEMETRY_OVERLAY_ENABLED: bool = false
+const DEFAULT_ABS_ENABLED: bool = true
+const DEFAULT_TCS_ENABLED: bool = true
+const DEFAULT_HILL_ASSIST_ENABLED: bool = true
+const DEFAULT_AUTO_KNEEL_ON_DOOR: bool = true
+const DEFAULT_PASSENGER_COUNT: int = 28
+const DEFAULT_LUGGAGE_MASS_KG: float = 420.0
+const DEFAULT_FUEL_FILL_RATIO: float = 0.85
 
 var balance_vnd: int = DEFAULT_BALANCE_VND
-var owned_buses: Array[String] = []
+var owned_buses: Array[String] = [DEFAULT_ACTIVE_BUS_ID]
 var active_bus_id: String = DEFAULT_ACTIVE_BUS_ID
 var active_livery_path: String = DEFAULT_ACTIVE_LIVERY_PATH
+var steering_mode: int = DEFAULT_STEERING_MODE
+var gearbox_mode: int = DEFAULT_GEARBOX_MODE
+var mirrors_enabled: bool = DEFAULT_MIRRORS_ENABLED
+var right_pip_mirror_enabled: bool = DEFAULT_RIGHT_PIP_MIRROR_ENABLED
+var cockpit_seat_suspension: bool = DEFAULT_COCKPIT_SEAT_SUSPENSION
+var hide_aux_hud_in_cockpit: bool = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
+var telemetry_overlay_enabled: bool = DEFAULT_TELEMETRY_OVERLAY_ENABLED
+var abs_enabled: bool = DEFAULT_ABS_ENABLED
+var tcs_enabled: bool = DEFAULT_TCS_ENABLED
+var hill_assist_enabled: bool = DEFAULT_HILL_ASSIST_ENABLED
+var auto_kneel_on_door: bool = DEFAULT_AUTO_KNEEL_ON_DOOR
+var passenger_count: int = DEFAULT_PASSENGER_COUNT
+var luggage_mass_kg: float = DEFAULT_LUGGAGE_MASS_KG
+var fuel_fill_ratio: float = DEFAULT_FUEL_FILL_RATIO
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var graphics_quality: String = get_platform_default_graphics_quality()
 var target_fps: int = DEFAULT_TARGET_FPS
@@ -79,9 +107,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.11")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.12")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.11"
+		ver = "0.1.12"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -150,8 +178,6 @@ func _remove_dir_contents_recursive(abs_dir: String) -> void:
 					child_files.append(child_abs)
 			entry = da.get_next()
 		da.list_dir_end()
-	# Preserve subdirectories created at engine boot by ShaderRD (Main::setup2)
-	# so ShaderRD::_save_to_cache() writes all newly pre-warmed .cache files cleanly.
 	for sub_abs: String in child_dirs:
 		_remove_dir_contents_recursive(sub_abs)
 	for file_abs: String in child_files:
@@ -160,9 +186,23 @@ func _remove_dir_contents_recursive(abs_dir: String) -> void:
 
 func reset_to_defaults() -> void:
 	balance_vnd = DEFAULT_BALANCE_VND
-	owned_buses = []
+	owned_buses = [DEFAULT_ACTIVE_BUS_ID]
 	active_bus_id = DEFAULT_ACTIVE_BUS_ID
 	active_livery_path = DEFAULT_ACTIVE_LIVERY_PATH
+	steering_mode = DEFAULT_STEERING_MODE
+	gearbox_mode = DEFAULT_GEARBOX_MODE
+	mirrors_enabled = DEFAULT_MIRRORS_ENABLED
+	right_pip_mirror_enabled = DEFAULT_RIGHT_PIP_MIRROR_ENABLED
+	cockpit_seat_suspension = DEFAULT_COCKPIT_SEAT_SUSPENSION
+	hide_aux_hud_in_cockpit = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
+	telemetry_overlay_enabled = DEFAULT_TELEMETRY_OVERLAY_ENABLED
+	abs_enabled = DEFAULT_ABS_ENABLED
+	tcs_enabled = DEFAULT_TCS_ENABLED
+	hill_assist_enabled = DEFAULT_HILL_ASSIST_ENABLED
+	auto_kneel_on_door = DEFAULT_AUTO_KNEEL_ON_DOOR
+	passenger_count = DEFAULT_PASSENGER_COUNT
+	luggage_mass_kg = DEFAULT_LUGGAGE_MASS_KG
+	fuel_fill_ratio = DEFAULT_FUEL_FILL_RATIO
 	master_volume = DEFAULT_MASTER_VOLUME
 	graphics_quality = get_platform_default_graphics_quality()
 	target_fps = DEFAULT_TARGET_FPS
@@ -222,6 +262,20 @@ func to_dictionary() -> Dictionary:
 		"owned_buses": buses_export,
 		"active_bus_id": active_bus_id,
 		"active_livery_path": active_livery_path,
+		"steering_mode": steering_mode,
+		"gearbox_mode": gearbox_mode,
+		"mirrors_enabled": mirrors_enabled,
+		"right_pip_mirror_enabled": right_pip_mirror_enabled,
+		"cockpit_seat_suspension": cockpit_seat_suspension,
+		"hide_aux_hud_in_cockpit": hide_aux_hud_in_cockpit,
+		"telemetry_overlay_enabled": telemetry_overlay_enabled,
+		"abs_enabled": abs_enabled,
+		"tcs_enabled": tcs_enabled,
+		"hill_assist_enabled": hill_assist_enabled,
+		"auto_kneel_on_door": auto_kneel_on_door,
+		"passenger_count": passenger_count,
+		"luggage_mass_kg": luggage_mass_kg,
+		"fuel_fill_ratio": fuel_fill_ratio,
 		"master_volume": master_volume,
 		"graphics_quality": graphics_quality,
 		"target_fps": target_fps,
@@ -229,7 +283,7 @@ func to_dictionary() -> Dictionary:
 
 
 func apply_from_dictionary(d: Dictionary) -> void:
-	balance_vnd = _safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND)
+	balance_vnd = maxi(_safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND), 0)
 
 	var loaded_buses: Array[String] = []
 	var raw_buses: Variant = d.get("owned_buses", null)
@@ -239,10 +293,37 @@ func apply_from_dictionary(d: Dictionary) -> void:
 				var bus_id: String = (item as String).strip_edges()
 				if not bus_id.is_empty() and not loaded_buses.has(bus_id):
 					loaded_buses.append(bus_id)
+	if not loaded_buses.has(DEFAULT_ACTIVE_BUS_ID):
+		loaded_buses.insert(0, DEFAULT_ACTIVE_BUS_ID)
 	owned_buses = loaded_buses
 
-	active_bus_id = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
-	active_livery_path = _safe_string(d, "active_livery_path", DEFAULT_ACTIVE_LIVERY_PATH)
+	var loaded_active_bus: String = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
+	# Migrate legacy/removed bus IDs cleanly onto the official primary bus (vn_bluesky_45)
+	if loaded_active_bus.is_empty() or loaded_active_bus == "vn_sleeper_40":
+		active_bus_id = DEFAULT_ACTIVE_BUS_ID
+	else:
+		active_bus_id = loaded_active_bus
+
+	var loaded_livery: String = _safe_string(d, "active_livery_path", DEFAULT_ACTIVE_LIVERY_PATH).strip_edges()
+	if loaded_livery.is_empty() or loaded_livery.contains("vn_sleeper_40"):
+		active_livery_path = DEFAULT_ACTIVE_LIVERY_PATH
+	else:
+		active_livery_path = loaded_livery
+
+	steering_mode = clampi(_safe_int(d, "steering_mode", DEFAULT_STEERING_MODE), GameConstants.SteeringMode.WHEEL, GameConstants.SteeringMode.TILT_GYRO)
+	gearbox_mode = clampi(_safe_int(d, "gearbox_mode", DEFAULT_GEARBOX_MODE), GameConstants.GearboxMode.AUTO, GameConstants.GearboxMode.MANUAL)
+	mirrors_enabled = _safe_bool(d, "mirrors_enabled", DEFAULT_MIRRORS_ENABLED)
+	right_pip_mirror_enabled = _safe_bool(d, "right_pip_mirror_enabled", DEFAULT_RIGHT_PIP_MIRROR_ENABLED)
+	cockpit_seat_suspension = _safe_bool(d, "cockpit_seat_suspension", DEFAULT_COCKPIT_SEAT_SUSPENSION)
+	hide_aux_hud_in_cockpit = _safe_bool(d, "hide_aux_hud_in_cockpit", DEFAULT_HIDE_AUX_HUD_IN_COCKPIT)
+	telemetry_overlay_enabled = _safe_bool(d, "telemetry_overlay_enabled", DEFAULT_TELEMETRY_OVERLAY_ENABLED)
+	abs_enabled = _safe_bool(d, "abs_enabled", DEFAULT_ABS_ENABLED)
+	tcs_enabled = _safe_bool(d, "tcs_enabled", DEFAULT_TCS_ENABLED)
+	hill_assist_enabled = _safe_bool(d, "hill_assist_enabled", DEFAULT_HILL_ASSIST_ENABLED)
+	auto_kneel_on_door = _safe_bool(d, "auto_kneel_on_door", DEFAULT_AUTO_KNEEL_ON_DOOR)
+	passenger_count = clampi(_safe_int(d, "passenger_count", DEFAULT_PASSENGER_COUNT), 0, 45)
+	luggage_mass_kg = clampf(_safe_float(d, "luggage_mass_kg", DEFAULT_LUGGAGE_MASS_KG), 0.0, 900.0)
+	fuel_fill_ratio = clampf(_safe_float(d, "fuel_fill_ratio", DEFAULT_FUEL_FILL_RATIO), 0.05, 1.0)
 	master_volume = clampf(_safe_float(d, "master_volume", DEFAULT_MASTER_VOLUME), 0.0, 1.0)
 
 	var loaded_quality: String = _safe_string(d, "graphics_quality", get_platform_default_graphics_quality()).strip_edges().to_lower()

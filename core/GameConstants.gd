@@ -41,8 +41,27 @@ const DLC_HASH_CHUNK_BYTES: int = 1048576
 const RETARDER_MAX_LEVEL: int = 3
 const AIR_PRESSURE_MAX_BAR: float = 10.0
 const AIR_PRESSURE_LOW_BAR: float = 4.5
+const AIR_PRESSURE_SPRING_LOCK_BAR: float = 3.5
+const BRAKE_TEMP_AMBIENT_C: float = 45.0
+const BRAKE_TEMP_FADE_START_C: float = 320.0
+const BRAKE_TEMP_MAX_C: float = 650.0
+const KNEEL_OFFSET_M: float = 0.06
+const PASSENGER_AVG_MASS_KG: float = 65.0
+const DIESEL_DENSITY_KG_PER_L: float = 0.84
 
-# --- Steering, Camera, Weather, Drivetrain & Time Enums ---
+# --- Primary Flagship Bus Asset Defaults (v0.1.12) ---
+const DEFAULT_PRIMARY_BUS_ID: String = "vn_bluesky_45"
+const DEFAULT_PRIMARY_BUS_GLB: String = "res://assets/models/buses/vn_bluesky_45.glb"
+const DEFAULT_LIVERY_PATH: String = "res://assets/textures/liveries/vn_bluesky_45_default.png"
+const TEMPLATE_LIVERY_PATH: String = "res://assets/textures/liveries/vn_bluesky_45_template.png"
+
+# --- Steering, Camera, Weather, Drivetrain, Luggage & Time Enums ---
+enum LuggageDoorMode {
+	CLOSED = 0,
+	RIGHT_ONLY = 1,
+	LEFT_ONLY = 2,
+	ALL_OPEN = 3,
+}
 enum SteeringMode {
 	WHEEL = 0,
 	BUTTONS = 1,

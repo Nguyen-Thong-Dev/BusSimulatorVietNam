@@ -1,0 +1,173 @@
+{
+	"schema_version": 2,
+	"default_bus_id": "vn_bluesky_45",
+	"buses": [
+		{
+			"id": "vn_bluesky_45",
+			"name": "BlueSky 45 Touring (BS-120S)",
+			"short_name": "BlueSky 45",
+			"is_default": true,
+			"class_vi": "Xe Khach 45 Cho Duong Dai",
+			"price_vnd": 0,
+			"glb_path": "res://assets/models/buses/vn_bluesky_45.glb",
+			"default_livery_path": "res://assets/textures/liveries/vn_bluesky_45_default.png",
+			"template_livery_path": "res://assets/textures/liveries/vn_bluesky_45_template.png",
+			"contact_ao_path": "res://assets/textures/vehicles/bus_contact_ao.png",
+			"dimensions": {
+				"length": 12.18,
+				"width": 2.50,
+				"height": 3.56,
+				"wheelbase": 6.20,
+				"front_overhang": 2.69,
+				"rear_overhang": 3.29,
+				"front_track": 2.12,
+				"rear_track": 2.00,
+				"wheel_radius": 0.51,
+				"tire_spec": "295/80R22.5",
+				"turning_radius_m": 11.5
+			},
+			"engine": {
+				"model": "BS-D950 9.5L I6 Turbo Intercooler",
+				"displacement_l": 9.5,
+				"cylinders": 6,
+				"fuel_type": "Diesel",
+				"max_power_hp": 375.0,
+				"max_power_kw": 276.0,
+				"max_power_rpm": 1900.0,
+				"max_torque_nm": 1800.0,
+				"peak_torque_rpm_range": [1000, 1400],
+				"idle_rpm": 620.0,
+				"redline_rpm": 2250.0,
+				"max_turbo_bar": 2.1,
+				"turbo_spool_rate": 1.85,
+				"engine_brake_nm": 420.0,
+				"torque_curve": [
+					[600, 920],
+					[800, 1280],
+					[1000, 1740],
+					[1200, 1800],
+					[1400, 1800],
+					[1600, 1680],
+					[1900, 1390],
+					[2100, 1120],
+					[2250, 760]
+				]
+			},
+			"drivetrain": {
+				"layout": "RWD",
+				"gearbox_model": "BS-6MT 6-Cap",
+				"gear_ratios": [6.39, 3.97, 2.40, 1.48, 1.00, 0.73],
+				"reverse_ratio": 6.13,
+				"final_drive": 3.909,
+				"efficiency": 0.89,
+				"max_speed_kmh": 110.0,
+				"auto_upshift_rpm": 1880.0,
+				"auto_downshift_rpm": 1080.0
+			},
+			"mass_and_load": {
+				"curb_mass_kg": 12800.0,
+				"max_gvw_kg": 17200.0,
+				"front_weight_bias": 0.38,
+				"max_passengers": 45,
+				"passenger_mass_kg": 65.0,
+				"max_luggage_kg": 900.0,
+				"fuel_capacity_l": 380.0,
+				"fuel_density_kg_l": 0.84,
+				"base_cog_local": [0.0, 1.18, 0.35],
+				"passenger_cog_local": [0.0, 1.92, 0.65],
+				"luggage_cog_local": [0.0, 0.86, -0.24],
+				"fuel_cog_local": [0.0, 0.62, -0.80]
+			},
+			"suspension": {
+				"system_name": "Bau Hoi Khi Nen ECAS 6 Bong (2 Truoc + 4 Sau)",
+				"bellows_front": 2,
+				"bellows_rear": 4,
+				"rest_length_m": 0.42,
+				"max_travel_m": 0.22,
+				"front_stiffness_n_m": 155000.0,
+				"rear_stiffness_n_m": 235000.0,
+				"polytropic_gamma": 1.35,
+				"bump_damping": 16500.0,
+				"rebound_damping": 23500.0,
+				"front_arb_n_m": 68000.0,
+				"rear_arb_n_m": 115000.0,
+				"auto_level_rate": 0.55,
+				"kneel_offset_m": 0.06
+			},
+			"steering": {
+				"max_inner_deg": 45.0,
+				"ackermann_ratio": 1.0,
+				"steering_wheel_lock_deg": 540.0,
+				"speed_assist_min_scale": 0.36,
+				"caster_return_rate": 3.4
+			},
+			"tires": {
+				"dry_peak_mu": 0.85,
+				"wet_peak_mu": 0.46,
+				"rear_dual_capacity_mult": 1.55,
+				"cornering_stiffness_front": 105000.0,
+				"cornering_stiffness_rear": 162000.0,
+				"rolling_resistance_crr": 0.0068,
+				"aero_cd": 0.58,
+				"frontal_area_m2": 8.4
+			},
+			"braking": {
+				"air_max_bar": 10.0,
+				"air_low_bar": 4.5,
+				"air_spring_lock_bar": 3.5,
+				"max_service_torque_nm": 38000.0,
+				"front_brake_bias": 0.44,
+				"retarder_max_nm": 2800.0,
+				"retarder_levels": [0.0, 0.35, 0.70, 1.0],
+				"brake_ambient_c": 45.0,
+				"brake_fade_start_c": 320.0,
+				"brake_max_c": 650.0
+			},
+			"wheels": [
+				{
+					"name": "Wheel_FL",
+					"pivot": [-1.06, 0.51, -3.35],
+					"steered": true,
+					"driven": false,
+					"dual": false
+				},
+				{
+					"name": "Wheel_FR",
+					"pivot": [1.06, 0.51, -3.35],
+					"steered": true,
+					"driven": false,
+					"dual": false
+				},
+				{
+					"name": "Wheel_RL",
+					"pivot": [-1.00, 0.51, 2.85],
+					"steered": false,
+					"driven": true,
+					"dual": true
+				},
+				{
+					"name": "Wheel_RR",
+					"pivot": [1.00, 0.51, 2.85],
+					"steered": false,
+					"driven": true,
+					"dual": true
+				}
+			],
+			"optics": {
+				"cockpit_eye": [-0.64, 2.14, -4.18],
+				"fov_deg": 52.0,
+				"pitch_deg": -14.0,
+				"yaw_deg": -2.0,
+				"mirror_l_pos": [-1.42, 2.32, -5.54],
+				"mirror_l_yaw": 171.2,
+				"mirror_r_pos": [1.385, 2.34, -6.00],
+				"mirror_r_yaw": -170.5,
+				"mirror_pitch": -5.5,
+				"mirror_fov": 44.0,
+				"reverse_cam": [0.0, 3.12, 6.26],
+				"headlight_l": [-0.95, 0.78, -5.92],
+				"headlight_r": [0.95, 0.78, -5.92]
+			}
+		}
+	]
+}

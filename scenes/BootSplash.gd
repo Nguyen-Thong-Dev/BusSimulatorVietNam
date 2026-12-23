@@ -1,7 +1,7 @@
 class_name BootSplash
 extends Control
 
-# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.11)
+# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.12)
 # - Strictly 100% pure 2D Control (0 Node3D, 0 SubViewports, 0 emojis at all times)
 # - Stage 0 (0%): Presents Frame 1 immediately (< 50 ms) to dismiss the native Godot splash
 #   screen and yield to the iOS CADisplayLink / UIKit run loop (#105921).
@@ -201,6 +201,13 @@ func _build_shader_catalog() -> void:
 		{"albT": true, "norm": true, "ao": true, "uv2": false, "cm": 2},
 		{"albT": true, "norm": true, "ao": true, "uv2": false, "cm": 2, "vcol": true},
 		{"albT": true, "norm": true, "ao": true, "uv2": false, "cc": true, "cm": 2},
+		{"albT": true, "norm": true, "ao": true, "uv2": false, "cc": true},
+		{"albT": true, "sh": 0},
+		{"tr": 1, "cc": true},
+		{"emis": true, "cc": true},
+		{"norm": true},
+		{"cc": true},
+		{"albT": true, "emis": true, "emisT": true, "eo": 0},
 		{"tr": 4, "cm": 2},
 		{"tr": 4, "cm": 2, "vcol": true},
 		{"tr": 4, "cc": true, "cm": 2},
@@ -250,6 +257,23 @@ func _build_asset_queue() -> void:
 		# Pre-baked route cache (checked via ResourceLoader.exists for .scn or .res)
 		"res://assets/routes_baked/rt00_test_corridor.scn",
 		"res://assets/routes_baked/rt00_test_corridor.res",
+		# Primary flagship bus GLB, default 2K livery & contact shadow AO (v0.1.12)
+		"res://assets/models/buses/vn_bluesky_45.glb",
+		"res://assets/textures/liveries/vn_bluesky_45_default.png",
+		"res://assets/textures/vehicles/bus_contact_ao.png",
+		# 12 Synthesized Bus Audio WAVs (v0.1.12)
+		"res://assets/audio/diesel_idle.wav",
+		"res://assets/audio/diesel_load.wav",
+		"res://assets/audio/turbo_whistle.wav",
+		"res://assets/audio/retarder_whine.wav",
+		"res://assets/audio/air_brake_hiss.wav",
+		"res://assets/audio/parking_brake_pssh.wav",
+		"res://assets/audio/door_pneumatic.wav",
+		"res://assets/audio/luggage_latch.wav",
+		"res://assets/audio/suspension_thump.wav",
+		"res://assets/audio/low_air_beep.wav",
+		"res://assets/audio/turn_tick.wav",
+		"res://assets/audio/air_horn_vn.wav",
 		# Sky shader & initial Day skybox only (Sunset/Night load on-demand)
 		"res://shaders/vn_tropical_sky.gdshader",
 		"res://assets/textures/sky/sky_vn_day.jpg",
@@ -277,6 +301,11 @@ func _build_asset_queue() -> void:
 		"res://assets/textures/world/rock_cliff_normal.png",
 		"res://assets/textures/world/terrain_detail_normal.png",
 	]
+
+	if ProfileState != null:
+		var prof_livery: String = ProfileState.active_livery_path.strip_edges()
+		if prof_livery.begins_with("res://") and ResourceLoader.exists(prof_livery):
+			candidates.append(prof_livery)
 
 	var seen: Dictionary = {}
 	# Place MAIN_SCENE_PATH first (index 0) so background GDScript dependency loading
@@ -605,13 +634,13 @@ func _ensure_ui() -> void:
 	if sub_lbl == null:
 		sub_lbl = Label.new()
 		sub_lbl.name = "SubtitleLabel"
-		sub_lbl.text = "Xe Khach Giuong Nam - v0.1.11"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.12"
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_lbl.add_theme_font_size_override("font_size", 14)
 		sub_lbl.add_theme_color_override("font_color", Color(0.56, 0.80, 0.98, 0.95))
 		vbox.add_child(sub_lbl)
 	else:
-		sub_lbl.text = "Xe Khach Giuong Nam - v0.1.11"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.12"
 
 	var divider: ColorRect = vbox.get_node_or_null("Divider") as ColorRect
 	if divider == null:
