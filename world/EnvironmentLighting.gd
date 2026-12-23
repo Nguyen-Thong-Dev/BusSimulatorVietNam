@@ -1,28 +1,31 @@
 class_name EnvironmentLighting
 extends Node3D
 
-# Vietnamese Tropical Lighting, Sky Shader, ReflectionProbe & Quality Controller (v0.1.11)
-# Forward Mobile Vulkan/Metal Safe — tuned strictly to ADR-0004 luminance readability targets:
-#   - DAY / SUNSET: clipped > 0.98 < 1.5%, crushed < 0.06 < 5.0%, mean_luma ~ 0.44-0.54
-#   - NIGHT: readable cobalt moonlit silhouette with dramatic bus dual-headlight contrast
+# Vietnamese Tropical AgX Lighting, Sky Shader, Bus ReflectionProbe & Mirror Environment Controller (v0.1.13)
+# Truckers of Europe 3 Graphics Overhaul — Forward Mobile Metal (iOS) / Vulkan (Android) Safe:
+#   - AgX filmic tonemapping (white = 6.0), MSAA 2X on medium/high across all platforms
+#   - 2K equirectangular sky panoramas + direct HDRI drop-in via set_custom_hdri_panorama()
+#   - Oblique 40 deg raking Day sun casting crisp A-pillar & SteeringWheel shadows onto dashboard
+#   - Stripped Mirror Environment (AgX + Sky IBL, zero Glow/Fog/Adjustments/SSAO/SSIL/SDFGI/VolFog)
+#   - Sole Bus Child ReflectionProbe bound via register_bus_reflection_probe() (zero duplicate probe,
+#     strictly locked to UPDATE_ONCE per BUG-V017-001)
 
 const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
 const SKY_TEX_SUNSET_PATH: String = "res://assets/textures/sky/sky_vn_sunset.jpg"
 const SKY_TEX_NIGHT_PATH: String = "res://assets/textures/sky/sky_vn_night.jpg"
 
-const PROBE_HEIGHT_OFFSET_M: float = 12.0
-const PROBE_MOVE_THRESHOLD_M: float = 75.0
-const PROBE_MOVE_THRESHOLD_SQ: float = PROBE_MOVE_THRESHOLD_M * PROBE_MOVE_THRESHOLD_M
 const WET_ACTIVE_THRESHOLD: float = 0.15
 
 var _world_env: WorldEnvironment = null
 var _env: Environment = null
+var _mirror_env: Environment = null
 var _sky: Sky = null
 var _sky_shader: Shader = null
 var _sky_shader_mat: ShaderMaterial = null
 var _fallback_sky_mat: ProceduralSkyMaterial = null
 var _active_sky_tex: Texture2D = null
+var _custom_hdri_tex: Texture2D = null
 var _active_sky_preset: int = -1
 
 var _sun_light: DirectionalLight3D = null
@@ -32,9 +35,6 @@ var _current_preset: int = GameConstants.TimePreset.DAY
 var _graphics_quality: String = "high"
 var _wetness: float = 0.0
 
-var _has_probe_pos: bool = false
-var _last_probe_focus_pos: Vector3 = Vector3.ZERO
-var _probe_initial_placed: bool = false
 var _sky_refresh_pending: bool = false
 var _initial_boot_frames_settled: bool = false
 
@@ -55,16 +55,14 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _sky_refresh_pending:
 		# Frame 0 finished refreshing the Sky radiance cubemap in REALTIME mode; return to
-		# cached QUALITY mode with zero per-frame sky cubemap baking. ReflectionProbe stays
-		# permanently in UPDATE_ONCE (never toggled to UPDATE_ALWAYS — avoids Vulkan MSAA_2X
-		# VK_ERROR_DEVICE_LOST / framebuffer corruption, BUG-V017-001).
+		# cached QUALITY mode with zero per-frame sky cubemap baking. Registered bus
+		# ReflectionProbe stays permanently in UPDATE_ONCE (BUG-V017-001 safety).
 		if _sky != null:
 			_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		_sky_refresh_pending = false
 	if not _initial_boot_frames_settled:
 		_initial_boot_frames_settled = true
-		if _reflection_probe != null and is_instance_valid(_reflection_probe):
-			_reflection_probe.visible = (_graphics_quality != "low")
+		_sync_registered_probe_state()
 	if not _sky_refresh_pending and _initial_boot_frames_settled:
 		set_process(false)
 
@@ -76,10 +74,13 @@ func _exit_tree() -> void:
 	set_process(false)
 	if _reflection_probe != null and is_instance_valid(_reflection_probe):
 		_reflection_probe.visible = false
+	_reflection_probe = null
 	if _world_env != null and is_instance_valid(_world_env):
 		_world_env.environment = null
 	if _env != null:
 		_env.sky = null
+	if _mirror_env != null:
+		_mirror_env.sky = null
 	if _sky != null:
 		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		_sky.sky_material = null
@@ -90,9 +91,13 @@ func _exit_tree() -> void:
 	_fallback_sky_mat = null
 	_sky_shader = null
 	_active_sky_tex = null
+	_custom_hdri_tex = null
 	_active_sky_preset = -1
 	_sky = null
 	_env = null
+	_mirror_env = null
+	_world_env = null
+	_sun_light = null
 
 
 func _ensure_nodes() -> void:
@@ -104,33 +109,46 @@ func _ensure_nodes() -> void:
 
 	_load_sky_assets()
 
-	_fallback_sky_mat = ProceduralSkyMaterial.new()
-	if _sky_shader != null:
+	if _fallback_sky_mat == null:
+		_fallback_sky_mat = ProceduralSkyMaterial.new()
+	if _sky_shader != null and _sky_shader_mat == null:
 		_sky_shader_mat = ShaderMaterial.new()
 		_sky_shader_mat.shader = _sky_shader
-	else:
-		_sky_shader_mat = null
 
-	_sky = Sky.new()
-	_sky.sky_material = _sky_shader_mat if _sky_shader_mat != null else _fallback_sky_mat
-	_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	if _sky == null:
+		_sky = Sky.new()
+		_sky.sky_material = _sky_shader_mat if _sky_shader_mat != null else _fallback_sky_mat
+		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 
-	_env = Environment.new()
-	_env.background_mode = Environment.BG_SKY
-	_env.sky = _sky
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_white = 4.5
-	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 1.0
-	_env.adjustment_contrast = 1.04
-	_env.adjustment_saturation = 1.03
-	_env.sdfgi_enabled = false
-	_env.ssao_enabled = false
-	_env.ssil_enabled = false
-	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_aerial_perspective = 0.48
+	if _env == null:
+		_env = Environment.new()
+		_env.background_mode = Environment.BG_SKY
+		_env.sky = _sky
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		_env.ambient_light_sky_contribution = 1.0
+		_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		_env.tonemap_white = 6.0
+		_env.adjustment_enabled = true
+		_env.adjustment_brightness = 1.0
+		_env.adjustment_contrast = 1.08
+		_env.adjustment_saturation = 1.08
+		_env.ssao_enabled = false
+		_env.ssil_enabled = false
+		_env.sdfgi_enabled = false
+		_env.volumetric_fog_enabled = false
+		_env.fog_enabled = true
+		_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		_env.fog_aerial_perspective = 0.70
+		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		_env.glow_hdr_threshold = 1.0
+		_env.glow_bloom = 0.05
+		_env.glow_strength = 0.65
+		_env.glow_intensity = 0.35
 	_world_env.environment = _env
+
+	if _mirror_env == null:
+		_mirror_env = Environment.new()
+		_sync_mirror_environment()
 
 	_sun_light = get_node_or_null("SunMoonLight") as DirectionalLight3D
 	if _sun_light == null:
@@ -143,33 +161,13 @@ func _ensure_nodes() -> void:
 	_sun_light.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun_light.directional_shadow_split_1 = 0.25
-	_sun_light.directional_shadow_max_distance = 150.0
+	_sun_light.directional_shadow_split_1 = 0.28
+	_sun_light.directional_shadow_max_distance = 70.0
 	_sun_light.directional_shadow_blend_splits = true
-	_sun_light.directional_shadow_fade_start = 0.85
-	_sun_light.shadow_bias = 0.04
-	_sun_light.shadow_normal_bias = 1.2
-	_sun_light.shadow_blur = 1.4
-
-	_reflection_probe = get_node_or_null("BusEnvReflectionProbe") as ReflectionProbe
-	if _reflection_probe == null:
-		_reflection_probe = ReflectionProbe.new()
-		_reflection_probe.name = "BusEnvReflectionProbe"
-		add_child(_reflection_probe)
-
-	# Corridor-wide static UPDATE_ONCE probe (NEVER switched to UPDATE_ALWAYS at runtime,
-	# avoiding Forward Mobile Vulkan MSAA_2X framebuffer corruption / VK_ERROR_DEVICE_LOST).
-	# AMBIENT_DISABLED lets live Sky radiance drive diffuse ambient across Day/Sunset/Night cleanly.
-	_reflection_probe.size = Vector3(3200.0, 220.0, 3200.0)
-	_reflection_probe.blend_distance = 0.0
-	_reflection_probe.enable_shadows = false
-	_reflection_probe.cull_mask = GameConstants.VISUAL_LAYER_WORLD
-	_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	_reflection_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-	_reflection_probe.interior = false
-	_reflection_probe.box_projection = false
-	_reflection_probe.max_distance = 150.0
-	_reflection_probe.intensity = 0.95
+	_sun_light.directional_shadow_fade_start = 0.82
+	_sun_light.shadow_bias = 0.05
+	_sun_light.shadow_normal_bias = 1.5
+	_sun_light.shadow_blur = 1.2
 
 
 func _load_sky_assets() -> void:
@@ -178,6 +176,9 @@ func _load_sky_assets() -> void:
 
 
 func _get_or_load_sky_texture(preset: int) -> Texture2D:
+	if _custom_hdri_tex != null:
+		return _custom_hdri_tex
+
 	var norm_preset: int = posmod(preset, 3)
 	if _active_sky_tex != null and _active_sky_preset == norm_preset:
 		return _active_sky_tex
@@ -232,6 +233,39 @@ func _sanitize_quality(quality: String) -> String:
 	return "high"
 
 
+# ---------------------------------------------------------------------------
+# Frozen Public APIs (TECH_CONTRACTS.md Section 13.2)
+# ---------------------------------------------------------------------------
+func set_custom_hdri_panorama(tex: Texture2D) -> void:
+	if _env == null or _sky == null or _sun_light == null:
+		_ensure_nodes()
+	_custom_hdri_tex = tex
+	if _custom_hdri_tex == null:
+		_active_sky_preset = -1
+	_apply_current_lighting_state(false)
+	_schedule_sky_radiance_refresh()
+
+
+func get_mirror_environment() -> Environment:
+	if _mirror_env == null or _env == null:
+		_ensure_nodes()
+	_sync_mirror_environment()
+	return _mirror_env
+
+
+func register_bus_reflection_probe(probe: ReflectionProbe) -> void:
+	_reflection_probe = probe
+	_sync_registered_probe_state()
+	if not _initial_boot_frames_settled:
+		set_process(true)
+
+
+func get_reflection_probe() -> ReflectionProbe:
+	if _reflection_probe != null and is_instance_valid(_reflection_probe):
+		return _reflection_probe
+	return null
+
+
 func get_time_preset() -> int:
 	return _current_preset
 
@@ -261,7 +295,7 @@ func set_time_preset(preset: int) -> void:
 
 
 func apply_graphics_quality(quality: String) -> void:
-	if _env == null or _sun_light == null or _reflection_probe == null:
+	if _env == null or _sun_light == null:
 		_ensure_nodes()
 
 	_graphics_quality = _sanitize_quality(quality)
@@ -273,45 +307,22 @@ func get_graphics_quality() -> String:
 	return _graphics_quality
 
 
-func get_reflection_probe() -> ReflectionProbe:
-	return _reflection_probe
-
-
 func is_wet_weather_active() -> bool:
 	return _wetness > WET_ACTIVE_THRESHOLD
 
 
-func request_reflection_probe_update(focus_pos: Vector3, force: bool = false) -> void:
-	if _reflection_probe == null or not is_instance_valid(_reflection_probe):
-		return
-	if not focus_pos.is_finite():
-		return
-
-	var should_update: bool = force or not _has_probe_pos
-	if not should_update:
-		should_update = focus_pos.distance_squared_to(_last_probe_focus_pos) >= PROBE_MOVE_THRESHOLD_SQ
-	if not should_update:
-		return
-
-	_last_probe_focus_pos = focus_pos
-	_has_probe_pos = true
-
-	# Position the corridor-wide UPDATE_ONCE probe ONCE on initial spawn; never trigger
-	# mid-drive cubemap reallocations or UPDATE_ALWAYS flips under Vulkan Forward Mobile MSAA_2X.
-	if not _probe_initial_placed:
-		_probe_initial_placed = true
-		var target_pos: Vector3 = focus_pos + Vector3(0.0, PROBE_HEIGHT_OFFSET_M, 0.0)
-		if _reflection_probe.is_inside_tree():
-			_reflection_probe.global_position = target_pos
-		else:
-			_reflection_probe.position = target_pos
+func request_reflection_probe_update(_focus_pos: Vector3, _force: bool = false) -> void:
+	# BusReflectionProbe is a child of VehiclePhysics that rides with the bus permanently
+	# in UPDATE_ONCE mode (BUG-V017-001 safety). Keep visibility/intensity synced without
+	# overriding the child probe's local transform or update_mode.
+	_sync_registered_probe_state()
 
 
 func _schedule_sky_radiance_refresh() -> void:
 	if _sky == null:
 		return
 	# Pulse Sky PROCESS_MODE_REALTIME for 1 frame so aerial-perspective fog and live sky IBL
-	# match the new Day/Sunset/Night/Wet state immediately without touching ReflectionProbe.
+	# match the new Day/Sunset/Night/Wet/HDRI state immediately without touching ReflectionProbe.
 	_sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	_sky_refresh_pending = true
 	set_process(true)
@@ -321,11 +332,40 @@ func _compute_probe_intensity() -> float:
 	var wet_boost: float = lerpf(1.0, 1.14, clampf(_wetness / 0.85, 0.0, 1.0)) if is_wet_weather_active() else 1.0
 	match _current_preset:
 		GameConstants.TimePreset.SUNSET:
-			return 0.48 * wet_boost
+			return 0.62 * wet_boost
 		GameConstants.TimePreset.NIGHT:
-			return 0.14 * wet_boost
+			return 0.20 * wet_boost
 		_:
 			return 0.95 * wet_boost
+
+
+func _sync_registered_probe_state() -> void:
+	if _reflection_probe == null or not is_instance_valid(_reflection_probe):
+		return
+	var defer_probe_on_boot: bool = OS.has_feature("mobile") and (not _initial_boot_frames_settled)
+	_reflection_probe.visible = false if (defer_probe_on_boot or _graphics_quality == "low") else true
+	_reflection_probe.intensity = _compute_probe_intensity()
+
+
+func _sync_mirror_environment() -> void:
+	if _mirror_env == null or _env == null:
+		return
+	_mirror_env.background_mode = Environment.BG_SKY
+	_mirror_env.sky = _sky
+	_mirror_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_mirror_env.tonemap_exposure = _env.tonemap_exposure
+	_mirror_env.tonemap_white = _env.tonemap_white
+	_mirror_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_mirror_env.ambient_light_sky_contribution = 1.0
+	_mirror_env.ambient_light_energy = _env.ambient_light_energy
+	# Strictly strip all expensive post-FX & fog from live side mirrors
+	_mirror_env.glow_enabled = false
+	_mirror_env.fog_enabled = false
+	_mirror_env.adjustment_enabled = false
+	_mirror_env.ssao_enabled = false
+	_mirror_env.ssil_enabled = false
+	_mirror_env.sdfgi_enabled = false
+	_mirror_env.volumetric_fog_enabled = false
 
 
 func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
@@ -339,38 +379,37 @@ func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("
 
 
 func _apply_quality_hardware_settings(quality: String) -> void:
-	if _sun_light == null or _reflection_probe == null:
+	if _sun_light == null:
 		return
 
 	var vp: Viewport = get_viewport() if is_inside_tree() else null
-	var is_ios: bool = (OS.get_name() == "iOS")
 	var is_mobile: bool = OS.has_feature("mobile")
-	var defer_probe_on_boot: bool = is_mobile and (not _initial_boot_frames_settled)
 	if vp != null:
 		vp.positional_shadow_atlas_size = 0
 		vp.scaling_3d_scale = compute_target_3d_scale(quality, is_mobile)
+
+	_sun_light.shadow_bias = 0.05
+	_sun_light.shadow_normal_bias = 1.5
+	_sun_light.directional_shadow_fade_start = 0.82
+
 	match quality:
 		"low":
 			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			_sun_light.directional_shadow_max_distance = 75.0
+			_sun_light.directional_shadow_max_distance = 50.0
 			_sun_light.shadow_blur = 0.8
 			if vp != null:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
-			_reflection_probe.visible = false
-		"medium":
-			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			_sun_light.directional_shadow_max_distance = 115.0
-			_sun_light.shadow_blur = 1.1
-			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_DISABLED if is_ios else Viewport.MSAA_2X
-			_reflection_probe.visible = false if defer_probe_on_boot else true
 		_:
+			# Both "medium" (mobile default) and "high" run PSSM 2-splits & MSAA 2X across all platforms
 			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			_sun_light.directional_shadow_max_distance = 150.0
-			_sun_light.shadow_blur = 1.4
+			_sun_light.directional_shadow_split_1 = 0.28
+			_sun_light.directional_shadow_max_distance = 70.0
+			_sun_light.directional_shadow_blend_splits = true
+			_sun_light.shadow_blur = 1.2
 			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_DISABLED if is_ios else Viewport.MSAA_2X
-			_reflection_probe.visible = false if defer_probe_on_boot else true
+				vp.msaa_3d = Viewport.MSAA_2X
+
+	_sync_registered_probe_state()
 	if _sky_refresh_pending or not _initial_boot_frames_settled:
 		set_process(true)
 
@@ -378,6 +417,12 @@ func _apply_quality_hardware_settings(quality: String) -> void:
 func _apply_current_lighting_state(emit_time_signal: bool) -> void:
 	if _env == null or _sky == null or _sun_light == null:
 		_ensure_nodes()
+
+	# Strictly disable heavy mobile post-FX across all presets
+	_env.ssao_enabled = false
+	_env.ssil_enabled = false
+	_env.sdfgi_enabled = false
+	_env.volumetric_fog_enabled = false
 
 	match _current_preset:
 		GameConstants.TimePreset.DAY:
@@ -387,15 +432,19 @@ func _apply_current_lighting_state(emit_time_signal: bool) -> void:
 		GameConstants.TimePreset.NIGHT:
 			_apply_night_preset(emit_time_signal)
 
-	if _reflection_probe != null and is_instance_valid(_reflection_probe):
-		_reflection_probe.intensity = _compute_probe_intensity()
+	_sync_mirror_environment()
+	_sync_registered_probe_state()
 
 
 func _configure_sky_shader(
 	sky_tex: Texture2D,
 	drift_speed: float,
+	yaw_offset: float,
 	sky_energy: float,
 	sky_tint: Color,
+	zenith_tint: Color,
+	zenith_tint_str: float,
+	sky_vibrancy: float,
 	horizon_haze: Color,
 	haze_strength: float,
 	sun_disc_col: Color,
@@ -412,8 +461,12 @@ func _configure_sky_shader(
 
 	_sky_shader_mat.set_shader_parameter("sky_panorama", sky_tex)
 	_sky_shader_mat.set_shader_parameter("cloud_drift_speed", drift_speed)
+	_sky_shader_mat.set_shader_parameter("sky_yaw_offset", yaw_offset)
 	_sky_shader_mat.set_shader_parameter("sky_energy", sky_energy)
 	_sky_shader_mat.set_shader_parameter("sky_tint", sky_tint)
+	_sky_shader_mat.set_shader_parameter("zenith_tint", zenith_tint)
+	_sky_shader_mat.set_shader_parameter("zenith_tint_strength", zenith_tint_str)
+	_sky_shader_mat.set_shader_parameter("sky_vibrancy", sky_vibrancy)
 	_sky_shader_mat.set_shader_parameter("horizon_haze_color", horizon_haze)
 	_sky_shader_mat.set_shader_parameter("horizon_haze_strength", haze_strength)
 	_sky_shader_mat.set_shader_parameter("sun_disc_color", sun_disc_col)
@@ -424,33 +477,39 @@ func _configure_sky_shader(
 
 
 func _apply_day_preset(emit_time_signal: bool) -> void:
-	# Tropical Vietnam Sun (10:30 AM) — natural raking angle sculpting asphalt normals & cliffs
+	# Tropical Vietnam Sun (09:45 AM) — 40 deg oblique raking angle casting crisp A-pillar
+	# & SteeringWheel shadows onto dashboard and sculpting road/cliff normals
 	var wet_sun_scale: float = lerpf(1.0, 0.78, _wetness)
 	var wet_shadow_scale: float = lerpf(1.0, 0.76, _wetness)
 	var wet_fog_scale: float = lerpf(1.0, 1.35, _wetness)
 
-	_sun_light.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	_sun_light.light_color = Color(1.0, 0.96, 0.89, 1.0).lerp(Color(0.86, 0.91, 0.96, 1.0), _wetness * 0.25)
-	_sun_light.light_energy = 1.38 * wet_sun_scale
-	_sun_light.shadow_opacity = 0.74 * wet_shadow_scale
+	_sun_light.rotation_degrees = Vector3(-40.0, -34.0, 0.0)
+	_sun_light.light_color = Color("#FFF4E2").lerp(Color(0.87, 0.92, 0.97, 1.0), _wetness * 0.24)
+	_sun_light.light_energy = 1.60 * wet_sun_scale
+	_sun_light.shadow_opacity = 0.84 * wet_shadow_scale
 
-	var horizon_col: Color = Color(0.64, 0.76, 0.86, 1.0).lerp(Color(0.54, 0.63, 0.71, 1.0), _wetness * 0.35)
+	var horizon_col: Color = Color(0.54, 0.74, 0.94, 1.0).lerp(Color(0.52, 0.62, 0.72, 1.0), _wetness * 0.44)
 	var day_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.DAY)
+	var use_default_day_grade: bool = (_custom_hdri_tex == null)
 	if not _configure_sky_shader(
 		day_sky_tex,
 		0.0022,
-		lerpf(0.95, 0.78, _wetness),
-		Color(0.96, 0.99, 1.03, 1.0),
+		0.30 if use_default_day_grade else 0.0,
+		lerpf(1.08, 0.84, _wetness),
+		Color(0.95, 0.99, 1.05, 1.0) if use_default_day_grade else Color(1.0, 1.0, 1.0, 1.0),
+		Color(0.68, 0.88, 1.24, 1.0) if use_default_day_grade else Color(1.0, 1.0, 1.0, 1.0),
+		0.48 if use_default_day_grade else 0.0,
+		1.26 if use_default_day_grade else 1.06,
 		horizon_col,
-		0.36,
-		Color(1.0, 0.95, 0.84, 1.0),
+		0.28,
+		Color(1.0, 0.95, 0.85, 1.0),
 		0.017,
-		0.28
+		0.30
 	):
-		_fallback_sky_mat.sky_top_color = Color(0.18, 0.48, 0.82, 1.0)
+		_fallback_sky_mat.sky_top_color = Color(0.14, 0.46, 0.84, 1.0)
 		_fallback_sky_mat.sky_horizon_color = horizon_col
 		_fallback_sky_mat.sky_curve = 0.14
-		_fallback_sky_mat.sky_energy_multiplier = 0.94
+		_fallback_sky_mat.sky_energy_multiplier = 1.02
 		_fallback_sky_mat.ground_bottom_color = Color(0.22, 0.26, 0.20, 1.0)
 		_fallback_sky_mat.ground_horizon_color = Color(0.46, 0.56, 0.54, 1.0)
 		_fallback_sky_mat.ground_curve = 0.04
@@ -458,64 +517,68 @@ func _apply_day_preset(emit_time_signal: bool) -> void:
 		_fallback_sky_mat.sun_angle_max = 16.0
 		_fallback_sky_mat.sun_curve = 0.08
 
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = lerpf(0.91, 0.85, _wetness)
-	_env.tonemap_white = 4.5
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = lerpf(1.02, 0.94, _wetness)
+	_env.tonemap_white = 6.0
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.0
-	_env.adjustment_contrast = 1.04
-	_env.adjustment_saturation = lerpf(1.03, 0.96, _wetness)
-	_env.ambient_light_color = Color(0.45, 0.52, 0.58, 1.0)
-	_env.ambient_light_sky_contribution = 0.68
-	_env.ambient_light_energy = lerpf(0.96, 0.80, _wetness)
-	_env.fog_enabled = true
-	_env.fog_aerial_perspective = 0.48
-	_env.fog_light_color = horizon_col
-	_env.fog_light_energy = 0.84
-	_env.fog_density = 0.00055 * wet_fog_scale
-	_env.fog_sky_affect = 0.18
+	_env.adjustment_contrast = 1.08
+	_env.adjustment_saturation = lerpf(1.08, 1.02, _wetness)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ambient_light_energy = lerpf(0.42, 0.38, _wetness)
 
-	if _graphics_quality == "high":
-		_env.glow_enabled = true
-		_env.glow_hdr_threshold = 1.48
-		_env.glow_intensity = 0.16
-		_env.glow_strength = 0.45
-		_env.glow_bloom = 0.025
-	else:
-		_env.glow_enabled = false
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_aerial_perspective = 0.70
+	_env.fog_light_color = horizon_col
+	_env.fog_light_energy = 0.90
+	_env.fog_density = 0.00052 * wet_fog_scale
+	_env.fog_sky_affect = 0.16
+
+	_env.glow_enabled = (_graphics_quality != "low")
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.glow_intensity = 0.35
+	_env.glow_bloom = 0.05
+	_env.glow_hdr_threshold = 1.0
+	_env.glow_strength = 0.65
 
 	if emit_time_signal and EventBus != null:
-		EventBus.time_of_day_changed.emit(10.5)
+		EventBus.time_of_day_changed.emit(9.75)
 
 
 func _apply_sunset_preset(emit_time_signal: bool) -> void:
-	# Golden Tropical Afternoon (17:20) — warm amber-coral sunlight & rich horizon mist
+	# Golden Tropical Afternoon (17:20) — warm amber-coral sunlight & natural horizon fade
 	var wet_sun_scale: float = lerpf(1.0, 0.78, _wetness)
 	var wet_shadow_scale: float = lerpf(1.0, 0.76, _wetness)
 	var wet_fog_scale: float = lerpf(1.0, 1.35, _wetness)
 
-	_sun_light.rotation_degrees = Vector3(-15.0, -70.0, 0.0)
-	_sun_light.light_color = Color(1.0, 0.68, 0.42, 1.0).lerp(Color(0.84, 0.68, 0.56, 1.0), _wetness * 0.25)
-	_sun_light.light_energy = 1.15 * wet_sun_scale
-	_sun_light.shadow_opacity = 0.70 * wet_shadow_scale
+	_sun_light.rotation_degrees = Vector3(-18.0, -68.0, 0.0)
+	_sun_light.light_color = Color(1.0, 0.72, 0.46, 1.0).lerp(Color(0.85, 0.70, 0.58, 1.0), _wetness * 0.24)
+	_sun_light.light_energy = 1.38 * wet_sun_scale
+	_sun_light.shadow_opacity = 0.78 * wet_shadow_scale
 
-	var horizon_col: Color = Color(0.80, 0.56, 0.40, 1.0).lerp(Color(0.60, 0.52, 0.48, 1.0), _wetness * 0.30)
+	var horizon_col: Color = Color(0.84, 0.62, 0.44, 1.0).lerp(Color(0.60, 0.52, 0.48, 1.0), _wetness * 0.32)
 	var sunset_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.SUNSET)
 	if not _configure_sky_shader(
 		sunset_sky_tex,
 		0.0020,
-		lerpf(0.98, 0.80, _wetness),
-		Color(1.0, 0.97, 0.94, 1.0),
+		0.0,
+		lerpf(1.08, 0.86, _wetness),
+		Color(1.0, 0.98, 0.95, 1.0),
+		Color(1.0, 1.0, 1.0, 1.0),
+		0.0,
+		1.10,
 		horizon_col,
-		0.40,
-		Color(1.0, 0.72, 0.42, 1.0),
+		0.36,
+		Color(1.0, 0.74, 0.44, 1.0),
 		0.020,
-		0.36
+		0.38
 	):
-		_fallback_sky_mat.sky_top_color = Color(0.18, 0.28, 0.52, 1.0)
+		_fallback_sky_mat.sky_top_color = Color(0.16, 0.28, 0.56, 1.0)
 		_fallback_sky_mat.sky_horizon_color = horizon_col
 		_fallback_sky_mat.sky_curve = 0.16
-		_fallback_sky_mat.sky_energy_multiplier = 0.90
+		_fallback_sky_mat.sky_energy_multiplier = 0.98
 		_fallback_sky_mat.ground_bottom_color = Color(0.20, 0.18, 0.16, 1.0)
 		_fallback_sky_mat.ground_horizon_color = Color(0.55, 0.40, 0.30, 1.0)
 		_fallback_sky_mat.ground_curve = 0.05
@@ -523,96 +586,100 @@ func _apply_sunset_preset(emit_time_signal: bool) -> void:
 		_fallback_sky_mat.sun_angle_max = 20.0
 		_fallback_sky_mat.sun_curve = 0.10
 
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = lerpf(1.01, 0.92, _wetness)
-	_env.tonemap_white = 4.5
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = lerpf(1.06, 0.98, _wetness)
+	_env.tonemap_white = 6.0
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.0
-	_env.adjustment_contrast = 1.05
-	_env.adjustment_saturation = lerpf(1.04, 0.97, _wetness)
-	_env.ambient_light_color = Color(0.48, 0.40, 0.37, 1.0)
-	_env.ambient_light_sky_contribution = 0.62
-	_env.ambient_light_energy = lerpf(0.94, 0.80, _wetness)
-	_env.fog_enabled = true
-	_env.fog_aerial_perspective = 0.52
-	_env.fog_light_color = horizon_col
-	_env.fog_light_energy = 0.82
-	_env.fog_density = 0.00080 * wet_fog_scale
-	_env.fog_sky_affect = 0.22
+	_env.adjustment_contrast = 1.08
+	_env.adjustment_saturation = lerpf(1.08, 1.02, _wetness)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ambient_light_energy = lerpf(0.40, 0.36, _wetness)
 
-	if _graphics_quality == "high":
-		_env.glow_enabled = true
-		_env.glow_hdr_threshold = 1.45
-		_env.glow_intensity = 0.18
-		_env.glow_strength = 0.46
-		_env.glow_bloom = 0.028
-	else:
-		_env.glow_enabled = false
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_aerial_perspective = 0.70
+	_env.fog_light_color = horizon_col
+	_env.fog_light_energy = 0.86
+	_env.fog_density = 0.00075 * wet_fog_scale
+	_env.fog_sky_affect = 0.20
+
+	_env.glow_enabled = (_graphics_quality != "low")
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.glow_intensity = 0.35
+	_env.glow_bloom = 0.05
+	_env.glow_hdr_threshold = 1.0
+	_env.glow_strength = 0.65
 
 	if emit_time_signal and EventBus != null:
 		EventBus.time_of_day_changed.emit(17.33)
 
 
 func _apply_night_preset(emit_time_signal: bool) -> void:
-	# Vietnamese Night Highway (21:30) — readable cobalt moonlight with strong headlight contrast
+	# Vietnamese Night Highway (21:30) — readable cobalt moonlight with strong headlight & LCD glow
 	var wet_sun_scale: float = lerpf(1.0, 0.78, _wetness)
 	var wet_shadow_scale: float = lerpf(1.0, 0.76, _wetness)
 	var wet_fog_scale: float = lerpf(1.0, 1.35, _wetness)
 
-	_sun_light.rotation_degrees = Vector3(-40.0, 145.0, 0.0)
-	_sun_light.light_color = Color(0.58, 0.72, 0.96, 1.0)
-	_sun_light.light_energy = 0.30 * wet_sun_scale
-	_sun_light.shadow_opacity = 0.55 * wet_shadow_scale
+	_sun_light.rotation_degrees = Vector3(-38.0, 145.0, 0.0)
+	_sun_light.light_color = Color(0.56, 0.70, 0.96, 1.0)
+	_sun_light.light_energy = 0.32 * wet_sun_scale
+	_sun_light.shadow_opacity = 0.62 * wet_shadow_scale
 
-	var horizon_col: Color = Color(0.08, 0.13, 0.22, 1.0)
+	var horizon_col: Color = Color(0.08, 0.13, 0.23, 1.0)
 	var night_sky_tex: Texture2D = _get_or_load_sky_texture(GameConstants.TimePreset.NIGHT)
 	if not _configure_sky_shader(
 		night_sky_tex,
 		0.0014,
-		lerpf(0.92, 0.82, _wetness),
-		Color(0.92, 0.96, 1.0, 1.0),
+		0.0,
+		lerpf(1.02, 0.88, _wetness),
+		Color(0.94, 0.97, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 1.0),
+		0.0,
+		1.06,
 		horizon_col,
-		0.38,
-		Color(0.76, 0.86, 1.0, 1.0),
+		0.32,
+		Color(0.78, 0.88, 1.0, 1.0),
 		0.014,
-		0.20
+		0.22
 	):
-		_fallback_sky_mat.sky_top_color = Color(0.03, 0.06, 0.14, 1.0)
+		_fallback_sky_mat.sky_top_color = Color(0.03, 0.06, 0.15, 1.0)
 		_fallback_sky_mat.sky_horizon_color = horizon_col
 		_fallback_sky_mat.sky_curve = 0.20
-		_fallback_sky_mat.sky_energy_multiplier = 0.70
+		_fallback_sky_mat.sky_energy_multiplier = 0.78
 		_fallback_sky_mat.ground_bottom_color = Color(0.05, 0.06, 0.09, 1.0)
 		_fallback_sky_mat.ground_horizon_color = Color(0.08, 0.11, 0.17, 1.0)
 		_fallback_sky_mat.ground_curve = 0.06
-		_fallback_sky_mat.ground_energy_multiplier = 0.65
+		_fallback_sky_mat.ground_energy_multiplier = 0.68
 		_fallback_sky_mat.sun_angle_max = 8.0
 		_fallback_sky_mat.sun_curve = 0.04
 
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.04
-	_env.tonemap_white = 4.5
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = 1.08
+	_env.tonemap_white = 6.0
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.0
-	_env.adjustment_contrast = 1.03
-	_env.adjustment_saturation = 1.02
-	_env.ambient_light_color = Color(0.18, 0.25, 0.39, 1.0)
-	_env.ambient_light_sky_contribution = 0.50
-	_env.ambient_light_energy = 0.44
+	_env.adjustment_contrast = 1.08
+	_env.adjustment_saturation = 1.06
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ambient_light_energy = 0.35
+
 	_env.fog_enabled = true
-	_env.fog_aerial_perspective = 0.38
+	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_aerial_perspective = 0.55
 	_env.fog_light_color = horizon_col
-	_env.fog_light_energy = 0.62
-	_env.fog_density = 0.00085 * wet_fog_scale
+	_env.fog_light_energy = 0.65
+	_env.fog_density = 0.00080 * wet_fog_scale
 	_env.fog_sky_affect = 0.15
 
-	if _graphics_quality == "high":
-		_env.glow_enabled = true
-		_env.glow_intensity = 0.30
-		_env.glow_strength = 0.52
-		_env.glow_bloom = 0.05
-		_env.glow_hdr_threshold = 1.25
-	else:
-		_env.glow_enabled = false
+	_env.glow_enabled = (_graphics_quality != "low")
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.glow_intensity = 0.42
+	_env.glow_bloom = 0.05
+	_env.glow_hdr_threshold = 1.0
+	_env.glow_strength = 0.65
 
 	if emit_time_signal and EventBus != null:
 		EventBus.time_of_day_changed.emit(21.5)

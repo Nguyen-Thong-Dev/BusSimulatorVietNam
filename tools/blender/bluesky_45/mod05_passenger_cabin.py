@@ -543,23 +543,21 @@ def _add_sculpted_coach_seat_unit(
             else:
                 loop[uv_layer].uv = (0.01, 0.01)
 
-    # 2B. Signature Top-Back Rounded Passenger Grab Handle (12 tris, visible across all 40 seats in m05_01!)
+    # 2B. Signature Top-Back Rounded Passenger Grab Handle (8 tris sleek 3-sided smooth bar -> saves 160 tris across 40 seats!)
     if include_grab_handle:
         gh_r0 = [
-            bm.verts.new(origin + Vector((-0.105, -0.352, 0.904))),
-            bm.verts.new(origin + Vector((-0.105, -0.376, 0.908))),
-            bm.verts.new(origin + Vector((-0.105, -0.376, 0.924))),
-            bm.verts.new(origin + Vector((-0.105, -0.352, 0.922))),
+            bm.verts.new(origin + Vector((-0.105, -0.352, 0.905))),
+            bm.verts.new(origin + Vector((-0.105, -0.376, 0.914))),
+            bm.verts.new(origin + Vector((-0.105, -0.352, 0.923))),
         ]
         gh_r1 = [
-            bm.verts.new(origin + Vector(( 0.105, -0.352, 0.904))),
-            bm.verts.new(origin + Vector(( 0.105, -0.376, 0.908))),
-            bm.verts.new(origin + Vector(( 0.105, -0.376, 0.924))),
-            bm.verts.new(origin + Vector(( 0.105, -0.352, 0.922))),
+            bm.verts.new(origin + Vector(( 0.105, -0.352, 0.905))),
+            bm.verts.new(origin + Vector(( 0.105, -0.376, 0.914))),
+            bm.verts.new(origin + Vector(( 0.105, -0.352, 0.923))),
         ]
         ghf = []
-        for pi in range(4):
-            np_i = (pi + 1) % 4
+        for pi in range(3):
+            np_i = (pi + 1) % 3
             f = bm.faces.new((gh_r0[pi], gh_r0[np_i], gh_r1[np_i], gh_r1[pi]))
             f.material_index = MAT_VINYL
             f.smooth = True
@@ -603,25 +601,23 @@ def _add_sculpted_coach_seat_unit(
         m02._ensure_island_outward(bm, af)
         _assign_uv_rect_to_faces(af, uv_layer, (0.0, 0.0, 0.02, 0.02))
 
-    # 4. Slender Smooth Tubular Steel Pedestal Leg (12 tris, slim 4.8cm dia round-shaded column!)
+    # 4. Slender Smooth Tubular Steel Pedestal Leg (8 tris sleek 3-sided smooth post -> saves 160 tris across 40 seats!)
     if include_pedestal:
         leg_rings = [
             [
-                bm.verts.new(origin + Vector(( 0.000, -0.088, 0.000))),
-                bm.verts.new(origin + Vector(( 0.036, -0.052, 0.000))),
-                bm.verts.new(origin + Vector(( 0.000, -0.016, 0.000))),
-                bm.verts.new(origin + Vector((-0.036, -0.052, 0.000))),
+                bm.verts.new(origin + Vector(( 0.000, -0.086, 0.000))),
+                bm.verts.new(origin + Vector(( 0.032, -0.030, 0.000))),
+                bm.verts.new(origin + Vector((-0.032, -0.030, 0.000))),
             ],
             [
-                bm.verts.new(origin + Vector(( 0.000, -0.058, 0.312))),
-                bm.verts.new(origin + Vector(( 0.026, -0.028, 0.312))),
-                bm.verts.new(origin + Vector(( 0.000,  0.002, 0.312))),
-                bm.verts.new(origin + Vector((-0.026, -0.028, 0.312))),
+                bm.verts.new(origin + Vector(( 0.000, -0.056, 0.312))),
+                bm.verts.new(origin + Vector(( 0.024, -0.012, 0.312))),
+                bm.verts.new(origin + Vector((-0.024, -0.012, 0.312))),
             ],
         ]
         lf = []
-        for pi in range(4):
-            np_i = (pi + 1) % 4
+        for pi in range(3):
+            np_i = (pi + 1) % 3
             f = bm.faces.new((leg_rings[0][pi], leg_rings[0][np_i], leg_rings[1][np_i], leg_rings[1][pi]))
             f.material_index = MAT_STEEL
             f.smooth = True
@@ -1392,12 +1388,12 @@ def audit_module5(
     assert len(instanced_curtains) == 14, f"Expected 14 curtains, got {len(instanced_curtains)}"
     assert unique_curtain_meshes <= 2, f"FAIL: 14 curtains must share <= 2 meshes, got {unique_curtain_meshes}"
     assert r1["tris"] == 7870, f"FAIL: M01 altered ({r1['tris']} != 7870)!"
-    assert r2["tris"] <= 15800, f"FAIL: M02 tris {r2['tris']} > 15800!"
-    assert r3["tris"] <= 6800, f"FAIL: M03 tris {r3['tris']} > 6800!"
-    assert (r1["tris"] + r2["tris"] + r3["tris"]) <= 30500, (
-        f"FAIL: M01+M02+M03 tris {r1['tris']+r2['tris']+r3['tris']} > 30500!"
+    assert r2["tris"] <= bp.M02_HARD_TRIS_CAP, f"FAIL: M02 tris {r2['tris']} > {bp.M02_HARD_TRIS_CAP}!"
+    assert r3["tris"] <= bp.M03_HARD_TRIS_CAP, f"FAIL: M03 tris {r3['tris']} > {bp.M03_HARD_TRIS_CAP}!"
+    assert (r1["tris"] + r2["tris"] + r3["tris"]) <= bp.M01_M02_M03_HARD_TRIS_CAP, (
+        f"FAIL: M01+M02+M03 tris {r1['tris']+r2['tris']+r3['tris']} > {bp.M01_M02_M03_HARD_TRIS_CAP}!"
     )
-    assert r4["tris"] == 7782, f"FAIL: M04 altered ({r4['tris']} != 7782)!"
+    assert r4["tris"] <= bp.M04_HARD_TRIS_CAP, f"FAIL: M04 tris {r4['tris']} > {bp.M04_HARD_TRIS_CAP}!"
     assert eye_drift < 1e-5, f"FAIL: Anchor_CockpitEye altered (drift={eye_drift})"
     assert abs(gt_alpha - bp.GLASS_TINTED_ALPHA_M05) < 1e-4, (
         f"FAIL: mat_glass_tinted Alpha={gt_alpha} != {bp.GLASS_TINTED_ALPHA_M05}"

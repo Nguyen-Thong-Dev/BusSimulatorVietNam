@@ -248,6 +248,11 @@ func _init() -> void:
 func _exit_tree() -> void:
 	if _lcd_mesh != null and is_instance_valid(_lcd_mesh):
 		_lcd_mesh.set_surface_override_material(_lcd_surface_idx, null)
+	if _lcd_material != null:
+		_lcd_material.emission_texture = null
+		_lcd_material.albedo_texture = null
+	if _lcd_viewport != null and is_instance_valid(_lcd_viewport):
+		_lcd_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	for i: int in range(_light_meshes.size()):
 		var lm: MeshInstance3D = _light_meshes[i]
 		if lm != null and is_instance_valid(lm):
@@ -461,11 +466,23 @@ func _bind_dash_lcd(bus_visual: Node3D) -> void:
 		_lcd_canvas.max_passengers = _max_passengers
 		_lcd_viewport.add_child(_lcd_canvas)
 
+	if _lcd_material != null:
+		_lcd_material.emission_texture = null
+		_lcd_material.albedo_texture = null
+
 	_lcd_material = StandardMaterial3D.new()
-	_lcd_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lcd_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_lcd_material.cull_mode = BaseMaterial3D.CULL_BACK
 	_lcd_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	_lcd_material.albedo_texture = _lcd_viewport.get_texture()
+	_lcd_material.albedo_color = Color(0.04, 0.05, 0.07, 1.0)
+	_lcd_material.roughness = 0.14
+	_lcd_material.metallic = 0.0
+	_lcd_material.metallic_specular = 0.60
+	_lcd_material.emission_enabled = true
+	_lcd_material.emission = Color(0.0, 0.0, 0.0, 1.0)
+	_lcd_material.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	_lcd_material.emission_texture = _lcd_viewport.get_texture()
+	_lcd_material.emission_energy_multiplier = 1.32
 	_lcd_mesh.set_surface_override_material(_lcd_surface_idx, _lcd_material)
 	_lcd_last_hash = -1
 

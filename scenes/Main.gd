@@ -1,10 +1,10 @@
 extends Node
 
-# Entry Scene Controller — Bus Simulator Viet Nam (v0.1.12 Core Driving Sandbox)
-# Wires WorldStreamer, EnvironmentLighting, BusController, AudioManager,
-# DrivingHUD, TelemetryOverlay, and 3-tab SettingsModal with strict pause safety,
-# clear-lane highway rescue (BUG-V010-009), modal HUD hiding (BUG-V010-001),
-# pre-pause input zeroing (BUG-V010-010), and 0 orphan leaks.
+# Entry Scene Controller — Bus Simulator Viet Nam (v0.1.13 Core Driving Sandbox)
+# Wires WorldStreamer, EnvironmentLighting (AgX + stripped mirror env + BusReflectionProbe),
+# BusController, AudioManager, DrivingHUD, TelemetryOverlay, and 3-tab SettingsModal with
+# strict pause safety, clear-lane highway rescue (BUG-V010-009), modal HUD hiding
+# (BUG-V010-001), pre-pause input zeroing (BUG-V010-010), and 0 orphan leaks.
 
 const _BusControllerScript := preload("res://gameplay/BusController.gd")
 const _VehiclePhysicsScript := preload("res://gameplay/VehiclePhysics.gd")
@@ -100,6 +100,17 @@ func _initialize_world() -> void:
 
 	if _bus_controller != null:
 		_bus_controller.initialize_bus(bus_id)
+		if _env_lighting != null:
+			if _env_lighting.has_method("register_bus_reflection_probe") and _bus_controller.has_method("get_reflection_probe"):
+				var bus_probe: ReflectionProbe = _bus_controller.call("get_reflection_probe") as ReflectionProbe
+				if bus_probe != null:
+					_env_lighting.call("register_bus_reflection_probe", bus_probe)
+			if _env_lighting.has_method("get_mirror_environment"):
+				var cam_rig: Node3D = _bus_controller.get_camera_rig()
+				if cam_rig != null and cam_rig.has_method("set_mirror_environment"):
+					var mirror_env: Environment = _env_lighting.call("get_mirror_environment") as Environment
+					if mirror_env != null:
+						cam_rig.call("set_mirror_environment", mirror_env)
 		if _world_streamer != null:
 			var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(DEFAULT_SPAWN_ZONE)
 			_bus_controller.teleport_to_transform(spawn_xf)

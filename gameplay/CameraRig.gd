@@ -1,10 +1,11 @@
 class_name CameraRig
 extends Node3D
 
-# Heavy-Coach 5-Mode Camera Rig, 1P Air-Ride Seat Suspension, Smart Dual 256x384 Mirrors
-# & Anti-Clip Spring Raycast Controller (v0.1.12 — vn_bluesky_45 BlueSky 45 Touring)
+# Heavy-Coach 5-Mode Camera Rig, 1P Air-Ride Seat Suspension, Smart Dual Mirrors
+# & Anti-Clip Spring Raycast Controller (v0.1.13 — vn_bluesky_45 BlueSky 45 Touring)
 
 const MIRROR_VP_SIZE: Vector2i = Vector2i(256, 384)
+const MIRROR_VP_SIZE_MOBILE_OPT: Vector2i = Vector2i(192, 384)
 const MIRROR_FAR_M: float = 210.0
 const MIRROR_NEAR_M: float = 0.25
 
@@ -75,9 +76,11 @@ var _orbit_yaw_rad: float = deg_to_rad(138.0)
 var _orbit_pitch_rad: float = deg_to_rad(12.0)
 var _orbit_dist_m: float = ORBIT_DEFAULT_DIST_M
 
-# --- Dual 256x384 Mirror SubViewports & Smart Right-Mirror Gating ---
+# --- Dual Mirror SubViewports, Stripped Mirror Environment & Smart Right-Mirror Gating ---
 var _mirrors_enabled: bool = true
 var _right_pip_enabled: bool = false
+var _mirror_vp_size: Vector2i = MIRROR_VP_SIZE
+var _mirror_env: Environment = null
 var _mirror_vp_l: SubViewport = null
 var _mirror_vp_r: SubViewport = null
 var _mirror_cam_l: Camera3D = null
@@ -115,6 +118,11 @@ func _exit_tree() -> void:
 		_mirror_vp_l.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _mirror_vp_r != null and is_instance_valid(_mirror_vp_r):
 		_mirror_vp_r.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _mirror_cam_l != null and is_instance_valid(_mirror_cam_l):
+		_mirror_cam_l.environment = null
+	if _mirror_cam_r != null and is_instance_valid(_mirror_cam_r):
+		_mirror_cam_r.environment = null
+	_mirror_env = null
 	_mirror_mat_l = null
 	_mirror_mat_r = null
 	_mirror_surf_l = null
@@ -148,12 +156,17 @@ func _ensure_mirror_viewports() -> void:
 	if _mirror_vp_r == null:
 		_mirror_vp_r = _create_mirror_viewport("MirrorViewport_R", "MirrorCam_R")
 		_mirror_cam_r = _mirror_vp_r.get_node("MirrorCam_R") as Camera3D
+	if _mirror_env != null:
+		if _mirror_cam_l != null and is_instance_valid(_mirror_cam_l):
+			_mirror_cam_l.environment = _mirror_env
+		if _mirror_cam_r != null and is_instance_valid(_mirror_cam_r):
+			_mirror_cam_r.environment = _mirror_env
 
 
 func _create_mirror_viewport(vp_name: String, cam_name: String) -> SubViewport:
 	var vp := SubViewport.new()
 	vp.name = vp_name
-	vp.size = MIRROR_VP_SIZE
+	vp.size = _mirror_vp_size
 	vp.positional_shadow_atlas_size = 0
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.use_hdr_2d = false
@@ -224,6 +237,9 @@ func setup(physics: _VehiclePhysicsScript, bus_visual: Node3D, bus_data: Diction
 	if ProfileState != null:
 		_mirrors_enabled = ProfileState.mirrors_enabled
 		_right_pip_enabled = ProfileState.right_pip_mirror_enabled
+		apply_graphics_quality(ProfileState.graphics_quality)
+	else:
+		apply_graphics_quality("high")
 
 	_chase_initialized = false
 	_left_mirror_was_active = false
@@ -345,6 +361,42 @@ func set_mirrors_enabled(enabled: bool) -> void:
 func set_right_pip_enabled(enabled: bool) -> void:
 	_right_pip_enabled = enabled
 	_refresh_right_mirror_state()
+
+
+func set_mirror_environment(env: Environment) -> void:
+	_mirror_env = env
+	if _mirror_cam_l != null and is_instance_valid(_mirror_cam_l):
+		_mirror_cam_l.environment = _mirror_env
+	if _mirror_cam_r != null and is_instance_valid(_mirror_cam_r):
+		_mirror_cam_r.environment = _mirror_env
+
+
+func apply_graphics_quality(quality: String) -> void:
+	var clean_q: String = quality.strip_edges().to_lower()
+	var target_size: Vector2i = (
+		MIRROR_VP_SIZE_MOBILE_OPT
+		if (OS.has_feature("mobile") and clean_q in ["low", "medium"])
+		else MIRROR_VP_SIZE
+	)
+	_mirror_vp_size = target_size
+	if _mirror_vp_l != null and is_instance_valid(_mirror_vp_l):
+		if _mirror_vp_l.size != target_size:
+			_mirror_vp_l.size = target_size
+			_left_mirror_was_active = false
+		_mirror_vp_l.positional_shadow_atlas_size = 0
+		_mirror_vp_l.msaa_3d = Viewport.MSAA_DISABLED
+	if _mirror_vp_r != null and is_instance_valid(_mirror_vp_r):
+		if _mirror_vp_r.size != target_size:
+			_mirror_vp_r.size = target_size
+			_right_mirror_was_active = false
+		_mirror_vp_r.positional_shadow_atlas_size = 0
+		_mirror_vp_r.msaa_3d = Viewport.MSAA_DISABLED
+
+
+func get_mirror_viewport_size() -> Vector2i:
+	if _mirror_vp_l != null and is_instance_valid(_mirror_vp_l):
+		return _mirror_vp_l.size
+	return _mirror_vp_size
 
 
 func get_right_mirror_texture() -> Texture2D:

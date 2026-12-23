@@ -1,9 +1,10 @@
 class_name BusController
 extends Node3D
 
-# Flagship Coach Orchestrator (v0.1.12 — vn_bluesky_45 BlueSky 45 Touring)
+# Flagship Coach Orchestrator (v0.1.13 — vn_bluesky_45 BlueSky 45 Touring)
 # Owns VehiclePhysics, BusVisual GLB, MultiMesh 40-Seat + 14-Curtain Cabin Optimizer,
-# Single-Pass Visual Layer & Vertex-Attribute Parity Sanitizer, 2K BUSSID Livery Swapper,
+# Single-Pass Visual Layer & Vertex-Attribute Parity Sanitizer, ToE3 PBR Material Calibration,
+# Bus Child ReflectionProbe + ContactShadowAO, 2K BUSSID Livery Swapper,
 # 10 Attachment Sockets, Front Swing-Plug Door + 6 Luggage Bays + Kneeling,
 # Zero-Node 3D Ray-OBB Cockpit & Exterior Interaction, Headlights, CockpitAnimator & CameraRig.
 
@@ -100,6 +101,7 @@ var _cockpit_animator: _CockpitAnimatorScript = null
 var _camera_rig: _CameraRigScript = null
 var _contact_shadow: MeshInstance3D = null
 var _contact_shadow_mat: StandardMaterial3D = null
+var _reflection_probe: ReflectionProbe = null
 var _headlight_l: SpotLight3D = null
 var _headlight_r: SpotLight3D = null
 
@@ -108,10 +110,13 @@ var _cabin_socket: Node3D = null
 var _passenger_seat_anchors: Array[Transform3D] = []
 var _cabin_multimesh_stats: Dictionary = {}
 
-# Livery PBR preservation & shared dark-trim calibration (BUG-V0112-P1-02)
+# Livery PBR preservation & shared material calibration (v0.1.13 ToE3 PBR)
 var _shared_livery_material: StandardMaterial3D = null
 var _shared_trim_black_mat: StandardMaterial3D = null
 var _shared_dash_vinyl_mat: StandardMaterial3D = null
+var _shared_glass_windshield_mat: StandardMaterial3D = null
+var _shared_glass_tinted_mat: StandardMaterial3D = null
+var _procedural_cabin_grain_normal: NoiseTexture2D = null
 var _livery_bound_meshes: Array[MeshInstance3D] = []
 var _livery_bound_surfaces: PackedInt32Array = PackedInt32Array()
 var _calibrated_override_meshes: Array[MeshInstance3D] = []
@@ -156,13 +161,23 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_disconnect_signals()
 	_clear_livery_bindings()
+	if _procedural_cabin_grain_normal != null:
+		_procedural_cabin_grain_normal.noise = null
+		_procedural_cabin_grain_normal = null
 	_custom_livery_texture = null
 	_default_livery_texture = null
 	_shared_livery_material = null
 	_shared_trim_black_mat = null
 	_shared_dash_vinyl_mat = null
+	_shared_glass_windshield_mat = null
+	_shared_glass_tinted_mat = null
+	if _contact_shadow_mat != null:
+		_contact_shadow_mat.albedo_texture = null
 	_contact_shadow_mat = null
 	_contact_shadow = null
+	if _reflection_probe != null and is_instance_valid(_reflection_probe):
+		_reflection_probe.visible = false
+	_reflection_probe = null
 	_headlight_l = null
 	_headlight_r = null
 	_sockets.clear()
@@ -233,6 +248,7 @@ func initialize_bus(bus_id: String = "") -> bool:
 	_calibrate_visual_and_sanitize_materials()
 	_register_sockets()
 	_cache_interactive_obb_targets()
+	_setup_bus_reflection_probe()
 	_setup_contact_shadow_ao()
 	_setup_headlight_spotlights()
 
@@ -453,7 +469,10 @@ func _calibrate_recursive(node: Node, under_cockpit: bool, under_cabin: bool, co
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif is_cockpit:
 			mi.layers = GameConstants.VISUAL_LAYER_COCKPIT
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if nm == "SteeringWheel":
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			else:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif is_cabin:
 			mi.layers = GameConstants.VISUAL_LAYER_WORLD
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -475,6 +494,24 @@ func _calibrate_recursive(node: Node, under_cockpit: bool, under_cabin: bool, co
 		_calibrate_recursive(child, is_cockpit, is_cabin, cockpit_set)
 
 
+func _get_or_create_cabin_grain_normal() -> NoiseTexture2D:
+	if _procedural_cabin_grain_normal != null:
+		return _procedural_cabin_grain_normal
+	var fnl := FastNoiseLite.new()
+	fnl.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fnl.frequency = 0.12
+	fnl.fractal_octaves = 3
+	var tex := NoiseTexture2D.new()
+	tex.width = 256
+	tex.height = 256
+	tex.seamless = true
+	tex.as_normal_map = true
+	tex.bump_strength = 4.0
+	tex.noise = fnl
+	_procedural_cabin_grain_normal = tex
+	return _procedural_cabin_grain_normal
+
+
 func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 	var surf_count: int = mesh_res.get_surface_count()
 	for s_idx: int in range(surf_count):
@@ -487,32 +524,77 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 		if mat is StandardMaterial3D:
 			var std: StandardMaterial3D = mat as StandardMaterial3D
 			var mat_name: String = std.resource_name.strip_edges()
+			var fmt: int = mesh_res.surface_get_format(s_idx)
 			if mat_name == "livery_body" or mat_name.begins_with("livery_body"):
 				if _shared_livery_material == null:
 					_shared_livery_material = std.duplicate() as StandardMaterial3D
 					_shared_livery_material.resource_name = "livery_body"
 					_shared_livery_material.cull_mode = BaseMaterial3D.CULL_BACK
+					_shared_livery_material.metallic = 0.18
+					_shared_livery_material.roughness = 0.22
+					_shared_livery_material.metallic_specular = 0.50
 					_shared_livery_material.clearcoat_enabled = true
-					_shared_livery_material.clearcoat = 0.85
+					_shared_livery_material.clearcoat = 1.0
 					_shared_livery_material.clearcoat_roughness = 0.06
-					_shared_livery_material.ao_light_affect = maxf(_shared_livery_material.ao_light_affect, 0.65)
+					_shared_livery_material.ao_light_affect = maxf(_shared_livery_material.ao_light_affect, 0.72)
 					_default_livery_texture = _shared_livery_material.albedo_texture
-					_sanitize_single_material(_shared_livery_material, mesh_res.surface_get_format(s_idx))
+				_sanitize_single_material(_shared_livery_material, fmt)
 				mi.set_surface_override_material(s_idx, _shared_livery_material)
 				_livery_bound_meshes.append(mi)
 				_livery_bound_surfaces.append(s_idx)
 				continue
 
-			var fmt: int = mesh_res.surface_get_format(s_idx)
+			if mat_name == "mat_glass_windshield" or mat_name.begins_with("mat_glass_windshield"):
+				if _shared_glass_windshield_mat == null:
+					_shared_glass_windshield_mat = std.duplicate() as StandardMaterial3D
+					_shared_glass_windshield_mat.resource_name = "mat_glass_windshield"
+					_shared_glass_windshield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					_shared_glass_windshield_mat.albedo_color = Color(0.06, 0.11, 0.13, 0.22)
+					_shared_glass_windshield_mat.roughness = 0.04
+					_shared_glass_windshield_mat.metallic = 0.04
+					_shared_glass_windshield_mat.metallic_specular = 0.85
+					_shared_glass_windshield_mat.clearcoat_enabled = true
+					_shared_glass_windshield_mat.clearcoat = 0.80
+					_shared_glass_windshield_mat.clearcoat_roughness = 0.04
+					_shared_glass_windshield_mat.cull_mode = BaseMaterial3D.CULL_BACK
+				_sanitize_single_material(_shared_glass_windshield_mat, fmt)
+				mi.set_surface_override_material(s_idx, _shared_glass_windshield_mat)
+				_calibrated_override_meshes.append(mi)
+				_calibrated_override_surfaces.append(s_idx)
+				continue
+
+			if mat_name == "mat_glass_tinted" or mat_name.begins_with("mat_glass_tinted"):
+				if _shared_glass_tinted_mat == null:
+					_shared_glass_tinted_mat = std.duplicate() as StandardMaterial3D
+					_shared_glass_tinted_mat.resource_name = "mat_glass_tinted"
+					_shared_glass_tinted_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					_shared_glass_tinted_mat.albedo_color = Color(0.05, 0.10, 0.12, 0.35)
+					_shared_glass_tinted_mat.roughness = 0.04
+					_shared_glass_tinted_mat.metallic = 0.04
+					_shared_glass_tinted_mat.metallic_specular = 0.85
+					_shared_glass_tinted_mat.clearcoat_enabled = true
+					_shared_glass_tinted_mat.clearcoat = 0.80
+					_shared_glass_tinted_mat.clearcoat_roughness = 0.04
+					_shared_glass_tinted_mat.cull_mode = BaseMaterial3D.CULL_BACK
+				_sanitize_single_material(_shared_glass_tinted_mat, fmt)
+				mi.set_surface_override_material(s_idx, _shared_glass_tinted_mat)
+				_calibrated_override_meshes.append(mi)
+				_calibrated_override_surfaces.append(s_idx)
+				continue
+
 			if mat_name == "mat_trim_black" or mat_name.begins_with("mat_trim_black"):
 				if _shared_trim_black_mat == null:
 					_shared_trim_black_mat = std.duplicate() as StandardMaterial3D
 					_shared_trim_black_mat.resource_name = "mat_trim_black"
 					_shared_trim_black_mat.cull_mode = BaseMaterial3D.CULL_BACK
-					_shared_trim_black_mat.albedo_color = Color(0.175, 0.185, 0.205, 1.0)
-					_shared_trim_black_mat.roughness = 0.44
-					_shared_trim_black_mat.metallic = 0.06
-					_sanitize_single_material(_shared_trim_black_mat, fmt)
+					_shared_trim_black_mat.albedo_color = Color(0.21, 0.22, 0.24, 1.0)
+					_shared_trim_black_mat.roughness = 0.70
+					_shared_trim_black_mat.metallic = 0.0
+					_shared_trim_black_mat.normal_enabled = true
+					_shared_trim_black_mat.normal_texture = _get_or_create_cabin_grain_normal()
+					_shared_trim_black_mat.normal_scale = 0.38
+					_shared_trim_black_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
+				_sanitize_single_material(_shared_trim_black_mat, fmt)
 				mi.set_surface_override_material(s_idx, _shared_trim_black_mat)
 				_calibrated_override_meshes.append(mi)
 				_calibrated_override_surfaces.append(s_idx)
@@ -523,10 +605,14 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 					_shared_dash_vinyl_mat = std.duplicate() as StandardMaterial3D
 					_shared_dash_vinyl_mat.resource_name = "mat_dash_vinyl"
 					_shared_dash_vinyl_mat.cull_mode = BaseMaterial3D.CULL_BACK
-					_shared_dash_vinyl_mat.albedo_color = Color(0.215, 0.225, 0.245, 1.0)
-					_shared_dash_vinyl_mat.roughness = 0.62
+					_shared_dash_vinyl_mat.albedo_color = Color(0.24, 0.25, 0.27, 1.0)
+					_shared_dash_vinyl_mat.roughness = 0.72
 					_shared_dash_vinyl_mat.metallic = 0.0
-					_sanitize_single_material(_shared_dash_vinyl_mat, fmt)
+					if _shared_dash_vinyl_mat.normal_texture == null:
+						_shared_dash_vinyl_mat.normal_texture = _get_or_create_cabin_grain_normal()
+					_shared_dash_vinyl_mat.normal_enabled = true
+					_shared_dash_vinyl_mat.normal_scale = 0.42
+				_sanitize_single_material(_shared_dash_vinyl_mat, fmt)
 				mi.set_surface_override_material(s_idx, _shared_dash_vinyl_mat)
 				_calibrated_override_meshes.append(mi)
 				_calibrated_override_surfaces.append(s_idx)
@@ -618,9 +704,15 @@ func _clear_livery_bindings() -> void:
 			cmi.set_surface_override_material(_calibrated_override_surfaces[i], null)
 	_calibrated_override_meshes.clear()
 	_calibrated_override_surfaces.clear()
+	if _shared_trim_black_mat != null:
+		_shared_trim_black_mat.normal_texture = null
+	if _shared_dash_vinyl_mat != null:
+		_shared_dash_vinyl_mat.normal_texture = null
 	_shared_livery_material = null
 	_shared_trim_black_mat = null
 	_shared_dash_vinyl_mat = null
+	_shared_glass_windshield_mat = null
+	_shared_glass_tinted_mat = null
 
 
 func _register_sockets() -> void:
@@ -670,6 +762,36 @@ func _cache_interactive_obb_targets() -> void:
 				_exterior_door_aabbs.append(AABB(Vector3(-0.15, -1.05, -0.76), Vector3(0.30, 1.08, 1.52)))
 
 
+func _setup_bus_reflection_probe() -> void:
+	if _reflection_probe != null and is_instance_valid(_reflection_probe):
+		var prev_p: Node = _reflection_probe.get_parent()
+		if prev_p != null:
+			prev_p.remove_child(_reflection_probe)
+		_reflection_probe.free()
+		_reflection_probe = null
+
+	var existing: Node = _physics.get_node_or_null("BusReflectionProbe")
+	if existing != null and is_instance_valid(existing):
+		_physics.remove_child(existing)
+		existing.free()
+
+	_reflection_probe = ReflectionProbe.new()
+	_reflection_probe.name = "BusReflectionProbe"
+	_reflection_probe.position = Vector3(0.0, 1.85, 0.0)
+	_reflection_probe.size = Vector3(16.0, 9.2, 22.0)
+	_reflection_probe.origin_offset = Vector3(0.0, 4.5, 0.0)
+	# LOCKED permanently to UPDATE_ONCE (BUG-V017-001 safety under Forward Mobile MSAA_2X)
+	_reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_reflection_probe.enable_shadows = false
+	_reflection_probe.box_projection = false
+	_reflection_probe.interior = false
+	_reflection_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	_reflection_probe.cull_mask = GameConstants.VISUAL_LAYER_WORLD
+	_reflection_probe.max_distance = 160.0
+	_reflection_probe.intensity = 0.95
+	_physics.add_child(_reflection_probe)
+
+
 func _setup_contact_shadow_ao() -> void:
 	if _contact_shadow != null and is_instance_valid(_contact_shadow):
 		var p: Node = _contact_shadow.get_parent()
@@ -684,7 +806,7 @@ func _setup_contact_shadow_ao() -> void:
 		ao_tex = ResourceLoader.load(ao_path, "Texture2D") as Texture2D
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(2.95, 12.60)
+	quad.size = Vector2(3.05, 12.75)
 
 	_contact_shadow_mat = StandardMaterial3D.new()
 	_contact_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -694,7 +816,7 @@ func _setup_contact_shadow_ao() -> void:
 	_contact_shadow_mat.render_priority = -1
 	if ao_tex != null:
 		_contact_shadow_mat.albedo_texture = ao_tex
-		_contact_shadow_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.88)
+		_contact_shadow_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.94)
 	else:
 		_contact_shadow_mat.albedo_color = Color(0.04, 0.05, 0.07, 0.45)
 
@@ -704,7 +826,7 @@ func _setup_contact_shadow_ao() -> void:
 	_contact_shadow.material_override = _contact_shadow_mat
 	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_contact_shadow.layers = GameConstants.VISUAL_LAYER_WORLD
-	_contact_shadow.position = Vector3(0.0, 0.025, 0.05)
+	_contact_shadow.position = Vector3(0.0, 0.03, 0.05)
 	_contact_shadow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_physics.add_child(_contact_shadow)
 
@@ -863,6 +985,10 @@ func get_bus_data() -> Dictionary:
 
 func get_shared_livery_material() -> StandardMaterial3D:
 	return _shared_livery_material
+
+
+func get_reflection_probe() -> ReflectionProbe:
+	return _reflection_probe
 
 
 func get_specs_summary() -> Dictionary:
@@ -1217,6 +1343,7 @@ func apply_profile_settings() -> void:
 	if _camera_rig != null:
 		_camera_rig.set_mirrors_enabled(ProfileState.mirrors_enabled)
 		_camera_rig.set_right_pip_enabled(ProfileState.right_pip_mirror_enabled)
+		_camera_rig.apply_graphics_quality(ProfileState.graphics_quality)
 	var desired_livery: String = ProfileState.active_livery_path.strip_edges()
 	if not desired_livery.is_empty() and desired_livery != _active_livery_path:
 		apply_custom_livery(desired_livery)

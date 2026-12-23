@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.12` (Official Commercial-Licensed Primary Bus `vn_bluesky_45` — BlueSky 45 Touring, Realistic Bus Spec & Dynamic Load System, Full Heavy-Coach Sim-Realism Physics, MultiMesh 40-Seat + 14-Curtain Optimizer, Swing-Plug + 6 Luggage Doors, 1P FOV 52 + Right PiP Mirror & Full Audio/HUD Rebuild — Frozen)
+> **Version:** `v0.1.13` (Truckers of Europe 3 Graphics Overhaul: Forward Mobile Metal iOS / Vulkan Android, MSAA 2x, AgX Filmic Lighting & Shadows, Bus/Glass/Cockpit/World PBR Materials, Bus Child `ReflectionProbe` 256px + `ContactShadowAO`, Stripped Mirror `SubViewport` Environment & `vn_bluesky_45` v2 Asset Sync — Frozen)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -298,3 +298,54 @@ Every entry in `data/buses.json` defines structured real-world specs consumed by
 - **`SettingsModal` (`ui/SettingsModal.gd`):** 3 tabs (`TAB_DRIVING = 0`, `TAB_SPECS_LOAD = 1`, `TAB_GRAPHICS = 2`), zero-scroll on `1280x720` & `1560x720`.
 - **`DrivingHUD` (`ui/DrivingHUD.gd`):** Batched mobile HUD (`<= 18` DC), Safe Area `19.5:9` mobile-guarded, `DEVICE_ID_EMULATION` suppressed, optional Right PiP Mirror overlay, Door/Luggage/Kneel/Quick-Look controls.
 - **`AudioManager` (`world/AudioManager.gd`):** Leak-free synthesized diesel RPM/load + turbo + air-brake + retarder + door/luggage + suspension + VN air-horn audio (`0` ObjectDB/Resource leaks on Dummy & WASAPI).
+
+---
+
+## 13. Frozen `v0.1.13` Truckers of Europe 3 Graphics, AgX Lighting, PBR Materials, Bus `ReflectionProbe` & Mirror Environment Contract
+
+### 13.1 Renderer, Drivers & Mobile Performance Locks (`project.godot`, `export_presets.cfg`, `tools/ci/static_audit.py`)
+- **Version & Build Bump:** `application/config/version = "0.1.13"`, iOS `short_version = "0.1.13"` / `version = "10"`, Android `version/name = "0.1.13"` / `version/code = 10` (triggers `ProfileState.ensure_shader_cache_version_currency()` purge on SideStore/APK OTA upgrade).
+- **Forward Mobile Drivers & AA (Founder-Authorized `v0.1.13` Update):**
+  - `renderer/rendering_method = "mobile"`, `renderer/rendering_method.mobile = "mobile"`.
+  - `rendering_device/driver.ios = "metal"`, `rendering_device/driver.android = "vulkan"`.
+  - `anti_aliasing/quality/msaa_3d = 1` (`Viewport.MSAA_2X` active on `medium` & `high`, `MSAA_DISABLED` on `low`; Godot `4.7.2` enum `0=Disabled, 1=2x, 2=4x, 3=8x`).
+  - Heavy mobile post-FX strictly disabled everywhere: `ssao_enabled = false`, `ssil_enabled = false`, `sdfgi_enabled = false`, `volumetric_fog_enabled = false`.
+- **Reflection Atlas Budget:** `reflections/reflection_atlas/reflection_size = 256`, `reflection_count = 4` (`~3 MB` VRAM, sharp automotive clearcoat reflections). Keep `positional_shadow/atlas_size = 0`, `directional_shadow/size.mobile = 1024`, `worker_pool/max_threads = 32`.
+
+### 13.2 AgX Lighting, Sky, Fog, Glow & Cabin Shadows (`world/EnvironmentLighting.gd`, `shaders/vn_tropical_sky.gdshader`)
+- **Sky:** Retains 2K equirectangular panoramas (`sky_vn_{day,sunset,night}.jpg`) via `shaders/vn_tropical_sky.gdshader` calibrated for `AgX` vibrancy (clean sunlit clouds, zero grey wash, direct HDRI 2K drop-in ready via `set_custom_hdri_panorama(tex)`).
+- **Tonemap & Adjustments (Day / Sunset / Night + Wet):**
+  - `tonemap_mode = Environment.TONE_MAPPER_AGX`, `tonemap_white = 6.0`.
+  - `adjustment_enabled = true`, `adjustment_contrast = 1.08`, `adjustment_saturation = 1.08` (gentle wet desaturation `1.02` when wet).
+- **Ambient Light (ToE3 Cabin Contrast + `ADR-0004` `< 5%` Crushed Guard):**
+  - `ambient_light_source = Environment.AMBIENT_SOURCE_SKY`, `ambient_light_sky_contribution = 1.0`.
+  - Day `ambient_light_energy` in `[0.38..0.44]` (`~0.42` dry), Sunset `~0.40`, Night `~0.35`.
+- **Fog & Glow:**
+  - Exponential distance fog enabled with `fog_aerial_perspective = 0.70` (Day/Sunset) / `0.55` (Night) seamlessly blended into horizon sky tint.
+  - `glow_enabled = (_graphics_quality != "low")` (active on BOTH mobile-default `medium` and `high`): `glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN`, `glow_intensity = 0.35`, `glow_bloom = 0.05`, `glow_hdr_threshold = 1.0`.
+- **DirectionalLight3D (`SunMoonLight`):**
+  - Day raking angle `-40 deg` pitch / `-34 deg` yaw (`35-45 deg` band casting crisp A-pillar + `SteeringWheel` shadows across dashboard), `light_energy = 1.60`, warm sun `#FFF4E2`.
+  - `PSSM 2 Splits` (`SHADOW_PARALLEL_2_SPLITS`), `directional_shadow_max_distance = 70.0`, `directional_shadow_blend_splits = true`, `shadow_bias = 0.05`, `shadow_normal_bias = 1.5` (clean zero-acne cockpit shadows), `layers = VISUAL_LAYER_MIRROR_SURFACE` (excludes directional shadow pass from mirrors).
+- **Frozen New `EnvironmentLighting` APIs:**
+  - `get_mirror_environment() -> Environment` — returns a lightweight stripped `Environment` sharing `_sky` + `AgX` tonemap + ambient light with `glow_enabled = false`, `fog_enabled = false`, `adjustment_enabled = false`, `ssao/ssil/sdfgi/volumetric_fog = false`.
+  - `register_bus_reflection_probe(probe: ReflectionProbe) -> void` — binds `BusController`'s child `BusReflectionProbe` as the sole active `ReflectionProbe` (zero duplicate world probe; controls visibility & Day/Sunset/Night intensity while locking `UPDATE_ONCE` permanently per `BUG-V017-001`).
+
+### 13.3 Bus PBR Materials, SteeringWheel Shadows, Bus Child `ReflectionProbe`, `ContactShadowAO` & Mirror `SubViewport` (`gameplay/*`, `shaders/*`)
+- **Bus Paint (`livery_body`, `BusController.gd`):** Strictly preserves `albedo_texture` (across all `apply_custom_livery()` swaps), `ao_texture`, `normal_texture`, `cull_mode = CULL_BACK`; sets `metallic = 0.18`, `roughness = 0.22`, `metallic_specular = 0.50`, `clearcoat_enabled = true`, `clearcoat = 1.0`, `clearcoat_roughness = 0.06`.
+- **Glazing (`mat_glass_windshield`, `mat_glass_tinted`):** `TRANSPARENCY_ALPHA`, dark emerald-blue tint (`alpha = 0.22` windshield, `alpha = 0.35` side/rear tinted glass), `roughness = 0.04`, `metallic_specular = 0.85`, `clearcoat_enabled = true`, `clearcoat = 0.80`, `clearcoat_roughness = 0.04`.
+- **Cockpit Interior & Emissive LCD (`BusController.gd`, `CockpitAnimator.gd`):**
+  - `SteeringWheel` sets `cast_shadow = SHADOW_CASTING_SETTING_ON` (casts real sun shadows onto dashboard alongside `Body_Chassis` A-pillars).
+  - `mat_dash_vinyl`: `normal_enabled = true` (uses embedded `bluesky_vinyl_normal.png`), `normal_scale = 0.42`, `roughness = 0.72`, `metallic = 0.0`, calibrated satin charcoal albedo (`ADR-0004` `crushed < 5%`).
+  - `mat_trim_black`: shared seamless procedural `NoiseTexture2D` normal map (`as_normal_map = true`), `normal_scale = 0.38`, `roughness = 0.70`, `metallic = 0.0`, calibrated satin charcoal albedo.
+  - Metal/chrome trims (`mat_rim_alloy`, `mat_exhaust_chrome`) retain `metallic >= 0.85`, `roughness = 0.13-0.25`.
+  - `Dash_LCD_Surface`: switches to `SHADING_MODE_PER_PIXEL` with `emission_enabled = true`, `emission_texture = _lcd_viewport.get_texture()`, `emission_energy_multiplier = 1.32` (natural soft cabin glow under `Glow HDR Threshold = 1.0`).
+- **Bus Child `ReflectionProbe` & `ContactShadowAO` (`BusController.gd`):**
+  - `BusReflectionProbe` mounted as child of `VehiclePhysics` (`size = (16, 9.2, 22)`, `position = (0, 1.85, 0)`, `origin_offset = (0, 4.5, 0)` unclamped above roof to avoid self-capturing dark bus interior, `update_mode = UPDATE_ONCE`, `enable_shadows = false`, `ambient_mode = AMBIENT_DISABLED`, `cull_mask = VISUAL_LAYER_WORLD`), exposed via `BusController.get_reflection_probe() -> ReflectionProbe`.
+  - `ContactShadowAO` sits at `Y = +0.03m` (`3.05 x 12.75m`, `SHADING_MODE_UNSHADED`, `TRANSPARENCY_ALPHA`, `DEPTH_DRAW_DISABLED`, `cast_shadow = OFF`, soft grounded umbra).
+- **Road, Concrete Yard & Terrain Anti-Tiling Shaders (`shaders/vn_road_asphalt.gdshader`, `shaders/vn_terrain_splat.gdshader`, `world/RoadBuilder.gd`):**
+  - Multi-scale macro detail anti-tiling active on BOTH `medium` (`quality_tier >= 1`) and `high` (`2`) across concrete yard slabs, highway asphalt, grass, dirt, and highland rock (`normal_strength = 0.50-0.55`, dry `roughness = 0.75-0.88`, preserving dynamic wet-puddle reflections at `+0` DC / `+0` VRAM).
+- **Mirror `SubViewport` Optimization (`gameplay/CameraRig.gd`):**
+  - `CameraRig.set_mirror_environment(env: Environment)` binds `EnvironmentLighting.get_mirror_environment()` to both `MirrorCam_L` & `MirrorCam_R` (zero Glow/Fog/Adjustments pass inside mirrors).
+  - Adaptive mirror resolution (`CameraRig.get_mirror_viewport_size() -> Vector2i`): `192x384` on mobile `low`/`medium`, `256x384` on `high`/desktop; retains `positional_shadow_atlas_size = 0`, `msaa_3d = MSAA_DISABLED`, alternating 30 FPS `UPDATE_ONCE`, and Smart Right Mirror pause.
+- **`BootSplash` Shader Pre-Warmer Parity (`scenes/BootSplash.gd`, `scenes/BootSplash.tscn`):**
+  - Subtitle `"Xe Khach 45 Cho - v0.1.13"` and `_build_shader_catalog()` covers 100% of `v0.1.13` material permutations (`0` cold shader misses on iOS Metal / Android Vulkan).

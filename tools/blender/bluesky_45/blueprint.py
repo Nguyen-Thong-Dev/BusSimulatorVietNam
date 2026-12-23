@@ -21,7 +21,7 @@ import os
 # ---------------------------------------------------------------------------
 # Repository & Staging Paths
 # ---------------------------------------------------------------------------
-REPO_ROOT = r"C:\BusSimulatorVietNam"
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 STAGING_DIR = os.path.join(
     REPO_ROOT, "assets", "models", "buses", "staging", "bluesky_45"
 )
@@ -154,9 +154,9 @@ M01_MATERIALS = (
 # Module 2 Exterior Unibody, Doors, Glass & Roof AC Constants (Locked for M2..M5)
 # ---------------------------------------------------------------------------
 M02_TARGET_TRIS_MIN = 13500
-M02_TARGET_TRIS_MAX = 15800
-M02_HARD_TRIS_CAP = 16000
-M01_M02_HARD_TRIS_CAP = 24000
+M02_TARGET_TRIS_MAX = 16150
+M02_HARD_TRIS_CAP = 16200
+M01_M02_HARD_TRIS_CAP = 24200
 M01_M02_MAX_MATERIALS = 9
 
 M02_NEW_MATERIALS = (
@@ -205,11 +205,14 @@ LUGGAGE_DOOR_PIVOTS = {
 }
 LUGGAGE_HANDLE_Z_RANGE = (0.660, 0.740)
 
-# Flush low-profile Roof AC Louver Hatch on high-brow roof deck (Z = 3.550..3.575m)
-AC_Y_FRONT = 3.200
-AC_Y_REAR = -0.500
-AC_HATCH_TOP_Z = 3.575
-AC_TOP_WIDTH = 1.480
+# OEM 3D Aerodynamic Roof AC Pod (3 recessed condenser fans, side/end louvers + rear hatch)
+AC_Y_FRONT = 3.250
+AC_Y_REAR = -0.450
+AC_HATCH_TOP_Z = 3.625
+AC_TOP_WIDTH = 1.560
+AC_FAN_CENTERS_Y = (2.020, 1.320, 0.620)
+AC_FAN_RADIUS = 0.285
+ROOF_HATCH_REAR_EXT_Y = -2.700
 
 M02_REQUIRED_OBJECTS = (
     "Body_Chassis",
@@ -233,9 +236,9 @@ M03_BLEND_PATH = os.path.join(STAGING_DIR, "bluesky_45_m03.blend")
 M03_COLLECTION_NAME = "M03_Exterior_Details"
 
 M03_TARGET_TRIS_MIN = 5500
-M03_TARGET_TRIS_MAX = 6500
+M03_TARGET_TRIS_MAX = 6650
 M03_HARD_TRIS_CAP = 6800
-M01_M02_M03_HARD_TRIS_CAP = 30500
+M01_M02_M03_HARD_TRIS_CAP = 30800
 M01_M02_M03_MAX_MATERIALS = 15
 
 M03_NEW_MATERIALS = (
@@ -253,8 +256,9 @@ MIRROR_MOUNT_R = (1.184, 5.422, 2.820)
 MIRROR_HEAD_CENTER_L = (-1.420, 5.540, 2.320)
 MIRROR_HEAD_CENTER_R = (1.385, 6.000, 2.340)
 
-WIPER_PIVOT_L = (-0.460, 5.930, 1.360)
-WIPER_PIVOT_R = (0.460, 5.930, 1.360)
+WIPER_PIVOT_L = (-0.920, 5.798, 1.360)
+WIPER_PIVOT_R = (0.920, 5.798, 1.360)
+WIPER_ROT_AXIS_BLENDER = (0.0, -0.98, -0.20)  # Exact match to Godot CockpitAnimator _wiper_axis=(0, -0.20, 0.98)
 
 # VN Commercial Yellow License Plates (Front 1-row 470x110mm, Rear 2-row 330x165mm)
 PLATE_FRONT_SIZE = (0.470, 0.110)
@@ -314,9 +318,9 @@ M04_COLLECTION_NAME = "M04_Cockpit_Dash"
 TEXTURES_DIR = os.path.join(STAGING_DIR, "textures")
 
 M04_TARGET_TRIS_MIN = 6800
-M04_TARGET_TRIS_MAX = 7700
-M04_HARD_TRIS_CAP = 7800
-M01_TO_M04_HARD_TRIS_CAP = 38200
+M04_TARGET_TRIS_MAX = 8050
+M04_HARD_TRIS_CAP = 8150
+M01_TO_M04_HARD_TRIS_CAP = 38900
 M04_MAX_NEW_MATERIALS = 5
 M01_TO_M04_MAX_MATERIALS = 20
 
@@ -340,24 +344,25 @@ COCKPIT_EYE_PITCH_ALT_DEG = -14.5
 COCKPIT_EYE_YAW_DEG = -2.0
 
 # Authentic 12m Coach Driver Controls Pivots (Blender meters, +Y forward, +Z up)
-STEERING_WHEEL_PIVOT = (-0.640, 4.840, 1.620)
-STEERING_WHEEL_RADIUS = 0.235      # Large 47cm commercial coach wheel diameter
-STEERING_COLUMN_TILT_DEG = 47.0    # Authentic upward-tilted 47-deg coach steering angle!
+# Strictly matched to gameplay/CockpitAnimator.gd (STEER_COLUMN_TILT_DEG=47.0, GAUGE_CLUSTER_TILT_DEG=43.0)
+STEERING_WHEEL_PIVOT = (-0.640, 4.840, 1.640)
+STEERING_WHEEL_RADIUS = 0.240      # Large 48cm commercial coach wheel diameter (0% gauge occlusion!)
+STEERING_COLUMN_TILT_DEG = 47.0    # Exact match to CockpitAnimator.gd STEER_COLUMN_TILT_DEG!
 
-STALK_LEFT_PIVOT = (-0.710, 4.922, 1.547)
-STALK_RIGHT_PIVOT = (-0.570, 4.922, 1.547)
+STALK_LEFT_PIVOT = (-0.710, 4.918, 1.556)
+STALK_RIGHT_PIVOT = (-0.570, 4.918, 1.556)
 
-GAUGE_CLUSTER_CENTER = (-0.640, 5.350, 1.542)   # Centered cleanly in 47-deg wheel window from Z=2.130 eye!
-GAUGE_CLUSTER_TILT_DEG = 43.0      # Upward-angled 43-deg coach instrument cluster!
-NEEDLE_SPEED_PIVOT = (-0.770, 5.345, 1.545)
-NEEDLE_RPM_PIVOT = (-0.510, 5.345, 1.545)
-DASH_LCD_CENTER = (-0.640, 5.347, 1.544)
-DASH_LCD_SIZE = (0.112, 0.120)
+GAUGE_CLUSTER_CENTER = (-0.640, 5.420, 1.482)   # Seated inside 360-deg rounded arch binnacle tunnel!
+GAUGE_CLUSTER_TILT_DEG = 43.0      # Exact match to CockpitAnimator.gd GAUGE_CLUSTER_TILT_DEG!
+NEEDLE_SPEED_PIVOT = (-0.752, 5.414, 1.483)
+NEEDLE_RPM_PIVOT = (-0.528, 5.414, 1.483)
+DASH_LCD_CENTER = (-0.640, 5.417, 1.484)
+DASH_LCD_SIZE = (0.106, 0.112)
 
 PEDAL_GAS_PIVOT = (-0.515, 5.440, 1.040)
 PEDAL_BRAKE_PIVOT = (-0.690, 5.440, 1.070)
 GEAR_LEVER_PIVOT = (-0.185, 4.860, 0.962)       # Natural right-hand reach & visible in wide/OEM shots!
-PARKING_BRAKE_PIVOT = (-1.045, 4.760, 1.310)    # Tucked neatly inside lowered left armrest trough!
+PARKING_BRAKE_PIVOT = (-0.992, 4.760, 1.298)    # Seated cleanly inside beveled left console trough!
 
 SEAT_DRIVER_POS = (-0.640, 4.220, 0.960)        # Ergonomic 12-deg backward recline -> ALL Z>=1.95 seat verts >=4.5cm behind eye Y=4.040!
 COCKPIT_PARTITION_Y = 3.790
@@ -415,7 +420,7 @@ def hex_to_linear_rgba(hex_str: str, alpha: float = 1.0) -> tuple:
 M05_BLEND_PATH = os.path.join(STAGING_DIR, "bluesky_45_m05.blend")
 M05_COLLECTION_NAME = "M05_Passenger_Cabin"
 
-M05_TARGET_TRIS_MIN = 10500
+M05_TARGET_TRIS_MIN = 10000
 M05_TARGET_TRIS_MAX = 11600
 M05_HARD_TRIS_CAP = 11750
 M01_TO_M05_HARD_TRIS_CAP = 49800

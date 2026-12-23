@@ -1,16 +1,16 @@
 class_name BootSplash
 extends Control
 
-# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.12)
+# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.13)
 # - Strictly 100% pure 2D Control (0 Node3D, 0 SubViewports, 0 emojis at all times)
 # - Stage 0 (0%): Presents Frame 1 immediately (< 50 ms) to dismiss the native Godot splash
 #   screen and yield to the iOS CADisplayLink / UIKit run loop (#105921).
 # - Stage 1 (4%): Reads ProfileState.was_shader_cache_cold_on_boot() (without re-running version
-#   purge), builds the 40-entry SceneForwardMobileShaderRD material catalog, and builds the
+#   purge), builds the 57-entry v0.1.13 SceneForwardMobileShaderRD material catalog, and builds the
 #   active-variant-only 3D/world/audio/baked-route preload queue (with Main.tscn at index 0).
 # - Stage 2 (6% -> 52%): Warm-vs-Cold 2-frame shader warmup:
-#     * Warm Cache or Headless: batch_size = 20 (validates all 40 materials in 2 cycles = 4 frames / < 70 ms!)
-#     * Cold Cache: batch_size = 4 (20 frames, safe against 32-thread WorkerThreadPool #125817)
+#     * Warm Cache or Headless: batch_size = 20 (validates all 57 materials in 3 cycles = 6 frames!)
+#     * Cold Cache: batch_size = 4 (safe against 32-thread WorkerThreadPool #125817)
 #       + pure-resource MultiMesh pipeline warmup (0 Node3D, 0 leaked RIDs).
 # - Stage 3 (54% -> 94%): 6-lane concurrent ResourceLoader.load_threaded_request pipeline
 #   launching Main.tscn at index 0 concurrently alongside baked route, GLBs, textures & WAVs,
@@ -203,11 +203,21 @@ func _build_shader_catalog() -> void:
 		{"albT": true, "norm": true, "ao": true, "uv2": false, "cc": true, "cm": 2},
 		{"albT": true, "norm": true, "ao": true, "uv2": false, "cc": true},
 		{"albT": true, "sh": 0},
+		{"tr": 1},
 		{"tr": 1, "cc": true},
+		{"tr": 1, "emis": true},
+		{"tr": 1, "sh": 0, "dd": 2},
 		{"emis": true, "cc": true},
+		{"emis": true, "emisT": true, "eo": 0},
 		{"norm": true},
+		{"norm": true, "cc": true},
+		{"norm": true, "ao": true, "uv2": false},
+		{"albT": true, "norm": true, "cc": true},
+		{"albT": true, "norm": true, "ao": true, "uv2": false},
 		{"cc": true},
 		{"albT": true, "emis": true, "emisT": true, "eo": 0},
+		{"tr": 4},
+		{"tr": 4, "cc": true},
 		{"tr": 4, "cm": 2},
 		{"tr": 4, "cm": 2, "vcol": true},
 		{"tr": 4, "cc": true, "cm": 2},
@@ -634,13 +644,13 @@ func _ensure_ui() -> void:
 	if sub_lbl == null:
 		sub_lbl = Label.new()
 		sub_lbl.name = "SubtitleLabel"
-		sub_lbl.text = "Xe Khach 45 Cho - v0.1.12"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.13"
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_lbl.add_theme_font_size_override("font_size", 14)
 		sub_lbl.add_theme_color_override("font_color", Color(0.56, 0.80, 0.98, 0.95))
 		vbox.add_child(sub_lbl)
 	else:
-		sub_lbl.text = "Xe Khach 45 Cho - v0.1.12"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.13"
 
 	var divider: ColorRect = vbox.get_node_or_null("Divider") as ColorRect
 	if divider == null:

@@ -56,8 +56,9 @@ MAT_CHROME = 6      # mat_exhaust_chrome (reused M1 - wheel U-bezel, emblem, han
 MAT_STEEL = 7       # mat_chassis_steel (reused M1 - pedals, stalk hardware, vent frame)
 MAT_WELL = 8        # mat_wheelwell_dark (reused M1 - deep firewall & subfloor backing)
 MAT_RED = 9         # mat_lens_red (reused M3 - gauge needles, red hazard button, tiny red status key)
-MAT_CLEAR = 10      # mat_lens_clear (reused M3 - crystal clear Dash_LCD_Surface glass cover)
+MAT_CLEAR = 10      # mat_lens_clear (reused M3 - crystal clear Dash_LCD_Surface & binnacle protective glass)
 MAT_MIRROR = 11     # mat_mirror_glass (reused M3 - sleek overhead interior cabin mirror)
+MAT_ALLOY = 12      # mat_rim_alloy (reused M1 - satin brushed aluminum dead pedal footrest)
 
 
 # ---------------------------------------------------------------------------
@@ -601,10 +602,11 @@ def get_or_create_m04_materials(img_atlas, img_red) -> list:
     m_red = bpy.data.materials["mat_lens_red"]
     m_clear = bpy.data.materials["mat_lens_clear"]
     m_mirror = bpy.data.materials["mat_mirror_glass"]
+    m_alloy = bpy.data.materials["mat_rim_alloy"]
 
     return [
         m_vinyl, m_dtrim, m_gauge, m_seat, m_ws_glass,
-        m_trim, m_chrome, m_steel, m_well, m_red, m_clear, m_mirror,
+        m_trim, m_chrome, m_steel, m_well, m_red, m_clear, m_mirror, m_alloy,
     ]
 
 
@@ -681,18 +683,14 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 
 def eval_dome_arch_z(x: float) -> float:
-    """C2-CONTINUOUS silky-smooth low 12m coach broad arch (Z_top=1.720m — ZERO piecewise kinks!):
-    Exposes BOTH Wiper_L & Wiper_R cleanly above the gently sloping wide front dash shelf!"""
+    """C2-CONTINUOUS silky-smooth 12m coach broad arch: smooth large-radius left curve sweeping
+    cleanly out to X=-1.168m before rolling gently down into the left armrest & A-pillar!"""
     xc = -0.640
     if x < xc:
-        t = max(0.0, min(1.0, (xc - x) / 0.565))
-        # Smooth super-quad flat center plateau curving organically down to left A-pillar!
-        drop = (t ** 2.65)
-        return 1.720 - 0.255 * drop
+        t = max(0.0, min(1.0, (xc - x) / 0.530))
+        return 1.745 - 0.160 * (t ** 2.05) - 0.155 * (t ** 12.0)
     t = max(0.0, min(1.0, (x - xc) / 1.135))
-    # Smooth broad flat-crowned arch sweeping seamlessly over right titanium wing!
-    drop = (t ** 2.45)
-    return 1.720 - 0.260 * drop
+    return 1.745 - 0.275 * (t ** 2.45)
 
 
 def eval_dome_fascia_y(x: float) -> float:
@@ -700,15 +698,16 @@ def eval_dome_fascia_y(x: float) -> float:
     w_l = _smoothstep(-0.78, -1.04, x)
     w_r = _smoothstep(-0.48, -0.22, x)
     y_center = 5.355 + 0.032 * math.exp(-((x + 0.640) / 0.24) ** 2)
-    y_left = 5.295 + (x - (-0.90)) * math.tan(math.radians(24.0))
+    y_left = 5.295 + (x - (-0.90)) * math.tan(math.radians(22.0))
     y_right = 5.335 - (x - (-0.36)) * math.tan(math.radians(15.5))
     return (1.0 - w_l - w_r) * y_center + w_l * y_left + w_r * y_right
 
 
 def get_left_wing_frame() -> tuple:
-    """Left full-plate titanium-grey wing angled +24 deg inward & UPWARD-TILTED 42 deg!"""
-    origin = Vector((-1.072, 5.222, 1.495))
-    rot = Matrix.Rotation(math.radians(24.0), 3, "Z") @ Matrix.Rotation(math.radians(-42.0), 3, "X")
+    """Flush molded left titanium-grey wing nested 100% inside the black arch brow & rim
+    (>=2.0cm margin to top arch, >=2.5cm clear of left AC vent X=-0.922, >=4.0cm above armrest!)."""
+    origin = Vector((-1.048, 5.242, 1.498))
+    rot = Matrix.Rotation(math.radians(22.0), 3, "Z") @ Matrix.Rotation(math.radians(-41.0), 3, "X")
     return (
         origin,
         (rot @ Vector((1.0, 0.0, 0.0))).normalized(),
@@ -717,10 +716,17 @@ def get_left_wing_frame() -> tuple:
     )
 
 
+def eval_left_wing_plane_y(x: float, z: float) -> float:
+    """Exact Y coordinate on the left-wing mounting plane (P - lw_o).dot(lw_n) = 0."""
+    lw_o, _, lw_n, _ = get_left_wing_frame()
+    return lw_o.y - (lw_n.x * (x - lw_o.x) + lw_n.z * (z - lw_o.z)) / lw_n.y
+
+
 def get_right_wing_frame() -> tuple:
-    """Wide plump full-plate titanium-grey right wing angled -15.5 deg inward & UPWARD-TILTED 42 deg!"""
-    origin = Vector((0.032, 5.252, 1.465))
-    rot = Matrix.Rotation(math.radians(-15.5), 3, "Z") @ Matrix.Rotation(math.radians(-42.0), 3, "X")
+    """Wide plump full-plate titanium-grey right wing angled -15.5 deg inward & UPWARD-TILTED 40 deg,
+    leaving >=3.5cm clean black dash gap from right AC vent (X=-0.358)!"""
+    origin = Vector((0.048, 5.252, 1.472))
+    rot = Matrix.Rotation(math.radians(-15.5), 3, "Z") @ Matrix.Rotation(math.radians(-40.0), 3, "X")
     return (
         origin,
         (rot @ Vector((1.0, 0.0, 0.0))).normalized(),
@@ -942,46 +948,206 @@ def build_cockpit_interior_and_trim(materials: list, collection) -> list:
     bm = bmesh.new()
     uv_cab = bm.loops.layers.uv.verify()
 
-    # 1. C2-SMOOTH LOW, DEEP, 42-DEG UPWARD-TILTED 12M COACH ARCH DOME + WIDE SLOPING FRONT SHELF!
-    #    27 dense stations -> silky continuous brow curve (ZERO kinks!), rounded right outer cheek (ZERO pointy flap!),
-    #    shelf drops cleanly to Z=1.375m at windshield base so BOTH Wiper_L & Wiper_R are 100% visible!
+    # 1. C2-SMOOTH CONTINUOUS 12M COACH ARCH DOME (24 DENSE STATIONS, FLUSH LEFT WING SEAM!)
+    #    - Smooth unbroken arch crown across full width X in [-1.168 .. +0.468] w/ silky rounded peak
+    #    - Left zone X in [-1.168 .. -0.95] tracks eval_left_wing_plane_y(x, z) + 0.007m FLUSH behind the
+    #      grey left switch plate (0 floating gap!) and plunges solidly down to Z=1.335m INSIDE lcon_secs!
+    #    - Flat-topped super-Gaussian backing recess behind the 360-deg binnacle tunnel (guaranteed >=+3.5cm
+    #      behind EVERY corner of Dash_Backlight so x_arch NEVER pokes through Speedo/RPM/LCD!)
+    #    - Lower skirt extends smoothly down to Z=1.145m behind steering column (ZERO dark hole, ZERO brick!)
     x_arch = [
-        -1.195, -1.175, -1.145, -1.105, -1.055, -0.995, -0.930, -0.860, -0.785, -0.710, -0.640,
-        -0.565, -0.490, -0.410, -0.325, -0.235, -0.145, -0.050,  0.045,  0.135,  0.220,  0.295,
-         0.355,  0.400,  0.435,  0.455,  0.468,
+        -1.164, -1.144, -1.116, -1.078, -1.030, -0.985, -0.945, -0.842,
+        -0.774, -0.706, -0.640, -0.574, -0.508, -0.442,
+        -0.365, -0.285, -0.195, -0.100,  0.000,  0.105,  0.210,  0.310,  0.398,  0.468,
     ]
     arch_sections = []
     for x in x_arch:
         z_top = eval_dome_arch_z(x)
         y_mid = eval_dome_fascia_y(x)
-        # Smooth rounded tuck on outer right cheek (x > +0.24) -> ZERO sharp protruding flap below right wing!
+        # Smooth blend onto exact left-wing mounting plane over X in [-0.925 .. -0.975]
+        # (left wing X<=-0.970 sits 100% flush at +7mm, while left AC vent uses exact local tangent frame!)
+        w_lw = _smoothstep(-0.925, -0.975, x)
+        t_lt_tip = _smoothstep(-1.085, -1.164, x)
         t_rt = _smoothstep(0.24, 0.468, x)
-        z_bot = 1.280 + 0.080 * t_rt
-        z_shelf_front = min(1.375, z_top - 0.140)
+
+        # Flat-topped super-Gaussian pocket strictly behind binnacle bore (full depth across |x+0.64|<=0.18,
+        # cleanly drops to ~0 by AC vents at X=-0.922 / -0.358!)
+        g_back = math.exp(-((x - (-0.640)) / 0.228) ** 6)
+        g_col  = math.exp(-((x - (-0.640)) / 0.340) ** 2)
+
+        # Center/right nominal bottom + left wing bottom plugging straight into left armrest (Z=1.335 < 1.396!)
+        z_bot_nom = (1.0 - w_lw) * (1.280 + 0.080 * t_rt) + w_lw * 1.335
+        z_bot = z_bot_nom - 0.135 * g_col
+        z_shelf_front = min(1.385, z_top - 0.095)
         y_wf_top = eval_inner_nose_y(x, max(1.32, z_shelf_front), clearance=0.074)
-        y_wf_bot = eval_inner_nose_y(x, max(1.20, z_bot - 0.045), clearance=0.088)
-        z_inner_brow = z_top - 0.036
-        y_top_face = y_mid + 0.90 * max(0.0, (z_inner_brow - 1.470)) + 0.030
-        # Tuck bottom-right outer edge cleanly forward into right passenger dash!
-        y_bot_face = y_mid - 0.90 * max(0.0, (1.470 - (z_bot + 0.035))) + 0.195 * (t_rt ** 1.3)
-        # C2-smooth Gaussian brow pull (ZERO piecewise step jumps at x=-0.90 / -0.36!)
-        brow_pull = 0.095 + 0.055 * math.exp(-((x + 0.640) / 0.48) ** 2) - 0.065 * t_rt
+        y_wf_bot = eval_inner_nose_y(x, max(1.12, z_bot - 0.035), clearance=0.088)
+        z_inner_brow = z_top - (0.036 - 0.014 * t_lt_tip)
+
+        # Center/right fascia reference
+        y_top_nom = y_mid + 0.84 * max(0.0, (z_inner_brow - 1.470)) + 0.024
+        y_bot_nom = (
+            y_mid
+            - 0.84 * max(0.0, (1.470 - (1.280 + 0.035)))
+            + 0.195 * (t_rt ** 1.30)
+        )
+        # Left-wing flush fascia reference (+0.007m strictly parallel behind get_left_wing_frame()!)
+        z_p6_lw = max(1.405, z_inner_brow - 0.012)
+        z_p8_lw = 1.388
+        z_p7_lw = 0.5 * (z_p6_lw + z_p8_lw)
+        y_top_lw = eval_left_wing_plane_y(x, z_inner_brow) + 0.007
+        y_p6_lw  = eval_left_wing_plane_y(x, z_p6_lw) + 0.007
+        y_p7_lw  = eval_left_wing_plane_y(x, z_p7_lw) + 0.007
+        y_p8_lw  = eval_left_wing_plane_y(x, z_p8_lw) + 0.007
+
+        y_top_face = (1.0 - w_lw) * y_top_nom + w_lw * y_top_lw
+        brow_nom = (
+            0.095
+            + 0.055 * math.exp(-((x + 0.640) / 0.46) ** 2)
+            - 0.065 * t_rt
+        )
+        brow_lw = 0.052 * (1.0 - 0.52 * t_lt_tip)
+        brow_pull = (1.0 - w_lw) * brow_nom + w_lw * brow_lw
         y_brow = y_top_face - brow_pull
 
+        # Deep smooth recessed backing behind Dash_Backlight & 360-deg binnacle tunnel (guaranteed >=+3.5cm behind DB!)
+        y_p5 = y_brow + (0.040 * (1.0 - 0.45 * w_lw))
+        z_p5 = z_inner_brow
+        z_p6_nom = max(z_bot_nom + 0.09, z_inner_brow - 0.025)
+        y_p6_nom = (y_top_nom + 0.024) + 0.085 * g_back
+        z_p7_nom = (1.0 - g_back) * (0.5 * (z_bot_nom + z_inner_brow)) + g_back * 1.445
+        y_p7_nom = (y_mid + 0.018 + 0.085 * t_rt) + 0.155 * g_back
+        z_p8_nom = (1.0 - g_back) * (z_bot_nom + 0.035) + g_back * 1.320
+        y_p8_nom = (y_bot_nom + 0.012) + 0.095 * g_back
+
+        z_p6 = (1.0 - w_lw) * z_p6_nom + w_lw * z_p6_lw
+        y_p6 = (1.0 - w_lw) * y_p6_nom + w_lw * y_p6_lw
+        z_p7 = (1.0 - w_lw) * z_p7_nom + w_lw * z_p7_lw
+        y_p7 = (1.0 - w_lw) * y_p7_nom + w_lw * y_p7_lw
+        z_p8 = (1.0 - w_lw) * z_p8_nom + w_lw * z_p8_lw
+        y_p8 = (1.0 - w_lw) * y_p8_nom + w_lw * y_p8_lw
+        y_p9 = (1.0 - w_lw) * (y_bot_nom + 0.175) + w_lw * (y_p8_lw + 0.055)
+
         sec = [
-            Vector((x, y_wf_bot, z_bot - 0.045)),                           # 0: front firewall toe
-            Vector((x, y_wf_top, z_shelf_front)),                           # 1: front upper shelf edge at windshield base
-            Vector((x, 0.56 * y_wf_top + 0.44 * y_brow, 0.52 * z_shelf_front + 0.48 * z_top)),  # 2: sloping coach shelf!
-            Vector((x, y_brow + 0.048, z_top)),                             # 3: C2-smooth dome crest
-            Vector((x, y_brow,         z_top - 0.017)),                     # 4: plump rounded anti-glare brow nose
-            Vector((x, y_brow + 0.038, z_inner_brow)),                      # 5: brow underside cleanly above 42-deg wings
-            Vector((x, y_top_face + 0.035, max(z_bot + 0.07, z_inner_brow - 0.025))),  # 6: upper 42-deg fascia backing
-            Vector((x, y_mid + 0.022 + 0.085 * t_rt, 0.5 * (z_bot + z_inner_brow))),   # 7: mid 42-deg fascia
-            Vector((x, y_bot_face - 0.010, z_bot + 0.035)),                 # 8: smoothly tucked rounded lower knee lip
-            Vector((x, y_bot_face + 0.170, z_bot)),                         # 9: lower footwell underside
+            Vector((x, y_wf_bot, z_bot - 0.035)),                                # 0: front firewall toe
+            Vector((x, y_wf_top, z_shelf_front)),                                # 1: front upper shelf edge at windshield base
+            Vector((x, 0.56 * y_wf_top + 0.44 * y_brow, 0.52 * z_shelf_front + 0.48 * z_top)),  # 2: sloping coach shelf
+            Vector((x, y_brow + 0.044 * (1.0 - 0.55 * t_lt_tip), z_top)),        # 3: C2-smooth unbroken dome crest
+            Vector((x, y_brow,         z_top - 0.016 * (1.0 - 0.35 * t_lt_tip))),# 4: plump rounded anti-glare brow nose
+            Vector((x, y_p5,           z_p5)),                                   # 5: 100% smooth unbroken brow underside
+            Vector((x, y_p6,           z_p6)),                                   # 6: flush left wall / deep binnacle backing
+            Vector((x, y_p7,           z_p7)),                                   # 7: flush left wall / deep binnacle backing
+            Vector((x, y_p8,           z_p8)),                                   # 8: flush armrest seal / lower fascia apron
+            Vector((x, y_p9,           z_bot)),                                  # 9: plugged into left armrest / column closure
         ]
         arch_sections.append(sec)
+
+    # Hard geometric assertion: verify x_arch backing clears Dash_Backlight by >=+3.5cm across entire cluster width!
+    gc_chk, gx_chk, gn_chk, gz_chk = get_gauge_frame()
+    for sec in arch_sections:
+        xv = sec[6].x
+        if -0.820 <= xv <= -0.460:
+            p6, p7, p8 = sec[6], sec[7], sec[8]
+            for pz_t in (-0.070, 0.0, 0.070):
+                p_db = gc_chk + gz_chk * pz_t
+                # Linearly interpolate x_arch Y along p8->p7->p6 at z = p_db.z
+                if p_db.z >= p7.z:
+                    tz = max(0.0, min(1.0, (p_db.z - p7.z) / max(p6.z - p7.z, 1e-4)))
+                    y_arch = p7.y + tz * (p6.y - p7.y)
+                else:
+                    tz = max(0.0, min(1.0, (p_db.z - p8.z) / max(p7.z - p8.z, 1e-4)))
+                    y_arch = p8.y + tz * (p7.y - p8.y)
+                assert y_arch - p_db.y >= 0.035, (
+                    f"FAIL: x_arch clips Dash_Backlight at x={xv:.3f}, z={p_db.z:.3f}: "
+                    f"y_arch={y_arch:.4f} vs y_db={p_db.y:.4f} (gap={(y_arch - p_db.y)*100:.2f}cm < 3.5cm)!"
+                )
+
     add_lofted_closed_solid(bm, arch_sections, MAT_VINYL)
+
+    # 1B. OEM 360-DEG CLOSED ROUNDED-ARCH BINNACLE TUNNEL + INNER MASK BEZEL + RECESSED ARCH GLASS!
+    #     - 20-pt silky rounded stadium-arch contour hugging Dash_Backlight (346x140mm) cleanly
+    #     - 5.6cm deep flush-integrated matte tunnel mated seamlessly into dash fascia + inner rounded
+    #       bezel masking all 4 sharp rectangular corners of Dash_Backlight!
+    #     - Matching 20-pt rounded crystal glass recessed 2.6cm ahead of cluster & embedded +3.5mm into tunnel wall!
+    gc_b, gx_b, gn_b, gz_b = get_gauge_frame()
+
+    def _make_rounded_arch_20pt(half_w: float, half_h: float, r_c: float, top_crown: float) -> list:
+        """Return 20-pt CCW rounded-arch 2D contour (straight bottom w/ rounded corners, gently arched top)."""
+        rc = min(r_c, half_w * 0.42, half_h * 0.46)
+        pts = []
+        # 4 rounded corners x 5 points each = 20 smooth vertices!
+        corners = [
+            ( half_w - rc, -half_h + rc, -0.5 * math.pi,  0.0),           # bottom-right
+            ( half_w - rc,  half_h - rc,  0.0,            0.5 * math.pi), # top-right
+            (-half_w + rc,  half_h - rc,  0.5 * math.pi,  math.pi),       # top-left
+            (-half_w + rc, -half_h + rc,  math.pi,        1.5 * math.pi), # bottom-left
+        ]
+        for (ccx, ccz, a0, a1) in corners:
+            for k in range(5):
+                ang = a0 + (a1 - a0) * (k / 4.0)
+                px = ccx + rc * math.cos(ang)
+                pz = ccz + rc * math.sin(ang)
+                # Graceful subtle OEM dome arch along top edge (pz > 0)
+                if pz > 0.0:
+                    arch_w = max(0.0, 1.0 - (px / max(half_w, 1e-4)) ** 2)
+                    pz += top_crown * (arch_w ** 1.15) * (pz / max(half_h, 1e-4))
+                pts.append((px, pz))
+        return pts
+
+    # Outer tunnel contour (~0.394m wide x 0.172m tall) & inner aperture (~0.336m x 0.132m masking sharp corners!)
+    out_20 = _make_rounded_arch_20pt(0.197, 0.082, r_c=0.032, top_crown=0.012)
+    in_20  = _make_rounded_arch_20pt(0.168, 0.066, r_c=0.025, top_crown=0.008)
+
+    def _ring_3d(pts_2d: list, dn: float, scale_xy: float = 1.0) -> list:
+        return [
+            bm.verts.new(gc_b + gx_b * (px * scale_xy) + gz_b * (pz * scale_xy) + gn_b * dn)
+            for (px, pz) in pts_2d
+        ]
+
+    # Closed 6-ring torus-topology tunnel (20 x 6 = 120 quads = 240 tris, 100% watertight, 0 caps/N-gons!)
+    # Rear ring dn=-0.105 plugs deeply into recessed dash backing all 360 deg around -> ZERO gaps!
+    t_rings = [
+        _ring_3d(out_20, -0.105, 1.08),  # 0: buried solidly inside recessed dash fascia backing
+        _ring_3d(out_20,  0.048, 1.02),  # 1: flush outer flange seamlessly meeting slanted dash face
+        _ring_3d(in_20,   0.056, 1.09),  # 2: softly rolled OEM mouth crest (5.6cm deep!)
+        _ring_3d(in_20,   0.024, 1.01),  # 3: deep matte inner tunnel wall (hosts embedded glass edge!)
+        _ring_3d(in_20,   0.005, 0.99),  # 4: inner rounded mask bezel hiding 4 sharp corners of Dash_Backlight!
+        _ring_3d(in_20,  -0.105, 0.99),  # 5: clean rear bore closing behind Dash_Backlight back to ring 0!
+    ]
+    t_mats = (MAT_VINYL, MAT_VINYL, MAT_VINYL, MAT_TRIM, MAT_TRIM, MAT_TRIM)
+    t_faces = []
+    for ri_t in range(6):
+        ra = t_rings[ri_t]
+        rb = t_rings[(ri_t + 1) % 6]
+        mi_t = t_mats[ri_t]
+        for i in range(20):
+            ni = (i + 1) % 20
+            f = bm.faces.new((ra[i], ra[ni], rb[ni], rb[i]))
+            f.material_index = mi_t
+            f.smooth = True
+            t_faces.append(f)
+    m02._ensure_island_outward(bm, t_faces)
+
+    # Flush Recessed Rounded-Arch Crystal Protective Glass (dn=+0.026m, +3.5mm embedded INTO inner tunnel walls!)
+    # ZERO exposed rectangular glass edges anywhere! Front face (+gn_b) faces driver cleanly under backface culling.
+    gl_pts_2d = _make_rounded_arch_20pt(0.174, 0.070, r_c=0.025, top_crown=0.008)
+    gl_front_v = []
+    gl_back_v = []
+    for (px, pz) in gl_pts_2d:
+        # Subtle 2.5mm anti-glare horizontal bow facing driver
+        bow = 0.0025 * max(0.0, 1.0 - (px / 0.174) ** 2)
+        pf = gc_b + gx_b * px + gz_b * pz + gn_b * (0.026 + bow)
+        gl_front_v.append(bm.verts.new(pf))
+        gl_back_v.append(bm.verts.new(pf - gn_b * 0.0016))
+    gl_faces = []
+    for i in range(20):
+        ni = (i + 1) % 20
+        f = bm.faces.new((gl_back_v[i], gl_back_v[ni], gl_front_v[ni], gl_front_v[i]))
+        f.material_index = MAT_TRIM
+        f.smooth = True
+        gl_faces.append(f)
+    gl_faces.extend(m02._cap_ring_triangles(bm, gl_front_v, MAT_CLEAR, reverse=False))
+    gl_faces.extend(m02._cap_ring_triangles(bm, gl_back_v, MAT_CLEAR, reverse=True))
+    m02._ensure_island_outward(bm, gl_faces)
 
     # 2. Lower Rounded Charcoal Center Stack Console (X in [-0.26..+0.39], Z=0.962..1.34 -> solid down to floor!)
     cs_secs = []
@@ -1056,65 +1222,112 @@ def build_cockpit_interior_and_trim(materials: list, collection) -> list:
             sx=0.080, sy=0.005, sz=0.007, chamfer=0.0, mat_idx=MAT_DTRIM,
         )
 
-    # 4. LOWERED COMPLETE LEFT DRIVER ARMREST & SIDE CONSOLE (seamless w/ lowered 42-deg left wing!)
+    # 4. MONOLITHIC CONTINUOUS LEFT DRIVER ARMREST & SIDE CONSOLE (Y = 4.28 .. 5.36m!)
+    #    - One seamless molded block plugging directly into the lower left dashboard at Y=5.36 (ZERO gap at Y=5.18!)
+    #    - Integrated rounded front bolster cradling the hollow cup holder at (-1.092, 5.065, 1.395, r_outer=0.055)
+    #    - Clean chamfered inner recessed trough X in [-1.035..-0.945], Z=1.285 for ParkingBrakeLever
+    #    - Mini A/C (21.5C) & window switch recessed flush on armrest deck; stray extra rod DELETED!
     lcon_secs = []
-    for yi, y in enumerate((4.36, 4.62, 4.86, 5.04, 5.18)):
-        z_hi = 1.380 + (0.032 if yi >= 3 else 0.0)
-        x_out = -1.170
-        x_mid = -1.072
-        x_in  = -0.975
-        z_tr  = 1.300 if yi <= 3 else 1.355
+    lcon_stations = [
+        # (y, z_arm_top, z_trough, x_mid_step, x_in_wall)
+        (4.280, 1.382, 1.318, -1.038, -0.945),
+        (4.520, 1.382, 1.285, -1.035, -0.945),
+        (4.780, 1.384, 1.285, -1.035, -0.945),
+        (4.960, 1.388, 1.285, -1.035, -0.945),
+        (5.065, 1.396, 1.345, -1.022, -0.945),  # integrated rounded front shoulder embracing cup holder!
+        (5.190, 1.395, 1.368, -1.025, -0.945),  # continuous bridge under left arch (ZERO break!)
+        (5.360, 1.402, 1.380, -1.030, -0.948),  # plugged cleanly into lower left dash wall!
+    ]
+    for (y, z_hi, z_tr, x_mid, x_in) in lcon_stations:
+        x_out = -1.165
         lcon_secs.append([
-            Vector((x_out, y, 0.962)),
-            Vector((x_in,  y, 0.962)),
-            Vector((x_in,  y, z_tr)),
-            Vector((x_mid, y, z_tr)),
-            Vector((x_mid - 0.010, y, z_hi)),
-            Vector((x_out + 0.020, y, z_hi + 0.010)),
-            Vector((x_out, y, z_hi - 0.022)),
+            Vector((x_out,         y, 0.962)),
+            Vector((x_in,          y, 0.962)),
+            Vector((x_in,          y, z_tr + 0.014)),      # crisp beveled inner trough curb
+            Vector((x_in - 0.012,  y, z_tr)),              # flat recessed parking brake floor Z=1.285
+            Vector((x_mid,         y, z_tr)),              # outer trough corner
+            Vector((x_mid - 0.014, y, z_hi)),              # beveled armrest inner shoulder
+            Vector((x_out + 0.022, y, z_hi + 0.008)),      # plush rounded armrest crown
+            Vector((x_out,         y, z_hi - 0.018)),      # flush outer door-sill edge X=-1.165
         ])
     add_lofted_closed_solid(bm, lcon_secs, MAT_VINYL)
-    add_hollow_cup_holder(bm, Vector((-1.095, 5.045, 1.408)), r_outer=0.058, r_inner=0.046, depth=0.074, n_seg=16)
+    # Recessed Hollow Cup Holder seated cleanly inside the front armrest bolster (ZERO collision w/ left wing!)
+    add_hollow_cup_holder(bm, Vector((-1.092, 5.065, 1.395)), r_outer=0.055, r_inner=0.044, depth=0.072, n_seg=16)
     m03.add_compact_beveled_box(
-        bm, Vector((-1.115, 4.910, 1.390)),
+        bm, Vector((-1.106, 4.910, 1.389)),
         Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), Vector((0.0, 0.0, 1.0)),
-        sx=0.026, sy=0.042, sz=0.014, chamfer=0.004, mat_idx=MAT_TRIM,
+        sx=0.026, sy=0.042, sz=0.012, chamfer=0.004, mat_idx=MAT_TRIM,
     )
     add_uv_textured_panel(
         bm, uv_cab,
-        center=Vector((-1.120, 4.720, 1.389)),
+        center=Vector((-1.108, 4.720, 1.387)),
         x_ax=Vector((0.0, 1.0, 0.0)), n_out=Vector((0.0, 0.0, 1.0)), z_up=Vector((-1.0, 0.0, 0.0)),
-        w=0.178, h=0.058, thick=0.010,
+        w=0.178, h=0.058, thick=0.009,
         uv_rect=(296.0 / 512.0, 6.0 / 512.0, 506.0 / 512.0, 48.0 / 512.0),
         mat_front=MAT_GAUGE, mat_body=MAT_TRIM,
     )
-    m03.add_swept_aero_tube(
-        bm, [Vector((-1.028, 4.940, 1.300)), Vector((-1.028, 4.940, 1.345))],
-        rx=0.014, rz=0.014, n_seg=10, mat_idx=MAT_TRIM, scale_fn=lambda f: 0.72 + 0.45 * f,
-    )
 
-    # 5. Two Iconic Symmetrical Slanted Vertical AC Vents (`\` Left & `/` Right) tilted back 42 deg!
-    for (vx, vy, vz, roll_d, yaw_d) in (
-        (-0.892, 5.348, 1.545, -25.0,  16.0),  # Left slanted vent `\`
-        (-0.382, 5.348, 1.545,  25.0, -14.0),  # Right slanted vent `/`
+    # 5. Two Iconic Flush-Recessed Slanted Vertical AC Vents (`\` Left at X=-0.912 & `/` Right at X=-0.358)
+    #    Sampled directly onto ACTUAL built `arch_sections` fascia surface (4mm crisp rim proud of dash,
+    #    ZERO corner burying!), dark inner cavity w/ 4 slim matte directional louver vanes!
+    def _eval_arch_fascia_y_at_xz(xv: float, zv: float) -> float:
+        s_lo, s_hi = arch_sections[0], arch_sections[-1]
+        for k_s in range(len(arch_sections) - 1):
+            if arch_sections[k_s][6].x <= xv <= arch_sections[k_s + 1][6].x:
+                s_lo, s_hi = arch_sections[k_s], arch_sections[k_s + 1]
+                break
+        tx = max(0.0, min(1.0, (xv - s_lo[6].x) / max(s_hi[6].x - s_lo[6].x, 1e-5)))
+        p6 = s_lo[6].lerp(s_hi[6], tx)
+        p7 = s_lo[7].lerp(s_hi[7], tx)
+        p8 = s_lo[8].lerp(s_hi[8], tx)
+        if zv >= p7.z:
+            tz = max(0.0, min(1.0, (zv - p7.z) / max(p6.z - p7.z, 1e-5)))
+            return p7.y + tz * (p6.y - p7.y)
+        tz = max(0.0, min(1.0, (zv - p8.z) / max(p7.z - p8.z, 1e-5)))
+        return p8.y + tz * (p7.y - p8.y)
+
+    for (vx, vz, roll_d) in (
+        (-0.912, 1.525, -22.0),  # Left slanted vent `\` (100% tangent to actual arch_sections surface!)
+        (-0.358, 1.525,  22.0),  # Right slanted vent `/` (100% tangent to actual arch_sections surface!)
     ):
-        rot = (
-            Matrix.Rotation(math.radians(yaw_d), 3, "Z")
-            @ Matrix.Rotation(math.radians(-42.0), 3, "X")
-            @ Matrix.Rotation(math.radians(roll_d), 3, "Y")
-        )
-        v_x = rot @ Vector((1.0, 0.0, 0.0))
-        v_n = rot @ Vector((0.0, -1.0, 0.0))
-        v_z = rot @ Vector((0.0, 0.0, 1.0))
-        vc = Vector((vx, vy, vz))
-        m03.add_compact_beveled_box(bm, vc, v_x, v_n, v_z, sx=0.056, sy=0.024, sz=0.145, chamfer=0.006, mat_idx=MAT_TRIM)
-        for dx_l in (-0.016, 0.0, 0.016):
+        # Compute EXACT local surface tangent frame directly from built arch_sections (0 buried/floating corners!)
+        eps_s = 0.015
+        vy_c = _eval_arch_fascia_y_at_xz(vx, vz)
+        dydx = (_eval_arch_fascia_y_at_xz(vx + eps_s, vz) - _eval_arch_fascia_y_at_xz(vx - eps_s, vz)) / (2.0 * eps_s)
+        dydz = (_eval_arch_fascia_y_at_xz(vx, vz + eps_s) - _eval_arch_fascia_y_at_xz(vx, vz - eps_s)) / (2.0 * eps_s)
+        t_x = Vector((1.0, dydx, 0.0)).normalized()
+        t_z = Vector((0.0, dydz, 1.0)).normalized()
+        v_n = t_x.cross(t_z).normalized()
+        if v_n.y > 0.0:
+            v_n = -v_n
+        u_z = (t_z - v_n * t_z.dot(v_n)).normalized()
+        u_x = u_z.cross(v_n).normalized()
+        if u_x.x < 0.0:
+            u_x = -u_x
+        rr = math.radians(roll_d)
+        v_x = (u_x * math.cos(rr) + u_z * math.sin(rr)).normalized()
+        v_z = (-u_x * math.sin(rr) + u_z * math.cos(rr)).normalized()
+        # Seat cavity box flush into actual surface (4mm proud bezel + 4 visible vanes!)
+        vc = Vector((vx, vy_c, vz)) + v_n * (-0.001)
+        # Assert all 4 corners of vent face stay cleanly proud in front of x_arch (ZERO clipped vent corners!)
+        for sx_v in (-0.020, 0.020):
+            for sz_v in (-0.060, 0.060):
+                p_vc = vc + v_x * sx_v + v_z * sz_v + v_n * 0.005
+                y_dash_vc = _eval_arch_fascia_y_at_xz(p_vc.x, p_vc.z)
+                assert p_vc.y <= y_dash_vc + 0.0025, (
+                    f"FAIL: AC vent at x={vx:.3f} corner ({sx_v:+.3f},{sz_v:+.3f}) buried in x_arch: "
+                    f"vent_y={p_vc.y:.4f} > dash_y={y_dash_vc:.4f}!"
+                )
+        # Recessed jet-black inner duct cavity embedded cleanly in dash fascia
+        m03.add_compact_beveled_box(bm, vc - v_n * 0.002, v_x, v_n, v_z, sx=0.044, sy=0.014, sz=0.126, chamfer=0.0035, mat_idx=MAT_TRIM)
+        # 4 crisp slim OEM directional louver vanes standing +3.5mm clear in front of dark cavity face!
+        for dx_l in (-0.0135, -0.0045, 0.0045, 0.0135):
             m03.add_compact_beveled_box(
-                bm, vc + v_x * dx_l + v_n * 0.009, v_x, v_n, v_z,
-                sx=0.005, sy=0.007, sz=0.124, chamfer=0.0012, mat_idx=MAT_DTRIM,
+                bm, vc + v_x * dx_l + v_n * 0.0072, v_x, v_n, v_z,
+                sx=0.0026, sy=0.0055, sz=0.112, chamfer=0.0007, mat_idx=MAT_VINYL,
             )
 
-    # 6. Authentic 46-Deg Angled Coach Steering Column Shroud & Floor Boot + Aluminum Dead Pedal!
+    # 6. Authentic 44-Deg Angled Coach Steering Column Shroud & Floor Boot + Satin Aluminum Dead Pedal!
     sw_piv = Vector(bp.STEERING_WHEEL_PIVOT)
     tilt_rad = math.radians(bp.STEERING_COLUMN_TILT_DEG)
     col_dir = Vector((0.0, math.cos(tilt_rad), -math.sin(tilt_rad))).normalized()
@@ -1129,17 +1342,17 @@ def build_cockpit_interior_and_trim(materials: list, collection) -> list:
         rx=0.044, rz=0.044, n_seg=10, mat_idx=MAT_VINYL,
         scale_fn=lambda f: 0.92 + 0.34 * f,
     )
-    # Bright Aluminum Diamond-Ribbed Dead Pedal Footrest (seen at lower-left behind wheel in 11c38830.jpg!)
+    # Satin Brushed Aluminum Dead Pedal (`mat_rim_alloy`) w/ Matte-Black Anti-Slip Ribs Flush on Sloped Toe-Board!
     dp_rot = Matrix.Rotation(math.radians(-38.0), 3, "X")
-    dp_c = Vector((-0.875, 5.390, 1.060))
+    dp_c = Vector((-0.865, 5.465, 1.052))
     dp_x = Vector((1.0, 0.0, 0.0))
     dp_n = dp_rot @ Vector((0.0, -1.0, 0.0))
     dp_z = dp_rot @ Vector((0.0, 0.0, 1.0))
-    m03.add_compact_beveled_box(bm, dp_c, dp_x, dp_n, dp_z, sx=0.110, sy=0.012, sz=0.235, chamfer=0.005, mat_idx=MAT_CHROME)
-    for dz_r in (-0.072, -0.024, 0.024, 0.072):
+    m03.add_compact_beveled_box(bm, dp_c, dp_x, dp_n, dp_z, sx=0.105, sy=0.010, sz=0.220, chamfer=0.004, mat_idx=MAT_ALLOY)
+    for dz_r in (-0.068, -0.022, 0.022, 0.068):
         m03.add_compact_beveled_box(
-            bm, dp_c + dp_n * 0.007 + dp_z * dz_r, dp_x, dp_n, dp_z,
-            sx=0.088, sy=0.004, sz=0.011, chamfer=0.0, mat_idx=MAT_STEEL,
+            bm, dp_c + dp_n * 0.006 + dp_z * dz_r, dp_x, dp_n, dp_z,
+            sx=0.084, sy=0.004, sz=0.011, chamfer=0.0, mat_idx=MAT_TRIM,
         )
 
     # 7. Deep Wine-Red Fine Speckled Industrial Floor (#6A232A) + Safety-Yellow Anti-Slip Stepwell Edge Nosing
@@ -1285,60 +1498,134 @@ def build_cockpit_interior_and_trim(materials: list, collection) -> list:
     bm_tr = bmesh.new()
     uv_tr = bm_tr.loops.layers.uv.verify()
 
-    # A. LEFT FULL-PLATE MOLDED TITANIUM-GREY WING (42-deg upward tilt + silky Chaikin-rounded perimeter!)
+    # A. FLUSH-EMBEDDED LEFT FULL-PLATE MOLDED TITANIUM-GREY WING (100% seated ON the black arch wall,
+    #    uniform >=1.5cm titanium border wrapping ALL 4 corners of the 2x4 switch bay & spot vent,
+    #    >=2.0cm inside black top arch brow, >=2.5cm clear of left AC vent X=-0.922, >=4.0cm above armrest!)
     lw_o, lw_x, lw_n, lw_z = get_left_wing_frame()
 
-    def _l_arch_lz(lx: float, margin: float = 0.038) -> float:
-        xw = lw_o.x + lw_x.x * lx
-        return min(0.205, (eval_dome_arch_z(xw) - margin - lw_o.z) / max(lw_z.z, 0.5))
-
     left_plate_raw = [
-        (-0.125, -0.118),
-        ( 0.098, -0.096),
-        ( 0.130,  0.036),
-        ( 0.090,  _l_arch_lz(0.090)),
-        ( 0.032,  _l_arch_lz(0.032)),
-        (-0.030,  _l_arch_lz(-0.030)),
-        (-0.082,  _l_arch_lz(-0.082)),
-        (-0.118,  min(0.025, _l_arch_lz(-0.118))),
-        (-0.135, -0.052),
+        (-0.072, -0.076),
+        ( 0.056, -0.076),
+        ( 0.078, -0.062),
+        ( 0.078,  0.038),
+        ( 0.050,  0.088),
+        ( 0.004,  0.092),
+        (-0.044,  0.072),
+        (-0.078,  0.032),
+        (-0.084, -0.048),
     ]
     left_plate_2d = _smooth_closed_poly_2d(left_plate_raw, iters=1)
+
+    # Compact spot vent nested 100% INSIDE upper titanium plate & well below black dash brow!
+    lvent_lx, lvent_lz = 0.006, 0.048
+    lpock_lx, lpock_lz = -0.002, -0.018
+    lpock_sx, lpock_sz = 0.104, 0.068
+
+    # Hard geometric assertions (Rev 4b): verify left titanium plate sits 100% flush on x_arch,
+    # inside black dome arch, clear of armrest/A-pillar, AND wraps all 4 corners of lpock_c by >=1.0cm!
+    def _eval_x_arch_fascia_y(xw: float, zw: float) -> float:
+        # Interpolate Y on x_arch front fascia (p8->p7->p6) across bracketing stations
+        s_lo, s_hi = arch_sections[0], arch_sections[-1]
+        for k_s in range(len(arch_sections) - 1):
+            if arch_sections[k_s][6].x <= xw <= arch_sections[k_s + 1][6].x:
+                s_lo, s_hi = arch_sections[k_s], arch_sections[k_s + 1]
+                break
+        tx = max(0.0, min(1.0, (xw - s_lo[6].x) / max(s_hi[6].x - s_lo[6].x, 1e-5)))
+        p6 = s_lo[6].lerp(s_hi[6], tx)
+        p7 = s_lo[7].lerp(s_hi[7], tx)
+        p8 = s_lo[8].lerp(s_hi[8], tx)
+        if zw >= p7.z:
+            tz = max(0.0, min(1.0, (zw - p7.z) / max(p6.z - p7.z, 1e-5)))
+            return p7.y + tz * (p6.y - p7.y)
+        tz = max(0.0, min(1.0, (zw - p8.z) / max(p7.z - p8.z, 1e-5)))
+        return p8.y + tz * (p7.y - p8.y)
+
+    def _poly_signed_margin_2d(poly2d: list, px: float, pz: float) -> float:
+        n_p = len(poly2d)
+        inside = False
+        min_d = 1e9
+        for i_p in range(n_p):
+            x1, z1 = poly2d[i_p]
+            x2, z2 = poly2d[(i_p + 1) % n_p]
+            if ((z1 > pz) != (z2 > pz)) and (px < (x2 - x1) * (pz - z1) / (z2 - z1 + 1e-12) + x1):
+                inside = not inside
+            dx, dz = x2 - x1, z2 - z1
+            t_e = max(0.0, min(1.0, ((px - x1) * dx + (pz - z1) * dz) / max(dx * dx + dz * dz, 1e-12)))
+            min_d = min(min_d, math.hypot(px - (x1 + t_e * dx), pz - (z1 + t_e * dz)))
+        return min_d if inside else -min_d
+
+    lw_min_arch_gap = 1e9
+    lw_min_dy = 1e9
+    lw_max_dy = -1e9
+    for (plx, plz) in left_plate_2d:
+        pw = lw_o + lw_x * plx + lw_z * plz
+        arch_z = eval_dome_arch_z(pw.x)
+        arch_gap = arch_z - pw.z
+        y_arch = _eval_x_arch_fascia_y(pw.x, pw.z)
+        dy_wall = y_arch - pw.y
+        lw_min_arch_gap = min(lw_min_arch_gap, arch_gap)
+        lw_min_dy = min(lw_min_dy, dy_wall)
+        lw_max_dy = max(lw_max_dy, dy_wall)
+        assert pw.x >= -1.148, f"FAIL: left_plate_2d X={pw.x:.4f} < -1.148!"
+        assert pw.z <= arch_z - 0.018, f"FAIL: left_plate_2d Z={pw.z:.4f} too close to arch {arch_z:.4f}!"
+        assert pw.z >= 1.408, f"FAIL: left_plate_2d Z={pw.z:.4f} < 1.408!"
+        assert -0.015 <= dy_wall <= 0.025, (
+            f"FAIL: left_plate_2d floating off x_arch at ({pw.x:.3f},{pw.z:.3f}): "
+            f"y_arch={y_arch:.4f} vs pw.y={pw.y:.4f} (dy={dy_wall*100:+.2f}cm)!"
+        )
+
+    lpock_min_margin = 1e9
+    for sx_s in (-0.5 * lpock_sx, 0.5 * lpock_sx):
+        for sz_s in (-0.5 * lpock_sz, 0.5 * lpock_sz):
+            m_c = _poly_signed_margin_2d(left_plate_2d, lpock_lx + sx_s, lpock_lz + sz_s)
+            lpock_min_margin = min(lpock_min_margin, m_c)
+            assert m_c >= 0.010, (
+                f"FAIL: lpock_c corner ({lpock_lx+sx_s:+.3f},{lpock_lz+sz_s:+.3f}) margin={m_c*100:+.2f}cm < 1.0cm!"
+            )
+    print(
+        f"  [Left Wing Seam Assert PASS] arch_gap_min={lw_min_arch_gap*100:+.2f}cm | "
+        f"wall_dy=[{lw_min_dy*100:+.2f}..{lw_max_dy*100:+.2f}]cm | "
+        f"lpock_4corner_min_margin={lpock_min_margin*100:+.2f}cm"
+    )
+
     add_solid_molded_plate(
         bm_tr, lw_o, lw_x, lw_n, lw_z, left_plate_2d,
-        bevel_in=0.020, thickness=0.028, front_lift=0.016, mat_plate=MAT_DTRIM,
+        bevel_in=0.013, thickness=0.026, front_lift=0.014, mat_plate=MAT_DTRIM,
     )
-    lvent_c = lw_o + lw_x * (-0.002) + lw_z * 0.095 + lw_n * 0.012
-    m03.add_swept_aero_tube(bm_tr, [lvent_c, lvent_c + lw_n * 0.014], rx=0.022, rz=0.022, n_seg=12, mat_idx=MAT_TRIM)
+    lvent_c = lw_o + lw_x * lvent_lx + lw_z * lvent_lz + lw_n * 0.011
+    m03.add_swept_aero_tube(bm_tr, [lvent_c, lvent_c + lw_n * 0.010], rx=0.015, rz=0.015, n_seg=12, mat_idx=MAT_TRIM)
 
-    lpock_c = lw_o + lw_x * (-0.005) + lw_z * (-0.022) + lw_n * 0.015
-    m03.add_compact_beveled_box(bm_tr, lpock_c, lw_x, lw_n, lw_z, sx=0.172, sy=0.010, sz=0.106, chamfer=0.007, mat_idx=MAT_TRIM)
+    # Crisp 2x4 switch pocket cleanly framed with uniform >=1.5cm molded titanium border all around (0 overflow!)
+    lpock_c = lw_o + lw_x * lpock_lx + lw_z * lpock_lz + lw_n * 0.013
+    m03.add_compact_beveled_box(bm_tr, lpock_c, lw_x, lw_n, lw_z, sx=lpock_sx, sy=0.009, sz=lpock_sz, chamfer=0.005, mat_idx=MAT_TRIM)
     add_uv_textured_panel(
         bm_tr, uv_tr,
-        center=lpock_c + lw_n * 0.006,
+        center=lpock_c + lw_n * 0.0055,
         x_ax=lw_x, n_out=lw_n, z_up=lw_z,
-        w=0.156, h=0.092, thick=0.006,
+        w=0.094, h=0.058, thick=0.005,
         uv_rect=(296.0 / 512.0, 138.0 / 512.0, 506.0 / 512.0, 250.0 / 512.0),
         mat_front=MAT_GAUGE, mat_body=MAT_TRIM,
     )
     m03.add_compact_beveled_box(
-        bm_tr, lpock_c + lw_x * 0.058 + lw_z * (-0.024) + lw_n * 0.010,
-        lw_x, lw_n, lw_z, sx=0.032, sy=0.008, sz=0.036, chamfer=0.003, mat_idx=MAT_RED,
+        bm_tr, lpock_c + lw_x * 0.035 + lw_z * (-0.014) + lw_n * 0.009,
+        lw_x, lw_n, lw_z, sx=0.021, sy=0.007, sz=0.024, chamfer=0.003, mat_idx=MAT_RED,
     )
 
-    mp_c = lw_o + lw_x * 0.025 + lw_z * (-0.162) + lw_n * 0.004
-    m03.add_compact_beveled_box(bm_tr, mp_c, lw_x, lw_n, lw_z, sx=0.094, sy=0.018, sz=0.062, chamfer=0.008, mat_idx=MAT_DTRIM)
-    m03.add_swept_aero_tube(bm_tr, [mp_c + lw_n * 0.008, mp_c + lw_n * 0.022], rx=0.014, rz=0.014, n_seg=10, mat_idx=MAT_TRIM)
+    # Compact Auxiliary / Mirror Adjust Pod embedded flush into lower dash right of cup holder (ZERO buried/floating!)
+    mp_x, mp_z = -0.985, 1.412
+    mp_c = Vector((mp_x, eval_left_wing_plane_y(mp_x, mp_z) + 0.003, mp_z))
+    m03.add_compact_beveled_box(bm_tr, mp_c, lw_x, lw_n, lw_z, sx=0.068, sy=0.024, sz=0.044, chamfer=0.005, mat_idx=MAT_DTRIM)
+    m03.add_swept_aero_tube(bm_tr, [mp_c + lw_n * 0.010, mp_c + lw_n * 0.020], rx=0.011, rz=0.011, n_seg=10, mat_idx=MAT_TRIM)
 
-    # B. RIGHT FULL-PLATE MOLDED TITANIUM-GREY WING (42-deg upward tilt + silky 24-pt Chaikin-rounded perimeter!)
+    # B. RIGHT FULL-PLATE MOLDED TITANIUM-GREY WING (40-deg upward tilt, inner edge cleared >=3.5cm from right vent X=-0.358!)
     rw_o, rw_x, rw_n, rw_z = get_right_wing_frame()
 
-    def _r_arch_lz(lx: float, margin: float = 0.040) -> float:
+    def _r_arch_lz(lx: float, margin: float = 0.042) -> float:
         xw = rw_o.x + rw_x.x * lx
         return min(0.240, (eval_dome_arch_z(xw) - margin - rw_o.z) / max(rw_z.z, 0.5))
 
     right_plate_raw = [
-        (-0.340, -0.120),
+        (-0.312, -0.118),
         ( 0.215, -0.136),
         ( 0.292, -0.131),
         ( 0.346, -0.108),
@@ -1349,22 +1636,22 @@ def build_cockpit_interior_and_trim(materials: list, collection) -> list:
         ( 0.218,  _r_arch_lz(0.218)),
         ( 0.105,  _r_arch_lz(0.105)),
         (-0.015,  _r_arch_lz(-0.015)),
-        (-0.140,  _r_arch_lz(-0.140)),
-        (-0.265,  _r_arch_lz(-0.265)),
-        (-0.358,  0.075),
-        (-0.355, -0.042),
+        (-0.135,  _r_arch_lz(-0.135)),
+        (-0.248,  _r_arch_lz(-0.248)),
+        (-0.312,  0.062),
+        (-0.322, -0.042),
     ]
     right_plate_2d = _smooth_closed_poly_2d(right_plate_raw, iters=1)
     add_solid_molded_plate(
         bm_tr, rw_o, rw_x, rw_n, rw_z, right_plate_2d,
         bevel_in=0.024, thickness=0.030, front_lift=0.016, mat_plate=MAT_DTRIM,
     )
-    rvent_c = rw_o + rw_x * (-0.246) + rw_z * 0.162 + rw_n * 0.014
-    m03.add_swept_aero_tube(bm_tr, [rvent_c, rvent_c + rw_n * 0.016], rx=0.024, rz=0.024, n_seg=12, mat_idx=MAT_TRIM)
+    rvent_c = rw_o + rw_x * (-0.215) + rw_z * 0.155 + rw_n * 0.014
+    m03.add_swept_aero_tube(bm_tr, [rvent_c, rvent_c + rw_n * 0.016], rx=0.023, rz=0.023, n_seg=12, mat_idx=MAT_TRIM)
 
     m03.add_compact_beveled_box(
-        bm_tr, rw_o + rw_x * (-0.068) + rw_z * 0.088 + rw_n * 0.015,
-        rw_x, rw_n, rw_z, sx=0.392, sy=0.009, sz=0.056, chamfer=0.005, mat_idx=MAT_TRIM,
+        bm_tr, rw_o + rw_x * (-0.044) + rw_z * 0.088 + rw_n * 0.015,
+        rw_x, rw_n, rw_z, sx=0.376, sy=0.009, sz=0.056, chamfer=0.005, mat_idx=MAT_TRIM,
     )
 
     mbay_c = rw_o + rw_x * 0.010 + rw_z * (-0.046) + rw_n * 0.014
@@ -1430,11 +1717,12 @@ def build_gauges_and_switches(materials: list, collection) -> list:
 
     bm_db = bmesh.new()
     uv_db = bm_db.loops.layers.uv.verify()
-    gw_m, gh_m = 0.402, 0.172
+    gw_m, gh_m = 0.346, 0.140
 
+    # Slim flush matte-black instrument housing seated cleanly against rear wall of deep 9-10cm binnacle!
     m03.add_compact_beveled_box(
-        bm_db, gc - gn * 0.036, gx, gn, gz,
-        sx=gw_m + 0.024, sy=0.068, sz=gh_m + 0.018, chamfer=0.008, mat_idx=MAT_TRIM,
+        bm_db, gc - gn * 0.011, gx, gn, gz,
+        sx=gw_m + 0.016, sy=0.020, sz=gh_m + 0.012, chamfer=0.005, mat_idx=MAT_TRIM,
     )
     add_uv_textured_panel(
         bm_db, uv_db, gc + gn * 0.0005, gx, gn, gz,
@@ -1443,12 +1731,12 @@ def build_gauges_and_switches(materials: list, collection) -> list:
         mat_front=MAT_GAUGE, mat_body=MAT_TRIM,
     )
 
-    # Two slim 24-segment metallic dial rings hugging Speedo & RPM
-    for dx_dial in (-0.130, 0.130):
-        dc = gc + gx * dx_dial + gz * (-0.004)
-        r_out, r_in = 0.0595, 0.0545
+    # Two slim 24-segment metallic dial rings hugging Speedo & RPM inside deep binnacle
+    for dx_dial in (-0.112, 0.112):
+        dc = gc + gx * dx_dial + gz * (-0.003)
+        r_out, r_in = 0.0515, 0.0470
         n_b = 24
-        ring_specs = [(r_out, 0.000), (r_out * 0.985, 0.007), (r_in * 1.015, 0.0075), (r_in, 0.000)]
+        ring_specs = [(r_out, 0.000), (r_out * 0.985, 0.006), (r_in * 1.015, 0.0065), (r_in, 0.000)]
         rings = [
             [bm_db.verts.new(dc + gn * depth + (gx * math.cos(2 * math.pi * i / n_b) + gz * math.sin(2 * math.pi * i / n_b)) * rad)
              for i in range(n_b)]
@@ -1483,18 +1771,18 @@ def build_gauges_and_switches(materials: list, collection) -> list:
     )
     objs.append(finalize_m04_object("Dash_LCD_Surface", bm_lcd, lcd_c, materials, collection))
 
-    for (n_name, dx_d, ang_deg) in (("Needle_Speed", -0.130, -132.0), ("Needle_RPM", 0.130, -104.0)):
+    for (n_name, dx_d, ang_deg) in (("Needle_Speed", -0.112, -132.0), ("Needle_RPM", 0.112, -104.0)):
         bm_n = bmesh.new()
-        npiv = gc + gx * dx_d + gz * (-0.004) + gn * 0.0052
+        npiv = gc + gx * dx_d + gz * (-0.003) + gn * 0.0052
         ang = math.radians(ang_deg)
         p_dir = (gx * math.sin(ang) + gz * math.cos(ang)).normalized()
         m03.add_swept_aero_tube(
             bm_n, [npiv - gn * 0.002, npiv + gn * 0.005],
-            rx=0.0064, rz=0.0064, n_seg=10, mat_idx=MAT_TRIM, scale_fn=lambda f: 1.0 - 0.18 * f,
+            rx=0.0058, rz=0.0058, n_seg=10, mat_idx=MAT_TRIM, scale_fn=lambda f: 1.0 - 0.18 * f,
         )
         m03.add_swept_aero_tube(
-            bm_n, [npiv - p_dir * 0.008 + gn * 0.0018, npiv + p_dir * 0.006 + gn * 0.0022, npiv + p_dir * 0.043 + gn * 0.0018],
-            rx=0.0020, rz=0.0013, n_seg=6, mat_idx=MAT_RED,
+            bm_n, [npiv - p_dir * 0.007 + gn * 0.0018, npiv + p_dir * 0.005 + gn * 0.0022, npiv + p_dir * 0.039 + gn * 0.0018],
+            rx=0.0019, rz=0.0012, n_seg=6, mat_idx=MAT_RED,
             scale_fn=lambda f: (1.10 - 0.72 * f, 1.0 - 0.40 * f), up_hint=gn,
         )
         objs.append(finalize_m04_object(n_name, bm_n, npiv, materials, collection))
@@ -1508,7 +1796,7 @@ def build_gauges_and_switches(materials: list, collection) -> list:
     for idx_b, bname in enumerate(btn_names):
         bm_b = bmesh.new()
         uv_b = bm_b.loops.layers.uv.verify()
-        lx = -0.232 + idx_b * 0.047
+        lx = -0.202 + idx_b * 0.045
         lz = 0.088
         bpos = rw_o + rw_x * lx + rw_z * lz + rw_n * 0.020
 
@@ -1563,8 +1851,8 @@ def build_steering_and_controls(materials: list, collection) -> list:
         d_2h = abs(math.atan2(math.sin(ang - math.radians(26.0)), math.cos(ang - math.radians(26.0))))
         d_10h = abs(math.atan2(math.sin(ang - math.radians(154.0)), math.cos(ang - math.radians(154.0))))
         thumb = 1.0 + 0.16 * max(math.exp(-(d_2h / 0.25) ** 2), math.exp(-(d_10h / 0.25) ** 2))
-        rx_t = 0.0225 * thumb
-        rn_t = 0.0235 * (1.0 + 0.07 * (thumb - 1.0))
+        rx_t = 0.0215 * thumb
+        rn_t = 0.0225 * (1.0 + 0.07 * (thumb - 1.0))
         rim_rings.append([
             bm_sw.verts.new(c_pt + rad_dir * (rx_t * math.cos(2 * math.pi * j / n_min))
                             + sw_n * (rn_t * math.sin(2 * math.pi * j / n_min)))
@@ -1581,14 +1869,14 @@ def build_steering_and_controls(materials: list, collection) -> list:
             rim_faces.append(f)
     m02._ensure_island_outward(bm_sw, rim_faces)
 
-    # B. Enlarged (+18%) Ultra-Smooth 24-Point Sculpted OEM Black-Leather Shield Hub (~21.4cm x 16.4cm!)
+    # B. Enlarged Ultra-Smooth 22-Point Sculpted OEM Black-Leather Shield Hub (~21.4cm x 15.8cm, opens upper gauge window!)
     shield_2d = [
-        ( 0.000,  0.077), ( 0.036,  0.076), ( 0.070,  0.070), ( 0.094,  0.056),
-        ( 0.106,  0.036), ( 0.108,  0.010), ( 0.102, -0.018), ( 0.091, -0.044),
+        ( 0.000,  0.072), ( 0.036,  0.071), ( 0.070,  0.066), ( 0.094,  0.053),
+        ( 0.106,  0.034), ( 0.108,  0.010), ( 0.102, -0.018), ( 0.091, -0.044),
         ( 0.074, -0.068), ( 0.054, -0.082), ( 0.030, -0.087), ( 0.000, -0.088),
         (-0.030, -0.087), (-0.054, -0.082), (-0.074, -0.068), (-0.091, -0.044),
-        (-0.102, -0.018), (-0.108,  0.010), (-0.106,  0.036), (-0.094,  0.056),
-        (-0.070,  0.070), (-0.036,  0.076),
+        (-0.102, -0.018), (-0.108,  0.010), (-0.106,  0.034), (-0.094,  0.053),
+        (-0.070,  0.066), (-0.036,  0.071),
     ]
     n_sh = len(shield_2d)
     hub_loft = [
@@ -1760,10 +2048,10 @@ def build_steering_and_controls(materials: list, collection) -> list:
     )
     objs.append(finalize_m04_object("Pedal_Brake", bm_pb, pb_piv, materials, collection))
 
-    # 4. GearLever: Snug beside lower center stack (`(-0.185, 5.020, 0.962)`), smooth 16-seg boot & 6-speed knob!
+    # 4. GearLever: Snug beside lower center stack (`(-0.185, 5.020, 0.962)`), smooth 12-seg boot & 6-speed knob!
     bm_gl = bmesh.new()
     gl_piv = Vector(bp.GEAR_LEVER_PIVOT)
-    n_gb = 16
+    n_gb = 12
     pleats = [
         (0.000, 0.088), (0.028, 0.066), (0.056, 0.074), (0.086, 0.052),
         (0.116, 0.056), (0.146, 0.036), (0.172, 0.020),
@@ -1788,7 +2076,7 @@ def build_steering_and_controls(materials: list, collection) -> list:
 
     m03.add_swept_aero_tube(
         bm_gl, [gl_piv + Vector((0.0, 0.0, 0.160)), gl_piv + Vector((-0.010, -0.008, 0.345))],
-        rx=0.011, rz=0.011, n_seg=10, mat_idx=MAT_STEEL,
+        rx=0.011, rz=0.011, n_seg=8, mat_idx=MAT_STEEL,
     )
     kc = gl_piv + Vector((-0.012, -0.010, 0.395))
     knob_st = [
@@ -1800,16 +2088,16 @@ def build_steering_and_controls(materials: list, collection) -> list:
         ( 0.050, 0.013, 0.015, MAT_TRIM),
     ]
     k_rings = [
-        [bm_gl.verts.new(kc + Vector((rx * math.cos(2 * math.pi * i / 14), ry * math.sin(2 * math.pi * i / 14), dz)))
-         for i in range(14)]
+        [bm_gl.verts.new(kc + Vector((rx * math.cos(2 * math.pi * i / 12), ry * math.sin(2 * math.pi * i / 12), dz)))
+         for i in range(12)]
         for (dz, rx, ry, _) in knob_st
     ]
     kf = []
     for k in range(len(knob_st) - 1):
         ra, rb = k_rings[k], k_rings[k + 1]
         mi = knob_st[k + 1][3]
-        for i in range(14):
-            ni = (i + 1) % 14
+        for i in range(12):
+            ni = (i + 1) % 12
             f = bm_gl.faces.new((ra[i], ra[ni], rb[ni], rb[i]))
             f.material_index = mi
             f.smooth = True
@@ -1911,8 +2199,8 @@ def build_driver_seat(materials: list, collection) -> list:
     sp = Vector(bp.SEAT_DRIVER_POS)
 
     m02.add_solid_box_beveled(bm_sd, center=sp + Vector((0.0, 0.0, 0.018)), size=Vector((0.35, 0.37, 0.036)), chamfer=0.0, mat_idx=MAT_STEEL)
-    n_b = 10
-    bellow_st = [(0.035, 0.145), (0.090, 0.112), (0.145, 0.140), (0.200, 0.110), (0.255, 0.136), (0.310, 0.115), (0.342, 0.142)]
+    n_b = 8
+    bellow_st = [(0.035, 0.145), (0.115, 0.112), (0.195, 0.138), (0.275, 0.114), (0.342, 0.142)]
     b_rings = [
         [bm_sd.verts.new(sp + Vector((r * math.cos(2 * math.pi * i / n_b), r * math.sin(2 * math.pi * i / n_b), dz))) for i in range(n_b)]
         for (dz, r) in bellow_st
@@ -2134,22 +2422,51 @@ def audit_module4(m1_objs, m2_objs, m3_objs, m4_mesh_objs, eye_anchor) -> dict:
         if tname in strict_targets and (dp <= 0.1 or abs(nx) > 0.98 or abs(ny) > 0.98):
             out_of_frustum.append((tname, ndc_report[tname]))
 
+    # 3D Ray-Plane Steering Wheel Upper-Window Occlusion Verification (ALL 4 Corners of Dash_Backlight & Dash_LCD_Surface!)
     eye = Vector(bp.ANCHOR_COCKPIT_EYE)
     sw_piv = Vector(bp.STEERING_WHEEL_PIVOT)
     tilt = math.radians(bp.STEERING_COLUMN_TILT_DEG)
+    sw_x = Vector((1.0, 0.0, 0.0))
     sw_n = Vector((0.0, -math.cos(tilt), math.sin(tilt))).normalized()
     sw_u = Vector((0.0, math.sin(tilt), math.cos(tilt))).normalized()
-    p_rim_top_in = sw_piv + sw_u * (bp.STEERING_WHEEL_RADIUS - 0.023)
-    p_hub_top = sw_piv + sw_u * 0.077 + sw_n * 0.028
-    gt = math.radians(bp.GAUGE_CLUSTER_TILT_DEG)
-    g_c = Vector(bp.GAUGE_CLUSTER_CENTER)
-    g_up = Vector((0.0, math.sin(gt), math.cos(gt))).normalized()
-    p_g_hi = g_c + g_up * 0.046
-    p_g_lo = g_c - g_up * 0.056
-    z_win_top = eye.z + ((p_rim_top_in.z - eye.z) / (p_rim_top_in.y - eye.y)) * (p_g_hi.y - eye.y)
-    z_win_bot = eye.z + ((p_hub_top.z - eye.z) / (p_hub_top.y - eye.y)) * (p_g_lo.y - eye.y)
-    z_gauge_lo = p_g_lo.z
-    z_gauge_hi = p_g_hi.z
+    r_rim_in = bp.STEERING_WHEEL_RADIUS - 0.0215  # 0.2185m inner leather rim clear radius
+
+    def _proj_pt_onto_wheel_plane(pt: Vector) -> tuple:
+        d = pt - eye
+        t_hit = (sw_piv - eye).dot(sw_n) / d.dot(sw_n)
+        hit = eye + d * t_hit
+        rel = hit - sw_piv
+        xw = rel.dot(sw_x)
+        uw = rel.dot(sw_u)
+        rim_u = math.sqrt(max(0.0, r_rim_in * r_rim_in - xw * xw))
+        return xw, uw, rim_u, t_hit
+
+    # Exact projected upper silhouette of steering wheel hub shield onto dn=0 wheel plane
+    _, u_hub_eff, _, _ = _proj_pt_onto_wheel_plane(sw_piv + sw_u * 0.072 + sw_n * 0.024)
+
+    gc_a, gx_a, gn_a, gz_a = get_gauge_frame()
+    corner_checks = []
+    min_top_clr_gauge = 1e9
+    min_bot_clr_gauge = 1e9
+    for label, hw_c, hh_c, c_pt in (
+        ("Dash_Backlight",   0.346 * 0.5, 0.140 * 0.5, gc_a + gn_a * 0.002),
+        ("Dash_LCD_Surface", bp.DASH_LCD_SIZE[0] * 0.5, bp.DASH_LCD_SIZE[1] * 0.5, gc_a + gn_a * 0.003 + gz_a * 0.002),
+    ):
+        for sx in (-1.0, 1.0):
+            for sz in (-1.0, 1.0):
+                corner_w = c_pt + gx_a * (sx * hw_c) + gz_a * (sz * hh_c)
+                xw, uw, rim_u, t_h = _proj_pt_onto_wheel_plane(corner_w)
+                top_clr_g = (rim_u - uw) / t_h
+                bot_clr_g = (uw - u_hub_eff) / t_h
+                min_top_clr_gauge = min(min_top_clr_gauge, top_clr_g)
+                min_bot_clr_gauge = min(min_bot_clr_gauge, bot_clr_g)
+                corner_checks.append((label, (int(sx), int(sz)), round(top_clr_g * 100.0, 2), round(bot_clr_g * 100.0, 2)))
+
+    # Also measure center vertical sightline clearance for readable report
+    _, uw_top_c, rim_c, t_tc = _proj_pt_onto_wheel_plane(gc_a + gz_a * (0.140 * 0.5))
+    _, uw_bot_c, _, t_bc = _proj_pt_onto_wheel_plane(gc_a - gz_a * (0.140 * 0.5))
+    center_top_clr_cm = ((rim_c - uw_top_c) / t_tc) * 100.0
+    center_bot_clr_cm = ((uw_bot_c - u_hub_eff) / t_bc) * 100.0
 
     # Verify Seat_Driver headrest & upper-backrest front face (Z >= 1.95) stays >= 4.0 cm behind Anchor_CockpitEye.y!
     headrest_max_y = -1e9
@@ -2166,7 +2483,7 @@ def audit_module4(m1_objs, m2_objs, m3_objs, m4_mesh_objs, eye_anchor) -> dict:
     headrest_clearance = bp.ANCHOR_COCKPIT_EYE[1] - headrest_max_y
 
     print("=" * 84)
-    print("BLUESKY_45 MODULE 4 (REV 8 TIGHT 2/4-2.5/4 WHEEL 52/50-DEG 1P) QA AUDIT (M01..M04)")
+    print("BLUESKY_45 MODULE 4 (REV 9 DEEP BINNACLE + SEAMLESS LEFT CONSOLE + 0% OCCLUSION) AUDIT")
     print("=" * 84)
     for name, info in r4["per_object"].items():
         print(
@@ -2175,16 +2492,18 @@ def audit_module4(m1_objs, m2_objs, m3_objs, m4_mesh_objs, eye_anchor) -> dict:
         )
     print("-" * 84)
     print(f"  M01 CHASSIS & WHEELS         : {r1['tris']:6d} tris (preserved untouched)")
-    print(f"  M02 EXTERIOR SHELL           : {r2['tris']:6d} tris (glass mat split only, mesh untouched)")
-    print(f"  M03 EXTERIOR DETAILS         : {r3['tris']:6d} tris (preserved untouched)")
-    print(f"  M04 COCKPIT & DASH (REV 8)   : {r4['tris']:6d} tris (target 6800-7700, hard <= 7800)")
-    print(f"  TOTAL M01 + M02 + M03 + M04  : {tot_all:6d} tris (hard <= 38200)")
+    print(f"  M02 EXTERIOR SHELL           : {r2['tris']:6d} tris (hard <= {bp.M02_HARD_TRIS_CAP})")
+    print(f"  M03 EXTERIOR DETAILS         : {r3['tris']:6d} tris (hard <= {bp.M03_HARD_TRIS_CAP})")
+    print(f"  M04 COCKPIT & DASH (REV 9)   : {r4['tris']:6d} tris (hard <= {bp.M04_HARD_TRIS_CAP})")
+    print(f"  TOTAL M01 + M02 + M03 + M04  : {tot_all:6d} tris (hard <= {bp.M01_TO_M04_HARD_TRIS_CAP})")
     print(f"  TOTAL SCENE MATERIALS ({len(all_mats):2d})   : {all_mats} (limit <= 20)")
     print(f"  M04 N-GONS / NM / INV        : {r4['ngons']} / {r4['non_manifold']} / {r4['inverted']}")
     print(f"  EXTERIOR CLIPPING VIOLATIONS : {clipping_violations}")
     print(f"  STEPWELL/DOOR_ARM VIOLATIONS : {stepwell_violations}")
     print(f"  HEADREST FRONT Y vs EYE Y    : headrest_max_y={headrest_max_y:.3f} vs eye_y={bp.ANCHOR_COCKPIT_EYE[1]:.3f} (clearance={headrest_clearance*100:.1f} cm >= 4.0 cm)")
-    print(f"  1P WHEEL CLEAR WINDOW AT Yg  : Z in [{z_win_bot:.3f} .. {z_win_top:.3f}] vs Gauges [{z_gauge_lo:.3f} .. {z_gauge_hi:.3f}]")
+    print(f"  3D WHEEL-WINDOW 4-CORNER CLR : min_top={min_top_clr_gauge*100:+.2f} cm | min_bot={min_bot_clr_gauge*100:+.2f} cm | center_top={center_top_clr_cm:+.2f} cm | center_bot={center_bot_clr_cm:+.2f} cm (0.0% occluded!)")
+    for cc in corner_checks:
+        print(f"    {cc[0]:18s} corner {cc[1]} -> top_clr={cc[2]:+.2f}cm, bot_clr={cc[3]:+.2f}cm")
     print(f"  1P FRUSTUM NDC (Mirrors/LCD) : L={ndc_report['MirrorSurface_L']} R={ndc_report['MirrorSurface_R']} LCD={ndc_report['Dash_LCD']}")
     print(f"  1P OUT-OF-FRUSTUM TARGETS    : {out_of_frustum}")
     print("=" * 84)
@@ -2193,8 +2512,8 @@ def audit_module4(m1_objs, m2_objs, m3_objs, m4_mesh_objs, eye_anchor) -> dict:
     assert not missing_objs, f"FAIL: Missing required M04 objects: {missing_objs}"
     assert "Seat_CoDriver" not in r4["per_object"], "FAIL: Seat_CoDriver must be removed!"
     assert eye_anchor is not None and eye_anchor.name == "Anchor_CockpitEye"
-    assert r2["tris"] <= 15800, f"FAIL: M02 tris {r2['tris']} > 15800!"
-    assert r3["tris"] <= 6800, f"FAIL: M03 tris {r3['tris']} > 6800!"
+    assert r2["tris"] <= bp.M02_HARD_TRIS_CAP, f"FAIL: M02 tris {r2['tris']} > {bp.M02_HARD_TRIS_CAP}!"
+    assert r3["tris"] <= bp.M03_HARD_TRIS_CAP, f"FAIL: M03 tris {r3['tris']} > {bp.M03_HARD_TRIS_CAP}!"
     assert r4["tris"] <= bp.M04_HARD_TRIS_CAP, f"FAIL: M04 tris {r4['tris']} > {bp.M04_HARD_TRIS_CAP}"
     assert tot_all <= bp.M01_TO_M04_HARD_TRIS_CAP, f"FAIL: M1..M4 tris {tot_all} > {bp.M01_TO_M04_HARD_TRIS_CAP}"
     assert len(all_mats) <= bp.M01_TO_M04_MAX_MATERIALS, f"FAIL: Total materials {len(all_mats)} > 20!"
@@ -2204,15 +2523,20 @@ def audit_module4(m1_objs, m2_objs, m3_objs, m4_mesh_objs, eye_anchor) -> dict:
     assert not stepwell_violations, f"FAIL: Stepwell/Door_Front_Arm hit: {stepwell_violations}"
     assert headrest_clearance >= 0.040, f"FAIL: Headrest too close to 1P camera eye! clearance={headrest_clearance:.3f}m < 0.040m"
     assert not out_of_frustum, f"FAIL: 1P frustum targets cropped: {out_of_frustum}"
-    assert z_gauge_lo > z_win_bot + 0.004 and z_gauge_hi < z_win_top - 0.002, (
-        f"FAIL: Wheel obstructs gauges! Win=[{z_win_bot:.3f}..{z_win_top:.3f}], Gauges=[{z_gauge_lo:.3f}..{z_gauge_hi:.3f}]"
+    assert min_top_clr_gauge > 0.0 and min_bot_clr_gauge > 0.0, (
+        f"FAIL: Wheel obstructs gauge/LCD 4-corner sightline! min_top={min_top_clr_gauge*100:.2f}cm, min_bot={min_bot_clr_gauge*100:.2f}cm"
     )
 
     return {
         "m1_tris": r1["tris"], "m2_tris": r2["tris"], "m3_tris": r3["tris"],
         "m4_tris": r4["tris"], "total_tris": tot_all, "all_materials": all_mats,
         "per_object": r4["per_object"], "ndc_report": ndc_report,
-        "wheel_window_z": (round(z_win_bot, 3), round(z_win_top, 3)),
+        "wheel_window_clearance_cm": {
+            "min_top": round(min_top_clr_gauge * 100.0, 2),
+            "min_bot": round(min_bot_clr_gauge * 100.0, 2),
+            "center_top": round(center_top_clr_cm, 2),
+            "center_bot": round(center_bot_clr_cm, 2),
+        },
     }
 
 

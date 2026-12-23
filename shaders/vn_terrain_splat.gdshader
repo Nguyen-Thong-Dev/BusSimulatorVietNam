@@ -1,12 +1,14 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.1.7)
-// Forward Mobile Vulkan/Metal safe:
+// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.1.13)
+// Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 //   COLOR.r = red laterite dirt & crushed gravel verge
 //   COLOR.g = desaturated tropical olive grass
 //   COLOR.b = Central Highlands granite/laterite rock cliff
 //   COLOR.a = subtle macro shade [0.75..1.10]
+// Multi-scale rotated macro detail anti-tiling active on medium (tier 1) & high (tier 2)
+// across grass, dirt, and highland rock with AgX-calibrated roughness & micro-relief.
 
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -38,22 +40,47 @@ void fragment() {
 	vec3 dirt_col = texture(dirt_albedo, uv_ground * 1.18).rgb;
 	vec3 grass_col = texture(grass_albedo, uv_ground).rgb;
 	vec3 rock_col = texture(rock_albedo, uv_rock).rgb;
+	float view_dist = length(VERTEX);
 
-	// High-tier rotated secondary grass tap breaks distant valley repetition completely
-	if (quality_tier >= 2) {
-		vec2 grass_macro_uv = mat2(vec2(0.866, -0.5), vec2(0.5, 0.866)) * uv_ground * 0.27 + vec2(0.29, 0.61);
-		vec3 grass_macro = texture(grass_albedo, grass_macro_uv).rgb;
-		grass_col = mix(grass_col, grass_macro, 0.25);
+	// Multi-scale rotated macro anti-tiling active on BOTH medium (tier 1) AND high (tier 2)
+	if (quality_tier >= 1) {
+		float far_blend = smoothstep(28.0, 145.0, view_dist);
+		mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
+		mat2 rot_b = mat2(vec2(0.544639, 0.838671), vec2(-0.838671, 0.544639));
+
+		// Grass: dual-scale rotated detail breakup eliminates meadow & distant valley horizon tiling
+		vec2 grass_macro_uv1 = rot_a * uv_ground * 0.27 + vec2(0.29, 0.61);
+		vec2 grass_macro_uv2 = rot_b * uv_ground * 0.095 + vec2(0.73, 0.17);
+		vec3 grass_macro1 = texture(grass_albedo, grass_macro_uv1).rgb;
+		vec3 grass_macro2 = texture(grass_albedo, grass_macro_uv2, 1.5).rgb;
+		vec3 grass_macro = mix(grass_macro1, grass_macro2, mix(0.45, 0.58, far_blend));
+		grass_col = mix(grass_col, grass_macro, mix(0.36, 0.78, far_blend));
+
+		// Red laterite dirt/gravel: rotated macro breakup eliminates shoulder pebble repetition
+		vec2 dirt_macro_uv = rot_b * uv_ground * 0.31 + vec2(0.41, 0.23);
+		vec3 dirt_macro = texture(dirt_albedo, dirt_macro_uv, 1.0).rgb;
+		dirt_col = mix(dirt_col, dirt_macro, mix(0.32, 0.58, far_blend));
+
+		// Highland granite/laterite rock cliff: rotated macro strata breakup eliminates block tiling
+		vec2 rock_macro_uv = rot_a * uv_rock * 0.34 + vec2(0.17, 0.53);
+		vec3 rock_macro = texture(rock_albedo, rock_macro_uv, 1.0).rgb;
+		rock_col = mix(rock_col, rock_macro, mix(0.30, 0.55, far_blend));
 	}
 
-	// Smooth low-frequency world-space anti-tiling macro modulation across wide hills & valley
-	float m1 = sin(v_world_pos.x * 0.021 + v_world_pos.z * 0.017);
-	float m2 = cos(v_world_pos.x * 0.011 - v_world_pos.z * 0.027);
-	float m3 = sin((v_world_pos.x - v_world_pos.z) * 0.0063);
-	float macro_mod = 1.0 + 0.08 * m1 * m2 + 0.05 * m3;
+	// Organic multi-frequency domain-warped world-space tonal & roughness breakup
+	// (covers 30m hillside patches, 120m valley swells, and 350m+ horizon ridges)
+	float m1 = sin(v_world_pos.x * 0.023 + v_world_pos.z * 0.017);
+	float m2 = cos(v_world_pos.x * 0.011 - v_world_pos.z * 0.029);
+	float m3 = sin((v_world_pos.x * 0.82 - v_world_pos.z * 0.57) * 0.0067);
+	float m4 = cos((v_world_pos.x * 0.41 + v_world_pos.z * 0.91) * 0.047 + m1 * 1.15);
+	float m_elev = sin(v_world_pos.y * 0.24 + v_world_pos.x * 0.019 - v_world_pos.z * 0.015);
+	float macro_field = clamp(0.5 + 0.24 * (m1 * m2) + 0.16 * m3 + 0.12 * m4, 0.0, 1.0);
+	float macro_mod = mix(0.88, 1.12, macro_field);
 
-	// Subtle organic warm/cool grass tint shift over distant landscape
-	grass_col *= vec3(1.0 + 0.035 * m3, 1.0 + 0.02 * m1, 1.0 - 0.025 * m3);
+	// Authentic per-layer organic hue/tonal breakup across grass, red laterite, and highland rock
+	grass_col *= vec3(1.0 + 0.045 * m3 + 0.025 * m4, 1.0 + 0.030 * m1 - 0.020 * m4, 1.0 - 0.035 * m3);
+	dirt_col *= vec3(1.0 + 0.045 * m4, 1.0 + 0.020 * m1, 1.0 - 0.030 * m2);
+	rock_col *= vec3(1.0 + 0.055 * m_elev, 1.0 + 0.030 * m_elev - 0.020 * m3, 1.0 - 0.035 * m_elev);
 
 	vec3 alb = (dirt_col * w.r + grass_col * w.g + rock_col * w.b) * macro_shade * macro_mod;
 
@@ -62,20 +89,26 @@ void fragment() {
 	float wet_absorb = 0.65 + 0.35 * w.r + 0.25 * w.b;
 	alb *= mix(1.0, 0.78, w_clamped * clamp(wet_absorb, 0.0, 1.0));
 
-	float dry_rough = w.r * 0.90 + w.g * 0.93 + w.b * 0.88;
-	float wet_rough = mix(dry_rough, 0.48, w_clamped * clamp(0.45 + 0.45 * w.b + 0.25 * w.r, 0.0, 1.0));
+	// Calibrated dry ROUGHNESS cleanly into [0.78..0.88] with organic world-space variation
+	float base_dry_rough = w.r * 0.83 + w.g * 0.85 + w.b * 0.80;
+	float rough_breakup = (macro_field - 0.5) * 0.065 + m_elev * 0.015 * w.b;
+	float dry_rough = clamp(base_dry_rough + rough_breakup, 0.78, 0.88);
+	float wet_rough = mix(dry_rough, 0.44, w_clamped * clamp(0.48 + 0.42 * w.b + 0.25 * w.r, 0.0, 1.0));
 
 	ALBEDO = alb;
 	METALLIC = 0.0;
 	ROUGHNESS = wet_rough;
-	SPECULAR = mix(0.32, 0.52, w_clamped);
+	SPECULAR = mix(0.36, 0.54, w_clamped);
 
-	// Blend ground detail normal (dirt + grass) with fractured rock cliff normal
+	// Blend ground detail normal (0.50 micro-relief) with highland rock cliff normal (0.85 depth);
+	// gently relax sub-pixel ground micro-normal past 45m to eliminate distant valley grazing stripes
 	if (quality_tier >= 1) {
 		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
+		float detail_far_fade = smoothstep(45.0, 160.0, view_dist);
+		n_detail = mix(n_detail, vec3(0.5, 0.5, 1.0), detail_far_fade * 0.72);
 		vec3 n_rock = texture(rock_normal, uv_rock).rgb;
 		NORMAL_MAP = mix(n_detail, n_rock, w.b);
-		NORMAL_MAP_DEPTH = mix(0.65, 1.15, w.b);
+		NORMAL_MAP_DEPTH = clamp(mix(0.50, 0.85, w.b), 0.48, 0.85);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;

@@ -351,10 +351,10 @@ def _project_world_to_island_px(pt: Vector, island: str) -> tuple:
         px = cx + pt.x * s
         py = bp.LIVERY_BOX_REAR[3] - pt.z * s
         return _clamp_box(px, py, bp.LIVERY_BOX_REAR)
-    # DETAIL (Roof_AC_Pod: Y in [-0.50..3.20], X in [-0.74..0.74] -> fit nicely inside CHI TIET)
+    # DETAIL (Roof_AC_Pod: Y in [-0.45..3.25], X in [-0.78..0.78] -> exact match w/ AO in CHI TIET!)
     x0, y0, x1, y1 = bp.LIVERY_BOX_DETAIL
     fy = max(0.0, min(1.0, (bp.AC_Y_FRONT - pt.y) / max(bp.AC_Y_FRONT - bp.AC_Y_REAR, 1e-4)))
-    fx = max(0.0, min(1.0, (0.76 - pt.x) / 1.52))
+    fx = max(0.0, min(1.0, (0.78 - pt.x) / 1.56))
     px = (x0 + 16.0) + fy * (x1 - x0 - 32.0)
     py = (y0 + 18.0) + fx * (y1 - y0 - 36.0)
     return _clamp_box(px, py, bp.LIVERY_BOX_DETAIL, pad=4.0)
@@ -363,7 +363,7 @@ def _project_world_to_island_px(pt: Vector, island: str) -> tuple:
 def _classify_livery_face(obj_name: str, center_w: Vector, normal_w: Vector) -> str:
     """Deterministically assign each livery_body polygon to its BUSSID island with clean seams."""
     if obj_name == "Roof_AC_Pod":
-        return "DETAIL"
+        return "ROOF" if center_w.y < -1.0 else "DETAIL"
     if obj_name == "Door_Front" or obj_name.startswith("LuggageDoor_R"):
         return "RIGHT"
     if obj_name.startswith("LuggageDoor_L"):
@@ -803,16 +803,11 @@ def generate_default_livery_png() -> bpy.types.Image:
     img[max(0, fy0 - 8):min(sz, fy1 + 8), max(0, fx0 - 8):min(sz, fx1 + 8)] = sub_f
 
     # Front forehead crisp branding "VIETBUS SKY 45" cleanly centered BETWEEN the 2 amber roof lamps!
+    # Clean luxury pearl-white lower nose above headlights (ZERO floating horizontal accent dashes!)
     cy_fh = fy1 - 3.16 * s
     _draw_text_vec(img, "VIETBUS", fcx - 38.0, cy_fh, 9.2, 14.5, 1.85, navy_ink, spacing=1.18)
     _draw_text_vec(img, "SKY 45", fcx + 48.0, cy_fh, 9.2, 14.5, 1.85, red_ink, spacing=1.18)
     _draw_sdf_line(img, (fcx - 78.0, cy_fh + 12.0), (fcx + 78.0, cy_fh + 12.0), 1.4, gold_ink)
-    # Subtle lower-nose accent wings flanking center front emblem (Z = 1.04m)
-    cy_em = fy1 - 1.04 * s
-    _draw_sdf_line(img, (fcx - 115.0, cy_em + 4.0), (fcx - 42.0, cy_em), 1.8, navy_ink)
-    _draw_sdf_line(img, (fcx + 42.0, cy_em), (fcx + 115.0, cy_em + 4.0), 1.8, navy_ink)
-    _draw_sdf_line(img, (fcx - 105.0, cy_em + 9.0), (fcx - 46.0, cy_em + 5.0), 1.2, gold_ink)
-    _draw_sdf_line(img, (fcx + 46.0, cy_em + 5.0), (fcx + 105.0, cy_em + 9.0), 1.2, gold_ink)
 
     # 4. REAR PANEL (`MAT SAU`): Matching tail-corner wave wrap + clean pearl white louvers + branding!
     tx0, ty0, tx1, ty1 = bp.LIVERY_BOX_REAR
@@ -1070,6 +1065,53 @@ def generate_body_ao_and_seams_normal() -> tuple:
     zw_r = (ty1 - py_r) / s
     ao[ty0:ty1, tx0:tx1] = np.minimum(ao[ty0:ty1, tx0:tx1], 0.70 + 0.30 * np.clip((zw_r - 0.30) / 0.18, 0.0, 1.0))
     _draw_sdf_line_height(hmap, (tx0 + 8, ty1 - 0.50 * s), (tx1 - 8, ty1 - 0.50 * s), 1.6, -0.85)
+
+    # ROOF (`LIVERY_BOX_ROOF`) soft AO outline around exterior rear roof hatch (Y=-2.70m, |X|<=0.32m)
+    rx0, ry0, rx1, ry1 = [int(v // 2) for v in bp.LIVERY_BOX_ROOF]
+    rcy = 0.5 * (ry0 + ry1)
+    hx_c = rx0 + (bp.Y_FRONT - bp.ROOF_HATCH_REAR_EXT_Y) * s
+    px_rf = np.arange(rx0, rx1, dtype=np.float32)[None, :]
+    py_rf = np.arange(ry0, ry1, dtype=np.float32)[:, None]
+    dh_x = np.abs(px_rf - hx_c) - 0.275 * s
+    dh_y = np.abs(py_rf - rcy) - 0.315 * s
+    d_hatch = np.maximum(dh_x, dh_y)
+    hatch_ao = np.where((d_hatch > -2.0) & (d_hatch < 10.0), 0.78 + 0.22 * np.clip(np.abs(d_hatch) / 9.0, 0.0, 1.0), 1.0)
+    ao[ry0:ry1, rx0:rx1] = np.minimum(ao[ry0:ry1, rx0:rx1], hatch_ao.astype(np.float32))
+
+    # CHI TIET (`LIVERY_BOX_DETAIL`) — OEM 3D Roof AC Pod:
+    # Soft radial AO rings around the 3 circular condenser fan wells (Y=+2.02, +1.32, +0.62, R=0.285m)
+    # + subtle maintenance panel seam grooves & perimeter fairing AO!
+    dx0, dy0, dx1, dy1 = [int(v // 2) for v in bp.LIVERY_BOX_DETAIL]
+    px_d = np.arange(dx0, dx1, dtype=np.float32)[None, :]
+    py_d = np.arange(dy0, dy1, dtype=np.float32)[:, None]
+    inner_x0, inner_x1 = dx0 + 8.0, dx1 - 8.0
+    inner_y0, inner_y1 = dy0 + 9.0, dy1 - 9.0
+    fy_d = (px_d - inner_x0) / max(inner_x1 - inner_x0, 1.0)
+    fx_d = (py_d - inner_y0) / max(inner_y1 - inner_y0, 1.0)
+    yw_d = bp.AC_Y_FRONT - fy_d * (bp.AC_Y_FRONT - bp.AC_Y_REAR)
+    xw_d = 0.78 - fx_d * 1.56
+    sub_ac_ao = ao[dy0:dy1, dx0:dx1]
+
+    # Soft radial ambient occlusion around all 3 circular fan well lips (R=0.285m)
+    for y_fan in bp.AC_FAN_CENTERS_Y:
+        dist_f = np.sqrt(xw_d ** 2 + (yw_d - y_fan) ** 2)
+        fan_ao = 0.62 + 0.38 * np.clip((dist_f - (bp.AC_FAN_RADIUS - 0.015)) / 0.075, 0.0, 1.0)
+        sub_ac_ao[:] = np.minimum(sub_ac_ao, fan_ao)
+
+    # Soft AO along outer aerodynamic fairing perimeter & recessed louver shoulders (|X| in 0.42..0.68)
+    edge_ao = 0.80 + 0.20 * np.clip((0.78 - np.abs(xw_d)) / 0.14, 0.0, 1.0)
+    sub_ac_ao[:] = np.minimum(sub_ac_ao, edge_ao)
+
+    # Crisp subtle service-hatch panel seams across AC shroud normal map!
+    def ac_to_px(xw_v, yw_v):
+        fy_v = (bp.AC_Y_FRONT - yw_v) / (bp.AC_Y_FRONT - bp.AC_Y_REAR)
+        fx_v = (0.78 - xw_v) / 1.56
+        return (inner_x0 + fy_v * (inner_x1 - inner_x0), inner_y0 + fx_v * (inner_y1 - inner_y0))
+
+    for y_div in (2.37, 1.67, 0.97, 0.27):
+        _draw_sdf_line_height(hmap, ac_to_px(-0.70, y_div), ac_to_px(0.70, y_div), 1.3, -0.55)
+    for x_seam in (-0.35, 0.35):
+        _draw_sdf_line_height(hmap, ac_to_px(x_seam, 2.37), ac_to_px(x_seam, 0.27), 1.3, -0.55)
 
     ao_rgb = np.repeat(np.clip(ao, 0.0, 1.0)[:, :, None], 3, axis=2)
     nrm_rgb = _heightfield_to_normal_rgb(hmap, strength=2.6, wrap=False)
@@ -1404,19 +1446,19 @@ def build_consolidated_16_materials(textures: dict) -> dict:
         bsdf.inputs["Coat Weight"].default_value = 0.90
     m_gt.diffuse_color = (c_gt[0], c_gt[1], c_gt[2], 0.46)
 
-    # 4. mat_lens_clear (Alpha=0.10 ultra-clear dark-neutral crystal polycarbonate: zero milky
-    #    white diffuse veil over deep ruby taillights, crisp Bi-LED headlamps & jet-black LCD!)
+    # 4. mat_lens_clear (Alpha=0.055 crystal-clear anti-haze polycarbonate: jet-black crisp gauges
+    #    with subtle luxury glass highlight, sparkling Bi-LEDs & deep ruby-red taillights!)
     m_lc = get_mat("mat_lens_clear")
     nt, bsdf, _ = _reset_principled_material(m_lc)
-    c_lc = bp.hex_to_linear_rgba("#0A1016", 1.0)
+    c_lc = bp.hex_to_linear_rgba("#04080C", 1.0)
     bsdf.inputs["Base Color"].default_value = c_lc
     bsdf.inputs["Metallic"].default_value = 0.0
-    bsdf.inputs["Roughness"].default_value = 0.015
+    bsdf.inputs["Roughness"].default_value = 0.012
     bsdf.inputs["IOR"].default_value = 1.50
-    bsdf.inputs["Alpha"].default_value = 0.10
+    bsdf.inputs["Alpha"].default_value = 0.055
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.70
-    m_lc.diffuse_color = (c_lc[0], c_lc[1], c_lc[2], 0.10)
+        bsdf.inputs["Coat Weight"].default_value = 0.65
+    m_lc.diffuse_color = (c_lc[0], c_lc[1], c_lc[2], 0.055)
 
     # 5. mat_trim_black (A-pillars, mirror arms, wipers, gaskets, wheelwells, underbody chassis)
     m_tb = get_mat("mat_trim_black")
@@ -2616,6 +2658,258 @@ def render_m06_qa_batch(shot_ids: list) -> list:
         # Leave clean bluesky_45_final.blend loaded in Blender MCP!
         bpy.ops.wm.open_mainfile(filepath=bp.M06_FINAL_BLEND_PATH)
 
+    return rendered
+
+
+def render_v2_polish_qa_suite() -> list:
+    """Render the 6 targeted In-Game Polish (Rev 3) 1280x720 Cycles QA verification PNGs:
+      1. v2_01_1p_cockpit_wipers_sweep.png        (1P eye w/ Wiper_L/R swept to 45 deg, 0% wheel occlusion)
+      2. v2_02_1p_cockpit_left_console_closeup.png(Down-left view of seamless left dash, cup holder, console, AC, dead pedal)
+      3. v2_03_binnacle_deep_recess_closeup.png   (Oblique 3/4 view into 9-10cm deep binnacle + glass + separated vents)
+      4. v2_04_roof_ac_top_3q.png                 (High 3/4 roof view of OEM 3-fan white AC pod + rear roof hatch)
+      5. v2_05_exterior_front_wipers_parked.png   (Exterior 3/4 nose showing staggered tandem wipers hugging windshield)
+      6. v2_06_glb_reimport_verify.png            (Clean scene GLB re-import verification render)
+    """
+    rendered = []
+    os.makedirs(bp.QA_RENDERS_DIR, exist_ok=True)
+
+    # Shots 1..5 from pristine bluesky_45_final.blend
+    bpy.ops.wm.open_mainfile(filepath=bp.M06_FINAL_BLEND_PATH)
+    _, cam_o = _setup_m06_qa_studio(daylight_outdoor=True)
+    sun_o = bpy.data.objects["QA_Sun_Key"]
+    fill_o = bpy.data.objects["QA_Area_Fill"]
+    wiper_l = bpy.data.objects["Wiper_L"]
+    wiper_r = bpy.data.objects["Wiper_R"]
+
+    def _set_cab_bounce(enabled: bool, loc=(-0.55, 4.35, 2.45), energy=18.0):
+        cb = bpy.data.objects.get("QA_Cab_Bounce")
+        if cb is not None:
+            bpy.data.objects.remove(cb, do_unlink=True)
+        if enabled:
+            cab_d = bpy.data.lights.new("QA_Cab_Bounce", type="AREA")
+            cab_d.energy = energy
+            cab_d.size = 0.85
+            cab_d.color = (0.96, 0.98, 1.0)
+            cab_o = bpy.data.objects.new("QA_Cab_Bounce", cab_d)
+            cab_o.location = loc
+            cab_o.rotation_euler = Euler((math.radians(28.0), 0.0, 0.0), "XYZ")
+            bpy.data.collections["QA_Studio"].objects.link(cab_o)
+
+    def _reset_wipers(sweep_deg: float = 0.0):
+        r"""Rotate Wiper_L (+sweep_deg) & Wiper_R (-sweep_deg) around exact Godot CockpitAnimator
+        axis (0,-0.20,0.98) == Blender (0,-0.98,-0.20) -> symmetric non-crossing \  / sweep!"""
+        axis_b = Vector(bp.WIPER_ROT_AXIS_BLENDER).normalized()
+        wiper_l.rotation_euler = Matrix.Rotation(math.radians( sweep_deg), 3, axis_b).to_euler("XYZ")
+        wiper_r.rotation_euler = Matrix.Rotation(math.radians(-sweep_deg), 3, axis_b).to_euler("XYZ")
+        bpy.context.view_layer.update()
+
+    # 1. v2_01_1p_cockpit_wipers_sweep.png (1P Anchor_CockpitEye VFOV=52, Pitch=-14, Yaw=-2 + Wipers swept 60 deg!)
+    _reset_wipers(60.0)
+    eye = Vector(bp.ANCHOR_COCKPIT_EYE)
+    cam_o.location = eye
+    cam_o.rotation_euler = Euler((
+        math.radians(90.0 + bp.COCKPIT_EYE_PITCH_DEG),
+        0.0,
+        math.radians(bp.COCKPIT_EYE_YAW_DEG),
+    ), "XYZ")
+    cam_o.data.sensor_fit = "VERTICAL"
+    cam_o.data.sensor_height = 24.0
+    cam_o.data.lens_unit = "FOV"
+    cam_o.data.angle_y = math.radians(bp.COCKPIT_EYE_FOV_DEG)
+    sun_o.rotation_euler = Euler((math.radians(50.0), math.radians(15.0), math.radians(22.0)), "XYZ")
+    _set_cab_bounce(True, loc=(-0.55, 4.35, 2.45), energy=18.0)
+    p1 = os.path.join(bp.QA_RENDERS_DIR, "v2_01_1p_cockpit_wipers_sweep.png")
+    bpy.context.scene.render.filepath = p1
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p1)
+    print(f"RENDERED {os.path.basename(p1)}: {os.path.getsize(p1):,} bytes")
+
+    # Reset wipers to parked 0 deg & auto sensor fit for Shots 2..5
+    _reset_wipers(0.0)
+    cam_o.data.sensor_fit = "AUTO"
+
+    # 2. v2_02_1p_cockpit_left_console_closeup.png (Driver view angled down-left into left dash, cup holder, armrest, AC, brake & satin dead pedal!)
+    _set_cab_bounce(True, loc=(-0.62, 4.55, 2.25), energy=26.0)
+    _aim_cam(cam_o, (-0.54, 4.26, 1.98), (-1.00, 5.05, 1.32), lens=24.0)
+    p2 = os.path.join(bp.QA_RENDERS_DIR, "v2_02_1p_cockpit_left_console_closeup.png")
+    bpy.context.scene.render.filepath = p2
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p2)
+    print(f"RENDERED {os.path.basename(p2)}: {os.path.getsize(p2):,} bytes")
+
+    # 3. v2_03_binnacle_deep_recess_closeup.png (Oblique 3/4 peering past wheel into 9-10cm deep binnacle + crystal glass + separated vents!)
+    _set_cab_bounce(True, loc=(-0.45, 4.70, 2.15), energy=22.0)
+    _aim_cam(cam_o, (-0.28, 4.62, 1.88), (-0.67, 5.40, 1.50), lens=32.0)
+    p3 = os.path.join(bp.QA_RENDERS_DIR, "v2_03_binnacle_deep_recess_closeup.png")
+    bpy.context.scene.render.filepath = p3
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p3)
+    print(f"RENDERED {os.path.basename(p3)}: {os.path.getsize(p3):,} bytes")
+
+    # 4. v2_04_roof_ac_top_3q.png (High 3/4 rooftop shot proving OEM white 3-fan AC pod + louvers + rear roof hatch!)
+    _set_cab_bounce(False)
+    sun_o.rotation_euler = Euler((math.radians(42.0), math.radians(18.0), math.radians(-35.0)), "XYZ")
+    fill_o.location = (9.5, 4.0, 9.5)
+    fill_o.rotation_euler = (Vector((0.0, 0.5, 3.4)) - fill_o.location).to_track_quat("-Z", "Y").to_euler()
+    _aim_cam(cam_o, (-5.6, 7.6, 7.6), (0.0, 0.25, 3.42), lens=36.0)
+    p4 = os.path.join(bp.QA_RENDERS_DIR, "v2_04_roof_ac_top_3q.png")
+    bpy.context.scene.render.filepath = p4
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p4)
+    print(f"RENDERED {os.path.basename(p4)}: {os.path.getsize(p4):,} bytes")
+
+    # 5. v2_05_exterior_front_wipers_parked.png (Exterior 3/4 front nose w/ staggered full-length tandem wipers parked!)
+    sun_o.rotation_euler = Euler((math.radians(46.0), math.radians(10.0), math.radians(28.0)), "XYZ")
+    fill_o.location = (8.5, 9.5, 5.2)
+    fill_o.rotation_euler = (Vector((0.0, 5.4, 1.7)) - fill_o.location).to_track_quat("-Z", "Y").to_euler()
+    _aim_cam(cam_o, (3.4, 9.8, 2.05), (0.0, 5.78, 1.62), lens=42.0)
+    p5 = os.path.join(bp.QA_RENDERS_DIR, "v2_05_exterior_front_wipers_parked.png")
+    bpy.context.scene.render.filepath = p5
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p5)
+    print(f"RENDERED {os.path.basename(p5)}: {os.path.getsize(p5):,} bytes")
+
+    # 6. v2_06_glb_reimport_verify.png (Clean scene wipe + live GLB re-import verification!)
+    if bpy.context.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for col in list(bpy.context.scene.collection.children):
+        bpy.context.scene.collection.children.unlink(col)
+    for col in list(bpy.data.collections):
+        bpy.data.collections.remove(col)
+    for pool in (
+        bpy.data.meshes, bpy.data.materials, bpy.data.lights,
+        bpy.data.cameras, bpy.data.images, bpy.data.worlds, bpy.data.node_groups,
+    ):
+        for item in list(pool):
+            if item.users == 0:
+                pool.remove(item)
+
+    with bpy.context.temp_override(**_get_view3d_override()):
+        bpy.ops.import_scene.gltf(filepath=bp.M06_GLB_PATH)
+
+    reimp_mats = [m for m in bpy.data.materials if m.users > 0]
+    reimp_cull_ok = sum(1 for m in reimp_mats if m.use_backface_culling)
+    reimp_tris = 0
+    reimp_wheel_zmin = 1e9
+    reimp_nodes = {o.name for o in bpy.data.objects}
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.data.calc_loop_triangles()
+            reimp_tris += len(o.data.loop_triangles)
+            if o.name.startswith("Wheel_"):
+                for v in o.data.vertices:
+                    wz = (o.matrix_world @ v.co).z
+                    if wz < reimp_wheel_zmin:
+                        reimp_wheel_zmin = wz
+    missing_reimp = [n for n in bp.M06_REQUIRED_GODOT_NODES if n not in reimp_nodes]
+    print(
+        f"  [GLB Re-Import Audit] objs={len(bpy.data.objects)} tris={reimp_tris} "
+        f"mats={len(reimp_mats)} backface_culling={reimp_cull_ok}/{len(reimp_mats)} "
+        f"wheel_zmin={reimp_wheel_zmin:.5f} missing_nodes={missing_reimp}"
+    )
+    assert reimp_tris <= bp.M06_MAX_TOTAL_TRIS, f"Re-imported tris {reimp_tris} > {bp.M06_MAX_TOTAL_TRIS}"
+    assert len(reimp_mats) <= bp.M06_MAX_MATERIALS, f"Re-imported mats {len(reimp_mats)} > {bp.M06_MAX_MATERIALS}"
+    assert reimp_cull_ok == len(reimp_mats), f"Re-imported backface culling mismatch: {reimp_cull_ok}/{len(reimp_mats)}"
+    assert abs(reimp_wheel_zmin) < 0.002, f"Re-imported wheel Z_min={reimp_wheel_zmin}"
+    assert not missing_reimp, f"Re-imported missing Godot nodes: {missing_reimp}"
+
+    _, cam_o = _setup_m06_qa_studio(daylight_outdoor=True)
+    sun_o = bpy.data.objects["QA_Sun_Key"]
+    fill_o = bpy.data.objects["QA_Area_Fill"]
+    sun_o.rotation_euler = Euler((math.radians(46.0), math.radians(10.0), math.radians(32.0)), "XYZ")
+    fill_o.location = (10.5, 6.0, 6.2)
+    fill_o.rotation_euler = (Vector((0.0, 0.5, 1.5)) - fill_o.location).to_track_quat("-Z", "Y").to_euler()
+    _aim_cam(cam_o, (7.3, 9.4, 2.25), (0.0, 0.60, 1.65), lens=36.0)
+    p6 = os.path.join(bp.QA_RENDERS_DIR, "v2_06_glb_reimport_verify.png")
+    bpy.context.scene.render.filepath = p6
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p6)
+    print(f"RENDERED {os.path.basename(p6)}: {os.path.getsize(p6):,} bytes")
+
+    # Restore clean bluesky_45_final.blend at end
+    bpy.ops.wm.open_mainfile(filepath=bp.M06_FINAL_BLEND_PATH)
+    return rendered
+
+
+def render_rev4b_left_wing_qa_suite() -> list:
+    """Render 3 targeted Cycles 1280x720 QA views verifying Rev 4b flush left dash & switch wing seam:
+      1. v2_01_1p_cockpit_wipers_sweep.png (1P VFOV=52 w/ +-60 deg wipers + seamless left dash)
+      2. v2_02_1p_cockpit_left_console_closeup.png (down-left armrest/cup-holder/dash junction)
+      3. v2_07_left_wing_seam_closeup.png (tight macro closeup on left titanium wing + armrest + A-pillar!)
+    """
+    bpy.ops.wm.open_mainfile(filepath=bp.M06_FINAL_BLEND_PATH)
+    os.makedirs(bp.QA_RENDERS_DIR, exist_ok=True)
+    _, cam_o = _setup_m06_qa_studio(daylight_outdoor=True)
+    sun_o = bpy.data.objects["QA_Sun_Key"]
+    wiper_l = bpy.data.objects["Wiper_L"]
+    wiper_r = bpy.data.objects["Wiper_R"]
+    rendered = []
+
+    def _set_cab_bounce(enabled: bool, loc=(-0.55, 4.35, 2.45), energy=20.0):
+        old = bpy.data.objects.get("QA_Cab_Bounce")
+        if old:
+            bpy.data.objects.remove(old, do_unlink=True)
+        if enabled:
+            cab_d = bpy.data.lights.new("QA_Cab_Bounce", type="AREA")
+            cab_d.energy = energy
+            cab_d.size = 0.85
+            cab_d.color = (0.96, 0.98, 1.0)
+            cab_o = bpy.data.objects.new("QA_Cab_Bounce", cab_d)
+            cab_o.location = loc
+            cab_o.rotation_euler = Euler((math.radians(28.0), 0.0, 0.0), "XYZ")
+            bpy.data.collections["QA_Studio"].objects.link(cab_o)
+
+    def _reset_wipers(sweep_deg: float = 0.0):
+        axis_b = Vector(bp.WIPER_ROT_AXIS_BLENDER).normalized()
+        wiper_l.rotation_euler = Matrix.Rotation(math.radians( sweep_deg), 3, axis_b).to_euler("XYZ")
+        wiper_r.rotation_euler = Matrix.Rotation(math.radians(-sweep_deg), 3, axis_b).to_euler("XYZ")
+        bpy.context.view_layer.update()
+
+    # 1. v2_01_1p_cockpit_wipers_sweep.png
+    _reset_wipers(60.0)
+    eye = Vector(bp.ANCHOR_COCKPIT_EYE)
+    cam_o.location = eye
+    cam_o.rotation_euler = Euler((
+        math.radians(90.0 + bp.COCKPIT_EYE_PITCH_DEG),
+        0.0,
+        math.radians(bp.COCKPIT_EYE_YAW_DEG),
+    ), "XYZ")
+    cam_o.data.sensor_fit = "VERTICAL"
+    cam_o.data.sensor_height = 24.0
+    cam_o.data.lens_unit = "FOV"
+    cam_o.data.angle_y = math.radians(bp.COCKPIT_EYE_FOV_DEG)
+    sun_o.rotation_euler = Euler((math.radians(50.0), math.radians(15.0), math.radians(22.0)), "XYZ")
+    _set_cab_bounce(True, loc=(-0.55, 4.35, 2.45), energy=18.0)
+    p1 = os.path.join(bp.QA_RENDERS_DIR, "v2_01_1p_cockpit_wipers_sweep.png")
+    bpy.context.scene.render.filepath = p1
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p1)
+    print(f"RENDERED {os.path.basename(p1)}: {os.path.getsize(p1):,} bytes")
+
+    _reset_wipers(0.0)
+    cam_o.data.sensor_fit = "AUTO"
+
+    # 2. v2_02_1p_cockpit_left_console_closeup.png
+    _set_cab_bounce(True, loc=(-0.62, 4.55, 2.25), energy=26.0)
+    _aim_cam(cam_o, (-0.54, 4.26, 1.98), (-1.00, 5.05, 1.32), lens=24.0)
+    p2 = os.path.join(bp.QA_RENDERS_DIR, "v2_02_1p_cockpit_left_console_closeup.png")
+    bpy.context.scene.render.filepath = p2
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p2)
+    print(f"RENDERED {os.path.basename(p2)}: {os.path.getsize(p2):,} bytes")
+
+    # 3. v2_07_left_wing_seam_closeup.png (unobstructed left-of-wheel millimeter closeup of left titanium wing, dash brow, armrest & A-pillar!)
+    _set_cab_bounce(True, loc=(-0.78, 4.65, 2.05), energy=26.0)
+    _aim_cam(cam_o, (-0.94, 4.60, 1.86), (-1.055, 5.20, 1.485), lens=32.0)
+    p7 = os.path.join(bp.QA_RENDERS_DIR, "v2_07_left_wing_seam_closeup.png")
+    bpy.context.scene.render.filepath = p7
+    bpy.ops.render.render(write_still=True)
+    rendered.append(p7)
+    print(f"RENDERED {os.path.basename(p7)}: {os.path.getsize(p7):,} bytes")
+
+    bpy.ops.wm.open_mainfile(filepath=bp.M06_FINAL_BLEND_PATH)
     return rendered
 
 

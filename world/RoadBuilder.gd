@@ -382,25 +382,25 @@ func set_wetness(wet: float) -> void:
 		(_mat_asphalt as ShaderMaterial).set_shader_parameter("wetness", _wetness)
 	elif _mat_asphalt is StandardMaterial3D:
 		var m_a: StandardMaterial3D = _mat_asphalt as StandardMaterial3D
-		m_a.roughness = lerpf(0.86, 0.30, _wetness)
+		m_a.roughness = lerpf(0.84, 0.30, _wetness)
 		m_a.metallic = lerpf(0.0, 0.08, _wetness)
 	if _mat_yard_concrete is ShaderMaterial:
 		(_mat_yard_concrete as ShaderMaterial).set_shader_parameter("wetness", _wetness)
 	elif _mat_yard_concrete is StandardMaterial3D:
 		var m_y: StandardMaterial3D = _mat_yard_concrete as StandardMaterial3D
-		m_y.roughness = lerpf(0.84, 0.32, _wetness)
+		m_y.roughness = lerpf(0.82, 0.32, _wetness)
 	if _mat_terrain is ShaderMaterial:
 		(_mat_terrain as ShaderMaterial).set_shader_parameter("wetness", _wetness)
 	elif _mat_terrain is StandardMaterial3D:
-		(_mat_terrain as StandardMaterial3D).roughness = lerpf(0.92, 0.58, _wetness)
+		(_mat_terrain as StandardMaterial3D).roughness = lerpf(0.85, 0.50, _wetness)
 	if _mat_markings != null:
 		_mat_markings.roughness = lerpf(0.72, 0.36, _wetness)
 	if _mat_curb != null:
-		_mat_curb.roughness = lerpf(0.84, 0.44, _wetness)
+		_mat_curb.roughness = lerpf(0.82, 0.42, _wetness)
 	if _mat_sidewalk != null:
-		_mat_sidewalk.roughness = lerpf(0.78, 0.34, _wetness)
+		_mat_sidewalk.roughness = lerpf(0.79, 0.34, _wetness)
 	if _mat_gutter != null:
-		_mat_gutter.roughness = lerpf(0.86, 0.38, _wetness)
+		_mat_gutter.roughness = lerpf(0.84, 0.38, _wetness)
 	if _mat_median != null:
 		_mat_median.roughness = lerpf(0.84, 0.52, _wetness)
 
@@ -425,13 +425,25 @@ func set_graphics_quality(quality: String) -> void:
 
 
 func _apply_shader_quality_uniforms() -> void:
+	var use_normals: bool = _quality_tier >= 1
 	if _mat_asphalt is ShaderMaterial:
 		(_mat_asphalt as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
+	elif _mat_asphalt is StandardMaterial3D:
+		var fb_a: StandardMaterial3D = _mat_asphalt as StandardMaterial3D
+		fb_a.normal_enabled = use_normals and (fb_a.normal_texture != null)
+		fb_a.detail_enabled = use_normals and (fb_a.detail_albedo != null)
 	if _mat_yard_concrete is ShaderMaterial:
 		(_mat_yard_concrete as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
+	elif _mat_yard_concrete is StandardMaterial3D:
+		var fb_y: StandardMaterial3D = _mat_yard_concrete as StandardMaterial3D
+		fb_y.normal_enabled = use_normals and (fb_y.normal_texture != null)
+		fb_y.detail_enabled = use_normals and (fb_y.detail_albedo != null)
 	if _mat_terrain is ShaderMaterial:
 		(_mat_terrain as ShaderMaterial).set_shader_parameter("quality_tier", _quality_tier)
-	var use_normals: bool = _quality_tier >= 1
+	elif _mat_terrain is StandardMaterial3D:
+		var fb_t: StandardMaterial3D = _mat_terrain as StandardMaterial3D
+		fb_t.normal_enabled = use_normals and (fb_t.normal_texture != null)
+		fb_t.detail_enabled = use_normals and (fb_t.detail_albedo != null)
 	if _mat_curb != null:
 		_mat_curb.normal_enabled = use_normals and (_mat_curb.normal_texture != null)
 	if _mat_sidewalk != null:
@@ -1128,21 +1140,32 @@ func _init_shared_materials() -> void:
 		sm_asphalt.set_shader_parameter("is_concrete_yard", 0.0)
 		sm_asphalt.set_shader_parameter("wetness", _wetness)
 		sm_asphalt.set_shader_parameter("quality_tier", _quality_tier)
-		sm_asphalt.set_shader_parameter("normal_strength", 0.85)
+		sm_asphalt.set_shader_parameter("normal_strength", 0.55)
 		sm_asphalt.set_shader_parameter("macro_scale", 0.17)
 		_mat_asphalt = sm_asphalt
 	else:
 		var fb_asphalt: StandardMaterial3D = StandardMaterial3D.new()
 		fb_asphalt.vertex_color_use_as_albedo = true
 		fb_asphalt.metallic = 0.0
-		fb_asphalt.roughness = 0.86
+		fb_asphalt.roughness = 0.84
 		if asphalt_alb != null:
 			fb_asphalt.albedo_texture = asphalt_alb
-			fb_asphalt.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
+			fb_asphalt.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+			fb_asphalt.detail_enabled = _quality_tier >= 1
+			fb_asphalt.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			fb_asphalt.uv2_triplanar = true
+			fb_asphalt.uv2_world_triplanar = true
+			fb_asphalt.uv2_scale = Vector3(0.06, 0.06, 0.06)
+			fb_asphalt.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			fb_asphalt.detail_albedo = asphalt_rough if asphalt_rough != null else asphalt_alb
 		else:
 			fb_asphalt.albedo_color = Color(0.28, 0.29, 0.31, 1.0)
 		if asphalt_rough != null:
 			fb_asphalt.roughness_texture = asphalt_rough
+		if asphalt_nrm != null:
+			fb_asphalt.normal_texture = asphalt_nrm
+			fb_asphalt.normal_scale = 0.55
+			fb_asphalt.normal_enabled = _quality_tier >= 1
 		_mat_asphalt = fb_asphalt
 
 	if road_shader != null and yard_alb != null and asphalt_rp != null:
@@ -1155,19 +1178,30 @@ func _init_shared_materials() -> void:
 		sm_yard.set_shader_parameter("is_concrete_yard", 1.0)
 		sm_yard.set_shader_parameter("wetness", _wetness)
 		sm_yard.set_shader_parameter("quality_tier", _quality_tier)
-		sm_yard.set_shader_parameter("normal_strength", 0.80)
+		sm_yard.set_shader_parameter("normal_strength", 0.50)
 		sm_yard.set_shader_parameter("macro_scale", 0.17)
 		_mat_yard_concrete = sm_yard
 	else:
 		var fb_yard: StandardMaterial3D = StandardMaterial3D.new()
 		fb_yard.vertex_color_use_as_albedo = true
 		fb_yard.metallic = 0.0
-		fb_yard.roughness = 0.84
+		fb_yard.roughness = 0.82
 		if yard_alb != null:
 			fb_yard.albedo_texture = yard_alb
-			fb_yard.albedo_color = Color(0.96, 0.96, 0.94, 1.0)
+			fb_yard.albedo_color = Color(1.0, 1.0, 0.98, 1.0)
+			fb_yard.detail_enabled = _quality_tier >= 1
+			fb_yard.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			fb_yard.uv2_triplanar = true
+			fb_yard.uv2_world_triplanar = true
+			fb_yard.uv2_scale = Vector3(0.045, 0.045, 0.045)
+			fb_yard.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			fb_yard.detail_albedo = asphalt_rough if asphalt_rough != null else yard_alb
 		else:
 			fb_yard.albedo_color = Color(0.54, 0.53, 0.50, 1.0)
+		if yard_nrm != null:
+			fb_yard.normal_texture = yard_nrm
+			fb_yard.normal_scale = 0.50
+			fb_yard.normal_enabled = _quality_tier >= 1
 		_mat_yard_concrete = fb_yard
 
 	if terrain_shader != null and dirt_alb != null and grass_alb != null and rock_alb != null:
@@ -1189,18 +1223,29 @@ func _init_shared_materials() -> void:
 		var fb_terrain: StandardMaterial3D = StandardMaterial3D.new()
 		fb_terrain.vertex_color_use_as_albedo = true
 		fb_terrain.metallic = 0.0
-		fb_terrain.roughness = 0.92
+		fb_terrain.roughness = 0.85
 		if grass_alb != null:
 			fb_terrain.albedo_texture = grass_alb
-			fb_terrain.albedo_color = Color(0.94, 0.96, 0.90, 1.0)
+			fb_terrain.albedo_color = Color(0.98, 1.0, 0.94, 1.0)
+			fb_terrain.detail_enabled = _quality_tier >= 1
+			fb_terrain.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			fb_terrain.uv2_triplanar = true
+			fb_terrain.uv2_world_triplanar = true
+			fb_terrain.uv2_scale = Vector3(0.028, 0.028, 0.028)
+			fb_terrain.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			fb_terrain.detail_albedo = asphalt_rough if asphalt_rough != null else grass_alb
 		else:
 			fb_terrain.albedo_color = Color(0.28, 0.38, 0.20, 1.0)
+		if detail_nrm != null:
+			fb_terrain.normal_texture = detail_nrm
+			fb_terrain.normal_scale = 0.50
+			fb_terrain.normal_enabled = _quality_tier >= 1
 		_mat_terrain = fb_terrain
 
 	_mat_curb = StandardMaterial3D.new()
 	_mat_curb.vertex_color_use_as_albedo = true
 	_mat_curb.metallic = 0.0
-	_mat_curb.roughness = 0.84
+	_mat_curb.roughness = 0.82
 	if curb_alb != null:
 		_mat_curb.albedo_texture = curb_alb
 		_mat_curb.albedo_color = Color(0.98, 0.98, 0.96, 1.0)
@@ -1208,13 +1253,13 @@ func _init_shared_materials() -> void:
 		_mat_curb.albedo_color = Color(0.76, 0.75, 0.72, 1.0)
 	if yard_nrm != null:
 		_mat_curb.normal_texture = yard_nrm
-		_mat_curb.normal_scale = 0.45
+		_mat_curb.normal_scale = 0.48
 		_mat_curb.normal_enabled = _quality_tier >= 1
 
 	_mat_sidewalk = StandardMaterial3D.new()
 	_mat_sidewalk.vertex_color_use_as_albedo = true
 	_mat_sidewalk.metallic = 0.0
-	_mat_sidewalk.roughness = 0.78
+	_mat_sidewalk.roughness = 0.79
 	if sidewalk_alb != null:
 		_mat_sidewalk.albedo_texture = sidewalk_alb
 		_mat_sidewalk.albedo_color = Color(0.98, 0.98, 0.96, 1.0)
@@ -1222,13 +1267,13 @@ func _init_shared_materials() -> void:
 		_mat_sidewalk.albedo_color = Color(0.62, 0.60, 0.56, 1.0)
 	if sidewalk_nrm != null:
 		_mat_sidewalk.normal_texture = sidewalk_nrm
-		_mat_sidewalk.normal_scale = 0.85
+		_mat_sidewalk.normal_scale = 0.52
 		_mat_sidewalk.normal_enabled = _quality_tier >= 1
 
 	_mat_gutter = StandardMaterial3D.new()
 	_mat_gutter.vertex_color_use_as_albedo = true
 	_mat_gutter.metallic = 0.0
-	_mat_gutter.roughness = 0.86
+	_mat_gutter.roughness = 0.84
 	if yard_alb != null:
 		_mat_gutter.albedo_texture = yard_alb
 		_mat_gutter.albedo_color = Color(0.84, 0.81, 0.75, 1.0)
@@ -1236,7 +1281,7 @@ func _init_shared_materials() -> void:
 		_mat_gutter.albedo_color = Color(0.46, 0.44, 0.40, 1.0)
 	if yard_nrm != null:
 		_mat_gutter.normal_texture = yard_nrm
-		_mat_gutter.normal_scale = 0.75
+		_mat_gutter.normal_scale = 0.52
 		_mat_gutter.normal_enabled = _quality_tier >= 1
 
 	_mat_markings = StandardMaterial3D.new()
@@ -1268,7 +1313,7 @@ func _init_shared_materials() -> void:
 		_mat_median.albedo_color = Color(0.86, 0.84, 0.80, 1.0)
 	if yard_nrm != null:
 		_mat_median.normal_texture = yard_nrm
-		_mat_median.normal_scale = 0.70
+		_mat_median.normal_scale = 0.50
 		_mat_median.normal_enabled = _quality_tier >= 1
 
 	_mat_guardrail = StandardMaterial3D.new()
