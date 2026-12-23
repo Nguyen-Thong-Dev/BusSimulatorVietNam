@@ -237,3 +237,4 @@ jobs:
               --notes "Automated Market Test release ${TAG_NAME} (iOS SideStore unsigned IPA + Android arm64 APK)." || true
           fi
           gh release upload "$TAG_NAME" "dist/${APK_NAME}" --clobber
+          gh release edit "$TAG_NAME" --draft=false --tag "$TAG_NAME" --title "Bus Simulator Viet Nam ${TAG_NAME}"

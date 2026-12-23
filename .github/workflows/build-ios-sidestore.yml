@@ -220,6 +220,7 @@ jobs:
               --notes "Automated Market Test release ${TAG_NAME} (iOS SideStore unsigned IPA + Android arm64 APK)." || true
           fi
           gh release upload "$TAG_NAME" "dist/${IPA_NAME}" --clobber
+          gh release edit "$TAG_NAME" --draft=false --tag "$TAG_NAME" --title "Bus Simulator Viet Nam ${TAG_NAME}"
 
       - name: Auto-Update SideStore apps.json Feed (v* Tags Only)
         if: startsWith(github.ref, 'refs/tags/v')
