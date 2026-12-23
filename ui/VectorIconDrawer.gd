@@ -111,6 +111,48 @@ static func draw_icon(
 			_draw_gear_shift(canvas, c, r, col, w, -1.0)
 		"gear_down":
 			_draw_gear_shift(canvas, c, r, col, w, 1.0)
+		"pause":
+			_draw_pause(canvas, c, r, col, w)
+		"eye_open":
+			_draw_eye(canvas, c, r, col, w, false)
+		"eye_slash":
+			_draw_eye(canvas, c, r, col, w, true)
+		"fuel":
+			_draw_fuel(canvas, c, r, col, w)
+		"heart":
+			_draw_heart(canvas, c, r, col, w)
+		"air_gauge":
+			_draw_air_gauge(canvas, c, r, col, w)
+		"luggage":
+			_draw_luggage(canvas, c, r, col, w)
+		"kneel":
+			_draw_kneel(canvas, c, r, col, w)
+		"mirror":
+			_draw_mirror(canvas, c, r, col, w)
+		"quick_look", "look_right":
+			_draw_quick_look(canvas, c, r, col, w)
+		"grid_drawer":
+			_draw_grid_drawer(canvas, c, r, col)
+		"dots_drawer":
+			_draw_dots_drawer(canvas, c, r, col)
+		"chevron_left":
+			_draw_chevron(canvas, c, r, col, -1.0)
+		"chevron_right":
+			_draw_chevron(canvas, c, r, col, 1.0)
+		"zoom_in":
+			_draw_zoom(canvas, c, r, col, w, true)
+		"zoom_out":
+			_draw_zoom(canvas, c, r, col, w, false)
+		"gear_edit":
+			_draw_gear_edit(canvas, c, r, col, w)
+		"trophy":
+			_draw_trophy(canvas, c, r, col, w)
+		"gift":
+			_draw_gift(canvas, c, r, col, w)
+		"podium":
+			_draw_podium(canvas, c, r, col, w)
+		"exit_x":
+			_draw_exit_x(canvas, c, r, col, w)
 		_:
 			canvas.draw_arc(c, r * 0.75, 0.0, TAU, 20, col, w, true)
 
@@ -383,3 +425,253 @@ static func _draw_gear_shift(canvas: CanvasItem, c: Vector2, r: float, col: Colo
 		var left_pt: Vector2 = c + Vector2(-r * 0.62, y_off - y_dir * r * 0.20)
 		var right_pt: Vector2 = c + Vector2(r * 0.62, y_off - y_dir * r * 0.20)
 		canvas.draw_polyline(PackedVector2Array([left_pt, apex, right_pt]), col, w * 1.15, true)
+
+
+static func _draw_pause(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Two vertical rounded pill bars
+	var bar_w: float = maxf(w * 1.45, r * 0.34)
+	var bar_h: float = r * 1.12
+	var dx: float = r * 0.38
+	var cap_r: float = bar_w * 0.5
+	for side_s: float in [-1.0, 1.0]:
+		var bx: float = c.x + side_s * dx
+		var top_y: float = c.y - bar_h * 0.5 + cap_r
+		var bot_y: float = c.y + bar_h * 0.5 - cap_r
+		canvas.draw_rect(Rect2(bx - cap_r, top_y, bar_w, maxf(1.0, bot_y - top_y)), col, true)
+		canvas.draw_circle(Vector2(bx, top_y), cap_r, col)
+		canvas.draw_circle(Vector2(bx, bot_y), cap_r, col)
+
+
+static func _draw_eye(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float, slashed: bool) -> void:
+	# Clean almond eye silhouette + centered pupil + optional diagonal slash
+	var top_arc_c: Vector2 = c + Vector2(0.0, r * 0.64)
+	var bot_arc_c: Vector2 = c + Vector2(0.0, -r * 0.64)
+	var arc_r: float = r * 1.12
+	canvas.draw_arc(top_arc_c, arc_r, -PI * 0.80, -PI * 0.20, 16, col, w, true)
+	canvas.draw_arc(bot_arc_c, arc_r, PI * 0.20, PI * 0.80, 16, col, w, true)
+	canvas.draw_arc(c, r * 0.34, 0.0, TAU, 16, col, w * 0.9, true)
+	canvas.draw_circle(c, r * 0.16, col)
+	if slashed:
+		canvas.draw_line(c + Vector2(-r * 0.82, r * 0.72), c + Vector2(r * 0.82, -r * 0.72), col, w * 1.18, true)
+
+
+static func _draw_fuel(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Commercial diesel fuel pump silhouette
+	var body: Rect2 = Rect2(c + Vector2(-r * 0.72, -r * 0.78), Vector2(r * 0.96, r * 1.56))
+	canvas.draw_rect(body, col, false, w, true)
+	# Display screen window
+	var win: Rect2 = Rect2(c + Vector2(-r * 0.54, -r * 0.56), Vector2(r * 0.60, r * 0.44))
+	canvas.draw_rect(win, col, false, w * 0.85, true)
+	# Base plinth
+	canvas.draw_line(c + Vector2(-r * 0.86, r * 0.78), c + Vector2(r * 0.38, r * 0.78), col, w * 1.1, true)
+	# Hose & nozzle on right side
+	var hose: PackedVector2Array = PackedVector2Array([
+		c + Vector2(r * 0.24, -r * 0.16),
+		c + Vector2(r * 0.56, -r * 0.16),
+		c + Vector2(r * 0.56, r * 0.48),
+		c + Vector2(r * 0.80, r * 0.48),
+		c + Vector2(r * 0.80, -r * 0.42),
+		c + Vector2(r * 0.58, -r * 0.68),
+	])
+	canvas.draw_polyline(hose, col, w * 0.9, true)
+
+
+static func _draw_heart(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Clean vector heart
+	var pts: PackedVector2Array = PackedVector2Array([
+		c + Vector2(0.0, r * 0.82),
+		c + Vector2(-r * 0.82, r * 0.04),
+		c + Vector2(-r * 0.86, -r * 0.38),
+		c + Vector2(-r * 0.52, -r * 0.74),
+		c + Vector2(-r * 0.14, -r * 0.68),
+		c + Vector2(0.0, -r * 0.42),
+		c + Vector2(r * 0.14, -r * 0.68),
+		c + Vector2(r * 0.52, -r * 0.74),
+		c + Vector2(r * 0.86, -r * 0.38),
+		c + Vector2(r * 0.82, r * 0.04),
+		c + Vector2(0.0, r * 0.82),
+	])
+	canvas.draw_polyline(pts, col, w * 1.05, true)
+
+
+static func _draw_air_gauge(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Pneumatic air pressure dial with ticks and needle
+	canvas.draw_arc(c, r * 0.88, PI * 0.78, TAU + PI * 0.22, 24, col, w, true)
+	for i: int in range(5):
+		var a: float = lerpf(PI * 0.86, PI * 2.14, float(i) / 4.0)
+		var dir: Vector2 = Vector2(cos(a), sin(a))
+		canvas.draw_line(c + dir * (r * 0.58), c + dir * (r * 0.80), col, w * 0.8, true)
+	# Needle pointing into healthy high-bar zone
+	var n_ang: float = -PI * 0.22
+	canvas.draw_line(c, c + Vector2(cos(n_ang), sin(n_ang)) * (r * 0.66), col, w * 1.05, true)
+	canvas.draw_circle(c, r * 0.16, col)
+
+
+static func _draw_luggage(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Coach suitcase / under-floor baggage compartment icon
+	var body: Rect2 = Rect2(c + Vector2(-r * 0.84, -r * 0.44), Vector2(r * 1.68, r * 1.18))
+	canvas.draw_rect(body, col, false, w, true)
+	# Top carry handle
+	var handle: PackedVector2Array = PackedVector2Array([
+		c + Vector2(-r * 0.34, -r * 0.44),
+		c + Vector2(-r * 0.34, -r * 0.80),
+		c + Vector2(r * 0.34, -r * 0.80),
+		c + Vector2(r * 0.34, -r * 0.44),
+	])
+	canvas.draw_polyline(handle, col, w * 0.95, true)
+	# Vertical straps / bay dividers
+	canvas.draw_line(c + Vector2(-r * 0.34, -r * 0.44), c + Vector2(-r * 0.34, r * 0.74), col, w * 0.85, true)
+	canvas.draw_line(c + Vector2(r * 0.34, -r * 0.44), c + Vector2(r * 0.34, r * 0.74), col, w * 0.85, true)
+
+
+static func _draw_kneel(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Bus chassis profile + downward ECAS kneeling arrow + tarmac line
+	canvas.draw_rect(Rect2(c + Vector2(-r * 0.84, -r * 0.80), Vector2(r * 1.68, r * 0.70)), col, false, w, true)
+	canvas.draw_line(c + Vector2(-r * 0.92, r * 0.80), c + Vector2(r * 0.92, r * 0.80), col, w * 0.95, true)
+	canvas.draw_line(c + Vector2(0.0, -r * 0.02), c + Vector2(0.0, r * 0.60), col, w * 1.05, true)
+	canvas.draw_polyline(PackedVector2Array([
+		c + Vector2(-r * 0.34, r * 0.28),
+		c + Vector2(0.0, r * 0.62),
+		c + Vector2(r * 0.34, r * 0.28),
+	]), col, w * 1.05, true)
+
+
+static func _draw_mirror(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Coach side wing mirror silhouette + mounting arm + reflection gloss lines
+	var housing: Rect2 = Rect2(c + Vector2(-r * 0.34, -r * 0.76), Vector2(r * 1.04, r * 1.52))
+	canvas.draw_rect(housing, col, false, w, true)
+	# Mounting bracket arm extending left-top
+	canvas.draw_polyline(PackedVector2Array([
+		c + Vector2(-r * 0.92, -r * 0.44),
+		c + Vector2(-r * 0.56, -r * 0.44),
+		c + Vector2(-r * 0.34, -r * 0.22),
+	]), col, w, true)
+	canvas.draw_line(c + Vector2(-r * 0.92, r * 0.36), c + Vector2(-r * 0.34, r * 0.36), col, w * 0.9, true)
+	# Diagonal glass specular accents
+	canvas.draw_line(c + Vector2(-r * 0.08, -r * 0.42), c + Vector2(r * 0.38, -r * 0.04), col, w * 0.78, true)
+	canvas.draw_line(c + Vector2(-r * 0.08, r * 0.04), c + Vector2(r * 0.28, r * 0.34), col, w * 0.78, true)
+
+
+static func _draw_quick_look(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Curved look-right arrow
+	var arc_c: Vector2 = c + Vector2(0.0, r * 0.28)
+	canvas.draw_arc(arc_c, r * 0.76, -PI * 0.92, -PI * 0.14, 16, col, w * 1.1, true)
+	var tip: Vector2 = arc_c + Vector2(cos(-PI * 0.14), sin(-PI * 0.14)) * (r * 0.76)
+	canvas.draw_polyline(PackedVector2Array([
+		tip + Vector2(-r * 0.38, -r * 0.18),
+		tip,
+		tip + Vector2(-r * 0.08, -r * 0.42),
+	]), col, w * 1.1, true)
+	canvas.draw_circle(c + Vector2(-r * 0.54, r * 0.36), r * 0.14, col)
+
+
+static func _draw_grid_drawer(canvas: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	# 6-dot BUSSID collapse grid (3 columns x 2 rows)
+	var dot_r: float = maxf(1.6, r * 0.19)
+	var sx: float = r * 0.58
+	var sy: float = r * 0.40
+	for row: int in range(2):
+		var py: float = c.y + (float(row) - 0.5) * (sy * 2.0)
+		for col_i: int in range(3):
+			var px: float = c.x + (float(col_i) - 1.0) * sx
+			canvas.draw_circle(Vector2(px, py), dot_r, col)
+
+
+static func _draw_dots_drawer(canvas: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	# 3 horizontal dots
+	var dot_r: float = maxf(1.8, r * 0.22)
+	var sx: float = r * 0.64
+	for i: int in range(-1, 2):
+		canvas.draw_circle(c + Vector2(float(i) * sx, 0.0), dot_r, col)
+
+
+static func _draw_chevron(canvas: CanvasItem, c: Vector2, r: float, col: Color, dir: float) -> void:
+	# Crisp filled triangular drawer toggle arrow
+	var poly: PackedVector2Array = PackedVector2Array([
+		c + Vector2(dir * r * 0.62, 0.0),
+		c + Vector2(-dir * r * 0.46, -r * 0.66),
+		c + Vector2(-dir * r * 0.46, r * 0.66),
+	])
+	canvas.draw_colored_polygon(poly, col)
+
+
+static func _draw_zoom(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float, is_plus: bool) -> void:
+	var arm: float = r * 0.68
+	canvas.draw_line(c + Vector2(-arm, 0.0), c + Vector2(arm, 0.0), col, w * 1.25, true)
+	if is_plus:
+		canvas.draw_line(c + Vector2(0.0, -arm), c + Vector2(0.0, arm), col, w * 1.25, true)
+
+
+static func _draw_gear_edit(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Diagonal pencil body + ferrule + tip
+	var dir: Vector2 = Vector2(0.7071, -0.7071)
+	var perp: Vector2 = Vector2(0.7071, 0.7071)
+	var hw: float = r * 0.24
+	var p_tail: Vector2 = c + dir * (r * 0.76)
+	var p_neck: Vector2 = c - dir * (r * 0.34)
+	var p_tip: Vector2 = c - dir * (r * 0.84)
+	var body_pts: PackedVector2Array = PackedVector2Array([
+		p_tail - perp * hw,
+		p_tail + perp * hw,
+		p_neck + perp * hw,
+		p_tip,
+		p_neck - perp * hw,
+		p_tail - perp * hw,
+	])
+	canvas.draw_polyline(body_pts, col, w, true)
+	# Ferrule band near eraser end
+	var p_ferr: Vector2 = c + dir * (r * 0.46)
+	canvas.draw_line(p_ferr - perp * hw, p_ferr + perp * hw, col, w * 0.9, true)
+	# Tip divider
+	canvas.draw_line(p_neck - perp * hw, p_neck + perp * hw, col, w * 0.85, true)
+
+
+static func _draw_trophy(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Cup body
+	var cup: PackedVector2Array = PackedVector2Array([
+		c + Vector2(-r * 0.56, -r * 0.80),
+		c + Vector2(r * 0.56, -r * 0.80),
+		c + Vector2(r * 0.44, -r * 0.06),
+		c + Vector2(0.0, r * 0.24),
+		c + Vector2(-r * 0.44, -r * 0.06),
+		c + Vector2(-r * 0.56, -r * 0.80),
+	])
+	canvas.draw_polyline(cup, col, w, true)
+	# Left & right handles
+	canvas.draw_arc(c + Vector2(-r * 0.56, -r * 0.46), r * 0.28, PI * 0.5, PI * 1.5, 10, col, w * 0.9, true)
+	canvas.draw_arc(c + Vector2(r * 0.56, -r * 0.46), r * 0.28, -PI * 0.5, PI * 0.5, 10, col, w * 0.9, true)
+	# Stem & pedestal
+	canvas.draw_line(c + Vector2(0.0, r * 0.24), c + Vector2(0.0, r * 0.68), col, w * 1.05, true)
+	canvas.draw_line(c + Vector2(-r * 0.46, r * 0.72), c + Vector2(r * 0.46, r * 0.72), col, w * 1.15, true)
+	canvas.draw_line(c + Vector2(-r * 0.62, r * 0.86), c + Vector2(r * 0.62, r * 0.86), col, w * 1.0, true)
+
+
+static func _draw_gift(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Gift box lid + base + cross ribbon + top bow loops
+	var lid: Rect2 = Rect2(c + Vector2(-r * 0.84, -r * 0.34), Vector2(r * 1.68, r * 0.34))
+	var box: Rect2 = Rect2(c + Vector2(-r * 0.72, 0.0), Vector2(r * 1.44, r * 0.82))
+	canvas.draw_rect(lid, col, false, w, true)
+	canvas.draw_rect(box, col, false, w, true)
+	canvas.draw_line(c + Vector2(0.0, -r * 0.34), c + Vector2(0.0, r * 0.82), col, w, true)
+	# Ribbon bow loops
+	canvas.draw_arc(c + Vector2(-r * 0.28, -r * 0.58), r * 0.24, 0.0, TAU, 12, col, w * 0.9, true)
+	canvas.draw_arc(c + Vector2(r * 0.28, -r * 0.58), r * 0.24, 0.0, TAU, 12, col, w * 0.9, true)
+
+
+static func _draw_podium(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# 3-step winner podium (2nd left, 1st center, 3rd right)
+	var base_y: float = c.y + r * 0.78
+	var col_w: float = r * 0.58
+	# Left (2nd)
+	canvas.draw_rect(Rect2(c.x - col_w * 1.5, base_y - r * 0.94, col_w, r * 0.94), col, false, w, true)
+	# Center (1st)
+	canvas.draw_rect(Rect2(c.x - col_w * 0.5, base_y - r * 1.44, col_w, r * 1.44), col, false, w, true)
+	# Right (3rd)
+	canvas.draw_rect(Rect2(c.x + col_w * 0.5, base_y - r * 0.64, col_w, r * 0.64), col, false, w, true)
+	canvas.draw_line(Vector2(c.x - r * 0.94, base_y), Vector2(c.x + r * 0.94, base_y), col, w * 1.05, true)
+
+
+static func _draw_exit_x(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	var arm: float = r * 0.68
+	canvas.draw_line(c + Vector2(-arm, -arm), c + Vector2(arm, arm), col, w * 1.25, true)
+	canvas.draw_line(c + Vector2(arm, -arm), c + Vector2(-arm, arm), col, w * 1.25, true)

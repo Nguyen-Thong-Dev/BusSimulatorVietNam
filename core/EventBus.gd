@@ -44,6 +44,10 @@ signal weather_changed(weather_id: String, rain_intensity: float)
 signal time_of_day_changed(hour_24: float)
 signal request_pause_toggle()
 signal request_return_to_garage()
+signal request_start_driving(launch_config: Dictionary)
+signal ui_sfx_requested(sfx_id: String)
+signal language_changed(lang_code: String)
+signal player_profile_updated()
 
 # --- Modular DLC & Store ---
 signal dlc_pack_status_changed(pack_id: String, status: int)

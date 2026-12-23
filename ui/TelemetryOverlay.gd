@@ -1,8 +1,9 @@
 class_name TelemetryOverlay
 extends Control
 
-# Upgraded 4-Wheel Heavy-Coach Live Physics Telemetry HUD (v0.1.12)
+# Upgraded 4-Wheel Heavy-Coach Live Physics Telemetry HUD (v0.1.16 BUSSID Charcoal-Amber)
 # - PROCESS_MODE_PAUSABLE, toggled via ProfileState.telemetry_overlay_enabled or F3
+# - Positioned cleanly below top-left controls & center-top DrivingHUD toast banner (SCEN-v0.1.15-P2-01)
 # - Left column: FPS, Draw Calls (/ 350), Rendered Primitives, Speed/RPM/Gear,
 #   Live Engine Output (HP / Nm / Turbo bar), Dynamic Weight breakdown + CoG Y,
 #   Air Pressure, Brake Temp & Fade %, Road Wetness / Grip mu, G-Force & Assist Flags
@@ -12,11 +13,13 @@ extends Control
 
 const PANEL_WIDTH: float = 508.0
 const PANEL_HEIGHT: float = 286.0
-const TOP_OFFSET_BELOW_CLUSTER: float = 74.0
+const TOP_OFFSET_BELOW_CLUSTER: float = 116.0
 
 var _bus_ref: Node = null
-var _panel_rect: Rect2 = Rect2(14.0, 84.0, PANEL_WIDTH, PANEL_HEIGHT)
+var _panel_rect: Rect2 = Rect2(234.0, 126.0, PANEL_WIDTH, PANEL_HEIGHT)
 var _bg_sb: StyleBoxFlat = null
+var _font_hdr: Font = null
+var _font_body: Font = null
 var _refresh_accum: float = 0.0
 var _hidden_for_modal: bool = false
 
@@ -77,10 +80,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_bg_sb = StyleBoxFlat.new()
-	_bg_sb.bg_color = Color(0.05, 0.08, 0.13, 0.84)
-	_bg_sb.border_color = Color(0.32, 0.52, 0.72, 0.76)
-	_bg_sb.set_border_width_all(1)
+	_bg_sb.bg_color = Color(0.11, 0.12, 0.14, 0.88)
+	_bg_sb.border_color = Color(0.90, 0.49, 0.04, 0.85)
+	_bg_sb.set_border_width_all(2)
 	_bg_sb.set_corner_radius_all(8)
+	_font_hdr = GameTheme.get_font_display_semibold()
+	_font_body = GameTheme.get_font_body_semibold()
 
 	_connect_signals()
 	resized.connect(_update_layout)
@@ -93,6 +98,8 @@ func _exit_tree() -> void:
 	if resized.is_connected(_update_layout):
 		resized.disconnect(_update_layout)
 	_bg_sb = null
+	_font_hdr = null
+	_font_body = null
 	_bus_ref = null
 
 
@@ -105,6 +112,7 @@ func bind_bus(bus_ctrl: Node) -> void:
 
 func set_overlay_enabled(enabled: bool) -> void:
 	visible = enabled and not _hidden_for_modal
+	_refresh_accum = 0.0
 	if visible:
 		_update_layout()
 		_poll_bus_snapshot()
@@ -117,6 +125,10 @@ func set_hud_visible_for_modal(is_visible: bool) -> void:
 		visible = false
 	else:
 		_sync_from_profile()
+
+
+func get_panel_rect() -> Rect2:
+	return _panel_rect
 
 
 func _connect_signals() -> void:
@@ -134,6 +146,8 @@ func _connect_signals() -> void:
 		EventBus.bus_load_changed.connect(_on_bus_load_changed)
 	if not EventBus.settings_changed.is_connected(_on_settings_changed):
 		EventBus.settings_changed.connect(_on_settings_changed)
+	if not EventBus.language_changed.is_connected(_on_language_changed):
+		EventBus.language_changed.connect(_on_language_changed)
 
 
 func _disconnect_signals() -> void:
@@ -151,6 +165,8 @@ func _disconnect_signals() -> void:
 		EventBus.bus_load_changed.disconnect(_on_bus_load_changed)
 	if EventBus.settings_changed.is_connected(_on_settings_changed):
 		EventBus.settings_changed.disconnect(_on_settings_changed)
+	if EventBus.language_changed.is_connected(_on_language_changed):
+		EventBus.language_changed.disconnect(_on_language_changed)
 
 
 func _sync_from_profile() -> void:
@@ -199,10 +215,10 @@ func _update_layout() -> void:
 	var safe_m: Vector4 = _compute_safe_margins(vp)
 	var pad_l: float = maxf(14.0, safe_m.x + 10.0)
 	var pad_top: float = maxf(10.0, safe_m.y + 8.0)
-	# Align TelemetryOverlay X cleanly under cluster_pill so MirrorSurface_L stays 100% visible even with Telemetry ON
+	# Place cleanly right of MirrorSurface_L and below top-left controls + center-top toast banner (SCEN-v0.1.15-P2-01)
 	var panel_x: float = maxf(pad_l, 374.0) if (vp.x / maxf(vp.y, 1.0)) >= 1.90 else maxf(pad_l, 234.0)
 	var max_w: float = minf(PANEL_WIDTH, vp.x - panel_x - 24.0)
-	var max_h: float = minf(PANEL_HEIGHT, vp.y - pad_top - TOP_OFFSET_BELOW_CLUSTER - 220.0)
+	var max_h: float = minf(PANEL_HEIGHT, vp.y - pad_top - TOP_OFFSET_BELOW_CLUSTER - 210.0)
 	_panel_rect = Rect2(panel_x, pad_top + TOP_OFFSET_BELOW_CLUSTER, maxf(340.0, max_w), maxf(236.0, max_h))
 	queue_redraw()
 
@@ -462,7 +478,8 @@ func _apply_wheel_array(arr: Array) -> void:
 func _draw() -> void:
 	if not visible:
 		return
-	var font: Font = get_theme_default_font()
+	var font: Font = _font_body if _font_body != null else ThemeDB.fallback_font
+	var font_hdr: Font = _font_hdr if _font_hdr != null else font
 	if font == null:
 		return
 
@@ -470,20 +487,24 @@ func _draw() -> void:
 	if _bg_sb != null:
 		draw_style_box(_bg_sb, r)
 
-	var col_hdr: Color = Color(0.54, 0.88, 1.0, 1.0)
-	var col_lbl: Color = Color(0.70, 0.78, 0.86, 1.0)
-	var col_val: Color = Color(0.96, 0.98, 1.0, 1.0)
-	var col_div: Color = Color(0.28, 0.44, 0.60, 0.50)
+	var col_hdr: Color = GameTheme.COL_TEXT_AMBER
+	var col_lbl: Color = GameTheme.COL_TEXT_MUTED
+	var col_val: Color = GameTheme.COL_TEXT_PRIMARY
+	var col_div: Color = Color(0.90, 0.49, 0.04, 0.45)
 
 	var x0: float = r.position.x + 10.0
 	var split_x: float = r.position.x + 286.0
 	var y: float = r.position.y + 17.0
 
+	var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+	var hdr_left: String = "COACH PHYSICS TELEMETRY (4W ECAS)" if is_en else "THÔNG SỐ VẬT LÝ XE (4-BÁNH ECAS)"
+	var hdr_right: String = "CHASSIS & ECAS" if is_en else "KHUNG & BẦU HƠI"
+
 	# Header
-	draw_string(font, Vector2(x0, y), "TELEMETRY VAT LY XE KHACH (4-BANH ECAS)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_hdr)
-	draw_string(font, Vector2(split_x, y), "SO DO KHUNG & TREO", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col_hdr)
+	draw_string(font_hdr, Vector2(x0, y), hdr_left, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_hdr)
+	draw_string(font_hdr, Vector2(split_x, y), hdr_right, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col_hdr)
 	y += 5.0
-	draw_line(Vector2(x0, y), Vector2(r.end.x - 10.0, y), col_div, 1.0)
+	draw_line(Vector2(x0, y), Vector2(r.end.x - 10.0, y), col_div, 1.2)
 	draw_line(Vector2(split_x - 8.0, y + 4.0), Vector2(split_x - 8.0, r.end.y - 8.0), col_div, 1.0)
 
 	# --- LEFT COLUMN: Render, Drivetrain, Engine, Dynamic Weight, Brakes, Grip, G-Force & Flags ---
@@ -491,29 +512,34 @@ func _draw() -> void:
 	var line_h: float = 19.0
 
 	# 1. FPS / DC / Primitives
-	var fps_col: Color = Color(0.38, 0.94, 0.56) if _fps >= 50 else (Color(1.0, 0.80, 0.25) if _fps >= 30 else Color(1.0, 0.36, 0.36))
-	var dc_col: Color = Color(0.38, 0.94, 0.56) if _draw_calls <= 280 else (Color(1.0, 0.80, 0.25) if _draw_calls <= GameConstants.MAX_DRAW_CALLS_MOBILE else Color(1.0, 0.36, 0.36))
-	draw_string(font, Vector2(x0, ly), "FPS:%d" % _fps, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, fps_col)
-	draw_string(font, Vector2(x0 + 62.0, ly), "DC:%d/%d" % [_draw_calls, GameConstants.MAX_DRAW_CALLS_MOBILE], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dc_col)
+	var fps_col: Color = GameTheme.COL_TEXT_GOOD if _fps >= 50 else (GameTheme.COL_TEXT_WARN if _fps >= 30 else GameTheme.COL_TEXT_DANGER)
+	var dc_col: Color = GameTheme.COL_TEXT_GOOD if _draw_calls <= 280 else (GameTheme.COL_TEXT_WARN if _draw_calls <= GameConstants.MAX_DRAW_CALLS_MOBILE else GameTheme.COL_TEXT_DANGER)
+	draw_string(font_hdr, Vector2(x0, ly), "FPS:%d" % _fps, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, fps_col)
+	draw_string(font_hdr, Vector2(x0 + 62.0, ly), "DC:%d/%d" % [_draw_calls, GameConstants.MAX_DRAW_CALLS_MOBILE], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dc_col)
 	draw_string(font, Vector2(x0 + 158.0, ly), "PRIM:%.1fk" % (float(_primitives) / 1000.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_lbl)
 	ly += line_h
 
 	# 2. Speed / RPM / Gear
-	draw_string(font, Vector2(x0, ly), "TOC DO: %.1f km/h" % absf(_speed_kmh), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_val)
+	var spd_lbl: String = "SPD" if is_en else "TỐC ĐỘ"
+	var gear_lbl: String = "G" if is_en else "SỐ"
+	draw_string(font, Vector2(x0, ly), "%s: %.1f km/h" % [spd_lbl, absf(_speed_kmh)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_val)
 	draw_string(font, Vector2(x0 + 132.0, ly), "RPM:%d" % int(round(_rpm)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col_val)
-	draw_string(font, Vector2(x0 + 218.0, ly), "SO:%s" % _gear_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.82, 0.28))
+	draw_string(font_hdr, Vector2(x0 + 216.0, ly), "%s:%s" % [gear_lbl, _gear_label], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GameTheme.COL_AMBER_BRIGHT)
 	ly += line_h
 
 	# 3. Live Engine Output (HP / Nm / Turbo bar)
-	draw_string(font, Vector2(x0, ly), "DONG CO: %d HP | %d Nm" % [int(round(_engine_hp)), int(round(_engine_nm))], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.56, 0.96, 0.72))
-	draw_string(font, Vector2(x0 + 178.0, ly), "TURBO:%.2fb" % _turbo_bar, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.46, 0.88, 1.0))
+	var eng_lbl: String = "ENG" if is_en else "ĐỘNG CƠ"
+	draw_string(font, Vector2(x0, ly), "%s: %d HP | %d Nm" % [eng_lbl, int(round(_engine_hp)), int(round(_engine_nm))], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GameTheme.COL_TEXT_GOOD)
+	draw_string(font_hdr, Vector2(x0 + 178.0, ly), "TURBO:%.2fb" % _turbo_bar, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GameTheme.COL_TEXT_AMBER)
 	ly += line_h
 
 	# 4. Dynamic Mass breakdown + CoG Y
+	var load_lbl: String = "LOAD" if is_en else "TẢI"
+	var tot_lbl: String = "TOTAL" if is_en else "TỔNG"
 	draw_string(
 		font,
 		Vector2(x0, ly),
-		"TAI: %.0f + %dK(%.0f) + %.0fC + %.0fD" % [_curb_mass_kg, _passengers, _passenger_mass_kg, _luggage_kg, _fuel_mass_kg],
+		"%s: %.0f + %dP(%.0f) + %.0fL + %.0fF" % [load_lbl, _curb_mass_kg, _passengers, _passenger_mass_kg, _luggage_kg, _fuel_mass_kg],
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		10,
@@ -523,25 +549,28 @@ func _draw() -> void:
 	draw_string(
 		font,
 		Vector2(x0, ly),
-		"TONG: %.0f kg | CoG Y: %.2f m" % [_total_mass_kg, _cog_y],
+		"%s: %.0f kg | CoG Y: %.2f m" % [tot_lbl, _total_mass_kg, _cog_y],
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		11,
-		Color(1.0, 0.90, 0.54)
+		GameTheme.COL_TEXT_WARN
 	)
 	ly += line_h
 
 	# 5. Air Pressure & Brake Temp + Fade
-	var air_col: Color = Color(1.0, 0.36, 0.32) if _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR else Color(0.44, 0.88, 1.0)
-	draw_string(font, Vector2(x0, ly), "HOI: %.1f/%.0fb" % [_air_bar, GameConstants.AIR_PRESSURE_MAX_BAR], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, air_col)
-	var brk_col: Color = Color(1.0, 0.34, 0.30) if _brake_temp_c >= 360.0 else (Color(1.0, 0.78, 0.24) if _brake_temp_c > 280.0 else col_val)
-	draw_string(font, Vector2(x0 + 102.0, ly), "PHANH: %dC (Fade %d%%)" % [int(round(_brake_temp_c)), int(round(_brake_fade_pct))], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, brk_col)
+	var air_lbl: String = "AIR" if is_en else "HƠI"
+	var brk_lbl: String = "BRK" if is_en else "PHANH"
+	var air_col: Color = GameTheme.COL_TEXT_DANGER if _air_bar < GameConstants.AIR_PRESSURE_LOW_BAR else Color(0.95, 0.80, 0.45)
+	draw_string(font, Vector2(x0, ly), "%s: %.1f/%.0fb" % [air_lbl, _air_bar, GameConstants.AIR_PRESSURE_MAX_BAR], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, air_col)
+	var brk_col: Color = GameTheme.COL_TEXT_DANGER if _brake_temp_c >= 360.0 else (GameTheme.COL_TEXT_WARN if _brake_temp_c > 280.0 else col_val)
+	draw_string(font, Vector2(x0 + 102.0, ly), "%s: %dC (Fade %d%%)" % [brk_lbl, int(round(_brake_temp_c)), int(round(_brake_fade_pct))], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, brk_col)
 	ly += line_h
 
 	# 6. Road Wetness / Grip mu
-	var wet_str: String = "UOT %.0f%%" % (_wetness * 100.0) if _wetness > 0.08 else "KHO"
-	var wet_col: Color = Color(0.42, 0.80, 1.0) if _wetness > 0.08 else Color(0.62, 0.90, 0.68)
-	draw_string(font, Vector2(x0, ly), "DUONG: %s | Grip mu=%.2f" % [wet_str, _grip_mu], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, wet_col)
+	var road_lbl: String = "ROAD" if is_en else "ĐƯỜNG"
+	var wet_str: String = (("WET %.0f%%" if is_en else "ƯỚT %.0f%%") % (_wetness * 100.0)) if _wetness > 0.08 else ("DRY" if is_en else "KHÔ")
+	var wet_col: Color = Color(0.46, 0.78, 0.96) if _wetness > 0.08 else GameTheme.COL_TEXT_GOOD
+	draw_string(font, Vector2(x0, ly), "%s: %s | Grip mu=%.2f" % [road_lbl, wet_str, _grip_mu], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, wet_col)
 	ly += line_h
 
 	# 7. G-Force (Lat / Lon)
@@ -549,7 +578,8 @@ func _draw() -> void:
 	ly += line_h
 
 	# 8. Roll / Pitch
-	draw_string(font, Vector2(x0, ly), "NGHIENG: Roll %+.1fd | Pitch %+.1fd" % [_roll_deg, _pitch_deg], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col_lbl)
+	var tilt_lbl: String = "BODY" if is_en else "NGHIÊNG"
+	draw_string(font, Vector2(x0, ly), "%s: Roll %+.1fd | Pitch %+.1fd" % [tilt_lbl, _roll_deg, _pitch_deg], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col_lbl)
 	ly += 18.0
 
 	# 9. Active System Flag Pills (ABS, TCS, ESC, RET, KNEEL, HILL)
@@ -565,12 +595,12 @@ func _draw() -> void:
 		_hill_assist_active,
 	]
 	var flag_cols: Array[Color] = [
-		Color(1.0, 0.74, 0.20),
-		Color(1.0, 0.52, 0.24),
-		Color(0.32, 0.82, 1.0),
-		Color(0.98, 0.72, 0.18),
-		Color(0.52, 0.76, 1.0),
-		Color(0.38, 0.94, 0.56),
+		GameTheme.COL_AMBER_BRIGHT,
+		Color(1.0, 0.48, 0.16),
+		Color(0.94, 0.62, 0.14),
+		GameTheme.COL_AMBER,
+		Color(0.88, 0.72, 0.28),
+		GameTheme.COL_TEXT_GOOD,
 	]
 	var pill_x: float = x0
 	var pill_h: float = 20.0
@@ -579,12 +609,12 @@ func _draw() -> void:
 		var pr: Rect2 = Rect2(pill_x, ly - 4.0, pw, pill_h)
 		var is_on: bool = flag_states[fi]
 		var fc: Color = flag_cols[fi]
-		var bg: Color = Color(fc.r * 0.34, fc.g * 0.34, fc.b * 0.34, 0.95) if is_on else Color(0.10, 0.14, 0.20, 0.82)
-		var bd: Color = fc if is_on else Color(0.28, 0.36, 0.46, 0.65)
+		var bg: Color = Color(fc.r * 0.42, fc.g * 0.42, fc.b * 0.42, 0.96) if is_on else Color(0.16, 0.175, 0.20, 0.88)
+		var bd: Color = fc if is_on else Color(0.36, 0.39, 0.44, 0.72)
 		draw_rect(pr, bg, true)
-		draw_rect(pr, bd, false, 1.2 if is_on else 1.0)
+		draw_rect(pr, bd, false, 1.3 if is_on else 1.0)
 		var txt: String = ("RET%d" % _retarder_level) if (fi == 3 and _retarder_level > 0) else flag_names[fi]
-		draw_string(font, Vector2(pr.position.x, pr.position.y + 14.0), txt, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 10, Color(1.0, 1.0, 1.0) if is_on else Color(0.54, 0.62, 0.72))
+		draw_string(font_hdr, Vector2(pr.position.x, pr.position.y + 14.0), txt, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 10, Color(1.0, 1.0, 1.0) if is_on else Color(0.58, 0.62, 0.68))
 		pill_x += pw + 3.0
 
 	# --- RIGHT COLUMN: 4-Corner Independent Bus Chassis & Wheel Schematic ---
@@ -598,30 +628,30 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 	var body_top: float = area.position.y + 20.0
 	var body_rect: Rect2 = Rect2(cx - body_w * 0.5, body_top, body_w, body_h)
 
-	# Stylized top-down coach chassis body + front nose chevron
-	draw_rect(body_rect, Color(0.09, 0.15, 0.23, 0.92), true)
-	draw_rect(body_rect, Color(0.38, 0.62, 0.84, 0.85), false, 1.4)
+	# Stylized top-down coach chassis body + front nose chevron (Charcoal + Warm Amber)
+	draw_rect(body_rect, Color(0.16, 0.175, 0.20, 0.95), true)
+	draw_rect(body_rect, GameTheme.COL_AMBER_BORDER, false, 1.4)
 	# Windshield band & forward arrow
-	draw_rect(Rect2(body_rect.position.x + 4.0, body_rect.position.y + 4.0, body_w - 8.0, 9.0), Color(0.22, 0.44, 0.62, 0.85), true)
+	draw_rect(Rect2(body_rect.position.x + 4.0, body_rect.position.y + 4.0, body_w - 8.0, 9.0), Color(0.32, 0.35, 0.40, 0.90), true)
 	draw_polyline(PackedVector2Array([
 		Vector2(cx - 7.0, body_top - 4.0),
 		Vector2(cx, body_top - 11.0),
 		Vector2(cx + 7.0, body_top - 4.0),
-	]), Color(0.46, 0.88, 1.0, 0.95), 1.8, true)
+	]), GameTheme.COL_AMBER_BRIGHT, 1.8, true)
 
 	# Front & Rear axle cross-lines
 	var y_front: float = body_top + body_h * 0.24
 	var y_rear: float = body_top + body_h * 0.74
-	draw_line(Vector2(body_rect.position.x - 9.0, y_front), Vector2(body_rect.end.x + 9.0, y_front), Color(0.46, 0.58, 0.70, 0.85), 2.0)
-	draw_line(Vector2(body_rect.position.x - 9.0, y_rear), Vector2(body_rect.end.x + 9.0, y_rear), Color(0.56, 0.68, 0.80, 0.90), 2.6)
+	draw_line(Vector2(body_rect.position.x - 9.0, y_front), Vector2(body_rect.end.x + 9.0, y_front), Color(0.56, 0.60, 0.66, 0.88), 2.0)
+	draw_line(Vector2(body_rect.position.x - 9.0, y_rear), Vector2(body_rect.end.x + 9.0, y_rear), Color(0.68, 0.71, 0.76, 0.92), 2.6)
 
 	# Dynamic G-force CoG indicator dot inside chassis
 	var cog_pt: Vector2 = Vector2(
 		cx + clampf(_g_lat * 12.0, -body_w * 0.36, body_w * 0.36),
 		body_top + body_h * 0.54 + clampf(_g_lon * 16.0, -22.0, 22.0)
 	)
-	draw_circle(Vector2(cx, body_top + body_h * 0.54), 2.6, Color(0.32, 0.46, 0.60, 0.70))
-	draw_circle(cog_pt, 4.0, Color(1.0, 0.80, 0.24, 0.96))
+	draw_circle(Vector2(cx, body_top + body_h * 0.54), 2.6, Color(0.42, 0.45, 0.50, 0.75))
+	draw_circle(cog_pt, 4.0, GameTheme.COL_AMBER_BRIGHT)
 
 	# Draw 4 Corners: FL (0), FR (1), RL (2), RR (3)
 	var wheel_centers: Array[Vector2] = [
@@ -644,7 +674,7 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 
 		# Rotating wheel graphic (negated so Godot 3D -Y right-steer rotates 2D tire clockwise RIGHT)
 		var steer_rad: float = -deg_to_rad(_w_steer_deg[i]) if not is_rear else 0.0
-		var w_col: Color = Color(0.28, 0.88, 0.54, 0.95) if grounded else Color(0.98, 0.30, 0.28, 0.95)
+		var w_col: Color = GameTheme.COL_TEXT_GOOD if grounded else GameTheme.COL_TEXT_DANGER
 		if is_rear:
 			_draw_rotated_wheel(wc + Vector2(-2.6, 0.0), 4.0, 20.0, 0.0, w_col)
 			_draw_rotated_wheel(wc + Vector2(2.6, 0.0), 4.0, 20.0, 0.0, w_col)
@@ -652,7 +682,7 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 			_draw_rotated_wheel(wc, 6.5, 20.0, steer_rad, w_col)
 
 		# Ground contact status dot right above wheel
-		draw_circle(Vector2(wc.x, wc.y - 14.0), 3.4, Color(0.28, 0.96, 0.46) if grounded else Color(1.0, 0.26, 0.24))
+		draw_circle(Vector2(wc.x, wc.y - 14.0), 3.4, GameTheme.COL_TEXT_GOOD if grounded else GameTheme.COL_TEXT_DANGER)
 
 		# Vertical Air-Bellows Compression Bar outward of wheel
 		var bar_w: float = 7.0
@@ -660,29 +690,29 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 		var bar_x: float = (wc.x - 16.0) if is_left else (wc.x + 9.0)
 		var bar_y: float = wc.y - bar_h * 0.5
 		var bar_rect: Rect2 = Rect2(bar_x, bar_y, bar_w, bar_h)
-		draw_rect(bar_rect, Color(0.10, 0.14, 0.20, 0.94), true)
-		draw_rect(bar_rect, Color(0.32, 0.46, 0.60, 0.80), false, 1.0)
+		draw_rect(bar_rect, Color(0.15, 0.165, 0.19, 0.96), true)
+		draw_rect(bar_rect, GameTheme.COL_STEEL_BORDER, false, 1.0)
 
 		var fill_h: float = maxf(2.0, (bar_h - 2.0) * comp_r)
-		var fill_col: Color = Color(0.30, 0.84, 0.98)
+		var fill_col: Color = GameTheme.COL_AMBER
 		if comp_r > 0.82:
-			fill_col = Color(1.0, 0.34, 0.28)
+			fill_col = GameTheme.COL_TEXT_DANGER
 		elif comp_r > 0.62:
-			fill_col = Color(1.0, 0.78, 0.22)
+			fill_col = GameTheme.COL_AMBER_BRIGHT
 		elif comp_r > 0.28:
-			fill_col = Color(0.34, 0.92, 0.58)
+			fill_col = GameTheme.COL_TEXT_GOOD
 		draw_rect(Rect2(bar_x + 1.0, bar_y + bar_h - 1.0 - fill_h, bar_w - 2.0, fill_h), fill_col, true)
 
 		# Numeric callouts outside each corner (clean >= 58px column left & right)
 		var tx: float = area.position.x if is_left else (bar_x + bar_w + 3.0)
 		var tw: float = maxf(48.0, (bar_x - area.position.x - 3.0) if is_left else (area.end.x - tx))
 		var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_RIGHT if is_left else HORIZONTAL_ALIGNMENT_LEFT
-		draw_string(font, Vector2(tx, bar_y + 8.0), "%s %dmm" % [labels[i], int(round(comp_mm))], align, tw, 9, Color(0.94, 0.98, 1.0))
-		draw_string(font, Vector2(tx, bar_y + 19.0), "%.1fb %.0fkN" % [b_bar, load_kn], align, tw, 8, Color(0.68, 0.84, 0.96))
+		draw_string(font, Vector2(tx, bar_y + 8.0), "%s %dmm" % [labels[i], int(round(comp_mm))], align, tw, 9, GameTheme.COL_TEXT_PRIMARY)
+		draw_string(font, Vector2(tx, bar_y + 19.0), "%.1fb %.0fkN" % [b_bar, load_kn], align, tw, 8, GameTheme.COL_TEXT_MUTED)
 		if not is_rear:
-			draw_string(font, Vector2(tx, bar_y + 30.0), "%+.1fd" % _w_steer_deg[i], align, tw, 9, Color(1.0, 0.86, 0.38))
+			draw_string(font, Vector2(tx, bar_y + 30.0), "%+.1fd" % _w_steer_deg[i], align, tw, 9, GameTheme.COL_AMBER_BRIGHT)
 		else:
-			var slip_col: Color = Color(1.0, 0.42, 0.30) if _w_slip_pct[i] > 12.0 else Color(0.52, 0.94, 0.66)
+			var slip_col: Color = GameTheme.COL_TEXT_DANGER if _w_slip_pct[i] > 12.0 else GameTheme.COL_TEXT_GOOD
 			draw_string(font, Vector2(tx, bar_y + 30.0), "S%d%%" % int(round(_w_slip_pct[i])), align, tw, 9, slip_col)
 
 	# Bottom compact rear RWD torque & Ackermann readout below chassis
@@ -697,7 +727,7 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER,
 		area.size.x,
 		9,
-		Color(0.76, 0.88, 0.98)
+		GameTheme.COL_TEXT_PRIMARY
 	)
 	draw_string(
 		font,
@@ -706,7 +736,7 @@ func _draw_4wheel_schematic(font: Font, area: Rect2) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER,
 		area.size.x,
 		9,
-		Color(1.0, 0.86, 0.42)
+		GameTheme.COL_TEXT_AMBER
 	)
 
 
@@ -719,13 +749,16 @@ func _draw_rotated_wheel(center: Vector2, w: float, h: float, ang_rad: float, co
 		center + Vector2(hw, hh).rotated(ang_rad),
 		center + Vector2(-hw, hh).rotated(ang_rad),
 	])
-	draw_colored_polygon(pts, Color(0.14, 0.18, 0.24, 0.96))
+	draw_colored_polygon(pts, Color(0.16, 0.175, 0.20, 0.96))
 	pts.append(pts[0])
 	draw_polyline(pts, col, 1.5, true)
 
 
 func _on_bus_telemetry_updated(telemetry: Dictionary) -> void:
 	_apply_telemetry_dict(telemetry)
+	_refresh_accum = 0.0
+	if visible:
+		queue_redraw()
 
 
 func _on_bus_speed_changed(speed_kmh: float, rpm: float, gear_label: String) -> void:
@@ -761,3 +794,8 @@ func _on_bus_load_changed(passengers: int, luggage_kg: float, fuel_liters: float
 
 func _on_settings_changed() -> void:
 	_sync_from_profile()
+
+
+func _on_language_changed(_lang_code: String) -> void:
+	if visible:
+		queue_redraw()

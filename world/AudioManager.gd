@@ -1,13 +1,15 @@
 class_name AudioManager
 extends Node
 
-# Heavy Sleeper Coach Multi-Layer Synthesized Audio Manager (v0.1.12)
+# Heavy Sleeper Coach Multi-Layer Synthesized Audio Manager (v0.1.16)
 # - 9.5L I6 diesel RPM/load crossfade (620..2250 RPM)
 # - Turbocharger boost spool whistle (turbo_bar 0.0..2.1 bar)
 # - 3-level heavy-coach hydraulic/eddy-current retarder whine
 # - Pneumatic service/parking air-brake hiss, front door, luggage bay latch & ECAS kneeling
-# - Air-bellows suspension bump thump, turn relay tick, low-air dashboard buzzer, VN 3-tone air horn
-# - Strict BUG-V010-006 leak-free teardown on Dummy, headless & live audio drivers
+# - Air-bellows suspension bump thump, turn relay tick, low-air dashboard buzzer
+# - 3 Distinct Vietnamese Air Horn modes (horn_1 Standard 1.00, horn_2 High Melody 1.14/1.28/1.42, horn_3 Deep Dual 0.78)
+# - Separate Master / Engine / SFX volume mix (strictly keeping 12/12 streams in _streams)
+# - Strict BUG-V010-006 / BUG-V0112-WASAPI-LEAK teardown on Dummy, headless & live audio drivers
 
 const AUDIO_DIR: String = "res://assets/audio/"
 const ONE_SHOT_KEYS: Array[String] = [
@@ -19,6 +21,16 @@ const ONE_SHOT_KEYS: Array[String] = [
 	"low_air_beep",
 	"turn_tick",
 ]
+const ENGINE_ONE_SHOT_KEYS: Array[String] = [
+	"air_brake_hiss",
+	"parking_brake_pssh",
+]
+const HORN_1_PITCH: float = 1.00
+const HORN_2_MELODY_PITCHES: Array[float] = [1.14, 1.28, 1.42, 1.28]
+const HORN_2_STEP_SEC: float = 0.16
+const HORN_3_PITCH: float = 0.78
+const MIN_AUDIBLE_LIN: float = 0.001
+const MUTED_DB: float = -80.0
 const ENGINE_IDLE_RPM: float = 620.0
 const ENGINE_MAX_RPM: float = 2250.0
 const TURBO_MAX_BAR: float = 2.1
@@ -56,6 +68,17 @@ var _luggage_initialized: bool = false
 var _is_kneeling: bool = false
 var _kneel_initialized: bool = false
 var _horn_active: bool = false
+var _active_horn_id: String = "horn_1"
+var _horn_melody_timer: float = 0.0
+
+# Separate Engine & SFX volume scales (Master applied on Master bus)
+var _engine_volume: float = 0.85
+var _sfx_volume: float = 0.85
+var _last_idle_lin: float = 0.32
+var _last_load_lin: float = 0.06
+var _last_turbo_lin: float = 0.0
+var _last_retarder_lin: float = 0.0
+var _last_horn_lin: float = 0.0
 
 # Smooth modulation state
 var _smooth_rpm: float = ENGINE_IDLE_RPM
@@ -84,7 +107,8 @@ func _ready() -> void:
 	_load_all_streams()
 	_create_players()
 	_connect_signals()
-	_apply_master_volume()
+	_sync_default_horn_from_profile()
+	_apply_volume_mix()
 	_start_engine_loops()
 
 
@@ -113,6 +137,18 @@ func get_loaded_stream_count() -> int:
 		if _streams[k] != null:
 			n += 1
 	return n
+
+
+func get_engine_volume() -> float:
+	return _engine_volume
+
+
+func get_sfx_volume() -> float:
+	return _sfx_volume
+
+
+func get_active_horn_id() -> String:
+	return _active_horn_id
 
 
 func _configure_audio_bus() -> void:
@@ -215,11 +251,13 @@ func _start_engine_loops() -> void:
 	if _is_headless_dummy:
 		return
 	if _idle_player != null and _idle_player.stream != null:
-		_idle_player.volume_db = -10.0
+		_last_idle_lin = db_to_linear(-10.0)
+		_idle_player.volume_db = _scaled_lin_to_db(_last_idle_lin, _engine_volume)
 		_idle_player.pitch_scale = 1.0
 		_idle_player.play()
 	if _load_player != null and _load_player.stream != null:
-		_load_player.volume_db = -36.0
+		_last_load_lin = db_to_linear(-36.0)
+		_load_player.volume_db = _scaled_lin_to_db(_last_load_lin, _engine_volume)
 		_load_player.pitch_scale = 0.62
 		_load_player.play()
 
@@ -299,6 +337,58 @@ func _disconnect_signals() -> void:
 		EventBus.settings_changed.disconnect(_on_settings_changed)
 
 
+func _sync_default_horn_from_profile() -> void:
+	if ProfileState == null:
+		_active_horn_id = "horn_1"
+		return
+	match clampi(int(ProfileState.selected_horn_idx), 0, 2):
+		1:
+			_active_horn_id = "horn_2"
+		2:
+			_active_horn_id = "horn_3"
+		_:
+			_active_horn_id = "horn_1"
+
+
+func _normalize_horn_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	if clean.is_empty():
+		if ProfileState != null:
+			match clampi(int(ProfileState.selected_horn_idx), 0, 2):
+				1:
+					return "horn_2"
+				2:
+					return "horn_3"
+		return "horn_1"
+	match clean:
+		"horn_2", "2", "melody", "high_melody", "vn_melody":
+			return "horn_2"
+		"horn_3", "3", "deep", "deep_dual", "vn_deep":
+			return "horn_3"
+		"horn_1", "1", "vn_3tone", "standard":
+			return "horn_1"
+		_:
+			return "horn_1"
+
+
+func _compute_horn_pitch() -> float:
+	match _active_horn_id:
+		"horn_2":
+			var step_idx: int = int(floor(_horn_melody_timer / HORN_2_STEP_SEC)) % HORN_2_MELODY_PITCHES.size()
+			return HORN_2_MELODY_PITCHES[step_idx]
+		"horn_3":
+			return HORN_3_PITCH
+		_:
+			return HORN_1_PITCH
+
+
+func _scaled_lin_to_db(base_lin: float, mix_scale: float) -> float:
+	var eff: float = base_lin * clampf(mix_scale, 0.0, 1.0)
+	if eff <= MIN_AUDIBLE_LIN:
+		return MUTED_DB
+	return linear_to_db(eff)
+
+
 func _apply_master_volume() -> void:
 	var master_idx: int = AudioServer.get_bus_index("Master")
 	if master_idx < 0:
@@ -309,6 +399,27 @@ func _apply_master_volume() -> void:
 		AudioServer.set_bus_volume_db(master_idx, linear_to_db(vol))
 
 
+func _apply_volume_mix() -> void:
+	_apply_master_volume()
+	if ProfileState != null:
+		_engine_volume = clampf(float(ProfileState.engine_volume), 0.0, 1.0)
+		_sfx_volume = clampf(float(ProfileState.sfx_volume), 0.0, 1.0)
+	else:
+		_engine_volume = 0.85
+		_sfx_volume = 0.85
+
+	if _idle_player != null and is_instance_valid(_idle_player):
+		_idle_player.volume_db = _scaled_lin_to_db(_last_idle_lin, _engine_volume)
+	if _load_player != null and is_instance_valid(_load_player):
+		_load_player.volume_db = _scaled_lin_to_db(_last_load_lin, _engine_volume)
+	if _turbo_player != null and is_instance_valid(_turbo_player):
+		_turbo_player.volume_db = _scaled_lin_to_db(_last_turbo_lin, _engine_volume)
+	if _retarder_player != null and is_instance_valid(_retarder_player):
+		_retarder_player.volume_db = _scaled_lin_to_db(_last_retarder_lin, _engine_volume)
+	if _horn_player != null and is_instance_valid(_horn_player):
+		_horn_player.volume_db = _scaled_lin_to_db(_last_horn_lin, _sfx_volume)
+
+
 func _process(delta: float) -> void:
 	var paused_now: bool = get_tree().paused
 	if paused_now != _was_paused:
@@ -316,6 +427,8 @@ func _process(delta: float) -> void:
 		if paused_now:
 			_horn_active = false
 			_horn_gain = 0.0
+			_last_horn_lin = 0.0
+			_horn_melody_timer = 0.0
 			_stop_player_safe(_horn_player, false)
 	if paused_now:
 		return
@@ -351,16 +464,18 @@ func _update_engine_audio(dt: float) -> void:
 			_idle_player.play()
 		var idle_pitch: float = clampf(_smooth_rpm / ENGINE_IDLE_RPM, 0.78, 2.25)
 		var idle_lin: float = clampf(0.42 * (1.0 - load_blend * 0.62) + 0.06, 0.04, 0.55)
+		_last_idle_lin = idle_lin
 		_idle_player.pitch_scale = lerpf(0.85, 1.85, clampf((idle_pitch - 0.85) / 1.4, 0.0, 1.0))
-		_idle_player.volume_db = linear_to_db(idle_lin)
+		_idle_player.volume_db = _scaled_lin_to_db(idle_lin, _engine_volume)
 
 	if _load_player != null and _load_player.stream != null:
 		if not _is_headless_dummy and not _load_player.playing:
 			_load_player.play()
 		var load_pitch: float = clampf(0.56 + rpm_norm * 1.06 + _smooth_throttle * 0.08, 0.52, 1.85)
 		var load_lin: float = clampf(0.06 + load_blend * 0.52, 0.02, 0.64)
+		_last_load_lin = load_lin
 		_load_player.pitch_scale = load_pitch
-		_load_player.volume_db = linear_to_db(load_lin)
+		_load_player.volume_db = _scaled_lin_to_db(load_lin, _engine_volume)
 
 
 func _update_turbo_audio(dt: float) -> void:
@@ -376,14 +491,18 @@ func _update_turbo_audio(dt: float) -> void:
 	var boost_norm: float = clampf((_smooth_turbo - 0.18) / (TURBO_MAX_BAR - 0.18), 0.0, 1.0)
 	var target_gain: float = boost_norm * 0.24
 	_turbo_gain = lerpf(_turbo_gain, target_gain, clampf(dt * 7.0, 0.0, 1.0))
+	_last_turbo_lin = _turbo_gain
 
-	if _turbo_gain > 0.008:
+	var eff_turbo: float = _turbo_gain * _engine_volume
+	if eff_turbo > 0.008:
 		if not _is_headless_dummy and not _turbo_player.playing:
 			_turbo_player.play()
 		_turbo_player.pitch_scale = clampf(0.76 + boost_norm * 0.68, 0.72, 1.55)
-		_turbo_player.volume_db = linear_to_db(_turbo_gain)
-	elif _turbo_player.playing:
-		_turbo_player.stop()
+		_turbo_player.volume_db = linear_to_db(eff_turbo)
+	else:
+		_turbo_player.volume_db = MUTED_DB
+		if _turbo_player.playing:
+			_turbo_player.stop()
 
 
 func _update_retarder_audio(dt: float) -> void:
@@ -395,14 +514,18 @@ func _update_retarder_audio(dt: float) -> void:
 	var speed_factor: float = clampf(abs_speed / 85.0, 0.0, 1.0)
 	var target_gain: float = (0.12 + 0.34 * level_factor) * (0.25 + 0.75 * speed_factor) if active else 0.0
 	_retarder_gain = lerpf(_retarder_gain, target_gain, clampf(dt * 8.0, 0.0, 1.0))
+	_last_retarder_lin = _retarder_gain
 
-	if _retarder_gain > 0.008:
+	var eff_retarder: float = _retarder_gain * _engine_volume
+	if eff_retarder > 0.008:
 		if not _is_headless_dummy and not _retarder_player.playing:
 			_retarder_player.play()
 		_retarder_player.pitch_scale = clampf(0.76 + speed_factor * 0.66 + level_factor * 0.14, 0.65, 1.80)
-		_retarder_player.volume_db = linear_to_db(_retarder_gain)
-	elif _retarder_player.playing:
-		_retarder_player.stop()
+		_retarder_player.volume_db = linear_to_db(eff_retarder)
+	else:
+		_retarder_player.volume_db = MUTED_DB
+		if _retarder_player.playing:
+			_retarder_player.stop()
 
 
 func _update_horn_audio(dt: float) -> void:
@@ -411,13 +534,30 @@ func _update_horn_audio(dt: float) -> void:
 	var target: float = 0.76 if _horn_active else 0.0
 	var rate: float = 28.0 if _horn_active else 16.0
 	_horn_gain = lerpf(_horn_gain, target, clampf(dt * rate, 0.0, 1.0))
-	if _horn_gain > 0.01:
-		if not _is_headless_dummy and not _horn_player.playing:
-			_horn_player.pitch_scale = 1.0
-			_horn_player.play()
-		_horn_player.volume_db = linear_to_db(_horn_gain)
-	elif _horn_player.playing:
-		_horn_player.stop()
+	_last_horn_lin = _horn_gain
+
+	if _horn_active or _horn_gain > 0.01:
+		if _active_horn_id == "horn_2":
+			_horn_melody_timer += dt
+		else:
+			_horn_melody_timer = 0.0
+		var horn_pitch: float = _compute_horn_pitch()
+		_horn_player.pitch_scale = horn_pitch
+
+		var eff_horn: float = _horn_gain * _sfx_volume
+		if eff_horn > 0.01:
+			if not _is_headless_dummy and not _horn_player.playing:
+				_horn_player.play()
+			_horn_player.volume_db = linear_to_db(eff_horn)
+		else:
+			_horn_player.volume_db = MUTED_DB
+			if _horn_player.playing:
+				_horn_player.stop()
+	else:
+		_horn_melody_timer = 0.0
+		_horn_player.volume_db = MUTED_DB
+		if _horn_player.playing:
+			_horn_player.stop()
 
 
 func _update_turn_relay_tick(dt: float) -> void:
@@ -446,12 +586,15 @@ func _update_low_air_chime(dt: float) -> void:
 func _play_one_shot(stream_key: String, volume_db: float, pitch_scale: float = 1.0) -> void:
 	if get_tree().paused or _is_headless_dummy:
 		return
+	var mix_scale: float = _engine_volume if ENGINE_ONE_SHOT_KEYS.has(stream_key) else _sfx_volume
+	if mix_scale <= MIN_AUDIBLE_LIN:
+		return
 	var chosen: AudioStreamPlayer = _sfx_players.get(stream_key, null) as AudioStreamPlayer
 	if chosen == null or not is_instance_valid(chosen) or chosen.stream == null:
 		return
 	# Unconditional stop() prevents Godot 4.7.2 WASAPI stream_playbacks ObjectDB accumulation
 	chosen.stop()
-	chosen.volume_db = volume_db
+	chosen.volume_db = volume_db + linear_to_db(mix_scale)
 	chosen.pitch_scale = clampf(pitch_scale, 0.5, 2.0)
 	chosen.play()
 
@@ -543,8 +686,19 @@ func _on_bus_kneeling_changed(is_kneeling: bool, _kneel_offset_m: float) -> void
 		_play_one_shot("door_pneumatic", -8.0, pitch)
 
 
-func _on_bus_horn_triggered(_horn_id: String, active: bool) -> void:
-	_horn_active = active
+func _on_bus_horn_triggered(horn_id: String, active: bool) -> void:
+	var raw: String = horn_id.strip_edges()
+	var norm_id: String = _normalize_horn_id(raw)
+	if active:
+		if (not _horn_active) or (norm_id != _active_horn_id):
+			_horn_melody_timer = 0.0
+		_active_horn_id = norm_id
+		_horn_active = true
+		if _horn_player != null and is_instance_valid(_horn_player):
+			_horn_player.pitch_scale = _compute_horn_pitch()
+	else:
+		if raw.is_empty() or norm_id == _active_horn_id:
+			_horn_active = false
 
 
 func _on_bus_suspension_bump(_wheel_index: int, impact_intensity: float) -> void:
@@ -566,4 +720,6 @@ func _on_bus_air_brake_release(is_parking: bool, intensity: float) -> void:
 
 
 func _on_settings_changed() -> void:
-	_apply_master_volume()
+	_apply_volume_mix()
+	if not _horn_active:
+		_sync_default_horn_from_profile()

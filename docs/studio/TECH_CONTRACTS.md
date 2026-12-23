@@ -1,6 +1,6 @@
 # Technical Contracts — Bus Simulator Viet Nam
 
-> **Version:** `v0.1.15` (Heavy-Coach Sim-Realism Physics, True Polytropic ECAS Air-Ride `1.05-1.15 Hz`, Anti-Fishtail Neutral-Understeer + ESC, High-Speed Multi-Zone Road Micro-Profile, Pneumatic Air-Brake Feel, Synchronized 1P Air-Seat / 3P Inertial Camera & Mobile Weighted Controls — Frozen)
+> **Version:** `v0.1.16` (Commercial BUSSID-Grade UI/UX Overhaul, 2.5D Garage Main Menu Hub, Banana-3 Key-Art Loading Slideshow, Bilingual Vietnamese/English Localization, Tactile UI SFX, 5-Tab Settings, Dedicated Pause Menu & 2D Mini-Map Driving HUD — Frozen)
 > **Rule:** Freeze and update this file BEFORE dispatching any parallel engineering Wave that touches signals, physics layers, bus/livery/route schemas, DLC, or Store services.
 
 ---
@@ -11,6 +11,8 @@
 3. `DataCatalog` -> `res://core/DataCatalog.gd`
 4. `ProfileState` -> `res://core/ProfileState.gd`
 5. `DLCManager` -> `res://core/DLCManager.gd`
+6. `Localization` -> `res://core/Localization.gd`
+7. `UISfx` -> `res://core/UISfx.gd`
 
 *(Scene-level managers in `scenes/Main.tscn` such as `AudioManager`, `EnvironmentLighting`, `RoadBuilder`, `BusController`, `DrivingHUD` communicate strictly via `EventBus` and frozen method contracts below.)*
 
@@ -450,3 +452,38 @@ Every entry in `data/buses.json` defines structured real-world specs consumed by
   - `DrivingHUD.gd`: wider mobile steering wheel full-lock drag (`~382 deg` rim rotation / `120px+` hub drag), weighted button steering slew (`3.2 / 4.2`), and smooth progressive analog vertical-swipe pedals (`0.18 -> 1.00`, `pow(scaled, 1.25)`).
   - `SettingsModal.gd` Tab 1 (`TAB_SPECS_LOAD`): adds `"ESC"` toggle right beside `ABS | TCS | Ngang doc | Tu ha gam` inside the existing zero-scroll `680 x 460` card (`1280x720` & `1560x720`).
   - `TelemetryOverlay.gd`: adds live `"ESC"` flag pill alongside `ABS | TCS | RET | KNEEL | HILL`.
+
+---
+
+## 16. Frozen `v0.1.16` Commercial BUSSID UI/UX Overhaul, 2.5D Garage Main Menu, Banana-3 Loading Slideshow & Bilingual Localization Contract
+
+### 16.1 Version Bump, Autoloads & `ProfileState` (`SAVE_VERSION = 3`)
+- **Version & Build Bump:** `application/config/version = "0.1.16"`, iOS `short_version = "0.1.16"` / `version = "13"`, Android `version/name = "0.1.16"` / `version/code = 13` / `export_path = "dist/BusSimulatorVietNam-0.1.16-arm64.apk"`.
+- **New Autoloads:**
+  - `Localization` (`res://core/Localization.gd`): Full Vietnamese with clean diacritics (default `"vi"`) + English (`"en"`), `t(key)`, `tf(key, args)`, `get_zone_label(zone_id)`, `get_loading_tips()`, `format_vnd(amount)`.
+  - `UISfx` (`res://core/UISfx.gd`): Global `PROCESS_MODE_ALWAYS` dedicated per-SFX player (`ui_click`, `ui_toggle`, `ui_tab`, `ui_back`, `ui_confirm`), zero stream hot-swap (`BUG-V0112-WASAPI-LEAK` compliant), headless Dummy guarded.
+- **New `ProfileState` Persistent Fields (`SAVE_VERSION = 3`, backward-compatible with v1/v2 saves):**
+  - `player_name: String` (`"Tai Xe Viet"` / `"Tài Xế Việt"`, max 24 chars), `language: String` (`"vi" | "en"`), `steer_position: String` (`"left" | "right"`), `steer_sensitivity: float` (`0.10..1.00`, default `0.50`), `engine_volume: float` (`0.0..1.0`), `sfx_volume: float` (`0.0..1.0`), `ui_sfx_enabled: bool` (`true`), `hud_clean_mode: bool` (`false`), `minimap_zoom: float` (`0.60..1.80`, default `1.0`), `selected_horn_idx: int` (`0..2`), `departure_time_preset: int` (`0..2`), `departure_weather_wet: bool` (`false`), `departure_zone_id: String` (`"yard" | "bumps" | "mountain" | "highway"`), plus transient `pending_launch_config: Dictionary`.
+- **New `EventBus` Signals (Strictly Additive):** `request_start_driving(launch_config: Dictionary)`, `ui_sfx_requested(sfx_id: String)`, `language_changed(lang_code: String)`, `player_profile_updated()`.
+
+### 16.2 Commercial Game Theme, Fonts & Banana-3 Art Package (`ui/GameTheme.gd`, `assets/fonts/`, `assets/textures/`)
+- **Anti-AI-UI Visual System (`ui/GameTheme.gd`):** Industrial dark charcoal/gunmetal panels (`#1E2127` / `#242830`) + crisp warm amber-orange bezel & active highlights (`#F08200` / `#FF9A1F`), subtle beveled/gradient 3D tactile game buttons, red square close `X` (`#B81D24`), color-coded Play mode buttons (Green Free Mode, Blue Career, Purple Tour, Magenta Multiplayer), ZERO navy-cyan AI glassmorphism.
+- **Commercial-Safe OFL Vietnamese Fonts (`assets/fonts/`):** `ChakraPetch-Bold.ttf`, `ChakraPetch-SemiBold.ttf`, `BeVietnamPro-Bold.ttf`, `BeVietnamPro-SemiBold.ttf` (with `OFL-*.txt` licenses) + crisp procedural 7-segment LCD digital speedometer/clock renderer in `DrivingHUD.gd`.
+- **Banana-3 Art Assets (all non-square 2D textures imported with `compress/mode=0` lossless per Square-Only Mobile VRAM invariant):**
+  - `res://assets/textures/loading/loading_01_da_lat.jpg` (`1280x720`)
+  - `res://assets/textures/loading/loading_02_mien_tay_sunset.jpg` (`1280x720`)
+  - `res://assets/textures/loading/loading_03_highway_night.jpg` (`1280x720`)
+  - `res://assets/textures/ui/garage_25d_backdrop.jpg` (`1280x720`)
+  - `res://assets/textures/ui/bsvn_emblem_logo.png` (`1024x512` RGBA transparent)
+  - `res://assets/textures/ui/hud_steering_wheel.png` (`512x512` RGBA transparent centered)
+
+### 16.3 Scene Flow: `BootSplash` -> `MainMenu` (2.5D Garage Hub) <-> `Main` (Driving World)
+- **`scenes/BootSplash.tscn` & `scenes/BootSplash.gd`:** Strictly pure-2D (`0` `Node3D`, `0` `SubViewport`, `0` emojis), presents Frame 1 `< 50 ms`, warms all `57` Forward Mobile shaders (`0` cold misses vs `Main.tscn`), preloads `MainMenu.tscn` & core assets while displaying the 3 crossfading Banana-3 Key-Art slides (subtle Ken Burns zoom), `bsvn_emblem_logo.png`, VN driving tips, and an amber beveled progress bar. Also supports reusable transition loading (`BootSplash.launch_scene_transition(tree, target_scene_path, status_key)`) between `MainMenu.tscn` and `Main.tscn` with `0` orphan leaks.
+- **`scenes/MainMenu.tscn` & `scenes/MainMenu.gd`:** Lightweight 2.5D Hybrid Garage Hub (`< 80` Draw Calls): `garage_25d_backdrop.jpg` + hanging `bsvn_emblem_logo.png` banner + live 3D `vn_bluesky_45` coach on an interactive 360-degree touch-drag turntable with `ContactShadowAO` grounding and warm hangar studio lighting. Includes BUSSID top bar (editable player name, VND balance, utility icons, Settings, Exit), left Play/Management sidebar (`Lái Tự Do` launch picker -> `Main.tscn`, `Gara Xe` interactive 3D inspection/livery/doors/luggage/lights/load drawer, `Sự Nghiệp`/`Tuyến Du Lịch`/`Đa Người Chơi`/`Cửa Hàng`/`Tài Xế` badged `"Sắp ra mắt"` with roadmap preview), and bottom-right vehicle status card.
+- **`ui/SettingsModal.gd` (Shared 5-Tab BUSSID Modal) & `ui/PauseMenu.gd` (Dedicated In-Game Pause):**
+  - `SettingsModal` preserves `TAB_DRIVING = 0` (`DrivingTab`), `TAB_SPECS_LOAD = 1` (`SpecsLoadTab`, `_btn_esc`, zero-scroll), `TAB_GRAPHICS = 2` (`GraphicsEnvTab`, `_quality_btns`, `_aa_btns`), and extends with `TAB_SOUND = 3` (`SoundTab`: Master/Engine/SFX sliders, UI Click toggle, Horn 1/2/3) and `TAB_OTHER = 4` (`OtherMapsTab`: Language VI/EN, Time, Weather, Teleport, Rescue) inside `<= 700 x 510` zero-scroll charcoal-amber card.
+  - `PauseMenu` (`ui/PauseMenu.gd`) in `Main.tscn` opens on `||` / `ESC` / `M` with `Tiếp Tục Lái`, `Cài Đặt Game` (opens shared `SettingsModal`), `Cứu Hộ Dựng Xe` + 4 quick-teleport zones, and `Về Gara (Main Menu)` (transitions cleanly via `BootSplash` to `MainMenu.tscn` with `0` leaks).
+
+### 16.4 BUSSID `DrivingHUD.gd` & `TelemetryOverlay.gd` (`SCEN-v0.1.15-P2-01` Closure)
+- **BUSSID Driving HUD (`ui/DrivingHUD.gd`):** Industrial charcoal + warm amber styling, top-left Pause + **Eye-Slash Clean/Ghost HUD Toggle** + live game clock, top-right-center 7-segment LCD `km/h` + amber gear badge + Air/Fuel/VND strip, top-right **live 2D route-spline Mini-Map** (`rt00_test_corridor` polyline + oriented red bus marker + zoom `+/-`), left translucent circular action stack (Rescue, Mirrors, Headlights, Hazard, collapsible Horns `1/2/3`, Turn L/R) + realistic Banana-3 `hud_steering_wheel.png` (or Arrows/Tilt Gyro, respecting `steer_position` Left/Right & `steer_sensitivity`), right translucent circular action stack (Camera `1/5`, collapsible Handbrake `(!)`, Wiper, Retarder `R0-R3`, Front Door, 6 Luggage Hatches, Kneeling, Quick-Look, Telemetry) + bottom-right `D/N/R` (or `M+/M-`) & tactile metallic-tread Brake/Gas analog pedals. Maintains batched HUD budget (`<= 30` HUD DC, total Live Vulkan `< 240 << 350` DC), `0%` Left Mirror overlap, and `0/8` 1P 3D switch overlap on both `1280x720` and `1560x720`.
+- **`TelemetryOverlay.gd`:** Re-styled in matching charcoal-amber game theme and positioned cleanly clear of the `DrivingHUD` toast banner (`SCEN-v0.1.15-P2-01` closed).

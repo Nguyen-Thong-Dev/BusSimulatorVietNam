@@ -19,71 +19,211 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.07, 0.11, 1)
+mouse_filter = 2
+color = Color(0.08, 0.09, 0.11, 1)
 
-[node name="CenterWrap" type="CenterContainer" parent="."]
+[node name="SlideClip" type="Control" parent="."]
+clip_contents = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
-[node name="BootCard" type="PanelContainer" parent="CenterWrap"]
-custom_minimum_size = Vector2(520, 210)
-layout_mode = 2
+[node name="SlideA" type="TextureRect" parent="SlideClip"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
-[node name="CardVBox" type="VBoxContainer" parent="CenterWrap/BootCard"]
+[node name="SlideB" type="TextureRect" parent="SlideClip"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TopVignette" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 216.0
+grow_horizontal = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="BottomFade" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -268.0
+offset_bottom = -172.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="EmblemLogo" type="TextureRect" parent="."]
+layout_mode = 1
+offset_left = 28.0
+offset_top = 16.0
+offset_right = 368.0
+offset_bottom = 178.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BottomStrip" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -172.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="StripMargin" type="MarginContainer" parent="BottomStrip"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 12
+
+[node name="StripVBox" type="VBoxContainer" parent="BottomStrip/StripMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="CenterWrap/BootCard/CardVBox"]
+[node name="HeaderRow" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
-theme_override_font_sizes/font_size = 24
-text = "BUS SIMULATOR VIET NAM"
-horizontal_alignment = 1
+theme_override_constants/separation = 10
 
-[node name="SubtitleLabel" type="Label" parent="CenterWrap/BootCard/CardVBox"]
+[node name="LocationPill" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.56, 0.8, 0.98, 0.95)
-theme_override_font_sizes/font_size = 14
-text = "Xe Khach 45 Cho - v0.1.15"
-horizontal_alignment = 1
 
-[node name="Divider" type="ColorRect" parent="CenterWrap/BootCard/CardVBox"]
-custom_minimum_size = Vector2(0, 1)
+[node name="LocationLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/LocationPill"]
 layout_mode = 2
-color = Color(0.24, 0.38, 0.54, 0.55)
+theme_override_colors/font_color = Color(0.96, 0.97, 0.98, 1)
+theme_override_font_sizes/font_size = 13
+text = "Đèo Bảo Lộc - Lâm Đồng (Bình Minh)"
 
-[node name="StatusRow" type="HBoxContainer" parent="CenterWrap/BootCard/CardVBox"]
+[node name="SlideDots" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 5
+
+[node name="Dot0" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/SlideDots"]
+custom_minimum_size = Vector2(22, 4)
+layout_mode = 2
+color = Color(0.94, 0.51, 0.02, 1)
+
+[node name="Dot1" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/SlideDots"]
+custom_minimum_size = Vector2(12, 4)
+layout_mode = 2
+color = Color(0.36, 0.39, 0.44, 0.85)
+
+[node name="Dot2" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/SlideDots"]
+custom_minimum_size = Vector2(12, 4)
+layout_mode = 2
+color = Color(0.36, 0.39, 0.44, 0.85)
+
+[node name="HeaderSpacer" type="Control" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SubtitleLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.6, 0.08, 1)
+theme_override_font_sizes/font_size = 13
+text = "Xe Khách 45 Chỗ - v0.1.16"
+horizontal_alignment = 2
+
+[node name="TipPanel" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox"]
+layout_mode = 2
+
+[node name="TipRow" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox/TipPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="StatusLabel" type="Label" parent="CenterWrap/BootCard/CardVBox/StatusRow"]
+[node name="TipPrefixLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/TipPanel/TipRow"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(1, 0.63, 0.12, 1)
+theme_override_font_sizes/font_size = 13
+text = "MẸO LÁI XE:"
+
+[node name="TipBodyLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/TipPanel/TipRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.82, 0.88, 0.95, 1)
+theme_override_colors/font_color = Color(0.92, 0.94, 0.96, 1)
 theme_override_font_sizes/font_size = 13
-text = "Dang khoi tao he thong..."
+text = "Khi đổ dốc đèo 10%, hãy bật Phanh Cúp Pô (Retarder R1-R3) để hãm tốc mà không làm cháy má phanh."
+autowrap_mode = 3
 
-[node name="PctLabel" type="Label" parent="CenterWrap/BootCard/CardVBox/StatusRow"]
-custom_minimum_size = Vector2(48, 0)
+[node name="ProgressVBox" type="VBoxContainer" parent="BottomStrip/StripMargin/StripVBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.46, 0.88, 1, 1)
+theme_override_constants/separation = 5
+
+[node name="StatusRow" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/StatusRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.79, 0.84, 1)
 theme_override_font_sizes/font_size = 13
+text = "Đang khởi tạo hệ thống..."
+
+[node name="PctLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/StatusRow"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.63, 0.12, 1)
+theme_override_font_sizes/font_size = 16
 text = "0%"
 horizontal_alignment = 2
 
-[node name="ProgressTrack" type="ColorRect" parent="CenterWrap/BootCard/CardVBox"]
-custom_minimum_size = Vector2(464, 12)
+[node name="ProgressTrack" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox"]
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
-color = Color(0.11, 0.16, 0.23, 1)
 
-[node name="ProgressFill" type="ColorRect" parent="CenterWrap/BootCard/CardVBox/ProgressTrack"]
+[node name="ProgressClip" type="Control" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/ProgressTrack"]
+clip_contents = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ProgressFill" type="TextureRect" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/ProgressTrack/ProgressClip"]
 layout_mode = 1
 anchors_preset = 9
 anchor_bottom = 1.0
 grow_vertical = 2
-color = Color(0.2, 0.74, 0.96, 1)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 0
+
+[node name="ProgressHighlight" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/ProgressTrack/ProgressClip/ProgressFill"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 2.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.9, 0.68, 0.45)

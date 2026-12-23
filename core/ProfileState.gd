@@ -3,7 +3,7 @@ extends Node
 # Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
 # Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12, Section 14 & Section 15)
 
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
 const SHADER_CACHE_VERSION_FILE: String = "user://shader_cache_version.txt"
 
@@ -11,6 +11,20 @@ const AA_MODE_OFF: String = "off"
 const AA_MODE_FXAA: String = "fxaa"
 const AA_MODE_MSAA_2X: String = "msaa_2x"
 const AA_MODE_MSAA_2X_FXAA: String = "msaa_2x_fxaa"
+
+const DEFAULT_PLAYER_NAME: String = "Tài Xế Việt"
+const DEFAULT_LANGUAGE: String = "vi"
+const DEFAULT_STEER_POSITION: String = "left"
+const DEFAULT_STEER_SENSITIVITY: float = 0.50
+const DEFAULT_ENGINE_VOLUME: float = 0.85
+const DEFAULT_SFX_VOLUME: float = 0.85
+const DEFAULT_UI_SFX_ENABLED: bool = true
+const DEFAULT_HUD_CLEAN_MODE: bool = false
+const DEFAULT_MINIMAP_ZOOM: float = 1.0
+const DEFAULT_SELECTED_HORN_IDX: int = 0
+const DEFAULT_DEPARTURE_TIME_PRESET: int = GameConstants.TimePreset.DAY
+const DEFAULT_DEPARTURE_WEATHER_WET: bool = false
+const DEFAULT_DEPARTURE_ZONE_ID: String = "yard"
 
 const DEFAULT_BALANCE_VND: int = 25000000
 const DEFAULT_ACTIVE_BUS_ID: String = "vn_bluesky_45"
@@ -33,6 +47,22 @@ const DEFAULT_AUTO_KNEEL_ON_DOOR: bool = true
 const DEFAULT_PASSENGER_COUNT: int = 28
 const DEFAULT_LUGGAGE_MASS_KG: float = 420.0
 const DEFAULT_FUEL_FILL_RATIO: float = 0.85
+
+var player_name: String = DEFAULT_PLAYER_NAME
+var language: String = DEFAULT_LANGUAGE
+var steer_position: String = DEFAULT_STEER_POSITION
+var steer_sensitivity: float = DEFAULT_STEER_SENSITIVITY
+var engine_volume: float = DEFAULT_ENGINE_VOLUME
+var sfx_volume: float = DEFAULT_SFX_VOLUME
+var ui_sfx_enabled: bool = DEFAULT_UI_SFX_ENABLED
+var hud_clean_mode: bool = DEFAULT_HUD_CLEAN_MODE
+var minimap_zoom: float = DEFAULT_MINIMAP_ZOOM
+var selected_horn_idx: int = DEFAULT_SELECTED_HORN_IDX
+var departure_time_preset: int = DEFAULT_DEPARTURE_TIME_PRESET
+var departure_weather_wet: bool = DEFAULT_DEPARTURE_WEATHER_WET
+var departure_zone_id: String = DEFAULT_DEPARTURE_ZONE_ID
+
+var pending_launch_config: Dictionary = {}
 
 var balance_vnd: int = DEFAULT_BALANCE_VND
 var owned_buses: Array[String] = [DEFAULT_ACTIVE_BUS_ID]
@@ -139,9 +169,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.15")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.16")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.15"
+		ver = "0.1.16"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -217,6 +247,20 @@ func _remove_dir_contents_recursive(abs_dir: String) -> void:
 
 
 func reset_to_defaults() -> void:
+	player_name = DEFAULT_PLAYER_NAME
+	language = DEFAULT_LANGUAGE
+	steer_position = DEFAULT_STEER_POSITION
+	steer_sensitivity = DEFAULT_STEER_SENSITIVITY
+	engine_volume = DEFAULT_ENGINE_VOLUME
+	sfx_volume = DEFAULT_SFX_VOLUME
+	ui_sfx_enabled = DEFAULT_UI_SFX_ENABLED
+	hud_clean_mode = DEFAULT_HUD_CLEAN_MODE
+	minimap_zoom = DEFAULT_MINIMAP_ZOOM
+	selected_horn_idx = DEFAULT_SELECTED_HORN_IDX
+	departure_time_preset = DEFAULT_DEPARTURE_TIME_PRESET
+	departure_weather_wet = DEFAULT_DEPARTURE_WEATHER_WET
+	departure_zone_id = DEFAULT_DEPARTURE_ZONE_ID
+	pending_launch_config.clear()
 	balance_vnd = DEFAULT_BALANCE_VND
 	owned_buses = [DEFAULT_ACTIVE_BUS_ID]
 	active_bus_id = DEFAULT_ACTIVE_BUS_ID
@@ -292,6 +336,19 @@ func to_dictionary() -> Dictionary:
 		buses_export.append(bus_id)
 	return {
 		"save_version": SAVE_VERSION,
+		"player_name": player_name,
+		"language": language,
+		"steer_position": steer_position,
+		"steer_sensitivity": steer_sensitivity,
+		"engine_volume": engine_volume,
+		"sfx_volume": sfx_volume,
+		"ui_sfx_enabled": ui_sfx_enabled,
+		"hud_clean_mode": hud_clean_mode,
+		"minimap_zoom": minimap_zoom,
+		"selected_horn_idx": selected_horn_idx,
+		"departure_time_preset": departure_time_preset,
+		"departure_weather_wet": departure_weather_wet,
+		"departure_zone_id": departure_zone_id,
 		"balance_vnd": balance_vnd,
 		"owned_buses": buses_export,
 		"active_bus_id": active_bus_id,
@@ -319,6 +376,31 @@ func to_dictionary() -> Dictionary:
 
 
 func apply_from_dictionary(d: Dictionary) -> void:
+	var loaded_name: String = _safe_string(d, "player_name", DEFAULT_PLAYER_NAME).strip_edges()
+	if loaded_name.is_empty():
+		loaded_name = DEFAULT_PLAYER_NAME
+	elif loaded_name.length() > 24:
+		loaded_name = loaded_name.substr(0, 24)
+	player_name = loaded_name
+
+	var loaded_lang: String = _safe_string(d, "language", DEFAULT_LANGUAGE).strip_edges().to_lower()
+	language = loaded_lang if loaded_lang in ["vi", "en"] else DEFAULT_LANGUAGE
+
+	var loaded_pos: String = _safe_string(d, "steer_position", DEFAULT_STEER_POSITION).strip_edges().to_lower()
+	steer_position = loaded_pos if loaded_pos in ["left", "right"] else DEFAULT_STEER_POSITION
+
+	steer_sensitivity = clampf(_safe_float(d, "steer_sensitivity", DEFAULT_STEER_SENSITIVITY), 0.10, 1.00)
+	engine_volume = clampf(_safe_float(d, "engine_volume", DEFAULT_ENGINE_VOLUME), 0.0, 1.0)
+	sfx_volume = clampf(_safe_float(d, "sfx_volume", DEFAULT_SFX_VOLUME), 0.0, 1.0)
+	ui_sfx_enabled = _safe_bool(d, "ui_sfx_enabled", DEFAULT_UI_SFX_ENABLED)
+	hud_clean_mode = _safe_bool(d, "hud_clean_mode", DEFAULT_HUD_CLEAN_MODE)
+	minimap_zoom = clampf(_safe_float(d, "minimap_zoom", DEFAULT_MINIMAP_ZOOM), 0.60, 1.80)
+	selected_horn_idx = clampi(_safe_int(d, "selected_horn_idx", DEFAULT_SELECTED_HORN_IDX), 0, 2)
+	departure_time_preset = clampi(_safe_int(d, "departure_time_preset", DEFAULT_DEPARTURE_TIME_PRESET), GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
+	departure_weather_wet = _safe_bool(d, "departure_weather_wet", DEFAULT_DEPARTURE_WEATHER_WET)
+	var loaded_zone: String = _safe_string(d, "departure_zone_id", DEFAULT_DEPARTURE_ZONE_ID).strip_edges().to_lower()
+	departure_zone_id = loaded_zone if loaded_zone in ["yard", "bumps", "mountain", "highway"] else DEFAULT_DEPARTURE_ZONE_ID
+
 	balance_vnd = maxi(_safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND), 0)
 
 	var loaded_buses: Array[String] = []

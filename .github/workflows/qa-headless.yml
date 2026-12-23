@@ -34,14 +34,17 @@ jobs:
       - name: Import Godot Project Headless
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
-      - name: "[1/4] Run Wave 0 Studio Boot Smoke Gate"
+      - name: "[1/5] Run Wave 0 Studio Boot Smoke Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave0_studio_boot.gd
 
-      - name: "[2/4] Run Wave 1 v0.1.12 BlueSky 45 Physics & Cockpit Audit Gate"
+      - name: "[2/5] Run Wave 1 v0.1.12 BlueSky 45 Physics & Cockpit Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave1_v0112_bluesky_physics.gd
 
-      - name: "[3/4] Run Wave 2 v0.1.13 Truckers of Europe 3 Graphics Audit Gate"
+      - name: "[3/5] Run Wave 2 v0.1.13 Truckers of Europe 3 Graphics Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave2_v0113_toe3_graphics.gd
 
-      - name: "[4/4] Run Wave 3 v0.1.15 Heavy-Coach Physics & ECAS Air-Ride Audit Gate"
+      - name: "[4/5] Run Wave 3 v0.1.15 Heavy-Coach Physics & ECAS Air-Ride Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave3_v0115_heavy_physics.gd
+
+      - name: "[5/5] Run Wave 4 v0.1.16 BUSSID UI Overhaul, 2.5D Garage & Bilingual Audit Gate"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave4_v0116_ui_overhaul.gd
