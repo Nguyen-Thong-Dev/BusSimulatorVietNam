@@ -1,9 +1,9 @@
 class_name BusController
 extends Node3D
 
-# Flagship Coach Orchestrator (v0.1.13 — vn_bluesky_45 BlueSky 45 Touring)
+# Flagship Coach Orchestrator (v0.1.14 — vn_bluesky_45 BlueSky 45 Touring)
 # Owns VehiclePhysics, BusVisual GLB, MultiMesh 40-Seat + 14-Curtain Cabin Optimizer,
-# Single-Pass Visual Layer & Vertex-Attribute Parity Sanitizer, ToE3 PBR Material Calibration,
+# Single-Pass Visual Layer & Vertex-Attribute Parity Sanitizer, Neutral Cabin PBR Calibration,
 # Bus Child ReflectionProbe + ContactShadowAO, 2K BUSSID Livery Swapper,
 # 10 Attachment Sockets, Front Swing-Plug Door + 6 Luggage Bays + Kneeling,
 # Zero-Node 3D Ray-OBB Cockpit & Exterior Interaction, Headlights, CockpitAnimator & CameraRig.
@@ -110,10 +110,11 @@ var _cabin_socket: Node3D = null
 var _passenger_seat_anchors: Array[Transform3D] = []
 var _cabin_multimesh_stats: Dictionary = {}
 
-# Livery PBR preservation & shared material calibration (v0.1.13 ToE3 PBR)
+# Livery PBR preservation & shared material calibration (v0.1.14 Neutral Cabin PBR)
 var _shared_livery_material: StandardMaterial3D = null
 var _shared_trim_black_mat: StandardMaterial3D = null
 var _shared_dash_vinyl_mat: StandardMaterial3D = null
+var _shared_dash_trim_mat: StandardMaterial3D = null
 var _shared_glass_windshield_mat: StandardMaterial3D = null
 var _shared_glass_tinted_mat: StandardMaterial3D = null
 var _procedural_cabin_grain_normal: NoiseTexture2D = null
@@ -169,6 +170,7 @@ func _exit_tree() -> void:
 	_shared_livery_material = null
 	_shared_trim_black_mat = null
 	_shared_dash_vinyl_mat = null
+	_shared_dash_trim_mat = null
 	_shared_glass_windshield_mat = null
 	_shared_glass_tinted_mat = null
 	if _contact_shadow_mat != null:
@@ -549,7 +551,7 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 					_shared_glass_windshield_mat = std.duplicate() as StandardMaterial3D
 					_shared_glass_windshield_mat.resource_name = "mat_glass_windshield"
 					_shared_glass_windshield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					_shared_glass_windshield_mat.albedo_color = Color(0.06, 0.11, 0.13, 0.22)
+					_shared_glass_windshield_mat.albedo_color = Color(0.08, 0.09, 0.10, 0.14)
 					_shared_glass_windshield_mat.roughness = 0.04
 					_shared_glass_windshield_mat.metallic = 0.04
 					_shared_glass_windshield_mat.metallic_specular = 0.85
@@ -568,7 +570,7 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 					_shared_glass_tinted_mat = std.duplicate() as StandardMaterial3D
 					_shared_glass_tinted_mat.resource_name = "mat_glass_tinted"
 					_shared_glass_tinted_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					_shared_glass_tinted_mat.albedo_color = Color(0.05, 0.10, 0.12, 0.35)
+					_shared_glass_tinted_mat.albedo_color = Color(0.06, 0.08, 0.09, 0.32)
 					_shared_glass_tinted_mat.roughness = 0.04
 					_shared_glass_tinted_mat.metallic = 0.04
 					_shared_glass_tinted_mat.metallic_specular = 0.85
@@ -587,9 +589,10 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 					_shared_trim_black_mat = std.duplicate() as StandardMaterial3D
 					_shared_trim_black_mat.resource_name = "mat_trim_black"
 					_shared_trim_black_mat.cull_mode = BaseMaterial3D.CULL_BACK
-					_shared_trim_black_mat.albedo_color = Color(0.21, 0.22, 0.24, 1.0)
-					_shared_trim_black_mat.roughness = 0.70
+					_shared_trim_black_mat.albedo_color = Color(0.22, 0.22, 0.225, 1.0)
+					_shared_trim_black_mat.roughness = 0.72
 					_shared_trim_black_mat.metallic = 0.0
+					_shared_trim_black_mat.metallic_specular = 0.28
 					_shared_trim_black_mat.normal_enabled = true
 					_shared_trim_black_mat.normal_texture = _get_or_create_cabin_grain_normal()
 					_shared_trim_black_mat.normal_scale = 0.38
@@ -605,15 +608,34 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 					_shared_dash_vinyl_mat = std.duplicate() as StandardMaterial3D
 					_shared_dash_vinyl_mat.resource_name = "mat_dash_vinyl"
 					_shared_dash_vinyl_mat.cull_mode = BaseMaterial3D.CULL_BACK
-					_shared_dash_vinyl_mat.albedo_color = Color(0.24, 0.25, 0.27, 1.0)
-					_shared_dash_vinyl_mat.roughness = 0.72
+					_shared_dash_vinyl_mat.albedo_color = Color(0.25, 0.25, 0.255, 1.0)
+					_shared_dash_vinyl_mat.roughness = 0.74
 					_shared_dash_vinyl_mat.metallic = 0.0
+					_shared_dash_vinyl_mat.metallic_specular = 0.26
 					if _shared_dash_vinyl_mat.normal_texture == null:
 						_shared_dash_vinyl_mat.normal_texture = _get_or_create_cabin_grain_normal()
 					_shared_dash_vinyl_mat.normal_enabled = true
 					_shared_dash_vinyl_mat.normal_scale = 0.42
 				_sanitize_single_material(_shared_dash_vinyl_mat, fmt)
 				mi.set_surface_override_material(s_idx, _shared_dash_vinyl_mat)
+				_calibrated_override_meshes.append(mi)
+				_calibrated_override_surfaces.append(s_idx)
+				continue
+
+			if mat_name == "mat_dash_trim" or mat_name.begins_with("mat_dash_trim"):
+				if _shared_dash_trim_mat == null:
+					_shared_dash_trim_mat = std.duplicate() as StandardMaterial3D
+					_shared_dash_trim_mat.resource_name = "mat_dash_trim"
+					_shared_dash_trim_mat.cull_mode = BaseMaterial3D.CULL_BACK
+					if _shared_dash_trim_mat.albedo_texture == null:
+						_shared_dash_trim_mat.albedo_color = Color(0.39, 0.39, 0.395, 1.0)
+					else:
+						_shared_dash_trim_mat.albedo_color = Color.WHITE
+					_shared_dash_trim_mat.metallic = 0.12
+					_shared_dash_trim_mat.roughness = 0.44
+					_shared_dash_trim_mat.metallic_specular = 0.35
+				_sanitize_single_material(_shared_dash_trim_mat, fmt)
+				mi.set_surface_override_material(s_idx, _shared_dash_trim_mat)
 				_calibrated_override_meshes.append(mi)
 				_calibrated_override_surfaces.append(s_idx)
 				continue
@@ -708,9 +730,12 @@ func _clear_livery_bindings() -> void:
 		_shared_trim_black_mat.normal_texture = null
 	if _shared_dash_vinyl_mat != null:
 		_shared_dash_vinyl_mat.normal_texture = null
+	if _shared_dash_trim_mat != null:
+		_shared_dash_trim_mat.albedo_texture = null
 	_shared_livery_material = null
 	_shared_trim_black_mat = null
 	_shared_dash_vinyl_mat = null
+	_shared_dash_trim_mat = null
 	_shared_glass_windshield_mat = null
 	_shared_glass_tinted_mat = null
 
@@ -788,7 +813,7 @@ func _setup_bus_reflection_probe() -> void:
 	_reflection_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	_reflection_probe.cull_mask = GameConstants.VISUAL_LAYER_WORLD
 	_reflection_probe.max_distance = 160.0
-	_reflection_probe.intensity = 0.95
+	_reflection_probe.intensity = 0.85
 	_physics.add_child(_reflection_probe)
 
 

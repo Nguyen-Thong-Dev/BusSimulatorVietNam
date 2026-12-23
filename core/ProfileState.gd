@@ -1,11 +1,16 @@
 extends Node
 
 # Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
-# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7 & Section 12)
+# Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12 & Section 14)
 
 const SAVE_VERSION: int = 2
 const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
 const SHADER_CACHE_VERSION_FILE: String = "user://shader_cache_version.txt"
+
+const AA_MODE_OFF: String = "off"
+const AA_MODE_FXAA: String = "fxaa"
+const AA_MODE_MSAA_2X: String = "msaa_2x"
+const AA_MODE_MSAA_2X_FXAA: String = "msaa_2x_fxaa"
 
 const DEFAULT_BALANCE_VND: int = 25000000
 const DEFAULT_ACTIVE_BUS_ID: String = "vn_bluesky_45"
@@ -48,6 +53,7 @@ var luggage_mass_kg: float = DEFAULT_LUGGAGE_MASS_KG
 var fuel_fill_ratio: float = DEFAULT_FUEL_FILL_RATIO
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var graphics_quality: String = get_platform_default_graphics_quality()
+var anti_aliasing_mode: String = get_platform_default_anti_aliasing_mode()
 var target_fps: int = DEFAULT_TARGET_FPS
 
 var _shader_cache_cold_this_boot: bool = true
@@ -55,6 +61,30 @@ var _shader_cache_cold_this_boot: bool = true
 
 static func get_platform_default_graphics_quality() -> String:
 	return "medium" if OS.has_feature("mobile") else DEFAULT_GRAPHICS_QUALITY
+
+
+static func get_recommended_aa_for_quality(quality: String) -> String:
+	match quality.strip_edges().to_lower():
+		"low":
+			return AA_MODE_OFF
+		"medium":
+			return AA_MODE_MSAA_2X
+		_:
+			return AA_MODE_MSAA_2X_FXAA
+
+
+static func get_platform_default_anti_aliasing_mode() -> String:
+	return get_recommended_aa_for_quality(get_platform_default_graphics_quality())
+
+
+static func sanitize_anti_aliasing_mode(mode: String, fallback_quality: String = "") -> String:
+	var clean: String = mode.strip_edges().to_lower()
+	if clean in [AA_MODE_OFF, AA_MODE_FXAA, AA_MODE_MSAA_2X, AA_MODE_MSAA_2X_FXAA]:
+		return clean
+	var fb_q: String = fallback_quality.strip_edges().to_lower()
+	if fb_q.is_empty():
+		fb_q = get_platform_default_graphics_quality()
+	return get_recommended_aa_for_quality(fb_q)
 
 
 func _ready() -> void:
@@ -107,9 +137,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.13")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.14")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.13"
+		ver = "0.1.14"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -205,6 +235,7 @@ func reset_to_defaults() -> void:
 	fuel_fill_ratio = DEFAULT_FUEL_FILL_RATIO
 	master_volume = DEFAULT_MASTER_VOLUME
 	graphics_quality = get_platform_default_graphics_quality()
+	anti_aliasing_mode = get_platform_default_anti_aliasing_mode()
 	target_fps = DEFAULT_TARGET_FPS
 
 
@@ -278,6 +309,7 @@ func to_dictionary() -> Dictionary:
 		"fuel_fill_ratio": fuel_fill_ratio,
 		"master_volume": master_volume,
 		"graphics_quality": graphics_quality,
+		"anti_aliasing_mode": anti_aliasing_mode,
 		"target_fps": target_fps,
 	}
 
@@ -328,6 +360,7 @@ func apply_from_dictionary(d: Dictionary) -> void:
 
 	var loaded_quality: String = _safe_string(d, "graphics_quality", get_platform_default_graphics_quality()).strip_edges().to_lower()
 	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else get_platform_default_graphics_quality()
+	anti_aliasing_mode = sanitize_anti_aliasing_mode(_safe_string(d, "anti_aliasing_mode", ""), graphics_quality)
 	target_fps = clampi(_safe_int(d, "target_fps", DEFAULT_TARGET_FPS), 30, 120)
 
 

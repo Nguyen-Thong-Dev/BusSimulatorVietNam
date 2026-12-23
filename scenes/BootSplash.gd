@@ -1,12 +1,12 @@
 class_name BootSplash
 extends Control
 
-# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.13)
+# Fast-Presenting 2D iOS/Mobile Boot Loader, Warm/Cold Shader Fast-Path & 6-Lane Asset Streamer (v0.1.14)
 # - Strictly 100% pure 2D Control (0 Node3D, 0 SubViewports, 0 emojis at all times)
 # - Stage 0 (0%): Presents Frame 1 immediately (< 50 ms) to dismiss the native Godot splash
 #   screen and yield to the iOS CADisplayLink / UIKit run loop (#105921).
 # - Stage 1 (4%): Reads ProfileState.was_shader_cache_cold_on_boot() (without re-running version
-#   purge), builds the 57-entry v0.1.13 SceneForwardMobileShaderRD material catalog, and builds the
+#   purge), builds the 57-entry v0.1.14 SceneForwardMobileShaderRD material catalog, and builds the
 #   active-variant-only 3D/world/audio/baked-route preload queue (with Main.tscn at index 0).
 # - Stage 2 (6% -> 52%): Warm-vs-Cold 2-frame shader warmup:
 #     * Warm Cache or Headless: batch_size = 20 (validates all 57 materials in 3 cycles = 6 frames!)
@@ -644,13 +644,13 @@ func _ensure_ui() -> void:
 	if sub_lbl == null:
 		sub_lbl = Label.new()
 		sub_lbl.name = "SubtitleLabel"
-		sub_lbl.text = "Xe Khach 45 Cho - v0.1.13"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.14"
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_lbl.add_theme_font_size_override("font_size", 14)
 		sub_lbl.add_theme_color_override("font_color", Color(0.56, 0.80, 0.98, 0.95))
 		vbox.add_child(sub_lbl)
 	else:
-		sub_lbl.text = "Xe Khach 45 Cho - v0.1.13"
+		sub_lbl.text = "Xe Khach 45 Cho - v0.1.14"
 
 	var divider: ColorRect = vbox.get_node_or_null("Divider") as ColorRect
 	if divider == null:

@@ -1,12 +1,12 @@
 class_name SettingsModal
 extends Control
 
-# Compact Zero-Scroll 3-Tab Settings, Bus Specs & Dynamic Load Modal (v0.1.12)
+# Compact Zero-Scroll 3-Tab Settings, Bus Specs & Dynamic Load Modal (v0.1.14)
 # - PROCESS_MODE_ALWAYS (pauses gameplay tree cleanly while open)
 # - Fits 680 x 460 centered cleanly inside 16:9 (1280x720) & 19.5:9 (1560x720)
 # - Tab 0 (TAB_DRIVING): Steering mode, Gearbox, Mirrors/PiP/Seat/HUD/Telemetry toggles, Volume, Rescue
 # - Tab 1 (TAB_SPECS_LOAD): Live BlueSky 45 specs, dynamic load (Passengers/Luggage/Fuel), Assists & Livery switcher
-# - Tab 2 (TAB_GRAPHICS): Graphics quality, Wet/Dry road weather, Day/Sunset/Night time, Route Zone teleport
+# - Tab 2 (TAB_GRAPHICS): Graphics quality, Anti-Aliasing (Tat/FXAA/MSAA 2x/MSAA 2x+FXAA), Weather, Time, Zone teleport
 
 signal modal_visibility_changed(is_open: bool)
 
@@ -15,6 +15,7 @@ const TAB_SPECS_LOAD: int = 1
 const TAB_GRAPHICS: int = 2
 
 const ZONE_IDS: Array[String] = ["yard", "bumps", "mountain", "highway"]
+const AA_MODES: Array[String] = ["off", "fxaa", "msaa_2x", "msaa_2x_fxaa"]
 const VOLUME_PRESETS: Array[float] = [0.0, 0.40, 0.85, 1.0]
 const PASSENGER_PRESETS: Array[int] = [0, 15, 28, 45]
 const LUGGAGE_PRESETS: Array[float] = [0.0, 420.0, 900.0]
@@ -59,6 +60,7 @@ var _user_livery_cursor: int = 0
 
 # Tab 2: Graphics & Environment
 var _quality_btns: Array[Button] = []
+var _aa_btns: Array[Button] = []
 var _weather_btns: Array[Button] = []
 var _time_preset_btns: Array[Button] = []
 var _zone_btns: Array[Button] = []
@@ -118,6 +120,7 @@ func _exit_tree() -> void:
 	_fuel_btns.clear()
 	_livery_btns.clear()
 	_quality_btns.clear()
+	_aa_btns.clear()
 	_weather_btns.clear()
 	_time_preset_btns.clear()
 	_zone_btns.clear()
@@ -492,22 +495,23 @@ func _build_tab_graphics(parent: Control) -> Control:
 	box.name = "GraphicsEnvTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 7)
 	parent.add_child(box)
 
 	var gfx_hint: Label = Label.new()
-	gfx_hint.text = "Tuy chinh chat luong do hoa, mat duong, khung gio va khu vuc tuyen duong:"
+	gfx_hint.text = "Tuy chinh chat luong do hoa, khu rang cua, mat duong, khung gio va khu vuc tuyen duong:"
 	gfx_hint.add_theme_font_size_override("font_size", 12)
 	gfx_hint.add_theme_color_override("font_color", Color(0.62, 0.84, 0.98, 1.0))
 	box.add_child(gfx_hint)
 
-	_quality_btns = _add_segmented_row(box, "Chat luong do hoa", ["Thap", "Vua", "Cao"], _on_quality_selected, 36.0, 168.0)
-	_weather_btns = _add_segmented_row(box, "Mat duong & Thoi tiet", ["Kho rao", "Uot sau mua"], _on_weather_selected, 36.0, 168.0)
-	_time_preset_btns = _add_segmented_row(box, "Khung gio", ["Ngay", "Chieu", "Dem"], _on_time_preset_selected, 36.0, 168.0)
-	_zone_btns = _add_segmented_row(box, "Khu vuc ban do", ["Ben xe", "Duong xoc", "Doc deo", "Quoc lo"], _on_zone_selected, 36.0, 168.0)
+	_quality_btns = _add_segmented_row(box, "Chat luong do hoa", ["Thap", "Vua", "Cao"], _on_quality_selected, 32.0, 168.0)
+	_aa_btns = _add_segmented_row(box, "Khu rang cua", ["Tat", "FXAA", "MSAA 2x", "MSAA 2x+FXAA"], _on_aa_selected, 32.0, 168.0, 11)
+	_weather_btns = _add_segmented_row(box, "Mat duong & Thoi tiet", ["Kho rao", "Uot sau mua"], _on_weather_selected, 32.0, 168.0)
+	_time_preset_btns = _add_segmented_row(box, "Khung gio", ["Ngay", "Chieu", "Dem"], _on_time_preset_selected, 32.0, 168.0)
+	_zone_btns = _add_segmented_row(box, "Khu vuc ban do", ["Ben xe", "Duong xoc", "Doc deo", "Quoc lo"], _on_zone_selected, 32.0, 168.0)
 
 	var gfx_note: Label = Label.new()
-	gfx_note.text = "Cao: 80% Retina + Phan chieu + Glow | Vua: 68% Retina 60FPS mat may | Thap: 55% tiet kiem pin"
+	gfx_note.text = "Khu rang cua hoat dong ca iOS (Metal) & Android (Vulkan). Doi Chat luong tu goi y AA, van chinh tay tu do."
 	gfx_note.add_theme_font_size_override("font_size", 11)
 	gfx_note.add_theme_color_override("font_color", Color(0.68, 0.76, 0.84, 0.92))
 	box.add_child(gfx_note)
@@ -529,7 +533,8 @@ func _add_segmented_row(
 	options: Array[String],
 	callback: Callable,
 	btn_height: float = 34.0,
-	label_w: float = 160.0
+	label_w: float = 160.0,
+	font_sz: int = 12
 ) -> Array[Button]:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -549,7 +554,7 @@ func _add_segmented_row(
 
 	var btns: Array[Button] = []
 	for idx: int in range(options.size()):
-		var b: Button = _create_styled_button(options[idx], _sb_btn_normal, 54.0, btn_height, 12)
+		var b: Button = _create_styled_button(options[idx], _sb_btn_normal, 54.0, btn_height, font_sz)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(callback.bind(idx))
 		group.add_child(b)
@@ -622,6 +627,9 @@ func _sync_from_profile() -> void:
 
 		# Tab 2
 		_set_active_index(_quality_btns, _quality_to_index(ProfileState.graphics_quality))
+		var raw_aa: Variant = ProfileState.get("anti_aliasing_mode")
+		var cur_aa: String = str(raw_aa) if (raw_aa != null and not str(raw_aa).strip_edges().is_empty()) else _recommended_aa_for_quality(ProfileState.graphics_quality)
+		_set_active_index(_aa_btns, _aa_mode_to_index(cur_aa))
 
 	_set_active_index(_weather_btns, 1 if _current_wet_enabled else 0)
 	_set_active_index(_time_preset_btns, _current_time_preset)
@@ -789,6 +797,24 @@ func _index_to_quality(idx: int) -> String:
 			return "medium"
 		_:
 			return "high"
+
+
+func _recommended_aa_for_quality(quality: String) -> String:
+	if ProfileState != null and ProfileState.has_method("get_recommended_aa_for_quality"):
+		return str(ProfileState.call("get_recommended_aa_for_quality", quality))
+	match quality.strip_edges().to_lower():
+		"low":
+			return "off"
+		"medium":
+			return "msaa_2x"
+		_:
+			return "msaa_2x_fxaa"
+
+
+func _aa_mode_to_index(mode: String) -> int:
+	var clean: String = mode.strip_edges().to_lower()
+	var idx: int = AA_MODES.find(clean)
+	return idx if idx >= 0 else 2
 
 
 func _commit_settings_change() -> void:
@@ -1043,7 +1069,19 @@ func _on_quality_selected(idx: int) -> void:
 		return
 	var clamped: int = clampi(idx, 0, 2)
 	ProfileState.graphics_quality = _index_to_quality(clamped)
+	var suggested_aa: String = _recommended_aa_for_quality(ProfileState.graphics_quality)
+	ProfileState.set("anti_aliasing_mode", suggested_aa)
 	_set_active_index(_quality_btns, clamped)
+	_set_active_index(_aa_btns, _aa_mode_to_index(suggested_aa))
+	_commit_settings_change()
+
+
+func _on_aa_selected(idx: int) -> void:
+	if _updating_ui or ProfileState == null:
+		return
+	var clamped: int = clampi(idx, 0, AA_MODES.size() - 1)
+	ProfileState.set("anti_aliasing_mode", AA_MODES[clamped])
+	_set_active_index(_aa_btns, clamped)
 	_commit_settings_change()
 
 

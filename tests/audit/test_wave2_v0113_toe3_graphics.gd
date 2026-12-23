@@ -1,27 +1,34 @@
 extends SceneTree
 
-# Wave 2 v0.1.13 Truckers of Europe 3 Graphics Overhaul Automated Audit Suite
-# Verifies all frozen TECH_CONTRACTS.md Section 13 contracts inside Main.tscn & BootSplash.tscn:
-#   1. project.godot renderer=mobile, driver.ios=metal, driver.android=vulkan, msaa_3d=1 (Viewport.MSAA_2X),
-#      reflection_size=256, reflection_count=4, positional_shadow=0, live root.msaa_3d parity, SSAO/SSIL/SDFGI/Volumetric Fog all false
-#   2. EnvironmentLighting across DAY, SUNSET, NIGHT (and wet_after_rain): AgX tonemap, sky ambient,
-#      fog & aerial perspective, adjustments, Screen Glow on medium/high (OFF on low), SunMoonLight PSSM 2 Splits
-#   3. Bus PBR materials & shadow casting: livery_body (with livery swap preservation), mat_glass_windshield,
-#      mat_glass_tinted, mat_dash_vinyl, mat_trim_black, SteeringWheel cast_shadow ON, Dash_LCD_Surface emission,
-#      0 material attribute mismatches
+# Wave 2 v0.1.13 / v0.1.14 Truckers of Europe 3 Graphics, Neutral Interior & Configurable AA Audit Suite
+# Verifies all frozen TECH_CONTRACTS.md Sections 13 & 14 contracts inside Main.tscn & BootSplash.tscn:
+#   1. project.godot v0.1.14 renderer=mobile, driver.ios=metal, driver.android=vulkan, msaa_3d=1 (Viewport.MSAA_2X),
+#      reflection_size=256, reflection_count=4, positional_shadow=0, live boot MSAA/FXAA parity, SSAO/SSIL/SDFGI/Volumetric Fog all false
+#   2. EnvironmentLighting across DAY, SUNSET, NIGHT (and wet_after_rain): AgX tonemap, balanced neutral sky+fill ambient
+#      (Day [0.45..0.65] neutral warm fill, Sunset [0.55..0.75], Night [0.60..0.80]), sky AT_CUBEMAP_PASS ground bounce,
+#      fog & aerial perspective, adjustments, Screen Glow on medium/high (OFF on low), SunMoonLight PSSM 2 Splits,
+#      and 4-mode Anti-Aliasing matrix (off/fxaa/msaa_2x/msaa_2x_fxaa) + ProfileState + SettingsModal Tab 2 integration
+#   3. Bus PBR materials & shadow casting: livery_body (with livery swap preservation), neutral clear mat_glass_windshield,
+#      mat_glass_tinted, neutral charcoal mat_dash_vinyl & mat_trim_black (low specular), SteeringWheel cast_shadow ON,
+#      Dash_LCD_Surface emission, 0 material attribute mismatches
 #   4. Bus Child ReflectionProbe (under VehiclePhysics, UPDATE_ONCE, shadows OFF, AMBIENT_DISABLED,
 #      origin_offset.y >= 4.0, sole ReflectionProbe in Main.tscn) & ContactShadowAO
-#   5. Mirror SubViewport optimization: stripped AgX Camera3D.environment (no glow/fog/adjustments/heavy post-FX),
-#      positional_shadow_atlas_size == 0, adaptive viewport size (192x384 or 256x384)
+#   5. Mirror SubViewport optimization: stripped AgX Camera3D.environment synced with ambient color/sky contribution
+#      (no glow/fog/adjustments/heavy post-FX), positional_shadow_atlas_size == 0, adaptive viewport size (192x384 or 256x384)
 #   6. Road/Yard/Terrain anti-tiling & calibrated normal_strength/roughness shaders;
 #      BootSplash.tscn pure-2D, warms >= 55 shaders & 0 unwarmed StandardMaterial3D MaterialKey cold misses vs Main.tscn;
-#      ProfileState restore & 0 leaked orphan nodes
+#      ProfileState & save-file restore & 0 leaked orphan nodes
 
 const SHADER_ROAD_ASPHALT_PATH: String = "res://shaders/vn_road_asphalt.gdshader"
 const SHADER_TERRAIN_SPLAT_PATH: String = "res://shaders/vn_terrain_splat.gdshader"
 
 var _passed: int = 0
 var _failed: int = 0
+var _settings_changed_count: int = 0
+
+
+func _on_settings_changed_audit() -> void:
+	_settings_changed_count += 1
 
 
 func _check(label: String, cond: bool, detail: String = "") -> void:
@@ -291,7 +298,7 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
-	print("=== BSVN WAVE 2 v0.1.13 TRUCKERS OF EUROPE 3 GRAPHICS AUDIT ===")
+	print("=== BSVN WAVE 2 v0.1.14 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT ===")
 	await process_frame
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -306,6 +313,8 @@ func _run_all() -> void:
 	var time_night: int = int(time_presets.get("NIGHT", 2))
 	var default_livery_path: String = str(gc_consts.get("DEFAULT_LIVERY_PATH", "res://assets/textures/liveries/vn_bluesky_45_default.png"))
 	var template_livery_path: String = str(gc_consts.get("TEMPLATE_LIVERY_PATH", "res://assets/textures/liveries/vn_bluesky_45_template.png"))
+	var save_file_path: String = str(gc_consts.get("SAVE_FILE_PATH", "user://bsvn_profile_save.json"))
+	var had_save_file_before: bool = FileAccess.file_exists(save_file_path)
 	gc_script = null
 
 	var saved_profile: Dictionary = ps.call("to_dictionary") as Dictionary if (ps != null and ps.has_method("to_dictionary")) else {}
@@ -328,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		cfg_ver == "0.1.13"
+		cfg_ver == "0.1.14"
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -340,7 +349,7 @@ func _run_all() -> void:
 		and cfg_pos_sh_mob == 0
 	)
 	_check(
-		"Check 1a (AUDIT-V0113-P1-01): project.godot v0.1.13 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
+		"Check 1a (AUDIT-V0113-P1-01 / v0.1.14): project.godot v0.1.14 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
 		c1a_ok,
 		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d pos_sh=%d/%d" % [
 			cfg_ver, cfg_rm, cfg_rm_mob, cfg_ios, cfg_and,
@@ -354,7 +363,7 @@ func _run_all() -> void:
 	var main_ps: PackedScene = load("res://scenes/Main.tscn") as PackedScene
 	_check("Setup: Main.tscn loads cleanly", main_ps != null)
 	if main_ps == null:
-		_finish_and_quit(ps, saved_profile, orphans_before)
+		_finish_and_quit(ps, saved_profile, had_save_file_before, save_file_path, orphans_before)
 		return
 
 	var main_inst: Node = main_ps.instantiate()
@@ -409,23 +418,25 @@ func _run_all() -> void:
 		main_ps = null
 		for _i: int in range(4):
 			await process_frame
-		_finish_and_quit(ps, saved_profile, orphans_before)
+		_finish_and_quit(ps, saved_profile, had_save_file_before, save_file_path, orphans_before)
 		return
 
-	# Check 1b: Heavy post-FX strictly disabled & live boot root.msaa_3d == Viewport.MSAA_2X
+	# Check 1b: Heavy post-FX strictly disabled & live boot root.msaa_3d == Viewport.MSAA_2X + platform default FXAA
 	var boot_msaa_ok: bool = (root.msaa_3d == Viewport.MSAA_2X)
+	var expected_boot_ssaa: int = Viewport.SCREEN_SPACE_AA_DISABLED if OS.has_feature("mobile") else Viewport.SCREEN_SPACE_AA_FXAA
+	var boot_ssaa_ok: bool = (root.screen_space_aa == expected_boot_ssaa)
 	_check(
-		"Check 1b: SSAO, SSIL, SDFGI & Volumetric Fog disabled on Main WorldEnvironment & live boot root.msaa_3d == MSAA_2X",
-		_env_has_heavy_postfx_disabled(env) and boot_msaa_ok,
-		"ssao=%s ssil=%s sdfgi=%s volfog=%s root_msaa=%d(exp=%d)" % [
+		"Check 1b: SSAO/SSIL/SDFGI/Volumetric Fog disabled & live boot root.msaa_3d==MSAA_2X + platform screen_space_aa parity",
+		_env_has_heavy_postfx_disabled(env) and boot_msaa_ok and boot_ssaa_ok,
+		"ssao=%s ssil=%s sdfgi=%s volfog=%s root_msaa=%d(exp=%d) root_ssaa=%d(exp=%d)" % [
 			str(env.ssao_enabled), str(env.ssil_enabled),
 			str(env.sdfgi_enabled), str(env.volumetric_fog_enabled),
-			root.msaa_3d, Viewport.MSAA_2X
+			root.msaa_3d, Viewport.MSAA_2X, root.screen_space_aa, expected_boot_ssaa
 		]
 	)
 
 	# =========================================================================
-	# CHECK 2: EnvironmentLighting (AgX, Sky Ambient, Fog, Glow, SunMoonLight)
+	# CHECK 2: EnvironmentLighting (AgX, Neutral Sky+Fill Ambient, Ground Bounce, Fog, Glow, SunMoonLight, AA Matrix)
 	# =========================================================================
 	if eb != null:
 		eb.emit_signal("weather_changed", "dry_sunny", 0.0)
@@ -433,14 +444,20 @@ func _run_all() -> void:
 	env_l.call("set_time_preset", time_day)
 	await process_frame
 
+	var day_amb_neutral_ok: bool = (
+		env.ambient_light_color.r >= 0.80
+		and absf(env.ambient_light_color.b - env.ambient_light_color.r) <= 0.12
+	)
 	var day_env_ok: bool = (
 		env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and is_equal_approx(env.ambient_light_sky_contribution, 1.0)
+		and env.ambient_light_sky_contribution >= 0.45
+		and env.ambient_light_sky_contribution <= 0.65
+		and day_amb_neutral_ok
 		and env.ambient_light_energy >= 0.35
 		and env.ambient_light_energy <= 0.46
 		and env.fog_enabled
-		and env.fog_aerial_perspective >= 0.65
+		and env.fog_aerial_perspective >= 0.60
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
 		and env.adjustment_saturation >= 1.05
@@ -448,16 +465,39 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2a: DAY (high) AgX, Sky Ambient [0.35..0.46], Fog AP>=0.65, Adjustments>=1.05, Screen Glow",
+		"Check 2a: DAY (high) AgX, Neutral Sky+Fill Ambient (sky_c [0.45..0.65], warm neutral color, energy [0.35..0.46]), Fog AP>=0.60, Adjustments>=1.05, Screen Glow",
 		day_env_ok,
-		"tm=%d amb_src=%d sky_c=%.2f amb_e=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
+		"tm=%d amb_src=%d sky_c=%.2f amb_col=(%.2f,%.2f,%.2f) amb_e=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
+			env.ambient_light_color.r, env.ambient_light_color.g, env.ambient_light_color.b,
 			env.ambient_light_energy, str(env.fog_enabled), env.fog_aerial_perspective,
 			str(env.adjustment_enabled), env.adjustment_contrast, env.adjustment_saturation,
 			str(env.glow_enabled), env.glow_blend_mode, env.glow_intensity,
 			env.glow_bloom, env.glow_hdr_threshold
 		]
 	)
+
+	var sky_sm: ShaderMaterial = env.sky.sky_material as ShaderMaterial if (env.sky != null and env.sky.sky_material is ShaderMaterial) else null
+	var sky_code: String = sky_sm.shader.code if (sky_sm != null and sky_sm.shader != null) else ""
+	var sky_ground_bounce_ok: bool = (
+		sky_sm != null
+		and _shader_has_uniform(sky_sm, "cubemap_ground_color")
+		and _shader_has_uniform(sky_sm, "cubemap_blue_balance")
+		and sky_code.contains("cubemap_ground_color")
+		and sky_code.contains("cubemap_blue_balance")
+		and sky_code.contains("AT_CUBEMAP_PASS")
+	)
+	_check(
+		"Check 2a-Sky: vn_tropical_sky.gdshader exposes cubemap_ground_color & cubemap_blue_balance uniforms with AT_CUBEMAP_PASS lower-hemisphere ground bounce",
+		sky_ground_bounce_ok,
+		"sky_sm=%s u_ground=%s u_blue=%s at_cubemap=%s" % [
+			str(sky_sm != null),
+			str(_shader_has_uniform(sky_sm, "cubemap_ground_color")),
+			str(_shader_has_uniform(sky_sm, "cubemap_blue_balance")),
+			str(sky_code.contains("AT_CUBEMAP_PASS"))
+		]
+	)
+	sky_sm = null
 
 	var sun_high_ok: bool = (
 		sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -487,7 +527,8 @@ func _run_all() -> void:
 	var sunset_ok: bool = (
 		env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and is_equal_approx(env.ambient_light_sky_contribution, 1.0)
+		and env.ambient_light_sky_contribution >= 0.55
+		and env.ambient_light_sky_contribution <= 0.75
 		and env.fog_enabled
 		and env.fog_aerial_perspective >= 0.65
 		and env.adjustment_enabled
@@ -497,7 +538,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2c: SUNSET AgX, Sky Ambient, Fog AP>=0.65, Adjustments>=1.05, Screen Glow",
+		"Check 2c: SUNSET AgX, Sky Ambient (sky_c [0.55..0.75]), Fog AP>=0.65, Adjustments>=1.05, Screen Glow",
 		sunset_ok,
 		"tm=%d amb_src=%d sky_c=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -513,7 +554,8 @@ func _run_all() -> void:
 	var night_ok: bool = (
 		env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and is_equal_approx(env.ambient_light_sky_contribution, 1.0)
+		and env.ambient_light_sky_contribution >= 0.60
+		and env.ambient_light_sky_contribution <= 0.80
 		and env.fog_enabled
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
@@ -522,7 +564,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2d: NIGHT AgX, Sky Ambient, Fog, Adjustments>=1.05, Screen Glow",
+		"Check 2d: NIGHT AgX, Sky Ambient (sky_c [0.60..0.80]), Fog, Adjustments>=1.05, Screen Glow",
 		night_ok,
 		"tm=%d amb_src=%d sky_c=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -532,12 +574,11 @@ func _run_all() -> void:
 		]
 	)
 
-	# Glow & live root.msaa_3d quality tier parity: medium ON/MSAA_2X (+ PSSM 2 Splits), low OFF/MSAA_DISABLED, high ON/MSAA_2X
+	# Glow & SunMoonLight quality tier parity: medium ON (+ PSSM 2 Splits), low OFF, high ON
 	env_l.call("set_time_preset", time_day)
 	env_l.call("apply_graphics_quality", "medium")
 	await process_frame
 	var med_glow_ok: bool = _env_glow_in_toe3_band(env)
-	var med_msaa_ok: bool = (root.msaa_3d == Viewport.MSAA_2X)
 	var med_sun_ok: bool = (
 		sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		and sun.directional_shadow_max_distance >= 65.0
@@ -546,19 +587,16 @@ func _run_all() -> void:
 	env_l.call("apply_graphics_quality", "low")
 	await process_frame
 	var low_glow_off: bool = (not env.glow_enabled)
-	var low_msaa_ok: bool = (root.msaa_3d == Viewport.MSAA_DISABLED)
 
 	env_l.call("apply_graphics_quality", "high")
 	await process_frame
 	var high_glow_ok: bool = _env_glow_in_toe3_band(env)
-	var high_msaa_ok: bool = (root.msaa_3d == Viewport.MSAA_2X)
 
 	_check(
-		"Check 2e (AUDIT-V0113-P1-01): Quality tier Glow & live root.msaa_3d parity (med=ON/2X, high=ON/2X, low=OFF/DISABLED) & medium PSSM 2 Splits",
-		med_glow_ok and med_msaa_ok and med_sun_ok and low_glow_off and low_msaa_ok and high_glow_ok and high_msaa_ok,
-		"med_glow=%s med_msaa=%s med_sun=%s low_glow_off=%s low_msaa=%s high_glow=%s high_msaa=%s" % [
-			str(med_glow_ok), str(med_msaa_ok), str(med_sun_ok),
-			str(low_glow_off), str(low_msaa_ok), str(high_glow_ok), str(high_msaa_ok)
+		"Check 2e: Quality tier Glow parity (med=ON, high=ON, low=OFF) & medium SunMoonLight PSSM 2 Splits",
+		med_glow_ok and med_sun_ok and low_glow_off and high_glow_ok,
+		"med_glow=%s med_sun=%s low_glow_off=%s high_glow=%s" % [
+			str(med_glow_ok), str(med_sun_ok), str(low_glow_off), str(high_glow_ok)
 		]
 	)
 
@@ -571,9 +609,10 @@ func _run_all() -> void:
 		wet_active
 		and env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and is_equal_approx(env.ambient_light_sky_contribution, 1.0)
+		and env.ambient_light_sky_contribution >= 0.45
+		and env.ambient_light_sky_contribution <= 0.65
 		and env.fog_enabled
-		and env.fog_aerial_perspective >= 0.65
+		and env.fog_aerial_perspective >= 0.60
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
 		and env.adjustment_saturation >= 1.00
@@ -581,7 +620,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2f: wet_after_rain preserves AgX, Sky Ambient, Fog AP>=0.65, Adjustments & Screen Glow",
+		"Check 2f: wet_after_rain preserves AgX, Balanced Sky Ambient [0.45..0.65], Fog AP>=0.60, Adjustments & Screen Glow",
 		wet_env_ok,
 		"wet=%s tm=%d sky_c=%.2f fog=%s ap=%.2f c=%.2f s=%.2f glow=%s" % [
 			str(wet_active), env.tonemap_mode, env.ambient_light_sky_contribution,
@@ -591,6 +630,165 @@ func _run_all() -> void:
 	)
 	if eb != null:
 		eb.emit_signal("weather_changed", "dry_sunny", 0.0)
+	env_l.call("set_time_preset", time_day)
+	await process_frame
+
+	# Check 2g: 4-Mode Anti-Aliasing Matrix, ProfileState Persistence/Migration & SettingsModal Tab 2 Integration
+	var aa_matrix_ok: bool = true
+	var aa_matrix_diag: Array[String] = []
+	var aa_cases: Array[Dictionary] = [
+		{"mode": "off", "msaa": Viewport.MSAA_DISABLED, "ssaa": Viewport.SCREEN_SPACE_AA_DISABLED},
+		{"mode": "fxaa", "msaa": Viewport.MSAA_DISABLED, "ssaa": Viewport.SCREEN_SPACE_AA_FXAA},
+		{"mode": "msaa_2x", "msaa": Viewport.MSAA_2X, "ssaa": Viewport.SCREEN_SPACE_AA_DISABLED},
+		{"mode": "msaa_2x_fxaa", "msaa": Viewport.MSAA_2X, "ssaa": Viewport.SCREEN_SPACE_AA_FXAA},
+	]
+	if env_l.has_method("apply_anti_aliasing_mode"):
+		for ac: Dictionary in aa_cases:
+			var m_str: String = str(ac["mode"])
+			var exp_m: int = int(ac["msaa"])
+			var exp_s: int = int(ac["ssaa"])
+			env_l.call("apply_anti_aliasing_mode", m_str)
+			await process_frame
+			var got_m: int = root.msaa_3d
+			var got_s: int = root.screen_space_aa
+			var got_mode: String = str(env_l.call("get_anti_aliasing_mode")) if env_l.has_method("get_anti_aliasing_mode") else ""
+			var ok_case: bool = (got_m == exp_m and got_s == exp_s and got_mode == m_str)
+			if not ok_case:
+				aa_matrix_ok = false
+				aa_matrix_diag.append("%s(msaa=%d/%d ssaa=%d/%d mode=%s)" % [m_str, got_m, exp_m, got_s, exp_s, got_mode])
+	else:
+		aa_matrix_ok = false
+		aa_matrix_diag.append("missing apply_anti_aliasing_mode")
+
+	var ps_aa_ok: bool = false
+	var ps_aa_diag: String = "no ProfileState"
+	if ps != null and ps.has_method("get_recommended_aa_for_quality") and ps.has_method("sanitize_anti_aliasing_mode"):
+		var rec_low: String = str(ps.call("get_recommended_aa_for_quality", "low"))
+		var rec_med: String = str(ps.call("get_recommended_aa_for_quality", "medium"))
+		var rec_high: String = str(ps.call("get_recommended_aa_for_quality", "high"))
+		var san_valid: String = str(ps.call("sanitize_anti_aliasing_mode", "fxaa", "high"))
+		var san_invalid: String = str(ps.call("sanitize_anti_aliasing_mode", "invalid_aa", "medium"))
+
+		ps.set("graphics_quality", "medium")
+		ps.set("anti_aliasing_mode", "fxaa")
+		var rt_dict: Dictionary = ps.call("to_dictionary") as Dictionary
+		var rt_has_key: bool = (str(rt_dict.get("anti_aliasing_mode", "")) == "fxaa")
+		ps.call("reset_to_defaults")
+		ps.call("apply_from_dictionary", rt_dict)
+		var rt_restored_ok: bool = (str(ps.get("graphics_quality")) == "medium" and str(ps.get("anti_aliasing_mode")) == "fxaa")
+
+		# Legacy save migration without "anti_aliasing_mode" inherits quality recommendation
+		ps.call("apply_from_dictionary", {"save_version": 2, "graphics_quality": "low"})
+		var leg_low: String = str(ps.get("anti_aliasing_mode"))
+		ps.call("apply_from_dictionary", {"save_version": 2, "graphics_quality": "medium"})
+		var leg_med: String = str(ps.get("anti_aliasing_mode"))
+		ps.call("apply_from_dictionary", {"save_version": 2, "graphics_quality": "high"})
+		var leg_high: String = str(ps.get("anti_aliasing_mode"))
+
+		ps_aa_ok = (
+			rec_low == "off"
+			and rec_med == "msaa_2x"
+			and rec_high == "msaa_2x_fxaa"
+			and san_valid == "fxaa"
+			and san_invalid == "msaa_2x"
+			and rt_has_key
+			and rt_restored_ok
+			and leg_low == "off"
+			and leg_med == "msaa_2x"
+			and leg_high == "msaa_2x_fxaa"
+		)
+		ps_aa_diag = "rec=%s/%s/%s san=%s/%s rt=%s/%s leg=%s/%s/%s" % [
+			rec_low, rec_med, rec_high, san_valid, san_invalid,
+			str(rt_has_key), str(rt_restored_ok), leg_low, leg_med, leg_high
+		]
+		ps.call("reset_to_defaults")
+
+	# SettingsModal Tab 2 AA Row & Live Update Verification
+	var modal_aa_ok: bool = false
+	var modal_aa_diag: String = "no SettingsModal"
+	var settings_modal: Control = main_inst.get_node_or_null("UILayer/SettingsModal") as Control
+	if settings_modal != null and ps != null:
+		_settings_changed_count = 0
+		if eb != null and not eb.is_connected("settings_changed", _on_settings_changed_audit):
+			eb.connect("settings_changed", _on_settings_changed_audit)
+
+		settings_modal.call("open_modal")
+		settings_modal.call("select_tab", 2)
+		await process_frame
+
+		var q_btns_var: Variant = settings_modal.get("_quality_btns")
+		var aa_btns_var: Variant = settings_modal.get("_aa_btns")
+		var q_arr: Array = q_btns_var as Array if q_btns_var is Array else []
+		var aa_arr: Array = aa_btns_var as Array if aa_btns_var is Array else []
+		if q_arr.size() == 3 and aa_arr.size() == 4:
+			var sig_before: int = _settings_changed_count
+			# 1. Select Quality "low" -> recommends AA "off"
+			(q_arr[0] as Button).pressed.emit()
+			await process_frame
+			var step1_ok: bool = (
+				str(ps.get("graphics_quality")) == "low"
+				and str(ps.get("anti_aliasing_mode")) == "off"
+				and root.msaa_3d == Viewport.MSAA_DISABLED
+				and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED
+			)
+			# 2. Select Quality "medium" -> recommends AA "msaa_2x"
+			(q_arr[1] as Button).pressed.emit()
+			await process_frame
+			var step2_ok: bool = (
+				str(ps.get("graphics_quality")) == "medium"
+				and str(ps.get("anti_aliasing_mode")) == "msaa_2x"
+				and root.msaa_3d == Viewport.MSAA_2X
+				and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED
+			)
+			# 3. Override AA manually to "fxaa" -> keeps Quality "medium" intact & updates live Viewport
+			(aa_arr[1] as Button).pressed.emit()
+			await process_frame
+			var step3_ok: bool = (
+				str(ps.get("graphics_quality")) == "medium"
+				and str(ps.get("anti_aliasing_mode")) == "fxaa"
+				and root.msaa_3d == Viewport.MSAA_DISABLED
+				and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA
+			)
+			# 4. Select Quality "high" -> recommends AA "msaa_2x_fxaa"
+			(q_arr[2] as Button).pressed.emit()
+			await process_frame
+			var step4_ok: bool = (
+				str(ps.get("graphics_quality")) == "high"
+				and str(ps.get("anti_aliasing_mode")) == "msaa_2x_fxaa"
+				and root.msaa_3d == Viewport.MSAA_2X
+				and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA
+				and _settings_changed_count >= sig_before + 4
+			)
+			modal_aa_ok = step1_ok and step2_ok and step3_ok and step4_ok
+			modal_aa_diag = "btns=%d/%d steps=%s/%s/%s/%s signals=%d" % [
+				q_arr.size(), aa_arr.size(), str(step1_ok), str(step2_ok),
+				str(step3_ok), str(step4_ok), _settings_changed_count - sig_before
+			]
+		else:
+			modal_aa_diag = "unexpected button counts q=%d aa=%d" % [q_arr.size(), aa_arr.size()]
+
+		q_arr = []
+		aa_arr = []
+		q_btns_var = null
+		aa_btns_var = null
+		settings_modal.call("close_modal")
+		await process_frame
+		if eb != null and eb.is_connected("settings_changed", _on_settings_changed_audit):
+			eb.disconnect("settings_changed", _on_settings_changed_audit)
+	settings_modal = null
+
+	_check(
+		"Check 2g (v0.1.14 AA): 4-mode AA live Viewport matrix, ProfileState defaults/roundtrip/legacy migration & SettingsModal Tab 2 AA override",
+		aa_matrix_ok and ps_aa_ok and modal_aa_ok,
+		"matrix=%s(%s) profile=%s(%s) modal=%s(%s)" % [
+			str(aa_matrix_ok), ";".join(aa_matrix_diag),
+			str(ps_aa_ok), ps_aa_diag,
+			str(modal_aa_ok), modal_aa_diag
+		]
+	)
+	env_l.call("apply_graphics_quality", "high")
+	if env_l.has_method("apply_anti_aliasing_mode"):
+		env_l.call("apply_anti_aliasing_mode", "msaa_2x_fxaa")
 	env_l.call("set_time_preset", time_day)
 	await process_frame
 
@@ -657,18 +855,22 @@ func _run_all() -> void:
 	var ws_glass_ok: bool = (
 		ws_glass != null
 		and ws_glass.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
-		and ws_glass.albedo_color.a >= 0.18 and ws_glass.albedo_color.a <= 0.26
+		and ws_glass.albedo_color.a >= 0.12 and ws_glass.albedo_color.a <= 0.16
+		and absf(ws_glass.albedo_color.b - ws_glass.albedo_color.r) <= 0.04
 		and ws_glass.roughness <= 0.06
 		and ws_glass.metallic_specular >= 0.80
 		and ws_glass.clearcoat_enabled
 		and ws_glass.clearcoat >= 0.75
 	)
 	_check(
-		"Check 3b: mat_glass_windshield (ALPHA, a [0.18..0.26], rough<=0.06, spec>=0.80, clearcoat>=0.75)",
+		"Check 3b: mat_glass_windshield neutral clear smoke (ALPHA, a [0.12..0.16], |B-R|<=0.04, rough<=0.06, spec>=0.80, clearcoat>=0.75)",
 		ws_glass_ok,
-		"found=%s tr=%d a=%.2f r=%.2f spec=%.2f cc=%s/%.2f" % [
+		"found=%s tr=%d col=(%.3f,%.3f,%.3f,%.3f) r=%.2f spec=%.2f cc=%s/%.2f" % [
 			str(ws_glass != null),
 			ws_glass.transparency if ws_glass != null else -1,
+			ws_glass.albedo_color.r if ws_glass != null else -1.0,
+			ws_glass.albedo_color.g if ws_glass != null else -1.0,
+			ws_glass.albedo_color.b if ws_glass != null else -1.0,
 			ws_glass.albedo_color.a if ws_glass != null else -1.0,
 			ws_glass.roughness if ws_glass != null else -1.0,
 			ws_glass.metallic_specular if ws_glass != null else -1.0,
@@ -711,17 +913,23 @@ func _run_all() -> void:
 		and dash_vinyl.normal_scale >= 0.35 and dash_vinyl.normal_scale <= 0.52
 		and dash_vinyl.roughness >= 0.68 and dash_vinyl.roughness <= 0.78
 		and is_equal_approx(dash_vinyl.metallic, 0.0)
+		and absf(dash_vinyl.albedo_color.b - dash_vinyl.albedo_color.r) <= 0.02
+		and dash_vinyl.metallic_specular <= 0.30
 	)
 	_check(
-		"Check 3d: mat_dash_vinyl (normal ON, normal_scale [0.35..0.52], rough [0.68..0.78], metallic==0.0)",
+		"Check 3d: mat_dash_vinyl neutral charcoal (normal ON, scale [0.35..0.52], rough [0.68..0.78], metal==0.0, |B-R|<=0.02, spec<=0.30)",
 		dash_vinyl_ok,
-		"found=%s nrm=%s/%s nscale=%.2f r=%.2f m=%.2f" % [
+		"found=%s nrm=%s/%s nscale=%.2f r=%.2f m=%.2f spec=%.2f col=(%.3f,%.3f,%.3f)" % [
 			str(dash_vinyl != null),
 			str(dash_vinyl.normal_enabled) if dash_vinyl != null else "null",
 			str(dash_vinyl.normal_texture != null) if dash_vinyl != null else "null",
 			dash_vinyl.normal_scale if dash_vinyl != null else -1.0,
 			dash_vinyl.roughness if dash_vinyl != null else -1.0,
-			dash_vinyl.metallic if dash_vinyl != null else -1.0
+			dash_vinyl.metallic if dash_vinyl != null else -1.0,
+			dash_vinyl.metallic_specular if dash_vinyl != null else -1.0,
+			dash_vinyl.albedo_color.r if dash_vinyl != null else -1.0,
+			dash_vinyl.albedo_color.g if dash_vinyl != null else -1.0,
+			dash_vinyl.albedo_color.b if dash_vinyl != null else -1.0
 		]
 	)
 	dash_vinyl = null
@@ -734,17 +942,23 @@ func _run_all() -> void:
 		and trim_black.normal_scale >= 0.35 and trim_black.normal_scale <= 0.52
 		and trim_black.roughness >= 0.68 and trim_black.roughness <= 0.78
 		and is_equal_approx(trim_black.metallic, 0.0)
+		and absf(trim_black.albedo_color.b - trim_black.albedo_color.r) <= 0.02
+		and trim_black.metallic_specular <= 0.30
 	)
 	_check(
-		"Check 3e: mat_trim_black (normal ON, normal_scale [0.35..0.52], rough [0.68..0.78], metallic==0.0)",
+		"Check 3e: mat_trim_black neutral charcoal (normal ON, scale [0.35..0.52], rough [0.68..0.78], metal==0.0, |B-R|<=0.02, spec<=0.30)",
 		trim_black_ok,
-		"found=%s nrm=%s/%s nscale=%.2f r=%.2f m=%.2f" % [
+		"found=%s nrm=%s/%s nscale=%.2f r=%.2f m=%.2f spec=%.2f col=(%.3f,%.3f,%.3f)" % [
 			str(trim_black != null),
 			str(trim_black.normal_enabled) if trim_black != null else "null",
 			str(trim_black.normal_texture != null) if trim_black != null else "null",
 			trim_black.normal_scale if trim_black != null else -1.0,
 			trim_black.roughness if trim_black != null else -1.0,
-			trim_black.metallic if trim_black != null else -1.0
+			trim_black.metallic if trim_black != null else -1.0,
+			trim_black.metallic_specular if trim_black != null else -1.0,
+			trim_black.albedo_color.r if trim_black != null else -1.0,
+			trim_black.albedo_color.g if trim_black != null else -1.0,
+			trim_black.albedo_color.b if trim_black != null else -1.0
 		]
 	)
 	trim_black = null
@@ -870,11 +1084,17 @@ func _run_all() -> void:
 	var m_env_r: Environment = cam_r.environment if cam_r != null else null
 	var shared_m_env: Environment = env_l.call("get_mirror_environment") as Environment if env_l.has_method("get_mirror_environment") else null
 	var env_match_ok: bool = (shared_m_env != null and m_env_l == shared_m_env and m_env_r == shared_m_env)
+	var mirror_amb_sync_ok: bool = (
+		shared_m_env != null
+		and shared_m_env.ambient_light_color.is_equal_approx(env.ambient_light_color)
+		and is_equal_approx(shared_m_env.ambient_light_sky_contribution, env.ambient_light_sky_contribution)
+	)
 
 	var mirror_env_ok: bool = (
 		_is_stripped_mirror_env(m_env_l)
 		and _is_stripped_mirror_env(m_env_r)
 		and env_match_ok
+		and mirror_amb_sync_ok
 	)
 	var valid_sizes: Array[Vector2i] = [Vector2i(192, 384), Vector2i(256, 384)]
 	var adaptive_ok: bool = (
@@ -892,12 +1112,13 @@ func _run_all() -> void:
 		adaptive_ok = (vp_l.size == reported_sz)
 
 	_check(
-		"Check 5: Mirror SubViewports stripped AgX Environment (no glow/fog/adj/post-FX), pos_shadow=0, MSAA OFF, adaptive 192x384/256x384",
+		"Check 5: Mirror SubViewports stripped AgX Environment synced with ambient color/sky_c (no glow/fog/adj/post-FX), pos_shadow=0, MSAA OFF, adaptive 192x384/256x384",
 		mirror_env_ok and adaptive_ok,
-		"env_l=%s env_r=%s shared=%s vp_l=%s(pos=%d msaa=%d) vp_r=%s(pos=%d msaa=%d)" % [
+		"env_l=%s env_r=%s shared=%s amb_sync=%s vp_l=%s(pos=%d msaa=%d) vp_r=%s(pos=%d msaa=%d)" % [
 			str(_is_stripped_mirror_env(m_env_l)),
 			str(_is_stripped_mirror_env(m_env_r)),
 			str(env_match_ok),
+			str(mirror_amb_sync_ok),
 			str(vp_l.size) if vp_l != null else "null",
 			vp_l.positional_shadow_atlas_size if vp_l != null else -1,
 			vp_l.msaa_3d if vp_l != null else -1,
@@ -1120,12 +1341,24 @@ func _run_all() -> void:
 		]
 	)
 
-	_finish_and_quit(ps, saved_profile, orphans_before)
+	_finish_and_quit(ps, saved_profile, had_save_file_before, save_file_path, orphans_before)
 
 
-func _finish_and_quit(ps: Node, saved_profile: Dictionary, orphans_before: int) -> void:
+func _finish_and_quit(
+	ps: Node,
+	saved_profile: Dictionary,
+	had_save_file_before: bool,
+	save_file_path: String,
+	orphans_before: int
+) -> void:
 	if ps != null and not saved_profile.is_empty() and ps.has_method("apply_from_dictionary"):
 		ps.call("apply_from_dictionary", saved_profile)
+		if had_save_file_before and ps.has_method("save_profile"):
+			ps.call("save_profile")
+		elif not had_save_file_before and FileAccess.file_exists(save_file_path):
+			var abs_save: String = ProjectSettings.globalize_path(save_file_path)
+			if not abs_save.is_empty():
+				DirAccess.remove_absolute(abs_save)
 
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(
@@ -1133,5 +1366,5 @@ func _finish_and_quit(ps: Node, saved_profile: Dictionary, orphans_before: int) 
 		orphans_after - orphans_before == 0,
 		"before=%d after=%d" % [orphans_before, orphans_after]
 	)
-	print("=== BSVN WAVE 2 v0.1.13 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+	print("=== BSVN WAVE 2 v0.1.14 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

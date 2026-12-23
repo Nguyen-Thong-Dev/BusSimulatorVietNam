@@ -6,7 +6,7 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 4 non-blocking `P2` polish items — all 2 `P1` and 2 `P2` Round 1 QA defects for `v0.1.13` surgically resolved & regression-guarded with unanimous 3-Pillar Independent QA Sign-Off!)*
+*(0 open `P0`, 0 open `P1`, 4 non-blocking `P2` polish items — `BUG-V0114-P1-01` surgically resolved across Round 2 & Round 3 Live Vulkan QA with unanimous 3-Pillar Independent QA Sign-Off!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
@@ -78,3 +78,4 @@
 | `AUDIT-V0113-P1-02` / `BUG-V0113-P1-01` | `P1` | `v0.1.13-qa1` | `eng-ux-av` + `eng-platform-devops` | `scenes/BootSplash.gd::_build_shader_catalog()` only warmed `tr=4` (`TRANSPARENCY_ALPHA_DEPTH_PRE_PASS`) with `cm=2` (`CULL_DISABLED`), missing `CULL_BACK` (`cm=0`) used by `vn_bluesky_45.glb` `mat_lens_clear` (`17/18` hits, `1` cold miss) | Added `{"tr": 4}` & `{"tr": 4, "cc": true}` (`57` warmed shaders -> **`18/18` hits, `0` cold misses**) in `scenes/BootSplash.gd` and locked permanently via Check 6b `StandardMaterial3D` `MaterialKey` parity assertion in `tests/audit/test_wave2_v0113_toe3_graphics.gd` | CLOSED |
 | `BUG-V0113-P2-02` | `P2` | `v0.1.13-qa1` | `eng-vehicle-physics` | `BusReflectionProbe.size.y=8.5` caused Godot 4.7.2 to clamp `origin_offset.y=4.5` down to `4.24m` | Raised `BusReflectionProbe.size` to `Vector3(16.0, 9.2, 22.0)` in `gameplay/BusController.gd:781` so `origin_offset=(0, 4.5, 0)` stays unclamped (`Y=6.35m` capture origin) | CLOSED |
 | `AUDIT-V0113-P2-02` | `P2` | `v0.1.13-qa1` | `art-blender-lead` | Hardcoded Windows `REPO_ROOT = r"C:\BusSimulatorVietNam"` in `tools/blender/bluesky_45/blueprint.py:24` | Replaced with portable `__file__`-derived `os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))` | CLOSED |
+| `BUG-V0114-P1-01` | `P1` | `v0.1.14-qa1` | `eng-vehicle-physics` + `eng-ux-av` | Lowering `mat_trim_black` (`0.175`) & `mat_dash_vinyl` (`0.20`) + wet/sunset ambient pushed shaded 1P A-pillars & dash into `ADR-0004` crushed blacks (`6.11%` Day Side-Lit, `12.35%` Day Wet Overcast, `25.46%` Sunset 1P `>= 5.0%`) | Kept strictly neutral RGB (`|B-R| = 0.005`, `-92.6%` blue-cast elimination preserved) while restoring luminance floors (`mat_trim_black` `0.22/0.22/0.225`, `mat_dash_vinyl` `0.25/0.25/0.255`) + balanced Day wet (`0.44->0.46`) & Sunset (`0.56->0.54`, ground `(0.50, 0.44, 0.38)`) neutral ambient; Round 3 Live Vulkan verified Day Canopy `0.00%`, Open Sun `0.00%`, Side-Lit `0.00%`, Wet Overcast `0.40%`, Sunset `1.47% << 5.0%` | CLOSED |

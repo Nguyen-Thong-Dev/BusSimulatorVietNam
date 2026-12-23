@@ -349,3 +349,50 @@ Every entry in `data/buses.json` defines structured real-world specs consumed by
   - Adaptive mirror resolution (`CameraRig.get_mirror_viewport_size() -> Vector2i`): `192x384` on mobile `low`/`medium`, `256x384` on `high`/desktop; retains `positional_shadow_atlas_size = 0`, `msaa_3d = MSAA_DISABLED`, alternating 30 FPS `UPDATE_ONCE`, and Smart Right Mirror pause.
 - **`BootSplash` Shader Pre-Warmer Parity (`scenes/BootSplash.gd`, `scenes/BootSplash.tscn`):**
   - Subtitle `"Xe Khach 45 Cho - v0.1.13"` and `_build_shader_catalog()` covers 100% of `v0.1.13` material permutations (`0` cold shader misses on iOS Metal / Android Vulkan).
+
+---
+
+## 14. Frozen `v0.1.14` Neutral Daytime Interior/Shadow Lighting, Clear Neutral Windshield & Configurable Mobile Anti-Aliasing Contract
+
+### 14.1 Version Bump & Persistent Anti-Aliasing Profile Contract (`project.godot`, `export_presets.cfg`, `core/ProfileState.gd`)
+- **Version & Build Bump:** `application/config/version = "0.1.14"`, iOS `short_version = "0.1.14"` / `version = "11"`, Android `version/name = "0.1.14"` / `version/code = 11` / `export_path = "dist/BusSimulatorVietNam-0.1.14-arm64.apk"` (triggers `ProfileState.ensure_shader_cache_version_currency()` OTA shader-cache purge; preserves all `7/7` empty signing placeholders).
+- **Boot Renderer & AA Defaults:** Retain `renderer/rendering_method = "mobile"`, `driver.ios = "metal"`, `driver.android = "vulkan"`, `anti_aliasing/quality/msaa_3d = 1` (`Viewport.MSAA_2X`), `reflection_size = 256`, `reflection_count = 4`, `positional_shadow = 0`, `worker_pool/max_threads = 32`.
+- **Frozen `ProfileState` Anti-Aliasing Constants, Fields & Static Helpers (`core/ProfileState.gd`):**
+  - Canonical AA mode IDs:
+    - `AA_MODE_OFF = "off"` (`MSAA_DISABLED` + `SCREEN_SPACE_AA_DISABLED`)
+    - `AA_MODE_FXAA = "fxaa"` (`MSAA_DISABLED` + `SCREEN_SPACE_AA_FXAA`)
+    - `AA_MODE_MSAA_2X = "msaa_2x"` (`MSAA_2X` + `SCREEN_SPACE_AA_DISABLED`)
+    - `AA_MODE_MSAA_2X_FXAA = "msaa_2x_fxaa"` (`MSAA_2X` + `SCREEN_SPACE_AA_FXAA`)
+  - Static helpers:
+    - `ProfileState.get_recommended_aa_for_quality(quality: String) -> String` (`"low" -> "off"`, `"medium" -> "msaa_2x"`, `"high" -> "msaa_2x_fxaa"`).
+    - `ProfileState.get_platform_default_anti_aliasing_mode() -> String` (returns `get_recommended_aa_for_quality(get_platform_default_graphics_quality())`: `"msaa_2x"` on mobile iOS/Android, `"msaa_2x_fxaa"` on desktop).
+    - `ProfileState.sanitize_anti_aliasing_mode(mode: String, fallback_quality: String = "") -> String` (validates against the 4 canonical IDs; missing/invalid legacy save keys fall back cleanly to `get_recommended_aa_for_quality(fallback_quality)`).
+  - Persistent field: `ProfileState.anti_aliasing_mode: String` saved in `to_dictionary()`, restored in `apply_from_dictionary()` (with backward-compatible migration for legacy saves lacking `"anti_aliasing_mode"`), and reset in `reset_to_defaults()`.
+
+### 14.2 Neutral Daytime Interior & Shadow Calibration (`shaders/vn_tropical_sky.gdshader`, `world/EnvironmentLighting.gd`)
+- **Physical Ground-Bounce Radiance Separation (`shaders/vn_tropical_sky.gdshader`):**
+  - Add `uniform vec3 cubemap_ground_color : source_color = vec3(0.40, 0.39, 0.36);` and `uniform float cubemap_blue_balance = 0.42;`.
+  - Keep visible camera sky (`!AT_CUBEMAP_PASS`) crisp sunlit Vietnamese tropical blue with clean white clouds.
+  - Inside `AT_CUBEMAP_PASS` (used for Sky Ambient IBL and `BusReflectionProbe`), replace the steel-blue lower hemisphere (`dir.y < 0.0`) with smooth warm-neutral ground bounce (`cubemap_ground_color`), suppress `lower_haze` and extra blue `zenith_tint` crush, and moderate residual upper-sky blue chroma via `cubemap_blue_balance` so shadowed interiors and canopy shadows never turn cyan-blue.
+- **Balanced Sky + Neutral Fill Ambient (`world/EnvironmentLighting.gd`):**
+  - Keep `ambient_light_source = Environment.AMBIENT_SOURCE_SKY`, `tonemap_mode = TONE_MAPPER_AGX`, `tonemap_white = 6.0`, `adjustment_enabled = true` (`contrast = 1.08`, `saturation = 1.06` Day / `1.08` Sunset / `1.06` Night), `fog_enabled = true` (`fog_aerial_perspective = 0.65` Day / `0.70` Sunset / `0.55` Night), `Screen Glow` on `medium`/`high` (OFF on `low`), and all heavy mobile post-FX (`SSAO`/`SSIL`/`SDFGI`/`Volumetric Fog`) strictly `false`.
+  - Day preset neutral shadow balance: `ambient_light_color = Color(0.88, 0.86, 0.82, 1.0)`, `ambient_light_sky_contribution = 0.55`, `ambient_light_energy = 0.44` dry (`0.46` wet), `cubemap_ground_color = Color(0.44, 0.43, 0.40, 1.0)`; Sunset: `ambient_light_color = Color(0.95, 0.85, 0.75, 1.0)`, `ambient_light_sky_contribution = 0.56`, `ambient_light_energy = 0.56` dry (`0.54` wet), `cubemap_ground_color = Color(0.50, 0.44, 0.38, 1.0)`; Night: `ambient_light_color = Color(0.36, 0.42, 0.54, 1.0)`, `ambient_light_sky_contribution = 0.70`, `ambient_light_energy = 0.35`.
+  - Sync `ambient_light_color` and `ambient_light_sky_contribution` into `_mirror_env` inside `_sync_mirror_environment()`.
+  - Day `BusReflectionProbe` intensity tuned to `0.85` (wet boost preserved), keeping sole probe permanently locked to `UPDATE_ONCE`.
+- **Frozen `EnvironmentLighting` Anti-Aliasing APIs:**
+  - `apply_anti_aliasing_mode(mode: String) -> void` and `get_anti_aliasing_mode() -> String` drive BOTH `Viewport.msaa_3d` and `Viewport.screen_space_aa` identically across iOS (`metal`), Android (`vulkan`), and desktop (`off`, `fxaa`, `msaa_2x`, `msaa_2x_fxaa`).
+  - `_on_settings_changed()` reacts immediately to changes in EITHER `ProfileState.graphics_quality` OR `ProfileState.anti_aliasing_mode` with zero scene reload.
+
+### 14.3 Neutral Cabin PBR Materials & Crystal-Clear Neutral Windshield (`gameplay/BusController.gd`)
+- **`mat_glass_windshield`:** `TRANSPARENCY_ALPHA`, crystal-clear neutral smoke tint `Color(0.08, 0.09, 0.10, 0.14)` (`alpha = 0.14`), `roughness = 0.04`, `metallic = 0.04`, `metallic_specular = 0.85`, `clearcoat_enabled = true`, `clearcoat = 0.80`, `clearcoat_roughness = 0.04`, `cull_mode = CULL_BACK`.
+- **`mat_glass_tinted`:** `TRANSPARENCY_ALPHA`, neutral smoked privacy tint `Color(0.06, 0.08, 0.09, 0.32)`, `roughness = 0.04`, `metallic_specular = 0.85`, `clearcoat = 0.80`.
+- **`mat_dash_vinyl`:** Neutral dark automotive charcoal `Color(0.25, 0.25, 0.255, 1.0)` (`|B - R| <= 0.015`, zero blue cast, `ADR-0004` `crushed < 5%` safe across Day/Wet/Sunset), `metallic = 0.0`, `roughness = 0.74`, `metallic_specular = 0.26`, `normal_enabled = true`, `normal_scale = 0.42`.
+- **`mat_trim_black`:** Neutral dark satin charcoal `Color(0.22, 0.22, 0.225, 1.0)` (`|B - R| <= 0.015`, zero black crush on shaded A-pillars), `metallic = 0.0`, `roughness = 0.72`, `metallic_specular = 0.28`, procedural seamless `NoiseTexture2D` normal map (`normal_scale = 0.38`).
+- **`mat_dash_trim`:** Calibrated neutral molded titanium-grey (`Color(0.39, 0.39, 0.395, 1.0)` when untextured, preserving any `albedo_texture`), `metallic = 0.12`, `roughness = 0.44`, `metallic_specular = 0.35`, `cull_mode = CULL_BACK`.
+- **`livery_body`, `SteeringWheel` shadows, `BusReflectionProbe`, `ContactShadowAO`:** Preserved 100% intact from Section 13.3 (`albedo_texture`/AO/Normal strictly preserved across every custom livery swap).
+
+### 14.4 Settings UI Anti-Aliasing Row & `BootSplash` Version Parity (`ui/SettingsModal.gd`, `scenes/BootSplash.gd`, `scenes/BootSplash.tscn`)
+- **`SettingsModal` Tab 2 (`DO HOA & MOI TRUONG`):**
+  - Adds segmented `"Khu rang cua"` row (`["Tat", "FXAA", "MSAA 2x", "MSAA 2x+FXAA"]`) right under `"Chat luong do hoa"`, fitting zero-scroll inside the `680 x 460` card on both `1280x720` and `1560x720`.
+  - Selecting a Graphics Quality preset (`Thap`/`Vua`/`Cao`) suggests the matching AA preset (`Tat`/`MSAA 2x`/`MSAA 2x+FXAA`) and persists both; subsequently selecting any AA button overrides ONLY `ProfileState.anti_aliasing_mode` and persists immediately across restarts.
+- **`BootSplash`:** Subtitle updated to `"Xe Khach 45 Cho - v0.1.14"`, retaining pure-2D architecture and `0` cold `StandardMaterial3D` `MaterialKey` misses.
