@@ -21,12 +21,21 @@
       "tintColor": "#D9381E",
       "category": "games",
       "screenshotURLs": [],
-      "version": "0.1.17",
+      "version": "0.1.18",
       "versionDate": "2026-12-24",
-      "versionDescription": "Bus Simulator Viet Nam v0.1.17 Market Test build.",
-      "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.17/BusSimulatorVietNam-0.1.17-unsigned.ipa",
-      "size": 41413700,
+      "versionDescription": "Bus Simulator Viet Nam v0.1.18 Market Test build.",
+      "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.18/BusSimulatorVietNam-0.1.18-unsigned.ipa",
+      "size": 41619523,
       "versions": [
+        {
+          "version": "0.1.18",
+          "buildVersion": "15",
+          "date": "2026-12-24",
+          "localizedDescription": "Bus Simulator Viet Nam v0.1.18 Market Test build.",
+          "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.18/BusSimulatorVietNam-0.1.18-unsigned.ipa",
+          "size": 41619523,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "0.1.17",
           "buildVersion": "14",
