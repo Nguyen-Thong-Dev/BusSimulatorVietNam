@@ -12,6 +12,7 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0116": {"vi": "Xe Khách 45 Chỗ - v0.1.16", "en": "45-Seat Touring Coach - v0.1.16"},
 	"app_subtitle_v0118": {"vi": "Xe Khách 45 Chỗ - v0.1.18", "en": "45-Seat Touring Coach - v0.1.18"},
 	"app_subtitle_v0119": {"vi": "Xe Khách 45 Chỗ - v0.1.19", "en": "45-Seat Touring Coach - v0.1.19"},
+	"app_subtitle_v0120": {"vi": "Xe Khách 45 Chỗ - v0.1.20", "en": "45-Seat Touring Coach - v0.1.20"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},

@@ -25,10 +25,13 @@ LIVERY_DEFAULT_REL = "assets/textures/liveries/vn_bluesky_45_default.png"
 LIVERY_TEMPLATE_REL = "assets/textures/liveries/vn_bluesky_45_template.png"
 CONTACT_AO_REL = "assets/textures/vehicles/bus_contact_ao.png"
 
-MAX_GLB_BYTES = int(6.5 * 1024 * 1024)
-MAX_TOTAL_TRIS = 49800
-EXPECTED_MATERIAL_COUNT = 16
-EXPECTED_TEXTURE_COUNT = 9
+MAX_GLB_BYTES = int(11.0 * 1024 * 1024)
+MAX_TOTAL_TRIS = 62000
+EXPECTED_MATERIAL_COUNT = 19
+EXPECTED_IMAGE_COUNT = 17
+EXPECTED_TEXTURE_COUNT = 18
+REQUIRED_CPV2_OPAQUE_MATS = ("mat_cpv2_cockpit", "mat_cpv2_pad", "mat_cpv2_grain")
+REQUIRED_CPV2_GLASS_MAT = "mat_cpv2_glass"
 
 JPEG_SOF_MARKERS = {
     0xC0, 0xC1, 0xC2, 0xC3,
@@ -472,10 +475,11 @@ def main() -> int:
         return 1
 
     glb_mb = glb_size / (1024.0 * 1024.0)
+    max_glb_mb = MAX_GLB_BYTES / (1024.0 * 1024.0)
     check(
         glb_size < MAX_GLB_BYTES,
-        f"GLB binary valid & under budget: {GLB_REL} ({glb_size:,} B = {glb_mb:.2f} MB < 6.50 MB)",
-        f"GLB size {glb_mb:.2f} MB >= 6.50 MB budget",
+        f"GLB binary valid & under budget: {GLB_REL} ({glb_size:,} B = {glb_mb:.2f} MB < {max_glb_mb:.2f} MB)",
+        f"GLB size {glb_mb:.2f} MB >= {max_glb_mb:.2f} MB budget",
     )
 
     meshes = gltf.get("meshes", [])
@@ -548,11 +552,42 @@ def main() -> int:
             f"occlusion={has_occ}, clearcoat={has_cc}",
         )
 
-    # 8. Embedded textures: 9/9 square power-of-two
+    # 7b. Cockpit v2 Realism PBR materials (mat_cpv2_*)
+    cpv2_errs = []
+    for cname in REQUIRED_CPV2_OPAQUE_MATS:
+        cm = mat_by_name.get(cname)
+        if cm is None:
+            cpv2_errs.append(f"{cname}:missing")
+            continue
+        cpbr = cm.get("pbrMetallicRoughness", {})
+        if not (isinstance(cpbr.get("baseColorTexture"), dict) and "index" in cpbr["baseColorTexture"]):
+            cpv2_errs.append(f"{cname}:no_baseColor")
+        if not (isinstance(cpbr.get("metallicRoughnessTexture"), dict) and "index" in cpbr["metallicRoughnessTexture"]):
+            cpv2_errs.append(f"{cname}:no_ORM")
+        if not (isinstance(cm.get("normalTexture"), dict) and "index" in cm["normalTexture"]):
+            cpv2_errs.append(f"{cname}:no_normal")
+        if cname == "mat_cpv2_cockpit" and not (
+            isinstance(cm.get("occlusionTexture"), dict) and "index" in cm["occlusionTexture"]
+        ):
+            cpv2_errs.append(f"{cname}:no_AO")
+    cglass = mat_by_name.get(REQUIRED_CPV2_GLASS_MAT)
+    if cglass is None:
+        cpv2_errs.append(f"{REQUIRED_CPV2_GLASS_MAT}:missing")
+    elif cglass.get("alphaMode") != "BLEND":
+        cpv2_errs.append(f"{REQUIRED_CPV2_GLASS_MAT}:alphaMode={cglass.get('alphaMode')}")
     check(
-        len(images) == EXPECTED_TEXTURE_COUNT and len(textures) == EXPECTED_TEXTURE_COUNT,
-        f"Embedded texture count OK: {len(images)} images / {len(textures)} textures == {EXPECTED_TEXTURE_COUNT}",
-        f"Embedded texture count mismatch: images={len(images)}, textures={len(textures)}, expected={EXPECTED_TEXTURE_COUNT}",
+        len(cpv2_errs) == 0,
+        f"Cockpit v2 PBR materials OK (4/4 mat_cpv2_* with albedo/normal/ORM/AO & glass BLEND)",
+        f"Cockpit v2 PBR materials check failed: {cpv2_errs}",
+    )
+
+    # 8. Embedded textures: 17 images / 18 textures, 17/17 square power-of-two
+    check(
+        len(images) == EXPECTED_IMAGE_COUNT and len(textures) == EXPECTED_TEXTURE_COUNT,
+        f"Embedded texture count OK: {len(images)} images / {len(textures)} textures "
+        f"(expected {EXPECTED_IMAGE_COUNT}/{EXPECTED_TEXTURE_COUNT})",
+        f"Embedded texture count mismatch: images={len(images)}, textures={len(textures)}, "
+        f"expected={EXPECTED_IMAGE_COUNT}/{EXPECTED_TEXTURE_COUNT}",
     )
 
     non_pot_images = []
@@ -573,8 +608,8 @@ def main() -> int:
             img_summaries.append(f"{iname}:{w}x{h}")
 
     check(
-        len(non_pot_images) == 0 and len(images) == EXPECTED_TEXTURE_COUNT,
-        f"Embedded textures square PoT OK ({len(images)}/{EXPECTED_TEXTURE_COUNT}): "
+        len(non_pot_images) == 0 and len(images) == EXPECTED_IMAGE_COUNT,
+        f"Embedded textures square PoT OK ({len(images)}/{EXPECTED_IMAGE_COUNT}): "
         + ", ".join(img_summaries),
         f"Non-square or non-PoT embedded images: {non_pot_images}",
     )

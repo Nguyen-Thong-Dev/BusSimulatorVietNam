@@ -187,9 +187,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.19")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.20")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.19"
+		ver = "0.1.20"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")

@@ -180,7 +180,7 @@ func _run_all() -> void:
 		var tex: Texture2D = GameTheme.get_skin_texture(sk)
 		if tex != null and tex.get_width() > 0 and tex.get_height() > 0: skins_ok += 1
 		else: missing_skins.append(sk)
-	_check("Check 1a: Version 0.1.19 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.19" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
+	_check("Check 1a: Version 0.1.20 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.20" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
 
 	var atlas: Texture2D = GameTheme.get_icon_atlas()
 	var atlas_ok: bool = (atlas != null and atlas.get_width() == 1024 and atlas.get_height() == 640)
@@ -246,21 +246,21 @@ func _run_all() -> void:
 	if ps != null and ps.has_method("ensure_shader_cache_version_currency"):
 		var abs_root: String = ProjectSettings.globalize_path(TMP_SC_ROOT)
 		_rm_dir_abs(abs_root); DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_SC_CACHE_DIR))
-		var old_c: String = "%s/stale_v0118.cache" % TMP_SC_CACHE_DIR
+		var old_c: String = "%s/stale_v0119.cache" % TMP_SC_CACHE_DIR
 		var f1: FileAccess = FileAccess.open(old_c, FileAccess.WRITE); if f1 != null: f1.store_string("stale"); f1.close()
-		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.18"); fst.close()
-		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.19", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.19"); fst.close()
+		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.20", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var rm1: bool = not FileAccess.file_exists(old_c)
 		var st_after: String = FileAccess.get_file_as_string(TMP_SC_STAMP_FILE).strip_edges()
-		var new_c: String = "%s/fresh_v0119.cache" % TMP_SC_CACHE_DIR
+		var new_c: String = "%s/fresh_v0120.cache" % TMP_SC_CACHE_DIR
 		var f2: FileAccess = FileAccess.open(new_c, FileAccess.WRITE); if f2 != null: f2.store_string("fresh"); f2.close()
-		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.19", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.20", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var kept: bool = FileAccess.file_exists(new_c)
 		_rm_dir_abs(abs_root)
 		var clean_sc: bool = not DirAccess.dir_exists_absolute(abs_root)
-		ota_ok = p1 and rm1 and st_after == "0.1.19" and (not p2) and kept and clean_sc
+		ota_ok = p1 and rm1 and st_after == "0.1.20" and (not p2) and kept and clean_sc
 		ota_diag = "p1=%s rm=%s stamp='%s' p2=%s kept=%s clean=%s" % [str(p1), str(rm1), st_after, str(p2), str(kept), str(clean_sc)]
-	_check("Check 2b: Isolated OTA 0.1.18 -> 0.1.19 shader cache purge & cleanup", ota_ok, ota_diag)
+	_check("Check 2b: Isolated OTA 0.1.19 -> 0.1.20 shader cache purge & cleanup", ota_ok, ota_diag)
 
 	# CHECK 3: MainMenu.tscn v0.1.18 Sidebar (>=80% vp), 64px TopBar, StyleBoxTexture & ToggleSwitches
 	var menu_ps: PackedScene = load("res://scenes/MainMenu.tscn") as PackedScene

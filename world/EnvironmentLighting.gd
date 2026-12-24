@@ -669,7 +669,7 @@ func _apply_sunset_preset(emit_time_signal: bool) -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_color = Color(0.95, 0.85, 0.75, 1.0)
 	_env.ambient_light_sky_contribution = 0.56
-	_env.ambient_light_energy = lerpf(0.56, 0.54, _wetness)
+	_env.ambient_light_energy = lerpf(0.75, 0.94, _wetness)
 
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL

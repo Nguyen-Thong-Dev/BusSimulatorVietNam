@@ -1,10 +1,9 @@
 extends RefCounted
 
-# BusVisual Single-Pass PBR Material Calibrator, Vertex-Attribute Sanitizer & Visual Attachments (v0.1.17)
+# BusVisual Single-Pass PBR Material Calibrator, Vertex-Attribute Sanitizer & Visual Attachments (v0.1.20)
 # Calibrates livery_body clearcoat/metallic/roughness, neutral glazing & charcoal cabin PBR
-# (v0.1.14 Anti-Blue-Veil), procedural cabin grain NoiseTexture2D normal, selective SteeringWheel
-# shadow casting, VISUAL_LAYER_* masks, zero vertex-attribute mismatches, sole child BusReflectionProbe
-# (UPDATE_ONCE), ContactShadowAO (Y=+0.03m DEPTH_DRAW_DISABLED), and headlight SpotLight3D rig.
+# (v0.1.14 Anti-Blue-Veil), preserves authored Cockpit v2 PBR (mat_cpv2_*), procedural grain normal,
+# selective SteeringWheel shadows, VISUAL_LAYER_* masks, 0 mismatches, BusReflectionProbe & Bi-LED.
 
 const COCKPIT_NODE_NAMES: Array[String] = [
 	"Cockpit_Interior",
@@ -306,6 +305,11 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 		var std: StandardMaterial3D = mat as StandardMaterial3D
 		var mat_name: String = std.resource_name.strip_edges()
 		var fmt: int = mesh_res.surface_get_format(s_idx)
+
+		if mat_name.begins_with("mat_cpv2_"):
+			if _material_has_attr_mismatch(std, fmt):
+				_apply_calibrated_override(mi, s_idx, std.duplicate() as StandardMaterial3D, fmt)
+			continue
 
 		if mat_name == "livery_body" or mat_name.begins_with("livery_body"):
 			if _shared_livery_material == null:

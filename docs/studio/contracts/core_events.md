@@ -1,6 +1,6 @@
 # Contract 1 — Core Autoloads, Layers, EventBus, ProfileState & Content Registry
 
-> **Active Version:** `0.1.19` | **Owner:** `eng-platform-devops`
+> **Active Version:** `0.1.20` | **Owner:** `eng-platform-devops`
 
 ---
 

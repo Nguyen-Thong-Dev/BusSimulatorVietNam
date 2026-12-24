@@ -488,6 +488,7 @@ def main() -> int:
         "tests/domains/test_architecture_facades.gd",
         "tests/domains/test_ui_v0118_mobile_redesign.gd",
         "tests/domains/test_v0119_camera_physics_ui.gd",
+        "tests/domains/test_v0120_cockpit_realism.gd",
         "docs/studio/PROJECT_STATE.md",
         "docs/studio/ARCHITECTURE_MAP.md",
         "docs/studio/STUDIO_CHARTER.md",

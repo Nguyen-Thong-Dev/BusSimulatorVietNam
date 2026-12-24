@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `51` shipped domain submodules (`v0.1.19`, `ADR-0007`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `51` shipped domain submodules (`v0.1.20`, `ADR-0007`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.19`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.1.20`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -20,7 +20,7 @@ C:\BusSimulatorVietNam\
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
 |   |-- ProfileState.gd (540 L)        # Persistent user save (SAVE_VERSION = 3, hud_scale + 9 seat/mirror keys)
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (320 L)        # Bilingual VI/EN lookup (172 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (321 L)        # Bilingual VI/EN lookup (173 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (145 L)               # Global tactile UI audio (5 dedicated players, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
@@ -36,7 +36,7 @@ C:\BusSimulatorVietNam\
 |   |                                  #   CameraCockpit1P (173), CameraExteriorModes (451), CameraMirrorRig (321)
 |   `-- vehicle/                       # [SHIPPED v0.1.17 — 10 submodules]:
 |                                      #   VehicleDrivetrain (492), EcasAirSuspension (482), SteeringAndEsc (412),
-|                                      #   AirBrakeThermal (332), RoadMicroProfile (63), BusMaterialCalibrator (481),
+|                                      #   AirBrakeThermal (332), RoadMicroProfile (63), BusMaterialCalibrator (500),
 |                                      #   BusLiveryLoader (137), BusCabinOptimizer (279), CockpitRayInteract (198),
 |                                      #   CockpitLcdRenderer (254)
 |
@@ -78,14 +78,15 @@ C:\BusSimulatorVietNam\
 |   `-- boot/                          # [v0.1.18 — 3 submodules]:
 |                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (379), LoadingSlideshowUI (511)
 |
-|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (18.10 MB, 0 B staging)
+|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (27.88 MB, 0 B staging)
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
-|   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd
+|   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd,
+|   |                                  # test_v0120_cockpit_realism.gd
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
-|                                      # bake_route_cache, generate_ui_skins_and_icons), blender, audio, studio workflows
+|                                      # bake_route_cache, generate_ui_skins_and_icons), blender/{bluesky_45,cockpit_v2}, audio, studio workflows
 `-- docs/studio/                       # 2-Tier Living Context (all active SSOT docs < 40 KB)
 ```
 

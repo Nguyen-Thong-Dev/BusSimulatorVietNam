@@ -1,12 +1,12 @@
 # Contract 2 — Official Coach Asset (`vn_bluesky_45`), PBR Materials & Heavy-Coach Physics
 
-> **Active Version:** `0.1.19` | **Owners:** `eng-vehicle-physics`, `art-blender-lead`
+> **Active Version:** `0.1.20` | **Owners:** `eng-vehicle-physics`, `art-blender-lead`
 
 ---
 
 ## 1. Official Primary Coach Asset (`vn_bluesky_45` — BlueSky 45 Touring)
 - **Production Paths (Staging Excluded From Mobile Exports):**
-  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 49,800` tris, `16` materials `CULL_BACK`, `9/9` square PoT textures compressed VRAM, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tires flush `Y = 0.0`, verified `25/25` by `tools/pipeline/verify_bus_asset.py`).
+  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 62,000` tris (`60,604` scene / `52,756` unique with `v0.1.20` Cockpit Realism), `19` materials `CULL_BACK`, `17` embedded square PoT images / `18` textures VRAM-compressed `compress/mode=2`, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tires flush `Y = 0.0`, verified `27/27` by `tools/pipeline/verify_bus_asset.py`).
   - 2K BUSSID Livery: `res://assets/textures/liveries/vn_bluesky_45_default.png` & `vn_bluesky_45_template.png` (`2048x2048` square).
   - Contact Shadow AO: `res://assets/textures/vehicles/bus_contact_ao.png` (`512x512` square RGBA8).
 - **Locked Envelope & Pivots (Godot local space):**
@@ -28,7 +28,8 @@
   - `mat_glass_tinted`: `TRANSPARENCY_ALPHA`, `Color(0.06, 0.08, 0.09, 0.32)`, `roughness 0.04`, `clearcoat 0.80`.
   - `mat_dash_vinyl`: neutral `Color(0.25, 0.25, 0.255)` (`|B-R| <= 0.015`), `roughness 0.74`, `metallic_specular 0.26`, `normal_scale 0.42`.
   - `mat_trim_black`: neutral `Color(0.22, 0.22, 0.225)`, `roughness 0.72`, `metallic_specular 0.28`, procedural seamless `NoiseTexture2D` normal (`0.38`).
-  - `mat_dash_trim`: neutral `Color(0.39, 0.39, 0.395)`, `metallic 0.12`, `roughness 0.44`.
+  - `mat_dash_trim`: neutral `Color(0.39, 0.39, 0.395)`, `metallic 0.12`, `roughness 0.44` (legacy fallback; replaced on `vn_bluesky_45` cockpit by `mat_cpv2_*` in `v0.1.20`).
+  - **Cockpit v2 Realism Pass-Through (`v0.1.20`, `mat_cpv2_*`):** `BusMaterialCalibrator` explicitly preserves all `mat_cpv2_*` materials (`mat_cpv2_cockpit`, `mat_cpv2_pad`, `mat_cpv2_grain`, `mat_cpv2_glass`) untouched (zero override of albedo/normal/AO/ORM textures, roughness, metallic, or `uv1_scale`; only sanitizing if a vertex-attribute mismatch exists) while retaining `VISUAL_LAYER_COCKPIT` and selective `SteeringWheel` `cast_shadow = ON`.
   - `SteeringWheel` casts real shadows (`cast_shadow = ON`); all other interior meshes `cast_shadow = OFF`.
   - Vertex-format sanitizer guarantees `count_material_attribute_mismatches() == 0`.
 - **Child `BusReflectionProbe` & `ContactShadowAO`:**

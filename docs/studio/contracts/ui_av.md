@@ -24,7 +24,7 @@
   - Separates visible camera sky (`!AT_CUBEMAP_PASS`) from IBL/reflection (`AT_CUBEMAP_PASS`) using `cubemap_ground_color` & `cubemap_blue_balance` (strictly ascending `smoothstep` edges for Apple Metal), slashing canopy blue cast by `-92.6%` while keeping outdoor sky vivid blue.
 - **Tonemap, Fog, Glow & Sun:**
   - `TONE_MAPPER_AGX` (`tonemap_white = 6.0`), `adjustment_contrast = 1.08`, `adjustment_saturation = 1.06-1.08`.
-  - Balanced `AMBIENT_SOURCE_SKY` + warm neutral fill (`Day: sky_contrib 0.55, energy 0.44 dry / 0.46 wet`; `Sunset: 0.56, 0.56 / 0.54`; `Night: 0.70, 0.35`) synced into `_mirror_env`.
+  - Balanced `AMBIENT_SOURCE_SKY` + warm neutral fill (`Day: sky_contrib 0.55, energy 0.44 dry / 0.46 wet`; `Sunset: 0.56, 0.75 dry / 0.94 wet`; `Night: 0.70, 0.35`) synced into `_mirror_env`.
   - Distance fog (`fog_aerial_perspective = 0.65-0.70` Day/Sunset, `0.55` Night), `Screen Glow` (`intensity 0.35, bloom 0.05, threshold 1.0`) ON for `medium` & `high`.
   - `SunMoonLight`: raking `-40 deg` warm `#FFF4E2` (`energy 1.60`, `PSSM 2 Splits`, `max_distance 70m`, `bias 0.05`, `normal_bias 1.5`, `layers = VISUAL_LAYER_MIRROR_SURFACE` excluding mirrors).
 - **Frozen `EnvironmentLighting` APIs:** `apply_graphics_quality(quality)`, `get_graphics_quality()`, `apply_anti_aliasing_mode(mode)`, `get_anti_aliasing_mode()`, `get_mirror_environment()`, `register_bus_reflection_probe(probe)`, `request_reflection_probe_update(pos)`, `get_reflection_probe()`, `is_wet_weather_active()`, `set_custom_hdri_panorama(tex)`, `compute_target_3d_scale(quality, is_mobile)`.
