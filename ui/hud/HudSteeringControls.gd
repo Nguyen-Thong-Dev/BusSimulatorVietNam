@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Realistic Banana-3 Steering Wheel Drag, Left/Right Arrows, Orientation-Aware Tilt Gyro
-# & Turn Signal Pill Controls + Renderer (v0.1.17)
+# Realistic Banana-3 Steering Wheel Drag, Left/Right Sculpted Pads, Orientation-Aware Tilt Gyro
+# & Frosted Glass Turn Signal Tiles with HD Icon Atlas (v0.1.18)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
@@ -110,12 +110,12 @@ func try_pointer_down(
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
 
-	if lay.rect_turn_l.grow(3.0).has_point(pos):
+	if lay.rect_turn_l.grow(4.0).has_point(pos):
 		GameTheme.emit_ui_sfx("ui_click")
 		toggle_turn_signal(-1, bus, current_turn_dir)
 		active_fingers[finger_id] = {"role": "consumed"}
 		return true
-	if lay.rect_turn_r.grow(3.0).has_point(pos):
+	if lay.rect_turn_r.grow(4.0).has_point(pos):
 		GameTheme.emit_ui_sfx("ui_click")
 		toggle_turn_signal(1, bus, current_turn_dir)
 		active_fingers[finger_id] = {"role": "consumed"}
@@ -151,7 +151,6 @@ func update_wheel_from_pos(state: Dictionary, pos: Vector2, rect_steer_box: Rect
 			var prev_ang: float = float(state.get("prev_angle", cur_ang))
 			var delta_ang: float = wrapf(cur_ang - prev_ang, -PI, PI)
 			state["prev_angle"] = cur_ang
-			# ~382 deg rim rotation at 0.50 sensitivity -> full lock (-1..+1)
 			var max_rad: float = deg_to_rad(WHEEL_MAX_VISUAL_DEG * 0.85)
 			touch_steer = clampf(touch_steer + (delta_ang / maxf(max_rad, 0.5)) * sens_mult, -1.0, 1.0)
 	else:
@@ -206,8 +205,7 @@ func update_steering(dt: float, steer_mode: int) -> float:
 
 # --- Static Layer 0 Draw Passes ---
 
-func draw_static_atlas(
-	canvas: CanvasItem,
+func queue_static_skins(
 	b: _BatcherScript,
 	lay: _LayoutScript,
 	steer_mode: int,
@@ -216,49 +214,63 @@ func draw_static_atlas(
 	hazard_on: bool,
 	blink_turn: bool
 ) -> void:
+	var c_ga: Color = Color(1.0, 1.0, 1.0, ga)
 	if steer_mode == GameConstants.SteeringMode.BUTTONS:
 		var l_active: bool = touch_btn_left or final_steer < -0.15
 		var r_active: bool = touch_btn_right or final_steer > 0.15
-		b.draw_box_on(canvas, lay.rect_btn_steer_l, b.mod_a(_BatcherScript.COL_AMBER if l_active else _BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if l_active else _BatcherScript.COL_RIM_IDLE, ga), 10, 2 if l_active else 1)
-		b.draw_box_on(canvas, lay.rect_btn_steer_r, b.mod_a(_BatcherScript.COL_AMBER if r_active else _BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if r_active else _BatcherScript.COL_RIM_IDLE, ga), 10, 2 if r_active else 1)
+		if l_active:
+			b.queue_amber_tile(lay.rect_btn_steer_l, c_ga)
+		else:
+			b.queue_glass_card(lay.rect_btn_steer_l, c_ga)
+		if r_active:
+			b.queue_amber_tile(lay.rect_btn_steer_r, c_ga)
+		else:
+			b.queue_glass_card(lay.rect_btn_steer_r, c_ga)
+		var ic_s: float = minf(lay.rect_btn_steer_l.size.x * 0.56, lay.rect_btn_steer_l.size.y * 0.52)
+		b.queue_atlas_icon(Rect2(lay.rect_btn_steer_l.position.x + (lay.rect_btn_steer_l.size.x - ic_s) * 0.5, lay.rect_btn_steer_l.position.y + 14.0, ic_s, ic_s), "turn_left", b.mod_a(_BatcherScript.COL_WHITE, ga))
+		b.queue_atlas_icon(Rect2(lay.rect_btn_steer_r.position.x + (lay.rect_btn_steer_r.size.x - ic_s) * 0.5, lay.rect_btn_steer_r.position.y + 14.0, ic_s, ic_s), "turn_right", b.mod_a(_BatcherScript.COL_WHITE, ga))
 	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
-		b.draw_box_on(canvas, lay.rect_gyro_cal, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 8, 1)
-		b.draw_box_on(canvas, lay.rect_gyro_bar, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_RIM_IDLE, ga), 8, 1)
+		b.queue_glass_card(lay.rect_gyro_cal, c_ga)
+		b.queue_glass_card(lay.rect_gyro_bar, c_ga)
+		var gy_ic_sz: float = minf(26.0, lay.rect_gyro_cal.size.y - 10.0)
+		b.queue_atlas_icon(Rect2(lay.rect_gyro_cal.position + Vector2(10.0, (lay.rect_gyro_cal.size.y - gy_ic_sz) * 0.5), Vector2(gy_ic_sz, gy_ic_sz)), "gyro", b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
 
+	# Soft frosted rounded Turn Signal tiles above Steering Wheel with bold solid HD arrows
 	var tl_active: bool = (turn_dir < 0 or hazard_on)
 	var tl_lit: bool = tl_active and blink_turn
-	b.draw_box_on(canvas, lay.rect_turn_l, b.mod_a(_BatcherScript.COL_AMBER if tl_lit else _BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if tl_active else _BatcherScript.COL_RIM_IDLE, ga), 9, 2 if tl_active else 1)
+	if tl_lit:
+		b.queue_amber_tile(lay.rect_turn_l, c_ga)
+	else:
+		b.queue_glass_card(lay.rect_turn_l, Color(1.0, 0.90, 0.76, ga) if tl_active else c_ga)
+
 	var tr_active: bool = (turn_dir > 0 or hazard_on)
 	var tr_lit: bool = tr_active and blink_turn
-	b.draw_box_on(canvas, lay.rect_turn_r, b.mod_a(_BatcherScript.COL_AMBER if tr_lit else _BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if tr_active else _BatcherScript.COL_RIM_IDLE, ga), 9, 2 if tr_active else 1)
+	if tr_lit:
+		b.queue_amber_tile(lay.rect_turn_r, c_ga)
+	else:
+		b.queue_glass_card(lay.rect_turn_r, Color(1.0, 0.90, 0.76, ga) if tr_active else c_ga)
+
+	var tl_sz: float = minf(lay.rect_turn_l.size.x, lay.rect_turn_l.size.y) * 0.72
+	b.queue_atlas_icon(
+		Rect2(lay.rect_turn_l.position.x + (lay.rect_turn_l.size.x - tl_sz) * 0.5, lay.rect_turn_l.position.y + (lay.rect_turn_l.size.y - tl_sz) * 0.5, tl_sz, tl_sz),
+		"turn_left",
+		b.mod_a(_BatcherScript.COL_WHITE if tl_lit else (_BatcherScript.COL_AMBER_HI if tl_active else Color(0.92, 0.94, 0.97, 0.94)), ga)
+	)
+	b.queue_atlas_icon(
+		Rect2(lay.rect_turn_r.position.x + (lay.rect_turn_r.size.x - tl_sz) * 0.5, lay.rect_turn_r.position.y + (lay.rect_turn_r.size.y - tl_sz) * 0.5, tl_sz, tl_sz),
+		"turn_right",
+		b.mod_a(_BatcherScript.COL_WHITE if tr_lit else (_BatcherScript.COL_AMBER_HI if tr_active else Color(0.92, 0.94, 0.97, 0.94)), ga)
+	)
 
 
-func push_static_vectors(
-	b: _BatcherScript,
-	lay: _LayoutScript,
-	steer_mode: int,
-	ga: float,
-	turn_dir: int,
-	hazard_on: bool,
-	blink_turn: bool
-) -> void:
-	if steer_mode == GameConstants.SteeringMode.BUTTONS:
-		b.push_icon(Rect2(lay.rect_btn_steer_l.position + Vector2(16.0, 12.0), Vector2(lay.rect_btn_steer_l.size.x - 32.0, 48.0)), "arrow_left", b.mod_a(_BatcherScript.COL_WHITE, ga), 1.2)
-		b.push_icon(Rect2(lay.rect_btn_steer_r.position + Vector2(16.0, 12.0), Vector2(lay.rect_btn_steer_r.size.x - 32.0, 48.0)), "arrow_right", b.mod_a(_BatcherScript.COL_WHITE, ga), 1.2)
-	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
-		var gy_ic_sz: float = minf(24.0, lay.rect_gyro_cal.size.y - 10.0)
-		b.push_icon(Rect2(lay.rect_gyro_cal.position + Vector2(8.0, (lay.rect_gyro_cal.size.y - gy_ic_sz) * 0.5), Vector2(gy_ic_sz, gy_ic_sz)), "gyro", b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 1.0)
+func push_static_vectors(b: _BatcherScript, lay: _LayoutScript, steer_mode: int, ga: float) -> void:
+	if steer_mode == GameConstants.SteeringMode.TILT_GYRO:
 		var track_y: float = lay.rect_gyro_bar.position.y + lay.rect_gyro_bar.size.y * 0.62
 		var x_l: float = lay.rect_gyro_bar.position.x + 14.0
 		var x_r: float = lay.rect_gyro_bar.end.x - 14.0
 		var x_mid: float = (x_l + x_r) * 0.5
-		b.push_seg(Vector2(x_l, track_y), Vector2(x_r, track_y), 4.0, b.mod_a(Color(0.32, 0.35, 0.40, 0.90), ga))
-		b.push_seg(Vector2(x_mid, track_y - 9.0), Vector2(x_mid, track_y + 9.0), 2.0, b.mod_a(_BatcherScript.COL_MUTED, ga))
-
-	var tl_lit: bool = (turn_dir < 0 or hazard_on) and blink_turn
-	var tr_lit: bool = (turn_dir > 0 or hazard_on) and blink_turn
-	b.push_icon(lay.rect_turn_l.grow(-7.0), "turn_left", b.mod_a(_BatcherScript.COL_WHITE if tl_lit else Color(0.88, 0.90, 0.94, 0.92), ga), 1.0)
-	b.push_icon(lay.rect_turn_r.grow(-7.0), "turn_right", b.mod_a(_BatcherScript.COL_WHITE if tr_lit else Color(0.88, 0.90, 0.94, 0.92), ga), 1.0)
+		b.push_seg(Vector2(x_l, track_y), Vector2(x_r, track_y), 4.5, b.mod_a(Color(0.32, 0.35, 0.40, 0.90), ga))
+		b.push_seg(Vector2(x_mid, track_y - 10.0), Vector2(x_mid, track_y + 10.0), 2.2, b.mod_a(_BatcherScript.COL_MUTED, ga))
 
 
 func draw_static_text_body(
@@ -271,12 +283,13 @@ func draw_static_text_body(
 	is_en: bool
 ) -> void:
 	if steer_mode == GameConstants.SteeringMode.BUTTONS:
-		canvas.draw_string(f_body, Vector2(lay.rect_btn_steer_l.position.x, lay.rect_btn_steer_l.end.y - 10.0), "LEFT" if is_en else "TRÁI", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_btn_steer_l.size.x, 12, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		canvas.draw_string(f_body, Vector2(lay.rect_btn_steer_r.position.x, lay.rect_btn_steer_r.end.y - 10.0), "RIGHT" if is_en else "PHẢI", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_btn_steer_r.size.x, 12, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		var btn_fs: int = 12 if lay.is_compact_aspect else 14
+		canvas.draw_string(f_body, Vector2(lay.rect_btn_steer_l.position.x, lay.rect_btn_steer_l.end.y - 12.0), "LEFT" if is_en else "TRÁI", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_btn_steer_l.size.x, btn_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_body, Vector2(lay.rect_btn_steer_r.position.x, lay.rect_btn_steer_r.end.y - 12.0), "RIGHT" if is_en else "PHẢI", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_btn_steer_r.size.x, btn_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
 	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
-		var gy_fs: int = 10 if lay.rect_gyro_cal.size.x < 150.0 else 11
-		canvas.draw_string(f_body, Vector2(lay.rect_gyro_cal.position.x + 30.0, lay.rect_gyro_cal.position.y + lay.rect_gyro_cal.size.y * 0.5 + 4.5), "ZERO GYRO" if is_en else "CÂN BẰNG 0", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gyro_cal.size.x - 34.0, gy_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		canvas.draw_string(f_body, Vector2(lay.rect_gyro_bar.position.x, lay.rect_gyro_bar.position.y + 16.0), "TILT GYRO" if is_en else "NGHIÊNG MÁY", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gyro_bar.size.x, 10, b.mod_a(_BatcherScript.COL_MUTED, ga))
+		var gy_fs: int = 10 if lay.rect_gyro_cal.size.x < 155.0 else 12
+		canvas.draw_string(f_body, Vector2(lay.rect_gyro_cal.position.x + 34.0, lay.rect_gyro_cal.position.y + lay.rect_gyro_cal.size.y * 0.5 + 4.5), "ZERO GYRO" if is_en else "CÂN BẰNG 0", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gyro_cal.size.x - 40.0, gy_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_body, Vector2(lay.rect_gyro_bar.position.x, lay.rect_gyro_bar.position.y + 18.0), "TILT GYRO" if is_en else "NGHIÊNG MÁY", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gyro_bar.size.x, 11, b.mod_a(_BatcherScript.COL_MUTED, ga))
 
 
 # --- Dynamic Layer 1 Draw Passes ---
@@ -287,7 +300,7 @@ func draw_dynamic_wheel_texture(dyn_canvas: CanvasItem, lay: _LayoutScript, stee
 	var wc: Vector2 = lay.rect_steer_box.get_center()
 	var half_sz: Vector2 = lay.rect_steer_box.size * 0.5
 	var visual_rad: float = deg_to_rad(final_steer * WHEEL_MAX_VISUAL_DEG)
-	var alpha: float = 0.48 if hud_clean_mode else (0.98 if touch_steer_active else 0.90)
+	var alpha: float = 0.48 if hud_clean_mode else (0.98 if touch_steer_active else 0.92)
 	dyn_canvas.draw_set_transform(wc, visual_rad, Vector2.ONE)
 	dyn_canvas.draw_texture_rect(tex_steering_wheel, Rect2(-half_sz, lay.rect_steer_box.size), false, Color(1.0, 1.0, 1.0, alpha))
 	dyn_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -297,22 +310,20 @@ func push_dynamic_vectors(b: _BatcherScript, lay: _LayoutScript, steer_mode: int
 	if steer_mode == GameConstants.SteeringMode.WHEEL:
 		if tex_steering_wheel == null:
 			_push_steering_wheel_fallback(b, lay, ga)
-		else:
+		elif absf(final_steer) > 0.02:
 			var wc: Vector2 = lay.rect_steer_box.get_center()
 			var wr: float = lay.rect_steer_box.size.x * 0.5 + 3.0
-			b.push_arc(wc, wr, 0.0, TAU, 32, 1.5, b.mod_a(_BatcherScript.COL_RIM_SUBTLE, ga))
-			if absf(final_steer) > 0.02:
-				var a0: float = -PI * 0.5
-				var a1: float = a0 + final_steer * (PI * 0.48)
-				b.push_arc(wc, wr, minf(a0, a1), maxf(a0, a1), 18, 3.2, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
+			var a0: float = -PI * 0.5
+			var a1: float = a0 + final_steer * (PI * 0.48)
+			b.push_arc(wc, wr, minf(a0, a1), maxf(a0, a1), 20, 3.6, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
 	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
 		var track_y: float = lay.rect_gyro_bar.position.y + lay.rect_gyro_bar.size.y * 0.62
 		var x_l: float = lay.rect_gyro_bar.position.x + 14.0
 		var x_r: float = lay.rect_gyro_bar.end.x - 14.0
 		var x_mid: float = (x_l + x_r) * 0.5
 		var dot_x: float = lerpf(x_l, x_r, (final_steer + 1.0) * 0.5)
-		b.push_seg(Vector2(x_mid, track_y), Vector2(dot_x, track_y), 5.0, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
-		b.push_disc(Vector2(dot_x, track_y), 8.5, 16, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		b.push_seg(Vector2(x_mid, track_y), Vector2(dot_x, track_y), 5.5, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
+		b.push_disc(Vector2(dot_x, track_y), 9.0, 16, b.mod_a(_BatcherScript.COL_WHITE, ga))
 
 
 func _push_steering_wheel_fallback(b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:

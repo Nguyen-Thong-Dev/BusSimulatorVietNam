@@ -18,9 +18,9 @@ C:\BusSimulatorVietNam\
 |   |-- EventBus.gd                    # Frozen global signal bus
 |   |-- GameConstants.gd               # Frozen layers, enums, budgets & DlcPackStatus
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
-|   |-- ProfileState.gd (506 L)        # Persistent user save (SAVE_VERSION = 3)
+|   |-- ProfileState.gd (511 L)        # Persistent user save (SAVE_VERSION = 3, incl. hud_scale)
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (291 L)        # Bilingual VI/EN lookup (147 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (296 L)        # Bilingual VI/EN lookup (152 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (145 L)               # Global tactile UI audio (5 dedicated players, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
@@ -50,38 +50,40 @@ C:\BusSimulatorVietNam\
 |   |-- traffic/                       # [v0.2.0 NEXT] TrafficManager, MotorbikeAI, VehicleAI, TrafficLights
 |   `-- economy/                       # [v0.2.0 NEXT] BotTollGate, TerminalBoarding, EconomyManager
 |
-|-- ui/                                # Commercial BUSSID UI/UX (eng-ux-av)
-|   |-- GameTheme.gd (225 L)           # Industrial charcoal + amber theme & OFL fonts
+|-- ui/                                # Commercial BUSSID x ToE3 Sculpted Mobile UI/UX (eng-ux-av)
+|   |-- GameTheme.gd (378 L)           # 26 9-slice satin-metal skins, 40-icon HD atlas & OFL fonts
+|   |-- ToggleSwitch.gd (136 L)        # Smooth animated mobile toggle switch (Button subclass)
 |   |-- VectorIconDrawer.gd (677 L)    # Procedural vector icons (0-Emoji Gate)
-|   |-- DrivingHUD.gd (356 L)          # Thin Facade -> ui/hud/*
-|   |-- SettingsModal.gd (392 L)       # Thin Facade -> ui/settings/*
-|   |-- PauseMenu.gd (364 L)           # Dedicated in-game pause modal
-|   |-- TelemetryOverlay.gd (497 L)    # Delegates 4-wheel/G-force drawing -> ui/hud/TelemetryChartDrawer
-|   |-- hud/                           # [SHIPPED v0.1.17 — 8 submodules]:
-|   |                                  #   HudSdfBatcher (612), HudLayout (479), HudMiniMap2D (265),
-|   |                                  #   HudSteeringControls (335), HudPedalsGearbox (280), HudActionClusters (689),
-|   |                                  #   HudTopCluster (513), TelemetryChartDrawer (431)
-|   |-- settings/                      # [SHIPPED v0.1.17 — 6 submodules]:
-|   |                                  #   LiveryPngValidator (88), SettingsTabSteer (173), SettingsTabVehicle (463),
-|   |                                  #   SettingsTabVisual (273), SettingsTabSound (173), SettingsTabOther (256)
-|   `-- menu/                          # [SHIPPED v0.1.17 — 6 submodules]:
-|                                      #   MenuTopBar (483), MenuSidebar (350), Garage3DTurntable (685),
-|                                      #   GarageCustomizeDrawer (493), FreeDrivePickerDialog (414), MenuSoonDialogs (310)
+|   |-- DrivingHUD.gd (370 L)          # Thin Facade -> ui/hud/*
+|   |-- SettingsModal.gd (388 L)       # Thin Facade -> ui/settings/*
+|   |-- PauseMenu.gd (367 L)           # Dedicated in-game pause modal (520x476)
+|   |-- TelemetryOverlay.gd (495 L)    # Delegates 4-wheel/G-force drawing -> ui/hud/TelemetryChartDrawer
+|   |-- hud/                           # [v0.1.18 — 8 submodules]:
+|   |                                  #   HudSdfBatcher (586), HudLayout (547), HudMiniMap2D (282),
+|   |                                  #   HudSteeringControls (346), HudPedalsGearbox (324), HudActionClusters (729),
+|   |                                  #   HudTopCluster (560), TelemetryChartDrawer (431)
+|   |-- settings/                      # [v0.1.18 — 6 submodules]:
+|   |                                  #   LiveryPngValidator (88), SettingsTabSteer (175), SettingsTabVehicle (476),
+|   |                                  #   SettingsTabVisual (308), SettingsTabSound (172), SettingsTabOther (257)
+|   `-- menu/                          # [v0.1.18 — 6 submodules]:
+|                                      #   MenuTopBar (597), MenuSidebar (372), Garage3DTurntable (685),
+|                                      #   GarageCustomizeDrawer (545), FreeDrivePickerDialog (436), MenuSoonDialogs (317)
 |
 |-- scenes/                            # Entry scenes & thin coordinators (eng-ux-av)
 |   |-- BootSplash.tscn / .gd (369 L)  # Thin Facade -> scenes/boot/*
-|   |-- MainMenu.tscn / .gd (359 L)    # Thin Facade -> ui/menu/*
+|   |-- MainMenu.tscn / .gd (374 L)    # Thin Facade -> ui/menu/*
 |   |-- Main.tscn / .gd (443 L)        # Driving world coordinator
-|   `-- boot/                          # [SHIPPED v0.1.17 — 3 submodules]:
-|                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (379), LoadingSlideshowUI (501)
+|   `-- boot/                          # [v0.1.18 — 3 submodules]:
+|                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (379), LoadingSlideshowUI (511)
 |
-|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (17.85 MB, 0 B staging)
+|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (18.10 MB, 0 B staging)
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
-|   |-- domains/                       # [SHIPPED v0.1.17] test_dlc_registry.gd (324 L), test_architecture_facades.gd (326 L)
+|   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
+|   |                                  # test_ui_v0118_mobile_redesign.gd (v0.1.18 UI/UX redesign)
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
-|                                      # bake_route_cache), blender, audio, studio workflows (wave_dispatch, release_gate)
+|                                      # bake_route_cache, generate_ui_skins_and_icons), blender, audio, studio workflows
 `-- docs/studio/                       # 2-Tier Living Context (all active SSOT docs < 40 KB)
 ```
 
@@ -107,4 +109,4 @@ C:\BusSimulatorVietNam\
 ## 3. Data-Driven Content Registry, Staging Hygiene & Domain Test Tiering (Active)
 - **Content Registry (`core/registry/*`):** Buses (`data/buses.json` + drop-in `data/buses/*.json`), routes (`data/routes.json` + `data/route_manifests/*.json`), economy, and optional `data/traffic.json` register dynamically and auto-refresh on `EventBus.dlc_pack_status_changed(MOUNTED)`. `static_audit.py` validates active manifest asset paths automatically.
 - **Asset Staging Hygiene:** `_staging/` (gitignored + `.gdignore` + excluded in `export_presets.cfg`) stores local Blender/QA work; `static_audit.py` & `verify_bus_asset.py` hard-fail if any non-`.gdignore` file enters `assets/models/buses/staging/`.
-- **Domain Test Tiering:** New features add tests to `tests/smoke/` (`< 60s` fast gate) or `tests/domains/` (`<= 800` L per domain: `test_dlc_registry.gd`, `test_architecture_facades.gd`, and upcoming `test_traffic_economy.gd` in `v0.2.0`).
+- **Domain Test Tiering:** New features add tests to `tests/smoke/` (`< 60s` fast gate) or `tests/domains/` (`<= 800` L per domain: `test_dlc_registry.gd`, `test_architecture_facades.gd`, `test_ui_v0118_mobile_redesign.gd`, and upcoming `test_traffic_economy.gd` in `v0.2.0`).

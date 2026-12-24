@@ -1,17 +1,21 @@
 extends RefCounted
 
-# Left BUSSID Play/Management Sidebar, Bottom-Right Vehicle Status Card & Drag Hint
+# Full-Height Docked Commercial Left Rail, Vehicle Status Card & Drag Hint (v0.1.18)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# Uses single-draw-call BatchChromePainter and DataCatalog-driven bus display metadata.
+# - 264px wide full-height satin-glass sidebar rail stretching from TopBar+10 to vp.y-12
+# - Renders all 9-slice skins, pills, divider/condition bar & solid HD icons through shared
+#   SkinBatchLayer so total MainMenu Live Forward Mobile Vulkan Draw Calls stay well < 80 DC!
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 
-# Public references exposed to MainMenu Thin Facade (inspected by Wave 4 audit tests)
+const SIDEBAR_WIDTH_PX: float = 264.0
+const VCARD_WIDTH_PX: float = 310.0
+
+# Public references exposed to MainMenu Thin Facade (inspected by Wave 4 & facade tests)
 var btn_free_mode: Button = null
 var btn_garage: Button = null
 
-var _left_sidebar: Control = null
-var _sidebar_painter: _TopBarScript.BatchChromePainter = null
+var _left_sidebar: PanelContainer = null
 var _lbl_sec_play: Label = null
 var _btn_career_mode: Button = null
 var _btn_tour_mode: Button = null
@@ -21,8 +25,7 @@ var _btn_shop: Button = null
 var _btn_driver: Button = null
 var _soon_badges: Array[Label] = []
 
-var _vehicle_card: Control = null
-var _vcard_painter: _TopBarScript.BatchChromePainter = null
+var _vehicle_card: PanelContainer = null
 var _lbl_bus_title: Label = null
 var _lbl_health_val: Label = null
 var _lbl_bus_load: Label = null
@@ -30,137 +33,151 @@ var _lbl_bus_load: Label = null
 var _drag_hint_panel: PanelContainer = null
 var _lbl_drag_hint: Label = null
 
-var _sb_empty: StyleBoxEmpty = null
 var _buttons: Array[Button] = []
 var _panels: Array[PanelContainer] = []
 
 
-func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> void:
-	_sb_empty = styles.get("empty", null) as StyleBoxEmpty
-	var sb_hint: StyleBoxFlat = styles.get("hint", null) as StyleBoxFlat
+func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: Dictionary, callbacks: Dictionary) -> void:
+	var sb_pill: StyleBox = styles.get("pill_soon", null) as StyleBox
 
-	# --- Left Sidebar Panel (width = 204px, 1 batched bevel painter for all 7 buttons) ---
-	_left_sidebar = Control.new()
+	# --- Full-Height Docked Left Sidebar Rail (264px wide, ~85% screen height) ---
+	_left_sidebar = PanelContainer.new()
 	_left_sidebar.name = "LeftSidebar"
+	_left_sidebar.add_theme_stylebox_override("panel", styles.get("empty_pad_14_14", null) as StyleBox)
+	_panels.append(_left_sidebar)
 	chrome_root.add_child(_left_sidebar)
-
-	_sidebar_painter = _TopBarScript.BatchChromePainter.new()
-	_sidebar_painter.name = "SidebarPainter"
-	_sidebar_painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_sidebar_painter.panel_bg = Color(0.115, 0.125, 0.145, 0.93)
-	_sidebar_painter.panel_border = GameTheme.COL_AMBER_BORDER
-	_sidebar_painter.panel_border_w = 2.0
-	_left_sidebar.add_child(_sidebar_painter)
-
-	var side_margin: MarginContainer = MarginContainer.new()
-	side_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	side_margin.add_theme_constant_override("margin_left", 10)
-	side_margin.add_theme_constant_override("margin_right", 10)
-	side_margin.add_theme_constant_override("margin_top", 10)
-	side_margin.add_theme_constant_override("margin_bottom", 8)
-	_left_sidebar.add_child(side_margin)
+	if batcher != null:
+		batcher.register_panel(_left_sidebar, styles.get("panel_sidebar", null) as StyleBox)
 
 	var side_v: VBoxContainer = VBoxContainer.new()
-	side_v.add_theme_constant_override("separation", 6)
-	side_margin.add_child(side_v)
+	side_v.add_theme_constant_override("separation", 8)
+	_left_sidebar.add_child(side_v)
 
 	_lbl_sec_play = _add_section_header(side_v, "CHƠI GAME")
 
-	btn_free_mode = _TopBarScript.create_batched_text_button(
-		_sidebar_painter, _sb_empty, "Lái Tự Do",
-		GameTheme.COL_PLAY_FREE, GameTheme.COL_PLAY_FREE_HL,
-		GameTheme.COL_PLAY_FREE_HL, Color(0.56, 0.95, 0.56, 1.0),
-		Vector2(184.0, 38.0), 14, true, _buttons
+	btn_free_mode = _TopBarScript.make_batched_btn(
+		batcher, styles, "Lái Tự Do", "emerald", Vector2(234.0, 54.0), 17, true, _buttons, "empty_btn_left_wide"
 	)
 	btn_free_mode.name = "FreeModeButton"
+	btn_free_mode.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_connect_cb(btn_free_mode, callbacks, "free_mode")
 	side_v.add_child(btn_free_mode)
+	if batcher != null:
+		batcher.register_icon(btn_free_mode, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 14.0, 24.0)
 
-	_btn_career_mode = _create_badged_btn(side_v, "CareerModeButton", "Sự Nghiệp", GameTheme.COL_PLAY_CAREER, GameTheme.COL_PLAY_CAREER_HL, GameTheme.COL_PLAY_CAREER_HL, 38.0, "soon_career_desc", callbacks)
-	_btn_tour_mode = _create_badged_btn(side_v, "TourModeButton", "Tuyến Du Lịch", GameTheme.COL_PLAY_TOUR, GameTheme.COL_PLAY_TOUR_HL, GameTheme.COL_PLAY_TOUR_HL, 38.0, "soon_tour_desc", callbacks)
-	_btn_multi_mode = _create_badged_btn(side_v, "MultiplayerModeButton", "Đa Người Chơi", GameTheme.COL_PLAY_MULTI, GameTheme.COL_PLAY_MULTI_HL, GameTheme.COL_PLAY_MULTI_HL, 38.0, "soon_multi_desc", callbacks)
+	_btn_career_mode = _create_badged_btn(
+		side_v, batcher, styles, "CareerModeButton", "Sự Nghiệp", "cobalt", "career_brief",
+		48.0, "soon_career_desc", sb_pill, callbacks
+	)
+	_btn_tour_mode = _create_badged_btn(
+		side_v, batcher, styles, "TourModeButton", "Tuyến Du Lịch", "violet", "tour_route",
+		48.0, "soon_tour_desc", sb_pill, callbacks
+	)
+	_btn_multi_mode = _create_badged_btn(
+		side_v, batcher, styles, "MultiplayerModeButton", "Đa Người Chơi", "magenta", "multiplayer",
+		48.0, "soon_multi_desc", sb_pill, callbacks
+	)
+
+	var sec_gap: Control = Control.new()
+	sec_gap.custom_minimum_size = Vector2(0.0, 6.0)
+	sec_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_v.add_child(sec_gap)
 
 	_lbl_sec_mgmt = _add_section_header(side_v, "QUẢN LÝ")
 
-	btn_garage = _TopBarScript.create_batched_text_button(
-		_sidebar_painter, _sb_empty, "Gara Xe",
-		Color(0.26, 0.25, 0.24, 0.98), Color(0.36, 0.31, 0.24, 1.0),
-		GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.80, 0.35, 1.0),
-		Vector2(184.0, 38.0), 14, true, _buttons
+	btn_garage = _TopBarScript.make_batched_btn(
+		batcher, styles, "Gara Xe", "amber", Vector2(234.0, 50.0), 16, true, _buttons, "empty_btn_left_wide"
 	)
 	btn_garage.name = "GarageButton"
+	btn_garage.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_connect_cb(btn_garage, callbacks, "enter_garage")
 	side_v.add_child(btn_garage)
+	if batcher != null:
+		batcher.register_icon(btn_garage, "garage_wrench", Color(1.0, 0.99, 0.95, 1.0), "left", 14.0, 24.0)
 
-	_btn_shop = _create_badged_btn(side_v, "ShopButton", "Cửa Hàng", GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, 36.0, "soon_shop_desc", callbacks)
-	_btn_driver = _create_badged_btn(side_v, "DriverButton", "Tài Xế", GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, 36.0, "soon_driver_desc", callbacks)
+	_btn_shop = _create_badged_btn(
+		side_v, batcher, styles, "ShopButton", "Cửa Hàng", "steel", "gift",
+		46.0, "soon_shop_desc", sb_pill, callbacks
+	)
+	_btn_driver = _create_badged_btn(
+		side_v, batcher, styles, "DriverButton", "Tài Xế", "steel", "driver_user",
+		46.0, "soon_driver_desc", sb_pill, callbacks
+	)
 
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.16")).strip_edges()
+	var bottom_spacer: Control = Control.new()
+	bottom_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_v.add_child(bottom_spacer)
+
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
 	var lbl_ver: Label = Label.new()
 	lbl_ver.name = "VersionLabel"
-	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.16")
+	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.18")
 	lbl_ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	GameTheme.style_label(lbl_ver, 10, GameTheme.COL_TEXT_MUTED, true, false)
+	GameTheme.style_label(lbl_ver, 12, Color(0.58, 0.62, 0.70, 0.85), true, true)
 	side_v.add_child(lbl_ver)
 
-	# --- Bottom-Right Vehicle Info Card (width = 252px, batched painter) ---
-	_vehicle_card = Control.new()
+	# --- Bottom-Right Vehicle Info Card (310px wide sculpted satin-glass card) ---
+	_vehicle_card = PanelContainer.new()
 	_vehicle_card.name = "VehicleInfoCard"
+	_vehicle_card.add_theme_stylebox_override("panel", styles.get("empty_pad_16_12", null) as StyleBox)
+	_panels.append(_vehicle_card)
 	chrome_root.add_child(_vehicle_card)
-
-	_vcard_painter = _TopBarScript.BatchChromePainter.new()
-	_vcard_painter.name = "VCardPainter"
-	_vcard_painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_vcard_painter.panel_bg = Color(0.105, 0.115, 0.135, 0.90)
-	_vcard_painter.panel_border = Color(0.76, 0.48, 0.12, 0.88)
-	_vcard_painter.panel_border_w = 1.5
-	_vcard_painter.extra_rects.append({"rect": Rect2(12.0, 33.0, 228.0, 2.0), "bg": GameTheme.COL_AMBER})
-	_vehicle_card.add_child(_vcard_painter)
-
-	var vcard_margin: MarginContainer = MarginContainer.new()
-	vcard_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vcard_margin.add_theme_constant_override("margin_left", 12)
-	vcard_margin.add_theme_constant_override("margin_right", 12)
-	vcard_margin.add_theme_constant_override("margin_top", 8)
-	vcard_margin.add_theme_constant_override("margin_bottom", 8)
-	_vehicle_card.add_child(vcard_margin)
+	if batcher != null:
+		batcher.register_panel(_vehicle_card, styles.get("panel_sidebar", null) as StyleBox)
 
 	var vcard_v: VBoxContainer = VBoxContainer.new()
 	vcard_v.add_theme_constant_override("separation", 6)
-	vcard_margin.add_child(vcard_v)
+	_vehicle_card.add_child(vcard_v)
 
 	_lbl_bus_title = Label.new()
 	_lbl_bus_title.name = "BusTitleLabel"
 	_lbl_bus_title.text = "BlueSky 45 Touring"
 	_lbl_bus_title.clip_text = true
-	GameTheme.style_label(_lbl_bus_title, 16, GameTheme.COL_TEXT_PRIMARY, true, true)
+	GameTheme.style_label(_lbl_bus_title, 19, GameTheme.COL_TEXT_PRIMARY, true, true)
 	vcard_v.add_child(_lbl_bus_title)
+
+	var vcard_div: Control = Control.new()
+	vcard_div.custom_minimum_size = Vector2(0.0, 2.0)
+	vcard_div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vcard_v.add_child(vcard_div)
+	if batcher != null:
+		batcher.register_rect(vcard_div, Color(0.95, 0.56, 0.08, 0.72))
 
 	_lbl_health_val = Label.new()
 	_lbl_health_val.text = "Tình trạng xe: 100% (Rất Tốt)"
-	GameTheme.style_label(_lbl_health_val, 12, GameTheme.COL_TEXT_GOOD, false, true)
+	GameTheme.style_label(_lbl_health_val, 13, GameTheme.COL_TEXT_GOOD, false, true)
 	vcard_v.add_child(_lbl_health_val)
+
+	var cond_bar: Control = Control.new()
+	cond_bar.name = "ConditionBar"
+	cond_bar.custom_minimum_size = Vector2(0.0, 7.0)
+	cond_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vcard_v.add_child(cond_bar)
+	if batcher != null:
+		batcher.register_rect(cond_bar, Color(0.24, 0.86, 0.40, 1.0))
 
 	_lbl_bus_load = Label.new()
 	_lbl_bus_load.name = "BusLoadSummaryLabel"
 	_lbl_bus_load.text = "28/45 khách | 15.3 tấn | 323 L dầu"
-	GameTheme.style_label(_lbl_bus_load, 11, GameTheme.COL_TEXT_MUTED, false, false)
+	GameTheme.style_label(_lbl_bus_load, 14, Color(0.84, 0.88, 0.92, 1.0), false, true)
 	vcard_v.add_child(_lbl_bus_load)
 
-	# --- Bottom-Center Subtle 360-deg Drag Hint ---
+	# --- Bottom-Center Sleek Dark-Glass 360-deg Drag Hint Pill ---
 	_drag_hint_panel = PanelContainer.new()
 	_drag_hint_panel.name = "DragHintPanel"
 	_drag_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sb_hint != null:
-		_drag_hint_panel.add_theme_stylebox_override("panel", sb_hint)
+	_drag_hint_panel.add_theme_stylebox_override("panel", styles.get("empty_pad_18_7", null) as StyleBox)
 	_panels.append(_drag_hint_panel)
 	chrome_root.add_child(_drag_hint_panel)
+	if batcher != null:
+		batcher.register_panel(_drag_hint_panel, styles.get("panel_glass_card", null) as StyleBox)
 
 	_lbl_drag_hint = Label.new()
 	_lbl_drag_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lbl_drag_hint.text = "Vuốt ngang trên xe để xoay 360 độ"
 	_lbl_drag_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_drag_hint, 11, Color(0.92, 0.90, 0.86, 0.92), false, false)
+	GameTheme.style_label(_lbl_drag_hint, 14, Color(0.94, 0.96, 0.99, 0.94), false, true)
 	_drag_hint_panel.add_child(_lbl_drag_hint)
 
 
@@ -179,27 +196,27 @@ func apply_layout(
 	safe_bottom: float,
 	in_garage_mode: bool
 ) -> void:
-	var top_bar_h: float = _TopBarScript.TOP_BAR_HEIGHT_PX
+	var top_y: float = safe_top + _TopBarScript.TOP_BAR_HEIGHT_PX + 10.0
+	var side_h: float = maxf(vp_sz.y - top_y - safe_bottom - 12.0, 480.0)
 	if _left_sidebar != null:
-		_left_sidebar.position = Vector2(safe_left + 14.0, safe_top + top_bar_h + 12.0)
-		_left_sidebar.size = Vector2(204.0, 386.0)
+		_left_sidebar.position = Vector2(safe_left + 14.0, top_y)
+		_left_sidebar.size = Vector2(SIDEBAR_WIDTH_PX, side_h)
 
 	if _vehicle_card != null:
-		var card_w: float = 252.0
-		var card_h: float = 92.0
-		_vehicle_card.position = Vector2(vp_sz.x - safe_right - card_w - 16.0, vp_sz.y - safe_bottom - card_h - 14.0)
-		_vehicle_card.size = Vector2(card_w, card_h)
-
-	if _sidebar_painter != null:
-		_sidebar_painter.call_deferred("queue_redraw")
-	if _vcard_painter != null:
-		_vcard_painter.call_deferred("queue_redraw")
+		var card_h: float = 122.0
+		_vehicle_card.position = Vector2(
+			vp_sz.x - safe_right - VCARD_WIDTH_PX - 16.0,
+			vp_sz.y - safe_bottom - card_h - 14.0
+		)
+		_vehicle_card.size = Vector2(VCARD_WIDTH_PX, card_h)
 
 	if _drag_hint_panel != null:
-		var hint_w: float = 270.0
-		var hint_h: float = 26.0
-		var center_x: float = vp_sz.x * (0.40 if in_garage_mode else 0.56)
-		_drag_hint_panel.position = Vector2(center_x - hint_w * 0.5, vp_sz.y - safe_bottom - hint_h - 12.0)
+		var hint_w: float = 326.0
+		var hint_h: float = 36.0
+		var open_left: float = safe_left + (14.0 if in_garage_mode else (SIDEBAR_WIDTH_PX + 24.0))
+		var open_right: float = vp_sz.x - safe_right - (346.0 if in_garage_mode else (VCARD_WIDTH_PX + 24.0))
+		var center_x: float = (open_left + open_right) * 0.5
+		_drag_hint_panel.position = Vector2(center_x - hint_w * 0.5, vp_sz.y - safe_bottom - hint_h - 14.0)
 		_drag_hint_panel.size = Vector2(hint_w, hint_h)
 
 
@@ -269,13 +286,7 @@ static func format_load_summary(bus_spec: Dictionary) -> String:
 func cleanup() -> void:
 	_TopBarScript.clear_tracked_panels(_panels)
 	_TopBarScript.clear_tracked_buttons(_buttons)
-	for painter: _TopBarScript.BatchChromePainter in [_sidebar_painter, _vcard_painter]:
-		if painter != null and is_instance_valid(painter):
-			painter.button_specs.clear()
-			painter.extra_rects.clear()
 	_soon_badges.clear()
-	_sidebar_painter = null
-	_vcard_painter = null
 	_left_sidebar = null
 	_vehicle_card = null
 	_drag_hint_panel = null
@@ -290,7 +301,6 @@ func cleanup() -> void:
 	_lbl_health_val = null
 	_lbl_bus_load = null
 	_lbl_drag_hint = null
-	_sb_empty = null
 	btn_free_mode = null
 	btn_garage = null
 
@@ -298,25 +308,26 @@ func cleanup() -> void:
 func _add_section_header(parent: VBoxContainer, text: String) -> Label:
 	var lbl: Label = Label.new()
 	lbl.text = text
-	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(lbl, 13, GameTheme.COL_TEXT_AMBER, true, true)
 	parent.add_child(lbl)
 	return lbl
 
 
 func _create_badged_btn(
 	parent: VBoxContainer,
+	batcher: _TopBarScript.SkinBatchLayer,
+	styles: Dictionary,
 	btn_name: String,
 	label_text: String,
-	bg_col: Color,
-	hov_col: Color,
-	bd_col: Color,
+	variant: String,
+	icon_name: String,
 	height_px: float,
 	soon_key: String,
+	sb_pill: StyleBox,
 	callbacks: Dictionary
 ) -> Button:
-	var btn: Button = _TopBarScript.create_batched_text_button(
-		_sidebar_painter, _sb_empty, label_text, bg_col, hov_col, bd_col,
-		GameTheme.COL_AMBER_BRIGHT, Vector2(184.0, height_px), 12, true, _buttons
+	var btn: Button = _TopBarScript.make_batched_btn(
+		batcher, styles, label_text, variant, Vector2(234.0, height_px), 14, true, _buttons, "empty_btn_left"
 	)
 	btn.name = btn_name
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -324,19 +335,30 @@ func _create_badged_btn(
 	if soon_cb is Callable and (soon_cb as Callable).is_valid():
 		btn.pressed.connect((soon_cb as Callable).bind(soon_key))
 	parent.add_child(btn)
+	if batcher != null:
+		batcher.register_icon(btn, icon_name, Color(0.95, 0.97, 1.0, 0.94), "left", 12.0, 22.0)
 
+	# Clean subtle translucent right-aligned "SẮP RA MẮT" pill vertically centered (1 batched DC)
 	var badge: Label = Label.new()
 	badge.text = "SẮP RA MẮT"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	badge.offset_left = -68.0
-	badge.offset_right = -5.0
-	badge.offset_top = 1.0
-	badge.offset_bottom = 13.0
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	GameTheme.style_label(badge, 8, Color(1.0, 0.86, 0.44, 0.96), true, true)
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.anchor_top = 0.5
+	badge.anchor_bottom = 0.5
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.grow_vertical = Control.GROW_DIRECTION_BOTH
+	badge.offset_left = -14.0
+	badge.offset_right = -14.0
+	badge.offset_top = -7.0
+	badge.offset_bottom = 7.0
+	GameTheme.style_label(badge, 8, Color(1.0, 0.86, 0.46, 0.96), true, true)
 	btn.add_child(badge)
 	_soon_badges.append(badge)
+	if batcher != null and sb_pill != null:
+		batcher.register_overlay_panel(badge, sb_pill, Vector2(6.0, 2.0))
 	return btn
 
 

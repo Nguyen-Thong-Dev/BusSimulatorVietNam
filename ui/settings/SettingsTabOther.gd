@@ -1,8 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 4: Language, Time/Weather, Quick Teleport & Rescue (OtherMapsTab)
-# Bilingual VI/EN switcher, time-of-day & wet/dry weather presets,
-# quick spawn/teleport zones, and in-game Tow/Rescue action.
+# SettingsModal Tab 4: Language, Time/Weather, Quick Teleport & Rescue (OtherMapsTab — v0.1.18)
+# Bilingual VI/EN switcher (46px sculpted buttons), Time/Weather (44px),
+# 4-zone quick spawn/teleport (44px), and in-game Tow/Rescue action with HD icon.
 
 const ZONE_IDS: Array[String] = ["yard", "bumps", "mountain", "highway"]
 
@@ -30,47 +30,48 @@ func build(modal: Node, parent: Control) -> Control:
 	box.name = "OtherMapsTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 13)
 	parent.add_child(box)
 
 	# Row 1: Language (Tieng Viet / English)
-	var r1: Dictionary = _modal.call("add_segmented_row", box, 2, _on_language_selected, 38.0, 152.0, 12)
+	var r1: Dictionary = _modal.call("add_segmented_row", box, 2, _on_language_selected, 46.0, 184.0, 15)
 	_lbl_language = r1["label"] as Label
 	_lang_btns = r1["buttons"] as Array[Button]
 	_lang_btns[0].text = "Tiếng Việt"
 	_lang_btns[1].text = "English"
 
 	# Row 2: Time of Day
-	var r2: Dictionary = _modal.call("add_segmented_row", box, 3, _on_time_preset_selected, 38.0, 152.0, 12)
+	var r2: Dictionary = _modal.call("add_segmented_row", box, 3, _on_time_preset_selected, 44.0, 184.0, 15)
 	_lbl_time_row = r2["label"] as Label
 	_time_preset_btns = r2["buttons"] as Array[Button]
 
 	# Row 3: Road Surface / Weather
-	var r3: Dictionary = _modal.call("add_segmented_row", box, 2, _on_weather_selected, 38.0, 152.0, 12)
+	var r3: Dictionary = _modal.call("add_segmented_row", box, 2, _on_weather_selected, 44.0, 184.0, 15)
 	_lbl_weather_row = r3["label"] as Label
 	_weather_btns = r3["buttons"] as Array[Button]
 
 	# Row 4: Quick Teleport / Default Spawn Zone
-	var r4: Dictionary = _modal.call("add_segmented_row", box, 4, _on_zone_selected, 38.0, 146.0, 11, true)
+	var r4: Dictionary = _modal.call("add_segmented_row", box, 4, _on_zone_selected, 44.0, 184.0, 14, true)
 	_lbl_zone_row = r4["label"] as Label
 	_zone_btns = r4["buttons"] as Array[Button]
 
 	# Row 5 (in-game only): Tow / Rescue
 	_rescue_row = HBoxContainer.new()
-	_rescue_row.add_theme_constant_override("separation", 8)
+	_rescue_row.add_theme_constant_override("separation", 10)
 	_rescue_row.visible = bool(_modal.get("_in_game_mode"))
 	box.add_child(_rescue_row)
 
 	_lbl_rescue_row = Label.new()
-	_lbl_rescue_row.custom_minimum_size = Vector2(152.0, 0.0)
+	_lbl_rescue_row.custom_minimum_size = Vector2(184.0, 0.0)
 	_lbl_rescue_row.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_rescue_row, 13, GameTheme.COL_TEXT_PRIMARY, false, false)
+	GameTheme.style_label(_lbl_rescue_row, 16, GameTheme.COL_TEXT_PRIMARY, false, true)
 	_rescue_row.add_child(_lbl_rescue_row)
 
 	_btn_rescue = _modal.call(
-		"create_action_button", "", "btn_rescue", "btn_rescue_hover", 160.0, 38.0, 13, true
+		"create_action_button", "", "btn_rescue", "btn_rescue_hover", 180.0, 44.0, 15, true
 	) as Button
 	_btn_rescue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal.call("apply_button_icon", _btn_rescue, "rescue", 22)
 	_btn_rescue.pressed.connect(_on_rescue_pressed)
 	_rescue_row.add_child(_btn_rescue)
 

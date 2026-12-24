@@ -1,9 +1,10 @@
 extends RefCounted
 
-# Free Mode ("Lái Tự Do") Departure Picker Modal wired to DataCatalog.get_all_routes()
+# Free Mode ("Lái Tự Do") Departure Picker Modal wired to DataCatalog.get_all_routes() (v0.1.18)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# Selects route dynamically from DataCatalog (defaulting to rt00_test_corridor), departure zone,
-# time preset, and road wetness, then transitions via BootSplash.launch_scene_transition().
+# - Responsive sculpted matte modal: min(800, vp.x - 64) x min(530, vp.y - 60)
+# - 20px bold amber header + 42x42 crimson exit_x close button
+# - Sculpted inset route selector + 48px sculpted chips (15px bold) + 54px emerald CTA
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _SoonDialogsScript := preload("res://ui/menu/MenuSoonDialogs.gd")
@@ -40,52 +41,54 @@ var _styles: Dictionary = {}
 var _callbacks: Dictionary = {}
 var _panels: Array[PanelContainer] = []
 var _buttons: Array[Button] = []
+var _atlas_textures: Array[AtlasTexture] = []
 
 
-func build(host: Control, styles: Dictionary, close_icon: Texture2D, callbacks: Dictionary) -> void:
+func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	_host = host
 	_styles = styles
 	_callbacks = callbacks
 
-	var sb_modal: StyleBoxFlat = styles.get("modal", null) as StyleBoxFlat
-	var sb_inset: StyleBoxFlat = styles.get("inset", null) as StyleBoxFlat
-	var sb_steel: StyleBoxFlat = styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_steel_h: StyleBoxFlat = styles.get("btn_steel_hover", null) as StyleBoxFlat
-	var sb_free: StyleBoxFlat = styles.get("btn_free", null) as StyleBoxFlat
-	var sb_free_h: StyleBoxFlat = styles.get("btn_free_hover", null) as StyleBoxFlat
-	var sb_red: StyleBoxFlat = styles.get("btn_red", null) as StyleBoxFlat
-	var sb_red_h: StyleBoxFlat = styles.get("btn_red_hover", null) as StyleBoxFlat
+	var sb_modal: StyleBox = styles.get("panel_matte", null) as StyleBox
+	var sb_inset: StyleBox = styles.get("panel_inset", null) as StyleBox
 
 	_modal = _SoonDialogsScript.create_modal_backdrop(host, "FreeLaunchDialog")
 	var center: CenterContainer = _modal.get_node("Center") as CenterContainer
 
 	_card = PanelContainer.new()
 	_card.name = "LaunchCard"
-	_card.custom_minimum_size = Vector2(580.0, 320.0)
+	_card.custom_minimum_size = Vector2(800.0, 510.0)
 	if sb_modal != null:
 		_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_card)
 	center.add_child(_card)
 
 	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 14)
 	_card.add_child(v)
 
 	var hdr: HBoxContainer = HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(hdr)
+
 	_lbl_title = Label.new()
 	_lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	GameTheme.style_label(_lbl_title, 16, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_title, 20, GameTheme.COL_TEXT_AMBER, true, true)
 	hdr.add_child(_lbl_title)
 
-	var btn_x: Button = _TopBarScript.make_text_button("", sb_red, sb_red_h, Vector2(30.0, 28.0), 12, false, _buttons)
-	btn_x.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btn_x.expand_icon = true
-	btn_x.icon = close_icon
+	var btn_x: Button = _TopBarScript.make_icon_btn("exit_x", "crimson", Vector2(42.0, 42.0), 10.0, _buttons, _atlas_textures)
+	btn_x.name = "CloseLaunchButton"
 	btn_x.pressed.connect(close)
 	hdr.add_child(btn_x)
 
-	# Data-Driven Route Selector Panel
+	var hdr_sep: ColorRect = ColorRect.new()
+	hdr_sep.custom_minimum_size = Vector2(0.0, 2.0)
+	hdr_sep.color = Color(0.95, 0.56, 0.08, 0.72)
+	hdr_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(hdr_sep)
+
+	# Data-Driven Route Selector Panel (sculpted inset)
 	var route_box: PanelContainer = PanelContainer.new()
 	if sb_inset != null:
 		route_box.add_theme_stylebox_override("panel", sb_inset)
@@ -93,31 +96,31 @@ func build(host: Control, styles: Dictionary, close_icon: Texture2D, callbacks: 
 	v.add_child(route_box)
 
 	var rv: VBoxContainer = VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 2)
+	rv.add_theme_constant_override("separation", 4)
 	route_box.add_child(rv)
 
 	var rhdr: HBoxContainer = HBoxContainer.new()
-	rhdr.add_theme_constant_override("separation", 4)
+	rhdr.add_theme_constant_override("separation", 6)
 	rv.add_child(rhdr)
 
 	_lbl_route_k = Label.new()
 	_lbl_route_k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	GameTheme.style_label(_lbl_route_k, 11, GameTheme.COL_TEXT_MUTED, false, false)
+	GameTheme.style_label(_lbl_route_k, 13, GameTheme.COL_TEXT_MUTED, false, true)
 	rhdr.add_child(_lbl_route_k)
 
-	_btn_route_prev = _TopBarScript.make_text_button("<", sb_steel, sb_steel_h, Vector2(24.0, 20.0), 10, true, _buttons)
+	_btn_route_prev = _TopBarScript.make_skin_btn("<", "steel", Vector2(36.0, 32.0), 14, true, _buttons, 8.0, 4.0)
 	_btn_route_prev.name = "RoutePrevButton"
 	_btn_route_prev.pressed.connect(_on_cycle_route.bind(-1))
 	rhdr.add_child(_btn_route_prev)
 
-	_btn_route_next = _TopBarScript.make_text_button(">", sb_steel, sb_steel_h, Vector2(24.0, 20.0), 10, true, _buttons)
+	_btn_route_next = _TopBarScript.make_skin_btn(">", "steel", Vector2(36.0, 32.0), 14, true, _buttons, 8.0, 4.0)
 	_btn_route_next.name = "RouteNextButton"
 	_btn_route_next.pressed.connect(_on_cycle_route.bind(1))
 	rhdr.add_child(_btn_route_next)
 
 	_lbl_route_v = Label.new()
 	_lbl_route_v.clip_text = true
-	GameTheme.style_label(_lbl_route_v, 12, GameTheme.COL_TEXT_PRIMARY, false, true)
+	GameTheme.style_label(_lbl_route_v, 15, GameTheme.COL_TEXT_PRIMARY, false, true)
 	rv.add_child(_lbl_route_v)
 
 	var z_pair: Array = _add_option_row(v, 4, _on_zone_selected)
@@ -132,21 +135,37 @@ func build(host: Control, styles: Dictionary, close_icon: Texture2D, callbacks: 
 	_lbl_weather = w_pair[0] as Label
 	_weather_btns = w_pair[1] as Array[Button]
 
+	var ftr_spacer: Control = Control.new()
+	ftr_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ftr_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(ftr_spacer)
+
 	var ftr: HBoxContainer = HBoxContainer.new()
-	ftr.add_theme_constant_override("separation", 10)
+	ftr.add_theme_constant_override("separation", 12)
 	v.add_child(ftr)
 
-	_btn_cancel = _TopBarScript.make_text_button("Hủy", sb_steel, sb_steel_h, Vector2(110.0, 40.0), 13, false, _buttons)
+	_btn_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(150.0, 54.0), 16, false, _buttons, 18.0, 10.0)
 	_btn_cancel.pressed.connect(close)
 	ftr.add_child(_btn_cancel)
 
-	_btn_go = _TopBarScript.make_text_button("XUẤT BẾN NGAY", sb_free, sb_free_h, Vector2(240.0, 40.0), 15, true, _buttons)
+	_btn_go = _TopBarScript.make_skin_btn("XUẤT BẾN NGAY", "emerald", Vector2(280.0, 54.0), 18, true, _buttons, 18.0, 11.0)
 	_btn_go.name = "LaunchStartDrivingButton"
 	_btn_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_TopBarScript.attach_left_icon(_btn_go, "play_drive", _atlas_textures, 12)
 	_btn_go.pressed.connect(_on_confirm_pressed)
 	ftr.add_child(_btn_go)
 
 	refresh_routes_from_catalog()
+	apply_localized_texts()
+
+
+func apply_layout(vp_sz: Vector2) -> void:
+	if _card == null:
+		return
+	var sz: Vector2 = vp_sz if (vp_sz.x > 1.0 and vp_sz.y > 1.0) else Vector2(1280.0, 720.0)
+	var cw: float = clampf(minf(800.0, sz.x - 64.0), 540.0, 800.0)
+	var ch: float = clampf(minf(530.0, sz.y - 60.0), 420.0, 530.0)
+	_card.custom_minimum_size = Vector2(cw, ch)
 
 
 func refresh_routes_from_catalog() -> void:
@@ -186,7 +205,10 @@ func open() -> void:
 	_invoke_cb("cancel_drag")
 	sync_from_profile()
 	refresh_routes_from_catalog()
+	apply_localized_texts()
 	_refresh_selection()
+	if _host != null:
+		apply_layout(_host.get_viewport_rect().size)
 	if _modal != null:
 		_modal.visible = true
 
@@ -257,6 +279,7 @@ func launch_quick_drive() -> void:
 func cleanup() -> void:
 	_TopBarScript.clear_tracked_panels(_panels)
 	_TopBarScript.clear_tracked_buttons(_buttons)
+	_TopBarScript.clear_tracked_atlases(_atlas_textures)
 	_zone_btns.clear()
 	_time_btns.clear()
 	_weather_btns.clear()
@@ -280,19 +303,18 @@ func cleanup() -> void:
 
 func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(row)
 
 	var lbl: Label = Label.new()
-	lbl.custom_minimum_size = Vector2(112.0, 0.0)
-	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_MUTED, false, true)
+	lbl.custom_minimum_size = Vector2(138.0, 0.0)
+	GameTheme.style_label(lbl, 15, GameTheme.COL_TEXT_MUTED, false, true)
 	row.add_child(lbl)
 
-	var sb_n: StyleBoxFlat = _styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_h: StyleBoxFlat = _styles.get("btn_steel_hover", null) as StyleBoxFlat
 	var btns: Array[Button] = []
 	for i: int in range(count):
-		var b: Button = _TopBarScript.make_text_button("", sb_n, sb_h, Vector2(72.0, 34.0), 12, false, _buttons)
+		var b: Button = _TopBarScript.make_skin_btn("", "steel", Vector2(96.0, 48.0), 15, false, _buttons, 10.0, 8.0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(cb.bind(i))
 		row.add_child(b)

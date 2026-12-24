@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.17` | **Owners:** `eng-ux-av`, `eng-platform-devops`
+> **Active Version:** `0.1.18` | **Owners:** `eng-ux-av`, `eng-platform-devops`
 
 ---
 
@@ -51,3 +51,17 @@
 - **`PauseMenu` (`ui/PauseMenu.gd`), `DrivingHUD` (`ui/DrivingHUD.gd` -> `ui/hud/*` in `v0.1.17`), `TelemetryOverlay` (`ui/TelemetryOverlay.gd`):**
   - `DrivingHUD`: batched 2-layer HUD (`<= 30` HUD DC, total 1P `106-109` DC), Banana-3 `hud_steering_wheel.png` (or Arrows/Tilt Gyro, Left/Right `steer_position` & `steer_sensitivity`), 7-segment LCD `km/h`, live heading-up 2D route Mini-Map with `+/-` zoom, Eye-Slash Clean/Ghost HUD toggle, 3 Horn buttons, progressive analog swipe pedals (`0.18->1.00`), **`0.00%` Left Mirror overlap** & **`0/8` 1P 3D switch overlap** across all 12 L/R x 3-mode x `16:9`/`19.5:9` configs.
   - `TelemetryOverlay`: cached fonts in `_ready()` (zero lazy disk load in `_draw()`, `AUDIT-V0116-P1-01`), positioned at `TOP_OFFSET_BELOW_CLUSTER = 116.0` (`+70px` clear below HUD toast banner, `SCEN-v0.1.15-P2-01`).
+
+---
+
+## 5. Frozen `v0.1.18` Commercial Mobile UI/UX Pro Redesign, 9-Slice Sculpted Skins, Banana-3 Pedals & Thumb Ergonomics Contract
+- **Version & Build Bump:** `application/config/version = "0.1.18"`, iOS `short_version = "0.1.18"` / `version = "15"`, Android `version/name = "0.1.18"` / `version/code = 15` / `export_path = "dist/BusSimulatorVietNam-0.1.18-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.18"`.
+- **New Persistent `ProfileState.hud_scale`:** `float` in `[0.80..1.30]`, default `1.00`, saved in `bsvn_profile_save.json` (`SAVE_VERSION = 3`, backward-compatible default `1.00` for older saves).
+- **Sculpted 9-Slice Skin System & 40-Icon HD Atlas (`ui/GameTheme.gd`, `ui/ToggleSwitch.gd`, `assets/textures/ui/`):**
+  - `assets/textures/ui/skins/*.png` (26 4x-supersampled 9-slice satin-metal panels, buttons, tabs, soft borderless HUD glass discs, frosted pedal pads & toggle switch track/knob, all `compress/mode=0`).
+  - `assets/textures/ui/hud_icons_atlas.png` (`1024x640`, 40 solid-fill HD Retina icons in `8x5` grid, `1` Draw Call).
+  - Banana-3 brushed-aluminum coach pedals: `assets/textures/ui/hud_pedal_brake.png` & `assets/textures/ui/hud_pedal_gas.png` (`256x256` RGBA, zero crude `"PHANH"`/`"GA"` text clutter).
+- **Mobile-First Ergonomics (`19.5:9` iPhone/Android + `16:9` Responsive):**
+  - **Main Menu (`ui/menu/*`):** `64px` sculpted TopBar, full-height `~84%` viewport height left sidebar (`264px` wide, `52px` tall buttons with HD left icons + right-aligned `"SẮP RA MẮT"` pill, zero harsh orange border), larger `300px` bottom-right Vehicle Status Card with condition bar, centered 3D coach showcase framing.
+  - **Modals (`ui/SettingsModal.gd` + `ui/settings/*`, `ui/PauseMenu.gd`, `ui/menu/FreeDrivePickerDialog.gd`):** Roomy responsive mobile sizing (`860x596` on `19.5:9`, `792x576` on `16:9` `1280x720`, `44-50px` tall touch rows, `15-17px` crisp fonts, sculpted `ToggleSwitch` toggles & sliders, zero `ScrollContainer` inside `SpecsLoadTab`, `SettingsCard` cleanly inside viewport).
+  - **DrivingHUD (`ui/hud/*`):** Mobile thumb scale multiplied by `ProfileState.hud_scale` (`0.80..1.30`): Steering wheel `~224-248px` on `19.5:9` (`~192-210px` on `16:9`), Banana-3 brushed-aluminum Brake & Gas pedals on frosted translucent pads (`~124x148` & `~118x168` on `19.5:9`), horizontal `D / R` (or `M+ / M-` in Manual) `58x46px` tiles directly above Gas pedal, large `54-56px` borderless translucent circular HUD discs with solid HD icons from `hud_icons_atlas.png`, primary 6 driving buttons always visible + `"More (...)"` utility drawer (`Luggage`, `Kneel`, `Mirrors/PiP`, `Quick-Look`, `Rescue`, `Telemetry`), enlarged `~248x124px` 2D Mini-Map & bold `40px` 7-segment LCD `km/h`. Strictly preserves `0.00%` Left Mirror overlap & `0/8` 1P 3D switch overlap on BOTH `1280x720` and `1560x720` (`ADR-0004` + `ADR-0007` `<= 800` L/file).

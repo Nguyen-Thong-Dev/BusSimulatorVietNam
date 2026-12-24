@@ -1,12 +1,15 @@
 extends RefCounted
 
-# Live 3D Garage Customization Side Drawer & Safe Pre-Decode Custom PNG Livery Loader
+# Live 3D Garage Customization Side Drawer & Safe Pre-Decode Custom PNG Livery Loader (v0.1.18)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# Handles default/UV-template/user://liveries/*.png validation (<= 2048x2048, <= 16 MB pre-decode),
-# live 3D door/6-luggage/lights/hazard inspection, payload presets, DataCatalog fleet switching & Drive Now.
+# - 330px full-height sculpted matte right drawer (TopBar+10 to vp.y-12) via shared SkinBatchLayer
+# - Tall 44px sculpted livery & payload chips, smooth ToggleSwitch live 3D inspection switches,
+#   46px Reset View button, 52px emerald Drive Now CTA & 46px amber Back button
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
+const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
 
+const DRAWER_WIDTH_PX: float = 330.0
 const MAX_CUSTOM_LIVERY_BYTES: int = 16777216
 const MAX_CUSTOM_LIVERY_DIM: int = 2048
 const PASSENGER_PRESETS: Array[int] = [0, 15, 28, 45]
@@ -15,6 +18,7 @@ const FUEL_PRESETS: Array[float] = [0.25, 0.50, 0.85, 1.0]
 
 var _btn_back: Button = null
 var _drawer: PanelContainer = null
+var _drawer_vbox: VBoxContainer = null
 var _lbl_title: Label = null
 var _fleet_row: HBoxContainer = null
 var _lbl_fleet_name: Label = null
@@ -24,10 +28,10 @@ var _lbl_sec_load: Label = null
 var _lbl_livery_status: Label = null
 var _lbl_mass_status: Label = null
 var _livery_btns: Array[Button] = []
-var _btn_door: Button = null
-var _btn_luggage: Button = null
-var _btn_lights: Button = null
-var _btn_hazard: Button = null
+var _tgl_door: _ToggleSwitchScript = null
+var _tgl_luggage: _ToggleSwitchScript = null
+var _tgl_lights: _ToggleSwitchScript = null
+var _tgl_hazard: _ToggleSwitchScript = null
 var _btn_reset_angle: Button = null
 var _lbl_pax: Label = null
 var _lbl_lug: Label = null
@@ -39,24 +43,20 @@ var _btn_drive: Button = null
 
 var _custom_livery_tex: ImageTexture = null
 var _user_livery_cursor: int = 0
+var _fleet_compact_mode: bool = false
+var _batcher: _TopBarScript.SkinBatchLayer = null
 var _styles: Dictionary = {}
 var _callbacks: Dictionary = {}
 var _buttons: Array[Button] = []
 var _panels: Array[PanelContainer] = []
 
 
-func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> void:
+func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: Dictionary, callbacks: Dictionary) -> void:
+	_batcher = batcher
 	_styles = styles
 	_callbacks = callbacks
-	var sb_drawer: StyleBoxFlat = styles.get("drawer", null) as StyleBoxFlat
-	var sb_steel: StyleBoxFlat = styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_steel_h: StyleBoxFlat = styles.get("btn_steel_hover", null) as StyleBoxFlat
-	var sb_amber: StyleBoxFlat = styles.get("btn_amber", null) as StyleBoxFlat
-	var sb_amber_h: StyleBoxFlat = styles.get("btn_amber_hover", null) as StyleBoxFlat
-	var sb_free: StyleBoxFlat = styles.get("btn_free", null) as StyleBoxFlat
-	var sb_free_h: StyleBoxFlat = styles.get("btn_free_hover", null) as StyleBoxFlat
 
-	_btn_back = _TopBarScript.make_text_button("< Quay Lại", sb_amber, sb_amber_h, Vector2(118.0, 36.0), 13, true, _buttons)
+	_btn_back = _TopBarScript.make_batched_btn(batcher, styles, "< Quay Lại", "amber", Vector2(150.0, 46.0), 16, true, _buttons)
 	_btn_back.name = "GarageBackButton"
 	_btn_back.visible = false
 	_btn_back.pressed.connect(_invoke_cb.bind("exit_garage"))
@@ -65,33 +65,37 @@ func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> v
 	_drawer = PanelContainer.new()
 	_drawer.name = "GarageDrawer"
 	_drawer.visible = false
-	if sb_drawer != null:
-		_drawer.add_theme_stylebox_override("panel", sb_drawer)
+	_drawer.add_theme_stylebox_override("panel", styles.get("empty_pad_16_12", null) as StyleBox)
 	_panels.append(_drawer)
 	chrome_root.add_child(_drawer)
+	if batcher != null:
+		batcher.register_panel(_drawer, styles.get("panel_drawer", null) as StyleBox)
 
-	var dv: VBoxContainer = VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 6)
-	_drawer.add_child(dv)
+	_drawer_vbox = VBoxContainer.new()
+	_drawer_vbox.add_theme_constant_override("separation", 6)
+	_drawer.add_child(_drawer_vbox)
+	var dv: VBoxContainer = _drawer_vbox
 
 	_lbl_title = Label.new()
 	_lbl_title.text = "GARA BẢO DƯỠNG & TÙY BIẾN"
-	GameTheme.style_label(_lbl_title, 13, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_title, 15, GameTheme.COL_TEXT_AMBER, true, true)
 	dv.add_child(_lbl_title)
 
-	var sep1: ColorRect = ColorRect.new()
+	var sep1: Control = Control.new()
 	sep1.custom_minimum_size = Vector2(0.0, 2.0)
-	sep1.color = GameTheme.COL_AMBER
+	sep1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dv.add_child(sep1)
+	if batcher != null:
+		batcher.register_rect(sep1, Color(0.95, 0.56, 0.08, 0.72))
 
 	# Data-Driven Fleet Selector (visible automatically when DataCatalog registers > 1 bus)
 	_fleet_row = HBoxContainer.new()
 	_fleet_row.name = "GarageFleetRow"
-	_fleet_row.add_theme_constant_override("separation", 5)
+	_fleet_row.add_theme_constant_override("separation", 6)
 	_fleet_row.visible = false
 	dv.add_child(_fleet_row)
 
-	var btn_prev_bus: Button = _TopBarScript.make_text_button("<", sb_steel, sb_steel_h, Vector2(28.0, 26.0), 11, true, _buttons)
+	var btn_prev_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, "<", "steel", Vector2(36.0, 34.0), 14, true, _buttons)
 	btn_prev_bus.pressed.connect(_on_cycle_bus.bind(-1))
 	_fleet_row.add_child(btn_prev_bus)
 
@@ -99,58 +103,72 @@ func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> v
 	_lbl_fleet_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_fleet_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_fleet_name.clip_text = true
-	GameTheme.style_label(_lbl_fleet_name, 11, GameTheme.COL_TEXT_PRIMARY, true, true)
+	GameTheme.style_label(_lbl_fleet_name, 13, GameTheme.COL_TEXT_PRIMARY, true, true)
 	_fleet_row.add_child(_lbl_fleet_name)
 
-	var btn_next_bus: Button = _TopBarScript.make_text_button(">", sb_steel, sb_steel_h, Vector2(28.0, 26.0), 11, true, _buttons)
+	var btn_next_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, ">", "steel", Vector2(36.0, 34.0), 14, true, _buttons)
 	btn_next_bus.pressed.connect(_on_cycle_bus.bind(1))
 	_fleet_row.add_child(btn_next_bus)
 
+	# --- Livery Section ---
 	_lbl_sec_livery = Label.new()
-	GameTheme.style_label(_lbl_sec_livery, 11, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_lbl_sec_livery.text = "Sơn & Skin Nhà Xe (PNG)"
+	GameTheme.style_label(_lbl_sec_livery, 13, GameTheme.COL_TEXT_PRIMARY, false, true)
 	dv.add_child(_lbl_sec_livery)
 
 	var liv_row: HBoxContainer = HBoxContainer.new()
-	liv_row.add_theme_constant_override("separation", 5)
+	liv_row.add_theme_constant_override("separation", 6)
 	dv.add_child(liv_row)
+	var def_liv_labels: Array[String] = ["Mặc Định", "Khung UV", "Skin user://"]
 	for i: int in range(3):
-		var lb: Button = _TopBarScript.make_text_button("", sb_steel, sb_steel_h, Vector2(68.0, 30.0), 11, false, _buttons)
+		var lb: Button = _TopBarScript.make_batched_btn(batcher, styles, def_liv_labels[i], "steel", Vector2(84.0, 44.0), 13, false, _buttons, "empty_btn_center", true)
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lb.pressed.connect(_on_livery_btn.bind(i))
 		liv_row.add_child(lb)
 		_livery_btns.append(lb)
 
 	_lbl_livery_status = Label.new()
-	GameTheme.style_label(_lbl_livery_status, 10, GameTheme.COL_TEXT_MUTED, false, false)
+	GameTheme.style_label(_lbl_livery_status, 11, GameTheme.COL_TEXT_MUTED, false, false)
 	_lbl_livery_status.clip_text = true
 	dv.add_child(_lbl_livery_status)
 
+	# --- Live 3D Inspection Switches (Smooth ToggleSwitch Controls) ---
 	_lbl_sec_inspect = Label.new()
-	GameTheme.style_label(_lbl_sec_inspect, 11, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_lbl_sec_inspect.text = "Kiểm Tra Xe 3D Trực Tiếp"
+	GameTheme.style_label(_lbl_sec_inspect, 13, GameTheme.COL_TEXT_PRIMARY, false, true)
 	dv.add_child(_lbl_sec_inspect)
 
-	var insp_grid: GridContainer = GridContainer.new()
-	insp_grid.columns = 2
-	insp_grid.add_theme_constant_override("h_separation", 6)
-	insp_grid.add_theme_constant_override("v_separation", 5)
-	dv.add_child(insp_grid)
+	var insp_box: PanelContainer = PanelContainer.new()
+	insp_box.add_theme_stylebox_override("panel", styles.get("empty_pad_12_6", null) as StyleBox)
+	_panels.append(insp_box)
+	dv.add_child(insp_box)
+	if batcher != null:
+		batcher.register_panel(insp_box, styles.get("panel_inset_tight", null) as StyleBox)
 
-	_btn_door = _add_grid_btn(insp_grid, "Cửa Trước", sb_steel, sb_steel_h, "toggle_door")
-	_btn_luggage = _add_grid_btn(insp_grid, "6 Cốp Hông", sb_steel, sb_steel_h, "toggle_luggage")
-	_btn_lights = _add_grid_btn(insp_grid, "Đèn Chiếu Sáng", sb_steel, sb_steel_h, "toggle_lights")
-	_btn_hazard = _add_grid_btn(insp_grid, "Đèn Khẩn Cấp", sb_steel, sb_steel_h, "toggle_hazard")
+	var insp_v: VBoxContainer = VBoxContainer.new()
+	insp_v.add_theme_constant_override("separation", 2)
+	insp_box.add_child(insp_v)
 
-	_btn_reset_angle = _TopBarScript.make_text_button("Góc Chuẩn", sb_steel, sb_steel_h, Vector2(180.0, 28.0), 11, false, _buttons)
+	_tgl_door = _add_toggle_row(insp_v, "Cửa Trước", false, "toggle_door")
+	_tgl_luggage = _add_toggle_row(insp_v, "6 Cốp Hông", false, "toggle_luggage")
+	_tgl_lights = _add_toggle_row(insp_v, "Đèn Chiếu Sáng", true, "toggle_lights")
+	_tgl_hazard = _add_toggle_row(insp_v, "Đèn Khẩn Cấp", false, "toggle_hazard")
+
+	_btn_reset_angle = _TopBarScript.make_batched_btn(batcher, styles, "Góc Chuẩn", "steel", Vector2(220.0, 46.0), 14, true, _buttons, "empty_btn_center")
 	_btn_reset_angle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_reset_angle.pressed.connect(_on_inspect_action.bind("reset_angle"))
 	dv.add_child(_btn_reset_angle)
+	if batcher != null:
+		batcher.register_icon(_btn_reset_angle, "camera", Color(0.95, 0.97, 1.0, 0.95), "left", 16.0, 22.0)
 
+	# --- Payload & Coach Specs ---
 	_lbl_sec_load = Label.new()
-	GameTheme.style_label(_lbl_sec_load, 11, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_lbl_sec_load.text = "Tải Trọng & Thông Số Xe"
+	GameTheme.style_label(_lbl_sec_load, 13, GameTheme.COL_TEXT_PRIMARY, false, true)
 	dv.add_child(_lbl_sec_load)
 
 	_lbl_mass_status = Label.new()
-	GameTheme.style_label(_lbl_mass_status, 11, Color(1.0, 0.86, 0.44, 1.0), false, true)
+	GameTheme.style_label(_lbl_mass_status, 12, Color(1.0, 0.86, 0.44, 1.0), false, true)
 	dv.add_child(_lbl_mass_status)
 
 	var pax_pair: Array = _add_preset_row(dv, "Hành khách", ["0", "15", "28", "45"], "pax")
@@ -165,15 +183,17 @@ func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> v
 	_lbl_fuel = fuel_pair[0] as Label
 	_fuel_btns = fuel_pair[1] as Array[Button]
 
-	var cta_gap: Control = Control.new()
-	cta_gap.custom_minimum_size = Vector2(0.0, 4.0)
-	cta_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dv.add_child(cta_gap)
+	var cta_spacer: Control = Control.new()
+	cta_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cta_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dv.add_child(cta_spacer)
 
-	_btn_drive = _TopBarScript.make_text_button("Lái Thử Ngay", sb_free, sb_free_h, Vector2(220.0, 40.0), 14, true, _buttons)
+	_btn_drive = _TopBarScript.make_batched_btn(batcher, styles, "Lái Thử Ngay", "emerald", Vector2(260.0, 52.0), 17, true, _buttons, "empty_btn_center")
 	_btn_drive.name = "GarageDriveNowButton"
 	_btn_drive.pressed.connect(_invoke_cb.bind("drive_now"))
 	dv.add_child(_btn_drive)
+	if batcher != null:
+		batcher.register_icon(_btn_drive, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 18.0, 24.0)
 
 
 func set_visible_mode(enabled: bool) -> void:
@@ -183,15 +203,15 @@ func set_visible_mode(enabled: bool) -> void:
 		_drawer.visible = enabled
 
 
-func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top: float) -> void:
-	var top_bar_h: float = _TopBarScript.TOP_BAR_HEIGHT_PX
+func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top: float, safe_bottom: float = 0.0) -> void:
+	var top_y: float = safe_top + _TopBarScript.TOP_BAR_HEIGHT_PX + 10.0
 	if _btn_back != null:
-		_btn_back.position = Vector2(safe_left + 14.0, safe_top + top_bar_h + 12.0)
-		_btn_back.size = Vector2(118.0, 36.0)
+		_btn_back.position = Vector2(safe_left + 14.0, top_y + 2.0)
+		_btn_back.size = Vector2(150.0, 46.0)
 	if _drawer != null:
-		var drawer_w: float = 276.0
-		_drawer.position = Vector2(vp_sz.x - safe_right - drawer_w - 14.0, safe_top + top_bar_h + 10.0)
-		_drawer.size = Vector2(drawer_w, 0.0)
+		var drawer_h: float = maxf(vp_sz.y - top_y - safe_bottom - 12.0, 540.0)
+		_drawer.position = Vector2(vp_sz.x - safe_right - DRAWER_WIDTH_PX - 14.0, top_y)
+		_drawer.size = Vector2(DRAWER_WIDTH_PX, drawer_h)
 
 
 func apply_localized_texts() -> void:
@@ -200,13 +220,19 @@ func apply_localized_texts() -> void:
 	for pair: Array in [
 		[_lbl_title, "garage_title"], [_lbl_sec_livery, "garage_section_livery"],
 		[_lbl_sec_inspect, "garage_section_inspect"], [_lbl_sec_load, "garage_section_load"],
-		[_btn_door, "garage_btn_door"], [_btn_luggage, "garage_btn_luggage"],
-		[_btn_lights, "garage_btn_lights"], [_btn_hazard, "garage_btn_hazard"],
 		[_btn_reset_angle, "garage_btn_reset_angle"], [_lbl_pax, "set_passengers"],
 		[_lbl_lug, "set_luggage"], [_lbl_fuel, "set_fuel"], [_btn_drive, "garage_drive_now"],
 	]:
 		if pair[0] != null:
 			(pair[0] as Object).set("text", _loc(str(pair[1])))
+	if _tgl_door != null:
+		_tgl_door.set_caption(_loc("garage_btn_door"))
+	if _tgl_luggage != null:
+		_tgl_luggage.set_caption(_loc("garage_btn_luggage"))
+	if _tgl_lights != null:
+		_tgl_lights.set_caption(_loc("garage_btn_lights"))
+	if _tgl_hazard != null:
+		_tgl_hazard.set_caption(_loc("garage_btn_hazard"))
 	if _livery_btns.size() == 3:
 		_livery_btns[0].text = _loc("garage_livery_default")
 		_livery_btns[1].text = _loc("garage_livery_template")
@@ -215,8 +241,10 @@ func apply_localized_texts() -> void:
 
 func refresh_ui(bus_spec: Dictionary, load_line: String, door_open: bool, lug_open: bool, lights_on: bool, hazard_on: bool) -> void:
 	var all_buses: Array[Dictionary] = DataCatalog.get_all_buses() if DataCatalog != null else []
+	var multi_bus: bool = all_buses.size() > 1
 	if _fleet_row != null:
-		_fleet_row.visible = all_buses.size() > 1
+		_fleet_row.visible = multi_bus
+	_apply_fleet_density(multi_bus)
 	if _lbl_fleet_name != null:
 		_lbl_fleet_name.text = str(bus_spec.get("short_name", bus_spec.get("name", "BlueSky 45"))).strip_edges()
 
@@ -224,22 +252,26 @@ func refresh_ui(bus_spec: Dictionary, load_line: String, door_open: bool, lug_op
 	var tpl_liv: String = _bus_livery(bus_spec, "template_livery_path", GameConstants.TEMPLATE_LIVERY_PATH)
 	var active_liv: String = ProfileState.active_livery_path if ProfileState != null else def_liv
 	var liv_idx: int = 1 if (active_liv == tpl_liv or active_liv == GameConstants.TEMPLATE_LIVERY_PATH) else (2 if active_liv.begins_with(GameConstants.LIVERY_USER_DIR + "/") else 0)
-	_TopBarScript.set_segmented_highlight(_livery_btns, liv_idx, _styles)
+	_TopBarScript.set_batched_segmented_highlight(_batcher, _livery_btns, liv_idx)
 
 	if _lbl_livery_status != null:
 		_lbl_livery_status.text = _loc("hud_livery_default_lbl") if liv_idx == 0 else (_loc("hud_livery_tpl_lbl") if liv_idx == 1 else _loc_f("hud_livery_custom_fmt", [active_liv.get_file()]))
 	if _lbl_mass_status != null:
 		_lbl_mass_status.text = load_line
 
-	_set_toggle_highlight(_btn_door, door_open)
-	_set_toggle_highlight(_btn_luggage, lug_open)
-	_set_toggle_highlight(_btn_lights, lights_on)
-	_set_toggle_highlight(_btn_hazard, hazard_on)
+	if _tgl_door != null:
+		_tgl_door.set_on(door_open, true)
+	if _tgl_luggage != null:
+		_tgl_luggage.set_on(lug_open, true)
+	if _tgl_lights != null:
+		_tgl_lights.set_on(lights_on, true)
+	if _tgl_hazard != null:
+		_tgl_hazard.set_on(hazard_on, true)
 
 	if ProfileState != null:
-		_TopBarScript.set_segmented_highlight(_pax_btns, PASSENGER_PRESETS.find(ProfileState.passenger_count), _styles)
-		_TopBarScript.set_segmented_highlight(_lug_btns, _nearest_float_idx(LUGGAGE_PRESETS, ProfileState.luggage_mass_kg), _styles)
-		_TopBarScript.set_segmented_highlight(_fuel_btns, _nearest_float_idx(FUEL_PRESETS, ProfileState.fuel_fill_ratio), _styles)
+		_TopBarScript.set_batched_segmented_highlight(_batcher, _pax_btns, PASSENGER_PRESETS.find(ProfileState.passenger_count))
+		_TopBarScript.set_batched_segmented_highlight(_batcher, _lug_btns, _nearest_float_idx(LUGGAGE_PRESETS, ProfileState.luggage_mass_kg))
+		_TopBarScript.set_batched_segmented_highlight(_batcher, _fuel_btns, _nearest_float_idx(FUEL_PRESETS, ProfileState.fuel_fill_ratio))
 
 
 func apply_initial_livery(bus_spec: Dictionary, turntable: RefCounted) -> void:
@@ -388,49 +420,69 @@ func cleanup() -> void:
 	_lug_btns.clear()
 	_fuel_btns.clear()
 	_custom_livery_tex = null
+	_batcher = null
 	_styles = {}
 	_callbacks.clear()
-	_btn_back = null; _drawer = null; _fleet_row = null; _lbl_fleet_name = null
+	_btn_back = null; _drawer = null; _drawer_vbox = null; _fleet_row = null; _lbl_fleet_name = null
 	_lbl_title = null; _lbl_sec_livery = null; _lbl_sec_inspect = null; _lbl_sec_load = null
-	_lbl_livery_status = null; _lbl_mass_status = null; _btn_door = null; _btn_luggage = null
-	_btn_lights = null; _btn_hazard = null; _btn_reset_angle = null
+	_lbl_livery_status = null; _lbl_mass_status = null; _tgl_door = null; _tgl_luggage = null
+	_tgl_lights = null; _tgl_hazard = null; _btn_reset_angle = null
 	_lbl_pax = null; _lbl_lug = null; _lbl_fuel = null; _btn_drive = null
 
 
-func _add_grid_btn(grid: GridContainer, txt: String, sb_n: StyleBoxFlat, sb_h: StyleBoxFlat, action_id: String) -> Button:
-	var btn: Button = _TopBarScript.make_text_button(txt, sb_n, sb_h, Vector2(114.0, 32.0), 11, false, _buttons)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.pressed.connect(_on_inspect_action.bind(action_id))
-	grid.add_child(btn)
-	return btn
+func _apply_fleet_density(multi_bus: bool) -> void:
+	if _fleet_compact_mode == multi_bus:
+		return
+	_fleet_compact_mode = multi_bus
+	if _drawer_vbox != null:
+		_drawer_vbox.add_theme_constant_override("separation", 3 if multi_bus else 6)
+	var liv_h: float = 38.0 if multi_bus else 44.0
+	for lb: Button in _livery_btns:
+		if lb != null:
+			lb.custom_minimum_size.y = liv_h
+	var tgl_h: float = 30.0 if multi_bus else 34.0
+	for tgl: _ToggleSwitchScript in [_tgl_door, _tgl_luggage, _tgl_lights, _tgl_hazard]:
+		if tgl != null:
+			tgl.custom_minimum_size.y = tgl_h
+	if _btn_reset_angle != null:
+		_btn_reset_angle.custom_minimum_size.y = 38.0 if multi_bus else 46.0
+	var preset_h: float = 34.0 if multi_bus else 40.0
+	for grp: Array[Button] in [_pax_btns, _lug_btns, _fuel_btns]:
+		for b: Button in grp:
+			if b != null:
+				b.custom_minimum_size.y = preset_h
+	if _btn_drive != null:
+		_btn_drive.custom_minimum_size.y = 48.0 if multi_bus else 52.0
+	if _batcher != null:
+		_batcher.call_deferred("queue_redraw")
+
+
+func _add_toggle_row(parent: VBoxContainer, caption: String, initial_on: bool, action_id: String) -> _ToggleSwitchScript:
+	var tgl: _ToggleSwitchScript = _ToggleSwitchScript.new(caption, initial_on, 14)
+	tgl.custom_minimum_size = Vector2(260.0, 34.0)
+	tgl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tgl.pressed.connect(_on_inspect_action.bind(action_id))
+	parent.add_child(tgl)
+	return tgl
 
 
 func _add_preset_row(parent: VBoxContainer, label_txt: String, opts: Array[String], kind: String) -> Array:
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 5)
 	parent.add_child(row)
 	var lbl: Label = Label.new()
 	lbl.text = label_txt
-	lbl.custom_minimum_size = Vector2(68.0, 0.0)
-	GameTheme.style_label(lbl, 10, GameTheme.COL_TEXT_MUTED, false, false)
+	lbl.custom_minimum_size = Vector2(76.0, 0.0)
+	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_MUTED, false, true)
 	row.add_child(lbl)
-	var sb_n: StyleBoxFlat = _styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_h: StyleBoxFlat = _styles.get("btn_steel_hover", null) as StyleBoxFlat
 	var btns: Array[Button] = []
 	for i: int in range(opts.size()):
-		var b: Button = _TopBarScript.make_text_button(opts[i], sb_n, sb_h, Vector2(36.0, 26.0), 10, false, _buttons)
+		var b: Button = _TopBarScript.make_batched_btn(_batcher, _styles, opts[i], "steel", Vector2(44.0, 40.0), 12, false, _buttons, "empty_btn_center", true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_load_selected.bind(i, kind))
 		row.add_child(b)
 		btns.append(b)
 	return [lbl, btns]
-
-
-func _set_toggle_highlight(btn: Button, is_on: bool) -> void:
-	if btn == null:
-		return
-	btn.add_theme_stylebox_override("normal", (_styles.get("btn_toggle_on" if is_on else "btn_steel", null)) as StyleBoxFlat)
-	btn.add_theme_stylebox_override("hover", (_styles.get("btn_amber_hover" if is_on else "btn_steel_hover", null)) as StyleBoxFlat)
 
 
 func _on_inspect_action(action_id: String) -> void:

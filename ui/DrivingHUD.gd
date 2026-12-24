@@ -1,11 +1,11 @@
 class_name DrivingHUD
 extends Control
 
-# Commercial BUSSID-Grade Vietnamese Mobile Driving HUD Thin Facade (v0.1.17)
-# Coordinates 7 RefCounted submodules under ui/hud/ preserving 2-layer dirty-checked
-# SDF-atlas & triangle-array batching (<= 16 HUD DC, 0 per-frame heap allocations, 0 leaks),
-# 0.00% Left Mirror overlap (BUG-V0116-P1-01), 0/8 1P 3D switch overlap (SCEN-v0.1.16-P1-01),
-# guarded mobile safe-area margins (SCEN-v0.1.6-P2-01), and DEVICE_ID_EMULATION suppression.
+# Commercial BUSSID x ToE3 Mobile Driving HUD Thin Facade (v0.1.18)
+# Coordinates 7 RefCounted submodules under ui/hud/ with 9-slice sculpted frosted glass,
+# Banana-3 steering wheel & brushed-aluminum pedals, 40-slot Retina HD icon atlas (<= 24 HUD DC),
+# live ProfileState.hud_scale (0.80..1.30), 0.00% Left Mirror & 0/8 1P 3D switch overlap,
+# guarded mobile safe-area margins, and DEVICE_ID_EMULATION suppression.
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
@@ -31,6 +31,8 @@ var _was_paused: bool = false
 var _hud_clean_mode: bool = false
 var _minimap_route_pts: PackedVector2Array = PackedVector2Array()
 var _tex_steering_wheel: Texture2D = null
+var _tex_pedal_brake: Texture2D = null
+var _tex_pedal_gas: Texture2D = null
 
 var _batcher: _BatcherScript = _BatcherScript.new()
 var _layout: _LayoutScript = _LayoutScript.new()
@@ -48,6 +50,9 @@ func _ready() -> void:
 	_font_body = GameTheme.get_font_body_semibold()
 	_steering.load_texture()
 	_tex_steering_wheel = _steering.tex_steering_wheel
+	_pedals.load_textures()
+	_tex_pedal_brake = _pedals.tex_pedal_brake
+	_tex_pedal_gas = _pedals.tex_pedal_gas
 	_batcher.build_atlas()
 	_minimap.load_route_once()
 	_minimap_route_pts = _minimap.route_pts
@@ -75,11 +80,9 @@ func _exit_tree() -> void:
 		resized.disconnect(_update_layout)
 	if _dyn_canvas != null and is_instance_valid(_dyn_canvas) and _dyn_canvas.draw.is_connected(_draw_dynamic_overlay):
 		_dyn_canvas.draw.disconnect(_draw_dynamic_overlay)
-	for mod: RefCounted in [_actions, _top, _batcher, _layout, _minimap, _steering]:
+	for mod: RefCounted in [_actions, _top, _batcher, _layout, _minimap, _steering, _pedals]:
 		if mod != null:
 			mod.call("cleanup")
-	if _pedals != null:
-		_pedals.clear_inputs()
 	_actions = null
 	_top = null
 	_batcher = null
@@ -89,6 +92,8 @@ func _exit_tree() -> void:
 	_pedals = null
 	_dyn_canvas = null
 	_tex_steering_wheel = null
+	_tex_pedal_brake = null
+	_tex_pedal_gas = null
 	_font_display = null
 	_font_body = null
 	_minimap_route_pts.clear()
@@ -149,6 +154,14 @@ func show_toast(msg: String, duration: float = 1.8) -> void:
 func get_hud_layout_rects() -> Dictionary:
 	return _layout.get_layout_rects_dict() if _layout != null else {}
 
+func is_more_drawer_open() -> bool:
+	return _actions != null and _actions.right_drawer_expanded
+
+func toggle_more_drawer() -> void:
+	if _actions != null:
+		_actions.right_drawer_expanded = not _actions.right_drawer_expanded
+		_update_layout()
+
 func _is_left_stack_visible() -> bool:
 	return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_left)
 
@@ -188,7 +201,7 @@ func _update_layout() -> void:
 	var vp: Vector2 = get_viewport_rect().size
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
-	_layout.update_layout(vp, _top.is_cockpit_1p, _hud_clean_mode, _actions.clean_expand_left, _actions.horn_row_expanded, _actions.right_drawer_expanded, _actions.selected_horn_idx)
+	_layout.update_layout(vp, _top.is_cockpit_1p, _hud_clean_mode, _actions.clean_expand_left, _actions.horn_row_expanded, _actions.right_drawer_expanded, _actions.selected_horn_idx, _top.is_tipped)
 	_top.sync_pip_rect(_layout.rect_pip_mirror)
 	_refresh_pip_mirror()
 	_mark_both_dirty()
@@ -284,7 +297,8 @@ func _check_and_queue_dirty_layers() -> void:
 	var hide_aux: bool = (ProfileState != null and ProfileState.hide_aux_hud_in_cockpit and _top.is_cockpit_1p)
 	var clean_pref: bool = ProfileState.hud_clean_mode if ProfileState != null else false
 	var want_left: bool = (ProfileState == null or ProfileState.steer_position != "right")
-	if hide_aux != _layout.drawn_hide_aux or clean_pref != _hud_clean_mode or want_left != _layout.steer_side_left:
+	var cur_scale: float = clampf(ProfileState.hud_scale if ProfileState != null else 1.00, 0.80, 1.30)
+	if hide_aux != _layout.drawn_hide_aux or clean_pref != _hud_clean_mode or want_left != _layout.steer_side_left or absf(cur_scale - _layout.drawn_hud_scale) > 0.005 or _top.is_tipped != _layout.drawn_is_tipped:
 		_hud_clean_mode = clean_pref
 		_update_layout()
 	var mask: int = _layout.evaluate_dirty_layers(_blink_time, _hud_clean_mode, _top, _minimap, _steering, _pedals, _actions, _bus_phys)

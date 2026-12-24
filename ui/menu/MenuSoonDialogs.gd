@@ -1,7 +1,8 @@
 extends RefCounted
 
-# Coming-Soon Roadmap Preview Modal, Driver Rename Modal & Ephemeral Toast Banner
+# Coming-Soon Roadmap Preview Modal, Driver Rename Modal & Ephemeral Toast Banner (v0.1.18)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
+# Sculpted skin_panel_matte dialogs (560px wide), 46px sculpted buttons & 16px crisp text.
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 
@@ -39,7 +40,7 @@ static func create_modal_backdrop(host: Control, modal_name: String) -> Control:
 
 	var dim: ColorRect = ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.04, 0.05, 0.68)
+	dim.color = Color(0.03, 0.04, 0.055, 0.72)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	wrap.add_child(dim)
 
@@ -117,10 +118,15 @@ func tick(dt: float) -> void:
 
 
 func apply_layout(vp_sz: Vector2, safe_bottom: float) -> void:
+	var card_w: float = clampf(minf(560.0, vp_sz.x - 64.0), 420.0, 560.0)
+	if _rename_card != null:
+		_rename_card.custom_minimum_size = Vector2(card_w, 232.0)
+	if _soon_card != null:
+		_soon_card.custom_minimum_size = Vector2(card_w, 246.0)
 	if _toast_panel != null:
-		var tw: float = 360.0
-		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 58.0)
-		_toast_panel.size = Vector2(tw, 36.0)
+		var tw: float = clampf(minf(440.0, vp_sz.x - 80.0), 320.0, 440.0)
+		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 66.0)
+		_toast_panel.size = Vector2(tw, 44.0)
 
 
 func apply_localized_texts() -> void:
@@ -164,42 +170,44 @@ func cleanup() -> void:
 
 
 func _build_rename_modal(host: Control, styles: Dictionary) -> void:
-	var sb_modal: StyleBoxFlat = styles.get("modal", null) as StyleBoxFlat
-	var sb_input: StyleBoxFlat = styles.get("input", null) as StyleBoxFlat
-	var sb_focus: StyleBoxFlat = styles.get("input_focus", null) as StyleBoxFlat
-	var sb_steel: StyleBoxFlat = styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_steel_h: StyleBoxFlat = styles.get("btn_steel_hover", null) as StyleBoxFlat
-	var sb_amber: StyleBoxFlat = styles.get("btn_amber", null) as StyleBoxFlat
-	var sb_amber_h: StyleBoxFlat = styles.get("btn_amber_hover", null) as StyleBoxFlat
+	var sb_modal: StyleBox = styles.get("panel_matte", null) as StyleBox
+	var sb_input: StyleBox = styles.get("input", null) as StyleBox
+	var sb_focus: StyleBox = styles.get("input_focus", null) as StyleBox
 
 	_rename_modal = create_modal_backdrop(host, "RenameDialog")
 	var center: CenterContainer = _rename_modal.get_node("Center") as CenterContainer
 
 	_rename_card = PanelContainer.new()
-	_rename_card.custom_minimum_size = Vector2(420.0, 180.0)
+	_rename_card.custom_minimum_size = Vector2(560.0, 232.0)
 	if sb_modal != null:
 		_rename_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_rename_card)
 	center.add_child(_rename_card)
 
 	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 12)
 	_rename_card.add_child(v)
 
 	_lbl_rename_title = Label.new()
-	GameTheme.style_label(_lbl_rename_title, 15, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_rename_title, 19, GameTheme.COL_TEXT_AMBER, true, true)
 	v.add_child(_lbl_rename_title)
 
+	var sep: ColorRect = ColorRect.new()
+	sep.custom_minimum_size = Vector2(0.0, 2.0)
+	sep.color = Color(0.95, 0.56, 0.08, 0.72)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sep)
+
 	_lbl_rename_hint = Label.new()
-	GameTheme.style_label(_lbl_rename_hint, 12, GameTheme.COL_TEXT_MUTED, false, false)
+	GameTheme.style_label(_lbl_rename_hint, 15, GameTheme.COL_TEXT_MUTED, false, false)
 	v.add_child(_lbl_rename_hint)
 
 	_rename_input = LineEdit.new()
 	_rename_input.name = "RenameLineEdit"
 	_rename_input.max_length = 24
-	_rename_input.custom_minimum_size = Vector2(360.0, 36.0)
+	_rename_input.custom_minimum_size = Vector2(480.0, 48.0)
 	_rename_input.add_theme_font_override("font", GameTheme.get_font_body_bold())
-	_rename_input.add_theme_font_size_override("font_size", 14)
+	_rename_input.add_theme_font_size_override("font_size", 16)
 	_rename_input.add_theme_color_override("font_color", GameTheme.COL_TEXT_PRIMARY)
 	if sb_input != null:
 		_rename_input.add_theme_stylebox_override("normal", sb_input)
@@ -209,61 +217,60 @@ func _build_rename_modal(host: Control, styles: Dictionary) -> void:
 	v.add_child(_rename_input)
 
 	var ftr: HBoxContainer = HBoxContainer.new()
-	ftr.add_theme_constant_override("separation", 10)
+	ftr.add_theme_constant_override("separation", 12)
 	v.add_child(ftr)
 
-	_btn_rename_cancel = _TopBarScript.make_text_button("Hủy", sb_steel, sb_steel_h, Vector2(110.0, 36.0), 13, false, _buttons)
+	_btn_rename_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(150.0, 46.0), 16, false, _buttons, 16.0, 8.0)
 	_btn_rename_cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_rename_cancel.pressed.connect(close_rename)
 	ftr.add_child(_btn_rename_cancel)
 
-	_btn_rename_save = _TopBarScript.make_text_button("Lưu Lại", sb_amber, sb_amber_h, Vector2(140.0, 36.0), 13, true, _buttons)
+	_btn_rename_save = _TopBarScript.make_skin_btn("Lưu Lại", "amber", Vector2(180.0, 46.0), 16, true, _buttons, 16.0, 8.0)
 	_btn_rename_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_rename_save.pressed.connect(_on_rename_save_pressed)
 	ftr.add_child(_btn_rename_save)
 
 
 func _build_soon_modal(host: Control, styles: Dictionary) -> void:
-	var sb_modal: StyleBoxFlat = styles.get("modal", null) as StyleBoxFlat
-	var sb_amber: StyleBoxFlat = styles.get("btn_amber", null) as StyleBoxFlat
-	var sb_amber_h: StyleBoxFlat = styles.get("btn_amber_hover", null) as StyleBoxFlat
+	var sb_modal: StyleBox = styles.get("panel_matte", null) as StyleBox
 
 	_soon_modal = create_modal_backdrop(host, "ComingSoonDialog")
 	var center: CenterContainer = _soon_modal.get_node("Center") as CenterContainer
 
 	_soon_card = PanelContainer.new()
-	_soon_card.custom_minimum_size = Vector2(460.0, 190.0)
+	_soon_card.custom_minimum_size = Vector2(560.0, 246.0)
 	if sb_modal != null:
 		_soon_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_soon_card)
 	center.add_child(_soon_card)
 
 	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 12)
 	_soon_card.add_child(v)
 
 	_lbl_soon_title = Label.new()
-	GameTheme.style_label(_lbl_soon_title, 15, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_soon_title, 19, GameTheme.COL_TEXT_AMBER, true, true)
 	v.add_child(_lbl_soon_title)
 
 	var sep: ColorRect = ColorRect.new()
 	sep.custom_minimum_size = Vector2(0.0, 2.0)
-	sep.color = GameTheme.COL_AMBER
+	sep.color = Color(0.95, 0.56, 0.08, 0.72)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(sep)
 
 	_lbl_soon_body = Label.new()
 	_lbl_soon_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_soon_body.custom_minimum_size = Vector2(410.0, 74.0)
-	GameTheme.style_label(_lbl_soon_body, 13, GameTheme.COL_TEXT_PRIMARY, false, false)
+	_lbl_soon_body.custom_minimum_size = Vector2(490.0, 96.0)
+	GameTheme.style_label(_lbl_soon_body, 16, GameTheme.COL_TEXT_PRIMARY, false, false)
 	v.add_child(_lbl_soon_body)
 
-	_btn_soon_close = _TopBarScript.make_text_button("Đóng", sb_amber, sb_amber_h, Vector2(140.0, 36.0), 13, true, _buttons)
+	_btn_soon_close = _TopBarScript.make_skin_btn("Đóng", "amber", Vector2(180.0, 46.0), 16, true, _buttons, 18.0, 8.0)
 	_btn_soon_close.pressed.connect(close_soon)
 	v.add_child(_btn_soon_close)
 
 
 func _build_toast(host: Control, styles: Dictionary) -> void:
-	var sb_toast: StyleBoxFlat = styles.get("toast", null) as StyleBoxFlat
+	var sb_toast: StyleBox = styles.get("panel_toast", null) as StyleBox
 	_toast_panel = PanelContainer.new()
 	_toast_panel.name = "ToastPanel"
 	_toast_panel.visible = false
@@ -275,7 +282,7 @@ func _build_toast(host: Control, styles: Dictionary) -> void:
 
 	_lbl_toast = Label.new()
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_toast, 12, GameTheme.COL_TEXT_PRIMARY, false, true)
+	GameTheme.style_label(_lbl_toast, 14, GameTheme.COL_TEXT_PRIMARY, false, true)
 	_toast_panel.add_child(_lbl_toast)
 
 

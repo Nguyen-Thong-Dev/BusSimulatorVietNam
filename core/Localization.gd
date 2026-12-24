@@ -10,6 +10,7 @@ const STRINGS: Dictionary = {
 	# --- Brand & Boot / Loading ---
 	"app_title": {"vi": "BUS SIMULATOR VIET NAM", "en": "BUS SIMULATOR VIET NAM"},
 	"app_subtitle_v0116": {"vi": "Xe Khách 45 Chỗ - v0.1.16", "en": "45-Seat Touring Coach - v0.1.16"},
+	"app_subtitle_v0118": {"vi": "Xe Khách 45 Chỗ - v0.1.18", "en": "45-Seat Touring Coach - v0.1.18"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
@@ -150,6 +151,7 @@ const STRINGS: Dictionary = {
 	"set_mirror_3d": {"vi": "Gương 3D", "en": "3D Mirrors"},
 	"set_mirror_pip": {"vi": "Gương Phụ PiP", "en": "Right PiP"},
 	"set_hud_opts": {"vi": "Hiển thị HUD", "en": "HUD Display"},
+	"set_hud_scale": {"vi": "Kích cỡ HUD", "en": "HUD Scale"},
 	"set_hide_aux": {"vi": "Gọn HUD 1P", "en": "Compact 1P"},
 	"set_telemetry": {"vi": "Thông Số Vật Lý", "en": "Physics HUD"},
 
@@ -180,6 +182,9 @@ const STRINGS: Dictionary = {
 	# --- Driving HUD Labels & Warnings ---
 	"hud_clean_on": {"vi": "Chế độ HUD trong suốt gọn gàng", "en": "Minimal Ghost HUD enabled"},
 	"hud_clean_off": {"vi": "Đã hiện đầy đủ nút điều khiển", "en": "Full Driving HUD enabled"},
+	"hud_more_drawer": {"vi": "Tiện ích mở rộng", "en": "More Controls"},
+	"hud_drawer_opened": {"vi": "Đã mở ngăn tiện ích", "en": "Utility drawer opened"},
+	"hud_drawer_closed": {"vi": "Đã đóng ngăn tiện ích", "en": "Utility drawer closed"},
 	"hud_low_air_lock": {"vi": "KHÓA PHANH HƠI! (<3.5 BAR) ĐẠP GA NẠP HƠI", "en": "SPRING BRAKE LOCKED (<3.5 BAR) REV ENGINE"},
 	"hud_low_air_warn": {"vi": "ÁP SUẤT HƠI THẤP (<4.5 BAR) - HẠN CHẾ RÀ PHANH", "en": "LOW AIR PRESSURE (<4.5 BAR) - CONSERVE BRAKES"},
 	"hud_brake_hot": {"vi": "PHANH QUÁ NHIỆT (%d C) - BẬT PHANH CÚP PÔ (R1-R3)!", "en": "BRAKES OVERHEATING (%d C) - USE RETARDER (R1-R3)!"},

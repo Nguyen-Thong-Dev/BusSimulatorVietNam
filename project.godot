@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Bus Simulator Viet Nam"
 config/description="Authentic Vietnamese Sleeper Bus Simulator (iOS SideStore/App Store & Android APK/Google Play)"
-config/version="0.1.17"
+config/version="0.1.18"
 run/main_scene="res://scenes/BootSplash.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/textures/icon_bsvn_1024.png"

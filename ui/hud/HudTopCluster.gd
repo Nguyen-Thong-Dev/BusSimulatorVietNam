@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Top-Left Pause/Eye/Clock Stack, Center-Top 7-Segment LCD Telemetry Strip,
-# Toast & Warning Banners, Right PiP Mirror Frame & Vehicle State Store (v0.1.17)
+# Top-Left Pause/Eye/Clock Stack, Center-Top 40px 7-Segment LCD Borderless Telemetry Strip,
+# Toast & Warning Banners, Right PiP Mirror Frame & Vehicle State Store (v0.1.18)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
@@ -48,15 +48,13 @@ var banner_kind: int = 0
 var banner_pulse: bool = false
 var banner_alpha_q: int = 0
 var banner_msg: String = ""
-var banner_bg: Color = Color(0.08, 0.09, 0.11, 0.88)
-var banner_border: Color = _BatcherScript.COL_AMBER_HI
+var banner_alpha: float = 1.0
 var banner_txt_col: Color = _BatcherScript.COL_WHITE
-var banner_border_w: int = 1
 
 # Optional Right PiP Mirror Panel (COCKPIT_1P only when enabled)
 var _pip_panel: PanelContainer = null
 var _pip_tex_rect: TextureRect = null
-var _pip_sb: StyleBoxFlat = null
+var _pip_sb: StyleBox = null
 var _cb_static_dirty: Callable = Callable()
 var _cb_dynamic_dirty: Callable = Callable()
 
@@ -151,15 +149,7 @@ func _on_profile_updated() -> void:
 
 
 func build_pip_mirror_panel(parent_ctrl: Control) -> void:
-	_pip_sb = StyleBoxFlat.new()
-	_pip_sb.bg_color = Color(0.08, 0.09, 0.11, 0.94)
-	_pip_sb.border_color = Color(0.90, 0.50, 0.05, 0.88)
-	_pip_sb.set_border_width_all(2)
-	_pip_sb.set_corner_radius_all(6)
-	_pip_sb.content_margin_left = 2.0
-	_pip_sb.content_margin_right = 2.0
-	_pip_sb.content_margin_top = 2.0
-	_pip_sb.content_margin_bottom = 2.0
+	_pip_sb = GameTheme.make_skin_panel("glass_card", 4.0, 4.0)
 
 	_pip_panel = PanelContainer.new()
 	_pip_panel.name = "RightPipMirrorPanel"
@@ -171,7 +161,7 @@ func build_pip_mirror_panel(parent_ctrl: Control) -> void:
 	_pip_tex_rect = TextureRect.new()
 	_pip_tex_rect.name = "RightPipMirrorTex"
 	_pip_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pip_tex_rect.custom_minimum_size = Vector2(112.0, 168.0)
+	_pip_tex_rect.custom_minimum_size = Vector2(108.0, 164.0)
 	_pip_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_pip_tex_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	_pip_tex_rect.flip_h = true
@@ -337,38 +327,30 @@ func _t(key: String, fallback: String) -> String:
 
 func refresh_banner_scalars(blink_time: float) -> void:
 	banner_msg = ""
-	banner_bg = Color(0.08, 0.09, 0.11, 0.88)
-	banner_border = _BatcherScript.COL_AMBER_HI
 	banner_txt_col = _BatcherScript.COL_WHITE
-	banner_border_w = 1
 	banner_kind = 0
 	banner_pulse = false
 	banner_alpha_q = 0
+	banner_alpha = 1.0
 
 	if is_tipped:
 		banner_kind = 1
 		banner_pulse = fmod(blink_time, 0.76) < 0.42
 		banner_msg = _t("hud_tipped", "XE BỊ NGHIÊNG LẬT! BẤM NÚT CỨU HỘ BÊN TRÁI")
-		banner_bg = Color(0.62, 0.11, 0.11, 0.94 if banner_pulse else 0.76)
-		banner_border = _BatcherScript.COL_CRIMSON_HI
+		banner_alpha = 0.96 if banner_pulse else 0.78
 		banner_txt_col = Color(1.0, 0.96, 0.90, 1.0)
-		banner_border_w = 2
 	elif air_bar < 3.5:
 		banner_kind = 5
 		banner_pulse = fmod(blink_time, 0.76) < 0.42
 		banner_msg = _t("hud_low_air_lock", "KHÓA PHANH HƠI! (<3.5 BAR) ĐẠP GA NẠP HƠI")
-		banner_bg = Color(0.60, 0.12, 0.10, 0.94 if banner_pulse else 0.76)
-		banner_border = _BatcherScript.COL_CRIMSON_HI
+		banner_alpha = 0.96 if banner_pulse else 0.78
 		banner_txt_col = Color(1.0, 0.96, 0.88, 1.0)
-		banner_border_w = 2
 	elif air_bar < GameConstants.AIR_PRESSURE_LOW_BAR:
 		banner_kind = 2
 		banner_pulse = fmod(blink_time, 0.76) < 0.42
 		banner_msg = _t("hud_low_air_warn", "ÁP SUẤT HƠI THẤP (<4.5 BAR)")
-		banner_bg = Color(0.56, 0.25, 0.04, 0.92 if banner_pulse else 0.74)
-		banner_border = _BatcherScript.COL_AMBER_HI
+		banner_alpha = 0.94 if banner_pulse else 0.76
 		banner_txt_col = Color(1.0, 0.95, 0.84, 1.0)
-		banner_border_w = 2
 	elif brake_temp_c >= BRAKE_TEMP_CRIT_C:
 		banner_kind = 4
 		banner_pulse = fmod(blink_time, 0.76) < 0.42
@@ -376,24 +358,42 @@ func refresh_banner_scalars(blink_time: float) -> void:
 			banner_msg = Localization.tf("hud_brake_hot", [int(round(brake_temp_c))])
 		else:
 			banner_msg = "PHANH QUÁ NHIỆT (%d C) - BẬT RETARDER!" % int(round(brake_temp_c))
-		banner_bg = Color(0.60, 0.12, 0.10, 0.94 if banner_pulse else 0.76)
-		banner_border = _BatcherScript.COL_CRIMSON_HI
+		banner_alpha = 0.96 if banner_pulse else 0.78
 		banner_txt_col = Color(1.0, 0.95, 0.88, 1.0)
-		banner_border_w = 2
 	elif toast_timer > 0.0 and not toast_text.is_empty():
 		banner_kind = 3
-		var alpha: float = clampf(toast_timer / 0.35, 0.0, 1.0)
-		banner_alpha_q = int(round(alpha * 50.0))
+		banner_alpha = clampf(toast_timer / 0.35, 0.0, 1.0)
+		banner_alpha_q = int(round(banner_alpha * 50.0))
 		banner_msg = toast_text
-		banner_bg.a *= alpha
-		banner_border.a *= alpha
-		banner_txt_col.a *= alpha
+		banner_txt_col.a = banner_alpha
+
+
+func _strip_layout(r: Rect2) -> Dictionary:
+	var digit_h: float = clampf(r.size.y * 0.525, 32.0, 46.0)
+	var digit_w: float = digit_h * 0.59
+	var digit_gap: float = digit_h * 0.20
+	var spd_w: float = digit_w * 3.0 + digit_gap * 2.0
+	var spd_x: float = r.position.x + 12.0
+	var gear_sz: float = clampf(r.size.y * 0.58, 38.0, 52.0)
+	var gear_rect: Rect2 = Rect2(spd_x + spd_w + 10.0, r.position.y + 8.0, gear_sz, gear_sz)
+	var rpm_w: float = gear_rect.end.x - spd_x
+	var col_x: float = gear_rect.end.x + 12.0
+	var ic_sz: float = clampf(r.size.y * 0.24, 15.0, 20.0)
+	var bar_x: float = col_x + ic_sz + 6.0
+	var val_w: float = 52.0
+	var bar_w: float = maxf(32.0, r.end.x - bar_x - val_w - 8.0)
+	return {
+		"digit_h": digit_h, "digit_w": digit_w, "digit_gap": digit_gap, "spd_w": spd_w, "spd_x": spd_x,
+		"gear_rect": gear_rect, "rpm_w": rpm_w, "col_x": col_x, "ic_sz": ic_sz,
+		"bar_x": bar_x, "bar_w": bar_w, "val_w": val_w,
+		"row1_y": r.position.y + r.size.y * 0.13,
+		"row2_y": r.position.y + r.size.y * 0.43,
+	}
 
 
 # --- Static Layer 0 Draw Passes ---
 
-func draw_static_atlas(
-	canvas: CanvasItem,
+func queue_static_skins(
 	b: _BatcherScript,
 	lay: _LayoutScript,
 	pressed_btn_id: String,
@@ -403,111 +403,158 @@ func draw_static_atlas(
 	blink_fast: bool
 ) -> void:
 	var p_on: bool = (pressed_btn_id == "pause")
-	b.draw_circle_btn_on(canvas, lay.rect_pause, _BatcherScript.COL_AMBER if p_on else _BatcherScript.COL_CHARCOAL_BG, _BatcherScript.COL_AMBER_HI if p_on else _BatcherScript.COL_RIM_IDLE, p_on)
-	b.draw_circle_btn_on(
-		canvas,
-		lay.rect_eye_clean,
-		_BatcherScript.COL_AMBER if hud_clean_mode else _BatcherScript.COL_CHARCOAL_BG,
-		_BatcherScript.COL_AMBER_HI if hud_clean_mode else _BatcherScript.COL_RIM_IDLE,
-		hud_clean_mode
-	)
-	b.draw_box_on(canvas, lay.rect_clock, b.mod_a(_BatcherScript.COL_STRIP_BG, ga), b.mod_a(_BatcherScript.COL_RIM_SUBTLE, ga), 6, 1)
+	b.queue_disc(lay.rect_pause, _BatcherScript.DISC_ACTIVE if p_on else _BatcherScript.DISC_IDLE, Color.WHITE)
+	b.queue_disc_icon(lay.rect_pause, "pause", _BatcherScript.COL_WHITE, false, 0.52)
+
+	b.queue_disc(lay.rect_eye_clean, _BatcherScript.DISC_ACTIVE if hud_clean_mode else _BatcherScript.DISC_IDLE, Color.WHITE)
+	b.queue_disc_icon(lay.rect_eye_clean, "eye_slash" if hud_clean_mode else "eye_open", _BatcherScript.COL_WHITE, false, 0.56)
+
+	b.queue_glass_card(lay.rect_clock, Color(1.0, 1.0, 1.0, ga))
 
 	var r: Rect2 = lay.rect_cluster_pill
 	if r.size.x > 10.0:
-		var strip_bd: Color = _BatcherScript.COL_CRIMSON_HI if (low_air and blink_fast) else b.mod_a(_BatcherScript.COL_RIM_IDLE, ga)
-		b.draw_box_on(canvas, r, b.mod_a(_BatcherScript.COL_STRIP_BG, ga), strip_bd, 9, 2 if (low_air and blink_fast) else 1)
+		var strip_tint: Color = Color(1.0, 0.72, 0.70, ga) if (low_air and blink_fast) else Color(1.0, 1.0, 1.0, ga)
+		b.queue_glass_card(r, strip_tint)
+		var m: Dictionary = _strip_layout(r)
+		var gear_rect: Rect2 = m["gear_rect"] as Rect2
+		if gear_label == "R":
+			b.queue_crimson_tile(gear_rect, Color(1.0, 1.0, 1.0, ga))
+		elif gear_label == "P" or gear_label == "N":
+			b.queue_amber_tile(gear_rect, Color(0.84, 0.76, 0.66, ga * 0.88))
+		else:
+			b.queue_amber_tile(gear_rect, Color(1.0, 1.0, 1.0, ga))
 
-		var gear_rect: Rect2 = Rect2(r.position.x + 104.0, r.position.y + 8.0, 42.0, 42.0)
-		var gear_bg: Color = _BatcherScript.COL_CRIMSON if gear_label == "R" else (_BatcherScript.COL_AMBER_DEEP if (gear_label == "P" or gear_label == "N") else _BatcherScript.COL_AMBER)
-		var gear_bd: Color = _BatcherScript.COL_CRIMSON_HI if gear_label == "R" else _BatcherScript.COL_AMBER_HI
-		b.draw_box_on(canvas, gear_rect, b.mod_a(gear_bg, ga), b.mod_a(gear_bd, ga), 7, 1)
-
-		b.draw_solid_bar_on(canvas, Rect2(r.position.x + 10.0, r.end.y - 7.0, 136.0, 3.5), b.mod_a(Color(0.18, 0.20, 0.24, 0.90), ga))
-		var sub_x: float = r.position.x + 174.0
-		var bar_w: float = maxf(36.0, r.end.x - sub_x - 56.0)
-		b.draw_solid_bar_on(canvas, Rect2(sub_x, r.position.y + 12.0, bar_w, 6.0), b.mod_a(Color(0.18, 0.20, 0.24, 0.90), ga))
-		b.draw_solid_bar_on(canvas, Rect2(sub_x, r.position.y + 30.0, bar_w, 6.0), b.mod_a(Color(0.18, 0.20, 0.24, 0.90), ga))
+		var ic_sz: float = float(m["ic_sz"])
+		var col_x: float = float(m["col_x"])
+		b.queue_atlas_icon(Rect2(col_x, float(m["row1_y"]), ic_sz, ic_sz), "air_gauge", b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
+		b.queue_atlas_icon(Rect2(col_x, float(m["row2_y"]), ic_sz, ic_sz), "fuel", b.mod_a(_BatcherScript.COL_GOOD, ga))
 
 
-func push_static_vectors(b: _BatcherScript, lay: _LayoutScript, hud_clean_mode: bool, ga: float) -> void:
-	b.push_icon(lay.rect_pause.grow(-10.0), "pause", _BatcherScript.COL_WHITE, 1.05)
-	b.push_icon(lay.rect_eye_clean.grow(-9.0), "eye_slash" if hud_clean_mode else "eye_open", _BatcherScript.COL_WHITE, 1.0)
+func draw_static_bars(canvas: CanvasItem, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
 	var r: Rect2 = lay.rect_cluster_pill
-	if r.size.x > 10.0:
-		b.push_icon(Rect2(r.position.x + 154.0, r.position.y + 7.0, 16.0, 16.0), "air_gauge", b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 1.05)
-		b.push_icon(Rect2(r.position.x + 154.0, r.position.y + 25.0, 16.0, 16.0), "fuel", b.mod_a(_BatcherScript.COL_GOOD, ga), 1.05)
+	if r.size.x <= 10.0:
+		return
+	var m: Dictionary = _strip_layout(r)
+	var track_col: Color = b.mod_a(Color(0.18, 0.21, 0.26, 0.86), ga)
+	b.draw_solid_bar_on(canvas, Rect2(float(m["spd_x"]), r.end.y - 8.0, float(m["rpm_w"]), 4.0), track_col)
+	var ic_sz: float = float(m["ic_sz"])
+	var bar_x: float = float(m["bar_x"])
+	var bar_w: float = float(m["bar_w"])
+	b.draw_solid_bar_on(canvas, Rect2(bar_x, float(m["row1_y"]) + (ic_sz - 6.5) * 0.5, bar_w, 6.5), track_col)
+	b.draw_solid_bar_on(canvas, Rect2(bar_x, float(m["row2_y"]) + (ic_sz - 6.5) * 0.5, bar_w, 6.5), track_col)
 
 
 func draw_static_text_disp(canvas: CanvasItem, f_disp: Font, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
 	var r: Rect2 = lay.rect_cluster_pill
 	if r.size.x > 10.0:
-		var gear_rect: Rect2 = Rect2(r.position.x + 104.0, r.position.y + 8.0, 42.0, 42.0)
-		canvas.draw_string(f_disp, Vector2(gear_rect.position.x, gear_rect.position.y + 28.0), gear_label, HORIZONTAL_ALIGNMENT_CENTER, gear_rect.size.x, 19, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		var m: Dictionary = _strip_layout(r)
+		var gear_rect: Rect2 = m["gear_rect"] as Rect2
+		var g_fs: int = 21 if gear_rect.size.y >= 42.0 else 19
+		canvas.draw_string(f_disp, Vector2(gear_rect.position.x, gear_rect.position.y + gear_rect.size.y * 0.5 + float(g_fs) * 0.36), gear_label, HORIZONTAL_ALIGNMENT_CENTER, gear_rect.size.x, g_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
 
 
 func draw_static_text_body(canvas: CanvasItem, f_body: Font, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
 	var r: Rect2 = lay.rect_cluster_pill
 	if r.size.x > 10.0:
-		canvas.draw_string(f_body, Vector2(r.position.x + 12.0, r.position.y + 52.0), "km/h", HORIZONTAL_ALIGNMENT_CENTER, 86.0, 10, b.mod_a(_BatcherScript.COL_MUTED, ga))
+		var m: Dictionary = _strip_layout(r)
+		canvas.draw_string(f_body, Vector2(float(m["spd_x"]), r.position.y + 8.0 + float(m["digit_h"]) + 12.0), "km/h", HORIZONTAL_ALIGNMENT_CENTER, float(m["spd_w"]), 11, b.mod_a(_BatcherScript.COL_MUTED, ga))
 
 
 # --- Dynamic Layer 1 Draw Passes ---
 
-func draw_dynamic_atlas(dyn_canvas: CanvasItem, b: _BatcherScript, lay: _LayoutScript, ga: float, low_air: bool, blink_fast: bool) -> void:
+func queue_dynamic_skins(b: _BatcherScript, lay: _LayoutScript) -> void:
+	if banner_msg.is_empty():
+		return
+	var col: Color = Color(1.0, 1.0, 1.0, banner_alpha)
+	if banner_kind == 1 or banner_kind == 4 or banner_kind == 5:
+		b.queue_crimson_tile(lay.rect_banner, col)
+	elif banner_kind == 2:
+		b.queue_amber_tile(lay.rect_banner, col)
+	else:
+		b.queue_glass_card(lay.rect_banner, col)
+
+
+func draw_dynamic_bars(dyn_canvas: CanvasItem, b: _BatcherScript, lay: _LayoutScript, ga: float, low_air: bool, blink_fast: bool) -> void:
 	var r: Rect2 = lay.rect_cluster_pill
-	if r.size.x > 10.0:
-		var rpm_ratio: float = clampf((rpm - 500.0) / 1750.0, 0.0, 1.0)
-		var rpm_col: Color = _BatcherScript.COL_GOOD if rpm_ratio < 0.70 else (_BatcherScript.COL_AMBER_HI if rpm_ratio < 0.88 else _BatcherScript.COL_CRIMSON_HI)
-		b.draw_solid_bar_on(dyn_canvas, Rect2(r.position.x + 10.0, r.end.y - 7.0, maxf(2.0, 136.0 * rpm_ratio), 3.5), b.mod_a(rpm_col, ga))
+	if r.size.x <= 10.0:
+		return
+	var m: Dictionary = _strip_layout(r)
+	var rpm_ratio: float = clampf((rpm - 500.0) / 1750.0, 0.0, 1.0)
+	var rpm_col: Color = _BatcherScript.COL_GOOD if rpm_ratio < 0.70 else (_BatcherScript.COL_AMBER_HI if rpm_ratio < 0.88 else _BatcherScript.COL_CRIMSON_HI)
+	b.draw_solid_bar_on(dyn_canvas, Rect2(float(m["spd_x"]), r.end.y - 8.0, maxf(2.0, float(m["rpm_w"]) * rpm_ratio), 4.0), b.mod_a(rpm_col, ga))
 
-		var sub_x: float = r.position.x + 174.0
-		var bar_w: float = maxf(36.0, r.end.x - sub_x - 56.0)
-		var air_ratio: float = clampf(air_bar / GameConstants.AIR_PRESSURE_MAX_BAR, 0.0, 1.0)
-		var air_col: Color = _BatcherScript.COL_CRIMSON_HI if low_air else _BatcherScript.COL_AMBER_HI
-		b.draw_solid_bar_on(dyn_canvas, Rect2(sub_x, r.position.y + 12.0, maxf(2.0, bar_w * air_ratio), 6.0), b.mod_a(air_col, ga))
+	var ic_sz: float = float(m["ic_sz"])
+	var bar_x: float = float(m["bar_x"])
+	var bar_w: float = float(m["bar_w"])
+	var air_ratio: float = clampf(air_bar / GameConstants.AIR_PRESSURE_MAX_BAR, 0.0, 1.0)
+	var air_col: Color = _BatcherScript.COL_CRIMSON_HI if low_air else _BatcherScript.COL_AMBER_HI
+	b.draw_solid_bar_on(dyn_canvas, Rect2(bar_x, float(m["row1_y"]) + (ic_sz - 6.5) * 0.5, maxf(2.0, bar_w * air_ratio), 6.5), b.mod_a(air_col, ga))
 
-		var fuel_ratio: float = clampf(fuel_liters / maxf(max_fuel_liters, 1.0), 0.0, 1.0)
-		var fuel_col: Color = _BatcherScript.COL_CRIMSON_HI if fuel_liters < 45.0 else (_BatcherScript.COL_AMBER_HI if fuel_liters < 100.0 else _BatcherScript.COL_GOOD)
-		b.draw_solid_bar_on(dyn_canvas, Rect2(sub_x, r.position.y + 30.0, maxf(2.0, bar_w * fuel_ratio), 6.0), b.mod_a(fuel_col, ga))
+	var fuel_ratio: float = clampf(fuel_liters / maxf(max_fuel_liters, 1.0), 0.0, 1.0)
+	var fuel_col: Color = _BatcherScript.COL_CRIMSON_HI if fuel_liters < 45.0 else (_BatcherScript.COL_AMBER_HI if fuel_liters < 100.0 else _BatcherScript.COL_GOOD)
+	b.draw_solid_bar_on(dyn_canvas, Rect2(bar_x, float(m["row2_y"]) + (ic_sz - 6.5) * 0.5, maxf(2.0, bar_w * fuel_ratio), 6.5), b.mod_a(fuel_col, ga))
 
-		if brake_temp_c >= BRAKE_TEMP_SHOW_C:
-			var bt_rect: Rect2 = Rect2(r.end.x - 52.0, r.end.y - 18.0, 46.0, 14.0)
-			var bt_bg: Color = (_BatcherScript.COL_CRIMSON if blink_fast else _BatcherScript.COL_CRIMSON_DEEP) if brake_temp_c >= BRAKE_TEMP_CRIT_C else (_BatcherScript.COL_AMBER if brake_temp_c > BRAKE_TEMP_WARN_C else _BatcherScript.COL_AMBER_DEEP)
-			b.draw_solid_bar_on(dyn_canvas, bt_rect, b.mod_a(bt_bg, ga))
-
-	if not banner_msg.is_empty():
-		b.draw_box_on(dyn_canvas, lay.rect_banner, banner_bg, banner_border, 8, banner_border_w)
+	if brake_temp_c >= BRAKE_TEMP_SHOW_C:
+		var bt_rect: Rect2 = Rect2(r.end.x - 54.0, r.end.y - 20.0, 46.0, 15.0)
+		var bt_bg: Color = (_BatcherScript.COL_CRIMSON if blink_fast else _BatcherScript.COL_CRIMSON_DEEP) if brake_temp_c >= BRAKE_TEMP_CRIT_C else (_BatcherScript.COL_AMBER if brake_temp_c > BRAKE_TEMP_WARN_C else _BatcherScript.COL_AMBER_DEEP)
+		b.draw_solid_bar_on(dyn_canvas, bt_rect, b.mod_a(bt_bg, ga))
 
 
 func push_dynamic_vectors(b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
 	var r: Rect2 = lay.rect_cluster_pill
 	if r.size.x > 10.0:
+		var m: Dictionary = _strip_layout(r)
 		var spd: int = clampi(int(round(absf(speed_kmh))), 0, 999)
 		var lit_col: Color = _BatcherScript.COL_WHITE if spd < 85 else (_BatcherScript.COL_AMBER_HI if spd < 105 else _BatcherScript.COL_CRIMSON_HI)
-		b.push_7seg_speedometer(Vector2(r.position.x + 12.0, r.position.y + 9.0), 22.0, 34.0, 8.0, spd, b.mod_a(lit_col, ga), b.mod_a(Color(0.88, 0.90, 0.94, 0.11), ga))
+		b.push_7seg_speedometer(
+			Vector2(float(m["spd_x"]), r.position.y + 8.0),
+			float(m["digit_w"]),
+			float(m["digit_h"]),
+			float(m["digit_gap"]),
+			spd,
+			b.mod_a(lit_col, ga),
+			b.mod_a(Color(0.88, 0.90, 0.94, 0.12), ga)
+		)
 
 
 func draw_dynamic_text_disp(dyn_canvas: CanvasItem, f_disp: Font, b: _BatcherScript, lay: _LayoutScript, ga: float, low_air: bool, blink_fast: bool) -> void:
-	dyn_canvas.draw_string(f_disp, Vector2(lay.rect_clock.position.x, lay.rect_clock.position.y + 14.5), get_clock_text(), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_clock.size.x, 12, b.mod_a(_BatcherScript.COL_WHITE, ga))
+	var clk_fs: int = 12 if lay.is_compact_aspect else 14
+	dyn_canvas.draw_string(f_disp, Vector2(lay.rect_clock.position.x, lay.rect_clock.position.y + lay.rect_clock.size.y * 0.5 + float(clk_fs) * 0.36), get_clock_text(), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_clock.size.x, clk_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
 
 	var r: Rect2 = lay.rect_cluster_pill
 	if r.size.x > 10.0:
+		var m: Dictionary = _strip_layout(r)
+		var ic_sz: float = float(m["ic_sz"])
+		var val_fs: int = 12 if lay.is_compact_aspect else 13
 		var air_col: Color = _BatcherScript.COL_CRIMSON_HI if (low_air and blink_fast) else _BatcherScript.COL_WHITE
-		dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 52.0, r.position.y + 19.0), "%.1fb" % air_bar, HORIZONTAL_ALIGNMENT_RIGHT, 44.0, 11, b.mod_a(air_col, ga))
+		dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 56.0, float(m["row1_y"]) + ic_sz * 0.5 + 4.5), "%.1fb" % air_bar, HORIZONTAL_ALIGNMENT_RIGHT, 48.0, val_fs, b.mod_a(air_col, ga))
 
 		var fuel_col: Color = _BatcherScript.COL_CRIMSON_HI if fuel_liters < 45.0 else _BatcherScript.COL_WHITE
-		dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 52.0, r.position.y + 37.0), "%d L" % int(round(fuel_liters)), HORIZONTAL_ALIGNMENT_RIGHT, 44.0, 11, b.mod_a(fuel_col, ga))
+		dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 56.0, float(m["row2_y"]) + ic_sz * 0.5 + 4.5), "%d L" % int(round(fuel_liters)), HORIZONTAL_ALIGNMENT_RIGHT, 48.0, val_fs, b.mod_a(fuel_col, ga))
 
 		var bal_vnd: int = ProfileState.balance_vnd if ProfileState != null else 25000000
 		var vnd_str: String = Localization.format_vnd(bal_vnd, true) if Localization != null else ("%d đ" % bal_vnd)
-		var vnd_w: float = (r.end.x - (r.position.x + 156.0) - (58.0 if brake_temp_c >= BRAKE_TEMP_SHOW_C else 8.0))
-		dyn_canvas.draw_string(f_disp, Vector2(r.position.x + 156.0, r.end.y - 7.0), vnd_str, HORIZONTAL_ALIGNMENT_LEFT, maxf(64.0, vnd_w), 11, b.mod_a(_BatcherScript.COL_GOLD, ga))
+		var vnd_x: float = float(m["col_x"])
+		var vnd_w: float = (r.end.x - vnd_x - (60.0 if brake_temp_c >= BRAKE_TEMP_SHOW_C else 8.0))
+		var vnd_fs: int = 13 if lay.is_compact_aspect else 15
+		dyn_canvas.draw_string(f_disp, Vector2(vnd_x, r.end.y - 7.5), vnd_str, HORIZONTAL_ALIGNMENT_LEFT, maxf(68.0, vnd_w), vnd_fs, b.mod_a(_BatcherScript.COL_GOLD, ga))
 
 		if brake_temp_c >= BRAKE_TEMP_SHOW_C:
-			dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 52.0, r.end.y - 7.0), "%dC" % int(round(brake_temp_c)), HORIZONTAL_ALIGNMENT_CENTER, 46.0, 10, b.mod_a(_BatcherScript.COL_WHITE, ga))
+			dyn_canvas.draw_string(f_disp, Vector2(r.end.x - 54.0, r.end.y - 8.0), "%dC" % int(round(brake_temp_c)), HORIZONTAL_ALIGNMENT_CENTER, 46.0, 10, b.mod_a(_BatcherScript.COL_WHITE, ga))
 
 
 func draw_dynamic_text_body(dyn_canvas: CanvasItem, f_body: Font, lay: _LayoutScript) -> void:
 	if not banner_msg.is_empty():
-		dyn_canvas.draw_string(f_body, Vector2(lay.rect_banner.position.x + 8.0, lay.rect_banner.position.y + 22.0), banner_msg, HORIZONTAL_ALIGNMENT_CENTER, lay.rect_banner.size.x - 16.0, 12, banner_txt_col)
+		var avail_w: float = maxf(60.0, lay.rect_banner.size.x - 16.0)
+		var fs: int = 13
+		while fs > 9 and f_body.get_string_size(banner_msg, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x > avail_w:
+			fs -= 1
+		dyn_canvas.draw_string(
+			f_body,
+			Vector2(lay.rect_banner.position.x + 8.0, lay.rect_banner.position.y + lay.rect_banner.size.y * 0.5 + float(fs) * 0.36),
+			banner_msg,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			avail_w,
+			fs,
+			banner_txt_col
+		)

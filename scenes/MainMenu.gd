@@ -1,14 +1,14 @@
 class_name MainMenu
 extends Control
 
-# Commercial BUSSID-Style 2.5D Hybrid Garage Main Menu Thin Facade (ADR-0007)
+# Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.18 — ADR-0007)
 # Orchestrates 6 RefCounted submodules under ui/menu/ wired to DataCatalog:
 # - Garage3DTurntable: Layer 0 2.5D hangar backdrop + emblem & Layer 1 live 3D coach (< 80 DC)
-# - MenuTopBar: Full-bleed BUSSID top bar (BUG-V0116-P1-02), batched painter & 0-Emoji icon atlas
-# - MenuSidebar: Play/Management sidebar, vehicle status card & 360-deg drag hint
-# - GarageCustomizeDrawer: Gara Xe drawer, pre-decode PNG livery validator & live 3D toggles
-# - FreeDrivePickerDialog: Lai Tu Do route/zone/time/weather launch picker via DataCatalog
-# - MenuSoonDialogs: Coming-soon roadmap previews, driver rename dialog & toast banner
+# - MenuTopBar: 64px full-bleed sculpted header (BUG-V0116-P1-02) & 40-icon HD Retina atlas
+# - MenuSidebar: 264px full-height satin-glass sidebar, 310px vehicle status card & drag hint
+# - GarageCustomizeDrawer: 330px Gara Xe drawer, ToggleSwitch 3D controls & PNG livery validator
+# - FreeDrivePickerDialog: Responsive 800x530 Lai Tu Do picker wired to DataCatalog
+# - MenuSoonDialogs: Sculpted 560px roadmap previews, driver rename modal & toast banner
 
 const _MenuTopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _MenuSidebarScript := preload("res://ui/menu/MenuSidebar.gd")
@@ -24,6 +24,7 @@ var _btn_lang: Button = null
 var _btn_settings: Button = null
 
 var _chrome_root: Control = null
+var _skin_batcher: _MenuTopBarScript.SkinBatchLayer = null
 var _settings_modal: SettingsModal = null
 var _styles: Dictionary = {}
 var _turntable: _Garage3DTurntableScript = null
@@ -59,8 +60,13 @@ func _ready() -> void:
 	_chrome_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chrome_root)
 
+	_skin_batcher = _MenuTopBarScript.SkinBatchLayer.new()
+	_skin_batcher.name = "SkinBatchLayer"
+	_skin_batcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chrome_root.add_child(_skin_batcher)
+
 	_top_bar_ui = _MenuTopBarScript.new()
-	_top_bar_ui.build(_chrome_root, _styles, {
+	_top_bar_ui.build(_chrome_root, _skin_batcher, _styles, {
 		"rename": _on_open_rename_pressed,
 		"soon": _on_open_soon_pressed,
 		"settings": _on_open_settings_pressed,
@@ -70,7 +76,7 @@ func _ready() -> void:
 	_btn_settings = _top_bar_ui.btn_settings
 
 	_sidebar_ui = _MenuSidebarScript.new()
-	_sidebar_ui.build(_chrome_root, _styles, {
+	_sidebar_ui.build(_chrome_root, _skin_batcher, _styles, {
 		"free_mode": open_free_launch_dialog,
 		"enter_garage": _on_toggle_garage_pressed.bind(true),
 		"soon": _on_open_soon_pressed,
@@ -79,7 +85,7 @@ func _ready() -> void:
 	_btn_garage = _sidebar_ui.btn_garage
 
 	_garage_drawer = _GarageCustomizeDrawerScript.new()
-	_garage_drawer.build(_chrome_root, _styles, {
+	_garage_drawer.build(_chrome_root, _skin_batcher, _styles, {
 		"exit_garage": _on_toggle_garage_pressed.bind(false),
 		"select_livery": _on_garage_livery_selected,
 		"cycle_bus": _on_garage_cycle_bus,
@@ -88,7 +94,7 @@ func _ready() -> void:
 	})
 
 	_free_picker = _FreeDrivePickerScript.new()
-	_free_picker.build(self, _styles, _top_bar_ui.get_icon_slice(_MenuTopBarScript.ICON_SLOT_CLOSE_X), {
+	_free_picker.build(self, _styles, {
 		"cancel_drag": _cancel_active_drag,
 		"toast": _show_toast,
 	})
@@ -118,6 +124,9 @@ func _exit_tree() -> void:
 	for sub: RefCounted in [_soon_dialogs, _free_picker, _garage_drawer, _sidebar_ui, _top_bar_ui, _turntable]:
 		if sub != null:
 			sub.call("cleanup")
+	if _skin_batcher != null and is_instance_valid(_skin_batcher):
+		_skin_batcher.clear_all()
+	_skin_batcher = null
 	_soon_dialogs = null
 	_free_picker = null
 	_garage_drawer = null
@@ -225,12 +234,16 @@ func _apply_safe_area_layout() -> void:
 	if _sidebar_ui != null:
 		_sidebar_ui.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top, _safe_bottom, _in_garage_mode)
 	if _garage_drawer != null:
-		_garage_drawer.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top)
+		_garage_drawer.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top, _safe_bottom)
+	if _free_picker != null:
+		_free_picker.apply_layout(vp_sz)
 	if _soon_dialogs != null:
 		_soon_dialogs.apply_layout(vp_sz, _safe_bottom)
 	if _turntable != null:
 		_turntable.update_camera_framing(vp_sz)
 		_turntable.apply_backdrop_parallax(vp_sz, _safe_top)
+	if _skin_batcher != null:
+		_skin_batcher.call_deferred("queue_redraw")
 
 func _toggle_eventbus_signals(do_connect: bool) -> void:
 	if EventBus == null or _signals_connected == do_connect:
@@ -284,6 +297,8 @@ func _apply_localized_texts() -> void:
 		_free_picker.apply_localized_texts()
 	if _soon_dialogs != null:
 		_soon_dialogs.apply_localized_texts()
+	if _skin_batcher != null:
+		_skin_batcher.call_deferred("queue_redraw")
 
 func _refresh_all_ui() -> void:
 	var pname: String = ProfileState.player_name if ProfileState != null else ProfileState.DEFAULT_PLAYER_NAME

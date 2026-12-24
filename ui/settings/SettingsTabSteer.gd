@@ -1,14 +1,15 @@
 extends RefCounted
 
-# SettingsModal Tab 0: Driving Controls (DrivingTab)
-# Steering mode, steering wheel side (Left/Right), sensitivity slider,
-# gearbox mode (Auto/Manual), and 1P cockpit air-seat suspension toggle.
+# SettingsModal Tab 0: Driving Controls (DrivingTab — v0.1.18 Roomy Mobile Redesign)
+# Steering mode (54px sculpted icon buttons), steering side (Left/Right),
+# sensitivity slider (metallic knob), gearbox mode (Auto/Manual), and 1P air-seat ToggleSwitch.
 
 const STEER_MODE_VALUES: Array[int] = [
 	GameConstants.SteeringMode.WHEEL,
 	GameConstants.SteeringMode.TILT_GYRO,
 	GameConstants.SteeringMode.BUTTONS,
 ]
+const STEER_ICON_NAMES: Array[String] = ["wheel", "gyro", "arrows_lr"]
 
 var _modal: Node = null
 var _lbl_steer_mode: Label = null
@@ -21,7 +22,7 @@ var _steer_btns: Array[Button] = []
 var _steer_pos_btns: Array[Button] = []
 var _slider_steer_sens: HSlider = null
 var _gearbox_btns: Array[Button] = []
-var _seat_susp_btns: Array[Button] = []
+var _sw_seat_susp: Button = null
 
 
 func build(modal: Node, parent: Control) -> Control:
@@ -30,29 +31,31 @@ func build(modal: Node, parent: Control) -> Control:
 	box.name = "DrivingTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 14)
 	parent.add_child(box)
 
-	var r1: Dictionary = _modal.call("add_segmented_row", box, 3, _on_steer_mode_selected, 38.0, 152.0, 12)
+	var r1: Dictionary = _modal.call("add_segmented_row", box, 3, _on_steer_mode_selected, 54.0, 186.0, 15)
 	_lbl_steer_mode = r1["label"] as Label
 	_steer_btns = r1["buttons"] as Array[Button]
+	for si: int in range(mini(_steer_btns.size(), STEER_ICON_NAMES.size())):
+		_modal.call("apply_button_icon", _steer_btns[si], STEER_ICON_NAMES[si], 26)
 
-	var r2: Dictionary = _modal.call("add_segmented_row", box, 2, _on_steer_pos_selected, 38.0, 152.0, 12)
+	var r2: Dictionary = _modal.call("add_segmented_row", box, 2, _on_steer_pos_selected, 46.0, 186.0, 15)
 	_lbl_steer_pos = r2["label"] as Label
 	_steer_pos_btns = r2["buttons"] as Array[Button]
 
-	var r3: Dictionary = _modal.call("add_slider_row", box, 10.0, 100.0, 5.0, _on_steer_sens_changed, 152.0)
+	var r3: Dictionary = _modal.call("add_slider_row", box, 10.0, 100.0, 5.0, _on_steer_sens_changed, 186.0, 44.0, 17)
 	_lbl_steer_sens = r3["label"] as Label
 	_lbl_steer_sens_val = r3["value_label"] as Label
 	_slider_steer_sens = r3["slider"] as HSlider
 
-	var r4: Dictionary = _modal.call("add_segmented_row", box, 2, _on_gearbox_mode_selected, 38.0, 152.0, 12)
+	var r4: Dictionary = _modal.call("add_segmented_row", box, 2, _on_gearbox_mode_selected, 46.0, 186.0, 15)
 	_lbl_gearbox = r4["label"] as Label
 	_gearbox_btns = r4["buttons"] as Array[Button]
 
-	var r5: Dictionary = _modal.call("add_segmented_row", box, 2, _on_seat_susp_selected, 38.0, 152.0, 12)
+	var r5: Dictionary = _modal.call("add_toggle_row", box, _on_seat_susp_toggled, 186.0, 44.0)
 	_lbl_cockpit_seat = r5["label"] as Label
-	_seat_susp_btns = r5["buttons"] as Array[Button]
+	_sw_seat_susp = r5["toggle"] as Button
 
 	return box
 
@@ -80,9 +83,6 @@ func apply_translations() -> void:
 		_gearbox_btns[1].text = _loc("set_gear_manual")
 	if _lbl_cockpit_seat != null:
 		_lbl_cockpit_seat.text = _loc("set_cockpit_seat")
-	if _seat_susp_btns.size() == 2:
-		_seat_susp_btns[0].text = _loc("set_on")
-		_seat_susp_btns[1].text = _loc("set_off")
 
 
 func sync_from_profile() -> void:
@@ -97,14 +97,15 @@ func sync_from_profile() -> void:
 	if _lbl_steer_sens_val != null:
 		_lbl_steer_sens_val.text = str(sens_int)
 	_modal.call("set_active_index", _gearbox_btns, clampi(ProfileState.gearbox_mode, 0, 1))
-	_modal.call("set_active_index", _seat_susp_btns, 0 if ProfileState.cockpit_seat_suspension else 1)
+	if _sw_seat_susp != null:
+		_modal.call("set_toggle_visual", _sw_seat_susp, "", ProfileState.cockpit_seat_suspension)
 
 
 func cleanup() -> void:
 	_steer_btns.clear()
 	_steer_pos_btns.clear()
 	_gearbox_btns.clear()
-	_seat_susp_btns.clear()
+	_sw_seat_susp = null
 	_slider_steer_sens = null
 	_lbl_steer_mode = null
 	_lbl_steer_pos = null
@@ -164,10 +165,11 @@ func _on_gearbox_mode_selected(idx: int) -> void:
 	_modal.call("commit_settings_change")
 
 
-func _on_seat_susp_selected(idx: int) -> void:
+func _on_seat_susp_toggled() -> void:
 	if _is_updating() or ProfileState == null:
 		return
-	ProfileState.cockpit_seat_suspension = (idx == 0)
-	_modal.call("set_active_index", _seat_susp_btns, 0 if ProfileState.cockpit_seat_suspension else 1)
+	ProfileState.cockpit_seat_suspension = not ProfileState.cockpit_seat_suspension
+	if _sw_seat_susp != null:
+		_modal.call("set_toggle_visual", _sw_seat_susp, "", ProfileState.cockpit_seat_suspension)
 	GameTheme.emit_ui_sfx("ui_toggle")
 	_modal.call("commit_settings_change")

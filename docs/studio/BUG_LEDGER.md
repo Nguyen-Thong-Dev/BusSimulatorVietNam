@@ -6,7 +6,7 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 8 non-blocking `P2` polish items — `BSVN-0117` / `v0.1.17` received unanimous Round 1 3-Pillar Independent QA Sign-Off: `PASS_WITH_P2` / `PASS` / `PASS_WITH_P2`, closing `AUDIT-V0117-P2-02`!)*
+*(0 open `P0`, 0 open `P1`, 9 non-blocking `P2` polish items — `BSVN-0118` / `v0.1.18` received unanimous Round 2 3-Pillar Independent QA Sign-Off: `PASS` / `PASS` / `PASS_WITH_P2`, closing `AUDIT-V0118-P1-01`, `AUDIT-V0118-P2-01..04`, and `SCEN-v0.1.18-P2-01..02`!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
@@ -18,6 +18,7 @@
 | `AUDIT-V0117-P2-03` | `P2` | `v0.1.17-qa1` | `eng-ux-av` / `eng-world-traffic` | `scenes/Main.gd:127` & `ui/hud/HudMiniMap2D.gd:10` default to `rt00_test_corridor` rather than consuming `pending_launch_config.route_id` via `DataCatalog.load_route_detail()` (wire before `rt01` release) | OPEN |
 | `SCEN-v0.1.17-P2-01` | `P2` | `v0.1.17-qa1` | `eng-vehicle-physics` | `VehicleDrivetrain.reset_on_rescue()` / `reset_on_teleport()` keeps pre-crash auto gear (`D3`/`D4`) instead of resetting to `D1` at `0 km/h`, adding ~0.6s downshift lag after high-speed rollover rescue | OPEN |
 | `SCEN-v0.1.17-P2-02` | `P2` | `v0.1.17-qa1` | `eng-platform-devops` | `core/registry/BusRegistry.gd:14` includes unused `template_livery_path` (`2048x2048` UV template) in `PRELOAD_ASSET_KEYS`; remove to reclaim `~5-6 MB` transient Vulkan VRAM on transitions | OPEN |
+| `SCEN-v0.1.18-P2-03` | `P2` | `v0.1.18-qa1` | `eng-platform-devops` / `eng-ux-av` | Full-session desktop High `1280x720` Vulkan VMA peak (`BootSplash->MainMenu->Main->SettingsModal->Mountain`) briefly crosses a 16 MB VMA slab (`212-226 MB`; direct `Main.tscn` stays `177-188.65 MB <= 210 MB`, `0` leaks, `+0.13 MB` over 3x transitions); fix alongside `SCEN-v0.1.17-P2-02` in `v0.2.0` | OPEN |
 
 ---
 
@@ -92,3 +93,6 @@
 | `SCEN-v0.1.16-P1-01` | `P1` | `v0.1.16-qa1` | `eng-ux-av` | Right-Hand Steering (`steer_position = "right"`) on `1280x720` placed `185.8px` steering wheel over `Btn_ParkingBrake` & `Btn_Retarder` (`2/8` 1P 3D switch overlap) | Compacted Right-Hand 16:9 wheel (`1130..1266, 572..708`), turn arrows (`1130..1266, 528..560`), arrow buttons & tilt gyro strictly clear of all 8 switches; verified `0/8` overlap & `8/8` real touch passthrough hits across all 12 L/R × 3-mode × `16:9`/`19.5:9` configs by Pillars 2 & 3 Round 2 | CLOSED |
 | `AUDIT-V0116-P2-02` / `SCEN-v0.1.16-P2-02` | `P2` | `v0.1.16-qa1` | `eng-ux-av` | `SettingsModal._apply_livery_path()` skipped pre-decode PNG validation when opened from `MainMenu` (`_bus_ref == null`), persisting invalid paths without error | Added `_validate_user_png_livery()` pre-decode traversal, `<= 16 MB`, PNG signature & IHDR `1..2048` guard showing crimson `_livery_error_msg` without persisting invalid paths; verified by Pillars 1 & 3 Round 2 | CLOSED |
 | `AUDIT-V0116-P2-03` | `P2` | `v0.1.16-qa1` | `eng-ux-av` | `AudioManager._on_settings_changed()` updated volume mix without syncing `selected_horn_idx` when idle | Added `if not _horn_active: _sync_default_horn_from_profile()` in `world/AudioManager.gd::_on_settings_changed()`; verified by Pillar 1 Round 2 | CLOSED |
+| `AUDIT-V0118-P1-01` | `P1` | `v0.1.18-qa1` | `eng-ux-av` | Static Layer 0 `HudPedalsGearbox.draw_static_pedal_sprites()` drew idle `1.0x` Banana-3 pedals even while depressed (`> 0.01`), creating a ghost outline behind Layer 1's dynamic pressed pedal sprite (`> 0.02` vs `> 0.01` dirty threshold mismatch in `HudLayout.gd:398`) | Guarded Layer 0 static brake/gas draws with `final_brake <= 0.01` / `final_throttle <= 0.01` and aligned `HudLayout.gd` `DIRTY_STATIC` bitmask threshold to `> 0.01`; visually verified `0` ghost sprites on Live Vulkan (`fix_v0118_pedals.png`) | CLOSED |
+| `AUDIT-V0118-P2-01..04` | `P2` | `v0.1.18-qa1` | `eng-ux-av` + Producer | Clean Mode right-stack collapse, `GameTheme.gd` `413 > 400` L, `ui_av.md`/`PROJECT_STATE.md`/`ARCHITECTURE_MAP.md` minor sync drift, future multi-bus `GarageCustomizeDrawer` 720p density | Added Clean Mode `More (...)` collapse cycle (`HudActionClusters.gd`), compacted `GameTheme.gd` to `378 L < 400`, synced docs/contracts, added `_apply_fleet_density()` (`570 <= 610 px` multi-bus) | CLOSED |
+| `SCEN-v0.1.18-P2-01..02` | `P2` | `v0.1.18-qa1` | `eng-ux-av` | Long VN warning banner clipped at `1280x720` `hud_scale >= 1.25` and `16:9` top-left stack grazed `1.58-1.70%` of `MirrorSurface_L` AABB at `hud_scale = 1.25..1.30` | Added auto-fit banner font step-down (`13 -> 9px`) in `HudTopCluster.gd` and clamped compact-aspect `top_btn_sz <= 48px` & `clock_w <= 54px` in `HudLayout.gd` (`0.000%` mirror overlap across `0.80..1.30`) | CLOSED |

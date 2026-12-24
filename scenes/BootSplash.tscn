@@ -72,8 +72,8 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -268.0
-offset_bottom = -172.0
+offset_top = -276.0
+offset_bottom = -180.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -96,7 +96,7 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -172.0
+offset_top = -180.0
 grow_horizontal = 2
 grow_vertical = 0
 
@@ -152,8 +152,8 @@ size_flags_horizontal = 3
 [node name="SubtitleLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.6, 0.08, 1)
-theme_override_font_sizes/font_size = 13
-text = "Xe Khách 45 Chỗ - v0.1.17"
+theme_override_font_sizes/font_size = 15
+text = "Xe Khách 45 Chỗ - v0.1.18"
 horizontal_alignment = 2
 
 [node name="TipPanel" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox"]
@@ -202,7 +202,7 @@ text = "0%"
 horizontal_alignment = 2
 
 [node name="ProgressTrack" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox"]
-custom_minimum_size = Vector2(0, 16)
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 
 [node name="ProgressClip" type="Control" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/ProgressTrack"]

@@ -1,9 +1,9 @@
 class_name PauseMenu
 extends Control
 
-# Dedicated Commercial BUSSID-Grade In-Game Pause Menu (v0.1.16)
-# - PROCESS_MODE_ALWAYS, PRESET_FULL_RECT, centered 440x380 matte charcoal + 2px Warm Amber bezel
-# - Quick Actions: Resume, Settings (hands off without unpausing), Tow/Rescue, 4-Zone Quick Teleport, Return to Garage
+# Dedicated Commercial Sculpted Mobile In-Game Pause Menu (v0.1.18)
+# - PROCESS_MODE_ALWAYS, PRESET_FULL_RECT, roomy 520x476 satin-matte card (zero harsh orange frame)
+# - Big thumb-friendly 44-54px sculpted buttons with HD atlas icons & zero-flicker Settings handoff
 # - Bilingual VI/EN auto-refresh on EventBus.language_changed, tactile UISfx, strict 0-orphan cleanup
 
 signal pause_visibility_changed(is_open: bool)
@@ -25,19 +25,19 @@ var _btn_garage: Button = null
 
 var _all_styled_buttons: Array[Button] = []
 
-var _sb_card: StyleBoxFlat = null
-var _sb_close: StyleBoxFlat = null
-var _sb_close_hl: StyleBoxFlat = null
-var _sb_resume: StyleBoxFlat = null
-var _sb_resume_hl: StyleBoxFlat = null
-var _sb_settings: StyleBoxFlat = null
-var _sb_settings_hl: StyleBoxFlat = null
-var _sb_rescue: StyleBoxFlat = null
-var _sb_rescue_hl: StyleBoxFlat = null
-var _sb_zone: StyleBoxFlat = null
-var _sb_zone_hl: StyleBoxFlat = null
-var _sb_garage: StyleBoxFlat = null
-var _sb_garage_hl: StyleBoxFlat = null
+var _sb_card: StyleBox = null
+var _sb_close: StyleBox = null
+var _sb_close_hl: StyleBox = null
+var _sb_resume: StyleBox = null
+var _sb_resume_hl: StyleBox = null
+var _sb_settings: StyleBox = null
+var _sb_settings_hl: StyleBox = null
+var _sb_rescue: StyleBox = null
+var _sb_rescue_hl: StyleBox = null
+var _sb_zone: StyleBox = null
+var _sb_zone_hl: StyleBox = null
+var _sb_garage: StyleBox = null
+var _sb_garage_hl: StyleBox = null
 
 
 func _ready() -> void:
@@ -59,6 +59,9 @@ func _exit_tree() -> void:
 		_card.remove_theme_stylebox_override("panel")
 	for b: Button in _all_styled_buttons:
 		if b != null and is_instance_valid(b):
+			for conn: Dictionary in b.pressed.get_connections():
+				b.pressed.disconnect(conn["callable"])
+			b.icon = null
 			b.remove_theme_stylebox_override("normal")
 			b.remove_theme_stylebox_override("hover")
 			b.remove_theme_stylebox_override("pressed")
@@ -132,39 +135,26 @@ func _disconnect_signals() -> void:
 
 
 func _init_styles() -> void:
-	_sb_card = GameTheme.make_panel_box(
-		GameTheme.COL_BG_DARK,
-		GameTheme.COL_AMBER_BORDER,
-		8,
-		2,
-		18.0,
-		14.0,
-		12
-	)
-	_sb_close = GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE, Color(0.95, 0.34, 0.34, 1.0), 5, 4.0, 2.0, 2)
-	_sb_close_hl = GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE_HL, Color(1.0, 0.48, 0.48, 1.0), 5, 4.0, 2.0, 2)
-
-	_sb_resume = GameTheme.make_bevel_button(GameTheme.COL_PLAY_FREE, GameTheme.COL_PLAY_FREE_HL, 6, 14.0, 6.0, 3)
-	_sb_resume_hl = GameTheme.make_bevel_button(GameTheme.COL_PLAY_FREE_HL, Color(0.42, 0.88, 0.42, 1.0), 6, 14.0, 6.0, 3)
-
-	_sb_settings = GameTheme.make_bevel_button(GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT, 6, 14.0, 6.0, 3)
-	_sb_settings_hl = GameTheme.make_bevel_button(GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.80, 0.34, 1.0), 6, 14.0, 6.0, 3)
-
-	_sb_rescue = GameTheme.make_bevel_button(Color(0.28, 0.24, 0.17, 0.98), GameTheme.COL_AMBER_BORDER, 6, 12.0, 5.0, 3)
-	_sb_rescue_hl = GameTheme.make_bevel_button(Color(0.40, 0.32, 0.19, 1.0), GameTheme.COL_AMBER_BRIGHT, 6, 12.0, 5.0, 3)
-
-	_sb_zone = GameTheme.make_bevel_button(GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_BORDER, 5, 4.0, 4.0, 2)
-	_sb_zone_hl = GameTheme.make_bevel_button(GameTheme.COL_STEEL_HOVER, GameTheme.COL_AMBER_BORDER, 5, 4.0, 4.0, 2)
-
-	_sb_garage = GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE, Color(0.95, 0.32, 0.32, 1.0), 6, 14.0, 6.0, 3)
-	_sb_garage_hl = GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE_HL, Color(1.0, 0.48, 0.46, 1.0), 6, 14.0, 6.0, 3)
+	_sb_card = GameTheme.make_skin_panel("matte", 24.0, 20.0)
+	_sb_close = GameTheme.make_skin_button("crimson", 6.0, 6.0)
+	_sb_close_hl = GameTheme.make_skin_button("crimson_hover", 6.0, 6.0)
+	_sb_resume = GameTheme.make_skin_button("emerald", 18.0, 8.0)
+	_sb_resume_hl = GameTheme.make_skin_button("emerald_hover", 18.0, 8.0)
+	_sb_settings = GameTheme.make_skin_button("amber", 18.0, 8.0)
+	_sb_settings_hl = GameTheme.make_skin_button("amber_hover", 18.0, 8.0)
+	_sb_rescue = GameTheme.make_skin_button("steel", 16.0, 8.0)
+	_sb_rescue_hl = GameTheme.make_skin_button("steel_hover", 16.0, 8.0)
+	_sb_zone = GameTheme.make_skin_button("steel", 8.0, 6.0)
+	_sb_zone_hl = GameTheme.make_skin_button("steel_hover", 8.0, 6.0)
+	_sb_garage = GameTheme.make_skin_button("crimson", 18.0, 8.0)
+	_sb_garage_hl = GameTheme.make_skin_button("crimson_hover", 18.0, 8.0)
 
 
 func _build_ui() -> void:
 	_backdrop = ColorRect.new()
 	_backdrop.name = "Backdrop"
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color(0.0, 0.0, 0.0, 0.62)
+	_backdrop.color = Color(0.0, 0.0, 0.0, 0.64)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
 
@@ -175,35 +165,38 @@ func _build_ui() -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "PauseCard"
-	_card.custom_minimum_size = Vector2(440.0, 380.0)
+	_card.custom_minimum_size = Vector2(520.0, 476.0)
 	_card.add_theme_stylebox_override("panel", _sb_card)
 	center.add_child(_card)
 
 	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 9)
+	root_vbox.add_theme_constant_override("separation", 10)
 	_card.add_child(root_vbox)
 
 	# --- Header + Crisp 2px Warm Amber Accent Divider ---
 	var hdr_wrap: VBoxContainer = VBoxContainer.new()
-	hdr_wrap.add_theme_constant_override("separation", 6)
+	hdr_wrap.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(hdr_wrap)
 
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.add_theme_constant_override("separation", 10)
 	hdr_wrap.add_child(header)
 
 	var left_sp: Control = Control.new()
-	left_sp.custom_minimum_size = Vector2(32.0, 32.0)
+	left_sp.custom_minimum_size = Vector2(42.0, 42.0)
 	header.add_child(left_sp)
 
 	_lbl_title = Label.new()
 	_lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	GameTheme.style_label(_lbl_title, 20, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_title, 22, GameTheme.COL_TEXT_AMBER, true, true)
 	header.add_child(_lbl_title)
 
-	_btn_close_x = _create_button("X", _sb_close, _sb_close_hl, 32.0, 32.0, 14, true)
+	_btn_close_x = _create_button("", _sb_close, _sb_close_hl, 42.0, 42.0, 16, true, "exit_x", 22)
+	_btn_close_x.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _btn_close_x.icon == null:
+		_btn_close_x.text = "X"
 	_btn_close_x.pressed.connect(_on_close_x_pressed)
 	header.add_child(_btn_close_x)
 
@@ -212,42 +205,42 @@ func _build_ui() -> void:
 	amber_rule.color = GameTheme.COL_AMBER
 	hdr_wrap.add_child(amber_rule)
 
-	# --- Primary Action Buttons ---
-	_btn_resume = _create_button("", _sb_resume, _sb_resume_hl, 200.0, 44.0, 15, true)
+	# --- Primary Thumb-Friendly Action Buttons ---
+	_btn_resume = _create_button("", _sb_resume, _sb_resume_hl, 220.0, 54.0, 17, true, "play_drive", 24)
 	_btn_resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_resume.pressed.connect(_on_resume_pressed)
 	root_vbox.add_child(_btn_resume)
 
-	_btn_settings = _create_button("", _sb_settings, _sb_settings_hl, 200.0, 42.0, 14, true)
+	_btn_settings = _create_button("", _sb_settings, _sb_settings_hl, 220.0, 52.0, 17, true, "settings", 24)
 	_btn_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_settings.pressed.connect(_on_settings_pressed)
 	root_vbox.add_child(_btn_settings)
 
-	_btn_rescue = _create_button("", _sb_rescue, _sb_rescue_hl, 200.0, 38.0, 13, false)
+	_btn_rescue = _create_button("", _sb_rescue, _sb_rescue_hl, 220.0, 48.0, 16, false, "rescue", 22)
 	_btn_rescue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_rescue.pressed.connect(_on_rescue_pressed)
 	root_vbox.add_child(_btn_rescue)
 
-	# --- Compact 4-Zone Quick Teleport Row ---
+	# --- 4-Zone Quick Teleport Row ---
 	var div_top: ColorRect = ColorRect.new()
 	div_top.custom_minimum_size = Vector2(0.0, 1.0)
-	div_top.color = Color(0.28, 0.30, 0.35, 0.85)
+	div_top.color = Color(0.32, 0.35, 0.42, 0.65)
 	root_vbox.add_child(div_top)
 
 	var tp_wrap: VBoxContainer = VBoxContainer.new()
-	tp_wrap.add_theme_constant_override("separation", 5)
+	tp_wrap.add_theme_constant_override("separation", 6)
 	root_vbox.add_child(tp_wrap)
 
 	_lbl_teleport = Label.new()
-	GameTheme.style_label(_lbl_teleport, 12, GameTheme.COL_TEXT_MUTED, false, true)
+	GameTheme.style_label(_lbl_teleport, 14, GameTheme.COL_TEXT_MUTED, false, true)
 	tp_wrap.add_child(_lbl_teleport)
 
 	var tp_row: HBoxContainer = HBoxContainer.new()
-	tp_row.add_theme_constant_override("separation", 5)
+	tp_row.add_theme_constant_override("separation", 6)
 	tp_wrap.add_child(tp_row)
 
 	for zi: int in range(ZONE_IDS.size()):
-		var zb: Button = _create_button("", _sb_zone, _sb_zone_hl, 48.0, 32.0, 11, false)
+		var zb: Button = _create_button("", _sb_zone, _sb_zone_hl, 64.0, 44.0, 14, false)
 		zb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		zb.pressed.connect(_on_zone_pressed.bind(ZONE_IDS[zi]))
 		tp_row.add_child(zb)
@@ -255,11 +248,11 @@ func _build_ui() -> void:
 
 	var div_bot: ColorRect = ColorRect.new()
 	div_bot.custom_minimum_size = Vector2(0.0, 1.0)
-	div_bot.color = Color(0.28, 0.30, 0.35, 0.85)
+	div_bot.color = Color(0.32, 0.35, 0.42, 0.65)
 	root_vbox.add_child(div_bot)
 
 	# --- Return to Garage (Main Menu) ---
-	_btn_garage = _create_button("", _sb_garage, _sb_garage_hl, 200.0, 42.0, 14, true)
+	_btn_garage = _create_button("", _sb_garage, _sb_garage_hl, 220.0, 50.0, 16, true, "garage_wrench", 24)
 	_btn_garage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_garage.pressed.connect(_on_return_garage_pressed)
 	root_vbox.add_child(_btn_garage)
@@ -267,12 +260,14 @@ func _build_ui() -> void:
 
 func _create_button(
 	text: String,
-	normal_sb: StyleBoxFlat,
-	hover_sb: StyleBoxFlat,
+	normal_sb: StyleBox,
+	hover_sb: StyleBox,
 	min_w: float,
 	min_h: float,
 	font_sz: int,
-	use_display: bool
+	use_display: bool,
+	icon_name: String = "",
+	icon_max_px: int = 24
 ) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
@@ -281,6 +276,14 @@ func _create_button(
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("hover", hover_sb)
 	btn.add_theme_stylebox_override("pressed", hover_sb)
+	btn.add_theme_stylebox_override("disabled", normal_sb)
+	if not icon_name.is_empty():
+		var at: AtlasTexture = GameTheme.make_icon_atlas_texture(icon_name)
+		if at != null:
+			btn.icon = at
+			btn.expand_icon = true
+			btn.add_theme_constant_override("icon_max_width", icon_max_px)
+			btn.add_theme_constant_override("h_separation", 10)
 	_all_styled_buttons.append(btn)
 	return btn
 

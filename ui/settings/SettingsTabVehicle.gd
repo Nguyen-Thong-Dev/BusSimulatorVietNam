@@ -1,9 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 1: Coach Specs, Dynamic Load, Driver Assists & Livery (SpecsLoadTab)
-# Live BlueSky 45 specs card, passenger/luggage/fuel controls, ABS/TCS/ESC/Hill/Auto-Kneel
-# toggles (exposing _btn_esc to SettingsModal), and custom PNG livery selector using
-# LiveryPngValidator for MainMenu & in-game parity (AUDIT-V0116-P2-02).
+# SettingsModal Tab 1: Coach Specs, Dynamic Load, Driver Assists & Livery (SpecsLoadTab — v0.1.18)
+# Zero ScrollContainer; sculpted inset coach specs header, 42px touch buttons, 5 smooth
+# ToggleSwitch assists (exposing _btn_esc to SettingsModal), and LiveryPngValidator guard.
 
 const _LiveryValidatorScript := preload("res://ui/settings/LiveryPngValidator.gd")
 
@@ -41,49 +40,48 @@ func build(modal: Node, parent: Control) -> Control:
 	box.name = "SpecsLoadTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 7)
+	box.add_theme_constant_override("separation", 5)
 	parent.add_child(box)
 
-	# Compact inset spec summary box (zero scroll)
+	# Sleek sculpted inset spec summary card (zero scroll)
 	_spec_panel = PanelContainer.new()
-	_spec_panel.add_theme_stylebox_override("panel", _modal.call("get_style", "spec_box") as StyleBoxFlat)
+	_spec_panel.add_theme_stylebox_override("panel", _modal.call("get_style", "spec_box") as StyleBox)
 	box.add_child(_spec_panel)
 
 	var spec_v: VBoxContainer = VBoxContainer.new()
-	spec_v.add_theme_constant_override("separation", 2)
+	spec_v.add_theme_constant_override("separation", 1)
 	_spec_panel.add_child(spec_v)
-	_lbl_spec_line1 = _make_spec_label(spec_v, 12, GameTheme.COL_TEXT_AMBER, true, true)
-	_lbl_spec_line2 = _make_spec_label(spec_v, 11, GameTheme.COL_TEXT_MUTED, false, false)
-	_lbl_spec_mass = _make_spec_label(spec_v, 11, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_lbl_spec_line1 = _make_spec_label(spec_v, 15, GameTheme.COL_TEXT_AMBER, true, true)
+	_lbl_spec_line2 = _make_spec_label(spec_v, 13, GameTheme.COL_TEXT_MUTED, false, false)
+	_lbl_spec_mass = _make_spec_label(spec_v, 14, GameTheme.COL_TEXT_PRIMARY, false, true)
 
 	# Row: Passengers (0 / 15 / 28 / 45 + -5 / +5 stepper + live count)
 	var pax_row: HBoxContainer = HBoxContainer.new()
 	pax_row.add_theme_constant_override("separation", 6)
 	box.add_child(pax_row)
-	_lbl_pax_row = _make_row_label(pax_row, 108.0)
+	_lbl_pax_row = _make_row_label(pax_row, 136.0)
 
-	var pax_labels: Array[String] = ["0", "15", "28", "45"]
-	for pi: int in range(pax_labels.size()):
-		var pb: Button = _modal.call("create_segment_button", pax_labels[pi], 42.0, 30.0, 12, true) as Button
+	for pi: int in range(PASSENGER_PRESETS.size()):
+		var pb: Button = _modal.call("create_segment_button", str(PASSENGER_PRESETS[pi]), 46.0, 42.0, 15, true) as Button
 		pb.pressed.connect(_on_pax_preset_selected.bind(pi))
 		pax_row.add_child(pb)
 		_pax_btns.append(pb)
 
 	for step_val: int in [-5, 5]:
-		var sb: Button = _modal.call("create_segment_button", "%+d" % step_val, 36.0, 30.0, 11, true) as Button
+		var sb: Button = _modal.call("create_segment_button", "%+d" % step_val, 44.0, 42.0, 14, true) as Button
 		sb.size_flags_horizontal = Control.SIZE_FILL
 		sb.pressed.connect(_on_pax_step.bind(step_val))
 		pax_row.add_child(sb)
 
 	_lbl_pax_val = Label.new()
-	_lbl_pax_val.custom_minimum_size = Vector2(54.0, 0.0)
+	_lbl_pax_val.custom_minimum_size = Vector2(58.0, 0.0)
 	_lbl_pax_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lbl_pax_val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_pax_val, 12, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_pax_val, 15, GameTheme.COL_TEXT_AMBER, true, true)
 	pax_row.add_child(_lbl_pax_val)
 
 	# Row: Luggage (0 kg / 420 kg / 900 kg)
-	var r_lug: Dictionary = _modal.call("add_segmented_row", box, 3, _on_luggage_selected, 30.0, 108.0, 12, true)
+	var r_lug: Dictionary = _modal.call("add_segmented_row", box, 3, _on_luggage_selected, 42.0, 136.0, 15, true)
 	_lbl_luggage_row = r_lug["label"] as Label
 	_luggage_btns = r_lug["buttons"] as Array[Button]
 	_luggage_btns[0].text = "0 kg"
@@ -91,7 +89,7 @@ func build(modal: Node, parent: Control) -> Control:
 	_luggage_btns[2].text = "900 kg"
 
 	# Row: Fuel (25% / 50% / 85% / 100%)
-	var r_fuel: Dictionary = _modal.call("add_segmented_row", box, 4, _on_fuel_selected, 30.0, 108.0, 12, true)
+	var r_fuel: Dictionary = _modal.call("add_segmented_row", box, 4, _on_fuel_selected, 42.0, 136.0, 15, true)
 	_lbl_fuel_row = r_fuel["label"] as Label
 	_fuel_btns = r_fuel["buttons"] as Array[Button]
 	_fuel_btns[0].text = "25%"
@@ -99,30 +97,41 @@ func build(modal: Node, parent: Control) -> Control:
 	_fuel_btns[2].text = "85%"
 	_fuel_btns[3].text = "100%"
 
-	# Row: Driver Assists (5 compact toggles: ABS, TCS, ESC (_btn_esc), Hill-Assist, Auto-Kneel)
+	# Row: Driver Assists (5 smooth ToggleSwitch controls in clean 2-row strip; _btn_esc preserved)
 	var assist_row: HBoxContainer = HBoxContainer.new()
-	assist_row.add_theme_constant_override("separation", 5)
+	assist_row.add_theme_constant_override("separation", 10)
 	box.add_child(assist_row)
-	_lbl_assists_row = _make_row_label(assist_row, 108.0)
+	_lbl_assists_row = _make_row_label(assist_row, 136.0)
 
-	var assist_group: HBoxContainer = HBoxContainer.new()
-	assist_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	assist_group.add_theme_constant_override("separation", 5)
-	assist_row.add_child(assist_group)
+	var assist_v: VBoxContainer = VBoxContainer.new()
+	assist_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	assist_v.add_theme_constant_override("separation", 4)
+	assist_row.add_child(assist_v)
 
-	_btn_abs = _add_assist_btn(assist_group, "ABS", 52.0, _on_toggle_assist.bind("abs_enabled", "ABS", true))
-	_btn_tcs = _add_assist_btn(assist_group, "TCS", 52.0, _on_toggle_assist.bind("tcs_enabled", "TCS", true))
-	_btn_esc = _add_assist_btn(assist_group, "ESC", 52.0, _on_toggle_assist.bind("esc_enabled", "ESC", true))
-	_btn_hill = _add_assist_btn(assist_group, "", 72.0, _on_toggle_assist.bind("hill_assist_enabled", "set_assist_hill", true))
-	_btn_auto_kneel = _add_assist_btn(assist_group, "", 76.0, _on_toggle_assist.bind("auto_kneel_on_door", "set_assist_kneel", false))
+	var assist_top: HBoxContainer = HBoxContainer.new()
+	assist_top.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	assist_top.add_theme_constant_override("separation", 14)
+	assist_v.add_child(assist_top)
+
+	var assist_bot: HBoxContainer = HBoxContainer.new()
+	assist_bot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	assist_bot.add_theme_constant_override("separation", 14)
+	assist_v.add_child(assist_bot)
+
+	_btn_abs = _add_assist_toggle(assist_top, "ABS", _on_toggle_assist.bind("abs_enabled", "ABS", true))
+	_btn_tcs = _add_assist_toggle(assist_top, "TCS", _on_toggle_assist.bind("tcs_enabled", "TCS", true))
+	_btn_esc = _add_assist_toggle(assist_top, "ESC", _on_toggle_assist.bind("esc_enabled", "ESC", true))
+	_btn_hill = _add_assist_toggle(assist_bot, "", _on_toggle_assist.bind("hill_assist_enabled", "set_assist_hill", true))
+	_btn_auto_kneel = _add_assist_toggle(assist_bot, "", _on_toggle_assist.bind("auto_kneel_on_door", "set_assist_kneel", false))
 
 	# Row: Livery (Default / UV Template / Custom PNG)
-	var r_liv: Dictionary = _modal.call("add_segmented_row", box, 3, _on_livery_selected, 30.0, 108.0, 12, true)
+	var r_liv: Dictionary = _modal.call("add_segmented_row", box, 3, _on_livery_selected, 42.0, 136.0, 15, true)
 	_lbl_livery_row = r_liv["label"] as Label
 	_livery_btns = r_liv["buttons"] as Array[Button]
 
 	_lbl_livery_status = Label.new()
-	GameTheme.style_label(_lbl_livery_status, 11, GameTheme.COL_TEXT_MUTED, false, false)
+	_lbl_livery_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	GameTheme.style_label(_lbl_livery_status, 13, GameTheme.COL_TEXT_MUTED, false, false)
 	box.add_child(_lbl_livery_status)
 
 	return box
@@ -150,6 +159,10 @@ func apply_translations() -> void:
 		_livery_btns[0].text = _loc("garage_livery_default")
 		_livery_btns[1].text = _loc("garage_livery_template")
 		_livery_btns[2].text = "Custom PNG" if _is_english() else "Skin PNG"
+	if _btn_hill != null and _btn_hill.has_method("set_caption"):
+		_btn_hill.call("set_caption", _loc("set_assist_hill"))
+	if _btn_auto_kneel != null and _btn_auto_kneel.has_method("set_caption"):
+		_btn_auto_kneel.call("set_caption", _loc("set_assist_kneel"))
 
 func sync_from_profile() -> void:
 	if _modal == null:
@@ -291,15 +304,15 @@ func _make_row_label(parent: Control, width: float) -> Label:
 	var lbl: Label = Label.new()
 	lbl.custom_minimum_size = Vector2(width, 0.0)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_PRIMARY, false, false)
+	GameTheme.style_label(lbl, 16, GameTheme.COL_TEXT_PRIMARY, false, true)
 	parent.add_child(lbl)
 	return lbl
 
-func _add_assist_btn(parent: Control, text: String, min_w: float, cb: Callable) -> Button:
-	var btn: Button = _modal.call("create_segment_button", text, min_w, 30.0, 11, true) as Button
-	btn.pressed.connect(cb)
-	parent.add_child(btn)
-	return btn
+func _add_assist_toggle(parent: Control, caption: String, cb: Callable) -> Button:
+	var sw: Button = _modal.call("create_toggle_switch", caption, 38.0, 14, cb, 128.0) as Button
+	sw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(sw)
+	return sw
 
 func _merge_spec_dict(target: Dictionary, src: Dictionary) -> void:
 	for k: String in ["bus_name", "display_name", "name"]:

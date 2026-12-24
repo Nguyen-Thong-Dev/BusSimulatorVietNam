@@ -1,11 +1,17 @@
 extends RefCounted
 
-# Progressive Analog Vertical-Swipe Metallic Pedals (0.18 -> 1.00),
-# AUTO P/R/N/D & MANUAL M+/M- Shifter + Retarder Logic & Renderer (v0.1.17)
+# Banana-3 Brushed-Aluminum Progressive Analog Pedals (0.18 -> 1.00) on Frosted Pads,
+# Horizontal Sculpted D/R + A/M & Manual M-/M3/M+ Shifter Above Pedals & Retarder Logic (v0.1.18)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
 const _TopClusterScript := preload("res://ui/hud/HudTopCluster.gd")
+
+const BRAKE_SRC_RECT: Rect2 = Rect2(10.0, 56.0, 236.0, 144.0)
+const GAS_SRC_RECT: Rect2 = Rect2(72.0, 8.0, 112.0, 240.0)
+
+var tex_pedal_brake: Texture2D = null
+var tex_pedal_gas: Texture2D = null
 
 var touch_throttle: float = 0.0
 var touch_brake: float = 0.0
@@ -13,6 +19,19 @@ var key_throttle: float = 0.0
 var key_brake: float = 0.0
 var final_throttle: float = 0.0
 var final_brake: float = 0.0
+
+
+func load_textures() -> void:
+	if ResourceLoader.exists(GameTheme.TEX_PEDAL_BRAKE_PATH):
+		tex_pedal_brake = ResourceLoader.load(GameTheme.TEX_PEDAL_BRAKE_PATH) as Texture2D
+	if ResourceLoader.exists(GameTheme.TEX_PEDAL_GAS_PATH):
+		tex_pedal_gas = ResourceLoader.load(GameTheme.TEX_PEDAL_GAS_PATH) as Texture2D
+
+
+func cleanup() -> void:
+	tex_pedal_brake = null
+	tex_pedal_gas = null
+	clear_inputs()
 
 
 func clear_inputs() -> void:
@@ -85,6 +104,19 @@ func shift_gear_step(dir: int, bus: Node, bus_phys: Node3D, top: _TopClusterScri
 			bus.call("set_auto_gear", next_g)
 
 
+func toggle_auto_drive_or_reverse(target_gear: int, bus: Node, top: _TopClusterScript) -> void:
+	if bus == null or not is_instance_valid(bus):
+		return
+	if top.auto_gear == target_gear:
+		if bus.has_method("set_auto_gear"):
+			bus.call("set_auto_gear", GameConstants.AutoGear.NEUTRAL)
+	else:
+		if bus.has_method("set_auto_gear"):
+			bus.call("set_auto_gear", target_gear)
+		if top.parking_brake and bus.has_method("set_parking_brake"):
+			bus.call("set_parking_brake", false)
+
+
 func toggle_gearbox_mode_and_save(bus: Node, top: _TopClusterScript, is_en: bool) -> String:
 	# Compute next_mode BEFORE calling set_gearbox_mode (BUG-V010-005)
 	var next_mode: int = GameConstants.GearboxMode.MANUAL if top.gearbox_mode == GameConstants.GearboxMode.AUTO else GameConstants.GearboxMode.AUTO
@@ -97,8 +129,8 @@ func toggle_gearbox_mode_and_save(bus: Node, top: _TopClusterScript, is_en: bool
 	if EventBus != null:
 		EventBus.settings_changed.emit()
 	if is_en:
-		return "Gearbox: Manual (M1-M6)" if next_mode == GameConstants.GearboxMode.MANUAL else "Gearbox: Auto (P/R/N/D)"
-	return "Hộp số: Số sàn (M1-M6)" if next_mode == GameConstants.GearboxMode.MANUAL else "Hộp số: Tự động (P/R/N/D)"
+		return "Gearbox: Manual (M1-M6)" if next_mode == GameConstants.GearboxMode.MANUAL else "Gearbox: Auto (D / R)"
+	return "Hộp số: Số sàn (M1-M6)" if next_mode == GameConstants.GearboxMode.MANUAL else "Hộp số: Tự động (D / R)"
 
 
 func try_pointer_down(
@@ -127,22 +159,28 @@ func try_pointer_down(
 		return true
 
 	if top.gearbox_mode == GameConstants.GearboxMode.AUTO:
-		for idx: int in range(lay.rect_auto_gears.size()):
-			if lay.rect_auto_gears[idx].has_point(pos):
-				GameTheme.emit_ui_sfx("ui_click")
-				if bus != null and is_instance_valid(bus) and bus.has_method("set_auto_gear"):
-					bus.call("set_auto_gear", idx)
-				active_fingers[finger_id] = {"role": "consumed"}
-				return true
+		if lay.rect_auto_d.grow(3.0).has_point(pos):
+			GameTheme.emit_ui_sfx("ui_click")
+			toggle_auto_drive_or_reverse(GameConstants.AutoGear.DRIVE, bus, top)
+			active_fingers[finger_id] = {"role": "consumed"}
+			return true
+		if lay.rect_auto_r.grow(3.0).has_point(pos):
+			GameTheme.emit_ui_sfx("ui_click")
+			toggle_auto_drive_or_reverse(GameConstants.AutoGear.REVERSE, bus, top)
+			active_fingers[finger_id] = {"role": "consumed"}
+			return true
 	else:
-		if lay.rect_manual_up.has_point(pos):
+		if lay.rect_manual_up.grow(3.0).has_point(pos):
 			GameTheme.emit_ui_sfx("ui_click")
 			shift_gear_step(1, bus, bus_phys, top)
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
-		if lay.rect_manual_down.has_point(pos):
+		if lay.rect_manual_down.grow(3.0).has_point(pos):
 			GameTheme.emit_ui_sfx("ui_click")
 			shift_gear_step(-1, bus, bus_phys, top)
+			active_fingers[finger_id] = {"role": "consumed"}
+			return true
+		if lay.rect_manual_disp.has_point(pos):
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
 	return false
@@ -150,49 +188,44 @@ func try_pointer_down(
 
 # --- Static Layer 0 Draw Passes ---
 
-func draw_static_atlas(
-	canvas: CanvasItem,
+func queue_static_skins(
 	b: _BatcherScript,
 	lay: _LayoutScript,
 	ga: float,
 	gearbox_mode: int,
-	auto_gear: int
+	auto_gear: int,
+	gear_label: String
 ) -> void:
-	var gas_on: bool = final_throttle > 0.02
-	b.draw_box_on(canvas, lay.rect_gas, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if gas_on else _BatcherScript.COL_RIM_IDLE, ga), 10, 2 if gas_on else 1)
-	var brk_on: bool = final_brake > 0.02
-	b.draw_box_on(canvas, lay.rect_brake, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_CRIMSON_HI if brk_on else _BatcherScript.COL_RIM_IDLE, ga), 10, 2 if brk_on else 1)
+	var c_ga: Color = Color(1.0, 1.0, 1.0, ga)
+	b.queue_pedal_pad(lay.rect_brake, c_ga)
+	b.queue_pedal_pad(lay.rect_gas, c_ga)
 
 	var is_manual: bool = (gearbox_mode == GameConstants.GearboxMode.MANUAL)
-	b.draw_box_on(canvas, lay.rect_am_toggle, b.mod_a(_BatcherScript.COL_AMBER if is_manual else _BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI if is_manual else _BatcherScript.COL_RIM_IDLE, ga), 7, 1)
-
-	if not is_manual:
-		for i: int in range(mini(4, lay.rect_auto_gears.size())):
-			var gr: Rect2 = lay.rect_auto_gears[i]
-			var active_g: bool = (auto_gear == i)
-			var g_bg: Color = _BatcherScript.COL_CHARCOAL_BG
-			var g_bd: Color = _BatcherScript.COL_RIM_SUBTLE
-			if active_g:
-				if i == GameConstants.AutoGear.REVERSE:
-					g_bg = _BatcherScript.COL_CRIMSON
-					g_bd = _BatcherScript.COL_CRIMSON_HI
-				else:
-					g_bg = _BatcherScript.COL_AMBER
-					g_bd = _BatcherScript.COL_AMBER_HI
-			b.draw_box_on(canvas, gr, b.mod_a(g_bg, ga), b.mod_a(g_bd, ga), 7, 2 if active_g else 1)
+	if is_manual:
+		b.queue_amber_tile(lay.rect_am_toggle, c_ga)
+		b.queue_glass_card(lay.rect_manual_down, c_ga)
+		if gear_label == "R":
+			b.queue_crimson_tile(lay.rect_manual_disp, c_ga)
+		else:
+			b.queue_amber_tile(lay.rect_manual_disp, c_ga)
+		b.queue_glass_card(lay.rect_manual_up, c_ga)
 	else:
-		b.draw_box_on(canvas, lay.rect_manual_up, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 8, 1)
-		b.draw_box_on(canvas, lay.rect_manual_disp, b.mod_a(_BatcherScript.COL_AMBER, ga), b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 7, 1)
-		b.draw_box_on(canvas, lay.rect_manual_down, b.mod_a(_BatcherScript.COL_CHARCOAL_BG, ga), b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 8, 1)
+		b.queue_glass_card(lay.rect_am_toggle, c_ga)
+		if auto_gear == GameConstants.AutoGear.DRIVE:
+			b.queue_amber_tile(lay.rect_auto_d, c_ga)
+		else:
+			b.queue_glass_card(lay.rect_auto_d, c_ga)
+		if auto_gear == GameConstants.AutoGear.REVERSE:
+			b.queue_crimson_tile(lay.rect_auto_r, c_ga)
+		else:
+			b.queue_glass_card(lay.rect_auto_r, c_ga)
 
 
-func push_static_vectors(b: _BatcherScript, lay: _LayoutScript, ga: float, gearbox_mode: int) -> void:
-	_push_pedal_metallic_treads(b, lay.rect_gas, true, ga)
-	_push_pedal_metallic_treads(b, lay.rect_brake, false, ga)
-	if gearbox_mode == GameConstants.GearboxMode.MANUAL:
-		var man_arrow_x: float = (lay.rect_manual_up.size.x - 22.0) * 0.5
-		b.push_icon(Rect2(lay.rect_manual_up.position + Vector2(man_arrow_x, 4.0), Vector2(22.0, 18.0)), "gear_up", b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 1.1)
-		b.push_icon(Rect2(lay.rect_manual_down.position + Vector2(man_arrow_x, 4.0), Vector2(22.0, 18.0)), "gear_down", b.mod_a(_BatcherScript.COL_AMBER_HI, ga), 1.1)
+func draw_static_pedal_sprites(canvas: CanvasItem, lay: _LayoutScript, ga: float) -> void:
+	if final_brake <= 0.01:
+		_draw_brake_sprite(canvas, lay.rect_brake, 0.0, ga)
+	if final_throttle <= 0.01:
+		_draw_gas_sprite(canvas, lay.rect_gas, 0.0, ga)
 
 
 func draw_static_text_disp(
@@ -201,80 +234,91 @@ func draw_static_text_disp(
 	b: _BatcherScript,
 	lay: _LayoutScript,
 	ga: float,
-	is_en: bool,
 	gearbox_mode: int,
 	auto_gear: int,
 	gear_label: String
 ) -> void:
-	canvas.draw_string(f_disp, Vector2(lay.rect_gas.position.x, lay.rect_gas.end.y - 8.0), "GAS" if is_en else "GA", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gas.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-	canvas.draw_string(f_disp, Vector2(lay.rect_brake.position.x, lay.rect_brake.end.y - 8.0), "BRAKE" if is_en else "PHANH", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_brake.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-
 	var is_manual: bool = (gearbox_mode == GameConstants.GearboxMode.MANUAL)
-	canvas.draw_string(f_disp, Vector2(lay.rect_am_toggle.position.x, lay.rect_am_toggle.position.y + 16.0), "M" if is_manual else "AUTO", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_am_toggle.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
+	var am_fs: int = 12 if lay.is_compact_aspect else 14
+	var am_y: float = lay.rect_am_toggle.position.y + lay.rect_am_toggle.size.y * 0.5 + float(am_fs) * 0.36
+	canvas.draw_string(f_disp, Vector2(lay.rect_am_toggle.position.x, am_y), "A/M", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_am_toggle.size.x, am_fs, b.mod_a(_BatcherScript.COL_WHITE if is_manual else _BatcherScript.COL_MUTED, ga))
 
 	if not is_manual:
-		var labels: Array[String] = ["P", "R", "N", "D"]
-		for i: int in range(mini(4, lay.rect_auto_gears.size())):
-			var gr: Rect2 = lay.rect_auto_gears[i]
-			var active_g: bool = (auto_gear == i)
-			canvas.draw_string(f_disp, Vector2(gr.position.x, gr.position.y + gr.size.y * 0.5 + 5.0), labels[i], HORIZONTAL_ALIGNMENT_CENTER, gr.size.x, 14, b.mod_a(_BatcherScript.COL_WHITE if active_g else _BatcherScript.COL_MUTED, ga))
+		var g_fs: int = 16 if lay.is_compact_aspect else 19
+		var d_on: bool = (auto_gear == GameConstants.AutoGear.DRIVE)
+		var r_on: bool = (auto_gear == GameConstants.AutoGear.REVERSE)
+		var d_y: float = lay.rect_auto_d.position.y + lay.rect_auto_d.size.y * 0.5 + float(g_fs) * 0.36
+		var r_y: float = lay.rect_auto_r.position.y + lay.rect_auto_r.size.y * 0.5 + float(g_fs) * 0.36
+		canvas.draw_string(f_disp, Vector2(lay.rect_auto_d.position.x, d_y), "D", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_auto_d.size.x, g_fs, b.mod_a(_BatcherScript.COL_WHITE if d_on else Color(0.86, 0.89, 0.94, 0.90), ga))
+		canvas.draw_string(f_disp, Vector2(lay.rect_auto_r.position.x, r_y), "R", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_auto_r.size.x, g_fs, b.mod_a(_BatcherScript.COL_WHITE if r_on else Color(0.86, 0.89, 0.94, 0.90), ga))
 	else:
-		canvas.draw_string(f_disp, Vector2(lay.rect_manual_up.position.x, lay.rect_manual_up.end.y - 6.0), "M+", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_up.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		canvas.draw_string(f_disp, Vector2(lay.rect_manual_disp.position.x, lay.rect_manual_disp.position.y + 20.0), gear_label, HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_disp.size.x, 13, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		canvas.draw_string(f_disp, Vector2(lay.rect_manual_down.position.x, lay.rect_manual_down.end.y - 6.0), "M-", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_down.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		var m_fs: int = 12 if lay.is_compact_aspect else 15
+		var d_fs: int = 13 if lay.is_compact_aspect else 16
+		var my: float = lay.rect_manual_disp.position.y + lay.rect_manual_disp.size.y * 0.5 + float(m_fs) * 0.36
+		canvas.draw_string(f_disp, Vector2(lay.rect_manual_down.position.x, my), "M-", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_down.size.x, m_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_disp, Vector2(lay.rect_manual_disp.position.x, lay.rect_manual_disp.position.y + lay.rect_manual_disp.size.y * 0.5 + float(d_fs) * 0.36), gear_label, HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_disp.size.x, d_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_disp, Vector2(lay.rect_manual_up.position.x, my), "M+", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_manual_up.size.x, m_fs, b.mod_a(_BatcherScript.COL_WHITE, ga))
 
 
-# --- Dynamic Layer 1 Draw Passes ---
+# --- Dynamic Layer 1 Draw Passes (Analog Glow + Depressed Banana-3 Pedal Sprite) ---
 
-func draw_dynamic_atlas(dyn_canvas: CanvasItem, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
-	if final_throttle > 0.01:
-		_draw_pedal_fill_bar_on(dyn_canvas, b, lay.rect_gas, final_throttle, b.mod_a(Color(0.94, 0.51, 0.02, 0.86), ga))
+func draw_dynamic_bars(dyn_canvas: CanvasItem, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
 	if final_brake > 0.01:
-		_draw_pedal_fill_bar_on(dyn_canvas, b, lay.rect_brake, final_brake, b.mod_a(Color(0.85, 0.17, 0.17, 0.86), ga))
-
-
-func push_dynamic_vectors(b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
+		_draw_pedal_glow_fill(dyn_canvas, b, lay.rect_brake, final_brake, Color(0.92, 0.16, 0.18, 0.56 * ga), Color(1.0, 0.48, 0.44, 0.90 * ga))
 	if final_throttle > 0.01:
-		_push_pedal_metallic_treads(b, lay.rect_gas, true, ga)
+		_draw_pedal_glow_fill(dyn_canvas, b, lay.rect_gas, final_throttle, Color(0.96, 0.54, 0.04, 0.56 * ga), Color(1.0, 0.80, 0.30, 0.92 * ga))
+
+
+func draw_dynamic_pedal_sprites(dyn_canvas: CanvasItem, lay: _LayoutScript, ga: float) -> void:
 	if final_brake > 0.01:
-		_push_pedal_metallic_treads(b, lay.rect_brake, false, ga)
-
-
-func draw_dynamic_text_disp(dyn_canvas: CanvasItem, f_disp: Font, b: _BatcherScript, lay: _LayoutScript, ga: float, is_en: bool) -> void:
+		_draw_brake_sprite(dyn_canvas, lay.rect_brake, final_brake, ga)
 	if final_throttle > 0.01:
-		if final_throttle > 0.02:
-			dyn_canvas.draw_string(f_disp, Vector2(lay.rect_gas.position.x, lay.rect_gas.end.y - 23.0), "%d%%" % int(round(final_throttle * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gas.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		dyn_canvas.draw_string(f_disp, Vector2(lay.rect_gas.position.x, lay.rect_gas.end.y - 8.0), "GAS" if is_en else "GA", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gas.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-	if final_brake > 0.01:
-		if final_brake > 0.02:
-			dyn_canvas.draw_string(f_disp, Vector2(lay.rect_brake.position.x, lay.rect_brake.end.y - 23.0), "%d%%" % int(round(final_brake * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_brake.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		dyn_canvas.draw_string(f_disp, Vector2(lay.rect_brake.position.x, lay.rect_brake.end.y - 8.0), "BRAKE" if is_en else "PHANH", HORIZONTAL_ALIGNMENT_CENTER, lay.rect_brake.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		_draw_gas_sprite(dyn_canvas, lay.rect_gas, final_throttle, ga)
 
 
-func _draw_pedal_fill_bar_on(target: CanvasItem, b: _BatcherScript, rect: Rect2, amount: float, fill_col: Color) -> void:
-	if amount > 0.01:
-		var inner_pad: float = 4.0
-		var max_h: float = rect.size.y - inner_pad * 2.0
-		var fill_h: float = clampf(max_h * amount, 4.0, max_h)
-		b.draw_solid_bar_on(target, Rect2(rect.position.x + inner_pad, rect.end.y - inner_pad - fill_h, rect.size.x - inner_pad * 2.0, fill_h), fill_col)
+func draw_dynamic_text_disp(dyn_canvas: CanvasItem, f_disp: Font, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:
+	if final_throttle > 0.02:
+		dyn_canvas.draw_string(f_disp, Vector2(lay.rect_gas.position.x, lay.rect_gas.position.y + 14.0), "%d%%" % int(round(final_throttle * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_gas.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga * 0.94))
+	if final_brake > 0.02:
+		dyn_canvas.draw_string(f_disp, Vector2(lay.rect_brake.position.x, lay.rect_brake.position.y + 15.0), "%d%%" % int(round(final_brake * 100.0)), HORIZONTAL_ALIGNMENT_CENTER, lay.rect_brake.size.x, 11, b.mod_a(_BatcherScript.COL_WHITE, ga * 0.94))
 
 
-func _push_pedal_metallic_treads(b: _BatcherScript, rect: Rect2, is_gas: bool, alpha_mult: float) -> void:
-	if rect.size.x <= 8.0 or rect.size.y <= 16.0:
+func _draw_pedal_glow_fill(target: CanvasItem, b: _BatcherScript, rect: Rect2, amount: float, fill_col: Color, rim_col: Color) -> void:
+	var pad: float = 5.0
+	var max_h: float = maxf(4.0, rect.size.y - pad * 2.0)
+	var fill_h: float = clampf(max_h * amount, 8.0, max_h)
+	var fill_r: Rect2 = Rect2(rect.position.x + pad, rect.end.y - pad - fill_h, rect.size.x - pad * 2.0, fill_h)
+	b.draw_rounded_fill_on(target, fill_r, fill_col, 9.0)
+	b.draw_solid_bar_on(target, Rect2(fill_r.position.x + 6.0, fill_r.position.y, maxf(2.0, fill_r.size.x - 12.0), 2.5), rim_col)
+
+
+func _draw_brake_sprite(target: CanvasItem, pad_rect: Rect2, press_amt: float, ga: float) -> void:
+	if tex_pedal_brake == null or pad_rect.size.x <= 8.0:
 		return
-	var top_in: float = 10.0 if is_gas else 7.0
-	var bot_in: float = 7.0
-	var p0: Vector2 = Vector2(rect.position.x + top_in, rect.position.y + 9.0)
-	var p1: Vector2 = Vector2(rect.end.x - top_in, rect.position.y + 9.0)
-	var p2: Vector2 = Vector2(rect.end.x - bot_in, rect.end.y - 26.0)
-	var p3: Vector2 = Vector2(rect.position.x + bot_in, rect.end.y - 26.0)
-	b.push_quad(p0, p1, p2, p3, b.mod_a(Color(0.22, 0.24, 0.28, 0.42), alpha_mult))
-	var rib_count: int = 6 if is_gas else 5
-	for i: int in range(rib_count):
-		var frac: float = float(i) / float(maxi(rib_count - 1, 1))
-		var y: float = lerpf(p0.y + 7.0, p2.y - 7.0, frac)
-		var inset_x: float = lerpf(top_in + 5.0, bot_in + 5.0, frac)
-		var xl: float = rect.position.x + inset_x
-		var xr: float = rect.end.x - inset_x
-		b.push_quad(Vector2(xl, y - 1.6), Vector2(xr, y - 1.6), Vector2(xr, y + 0.4), Vector2(xl, y + 0.4), b.mod_a(Color(0.84, 0.87, 0.92, 0.34), alpha_mult))
-		b.push_quad(Vector2(xl, y + 0.4), Vector2(xr, y + 0.4), Vector2(xr, y + 2.0), Vector2(xl, y + 2.0), b.mod_a(Color(0.05, 0.06, 0.08, 0.48), alpha_mult))
+	var aspect: float = BRAKE_SRC_RECT.size.x / BRAKE_SRC_RECT.size.y
+	var scale_press: float = lerpf(1.0, 0.94, press_amt)
+	var w: float = pad_rect.size.x * 0.86 * scale_press
+	var h: float = w / aspect
+	if h > pad_rect.size.y * 0.72:
+		h = pad_rect.size.y * 0.72
+		w = h * aspect
+	var y_press: float = press_amt * 3.0
+	var dst: Rect2 = Rect2(pad_rect.position.x + (pad_rect.size.x - w) * 0.5, pad_rect.position.y + (pad_rect.size.y - h) * 0.5 + y_press, w, h)
+	var tint: Color = Color(1.0, 0.92, 0.92, ga * 0.98) if press_amt > 0.01 else Color(0.96, 0.97, 0.99, ga * 0.94)
+	target.draw_texture_rect_region(tex_pedal_brake, dst, BRAKE_SRC_RECT, tint)
+
+
+func _draw_gas_sprite(target: CanvasItem, pad_rect: Rect2, press_amt: float, ga: float) -> void:
+	if tex_pedal_gas == null or pad_rect.size.x <= 8.0:
+		return
+	var aspect: float = GAS_SRC_RECT.size.x / GAS_SRC_RECT.size.y
+	var scale_press: float = lerpf(1.0, 0.94, press_amt)
+	var h: float = pad_rect.size.y * (0.78 if press_amt > 0.01 else 0.82) * scale_press
+	var w: float = h * aspect
+	if w > pad_rect.size.x * 0.68:
+		w = pad_rect.size.x * 0.68
+		h = w / aspect
+	var y_press: float = 5.0 + press_amt * 3.0 if press_amt > 0.01 else 0.0
+	var dst: Rect2 = Rect2(pad_rect.position.x + (pad_rect.size.x - w) * 0.5, pad_rect.position.y + (pad_rect.size.y - h) * 0.5 + y_press, w, h)
+	var tint: Color = Color(1.0, 0.96, 0.88, ga * 0.98) if press_amt > 0.01 else Color(0.96, 0.97, 0.99, ga * 0.94)
+	target.draw_texture_rect_region(tex_pedal_gas, dst, GAS_SRC_RECT, tint)

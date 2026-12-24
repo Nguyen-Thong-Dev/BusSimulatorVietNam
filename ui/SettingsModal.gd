@@ -1,11 +1,13 @@
 class_name SettingsModal
 extends Control
 
-# Commercial 5-Tab BUSSID-Grade Settings Modal Thin Facade (v0.1.17)
-# Shared by Main.tscn (in-game pause) and MainMenu.tscn (non-pausing garage); 692x492 zero-scroll.
+# Commercial 5-Tab Roomy Mobile Sculpted Settings Modal Thin Facade (v0.1.18)
+# Shared by Main.tscn (in-game pause) and MainMenu.tscn (non-pausing garage);
+# Responsive mobile sizing (860x596 on 19.5:9 wide mobile, 792x576 on 16:9), zero-scroll.
 
 signal modal_visibility_changed(is_open: bool)
 
+const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
 const _LiveryValidatorScript := preload("res://ui/settings/LiveryPngValidator.gd")
 const _TabSteerScript := preload("res://ui/settings/SettingsTabSteer.gd")
 const _TabVehicleScript := preload("res://ui/settings/SettingsTabVehicle.gd")
@@ -45,8 +47,7 @@ var _tab_list: Array[RefCounted] = []
 var _all_styled_buttons: Array[Button] = []
 var _all_styled_sliders: Array[HSlider] = []
 var _styles: Dictionary = {}
-var _tex_grabber: ImageTexture = null
-var _tex_grabber_hl: ImageTexture = null
+var _tex_grabber: Texture2D = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -55,14 +56,23 @@ func _ready() -> void:
 	visible = false
 	_init_styles()
 	_build_ui()
+	_update_responsive_card_size()
+	if not resized.is_connected(_update_responsive_card_size):
+		resized.connect(_update_responsive_card_size)
 	_set_signals_connected(true)
 	_tab_list[TAB_OTHER].call("init_from_profile")
 	select_tab(TAB_DRIVING)
 	_apply_translations()
 	_sync_from_profile()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_SIZE_CHANGED:
+		_update_responsive_card_size()
+
 func _exit_tree() -> void:
 	_set_signals_connected(false)
+	if resized.is_connected(_update_responsive_card_size):
+		resized.disconnect(_update_responsive_card_size)
 	if _in_game_mode and visible and is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
 	if _card != null and is_instance_valid(_card):
@@ -70,6 +80,7 @@ func _exit_tree() -> void:
 	for b: Button in _all_styled_buttons:
 		if b != null and is_instance_valid(b):
 			_disconnect_all(b.pressed)
+			b.icon = null
 			for k: String in ["normal", "hover", "pressed", "disabled"]:
 				b.remove_theme_stylebox_override(k)
 	for sl: HSlider in _all_styled_sliders:
@@ -85,13 +96,7 @@ func _exit_tree() -> void:
 	for arr: Array in [_tab_list, _all_styled_buttons, _all_styled_sliders, _tab_btns, _tab_pages, _quality_btns, _aa_btns]:
 		arr.clear()
 	_styles.clear()
-	_btn_esc = null
-	_btn_apply_close = null
-	_lbl_title = null
-	_card = null
-	_bus_ref = null
-	_tex_grabber = null
-	_tex_grabber_hl = null
+	_btn_esc = null; _btn_apply_close = null; _lbl_title = null; _card = null; _bus_ref = null; _tex_grabber = null
 
 func set_in_game_mode(in_game: bool) -> void:
 	_in_game_mode = in_game
@@ -117,24 +122,15 @@ func select_tab(tab_idx: int) -> void:
 	if _active_tab == TAB_SPECS_LOAD and _tab_list.size() > TAB_SPECS_LOAD:
 		_tab_list[TAB_SPECS_LOAD].call("refresh_specs_and_load_ui")
 
-func is_open() -> bool:
-	return visible
+func is_open() -> bool: return visible
+func close_modal() -> void: _set_modal_visible(false)
+func toggle_modal() -> void: close_modal() if visible else open_modal()
+func get_style(key: String) -> StyleBox: return _styles.get(key) as StyleBox
 
 func open_modal() -> void:
+	_update_responsive_card_size()
 	on_language_changed()
 	_set_modal_visible(true)
-
-func close_modal() -> void:
-	_set_modal_visible(false)
-
-func toggle_modal() -> void:
-	if visible:
-		close_modal()
-	else:
-		open_modal()
-
-func get_style(key: String) -> StyleBoxFlat:
-	return _styles.get(key) as StyleBoxFlat
 
 func commit_settings_change() -> void:
 	if ProfileState != null:
@@ -148,57 +144,75 @@ func on_language_changed(_lang_code: String = "") -> void:
 	_apply_translations()
 	_sync_from_profile()
 
-func create_segment_button(text: String, min_w: float, min_h: float, font_sz: int = 12, compact: bool = false) -> Button:
+func create_segment_button(text: String, min_w: float, min_h: float, font_sz: int = 15, compact: bool = false) -> Button:
 	var p: String = "btn_c_" if compact else "btn_"
 	var btn: Button = create_action_button(text, p + "normal", p + "hover", min_w, min_h, font_sz, false, p + "active", GameTheme.COL_TEXT_PRIMARY)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return btn
 
-func create_action_button(text: String, n_key: String, h_key: String, min_w: float, min_h: float, font_sz: int = 13, use_disp: bool = false, p_key: String = "", col: Color = Color.WHITE) -> Button:
+func create_action_button(text: String, n_key: String, h_key: String, min_w: float, min_h: float, font_sz: int = 15, use_disp: bool = false, p_key: String = "", col: Color = Color.WHITE) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
 	btn.custom_minimum_size = Vector2(min_w, min_h)
 	GameTheme.style_button_fonts(btn, font_sz, use_disp, true, col)
-	btn.add_theme_stylebox_override("normal", get_style(n_key))
-	btn.add_theme_stylebox_override("hover", get_style(h_key))
-	btn.add_theme_stylebox_override("pressed", get_style(h_key if p_key.is_empty() else p_key))
+	var p_sb: StyleBox = get_style(h_key if p_key.is_empty() else p_key)
+	for kv: Array in [["normal", get_style(n_key)], ["hover", get_style(h_key)], ["pressed", p_sb], ["disabled", get_style(n_key)]]:
+		btn.add_theme_stylebox_override(kv[0], kv[1])
 	_all_styled_buttons.append(btn)
 	return btn
 
-func add_segmented_row(parent: VBoxContainer, count: int, callback: Callable, btn_height: float = 38.0, label_w: float = 152.0, font_sz: int = 12, compact: bool = false) -> Dictionary:
-	var row: HBoxContainer = _add_box(parent, HBoxContainer.new(), 8) as HBoxContainer
-	var lbl: Label = _make_row_label(row, label_w, 12 if compact else 13)
-	var group: HBoxContainer = _add_box(row, HBoxContainer.new(), 6, true) as HBoxContainer
+func apply_button_icon(btn: Button, icon_name: String, max_icon_px: int = 24) -> void:
+	var at: AtlasTexture = GameTheme.make_icon_atlas_texture(icon_name) if btn != null else null
+	if at != null:
+		btn.icon = at; btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", max_icon_px)
+		btn.add_theme_constant_override("h_separation", 8)
+
+func create_toggle_switch(caption: String, min_h: float = 42.0, font_sz: int = 15, callback: Callable = Callable(), min_w: float = 0.0) -> Button:
+	var sw: Button = _ToggleSwitchScript.new(caption, false, font_sz) as Button
+	sw.custom_minimum_size = Vector2(min_w if min_w > 0.0 else (72.0 if caption.is_empty() else 132.0), min_h)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if callback.is_valid():
+		sw.pressed.connect(callback)
+	_all_styled_buttons.append(sw)
+	return sw
+
+func add_segmented_row(parent: VBoxContainer, count: int, callback: Callable, btn_height: float = 46.0, label_w: float = 186.0, font_sz: int = 15, compact: bool = false) -> Dictionary:
+	var row: HBoxContainer = _add_box(parent, HBoxContainer.new(), 10) as HBoxContainer
+	var lbl: Label = _make_row_label(row, label_w, 16)
+	var group: HBoxContainer = _add_box(row, HBoxContainer.new(), 6 if compact else 8, true) as HBoxContainer
 	var btns: Array[Button] = []
 	for idx: int in range(count):
-		var b: Button = create_segment_button("", 40.0, btn_height, font_sz, compact)
+		var b: Button = create_segment_button("", 44.0, btn_height, font_sz, compact)
 		b.pressed.connect(callback.bind(idx))
 		group.add_child(b)
 		btns.append(b)
 	return {"label": lbl, "buttons": btns, "row": row}
 
-func add_slider_row(parent: VBoxContainer, min_val: float, max_val: float, step_val: float, callback: Callable, label_w: float = 152.0) -> Dictionary:
-	var row: HBoxContainer = _add_box(parent, HBoxContainer.new(), 10) as HBoxContainer
-	var lbl: Label = _make_row_label(row, label_w, 13)
+func add_slider_row(parent: VBoxContainer, min_val: float, max_val: float, step_val: float, callback: Callable, label_w: float = 186.0, row_h: float = 44.0, val_font_sz: int = 17) -> Dictionary:
+	var row: HBoxContainer = _add_box(parent, HBoxContainer.new(), 12) as HBoxContainer
+	var lbl: Label = _make_row_label(row, label_w, 16)
 	var sl: HSlider = HSlider.new()
-	sl.min_value = min_val
-	sl.max_value = max_val
-	sl.step = step_val
-	sl.custom_minimum_size = Vector2(180.0, 32.0)
-	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sl.focus_mode = Control.FOCUS_NONE
+	sl.min_value = min_val; sl.max_value = max_val; sl.step = step_val
+	sl.custom_minimum_size = Vector2(200.0, row_h); sl.focus_mode = Control.FOCUS_NONE
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for kv: Array in [["slider", "slider_track"], ["grabber_area", "slider_fill"], ["grabber_area_highlight", "slider_fill_hl"]]:
 		sl.add_theme_stylebox_override(kv[0], get_style(kv[1]))
-	sl.add_theme_icon_override("grabber", _tex_grabber)
-	sl.add_theme_icon_override("grabber_highlight", _tex_grabber_hl)
-	sl.value_changed.connect(callback)
-	sl.drag_ended.connect(_on_slider_drag_ended)
-	row.add_child(sl)
-	_all_styled_sliders.append(sl)
-	var val_lbl: Label = _make_row_label(row, 54.0, 14, GameTheme.COL_TEXT_AMBER, true, true)
+	if _tex_grabber != null:
+		sl.add_theme_icon_override("grabber", _tex_grabber); sl.add_theme_icon_override("grabber_highlight", _tex_grabber)
+	sl.value_changed.connect(callback); sl.drag_ended.connect(_on_slider_drag_ended)
+	row.add_child(sl); _all_styled_sliders.append(sl)
+	var val_lbl: Label = _make_row_label(row, 64.0, val_font_sz, GameTheme.COL_TEXT_AMBER, true, true)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	return {"label": lbl, "slider": sl, "value_label": val_lbl, "row": row}
+
+func add_toggle_row(parent: VBoxContainer, callback: Callable, label_w: float = 186.0, row_h: float = 44.0) -> Dictionary:
+	var row: HBoxContainer = _add_box(parent, HBoxContainer.new(), 10) as HBoxContainer
+	var lbl: Label = _make_row_label(row, label_w, 16)
+	_add_pad(row, Vector2.ZERO, Color(0.0, 0.0, 0.0, 0.0), true)
+	var sw: Button = create_toggle_switch("", row_h, 15, callback, 72.0)
+	row.add_child(sw)
+	return {"label": lbl, "toggle": sw, "row": row}
 
 func set_active_index(btns: Array[Button], active_idx: int, compact: bool = false) -> void:
 	for i: int in range(btns.size()):
@@ -209,9 +223,23 @@ func set_active_index(btns: Array[Button], active_idx: int, compact: bool = fals
 func set_toggle_visual(btn: Button, base_text: String, is_on: bool, compact: bool = false) -> void:
 	if btn == null:
 		return
+	if btn is _ToggleSwitchScript:
+		btn.call("set_caption", base_text)
+		btn.call("set_on", is_on, is_inside_tree() and visible)
+		return
 	var state_key: String = "set_on" if is_on else "set_off"
 	btn.text = "%s: %s" % [base_text, Localization.t(state_key) if Localization != null else state_key]
 	_apply_btn_state(btn, is_on, compact)
+
+func _update_responsive_card_size() -> void:
+	if _card == null or not is_instance_valid(_card):
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.x <= 1.0 or vp.y <= 1.0:
+		vp = Vector2(1280.0, 720.0)
+	var w: float = minf(860.0 if vp.x >= 1400.0 else 792.0, maxf(680.0, vp.x - 32.0))
+	var h: float = minf(596.0 if vp.x >= 1400.0 else 576.0, maxf(520.0, vp.y - 32.0))
+	_card.custom_minimum_size = Vector2(w, h)
 
 func _set_modal_visible(open_flag: bool) -> void:
 	visible = open_flag
@@ -235,7 +263,7 @@ func _add_box(parent: Control, box: BoxContainer, sep: int, exp_h: bool = false)
 	parent.add_child(box)
 	return box
 
-func _make_row_label(parent: Control, min_w: float, font_sz: int, col: Color = GameTheme.COL_TEXT_PRIMARY, use_disp: bool = false, bold: bool = false) -> Label:
+func _make_row_label(parent: Control, min_w: float, font_sz: int, col: Color = GameTheme.COL_TEXT_PRIMARY, use_disp: bool = false, bold: bool = true) -> Label:
 	var lbl: Label = Label.new()
 	lbl.custom_minimum_size = Vector2(min_w, 0.0)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -244,91 +272,68 @@ func _make_row_label(parent: Control, min_w: float, font_sz: int, col: Color = G
 	return lbl
 
 func _init_styles() -> void:
-	var tab_hover: StyleBoxFlat = GameTheme.make_tab_box(false)
-	tab_hover.bg_color = Color(0.25, 0.27, 0.31, 0.98)
-	tab_hover.border_color = GameTheme.COL_AMBER_BORDER
 	var slider_hl: StyleBoxFlat = GameTheme.make_slider_fill()
 	slider_hl.bg_color = GameTheme.COL_AMBER_BRIGHT
-	var btn_c_active: StyleBoxFlat = GameTheme.make_bevel_button(GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT, 5, 5.0, 3.0, 2)
+	var tab_inact: StyleBox = GameTheme.make_skin_tab(false, 12.0, 8.0)
 	_styles = {
-		"card": GameTheme.make_panel_box(GameTheme.COL_BG_DARK, GameTheme.COL_AMBER_BORDER, 8, 2, 16.0, 12.0, 10),
-		"spec_box": GameTheme.make_panel_box(GameTheme.COL_PANEL_INSET, Color(0.34, 0.37, 0.42, 0.90), 6, 1, 10.0, 6.0, 0),
-		"tab_normal": GameTheme.make_tab_box(false), "tab_hover": tab_hover, "tab_active": GameTheme.make_tab_box(true),
-		"btn_c_active": btn_c_active, "btn_c_active_hover": btn_c_active,
+		"card": GameTheme.make_skin_panel("matte", 24.0, 18.0), "spec_box": GameTheme.make_skin_panel("inset", 14.0, 6.0),
+		"tab_normal": tab_inact, "tab_hover": tab_inact, "tab_active": GameTheme.make_skin_tab(true, 12.0, 8.0),
 		"slider_track": GameTheme.make_slider_track(), "slider_fill": GameTheme.make_slider_fill(), "slider_fill_hl": slider_hl,
 	}
 	for d: Array in [
-		["btn_normal", "btn_hover", GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_BORDER, GameTheme.COL_STEEL_HOVER, GameTheme.COL_AMBER_BORDER, 5, 8.0, 4.0, 3],
-		["btn_active", "btn_active_hover", GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT, GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.78, 0.32, 1.0), 5, 8.0, 4.0, 3],
-		["btn_c_normal", "btn_c_hover", GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_BORDER, GameTheme.COL_STEEL_HOVER, GameTheme.COL_AMBER_BORDER, 5, 5.0, 3.0, 2],
-		["btn_close", "btn_close_hover", GameTheme.COL_RED_CLOSE, Color(0.95, 0.34, 0.34, 1.0), GameTheme.COL_RED_CLOSE_HL, Color(1.0, 0.48, 0.48, 1.0), 5, 4.0, 2.0, 2],
-		["btn_apply", "btn_apply_hover", GameTheme.COL_PLAY_FREE, GameTheme.COL_PLAY_FREE_HL, GameTheme.COL_PLAY_FREE_HL, Color(0.42, 0.88, 0.42, 1.0), 6, 16.0, 6.0, 3],
-		["btn_rescue", "btn_rescue_hover", Color(0.32, 0.24, 0.14, 0.98), GameTheme.COL_AMBER_BORDER, Color(0.46, 0.32, 0.14, 1.0), GameTheme.COL_AMBER_BRIGHT, 6, 12.0, 5.0, 3],
+		["btn_normal", "btn_hover", "steel", 12.0, 6.0], ["btn_active", "btn_active_hover", "amber", 12.0, 6.0],
+		["btn_c_normal", "btn_c_hover", "steel", 8.0, 4.0], ["btn_c_active", "btn_c_active_hover", "amber", 8.0, 4.0],
+		["btn_close", "btn_close_hover", "crimson", 6.0, 6.0], ["btn_apply", "btn_apply_hover", "emerald", 22.0, 8.0],
+		["btn_rescue", "btn_rescue_hover", "steel", 14.0, 6.0],
 	]:
-		_styles[d[0]] = GameTheme.make_bevel_button(d[2], d[3], d[6], d[7], d[8], d[9])
-		_styles[d[1]] = GameTheme.make_bevel_button(d[4], d[5], d[6], d[7], d[8], d[9])
-	_tex_grabber = _create_slider_grabber_tex(GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT)
-	_tex_grabber_hl = _create_slider_grabber_tex(GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.88, 0.56, 1.0))
-
-func _create_slider_grabber_tex(fill_col: Color, rim_col: Color) -> ImageTexture:
-	var img: Image = Image.create(18, 18, false, Image.FORMAT_RGBA8)
-	for y: int in range(18):
-		for x: int in range(18):
-			var d: float = Vector2(float(x), float(y)).distance_to(Vector2(8.5, 8.5))
-			img.set_pixel(x, y, Color(0.14, 0.15, 0.18, 1.0) if d <= 2.4 else (fill_col if d <= 6.2 else (Color(rim_col.r, rim_col.g, rim_col.b, clampf(8.5 - d, 0.0, 1.0)) if d <= 8.0 else Color(0.0, 0.0, 0.0, 0.0))))
-	return ImageTexture.create_from_image(img)
+		_styles[d[0]] = GameTheme.make_skin_button(d[2], d[3], d[4])
+		_styles[d[1]] = GameTheme.make_skin_button(str(d[2]) + "_hover", d[3], d[4])
+	_tex_grabber = GameTheme.get_skin_texture("skin_toggle_knob.png")
 
 func _build_ui() -> void:
 	var backdrop: ColorRect = ColorRect.new()
-	backdrop.name = "Backdrop"
-	backdrop.color = Color(0.0, 0.0, 0.0, 0.58)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.name = "Backdrop"; backdrop.color = Color(0.0, 0.0, 0.0, 0.62); backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	var center: CenterContainer = CenterContainer.new()
 	center.name = "CenterContainer"
 	for c: Control in [backdrop, center]:
 		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(c)
 	_card = PanelContainer.new()
-	_card.name = "SettingsCard"
-	_card.custom_minimum_size = Vector2(692.0, 492.0)
-	_card.add_theme_stylebox_override("panel", get_style("card"))
-	center.add_child(_card)
-	var root_vbox: VBoxContainer = _add_box(_card, VBoxContainer.new(), 7) as VBoxContainer
-	var header: HBoxContainer = _add_box(root_vbox, HBoxContainer.new(), 8) as HBoxContainer
-	_add_pad(header, Vector2(32.0, 32.0))
-	_lbl_title = _make_row_label(header, 0.0, 19, GameTheme.COL_TEXT_AMBER, true, true)
-	_lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var btn_close_x: Button = create_action_button("X", "btn_close", "btn_close_hover", 32.0, 32.0, 14, true)
-	btn_close_x.pressed.connect(_on_close_btn_pressed.bind("ui_back"))
-	header.add_child(btn_close_x)
+	_card.name = "SettingsCard"; _card.custom_minimum_size = Vector2(792.0, 576.0)
+	_card.add_theme_stylebox_override("panel", get_style("card")); center.add_child(_card)
+	var root_vbox: VBoxContainer = _add_box(_card, VBoxContainer.new(), 6) as VBoxContainer
+	var header: HBoxContainer = _add_box(root_vbox, HBoxContainer.new(), 10) as HBoxContainer
+	_add_pad(header, Vector2(42.0, 42.0))
+	_lbl_title = _make_row_label(header, 0.0, 22, GameTheme.COL_TEXT_AMBER, true, true)
+	_lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var btn_close_x: Button = create_action_button("", "btn_close", "btn_close_hover", 42.0, 42.0, 16, true)
+	btn_close_x.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; apply_button_icon(btn_close_x, "exit_x", 22)
+	if btn_close_x.icon == null:
+		btn_close_x.text = "X"
+	btn_close_x.pressed.connect(_on_close_btn_pressed.bind("ui_back")); header.add_child(btn_close_x)
 	var tab_wrap: VBoxContainer = _add_box(root_vbox, VBoxContainer.new(), 0) as VBoxContainer
-	var tab_bar: HBoxContainer = _add_box(tab_wrap, HBoxContainer.new(), 3) as HBoxContainer
+	var tab_bar: HBoxContainer = _add_box(tab_wrap, HBoxContainer.new(), 4) as HBoxContainer
 	for ti: int in range(5):
-		var tb: Button = create_action_button("", "tab_normal", "tab_hover", 96.0, 32.0, 12, true, "tab_active", GameTheme.COL_TEXT_MUTED)
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.pressed.connect(_on_tab_button_pressed.bind(ti))
-		tab_bar.add_child(tb)
-		_tab_btns.append(tb)
+		var tb: Button = create_action_button("", "tab_normal", "tab_hover", 104.0, 46.0, 15, true, "tab_active", GameTheme.COL_TEXT_MUTED)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tb.pressed.connect(_on_tab_button_pressed.bind(ti))
+		tab_bar.add_child(tb); _tab_btns.append(tb)
 	_add_pad(tab_wrap, Vector2(0.0, 2.0), GameTheme.COL_AMBER)
 	var content_margin: MarginContainer = MarginContainer.new()
-	content_margin.add_theme_constant_override("margin_top", 4)
-	content_margin.add_theme_constant_override("margin_bottom", 2)
+	content_margin.add_theme_constant_override("margin_top", 4); content_margin.add_theme_constant_override("margin_bottom", 2)
 	root_vbox.add_child(content_margin)
 	var content_holder: VBoxContainer = _add_box(content_margin, VBoxContainer.new(), 4, true) as VBoxContainer
 	for c: Control in [content_margin, content_holder]:
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tab_list = [_TabSteerScript.new(), _TabVehicleScript.new(), _TabVisualScript.new(), _TabSoundScript.new(), _TabOtherScript.new()]
 	for tab: RefCounted in _tab_list:
 		_tab_pages.append(tab.call("build", self, content_holder) as Control)
 	_btn_esc = _tab_list[TAB_SPECS_LOAD].call("get_esc_button") as Button
 	_quality_btns = _tab_list[TAB_GRAPHICS].call("get_quality_buttons") as Array[Button]
 	_aa_btns = _tab_list[TAB_GRAPHICS].call("get_aa_buttons") as Array[Button]
-	_add_pad(root_vbox, Vector2(0.0, 1.0), Color(0.28, 0.30, 0.35, 0.85))
+	_add_pad(root_vbox, Vector2(0.0, 1.0), Color(0.32, 0.35, 0.42, 0.65))
 	var footer: HBoxContainer = _add_box(root_vbox, HBoxContainer.new(), 10) as HBoxContainer
 	_add_pad(footer, Vector2.ZERO, Color(0.0, 0.0, 0.0, 0.0), true)
-	_btn_apply_close = create_action_button("", "btn_apply", "btn_apply_hover", 196.0, 36.0, 14, true)
+	_btn_apply_close = create_action_button("", "btn_apply", "btn_apply_hover", 240.0, 48.0, 16, true)
 	_btn_apply_close.pressed.connect(_on_close_btn_pressed.bind("ui_confirm"))
 	footer.add_child(_btn_apply_close)
 
@@ -363,30 +368,21 @@ func _set_signals_connected(bind: bool) -> void:
 		return
 	var veh: RefCounted = _tab_list[TAB_SPECS_LOAD]
 	var oth: RefCounted = _tab_list[TAB_OTHER]
-	var pairs: Array = [
+	for p: Array in [
 		[EventBus.language_changed, on_language_changed],
 		[EventBus.weather_changed, Callable(oth, "on_event_weather_changed")], [EventBus.time_of_day_changed, Callable(oth, "on_event_time_of_day_changed")],
 		[EventBus.bus_specs_updated, Callable(veh, "on_bus_specs_updated")], [EventBus.bus_load_changed, Callable(veh, "on_bus_load_changed")],
 		[EventBus.bus_livery_changed, Callable(veh, "on_bus_livery_changed")],
-	]
-	for p: Array in pairs:
+	]:
 		var sig: Signal = p[0]
 		if bind and not sig.is_connected(p[1]):
 			sig.connect(p[1])
 		elif not bind and sig.is_connected(p[1]):
 			sig.disconnect(p[1])
 
-func _on_tab_button_pressed(tab_idx: int) -> void:
-	GameTheme.emit_ui_sfx("ui_tab")
-	select_tab(tab_idx)
-
-func _on_close_btn_pressed(sfx_id: String) -> void:
-	GameTheme.emit_ui_sfx(sfx_id)
-	close_modal()
-
-func _on_slider_drag_ended(_value_changed: bool) -> void:
-	GameTheme.emit_ui_sfx("ui_click")
-
+func _on_tab_button_pressed(tab_idx: int) -> void: GameTheme.emit_ui_sfx("ui_tab"); select_tab(tab_idx)
+func _on_close_btn_pressed(sfx_id: String) -> void: GameTheme.emit_ui_sfx(sfx_id); close_modal()
+func _on_slider_drag_ended(_value_changed: bool) -> void: GameTheme.emit_ui_sfx("ui_click")
 func _apply_livery_path(livery_path: String) -> void:
 	if _tab_list.size() > TAB_SPECS_LOAD:
 		_tab_list[TAB_SPECS_LOAD].call("apply_livery_path", livery_path)

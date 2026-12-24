@@ -9,7 +9,7 @@ const SLIDE_HOLD_SEC: float = 2.6
 const SLIDE_FADE_SEC: float = 0.55
 const KEN_BURNS_MIN_SCALE: float = 1.00
 const KEN_BURNS_MAX_SCALE: float = 1.06
-const BOTTOM_STRIP_HEIGHT: float = 172.0
+const BOTTOM_STRIP_HEIGHT: float = 180.0
 
 const SLIDE_SPECS: Array[Dictionary] = [
 	{"path": "res://assets/textures/loading/loading_01_da_lat.jpg", "caption_key": "loading_scene_1", "fallback": "Đèo Bảo Lộc - Lâm Đồng (Bình Minh)"},
@@ -371,59 +371,69 @@ func _ensure_ui() -> void:
 	_ui["emblem_logo"] = emblem_logo
 	_ensure_bottom_strip()
 
+func _apply_skin_panel(panel: PanelContainer, kind: String, pad_x: float, pad_y: float) -> void:
+	var sb: StyleBox = GameTheme.make_skin_panel(kind, pad_x, pad_y)
+	panel.add_theme_stylebox_override("panel", sb)
+	_owned_resources.append(sb)
+	_styled_panels.append(panel)
+
+
 func _ensure_bottom_strip() -> void:
 	var bottom_strip: PanelContainer = _ensure_ctrl(_host, "BottomStrip", "Panel") as PanelContainer
 	_anchor_bottom_band(bottom_strip, -BOTTOM_STRIP_HEIGHT, 0.0)
-	_apply_panel_style(bottom_strip, Color(0.078, 0.086, 0.102, 0.93), GameTheme.COL_AMBER, Vector4i(0, 2, 0, 0), 0, Vector4.ZERO)
+	_apply_panel_style(bottom_strip, Color(0.068, 0.076, 0.094, 0.94), Color(0.95, 0.56, 0.08, 0.82), Vector4i(0, 2, 0, 0), 0, Vector4.ZERO)
 	_ui["bottom_strip"] = bottom_strip
 	_ui["strip_margin"] = _ensure_ctrl(bottom_strip, "StripMargin", "Margin")
 
 	var vbox: VBoxContainer = _ensure_box(_ui["strip_margin"] as Node, "StripVBox", true, 8, true) as VBoxContainer
-	var header_row: HBoxContainer = _ensure_box(vbox, "HeaderRow", false, 10, false) as HBoxContainer
+	var header_row: HBoxContainer = _ensure_box(vbox, "HeaderRow", false, 12, false) as HBoxContainer
 
 	var loc_pill: PanelContainer = _ensure_ctrl(header_row, "LocationPill", "Panel") as PanelContainer
-	_apply_panel_style(loc_pill, Color(0.145, 0.16, 0.19, 0.95), GameTheme.COL_AMBER, Vector4i(3, 1, 1, 1), 4, Vector4(10.0, 3.0, 12.0, 3.0))
-	_ui["location_label"] = _ensure_styled_label(loc_pill, "LocationLabel", 13, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_apply_skin_panel(loc_pill, "glass_card", 16.0, 6.0)
+	_ui["location_label"] = _ensure_styled_label(loc_pill, "LocationLabel", 14, GameTheme.COL_TEXT_PRIMARY, false, true)
 
-	var dots_row: HBoxContainer = _ensure_box(header_row, "SlideDots", false, 5, false) as HBoxContainer
+	var dots_row: HBoxContainer = _ensure_box(header_row, "SlideDots", false, 6, false) as HBoxContainer
 	dots_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_slide_dots.clear()
 	for i: int in range(SLIDE_SPECS.size()):
 		var dot: ColorRect = _ensure_ctrl(dots_row, "Dot%d" % i, "ColorRect") as ColorRect
-		dot.custom_minimum_size = Vector2(12.0, 4.0)
+		dot.custom_minimum_size = Vector2(14.0, 5.0)
 		_slide_dots.append(dot)
 
 	_ensure_ctrl(header_row, "HeaderSpacer", "Control").size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sub_lbl: Label = _ensure_styled_label(header_row, "SubtitleLabel", 14, GameTheme.COL_TEXT_AMBER, true, true)
+	var sub_lbl: Label = _ensure_styled_label(header_row, "SubtitleLabel", 15, GameTheme.COL_TEXT_AMBER, true, true)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.17"))
-	sub_lbl.text = tr_format("app_subtitle_fmt", [app_ver], "Xe Khách 45 Chỗ - v%s" % app_ver)
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
+	if app_ver == "0.1.18":
+		sub_lbl.text = tr_text("app_subtitle_v0118", "Xe Khách 45 Chỗ - v0.1.18")
+	else:
+		sub_lbl.text = tr_format("app_subtitle_fmt", [app_ver], "Xe Khách 45 Chỗ - v%s" % app_ver)
 
 	var tip_panel: PanelContainer = _ensure_ctrl(vbox, "TipPanel", "Panel") as PanelContainer
-	_apply_panel_style(tip_panel, Color(0.055, 0.062, 0.076, 0.84), Color(0.26, 0.29, 0.34, 0.72), Vector4i(1, 1, 1, 1), 5, Vector4(12.0, 6.0, 12.0, 6.0))
-	var tip_row: HBoxContainer = _ensure_box(tip_panel, "TipRow", false, 8, false) as HBoxContainer
-	var tip_prefix: Label = _ensure_styled_label(tip_row, "TipPrefixLabel", 13, GameTheme.COL_AMBER_BRIGHT, true, true)
+	_apply_skin_panel(tip_panel, "inset", 14.0, 7.0)
+	var tip_row: HBoxContainer = _ensure_box(tip_panel, "TipRow", false, 10, false) as HBoxContainer
+	var tip_prefix: Label = _ensure_styled_label(tip_row, "TipPrefixLabel", 14, GameTheme.COL_AMBER_BRIGHT, true, true)
 	tip_prefix.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_ui["tip_prefix_label"] = tip_prefix
-	var tip_body: Label = _ensure_styled_label(tip_row, "TipBodyLabel", 13, Color(0.92, 0.94, 0.96, 1.0), false, false)
+	var tip_body: Label = _ensure_styled_label(tip_row, "TipBodyLabel", 14, Color(0.93, 0.95, 0.98, 1.0), false, false)
 	tip_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ui["tip_body_label"] = tip_body
 
 	var prog_vbox: VBoxContainer = _ensure_box(vbox, "ProgressVBox", true, 5, false) as VBoxContainer
 	var status_row: HBoxContainer = _ensure_box(prog_vbox, "StatusRow", false, 8, false) as HBoxContainer
-	var status_lbl: Label = _ensure_styled_label(status_row, "StatusLabel", 13, Color(0.84, 0.87, 0.91, 1.0), false, true)
+	var status_lbl: Label = _ensure_styled_label(status_row, "StatusLabel", 14, Color(0.86, 0.89, 0.93, 1.0), false, true)
 	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ui["status_label"] = status_lbl
-	var pct_lbl: Label = _ensure_styled_label(status_row, "PctLabel", 16, GameTheme.COL_AMBER_BRIGHT, true, true)
-	pct_lbl.custom_minimum_size = Vector2(56.0, 0.0)
+	var pct_lbl: Label = _ensure_styled_label(status_row, "PctLabel", 18, GameTheme.COL_AMBER_BRIGHT, true, true)
+	pct_lbl.custom_minimum_size = Vector2(62.0, 0.0)
 	pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	pct_lbl.text = "0%"
 	_ui["pct_label"] = pct_lbl
 
 	var prog_track: PanelContainer = _ensure_ctrl(prog_vbox, "ProgressTrack", "Panel") as PanelContainer
-	prog_track.custom_minimum_size = Vector2(0.0, 16.0)
-	_apply_panel_style(prog_track, Color(0.06, 0.07, 0.085, 0.98), Color(0.36, 0.40, 0.46, 0.90), Vector4i(1, 1, 1, 1), 4, Vector4(2.0, 2.0, 2.0, 2.0))
+	prog_track.custom_minimum_size = Vector2(0.0, 18.0)
+	_apply_skin_panel(prog_track, "inset", 3.0, 3.0)
 
 	var prog_clip: Control = _ensure_ctrl(prog_track, "ProgressClip", "Control")
 	prog_clip.clip_contents = true
@@ -439,7 +449,7 @@ func _ensure_bottom_strip() -> void:
 	hl.anchor_right = 1.0
 	hl.offset_bottom = 2.0
 	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hl.color = Color(1.0, 0.90, 0.68, 0.45)
+	hl.color = Color(1.0, 0.92, 0.72, 0.52)
 
 func _anchor_bottom_band(ctrl: Control, top_off: float, bot_off: float) -> void:
 	ctrl.anchor_top = 1.0; ctrl.anchor_right = 1.0; ctrl.anchor_bottom = 1.0

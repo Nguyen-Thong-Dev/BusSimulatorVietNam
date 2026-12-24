@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.1.17` (`BSVN-0117`) **DONE** (Unanimous Round 1 3-Pillar Independent Read-Only QA Sign-Off: Pillar 1 `PASS_WITH_P2`, Pillar 2 `PASS`, Pillar 3 `PASS_WITH_P2` — `0` P0, `0` P1; `0` grandfathered monoliths remaining across the entire repo, `47` domain submodules shipped, real Asset-Only `.pck` `DLCManager` + `DataCatalog` live-verified, `0 B` staging bloat in `assets/`).
-> **Active Focus:** **`BSVN-020` (`v0.2.0`)** — Vietnamese Mixed Traffic AI (motorbikes/cars/trucks), Traffic Lights, BOT Toll Gates, Terminal Passenger Boarding & VND Economy.
+> **Current State:** `v0.1.18` (`BSVN-0118`) **DONE** — unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`PASS` / `PASS` / `PASS_WITH_P2`; Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Pedals, 40-Icon HD Atlas, `ToggleSwitch`, `ProfileState.hud_scale` & Mobile Thumb Ergonomics).
+> **Next Up:** **`BSVN-020` (`v0.2.0`)** — Vietnamese Mixed Traffic AI (motorbikes/cars/trucks), Traffic Lights, BOT Toll Gates, Terminal Passenger Boarding & VND Economy.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -29,16 +29,24 @@
 ---
 
 ## In Progress
-*(Empty — `BSVN-0117` received unanimous Round 1 3-Pillar Read-Only QA sign-off and moved to Done.)*
+*(Empty — `BSVN-0118` / `v0.1.18` shipped & signed off by all 3 independent QA pillars; ready for `BSVN-020`.)*
 
 ---
 
 ## In QA
-*(Empty)*
+*(Empty — `BSVN-0118` moved to Done with unanimous Round 2 3-Pillar Read-Only QA Sign-Off.)*
 
 ---
 
 ## Done (Recent Releases — Full `v0.0.0`..`v0.1.15` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-0118` (`v0.1.18` — 2026-12-24) — Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Brushed-Aluminum Pedals, 40-Icon HD Atlas, `ToggleSwitch` & `hud_scale` Ergonomics (Unanimous Round 2 3-Pillar Independent QA Sign-Off):**
+  - **Sculpted Satin-Glass Visual System (`assets/textures/ui/` + `ui/GameTheme.gd` `378` L + `ui/ToggleSwitch.gd` `136` L):** Replaced flat `StyleBoxFlat` / harsh orange borders with `26` 4x-supersampled 9-slice satin-metal skins (`assets/textures/ui/skins/*.png`, `compress/mode=0`), `40`-slot solid-fill HD Retina Icon Atlas (`hud_icons_atlas.png`, `1024x640`, `1` DC), Banana-3 brushed-aluminum Brake & Gas pedals (`hud_pedal_brake.png`, `hud_pedal_gas.png`, zero `"PHANH"/"GA"` text), animated `ToggleSwitch` controls, and persistent `ProfileState.hud_scale` (`0.80..1.30`, `152` VI/EN keys).
+  - **Mobile-First Ergonomics (`19.5:9` `1560x720` & `16:9` `1280x720`):** Upgraded `MainMenu` full-height sidebar (`88.1%` H, HD left icons + right `"SẮP RA MẮT"` pills) & `64px` full-bleed TopBar (`69` DC), DLC multi-bus safe `GarageCustomizeDrawer`, roomy zero-scroll `SettingsModal` (`860x596` / `792x576`, live `HUD Scale` slider) & `PauseMenu` (`520x476`), frosted `TelemetryOverlay`, and thumb-ergonomic `DrivingHUD` (`+45-60%` mobile scale, horizontal `D / R + A/M` above pedals, `More (...)` 6-disc utility drawer, auto-surfacing crimson tipped-bus Rescue, auto-fit warning banners, `0.00%` Left Mirror & `0/8` 1P switch overlap across `0.80..1.30`).
+  - **Domain Regression & CI (`tests/domains/test_ui_v0118_mobile_redesign.gd`):** Added `14/14` domain suite wired into `.github/workflows/qa-headless.yml` (`9/9` CI suites = `155/155 PASS`, `static_audit.py` `0` errors across `162` files / `77` GDScripts / `15` SSOT docs `< 40 KB`, `test_studio_guards.py` `17/17`, `verify_bus_asset.py` `26/26`, `18.10 MB GREEN`).
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` Pillar 1 P2; Round 1 `AUDIT-V0118-P1-01` double-rendered pedal & `AUDIT-V0118-P2-01..04` all verified CLOSED; all Thin Facades `< 400` L, `0` ObjectDB/Resource/Orphan leaks).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` P2; `BootSplash` `18` DC `57/57` shaders `0` cold misses, `MainMenu` `69-75` DC `< 80`, `Main` 1P `101-109` avg DC / `DrivingHUD 23-28 <= 32` DC, `141k-174k <= 280k` Prims, `184.52-188.65 <= 210 MB` 720p VRAM, `0.00%` Left Mirror & `0/8` 1P switch overlap across `1280x720` & `1560x720` up to `hud_scale=1.30`, `0` leaks; `21/21` R1+R2 PNGs inspected via `read_file` by both QA and Executive Producer).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1; all `6/6` no-cheat suites PASS, `1,139.4 m` driven, `70` fuzz cycles / `6,696` real touch inputs, tipped-bus Rescue auto-surface verified, `3x` `MainMenu<->Main` transitions `+0.13 MB` VRAM drift, `0` leaks; `7/7` PNGs inspected by both QA and Executive Producer; `SCEN-v0.1.18-P2-01..02` closed in Round 2).
 - **`BSVN-0117` (`v0.1.17` — 2026-12-24) — Domain-Modular Thin Facade Refactor, 100% Data-Driven Content Registry, Real Asset-Only `.pck` `DLCManager` + Builder, Asset Staging Hygiene & Domain-Tiered Regression Suites (`ADR-0007`, Unanimous Round 1 3-Pillar Independent QA Sign-Off):**
   - **Zero-Monolith Thin Facade Architecture (`GRANDFATHERED_LINE_CAPS = {}`):** Refactored all 9 oversized scripts into Thin Facades (`RoadBuilder` `4,016->331`, `DrivingHUD` `3,603->356`, `MainMenu` `2,950->359`, `VehiclePhysics` `1,958->386`, `SettingsModal` `1,914->392`, `BusController` `1,682->392`, `BootSplash` `1,507->369`, `CockpitAnimator` `928->491`, `TelemetryOverlay` `801->497`) + `47` focused domain submodules (`0` circular preloads, `<= 689` L max, `0` behavioral regressions) via 10 parallel sharded subagents.
   - **100% Data-Driven Content Registry (`core/registry/*`, `core/DataCatalog.gd` `98` L):** `BusRegistry`, `RouteRegistry`, `ContentRegistry` load JSON manifests + mounted `.pck` overlays dynamically, auto-refreshing via `EventBus.dlc_pack_status_changed(MOUNTED)`. Wired into `BootSplash`, `MainMenu`, `RoadBuilder`, and `static_audit.py`.

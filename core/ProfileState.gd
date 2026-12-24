@@ -20,6 +20,7 @@ const DEFAULT_ENGINE_VOLUME: float = 0.85
 const DEFAULT_SFX_VOLUME: float = 0.85
 const DEFAULT_UI_SFX_ENABLED: bool = true
 const DEFAULT_HUD_CLEAN_MODE: bool = false
+const DEFAULT_HUD_SCALE: float = 1.00
 const DEFAULT_MINIMAP_ZOOM: float = 1.0
 const DEFAULT_SELECTED_HORN_IDX: int = 0
 const DEFAULT_DEPARTURE_TIME_PRESET: int = GameConstants.TimePreset.DAY
@@ -56,6 +57,7 @@ var engine_volume: float = DEFAULT_ENGINE_VOLUME
 var sfx_volume: float = DEFAULT_SFX_VOLUME
 var ui_sfx_enabled: bool = DEFAULT_UI_SFX_ENABLED
 var hud_clean_mode: bool = DEFAULT_HUD_CLEAN_MODE
+var hud_scale: float = DEFAULT_HUD_SCALE
 var minimap_zoom: float = DEFAULT_MINIMAP_ZOOM
 var selected_horn_idx: int = DEFAULT_SELECTED_HORN_IDX
 var departure_time_preset: int = DEFAULT_DEPARTURE_TIME_PRESET
@@ -169,9 +171,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.16")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.16"
+		ver = "0.1.18"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -255,6 +257,7 @@ func reset_to_defaults() -> void:
 	sfx_volume = DEFAULT_SFX_VOLUME
 	ui_sfx_enabled = DEFAULT_UI_SFX_ENABLED
 	hud_clean_mode = DEFAULT_HUD_CLEAN_MODE
+	hud_scale = DEFAULT_HUD_SCALE
 	minimap_zoom = DEFAULT_MINIMAP_ZOOM
 	selected_horn_idx = DEFAULT_SELECTED_HORN_IDX
 	departure_time_preset = DEFAULT_DEPARTURE_TIME_PRESET
@@ -344,6 +347,7 @@ func to_dictionary() -> Dictionary:
 		"sfx_volume": sfx_volume,
 		"ui_sfx_enabled": ui_sfx_enabled,
 		"hud_clean_mode": hud_clean_mode,
+		"hud_scale": hud_scale,
 		"minimap_zoom": minimap_zoom,
 		"selected_horn_idx": selected_horn_idx,
 		"departure_time_preset": departure_time_preset,
@@ -394,6 +398,7 @@ func apply_from_dictionary(d: Dictionary) -> void:
 	sfx_volume = clampf(_safe_float(d, "sfx_volume", DEFAULT_SFX_VOLUME), 0.0, 1.0)
 	ui_sfx_enabled = _safe_bool(d, "ui_sfx_enabled", DEFAULT_UI_SFX_ENABLED)
 	hud_clean_mode = _safe_bool(d, "hud_clean_mode", DEFAULT_HUD_CLEAN_MODE)
+	hud_scale = clampf(_safe_float(d, "hud_scale", DEFAULT_HUD_SCALE), 0.80, 1.30)
 	minimap_zoom = clampf(_safe_float(d, "minimap_zoom", DEFAULT_MINIMAP_ZOOM), 0.60, 1.80)
 	selected_horn_idx = clampi(_safe_int(d, "selected_horn_idx", DEFAULT_SELECTED_HORN_IDX), 0, 2)
 	departure_time_preset = clampi(_safe_int(d, "departure_time_preset", DEFAULT_DEPARTURE_TIME_PRESET), GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)

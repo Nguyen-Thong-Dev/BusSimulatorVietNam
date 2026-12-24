@@ -16,7 +16,7 @@ const FLAG_NAMES: Array[String] = ["ABS", "TCS", "ESC", "RET", "KNEEL", "HILL"]
 
 var _bus_ref: Node = null
 var _panel_rect: Rect2 = Rect2(234.0, 126.0, PANEL_WIDTH, PANEL_HEIGHT)
-var _bg_sb: StyleBoxFlat = null
+var _bg_sb: StyleBox = null
 var _font_hdr: Font = null
 var _font_body: Font = null
 var _refresh_accum: float = 0.0
@@ -70,11 +70,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_bg_sb = StyleBoxFlat.new()
-	_bg_sb.bg_color = Color(0.11, 0.12, 0.14, 0.88)
-	_bg_sb.border_color = Color(0.90, 0.49, 0.04, 0.85)
-	_bg_sb.set_border_width_all(2)
-	_bg_sb.set_corner_radius_all(8)
+	_bg_sb = GameTheme.make_skin_panel("glass_card", 12.0, 10.0)
 	_font_hdr = GameTheme.get_font_display_semibold()
 	_font_body = GameTheme.get_font_body_semibold()
 
@@ -447,7 +443,9 @@ func _draw() -> void:
 	_draw_state["is_kneeling"] = _is_kneeling
 	_draw_state["hill_assist_active"] = _hill_assist_active
 
-	_chart_drawer.draw_overlay(self, _panel_rect, _bg_sb, font, font_hdr, FLAG_NAMES, _draw_state)
+	if _bg_sb != null:
+		draw_style_box(_bg_sb, _panel_rect)
+	_chart_drawer.draw_overlay(self, _panel_rect, null, font, font_hdr, FLAG_NAMES, _draw_state)
 
 
 func _on_bus_telemetry_updated(telemetry: Dictionary) -> void:

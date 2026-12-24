@@ -335,8 +335,8 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 1a: project.godot version synced & BootSplash.tscn pure-2D subtitle parity",
-		(not cfg_ver.is_empty()) and splash_pure_2d and splash_sub_ok,
+		"Check 1a: project.godot version 0.1.18 & BootSplash.tscn pure-2D subtitle parity",
+		cfg_ver == "0.1.18" and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
@@ -1063,8 +1063,8 @@ func _run_all() -> void:
 			and card_rect.position.y >= -1.0
 			and card_rect.end.x <= vp_size.x + 1.0
 			and card_rect.end.y <= vp_size.y + 1.0
-			and card_rect.size.x <= 720.0
-			and card_rect.size.y <= 540.0
+			and card_rect.size.x <= 864.0
+			and card_rect.size.y <= 604.0
 		)
 		var tab_inside_card: bool = (
 			tab_rect.end.y <= card_rect.end.y + 2.0

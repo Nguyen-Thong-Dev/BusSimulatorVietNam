@@ -5,7 +5,7 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.1.17` (iOS Build `14` / Android `versionCode 14` — **DONE**, Unanimous 3-Pillar Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS` / `PASS_WITH_P2`)
+- **Active Version:** `0.1.18` (iOS Build `15` / Android `versionCode 15` — **DONE** with unanimous Round 2 3-Pillar Read-Only QA sign-off: `PASS` / `PASS` / `PASS_WITH_P2`; Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Pedals, 40-Icon HD Atlas & Thumb Ergonomics)
 - **Engine & Renderer:** Godot `4.7.2` — Forward Mobile (`driver.ios="metal"`, `driver.android="vulkan"`, `msaa_3d=1` default `MSAA 2x`, `AgX` Filmic Tonemap, `SSAO/SSIL/SDFGI/Volumetric Fog` strictly OFF)
 - **Distribution Phase:** Stage A — Market Test (Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` on GitHub Releases). Commercial App Store / Google Play (`StoreService`) deferred to Stage B `v1.0.0+` (`ADR-0006`).
 - **Studio Governance:** `ADR-0001` through `ADR-0007` active (9 permanent plugin agents, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto).
@@ -13,8 +13,8 @@
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.1.16` in `apps.json`):** `39.38 MB` (`41,297,230` bytes; `v0.1.17` code-only modular refactor stays virtually identical)
-- **Exported Mobile `assets/` Payload (excluding `packs/`):** `17.85 MB` (`est_base ~ 42.85 MB`)
+- **Last Shipped Base `.ipa` (`v0.1.17` in `apps.json`):** `39.50 MB` (`41,413,700` bytes)
+- **Exported Mobile `assets/` Payload (excluding `packs/`):** `18.10 MB` (`est_base ~ 43.10 MB`)
 - **Current DLC Traffic Light Status:** **GREEN (`< 100 MB`)**
   - `GREEN`: `< 100 MB` | `AMBER`: `100 - 124 MB` | `RED`: `125 - 149 MB` (mandatory `.pck` offload) | `HARD FAIL`: `>= 150 MB`
 - **DLC Infrastructure Status (SHIPPED in `v0.1.17`):** Real Asset-Only `.pck` `DLCManager` (`core/dlc/*`: `64 KiB` streaming download, `1 MiB` chunked `SHA-256`, `<= 1.8 GiB` cap, `1.25x` free-space check, rollback-safe atomic install, `load_resource_pack(..., false)`) + `tools/pipeline/build_dlc_packs.py` (deterministic PCK v2 packer & Asset-Only gate). Verified live on Vulkan mounting a real `.pck` that dynamically adds a new bus into `MainMenu` 3D Garage.
@@ -22,18 +22,21 @@
 
 ---
 
-## 3. Active Production Features (Shipped & QA-Verified through `v0.1.17`)
+## 3. Active Production Features (Shipped & QA-Verified through `v0.1.18`)
+- **Commercial Mobile UI/UX Pro Redesign & Thumb Ergonomics (`v0.1.18` — `BSVN-0118`):**
+  - 26 4x-supersampled 9-slice sculpted satin-metal UI skins (`assets/textures/ui/skins/*.png`), 40-slot solid-fill HD Retina icon atlas (`hud_icons_atlas.png`), Banana-3 brushed-aluminum Brake & Gas pedals (`hud_pedal_brake.png`, `hud_pedal_gas.png`, zero `"PHANH"/"GA"` text), smooth animated `ui/ToggleSwitch.gd` (`Button` subclass), and live `ProfileState.hud_scale` (`0.80..1.30`).
+  - Full-height `MainMenu` sidebar (`88.1%` H, HD icons + `"SẮP RA MẮT"` pills) & `64px` full-bleed TopBar (`69` DC), multi-bus DLC-ready `GarageCustomizeDrawer`, roomy zero-scroll `SettingsModal` (`860x596` on `19.5:9` / `792x576` on `16:9`) & `PauseMenu` (`520x476`), frosted `TelemetryOverlay`, and thumb-ergonomic `DrivingHUD` (horizontal `D / R + A/M` above pedals, `More (...)` 6-disc utility drawer, auto-surfacing crimson tipped-bus Rescue, auto-fit warning banners, `0.00%` Left Mirror & `0/8` 1P 3D switch overlap across `0.80..1.30` on `1280x720` & `1560x720`).
 - **Domain-Modular Architecture & Content Registry (`v0.1.17`):**
-  - **0 grandfathered monoliths remain (`GRANDFATHERED_LINE_CAPS = {}`):** All 9 legacy monoliths refactored into Thin Facades (`< 400` L for primary orchestrators, `<= 497` L for bonus facades) + `47` focused domain submodules (`<= 689` L max, `0` circular preloads, `0` leaks).
+  - **0 grandfathered monoliths remain (`GRANDFATHERED_LINE_CAPS = {}`):** All 9 legacy monoliths refactored into Thin Facades (`< 400` L for primary orchestrators, incl. `GameTheme.gd` `378` L) + `47` focused domain submodules (`<= 793` L max, `0` circular preloads, `0` leaks).
   - **100% Data-Driven `DataCatalog` (`core/registry/*`):** Dynamic bus/route/economy/traffic registry + automatic `EventBus.dlc_pack_status_changed` overlay refresh. `BootSplash`, `MainMenu`, and `RoadBuilder` discover buses/routes dynamically.
-  - **Domain-Tiered Automated Tests:** `tests/smoke/test_core_smoke.gd` (`230 ms`), `tests/domains/test_dlc_registry.gd`, `tests/domains/test_architecture_facades.gd` wired alongside historical `tests/audit/test_wave0..4*.gd` (`8/8` suites = `141/141 PASS` in CI).
+  - **Domain-Tiered Automated Tests:** `tests/smoke/test_core_smoke.gd`, `tests/domains/test_dlc_registry.gd`, `tests/domains/test_architecture_facades.gd`, `tests/domains/test_ui_v0118_mobile_redesign.gd` wired alongside historical `tests/audit/test_wave0..4*.gd` (`9/9` suites = `155/155 PASS` in CI).
 - **Playable Fleet & Route:**
   - `vn_bluesky_45` (**BlueSky 45 Touring**, `49.7k` tris, `16` mats, `MultiMesh` seats/curtains `134 -> 5` DC, `45` seat anchors, 2K BUSSID PNG livery, pantograph front door, 6 luggage hatches, ECAS kneeling).
   - `rt00_test_corridor` (`4.54 km` closed 4-zone loop, pre-baked 16-subchunk `.scn` cache `2.32 MB`, mounts in `175 ms`).
-- **Physics, Graphics & Commercial BUSSID UI/UX (`v0.1.13 - v0.1.16`, 100% Parity Verified in `v0.1.17`):**
-  - `12.8t - 17.2t` heavy coach physics, polytropic ECAS (`1.00-1.21 Hz`), speed-sensitive Ackermann + `ESC`, 10-bar air brakes + 3-level zero-heat Retarder, `0`-DC road micro-profile; `AgX` neutral cabin lighting (`-92.6%` blue cast), 4-mode live AA; Banana-3 `BootSplash` (`18` DC, `57/57` shaders `0` cold misses), `MainMenu` 2.5D Garage (`75` DC), 5-tab `SettingsModal`, `PauseMenu`, BUSSID `DrivingHUD` + 2D Mini-Map + Eye-Slash mode, VI/EN `Localization` (`147` keys + `8` tips), `UISfx` + `AudioManager` (`0` leaks).
-- **Measured Live Forward Mobile Vulkan Performance (`v0.1.17`):**
-  - `BootSplash`: `18` DC | `MainMenu`: `75` DC (`< 80`) | `Main` 1P Driving: `76-102` DC / Peak `125-139 << 350` DC | 1P Prims: `176k-199k <= 280k` | 720p VRAM: `175-207.9 MB <= 210 MB` | `0` ObjectDB/Resource/Orphan leaks.
+- **Physics, Graphics & Commercial BUSSID UI/UX (`v0.1.13 - v0.1.16`, 100% Parity Verified in `v0.1.18`):**
+  - `12.8t - 17.2t` heavy coach physics, polytropic ECAS (`1.00-1.21 Hz`), speed-sensitive Ackermann + `ESC`, 10-bar air brakes + 3-level zero-heat Retarder, `0`-DC road micro-profile; `AgX` neutral cabin lighting (`-92.6%` blue cast), 4-mode live AA; Banana-3 `BootSplash` (`18` DC, `57/57` shaders `0` cold misses), `MainMenu` 2.5D Garage (`69-75` DC), 5-tab `SettingsModal`, `PauseMenu`, BUSSID `DrivingHUD` + 2D Mini-Map + Eye-Slash mode, VI/EN `Localization` (`152` keys + `8` tips), `UISfx` + `AudioManager` (`0` leaks).
+- **Measured Live Forward Mobile Vulkan Performance (`v0.1.18`):**
+  - `BootSplash`: `18` DC | `MainMenu`: `69` DC Landing / `75` DC Garage (`< 80`) | `Main` 1P Driving: `101-109` avg DC (`DrivingHUD 23-28 <= 32` DC) / Peak `144-215 << 350` DC | 1P Prims: `141k-178k <= 280k` | 720p `1280x720` Direct `Main` VRAM: `177.0-188.65 MB <= 210 MB` | `3x` `MainMenu<->Main` drift: `+0.13 MB` | `0` ObjectDB/Resource/Orphan leaks.
 
 ---
 
@@ -50,7 +53,7 @@
 
 ## 5. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1)
 - Pre-existing (`BUG_LEDGER.md`): `BUG-V017-P2-01` (Godot 4.7.2 Vulkan 7 Texture RID exit warning, `0` leaks), `BUG-V0112-P2-01`, `BUG-V0113-P2-01`, `SCEN-v0.1.13-P2-01`.
-- Logged in `v0.1.17` QA (easy polish in `v0.2.0`): `AUDIT-V0117-P2-01` (`build_dlc_packs.py --use-godot` PS5.1 array arg), `AUDIT-V0117-P2-03` (`Main.gd`/`HudMiniMap2D.gd` consume dynamic `route_id`), `SCEN-v0.1.17-P2-01` (reset `current_gear=1` on rescue), `SCEN-v0.1.17-P2-02` (remove unused `template_livery_path` from `BusRegistry` preload to reclaim ~5 MB VRAM).
+- Logged in `v0.1.17`-`v0.1.18` QA (easy polish in `v0.2.0`): `AUDIT-V0117-P2-01` (`build_dlc_packs.py --use-godot` PS5.1 array arg), `AUDIT-V0117-P2-03` (`Main.gd`/`HudMiniMap2D.gd` consume dynamic `route_id`), `SCEN-v0.1.17-P2-01` (reset `current_gear=1` on rescue), `SCEN-v0.1.17-P2-02` + `SCEN-v0.1.18-P2-03` (remove unused `template_livery_path` from `BusRegistry` preload & release menu backdrop caches to reclaim ~20 MB desktop High VMA headroom).
 
 ---
 

@@ -1,164 +1,414 @@
 extends RefCounted
 
-# Commercial BUSSID Top Header Bar, Batched Chrome Painter & 0-Emoji Vector Icon Atlas
+# Commercial Sculpted 64px Top Header Bar, 9-Slice Skin Batcher & HD Icon Atlas Helper (v0.1.18)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# Preserves full-bleed 0..vp_sz.x layout with safe-area padding strictly on inner margin (BUG-V0116-P1-02)
-# and single-draw-call filled draw_rect batching (< 80 total Menu Draw Calls).
+# - Full-bleed 0..vp.x satin-slate TopBar with safe-area padding strictly on inner TopBarMargin
+# - SkinBatchLayer draws all 9-slice StyleBoxTexture panels/buttons grouped by texture + ALL
+#   solid-fill HD icons from hud_icons_atlas.png in 1 atlas pass, keeping MainMenu < 80 DC!
 
-const TOP_BAR_HEIGHT_PX: float = 50.0
-const ICON_SLOT_ONLINE: int = 0
-const ICON_SLOT_AVATAR: int = 1
-const ICON_SLOT_PENCIL: int = 2
-const ICON_SLOT_COIN: int = 3
-const ICON_SLOT_PLUS: int = 4
-const ICON_SLOT_GIFT: int = 5
-const ICON_SLOT_TROPHY: int = 6
-const ICON_SLOT_SETTINGS: int = 7
-const ICON_SLOT_CLOSE_X: int = 8
-const ICON_SLOT_COUNT: int = 9
-const ICON_CELL_PX: int = 32
+const TOP_BAR_HEIGHT_PX: float = 64.0
 
 
-# Single-Draw-Call Batched Bevel Panel & Button Backdrop Painter (cuts 2D UI DC by ~35)
-class BatchChromePainter extends Control:
-	var panel_bg: Color = GameTheme.COL_PANEL_MATTE
-	var panel_border: Color = GameTheme.COL_AMBER_BORDER
-	var panel_border_w: float = 2.0
-	var bottom_border_only: bool = false
-	var extra_rects: Array[Dictionary] = []
+# Batched 9-Slice Sculpted Skin + Solid-Fill HD Retina Icon Atlas Renderer
+class SkinBatchLayer extends Control:
+	var panel_specs: Array[Dictionary] = []
 	var button_specs: Array[Dictionary] = []
+	var overlay_specs: Array[Dictionary] = []
+	var rect_specs: Array[Dictionary] = []
+	var icon_specs: Array[Dictionary] = []
+	var icon_atlas: Texture2D = null
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_atlas = GameTheme.get_icon_atlas()
+
+	func register_panel(ctrl: Control, sb: StyleBox, expand: Vector2 = Vector2.ZERO) -> void:
+		if ctrl == null or sb == null:
+			return
+		panel_specs.append({"ctrl": ctrl, "sb": sb, "expand": expand})
+
+	func register_overlay_panel(ctrl: Control, sb: StyleBox, expand: Vector2 = Vector2.ZERO) -> void:
+		if ctrl == null or sb == null:
+			return
+		overlay_specs.append({"ctrl": ctrl, "sb": sb, "expand": expand})
+
+	func register_button(btn: Button, norm: StyleBox, hov: StyleBox, prs: StyleBox, active_norm: StyleBox = null, active_hov: StyleBox = null) -> void:
+		if btn == null or norm == null:
+			return
+		button_specs.append({
+			"btn": btn,
+			"norm": norm,
+			"hov": hov if hov != null else norm,
+			"prs": prs if prs != null else norm,
+			"active_norm": active_norm,
+			"active_hov": active_hov if active_hov != null else active_norm,
+			"active": false,
+		})
+		btn.mouse_entered.connect(queue_redraw)
+		btn.mouse_exited.connect(queue_redraw)
+		btn.button_down.connect(queue_redraw)
+		btn.button_up.connect(queue_redraw)
+
+	func set_button_active(btn: Button, is_active: bool) -> void:
+		for spec: Dictionary in button_specs:
+			if spec.get("btn", null) == btn:
+				if bool(spec.get("active", false)) != is_active:
+					spec["active"] = is_active
+					queue_redraw()
+				return
+
+	func register_rect(ctrl: Control, col: Color) -> void:
+		if ctrl == null:
+			return
+		rect_specs.append({"ctrl": ctrl, "col": col})
+
+	func register_icon(ctrl: Control, icon_name: String, tint: Color, mode: String = "center", pad: float = 10.0, icon_sz: float = 24.0) -> void:
+		if ctrl == null:
+			return
+		var reg: Rect2 = GameTheme.get_icon_region(icon_name)
+		if reg.size.x <= 0.0:
+			return
+		icon_specs.append({"ctrl": ctrl, "reg": reg, "tint": tint, "mode": mode, "pad": pad, "sz": icon_sz})
+
+	func clear_all() -> void:
+		panel_specs.clear()
+		button_specs.clear()
+		overlay_specs.clear()
+		rect_specs.clear()
+		icon_specs.clear()
+		icon_atlas = null
+
+	func _draw_panel_list(ci: RID, list: Array[Dictionary]) -> void:
+		for pspec: Dictionary in list:
+			var ctrl: Control = pspec.get("ctrl", null) as Control
+			if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_visible_in_tree():
+				continue
+			var r: Rect2 = Rect2(ctrl.global_position - global_position, ctrl.size)
+			if r.size.x <= 1.0 or r.size.y <= 1.0:
+				continue
+			var exp_v: Vector2 = pspec.get("expand", Vector2.ZERO) as Vector2
+			if exp_v != Vector2.ZERO:
+				r = r.grow_individual(exp_v.x, exp_v.y, exp_v.x, exp_v.y)
+			var sb: StyleBox = pspec.get("sb", null) as StyleBox
+			if sb != null:
+				sb.draw(ci, r)
 
 	func _draw() -> void:
-		var r: Rect2 = Rect2(Vector2.ZERO, size)
-		if r.size.x <= 1.0 or r.size.y <= 1.0:
-			return
-		# Strictly filled draw_rect(..., true) calls so Vulkan/Metal batches every rect into 1 Draw Call
-		if bottom_border_only:
-			draw_rect(r, panel_bg, true)
-			draw_rect(Rect2(0.0, r.size.y - panel_border_w, r.size.x, panel_border_w), panel_border, true)
-		elif panel_border_w > 0.0:
-			draw_rect(r, panel_border, true)
-			draw_rect(r.grow(-panel_border_w), panel_bg, true)
-		else:
-			draw_rect(r, panel_bg, true)
+		var ci: RID = get_canvas_item()
+		# Pass 1a: Sculpted 9-slice panels (shared runtime atlas -> batches with 1b & 1c into 1 DC!)
+		_draw_panel_list(ci, panel_specs)
 
-		for ex: Dictionary in extra_rects:
-			var ctrl: Control = ex.get("ctrl", null) as Control
-			var er: Rect2 = Rect2()
-			if ctrl != null and is_instance_valid(ctrl):
-				if not ctrl.is_visible_in_tree():
-					continue
-				er = Rect2(ctrl.global_position - global_position, ctrl.size)
-			else:
-				er = ex.get("rect", Rect2()) as Rect2
-			if er.size.x <= 0.5 or er.size.y <= 0.5:
-				continue
-			var bg_c: Color = ex.get("bg", GameTheme.COL_PANEL_INSET) as Color
-			var bd_c: Color = ex.get("border", Color(0.0, 0.0, 0.0, 0.0)) as Color
-			if bd_c.a > 0.01:
-				draw_rect(er, bd_c, true)
-				draw_rect(er.grow(-1.0), bg_c, true)
-			else:
-				draw_rect(er, bg_c, true)
-
-		for spec: Dictionary in button_specs:
-			var btn: Button = spec.get("btn", null) as Button
+		# Pass 1b: Sculpted 9-slice buttons
+		for bspec: Dictionary in button_specs:
+			var btn: Button = bspec.get("btn", null) as Button
 			if btn == null or not is_instance_valid(btn) or not btn.is_visible_in_tree():
 				continue
-			var br: Rect2 = Rect2(btn.global_position - global_position, btn.size)
-			var is_hl: bool = btn.is_hovered() or btn.button_pressed
-			var bg: Color = (spec["hover_bg"] as Color) if is_hl else (spec["bg"] as Color)
-			var bd: Color = (spec["hover_border"] as Color) if is_hl else (spec["border"] as Color)
-			draw_rect(br, bd, true)
-			var inner: Rect2 = br.grow(-1.0)
-			draw_rect(inner, bg.darkened(0.34), true)
-			draw_rect(Rect2(inner.position.x, inner.position.y, inner.size.x, maxf(inner.size.y - 3.0, 1.0)), bg, true)
-			draw_rect(Rect2(inner.position.x, inner.position.y, inner.size.x, 1.5), bd.lightened(0.18), true)
+			var r: Rect2 = Rect2(btn.global_position - global_position, btn.size)
+			if r.size.x <= 1.0 or r.size.y <= 1.0:
+				continue
+			var is_act: bool = bool(bspec.get("active", false))
+			var sb: StyleBox = null
+			if is_act and bspec.get("active_norm", null) != null:
+				sb = (bspec["active_hov"] as StyleBox) if btn.is_hovered() else (bspec["active_norm"] as StyleBox)
+			elif btn.button_pressed:
+				sb = bspec["prs"] as StyleBox
+			elif btn.is_hovered():
+				sb = bspec["hov"] as StyleBox
+			else:
+				sb = bspec["norm"] as StyleBox
+			if sb != null:
+				sb.draw(ci, r)
+
+		# Pass 1c: Overlay pill badges drawn strictly ON TOP of buttons (same runtime atlas -> 0 extra DC!)
+		_draw_panel_list(ci, overlay_specs)
+
+		# Pass 2: Draw solid accent bars/tracks in 1 batched DC
+		for rspec: Dictionary in rect_specs:
+			var ctrl: Control = rspec.get("ctrl", null) as Control
+			if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_visible_in_tree():
+				continue
+			var r: Rect2 = Rect2(ctrl.global_position - global_position, ctrl.size)
+			if r.size.x > 0.5 and r.size.y > 0.5:
+				draw_rect(r, rspec["col"] as Color, true)
+
+		# Pass 3: Draw ALL solid-fill HD Retina icons from hud_icons_atlas.png in 1 single DC
+		if icon_atlas == null:
+			icon_atlas = GameTheme.get_icon_atlas()
+		if icon_atlas != null:
+			for ispec: Dictionary in icon_specs:
+				var ctrl: Control = ispec.get("ctrl", null) as Control
+				if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_visible_in_tree():
+					continue
+				var r: Rect2 = Rect2(ctrl.global_position - global_position, ctrl.size)
+				if r.size.x <= 1.0 or r.size.y <= 1.0:
+					continue
+				var mode: String = str(ispec.get("mode", "center"))
+				var pad: float = float(ispec.get("pad", 10.0))
+				var dst: Rect2 = r
+				if mode == "center":
+					var side: float = maxf(minf(r.size.x, r.size.y) - pad * 2.0, 8.0)
+					dst = Rect2(r.position + (r.size - Vector2(side, side)) * 0.5, Vector2(side, side))
+				elif mode == "left":
+					var side: float = float(ispec.get("sz", 24.0))
+					dst = Rect2(r.position.x + pad, r.position.y + (r.size.y - side) * 0.5, side, side)
+				draw_texture_rect_region(icon_atlas, dst, ispec["reg"] as Rect2, ispec["tint"] as Color)
 
 
-var top_bar: Control = null
+var top_bar: PanelContainer = null
 var btn_lang: Button = null
 var btn_settings: Button = null
 
-var _painter: BatchChromePainter = null
 var _margin: MarginContainer = null
 var _lbl_player_name: Label = null
 var _lbl_balance: Label = null
-var _icon_atlas_tex: ImageTexture = null
-var _atlas_slices: Array[AtlasTexture] = []
-var _icon_rects: Array[TextureRect] = []
 var _buttons: Array[Button] = []
-var _sb_empty: StyleBoxEmpty = null
+var _panels: Array[PanelContainer] = []
 
 
 static func create_shared_styles() -> Dictionary:
-	return {
+	var packed: Dictionary = _build_runtime_skin_atlas()
+	var atlas_tex: Texture2D = packed.get("tex", null) as Texture2D
+	var regions: Dictionary = packed.get("regions", {}) as Dictionary
+	var styles: Dictionary = {
+		"_skin_atlas": atlas_tex,
 		"empty": StyleBoxEmpty.new(),
-		"drawer": GameTheme.make_panel_box(Color(0.115, 0.125, 0.145, 0.94), GameTheme.COL_AMBER_BORDER, 8, 2, 12.0, 10.0, 0),
-		"modal": GameTheme.make_panel_box(GameTheme.COL_PANEL_MATTE, GameTheme.COL_AMBER, 10, 2, 18.0, 14.0, 0),
-		"inset": GameTheme.make_panel_box(GameTheme.COL_PANEL_INSET, Color(0.32, 0.35, 0.40, 0.85), 6, 1, 8.0, 4.0, 0),
-		"hint": GameTheme.make_panel_box(Color(0.09, 0.10, 0.12, 0.72), Color(0.75, 0.48, 0.12, 0.55), 10, 1, 14.0, 4.0, 0),
-		"toast": GameTheme.make_panel_box(Color(0.11, 0.12, 0.15, 0.95), GameTheme.COL_AMBER, 8, 2, 16.0, 8.0, 0),
-		"input": GameTheme.make_panel_box(GameTheme.COL_PANEL_INSET, GameTheme.COL_STEEL_BORDER, 6, 1, 10.0, 8.0, 0),
-		"input_focus": GameTheme.make_panel_box(Color(0.12, 0.135, 0.16, 1.0), GameTheme.COL_AMBER_BRIGHT, 6, 2, 10.0, 8.0, 0),
-		"btn_steel": GameTheme.make_bevel_button(GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_BORDER, 6, 8.0, 4.0, 3),
-		"btn_steel_hover": GameTheme.make_bevel_button(GameTheme.COL_STEEL_HOVER, GameTheme.COL_AMBER_BRIGHT, 6, 8.0, 4.0, 3),
-		"btn_amber": GameTheme.make_bevel_button(GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT, 6, 10.0, 5.0, 3),
-		"btn_amber_hover": GameTheme.make_bevel_button(GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.82, 0.45, 1.0), 6, 10.0, 5.0, 3),
-		"btn_free": GameTheme.make_bevel_button(GameTheme.COL_PLAY_FREE, GameTheme.COL_PLAY_FREE_HL, 6, 10.0, 5.0, 3),
-		"btn_free_hover": GameTheme.make_bevel_button(GameTheme.COL_PLAY_FREE_HL, Color(0.56, 0.95, 0.56, 1.0), 6, 10.0, 5.0, 3),
-		"btn_red": GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE, GameTheme.COL_RED_CLOSE_HL, 6, 4.0, 3.0, 3),
-		"btn_red_hover": GameTheme.make_bevel_button(GameTheme.COL_RED_CLOSE_HL, Color(1.0, 0.55, 0.55, 1.0), 6, 4.0, 3.0, 3),
-		"btn_toggle_on": GameTheme.make_bevel_button(GameTheme.COL_AMBER, Color(1.0, 0.80, 0.36, 1.0), 6, 8.0, 4.0, 3),
+		"empty_pad_14_14": make_empty_pad(14.0, 14.0, 14.0, 14.0),
+		"empty_pad_16_12": make_empty_pad(16.0, 12.0, 16.0, 12.0),
+		"empty_pad_14_6": make_empty_pad(14.0, 6.0, 14.0, 6.0),
+		"empty_pad_18_7": make_empty_pad(18.0, 7.0, 18.0, 7.0),
+		"empty_pad_12_6": make_empty_pad(12.0, 6.0, 12.0, 6.0),
+		"empty_btn_left": make_empty_pad(44.0, 6.0, 10.0, 6.0),
+		"empty_btn_left_wide": make_empty_pad(48.0, 6.0, 12.0, 6.0),
+		"empty_btn_center": make_empty_pad(8.0, 6.0, 8.0, 6.0),
+		"panel_matte": _make_atlas_panel(atlas_tex, regions, "skin_panel_matte.png", "matte", 24.0, 4.0, 22.0, 18.0),
+		"panel_drawer": _make_atlas_panel(atlas_tex, regions, "skin_panel_matte.png", "matte", 24.0, 4.0, 16.0, 12.0),
+		"panel_sidebar": _make_atlas_panel(atlas_tex, regions, "skin_panel_sidebar.png", "sidebar", 24.0, 4.0, 14.0, 14.0),
+		"panel_vcard": _make_atlas_panel(atlas_tex, regions, "skin_panel_sidebar.png", "sidebar", 24.0, 4.0, 16.0, 12.0),
+		"panel_inset": _make_atlas_panel(atlas_tex, regions, "skin_panel_inset.png", "inset", 16.0, 1.0, 14.0, 10.0),
+		"panel_inset_tight": _make_atlas_panel(atlas_tex, regions, "skin_panel_inset.png", "inset", 16.0, 1.0, 14.0, 6.0),
+		"panel_topbar": _make_atlas_panel(atlas_tex, regions, "skin_topbar.png", "topbar", 8.0, 0.0, 0.0, 0.0),
+		"panel_glass_card": _make_atlas_panel(atlas_tex, regions, "skin_hud_glass_card.png", "glass_card", 18.0, 2.0, 18.0, 7.0),
+		"panel_toast": _make_atlas_panel(atlas_tex, regions, "skin_panel_matte.png", "matte", 24.0, 4.0, 20.0, 10.0),
+		"input": _make_atlas_panel(atlas_tex, regions, "skin_panel_inset.png", "inset", 16.0, 1.0, 14.0, 10.0),
+		"input_focus": _make_atlas_panel(atlas_tex, regions, "skin_hud_glass_card.png", "glass_card", 18.0, 2.0, 14.0, 10.0),
+		"pill_soon": _make_soon_pill_style(atlas_tex, regions),
 	}
+	for variant: String in ["steel", "steel_hover", "steel_pressed", "amber", "amber_hover", "emerald", "emerald_hover", "cobalt", "violet", "magenta", "crimson", "crimson_hover"]:
+		styles["btn_" + variant] = _make_atlas_button(atlas_tex, regions, variant, 12.0, 8.0)
+	return styles
 
 
-static func make_text_button(text: String, sb_norm: StyleBoxFlat, sb_hov: StyleBoxFlat, min_sz: Vector2, font_sz: int, use_display: bool, track_list: Array[Button]) -> Button:
-	var btn: Button = Button.new()
-	btn.text = text
-	btn.custom_minimum_size = min_sz
-	GameTheme.style_button_fonts(btn, font_sz, use_display, true, GameTheme.COL_TEXT_PRIMARY)
-	btn.add_theme_stylebox_override("normal", sb_norm)
-	btn.add_theme_stylebox_override("hover", sb_hov)
-	btn.add_theme_stylebox_override("pressed", sb_hov)
-	track_list.append(btn)
-	return btn
+static func _build_runtime_skin_atlas() -> Dictionary:
+	var names: Array[String] = [
+		"skin_panel_matte.png", "skin_panel_sidebar.png", "skin_panel_inset.png",
+		"skin_topbar.png", "skin_hud_glass_card.png",
+		"skin_btn_steel.png", "skin_btn_steel_hover.png", "skin_btn_steel_pressed.png",
+		"skin_btn_amber.png", "skin_btn_amber_hover.png",
+		"skin_btn_emerald.png", "skin_btn_emerald_hover.png",
+		"skin_btn_cobalt.png", "skin_btn_violet.png", "skin_btn_magenta.png",
+		"skin_btn_crimson.png", "skin_btn_crimson_hover.png",
+	]
+	var atlas_img: Image = Image.create(512, 512, false, Image.FORMAT_RGBA8)
+	atlas_img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var regions: Dictionary = {}
+	var cursor_x: int = 4
+	var cursor_y: int = 4
+	var row_h: int = 0
+	for fn: String in names:
+		var tex: Texture2D = GameTheme.get_skin_texture(fn)
+		if tex == null:
+			continue
+		var src: Image = tex.get_image()
+		if src == null or src.is_empty():
+			continue
+		if src.is_compressed():
+			src.decompress()
+		if src.get_format() != Image.FORMAT_RGBA8:
+			src.convert(Image.FORMAT_RGBA8)
+		var w: int = src.get_width()
+		var h: int = src.get_height()
+		if cursor_x + w + 4 > 512:
+			cursor_x = 4
+			cursor_y += row_h + 4
+			row_h = 0
+		if cursor_y + h + 4 > 512:
+			continue
+		atlas_img.blit_rect(src, Rect2i(0, 0, w, h), Vector2i(cursor_x, cursor_y))
+		regions[fn] = Rect2(float(cursor_x), float(cursor_y), float(w), float(h))
+		cursor_x += w + 4
+		row_h = maxi(row_h, h)
+	if regions.is_empty():
+		return {"tex": null, "regions": {}}
+	return {"tex": ImageTexture.create_from_image(atlas_img), "regions": regions}
 
 
-static func create_batched_text_button(
-	painter: BatchChromePainter, sb_empty: StyleBoxEmpty, text: String,
-	bg_col: Color, hov_col: Color, bd_col: Color, hov_bd: Color,
-	min_sz: Vector2, font_sz: int, use_display: bool, track_list: Array[Button]
+static func _make_atlas_panel(atlas_tex: Texture2D, regions: Dictionary, fn: String, kind: String, margin_px: float, expand_px: float, pad_x: float, pad_y: float) -> StyleBox:
+	if atlas_tex != null and regions.has(fn):
+		var sbt: StyleBoxTexture = StyleBoxTexture.new()
+		sbt.texture = atlas_tex
+		sbt.region_rect = regions[fn] as Rect2
+		sbt.texture_margin_left = margin_px; sbt.texture_margin_right = margin_px
+		sbt.texture_margin_top = margin_px; sbt.texture_margin_bottom = margin_px
+		sbt.expand_margin_left = expand_px; sbt.expand_margin_right = expand_px
+		sbt.expand_margin_top = expand_px; sbt.expand_margin_bottom = expand_px
+		sbt.content_margin_left = pad_x; sbt.content_margin_right = pad_x
+		sbt.content_margin_top = pad_y; sbt.content_margin_bottom = pad_y
+		return sbt
+	return GameTheme.make_skin_panel(kind, pad_x, pad_y)
+
+
+static func _make_atlas_button(atlas_tex: Texture2D, regions: Dictionary, variant: String, pad_x: float, pad_y: float) -> StyleBox:
+	var fn: String = "skin_btn_" + variant + ".png"
+	if atlas_tex != null and regions.has(fn):
+		var sbt: StyleBoxTexture = StyleBoxTexture.new()
+		sbt.texture = atlas_tex
+		sbt.region_rect = regions[fn] as Rect2
+		sbt.texture_margin_left = 16.0; sbt.texture_margin_right = 16.0
+		sbt.texture_margin_top = 14.0; sbt.texture_margin_bottom = 14.0
+		sbt.expand_margin_left = 2.0; sbt.expand_margin_right = 2.0
+		sbt.expand_margin_top = 2.0; sbt.expand_margin_bottom = 2.0
+		sbt.content_margin_left = pad_x; sbt.content_margin_right = pad_x
+		sbt.content_margin_top = pad_y; sbt.content_margin_bottom = pad_y
+		return sbt
+	return GameTheme.make_skin_button(variant, pad_x, pad_y)
+
+
+static func make_empty_pad(l: float, t: float, r: float, b: float) -> StyleBoxEmpty:
+	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
+	sb.content_margin_left = l
+	sb.content_margin_top = t
+	sb.content_margin_right = r
+	sb.content_margin_bottom = b
+	return sb
+
+
+static func _make_soon_pill_style(atlas_tex: Texture2D, regions: Dictionary) -> StyleBox:
+	var fn: String = "skin_panel_inset.png"
+	if atlas_tex != null and regions.has(fn):
+		var sbt: StyleBoxTexture = StyleBoxTexture.new()
+		sbt.texture = atlas_tex
+		sbt.region_rect = regions[fn] as Rect2
+		sbt.texture_margin_left = 8.0; sbt.texture_margin_right = 8.0
+		sbt.texture_margin_top = 6.0; sbt.texture_margin_bottom = 6.0
+		sbt.modulate_color = Color(0.08, 0.10, 0.14, 0.76)
+		return sbt
+	return GameTheme.make_panel_box(Color(0.06, 0.08, 0.12, 0.65), Color(1.0, 1.0, 1.0, 0.18), 6, 1, 7.0, 2.0, 0)
+
+
+static func make_batched_btn(
+	batcher: SkinBatchLayer,
+	styles: Dictionary,
+	text: String,
+	variant: String,
+	min_sz: Vector2,
+	font_sz: int,
+	use_display: bool,
+	track_list: Array[Button],
+	pad_key: String = "empty_btn_center",
+	allow_active_amber: bool = false
 ) -> Button:
 	var btn: Button = Button.new()
 	btn.text = text
 	btn.flat = true
 	btn.custom_minimum_size = min_sz
 	GameTheme.style_button_fonts(btn, font_sz, use_display, true, GameTheme.COL_TEXT_PRIMARY)
-	for st: String in ["normal", "hover", "pressed", "focus"]:
-		btn.add_theme_stylebox_override(st, sb_empty)
+	var sb_pad: StyleBox = styles.get(pad_key, styles.get("empty", null)) as StyleBox
+	for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		btn.add_theme_stylebox_override(st, sb_pad)
 	track_list.append(btn)
-	if painter != null:
-		painter.button_specs.append({"btn": btn, "bg": bg_col, "hover_bg": hov_col, "border": bd_col, "hover_border": hov_bd})
-		btn.mouse_entered.connect(painter.queue_redraw)
-		btn.mouse_exited.connect(painter.queue_redraw)
-		btn.button_down.connect(painter.queue_redraw)
-		btn.button_up.connect(painter.queue_redraw)
+	if batcher != null:
+		var norm: StyleBox = styles.get("btn_" + variant, styles.get("btn_steel", null)) as StyleBox
+		var hov: StyleBox = styles.get("btn_" + variant + "_hover", norm) as StyleBox
+		var prs: StyleBox = styles.get("btn_steel_pressed", norm) as StyleBox if variant == "steel" else norm
+		var act_n: StyleBox = styles.get("btn_amber", null) as StyleBox if allow_active_amber else null
+		var act_h: StyleBox = styles.get("btn_amber_hover", null) as StyleBox if allow_active_amber else null
+		batcher.register_button(btn, norm, hov, prs, act_n, act_h)
 	return btn
 
 
+static func make_skin_btn(
+	text: String,
+	variant: String,
+	min_sz: Vector2,
+	font_sz: int,
+	use_display: bool,
+	track_list: Array[Button],
+	pad_x: float = 14.0,
+	pad_y: float = 8.0
+) -> Button:
+	var btn: Button = Button.new()
+	btn.text = text
+	btn.custom_minimum_size = min_sz
+	GameTheme.apply_skin_button(btn, variant, font_sz, use_display, pad_x, pad_y)
+	track_list.append(btn)
+	return btn
+
+
+static func make_icon_btn(
+	icon_name: String,
+	variant: String,
+	min_sz: Vector2,
+	pad_px: float,
+	track_list: Array[Button],
+	atlas_list: Array[AtlasTexture],
+	icon_tint: Color = Color(0.97, 0.98, 1.0, 1.0)
+) -> Button:
+	var btn: Button = Button.new()
+	btn.text = ""
+	btn.custom_minimum_size = min_sz
+	GameTheme.apply_skin_button(btn, variant, 14, false, pad_px, pad_px)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.expand_icon = true
+	var at: AtlasTexture = GameTheme.make_icon_atlas_texture(icon_name)
+	if at != null:
+		btn.icon = at
+		atlas_list.append(at)
+	btn.add_theme_color_override("icon_normal_color", icon_tint)
+	btn.add_theme_color_override("icon_hover_color", Color(1.0, 1.0, 1.0, 1.0))
+	btn.add_theme_color_override("icon_pressed_color", Color(1.0, 0.96, 0.88, 1.0))
+	track_list.append(btn)
+	return btn
+
+
+static func attach_left_icon(
+	btn: Button,
+	icon_name: String,
+	atlas_list: Array[AtlasTexture],
+	sep_px: int = 10,
+	icon_tint: Color = Color(0.97, 0.98, 1.0, 1.0)
+) -> void:
+	if btn == null:
+		return
+	var at: AtlasTexture = GameTheme.make_icon_atlas_texture(icon_name)
+	if at != null:
+		btn.icon = at
+		atlas_list.append(at)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.expand_icon = true
+	btn.add_theme_constant_override("h_separation", sep_px)
+	btn.add_theme_color_override("icon_normal_color", icon_tint)
+	btn.add_theme_color_override("icon_hover_color", Color(1.0, 1.0, 1.0, 1.0))
+	btn.add_theme_color_override("icon_pressed_color", Color(1.0, 0.96, 0.88, 1.0))
+
+
 static func set_segmented_highlight(btns: Array[Button], active_idx: int, styles: Dictionary) -> void:
-	var sb_on: StyleBoxFlat = styles.get("btn_amber", null) as StyleBoxFlat
-	var sb_on_h: StyleBoxFlat = styles.get("btn_amber_hover", null) as StyleBoxFlat
-	var sb_off: StyleBoxFlat = styles.get("btn_steel", null) as StyleBoxFlat
-	var sb_off_h: StyleBoxFlat = styles.get("btn_steel_hover", null) as StyleBoxFlat
+	var sb_on: StyleBox = styles.get("btn_amber", null) as StyleBox
+	var sb_on_h: StyleBox = styles.get("btn_amber_hover", null) as StyleBox
+	var sb_off: StyleBox = styles.get("btn_steel", null) as StyleBox
+	var sb_off_h: StyleBox = styles.get("btn_steel_hover", null) as StyleBox
+	var sb_off_p: StyleBox = styles.get("btn_steel_pressed", null) as StyleBox
 	for i: int in range(btns.size()):
 		var active: bool = (i == active_idx)
 		btns[i].add_theme_stylebox_override("normal", sb_on if active else sb_off)
 		btns[i].add_theme_stylebox_override("hover", sb_on_h if active else sb_off_h)
+		btns[i].add_theme_stylebox_override("pressed", sb_on if active else sb_off_p)
+
+
+static func set_batched_segmented_highlight(batcher: SkinBatchLayer, btns: Array[Button], active_idx: int) -> void:
+	if batcher == null:
+		return
+	for i: int in range(btns.size()):
+		batcher.set_button_active(btns[i], i == active_idx)
 
 
 static func clear_tracked_buttons(btns: Array[Button]) -> void:
@@ -175,6 +425,13 @@ static func clear_tracked_panels(panels: Array[PanelContainer]) -> void:
 		if p != null and is_instance_valid(p):
 			p.remove_theme_stylebox_override("panel")
 	panels.clear()
+
+
+static func clear_tracked_atlases(atlases: Array[AtlasTexture]) -> void:
+	for at: AtlasTexture in atlases:
+		if at != null:
+			at.atlas = null
+	atlases.clear()
 
 
 static func toggle_language() -> void:
@@ -195,72 +452,65 @@ static func request_quit(host: Node, show_toast_cb: Callable) -> void:
 		host.get_tree().quit()
 
 
-func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> void:
-	_sb_empty = styles.get("empty", null) as StyleBoxEmpty
-	_build_icon_atlas()
+func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, callbacks: Dictionary) -> void:
+	var sb_empty: StyleBox = styles.get("empty", null) as StyleBox
 
-	top_bar = Control.new()
+	top_bar = PanelContainer.new()
 	top_bar.name = "TopBar"
+	top_bar.add_theme_stylebox_override("panel", sb_empty)
+	_panels.append(top_bar)
 	chrome_root.add_child(top_bar)
-
-	_painter = BatchChromePainter.new()
-	_painter.name = "TopBarPainter"
-	_painter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_painter.panel_bg = GameTheme.COL_TOPBAR_BG
-	_painter.panel_border = GameTheme.COL_AMBER_BORDER
-	_painter.panel_border_w = 2.0
-	_painter.bottom_border_only = true
-	top_bar.add_child(_painter)
+	if batcher != null:
+		batcher.register_panel(top_bar, styles.get("panel_topbar", null) as StyleBox)
 
 	_margin = MarginContainer.new()
 	_margin.name = "TopBarMargin"
-	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_margin.add_theme_constant_override("margin_left", 12)
-	_margin.add_theme_constant_override("margin_right", 12)
-	_margin.add_theme_constant_override("margin_top", 6)
-	_margin.add_theme_constant_override("margin_bottom", 8)
+	_margin.add_theme_constant_override("margin_left", 16)
+	_margin.add_theme_constant_override("margin_right", 16)
+	_margin.add_theme_constant_override("margin_top", 8)
+	_margin.add_theme_constant_override("margin_bottom", 10)
 	top_bar.add_child(_margin)
 
 	var top_row: HBoxContainer = HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 7)
+	top_row.add_theme_constant_override("separation", 10)
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_margin.add_child(top_row)
 
-	top_row.add_child(_create_icon_rect(ICON_SLOT_ONLINE, Vector2(14.0, 14.0)))
-	top_row.add_child(_create_icon_rect(ICON_SLOT_AVATAR, Vector2(26.0, 26.0)))
+	var driver_icon_slot: Control = Control.new()
+	driver_icon_slot.custom_minimum_size = Vector2(28.0, 28.0)
+	driver_icon_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_row.add_child(driver_icon_slot)
+	if batcher != null:
+		batcher.register_icon(driver_icon_slot, "driver_user", GameTheme.COL_AMBER_BRIGHT, "full")
 
 	_lbl_player_name = Label.new()
 	_lbl_player_name.name = "DriverNameLabel"
 	_lbl_player_name.text = ProfileState.DEFAULT_PLAYER_NAME
-	GameTheme.style_label(_lbl_player_name, 14, GameTheme.COL_TEXT_PRIMARY, false, true)
+	GameTheme.style_label(_lbl_player_name, 17, GameTheme.COL_TEXT_PRIMARY, false, true)
 	top_row.add_child(_lbl_player_name)
 
-	var btn_edit: Button = _create_icon_btn(ICON_SLOT_PENCIL, GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, GameTheme.COL_AMBER_BRIGHT, Vector2(30.0, 30.0))
+	var btn_edit: Button = _make_batched_icon_btn(batcher, styles, "edit_pencil", "steel", Vector2(40.0, 40.0), 9.0, GameTheme.COL_AMBER_BRIGHT)
 	btn_edit.name = "EditNameButton"
 	_connect_cb(btn_edit, callbacks, "rename")
 	top_row.add_child(btn_edit)
 
-	var bal_margin: MarginContainer = MarginContainer.new()
-	bal_margin.name = "BalancePanel"
-	bal_margin.add_theme_constant_override("margin_left", 8)
-	bal_margin.add_theme_constant_override("margin_right", 8)
-	bal_margin.add_theme_constant_override("margin_top", 4)
-	bal_margin.add_theme_constant_override("margin_bottom", 4)
-	top_row.add_child(bal_margin)
-	_painter.extra_rects.append({"ctrl": bal_margin, "bg": GameTheme.COL_PANEL_INSET, "border": Color(0.42, 0.45, 0.50, 0.85)})
-
-	var bal_row: HBoxContainer = HBoxContainer.new()
-	bal_row.add_theme_constant_override("separation", 5)
-	bal_margin.add_child(bal_row)
-	bal_row.add_child(_create_icon_rect(ICON_SLOT_COIN, Vector2(18.0, 18.0)))
+	var bal_panel: PanelContainer = PanelContainer.new()
+	bal_panel.name = "BalancePanel"
+	bal_panel.custom_minimum_size = Vector2(0.0, 42.0)
+	bal_panel.add_theme_stylebox_override("panel", styles.get("empty_pad_14_6", sb_empty) as StyleBox)
+	_panels.append(bal_panel)
+	top_row.add_child(bal_panel)
+	if batcher != null:
+		batcher.register_panel(bal_panel, styles.get("panel_inset_tight", null) as StyleBox)
 
 	_lbl_balance = Label.new()
 	_lbl_balance.name = "BalanceLabel"
 	_lbl_balance.text = "25.000.000 đ"
-	GameTheme.style_label(_lbl_balance, 13, Color(1.0, 0.86, 0.44, 1.0), true, true)
-	bal_row.add_child(_lbl_balance)
+	_lbl_balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	GameTheme.style_label(_lbl_balance, 17, Color(1.0, 0.84, 0.36, 1.0), true, true)
+	bal_panel.add_child(_lbl_balance)
 
-	var btn_add_vnd: Button = _create_icon_btn(ICON_SLOT_PLUS, GameTheme.COL_PLAY_FREE, GameTheme.COL_PLAY_FREE_HL, GameTheme.COL_PLAY_FREE_HL, Color(0.56, 0.95, 0.56, 1.0), Vector2(28.0, 28.0))
+	var btn_add_vnd: Button = _make_batched_icon_btn(batcher, styles, "zoom_in", "emerald", Vector2(40.0, 40.0), 9.0, Color(0.98, 1.0, 0.98, 1.0))
 	btn_add_vnd.name = "AddVndButton"
 	_connect_soon_cb(btn_add_vnd, callbacks, "soon_career_desc")
 	top_row.add_child(btn_add_vnd)
@@ -270,46 +520,39 @@ func build(chrome_root: Control, styles: Dictionary, callbacks: Dictionary) -> v
 	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(top_spacer)
 
-	btn_lang = create_batched_text_button(_painter, _sb_empty, "VI", GameTheme.COL_AMBER, GameTheme.COL_AMBER_BRIGHT, GameTheme.COL_AMBER_BRIGHT, Color(1.0, 0.85, 0.45, 1.0), Vector2(44.0, 32.0), 12, true, _buttons)
+	btn_lang = make_batched_btn(batcher, styles, "VI", "amber", Vector2(52.0, 46.0), 16, true, _buttons)
 	btn_lang.name = "LanguageToggleButton"
 	btn_lang.pressed.connect(toggle_language)
 	top_row.add_child(btn_lang)
 
-	var btn_events: Button = _create_icon_btn(ICON_SLOT_GIFT, GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, GameTheme.COL_AMBER_BRIGHT, Vector2(34.0, 32.0))
+	var btn_events: Button = _make_batched_icon_btn(batcher, styles, "gift", "steel", Vector2(46.0, 46.0), 10.0)
 	btn_events.name = "EventsButton"
 	_connect_soon_cb(btn_events, callbacks, "soon_events_desc")
 	top_row.add_child(btn_events)
 
-	var btn_trophy: Button = _create_icon_btn(ICON_SLOT_TROPHY, GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, GameTheme.COL_AMBER_BRIGHT, Vector2(34.0, 32.0))
+	var btn_trophy: Button = _make_batched_icon_btn(batcher, styles, "trophy", "steel", Vector2(46.0, 46.0), 10.0)
 	btn_trophy.name = "AchievementsButton"
 	_connect_soon_cb(btn_trophy, callbacks, "soon_driver_desc")
 	top_row.add_child(btn_trophy)
 
-	btn_settings = _create_icon_btn(ICON_SLOT_SETTINGS, GameTheme.COL_STEEL_BTN, GameTheme.COL_STEEL_HOVER, GameTheme.COL_STEEL_BORDER, GameTheme.COL_AMBER_BRIGHT, Vector2(34.0, 32.0))
+	btn_settings = _make_batched_icon_btn(batcher, styles, "settings", "steel", Vector2(46.0, 46.0), 10.0)
 	btn_settings.name = "SettingsButton"
 	_connect_cb(btn_settings, callbacks, "settings")
 	top_row.add_child(btn_settings)
 
-	var btn_quit: Button = _create_icon_btn(ICON_SLOT_CLOSE_X, GameTheme.COL_RED_CLOSE, GameTheme.COL_RED_CLOSE_HL, GameTheme.COL_RED_CLOSE_HL, Color(1.0, 0.55, 0.55, 1.0), Vector2(34.0, 32.0))
+	var btn_quit: Button = _make_batched_icon_btn(batcher, styles, "exit_x", "crimson", Vector2(46.0, 46.0), 11.0)
 	btn_quit.name = "QuitButton"
 	_connect_cb(btn_quit, callbacks, "quit")
 	top_row.add_child(btn_quit)
 
 
-func get_icon_slice(slot_idx: int) -> AtlasTexture:
-	return _atlas_slices[slot_idx] if (slot_idx >= 0 and slot_idx < _atlas_slices.size()) else null
-
-
 func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top: float) -> void:
-	# BUG-V0116-P1-02: full-bleed 0..vp_sz.x TopBar; safe padding strictly on inner MarginContainer
 	if top_bar != null:
 		top_bar.position = Vector2(0.0, safe_top)
 		top_bar.size = Vector2(maxf(vp_sz.x, 320.0), TOP_BAR_HEIGHT_PX)
 	if _margin != null:
-		_margin.add_theme_constant_override("margin_left", 12 + int(round(safe_left)))
-		_margin.add_theme_constant_override("margin_right", 12 + int(round(safe_right)))
-	if _painter != null:
-		_painter.call_deferred("queue_redraw")
+		_margin.add_theme_constant_override("margin_left", 16 + int(round(safe_left)))
+		_margin.add_theme_constant_override("margin_right", 16 + int(round(safe_right)))
 
 
 func apply_localized_texts(lang: String) -> void:
@@ -325,27 +568,21 @@ func refresh_profile(player_name: String, balance_vnd: int) -> void:
 
 
 func cleanup() -> void:
-	for tr: TextureRect in _icon_rects:
-		if tr != null and is_instance_valid(tr):
-			tr.texture = null
-	_icon_rects.clear()
 	clear_tracked_buttons(_buttons)
-	if _painter != null and is_instance_valid(_painter):
-		_painter.button_specs.clear()
-		_painter.extra_rects.clear()
-	for sl: AtlasTexture in _atlas_slices:
-		if sl != null:
-			sl.atlas = null
-	_atlas_slices.clear()
-	_icon_atlas_tex = null
-	_painter = null
+	clear_tracked_panels(_panels)
 	_margin = null
 	_lbl_player_name = null
 	_lbl_balance = null
-	_sb_empty = null
 	top_bar = null
 	btn_lang = null
 	btn_settings = null
+
+
+func _make_batched_icon_btn(batcher: SkinBatchLayer, styles: Dictionary, icon_name: String, variant: String, min_sz: Vector2, pad_px: float, tint: Color = Color(0.97, 0.98, 1.0, 1.0)) -> Button:
+	var btn: Button = make_batched_btn(batcher, styles, "", variant, min_sz, 14, false, _buttons, "empty")
+	if batcher != null:
+		batcher.register_icon(btn, icon_name, tint, "center", pad_px)
+	return btn
 
 
 func _connect_cb(btn: Button, callbacks: Dictionary, key: String) -> void:
@@ -358,126 +595,3 @@ func _connect_soon_cb(btn: Button, callbacks: Dictionary, desc_key: String) -> v
 	var cb: Variant = callbacks.get("soon", null)
 	if cb is Callable and (cb as Callable).is_valid():
 		btn.pressed.connect((cb as Callable).bind(desc_key))
-
-
-func _create_icon_rect(slot_idx: int, min_sz: Vector2) -> TextureRect:
-	var tr: TextureRect = TextureRect.new()
-	tr.custom_minimum_size = min_sz
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.texture = get_icon_slice(slot_idx)
-	_icon_rects.append(tr)
-	return tr
-
-
-func _create_icon_btn(slot_idx: int, bg: Color, hov: Color, bd: Color, hov_bd: Color, min_sz: Vector2) -> Button:
-	var btn: Button = create_batched_text_button(_painter, _sb_empty, "", bg, hov, bd, hov_bd, min_sz, 12, false, _buttons)
-	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btn.expand_icon = true
-	btn.icon = get_icon_slice(slot_idx)
-	return btn
-
-
-func _build_icon_atlas() -> void:
-	var img: Image = Image.create(ICON_SLOT_COUNT * ICON_CELL_PX, ICON_CELL_PX, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, 0.0, 0.0, 0.0))
-	var cw: Color = Color(0.97, 0.98, 1.0, 1.0)
-	var ca: Color = GameTheme.COL_AMBER_BRIGHT
-
-	_draw_disc(img, ICON_SLOT_ONLINE, Vector2(16.0, 16.0), 7.2, GameTheme.COL_TEXT_GOOD)
-	_draw_ring(img, ICON_SLOT_ONLINE, Vector2(16.0, 16.0), 8.6, 1.2, Color(1.0, 1.0, 1.0, 0.45))
-	_draw_disc(img, ICON_SLOT_AVATAR, Vector2(16.0, 10.5), 5.0, ca)
-	_draw_arc(img, ICON_SLOT_AVATAR, Vector2(16.0, 27.5), 10.2, 2.8, PI * 1.16, PI * 1.84, ca)
-	_draw_line(img, ICON_SLOT_PENCIL, Vector2(8.5, 23.5), Vector2(22.5, 9.5), 3.0, ca)
-	_draw_line(img, ICON_SLOT_PENCIL, Vector2(7.5, 24.5), Vector2(13.0, 23.2), 2.2, ca)
-	_draw_line(img, ICON_SLOT_PENCIL, Vector2(7.5, 24.5), Vector2(8.8, 19.0), 2.2, ca)
-	_draw_ring(img, ICON_SLOT_COIN, Vector2(16.0, 16.0), 10.0, 2.4, ca)
-	_draw_ring(img, ICON_SLOT_COIN, Vector2(16.0, 16.0), 5.8, 1.6, Color(1.0, 0.86, 0.44, 1.0))
-	_draw_line(img, ICON_SLOT_PLUS, Vector2(8.0, 16.0), Vector2(24.0, 16.0), 3.2, cw)
-	_draw_line(img, ICON_SLOT_PLUS, Vector2(16.0, 8.0), Vector2(16.0, 24.0), 3.2, cw)
-	for seg: Array in [[Vector2(7, 13), Vector2(25, 13)], [Vector2(7, 25), Vector2(25, 25)], [Vector2(7, 13), Vector2(7, 25)], [Vector2(25, 13), Vector2(25, 25)]]:
-		_draw_line(img, ICON_SLOT_GIFT, seg[0] as Vector2, seg[1] as Vector2, 2.0, cw)
-	_draw_line(img, ICON_SLOT_GIFT, Vector2(6.0, 13.0), Vector2(26.0, 13.0), 2.4, cw)
-	_draw_line(img, ICON_SLOT_GIFT, Vector2(16.0, 13.0), Vector2(16.0, 25.0), 2.2, cw)
-	_draw_ring(img, ICON_SLOT_GIFT, Vector2(12.2, 9.8), 3.0, 1.7, cw)
-	_draw_ring(img, ICON_SLOT_GIFT, Vector2(19.8, 9.8), 3.0, 1.7, cw)
-	_draw_disc(img, ICON_SLOT_GIFT, Vector2(26.0, 6.2), 3.6, Color(0.96, 0.24, 0.18, 1.0))
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(9.0, 7.5), Vector2(23.0, 7.5), 2.2, cw)
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(9.5, 7.5), Vector2(11.5, 17.5), 2.2, cw)
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(22.5, 7.5), Vector2(20.5, 17.5), 2.2, cw)
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(11.5, 17.5), Vector2(20.5, 17.5), 2.2, cw)
-	_draw_arc(img, ICON_SLOT_TROPHY, Vector2(9.0, 12.0), 3.6, 1.8, PI * 0.45, PI * 1.55, cw)
-	_draw_arc(img, ICON_SLOT_TROPHY, Vector2(23.0, 12.0), 3.6, 1.8, -PI * 0.55, PI * 0.55, cw)
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(16.0, 17.5), Vector2(16.0, 23.5), 2.4, cw)
-	_draw_line(img, ICON_SLOT_TROPHY, Vector2(10.0, 24.5), Vector2(22.0, 24.5), 2.8, cw)
-	_draw_ring(img, ICON_SLOT_SETTINGS, Vector2(16.0, 16.0), 7.2, 2.3, cw)
-	_draw_ring(img, ICON_SLOT_SETTINGS, Vector2(16.0, 16.0), 2.8, 1.6, cw)
-	for ti: int in range(6):
-		var dir: Vector2 = Vector2(cos(float(ti) * TAU / 6.0), sin(float(ti) * TAU / 6.0))
-		_draw_line(img, ICON_SLOT_SETTINGS, Vector2(16.0, 16.0) + dir * 7.2, Vector2(16.0, 16.0) + dir * 11.4, 2.9, cw)
-	_draw_line(img, ICON_SLOT_CLOSE_X, Vector2(9.0, 9.0), Vector2(23.0, 23.0), 3.2, cw)
-	_draw_line(img, ICON_SLOT_CLOSE_X, Vector2(23.0, 9.0), Vector2(9.0, 23.0), 3.2, cw)
-
-	_icon_atlas_tex = ImageTexture.create_from_image(img)
-	_atlas_slices.clear()
-	for si: int in range(ICON_SLOT_COUNT):
-		var at: AtlasTexture = AtlasTexture.new()
-		at.atlas = _icon_atlas_tex
-		at.region = Rect2(float(si * ICON_CELL_PX), 0.0, float(ICON_CELL_PX), float(ICON_CELL_PX))
-		_atlas_slices.append(at)
-
-
-func _blend_px(img: Image, x: int, y: int, col: Color, alpha_mul: float) -> void:
-	if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
-		return
-	var a: float = clampf(col.a * alpha_mul, 0.0, 1.0)
-	if a <= 0.01:
-		return
-	var dst: Color = img.get_pixel(x, y)
-	var out_a: float = a + dst.a * (1.0 - a)
-	if out_a <= 0.001:
-		return
-	img.set_pixel(x, y, Color((col.r * a + dst.r * dst.a * (1.0 - a)) / out_a, (col.g * a + dst.g * dst.a * (1.0 - a)) / out_a, (col.b * a + dst.b * dst.a * (1.0 - a)) / out_a, out_a))
-
-
-func _draw_disc(img: Image, slot: int, center: Vector2, radius: float, col: Color) -> void:
-	var ox: int = slot * ICON_CELL_PX
-	for py: int in range(ICON_CELL_PX):
-		for px: int in range(ICON_CELL_PX):
-			var cov: float = clampf(radius + 0.65 - Vector2(float(px) + 0.5, float(py) + 0.5).distance_to(center), 0.0, 1.0)
-			if cov > 0.0:
-				_blend_px(img, ox + px, py, col, cov)
-
-
-func _draw_ring(img: Image, slot: int, center: Vector2, radius: float, thickness: float, col: Color) -> void:
-	var ox: int = slot * ICON_CELL_PX
-	var half_t: float = thickness * 0.5
-	for py: int in range(ICON_CELL_PX):
-		for px: int in range(ICON_CELL_PX):
-			var cov: float = clampf(half_t + 0.65 - absf(Vector2(float(px) + 0.5, float(py) + 0.5).distance_to(center) - radius), 0.0, 1.0)
-			if cov > 0.0:
-				_blend_px(img, ox + px, py, col, cov)
-
-
-func _draw_arc(img: Image, slot: int, center: Vector2, radius: float, thickness: float, a0: float, a1: float, col: Color) -> void:
-	var prev: Vector2 = center + Vector2(cos(a0), sin(a0)) * radius
-	for i: int in range(1, 25):
-		var ang: float = lerpf(a0, a1, float(i) / 24.0)
-		var cur: Vector2 = center + Vector2(cos(ang), sin(ang)) * radius
-		_draw_line(img, slot, prev, cur, thickness, col)
-		prev = cur
-
-
-func _draw_line(img: Image, slot: int, p0: Vector2, p1: Vector2, thickness: float, col: Color) -> void:
-	var ox: int = slot * ICON_CELL_PX
-	var ab: Vector2 = p1 - p0
-	var ab_len_sq: float = maxf(ab.length_squared(), 0.0001)
-	var half_t: float = thickness * 0.5
-	for py: int in range(ICON_CELL_PX):
-		for px: int in range(ICON_CELL_PX):
-			var pt: Vector2 = Vector2(float(px) + 0.5, float(py) + 0.5)
-			var t: float = clampf((pt - p0).dot(ab) / ab_len_sq, 0.0, 1.0)
-			var cov: float = clampf(half_t + 0.65 - pt.distance_to(p0 + ab * t), 0.0, 1.0)
-			if cov > 0.0:
-				_blend_px(img, ox + px, py, col, cov)

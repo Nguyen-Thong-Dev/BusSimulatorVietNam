@@ -15,10 +15,10 @@ const LUGGAGE_DEFAULT_ANGLE_DEG: float = 62.0
 const LUGGAGE_DURATION_SEC: float = 0.78
 const LUGGAGE_BAY_STAGGER_SEC: float = 0.08
 const HAZARD_BLINK_SEC: float = 0.44
-const CAM_POS_MENU: Vector3 = Vector3(1.12, 2.48, -16.4)
-const CAM_LOOK_MENU: Vector3 = Vector3(1.12, 1.84, 0.0)
-const CAM_POS_GARAGE: Vector3 = Vector3(-1.32, 2.44, -17.0)
-const CAM_LOOK_GARAGE: Vector3 = Vector3(-1.32, 1.82, 0.0)
+const CAM_POS_MENU: Vector3 = Vector3(1.52, 2.50, -16.9)
+const CAM_LOOK_MENU: Vector3 = Vector3(1.52, 1.84, 0.0)
+const CAM_POS_GARAGE: Vector3 = Vector3(-1.74, 2.46, -17.5)
+const CAM_LOOK_GARAGE: Vector3 = Vector3(-1.74, 1.82, 0.0)
 const LUGGAGE_NAMES: Array[String] = ["LuggageDoor_L1", "LuggageDoor_L2", "LuggageDoor_L3", "LuggageDoor_R1", "LuggageDoor_R2", "LuggageDoor_R3"]
 const LIGHT_GROUP_SPECS: Array = [
 	{"names": ["Light_Head_L", "Light_Head_R"], "prefix": "mat_led_white"},
@@ -241,8 +241,8 @@ func apply_backdrop_parallax(vp_sz: Vector2, safe_top: float) -> void:
 	if _emblem_rect != null:
 		var sz: Vector2 = vp_sz if vp_sz.x > 1.0 else Vector2(1280.0, 720.0)
 		var emb_w: float = clampf(sz.x * 0.27, 250.0, 385.0)
-		var cx: float = sz.x * lerpf(0.57, 0.40, _garage_cam_blend) + shift * 0.42
-		_emblem_rect.position = Vector2(cx - emb_w * 0.5, safe_top + 54.0)
+		var cx: float = sz.x * lerpf(0.59, 0.38, _garage_cam_blend) + shift * 0.42
+		_emblem_rect.position = Vector2(cx - emb_w * 0.5, safe_top + 68.0)
 		_emblem_rect.size = Vector2(emb_w, emb_w * 0.44)
 
 func update_lights_dirty(force: bool = false) -> void:
