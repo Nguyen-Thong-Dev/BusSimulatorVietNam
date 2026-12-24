@@ -455,7 +455,7 @@ func _update_lights_dirty() -> void:
 	if mask == _light_state_mask:
 		return
 	_light_state_mask = mask
-	var head_e: float = 5.5 if (_light_headlights_on and _light_high_beam_on) else (3.2 if _light_headlights_on else 0.0)
+	var head_e: float = 7.5 if (_light_headlights_on and _light_high_beam_on) else (3.8 if _light_headlights_on else 0.0)
 	var tail_e: float = 4.2 if _light_brake_on else (1.1 if _light_headlights_on else 0.0)
 	_set_light_emissive(0, Color(0.95, 0.97, 1.0), head_e)
 	_set_light_emissive(1, Color(0.95, 0.97, 1.0), head_e)

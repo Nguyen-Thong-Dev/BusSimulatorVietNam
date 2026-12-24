@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `47` shipped domain submodules (`v0.1.17`, `ADR-0007`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `51` shipped domain submodules (`v0.1.19`, `ADR-0007`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.17`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.1.19`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -18,9 +18,9 @@ C:\BusSimulatorVietNam\
 |   |-- EventBus.gd                    # Frozen global signal bus
 |   |-- GameConstants.gd               # Frozen layers, enums, budgets & DlcPackStatus
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
-|   |-- ProfileState.gd (511 L)        # Persistent user save (SAVE_VERSION = 3, incl. hud_scale)
+|   |-- ProfileState.gd (540 L)        # Persistent user save (SAVE_VERSION = 3, hud_scale + 9 seat/mirror keys)
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (296 L)        # Bilingual VI/EN lookup (152 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (320 L)        # Bilingual VI/EN lookup (172 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (145 L)               # Global tactile UI audio (5 dedicated players, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
@@ -28,10 +28,12 @@ C:\BusSimulatorVietNam\
 |   `-- store/                         # [Stage B v1.0+] StoreService (StoreKit 2 / Play Billing)
 |
 |-- gameplay/                          # Player coach simulation & rig (eng-vehicle-physics)
-|   |-- BusController.gd (392 L)       # Thin Facade -> gameplay/vehicle/Bus* & CockpitRayInteract
+|   |-- BusController.gd (393 L)       # Thin Facade -> gameplay/vehicle/Bus* & CockpitRayInteract
 |   |-- VehiclePhysics.gd (386 L)      # Thin Facade -> gameplay/vehicle/Vehicle*/Ecas*/Steering*/AirBrake*/RoadMicro*
 |   |-- CockpitAnimator.gd (491 L)     # Delegates DashLCDViewport -> CockpitLcdRenderer
-|   |-- CameraRig.gd (670 L)           # 5 cameras + 1P air-seat + dual 30Hz mirrors
+|   |-- CameraRig.gd (304 L)           # [v0.1.19] Thin Facade -> gameplay/camera/* (4 modes + 1P seat + dual mirrors)
+|   |-- camera/                        # [SHIPPED v0.1.19 — 3 submodules]:
+|   |                                  #   CameraCockpit1P (173), CameraExteriorModes (451), CameraMirrorRig (321)
 |   `-- vehicle/                       # [SHIPPED v0.1.17 — 10 submodules]:
 |                                      #   VehicleDrivetrain (492), EcasAirSuspension (482), SteeringAndEsc (412),
 |                                      #   AirBrakeThermal (332), RoadMicroProfile (63), BusMaterialCalibrator (481),
@@ -54,20 +56,20 @@ C:\BusSimulatorVietNam\
 |   |-- GameTheme.gd (378 L)           # 26 9-slice satin-metal skins, 40-icon HD atlas & OFL fonts
 |   |-- ToggleSwitch.gd (136 L)        # Smooth animated mobile toggle switch (Button subclass)
 |   |-- VectorIconDrawer.gd (677 L)    # Procedural vector icons (0-Emoji Gate)
-|   |-- DrivingHUD.gd (370 L)          # Thin Facade -> ui/hud/*
+|   |-- DrivingHUD.gd (396 L)          # Thin Facade -> ui/hud/*
 |   |-- SettingsModal.gd (388 L)       # Thin Facade -> ui/settings/*
-|   |-- PauseMenu.gd (367 L)           # Dedicated in-game pause modal (520x476)
+|   |-- PauseMenu.gd (384 L)           # Dedicated in-game pause modal (552x536 + 1P Seat/Mirrors shortcut)
 |   |-- TelemetryOverlay.gd (495 L)    # Delegates 4-wheel/G-force drawing -> ui/hud/TelemetryChartDrawer
-|   |-- hud/                           # [v0.1.18 — 8 submodules]:
-|   |                                  #   HudSdfBatcher (586), HudLayout (547), HudMiniMap2D (282),
-|   |                                  #   HudSteeringControls (346), HudPedalsGearbox (324), HudActionClusters (729),
-|   |                                  #   HudTopCluster (560), TelemetryChartDrawer (431)
-|   |-- settings/                      # [v0.1.18 — 6 submodules]:
+|   |-- hud/                           # [v0.1.19 — 9 submodules]:
+|   |                                  #   HudSdfBatcher (586), HudLayout (553), HudMiniMap2D (282),
+|   |                                  #   HudSteeringControls (346), HudPedalsGearbox (324), HudActionClusters (706),
+|   |                                  #   HudTopCluster (574), HudSeatMirrorPanel (418), TelemetryChartDrawer (431)
+|   |-- settings/                      # [v0.1.19 — 6 submodules]:
 |   |                                  #   LiveryPngValidator (88), SettingsTabSteer (175), SettingsTabVehicle (476),
 |   |                                  #   SettingsTabVisual (308), SettingsTabSound (172), SettingsTabOther (257)
-|   `-- menu/                          # [v0.1.18 — 6 submodules]:
-|                                      #   MenuTopBar (597), MenuSidebar (372), Garage3DTurntable (685),
-|                                      #   GarageCustomizeDrawer (545), FreeDrivePickerDialog (436), MenuSoonDialogs (317)
+|   `-- menu/                          # [v0.1.19 — 6 submodules]:
+|                                      #   MenuTopBar (641), MenuSidebar (372), Garage3DTurntable (685),
+|                                      #   GarageCustomizeDrawer (551), FreeDrivePickerDialog (437), MenuSoonDialogs (319)
 |
 |-- scenes/                            # Entry scenes & thin coordinators (eng-ux-av)
 |   |-- BootSplash.tscn / .gd (369 L)  # Thin Facade -> scenes/boot/*
@@ -80,7 +82,7 @@ C:\BusSimulatorVietNam\
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
-|   |                                  # test_ui_v0118_mobile_redesign.gd (v0.1.18 UI/UX redesign)
+|   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
 |                                      # bake_route_cache, generate_ui_skins_and_icons), blender, audio, studio workflows

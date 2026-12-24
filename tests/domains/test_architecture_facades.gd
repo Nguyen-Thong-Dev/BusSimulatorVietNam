@@ -50,8 +50,8 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "DrivingHUD",
 		"path": "res://ui/DrivingHUD.gd",
-		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects"],
-		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd"],
+		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects", "open_seat_mirror_panel", "close_seat_mirror_panel"],
+		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudSeatMirrorPanel.gd"],
 	},
 	{
 		"name": "TelemetryOverlay",
@@ -76,6 +76,12 @@ const FACADE_SPECS: Array[Dictionary] = [
 		"path": "res://scenes/BootSplash.gd",
 		"methods": ["launch_scene_transition", "configure_transition", "get_boot_stage", "get_load_progress", "get_warmed_shader_count", "get_preloaded_asset_count"],
 		"submodules": ["res://scenes/boot/ShaderPrewarmer.gd", "res://scenes/boot/ThreadedAssetQueue.gd", "res://scenes/boot/LoadingSlideshowUI.gd"],
+	},
+	{
+		"name": "CameraRig",
+		"path": "res://gameplay/CameraRig.gd",
+		"methods": ["set_camera_mode", "cycle_camera_mode", "get_camera_mode", "get_camera_mode_id", "get_active_camera", "apply_look_drag", "apply_orbit_zoom", "recenter_look", "is_look_off_center", "recenter_chase_orbit", "is_chase_orbit_off_center", "apply_profile_camera_settings", "set_mirror_adjust_preview", "set_mirrors_enabled", "set_right_pip_enabled", "is_right_mirror_rendering"],
+		"submodules": ["res://gameplay/camera/CameraCockpit1P.gd", "res://gameplay/camera/CameraExteriorModes.gd", "res://gameplay/camera/CameraMirrorRig.gd"],
 	},
 ]
 
@@ -159,8 +165,19 @@ func _run_all() -> void:
 		)
 	_check(
 		"All %d refactored domain submodules verified loadable" % total_submodules,
-		missing_submodules.is_empty() and total_submodules >= 39,
+		missing_submodules.is_empty() and total_submodules >= 51,
 		"total=%d missing=%s" % [total_submodules, str(missing_submodules)]
+	)
+
+	var cam_lines: int = 0
+	var cam_f: FileAccess = FileAccess.open("res://gameplay/CameraRig.gd", FileAccess.READ)
+	if cam_f != null:
+		cam_lines = cam_f.get_as_text().split("\n", false).size()
+		cam_f.close()
+	_check(
+		"CameraRig Thin Facade line budget strictly < 400 lines (AUDIT-V0119-P2-01)",
+		cam_lines > 0 and cam_lines < 400,
+		"lines=%d" % cam_lines
 	)
 
 	# Verify autoload live has_method() parity for DataCatalog & DLCManager
@@ -288,10 +305,11 @@ func _run_all() -> void:
 
 		var phys: Node = bus_ctrl.call("get_physics") as Node if (bus_ctrl != null and bus_ctrl.has_method("get_physics")) else null
 		var anim: Node = bus_ctrl.call("get_cockpit_animator") as Node if (bus_ctrl != null and bus_ctrl.has_method("get_cockpit_animator")) else null
+		var cam_rig: Node = bus_ctrl.call("get_camera_rig") as Node if (bus_ctrl != null and bus_ctrl.has_method("get_camera_rig")) else null
 		var rb: Node = ws.call("get_road_builder") as Node if (ws != null and ws.has_method("get_road_builder")) else null
 
 		nodes_ok = (
-			bus_ctrl != null and phys != null and anim != null and rb != null
+			bus_ctrl != null and phys != null and anim != null and cam_rig != null and rb != null
 			and hud != null and telemetry != null and smodal != null and pmenu != null
 		)
 
@@ -303,6 +321,7 @@ func _run_all() -> void:
 		missing_live.append_array(_missing_instance_methods(hud, FACADE_SPECS[6]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(telemetry, FACADE_SPECS[7]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(smodal, FACADE_SPECS[8]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(cam_rig, FACADE_SPECS[11]["methods"] as Array))
 		live_methods_ok = missing_live.is_empty()
 
 		if bus_ctrl != null and bus_ctrl.has_method("count_material_attribute_mismatches"):
@@ -321,6 +340,7 @@ func _run_all() -> void:
 		bus_ctrl = null
 		phys = null
 		anim = null
+		cam_rig = null
 		rb = null
 		hud = null
 		telemetry = null
@@ -337,7 +357,7 @@ func _run_all() -> void:
 
 	var orphans_post_main: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_check(
-		"Main.tscn all 8 core facade nodes initialize & pass live has_method() parity",
+		"Main.tscn all 9 core facade nodes initialize & pass live has_method() parity",
 		nodes_ok and live_methods_ok,
 		main_diag
 	)

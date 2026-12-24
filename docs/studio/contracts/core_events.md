@@ -1,6 +1,6 @@
 # Contract 1 — Core Autoloads, Layers, EventBus, ProfileState & Content Registry
 
-> **Active Version:** `0.1.17` | **Owner:** `eng-platform-devops`
+> **Active Version:** `0.1.19` | **Owner:** `eng-platform-devops`
 
 ---
 
@@ -55,7 +55,8 @@
 - `DLC_MAX_PACK_BYTES = 1932735283` (`1.8 GiB`, Asset-Only `.pck`)
 - `RETARDER_MAX_LEVEL = 3`, `AIR_PRESSURE_MAX_BAR = 10.0`, `AIR_PRESSURE_LOW_BAR = 4.5`
 - `SteeringMode`: `WHEEL = 0`, `BUTTONS = 1`, `TILT_GYRO = 2`
-- `CameraMode`: `COCKPIT_1P = 0`, `CHASE_3P = 1`, `CHASE_FAR = 2`, `ORBIT_CINEMATIC = 3`, `REVERSE_CAM = 4`
+- `CameraMode`: `COCKPIT_1P = 0`, `CHASE_3P = 1`, `WHEEL_FRONT = 2`, `CINEMATIC = 3` (4-mode cycle in `v0.1.19`)
+- 1P Seat & Dual Mirror Safe Limits: `SEAT_OFFSET_X_MAX_M = 0.10`, `SEAT_OFFSET_Y_MAX_M = 0.12`, `SEAT_OFFSET_Z_MAX_M = 0.18`, `SEAT_PITCH_OFFSET_MAX_DEG = 10.0`, `SEAT_FOV_MIN/MAX/DEFAULT_DEG = 46/66/52`, `MIRROR_YAW_OFFSET_MAX_DEG = 12.0`, `MIRROR_PITCH_OFFSET_MAX_DEG = 10.0`
 - `WeatherType`: `DRY_SUNNY = 0`, `OVERCAST_HUMID = 1`, `MONSOON_RAIN = 2`, `HIGHLAND_FOG = 3`
 - `GearboxMode`: `AUTO = 0`, `MANUAL = 1`
 - `AutoGear`: `PARK = 0`, `REVERSE = 1`, `NEUTRAL = 2`, `DRIVE = 3`
@@ -87,7 +88,7 @@
   - `language_changed(lang_code: String)`, `player_profile_updated()`
 - **Route / Economy / World / DLC / Registry / Store:**
   - `route_started`, `terminal_arrived`, `passengers_boarded`, `toll_paid`, `traffic_violation`, `route_completed`
-  - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_return_to_garage`
+  - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_seat_mirror_adjuster`, `request_return_to_garage`
   - `dlc_pack_status_changed(pack_id: String, status: int)`, `dlc_pack_progress(pack_id: String, downloaded_bytes: int, total_bytes: int)`
   - `content_registry_reloaded()`, `store_entitlement_updated(product_id: String, owned: bool)`
 
@@ -100,6 +101,7 @@ Persists to `user://bsvn_profile_save.json` using safe `JSON.new().parse()` and 
 - **Dynamic Load:** `passenger_count` (`0..45`), `luggage_mass_kg` (`0.0..900.0`), `fuel_fill_ratio` (`0.05..1.0`).
 - **Graphics & HUD:** `graphics_quality` (`"medium"` mobile / `"high"` desktop), `target_fps` (`60`), `anti_aliasing_mode` (`"off" | "fxaa" | "msaa_2x" | "msaa_2x_fxaa"`, helpers `get_recommended_aa_for_quality`, `get_platform_default_anti_aliasing_mode`, `sanitize_anti_aliasing_mode`), `mirrors_enabled`, `right_pip_mirror_enabled`, `hide_aux_hud_in_cockpit`, `telemetry_overlay_enabled`, `hud_clean_mode`, `minimap_zoom` (`0.60..1.80`).
 - **Audio & Departure:** `master_volume`, `engine_volume`, `sfx_volume`, `ui_sfx_enabled`, `selected_horn_idx` (`0..2`), `departure_time_preset` (`0..2`), `departure_weather_wet`, `departure_zone_id`, transient `pending_launch_config`.
+- **1P Seat & Dual Mirror Adjustment (`v0.1.19`, `SAVE_VERSION = 3` backward-compatible):** `seat_offset_x_m` (`[-0.10..0.10]`), `seat_offset_y_m` (`[-0.12..0.12]`), `seat_offset_z_m` (`[-0.18..0.18]`), `seat_pitch_offset_deg` (`[-10..10]`), `seat_fov_deg` (`[46..66]`, default `52`), `mirror_l_yaw_offset_deg` (`[-12..12]`), `mirror_l_pitch_offset_deg` (`[-10..10]`), `mirror_r_yaw_offset_deg` (`[-12..12]`), `mirror_r_pitch_offset_deg` (`[-10..10]`), helpers `reset_seat_view_defaults()`, `reset_mirror_angles_defaults(side)`.
 - **OTA Shader Cache Currency:** `ensure_shader_cache_version_currency()` runs in `ProfileState._ready()`, comparing `user://shader_cache_version.txt` against `application/config/version` and purging stale compiled files while preserving `ShaderRD` directory structure on every version upgrade. Also exposes `was_shader_cache_cold_on_boot()` and `count_persisted_shader_cache_files()`.
 
 ---

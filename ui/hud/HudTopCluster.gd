@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Top-Left Pause/Eye/Clock Stack, Center-Top 40px 7-Segment LCD Borderless Telemetry Strip,
-# Toast & Warning Banners, Right PiP Mirror Frame & Vehicle State Store (v0.1.18)
+# Larger Toast & Warning Banners, 4-Mode Camera Labels, Right PiP Mirror & Vehicle State (v0.1.19)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
@@ -36,7 +36,9 @@ var luggage_any_open: bool = false
 var is_kneeling: bool = false
 var camera_mode_id: String = "COCKPIT_1P"
 var is_cockpit_1p: bool = true
-var is_orbit_cam: bool = false
+var is_chase_3p: bool = false
+var is_wheel_front: bool = false
+var is_cinematic: bool = false
 
 # In-game clock & toast/warning banner state
 var game_hour_24: float = 10.20
@@ -249,18 +251,30 @@ func show_toast(msg: String, duration: float = 1.8) -> void:
 
 func get_camera_index_label(mode_id: String) -> String:
 	var u: String = mode_id.to_upper()
-	if u.contains("COCKPIT") or u.contains("1P"): return "1/5"
-	if u.contains("FAR"): return "3/5"
-	if u.contains("ORBIT"): return "4/5"
-	if u.contains("REVERSE") or u.contains("REV"): return "5/5"
-	return "2/5"
+	if u.contains("COCKPIT") or u.contains("1P"): return "1/4"
+	if u.contains("WHEEL"): return "3/4"
+	if u.contains("CINEMATIC") or u.contains("ORBIT"): return "4/4"
+	return "2/4"
+
+
+func get_camera_toast_label(mode_id: String) -> String:
+	var u: String = mode_id.to_upper()
+	if u.contains("COCKPIT") or u.contains("1P"):
+		return "%s (1/4)" % _t("hud_cam_1p", "Buồng Lái 1P")
+	if u.contains("WHEEL"):
+		return "%s (3/4)" % _t("hud_cam_wheel", "Góc Bánh Trước")
+	if u.contains("CINEMATIC") or u.contains("ORBIT"):
+		return "%s (4/4)" % _t("hud_cam_cinematic", "Góc Điện Ảnh")
+	return "%s (2/4)" % _t("hud_cam_3p", "Góc Nhìn 3P (360°)")
 
 
 func apply_camera_mode(mode_id: String) -> bool:
 	camera_mode_id = mode_id
 	var u: String = mode_id.to_upper()
 	var next_1p: bool = (u.contains("COCKPIT") or u == "1P" or u == "0")
-	is_orbit_cam = u.contains("ORBIT")
+	is_wheel_front = u.contains("WHEEL") or u == "2"
+	is_cinematic = u.contains("CINEMATIC") or u.contains("ORBIT") or u == "3"
+	is_chase_3p = (not next_1p) and (not is_wheel_front) and (not is_cinematic)
 	if next_1p != is_cockpit_1p:
 		is_cockpit_1p = next_1p
 		return true
@@ -311,7 +325,7 @@ func apply_telemetry_dict(telemetry: Dictionary) -> bool:
 			cockpit_changed = apply_camera_mode(cid)
 	elif telemetry.has("camera_mode"):
 		var cm: int = int(telemetry["camera_mode"])
-		var cm_names: Array[String] = ["COCKPIT_1P", "CHASE_3P", "CHASE_FAR", "ORBIT_CINEMATIC", "REVERSE_CAM"]
+		var cm_names: Array[String] = ["COCKPIT_1P", "CHASE_3P", "WHEEL_FRONT", "CINEMATIC"]
 		if cm >= 0 and cm < cm_names.size() and cm_names[cm] != camera_mode_id:
 			cockpit_changed = apply_camera_mode(cm_names[cm])
 	return cockpit_changed
@@ -545,13 +559,13 @@ func draw_dynamic_text_disp(dyn_canvas: CanvasItem, f_disp: Font, b: _BatcherScr
 
 func draw_dynamic_text_body(dyn_canvas: CanvasItem, f_body: Font, lay: _LayoutScript) -> void:
 	if not banner_msg.is_empty():
-		var avail_w: float = maxf(60.0, lay.rect_banner.size.x - 16.0)
-		var fs: int = 13
-		while fs > 9 and f_body.get_string_size(banner_msg, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x > avail_w:
+		var avail_w: float = maxf(60.0, lay.rect_banner.size.x - 20.0)
+		var fs: int = 17
+		while fs > 12 and f_body.get_string_size(banner_msg, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs).x > avail_w:
 			fs -= 1
 		dyn_canvas.draw_string(
 			f_body,
-			Vector2(lay.rect_banner.position.x + 8.0, lay.rect_banner.position.y + lay.rect_banner.size.y * 0.5 + float(fs) * 0.36),
+			Vector2(lay.rect_banner.position.x + 10.0, lay.rect_banner.position.y + lay.rect_banner.size.y * 0.5 + float(fs) * 0.36),
 			banner_msg,
 			HORIZONTAL_ALIGNMENT_CENTER,
 			avail_w,

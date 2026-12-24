@@ -1,8 +1,8 @@
 extends RefCounted
 
-# Coming-Soon Roadmap Preview Modal, Driver Rename Modal & Ephemeral Toast Banner (v0.1.18)
+# Coming-Soon Roadmap Preview Modal, Driver Rename Modal & Ephemeral Toast Banner (v0.1.19)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# Sculpted skin_panel_matte dialogs (560px wide), 46px sculpted buttons & 16px crisp text.
+# Sculpted skin_panel_matte dialogs (560px wide), 54px sculpted buttons, 52px input & 52px toast.
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 
@@ -120,13 +120,13 @@ func tick(dt: float) -> void:
 func apply_layout(vp_sz: Vector2, safe_bottom: float) -> void:
 	var card_w: float = clampf(minf(560.0, vp_sz.x - 64.0), 420.0, 560.0)
 	if _rename_card != null:
-		_rename_card.custom_minimum_size = Vector2(card_w, 232.0)
+		_rename_card.custom_minimum_size = Vector2(card_w, 252.0)
 	if _soon_card != null:
-		_soon_card.custom_minimum_size = Vector2(card_w, 246.0)
+		_soon_card.custom_minimum_size = Vector2(card_w, 262.0)
 	if _toast_panel != null:
-		var tw: float = clampf(minf(440.0, vp_sz.x - 80.0), 320.0, 440.0)
-		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 66.0)
-		_toast_panel.size = Vector2(tw, 44.0)
+		var tw: float = clampf(minf(500.0, vp_sz.x - 80.0), 340.0, 500.0)
+		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 72.0)
+		_toast_panel.size = Vector2(tw, 52.0)
 
 
 func apply_localized_texts() -> void:
@@ -178,7 +178,7 @@ func _build_rename_modal(host: Control, styles: Dictionary) -> void:
 	var center: CenterContainer = _rename_modal.get_node("Center") as CenterContainer
 
 	_rename_card = PanelContainer.new()
-	_rename_card.custom_minimum_size = Vector2(560.0, 232.0)
+	_rename_card.custom_minimum_size = Vector2(560.0, 252.0)
 	if sb_modal != null:
 		_rename_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_rename_card)
@@ -205,9 +205,9 @@ func _build_rename_modal(host: Control, styles: Dictionary) -> void:
 	_rename_input = LineEdit.new()
 	_rename_input.name = "RenameLineEdit"
 	_rename_input.max_length = 24
-	_rename_input.custom_minimum_size = Vector2(480.0, 48.0)
+	_rename_input.custom_minimum_size = Vector2(480.0, 52.0)
 	_rename_input.add_theme_font_override("font", GameTheme.get_font_body_bold())
-	_rename_input.add_theme_font_size_override("font_size", 16)
+	_rename_input.add_theme_font_size_override("font_size", 17)
 	_rename_input.add_theme_color_override("font_color", GameTheme.COL_TEXT_PRIMARY)
 	if sb_input != null:
 		_rename_input.add_theme_stylebox_override("normal", sb_input)
@@ -220,12 +220,12 @@ func _build_rename_modal(host: Control, styles: Dictionary) -> void:
 	ftr.add_theme_constant_override("separation", 12)
 	v.add_child(ftr)
 
-	_btn_rename_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(150.0, 46.0), 16, false, _buttons, 16.0, 8.0)
+	_btn_rename_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(150.0, 54.0), 17, false, _buttons, 16.0, 8.0)
 	_btn_rename_cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_rename_cancel.pressed.connect(close_rename)
 	ftr.add_child(_btn_rename_cancel)
 
-	_btn_rename_save = _TopBarScript.make_skin_btn("Lưu Lại", "amber", Vector2(180.0, 46.0), 16, true, _buttons, 16.0, 8.0)
+	_btn_rename_save = _TopBarScript.make_skin_btn("Lưu Lại", "amber", Vector2(180.0, 54.0), 17, true, _buttons, 16.0, 8.0)
 	_btn_rename_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_rename_save.pressed.connect(_on_rename_save_pressed)
 	ftr.add_child(_btn_rename_save)
@@ -238,7 +238,7 @@ func _build_soon_modal(host: Control, styles: Dictionary) -> void:
 	var center: CenterContainer = _soon_modal.get_node("Center") as CenterContainer
 
 	_soon_card = PanelContainer.new()
-	_soon_card.custom_minimum_size = Vector2(560.0, 246.0)
+	_soon_card.custom_minimum_size = Vector2(560.0, 262.0)
 	if sb_modal != null:
 		_soon_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_soon_card)
@@ -264,7 +264,7 @@ func _build_soon_modal(host: Control, styles: Dictionary) -> void:
 	GameTheme.style_label(_lbl_soon_body, 16, GameTheme.COL_TEXT_PRIMARY, false, false)
 	v.add_child(_lbl_soon_body)
 
-	_btn_soon_close = _TopBarScript.make_skin_btn("Đóng", "amber", Vector2(180.0, 46.0), 16, true, _buttons, 18.0, 8.0)
+	_btn_soon_close = _TopBarScript.make_skin_btn("Đóng", "amber", Vector2(180.0, 54.0), 17, true, _buttons, 18.0, 8.0)
 	_btn_soon_close.pressed.connect(close_soon)
 	v.add_child(_btn_soon_close)
 
@@ -282,7 +282,9 @@ func _build_toast(host: Control, styles: Dictionary) -> void:
 
 	_lbl_toast = Label.new()
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_toast, 14, GameTheme.COL_TEXT_PRIMARY, false, true)
+	_lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	GameTheme.style_label(_lbl_toast, 16, GameTheme.COL_TEXT_PRIMARY, false, true)
 	_toast_panel.add_child(_lbl_toast)
 
 

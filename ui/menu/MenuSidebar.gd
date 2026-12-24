@@ -1,14 +1,14 @@
 extends RefCounted
 
-# Full-Height Docked Commercial Left Rail, Vehicle Status Card & Drag Hint (v0.1.18)
+# Full-Height Docked Commercial Left Rail, Vehicle Status Card & Drag Hint (v0.1.19)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# - 264px wide full-height satin-glass sidebar rail stretching from TopBar+10 to vp.y-12
+# - 286px wide full-height satin-glass sidebar rail stretching from TopBar+10 to vp.y-12
 # - Renders all 9-slice skins, pills, divider/condition bar & solid HD icons through shared
 #   SkinBatchLayer so total MainMenu Live Forward Mobile Vulkan Draw Calls stay well < 80 DC!
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 
-const SIDEBAR_WIDTH_PX: float = 264.0
+const SIDEBAR_WIDTH_PX: float = 286.0
 const VCARD_WIDTH_PX: float = 310.0
 
 # Public references exposed to MainMenu Thin Facade (inspected by Wave 4 & facade tests)
@@ -40,7 +40,7 @@ var _panels: Array[PanelContainer] = []
 func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: Dictionary, callbacks: Dictionary) -> void:
 	var sb_pill: StyleBox = styles.get("pill_soon", null) as StyleBox
 
-	# --- Full-Height Docked Left Sidebar Rail (264px wide, ~85% screen height) ---
+	# --- Full-Height Docked Left Sidebar Rail (286px wide, ~87% screen height) ---
 	_left_sidebar = PanelContainer.new()
 	_left_sidebar.name = "LeftSidebar"
 	_left_sidebar.add_theme_stylebox_override("panel", styles.get("empty_pad_14_14", null) as StyleBox)
@@ -50,32 +50,32 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 		batcher.register_panel(_left_sidebar, styles.get("panel_sidebar", null) as StyleBox)
 
 	var side_v: VBoxContainer = VBoxContainer.new()
-	side_v.add_theme_constant_override("separation", 8)
+	side_v.add_theme_constant_override("separation", 6)
 	_left_sidebar.add_child(side_v)
 
 	_lbl_sec_play = _add_section_header(side_v, "CHƠI GAME")
 
 	btn_free_mode = _TopBarScript.make_batched_btn(
-		batcher, styles, "Lái Tự Do", "emerald", Vector2(234.0, 54.0), 17, true, _buttons, "empty_btn_left_wide"
+		batcher, styles, "Lái Tự Do", "emerald", Vector2(256.0, 58.0), 18, true, _buttons, "empty_btn_left_wide"
 	)
 	btn_free_mode.name = "FreeModeButton"
 	btn_free_mode.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_connect_cb(btn_free_mode, callbacks, "free_mode")
 	side_v.add_child(btn_free_mode)
 	if batcher != null:
-		batcher.register_icon(btn_free_mode, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 14.0, 24.0)
+		batcher.register_icon(btn_free_mode, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 14.0, 26.0)
 
 	_btn_career_mode = _create_badged_btn(
 		side_v, batcher, styles, "CareerModeButton", "Sự Nghiệp", "cobalt", "career_brief",
-		48.0, "soon_career_desc", sb_pill, callbacks
+		52.0, "soon_career_desc", sb_pill, callbacks
 	)
 	_btn_tour_mode = _create_badged_btn(
 		side_v, batcher, styles, "TourModeButton", "Tuyến Du Lịch", "violet", "tour_route",
-		48.0, "soon_tour_desc", sb_pill, callbacks
+		52.0, "soon_tour_desc", sb_pill, callbacks
 	)
 	_btn_multi_mode = _create_badged_btn(
 		side_v, batcher, styles, "MultiplayerModeButton", "Đa Người Chơi", "magenta", "multiplayer",
-		48.0, "soon_multi_desc", sb_pill, callbacks
+		52.0, "soon_multi_desc", sb_pill, callbacks
 	)
 
 	var sec_gap: Control = Control.new()
@@ -86,22 +86,22 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	_lbl_sec_mgmt = _add_section_header(side_v, "QUẢN LÝ")
 
 	btn_garage = _TopBarScript.make_batched_btn(
-		batcher, styles, "Gara Xe", "amber", Vector2(234.0, 50.0), 16, true, _buttons, "empty_btn_left_wide"
+		batcher, styles, "Gara Xe", "amber", Vector2(256.0, 56.0), 17, true, _buttons, "empty_btn_left_wide"
 	)
 	btn_garage.name = "GarageButton"
 	btn_garage.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_connect_cb(btn_garage, callbacks, "enter_garage")
 	side_v.add_child(btn_garage)
 	if batcher != null:
-		batcher.register_icon(btn_garage, "garage_wrench", Color(1.0, 0.99, 0.95, 1.0), "left", 14.0, 24.0)
+		batcher.register_icon(btn_garage, "garage_wrench", Color(1.0, 0.99, 0.95, 1.0), "left", 14.0, 26.0)
 
 	_btn_shop = _create_badged_btn(
 		side_v, batcher, styles, "ShopButton", "Cửa Hàng", "steel", "gift",
-		46.0, "soon_shop_desc", sb_pill, callbacks
+		50.0, "soon_shop_desc", sb_pill, callbacks
 	)
 	_btn_driver = _create_badged_btn(
 		side_v, batcher, styles, "DriverButton", "Tài Xế", "steel", "driver_user",
-		46.0, "soon_driver_desc", sb_pill, callbacks
+		50.0, "soon_driver_desc", sb_pill, callbacks
 	)
 
 	var bottom_spacer: Control = Control.new()
@@ -109,10 +109,10 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_v.add_child(bottom_spacer)
 
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.19")).strip_edges()
 	var lbl_ver: Label = Label.new()
 	lbl_ver.name = "VersionLabel"
-	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.18")
+	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.19")
 	lbl_ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameTheme.style_label(lbl_ver, 12, Color(0.58, 0.62, 0.70, 0.85), true, true)
 	side_v.add_child(lbl_ver)
@@ -214,7 +214,7 @@ func apply_layout(
 		var hint_w: float = 326.0
 		var hint_h: float = 36.0
 		var open_left: float = safe_left + (14.0 if in_garage_mode else (SIDEBAR_WIDTH_PX + 24.0))
-		var open_right: float = vp_sz.x - safe_right - (346.0 if in_garage_mode else (VCARD_WIDTH_PX + 24.0))
+		var open_right: float = vp_sz.x - safe_right - (376.0 if in_garage_mode else (VCARD_WIDTH_PX + 24.0))
 		var center_x: float = (open_left + open_right) * 0.5
 		_drag_hint_panel.position = Vector2(center_x - hint_w * 0.5, vp_sz.y - safe_bottom - hint_h - 14.0)
 		_drag_hint_panel.size = Vector2(hint_w, hint_h)
@@ -327,7 +327,7 @@ func _create_badged_btn(
 	callbacks: Dictionary
 ) -> Button:
 	var btn: Button = _TopBarScript.make_batched_btn(
-		batcher, styles, label_text, variant, Vector2(234.0, height_px), 14, true, _buttons, "empty_btn_left"
+		batcher, styles, label_text, variant, Vector2(256.0, height_px), 15, true, _buttons, "empty_btn_left"
 	)
 	btn.name = btn_name
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -336,7 +336,7 @@ func _create_badged_btn(
 		btn.pressed.connect((soon_cb as Callable).bind(soon_key))
 	parent.add_child(btn)
 	if batcher != null:
-		batcher.register_icon(btn, icon_name, Color(0.95, 0.97, 1.0, 0.94), "left", 12.0, 22.0)
+		batcher.register_icon(btn, icon_name, Color(0.95, 0.97, 1.0, 0.94), "left", 12.0, 24.0)
 
 	# Clean subtle translucent right-aligned "SẮP RA MẮT" pill vertically centered (1 batched DC)
 	var badge: Label = Label.new()

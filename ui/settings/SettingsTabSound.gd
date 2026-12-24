@@ -1,8 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 3: Audio & Horns (SoundTab — v0.1.18 Roomy Mobile Redesign)
-# Master, Engine, and SFX volume sliders (metallic grabber + 17px % readout),
-# UI Click Sound ToggleSwitch, and 46px sculpted Default VN Air Horn 1/2/3 selector.
+# SettingsModal Tab 3: Audio & Horns (SoundTab — v0.1.19 Thumb-Sized Mobile Layout)
+# Master, Engine, and SFX volume sliders (48px metallic grabber + 18px % readout),
+# 48px UI Click Sound ToggleSwitch, and 52px sculpted Default VN Air Horn 1/2/3 selector.
 
 var _modal: Node = null
 var _lbl_vol_master: Label = null
@@ -26,29 +26,29 @@ func build(modal: Node, parent: Control) -> Control:
 	box.name = "SoundTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 12)
 	parent.add_child(box)
 
-	var r1: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_master_vol_changed, 196.0, 44.0, 17)
+	var r1: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_master_vol_changed, 196.0, 48.0, 18)
 	_lbl_vol_master = r1["label"] as Label
 	_lbl_vol_master_val = r1["value_label"] as Label
 	_slider_vol_master = r1["slider"] as HSlider
 
-	var r2: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_engine_vol_changed, 196.0, 44.0, 17)
+	var r2: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_engine_vol_changed, 196.0, 48.0, 18)
 	_lbl_vol_engine = r2["label"] as Label
 	_lbl_vol_engine_val = r2["value_label"] as Label
 	_slider_vol_engine = r2["slider"] as HSlider
 
-	var r3: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_sfx_vol_changed, 196.0, 44.0, 17)
+	var r3: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_sfx_vol_changed, 196.0, 48.0, 18)
 	_lbl_vol_sfx = r3["label"] as Label
 	_lbl_vol_sfx_val = r3["value_label"] as Label
 	_slider_vol_sfx = r3["slider"] as HSlider
 
-	var r4: Dictionary = _modal.call("add_toggle_row", box, _on_ui_sfx_toggled, 196.0, 44.0)
+	var r4: Dictionary = _modal.call("add_toggle_row", box, _on_ui_sfx_toggled, 196.0, 48.0)
 	_lbl_ui_sfx = r4["label"] as Label
 	_sw_ui_sfx = r4["toggle"] as Button
 
-	var r5: Dictionary = _modal.call("add_segmented_row", box, 3, _on_horn_selected, 46.0, 196.0, 14, true)
+	var r5: Dictionary = _modal.call("add_segmented_row", box, 3, _on_horn_selected, 52.0, 196.0, 15, true)
 	_lbl_default_horn = r5["label"] as Label
 	_horn_btns = r5["buttons"] as Array[Button]
 

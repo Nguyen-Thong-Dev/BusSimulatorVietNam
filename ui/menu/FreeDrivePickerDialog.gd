@@ -1,10 +1,10 @@
 extends RefCounted
 
-# Free Mode ("Lái Tự Do") Departure Picker Modal wired to DataCatalog.get_all_routes() (v0.1.18)
+# Free Mode ("Lái Tự Do") Departure Picker Modal wired to DataCatalog.get_all_routes() (v0.1.19)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# - Responsive sculpted matte modal: min(800, vp.x - 64) x min(530, vp.y - 60)
-# - 20px bold amber header + 42x42 crimson exit_x close button
-# - Sculpted inset route selector + 48px sculpted chips (15px bold) + 54px emerald CTA
+# - Responsive sculpted matte modal: min(840, vp.x - 48) x min(570, vp.y - 44)
+# - 20px bold amber header + 50x50 crimson exit_x close button
+# - Sculpted inset route selector (48x44 arrows) + 54px sculpted chips (16px bold) + 58px emerald CTA
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _SoonDialogsScript := preload("res://ui/menu/MenuSoonDialogs.gd")
@@ -57,7 +57,7 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 
 	_card = PanelContainer.new()
 	_card.name = "LaunchCard"
-	_card.custom_minimum_size = Vector2(800.0, 510.0)
+	_card.custom_minimum_size = Vector2(840.0, 570.0)
 	if sb_modal != null:
 		_card.add_theme_stylebox_override("panel", sb_modal)
 	_panels.append(_card)
@@ -77,7 +77,7 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	GameTheme.style_label(_lbl_title, 20, GameTheme.COL_TEXT_AMBER, true, true)
 	hdr.add_child(_lbl_title)
 
-	var btn_x: Button = _TopBarScript.make_icon_btn("exit_x", "crimson", Vector2(42.0, 42.0), 10.0, _buttons, _atlas_textures)
+	var btn_x: Button = _TopBarScript.make_icon_btn("exit_x", "crimson", Vector2(50.0, 50.0), 11.0, _buttons, _atlas_textures)
 	btn_x.name = "CloseLaunchButton"
 	btn_x.pressed.connect(close)
 	hdr.add_child(btn_x)
@@ -100,20 +100,21 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	route_box.add_child(rv)
 
 	var rhdr: HBoxContainer = HBoxContainer.new()
-	rhdr.add_theme_constant_override("separation", 6)
+	rhdr.add_theme_constant_override("separation", 8)
+	rhdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	rv.add_child(rhdr)
 
 	_lbl_route_k = Label.new()
 	_lbl_route_k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	GameTheme.style_label(_lbl_route_k, 13, GameTheme.COL_TEXT_MUTED, false, true)
+	GameTheme.style_label(_lbl_route_k, 14, GameTheme.COL_TEXT_MUTED, false, true)
 	rhdr.add_child(_lbl_route_k)
 
-	_btn_route_prev = _TopBarScript.make_skin_btn("<", "steel", Vector2(36.0, 32.0), 14, true, _buttons, 8.0, 4.0)
+	_btn_route_prev = _TopBarScript.make_skin_btn("<", "steel", Vector2(48.0, 44.0), 16, true, _buttons, 10.0, 6.0)
 	_btn_route_prev.name = "RoutePrevButton"
 	_btn_route_prev.pressed.connect(_on_cycle_route.bind(-1))
 	rhdr.add_child(_btn_route_prev)
 
-	_btn_route_next = _TopBarScript.make_skin_btn(">", "steel", Vector2(36.0, 32.0), 14, true, _buttons, 8.0, 4.0)
+	_btn_route_next = _TopBarScript.make_skin_btn(">", "steel", Vector2(48.0, 44.0), 16, true, _buttons, 10.0, 6.0)
 	_btn_route_next.name = "RouteNextButton"
 	_btn_route_next.pressed.connect(_on_cycle_route.bind(1))
 	rhdr.add_child(_btn_route_next)
@@ -144,11 +145,11 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	ftr.add_theme_constant_override("separation", 12)
 	v.add_child(ftr)
 
-	_btn_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(150.0, 54.0), 16, false, _buttons, 18.0, 10.0)
+	_btn_cancel = _TopBarScript.make_skin_btn("Hủy", "steel", Vector2(164.0, 58.0), 17, false, _buttons, 18.0, 10.0)
 	_btn_cancel.pressed.connect(close)
 	ftr.add_child(_btn_cancel)
 
-	_btn_go = _TopBarScript.make_skin_btn("XUẤT BẾN NGAY", "emerald", Vector2(280.0, 54.0), 18, true, _buttons, 18.0, 11.0)
+	_btn_go = _TopBarScript.make_skin_btn("XUẤT BẾN NGAY", "emerald", Vector2(280.0, 58.0), 19, true, _buttons, 18.0, 11.0)
 	_btn_go.name = "LaunchStartDrivingButton"
 	_btn_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_TopBarScript.attach_left_icon(_btn_go, "play_drive", _atlas_textures, 12)
@@ -163,8 +164,8 @@ func apply_layout(vp_sz: Vector2) -> void:
 	if _card == null:
 		return
 	var sz: Vector2 = vp_sz if (vp_sz.x > 1.0 and vp_sz.y > 1.0) else Vector2(1280.0, 720.0)
-	var cw: float = clampf(minf(800.0, sz.x - 64.0), 540.0, 800.0)
-	var ch: float = clampf(minf(530.0, sz.y - 60.0), 420.0, 530.0)
+	var cw: float = clampf(minf(840.0, sz.x - 48.0), 540.0, 840.0)
+	var ch: float = clampf(minf(570.0, sz.y - 44.0), 460.0, 570.0)
 	_card.custom_minimum_size = Vector2(cw, ch)
 
 
@@ -308,13 +309,13 @@ func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
 	parent.add_child(row)
 
 	var lbl: Label = Label.new()
-	lbl.custom_minimum_size = Vector2(138.0, 0.0)
+	lbl.custom_minimum_size = Vector2(134.0, 0.0)
 	GameTheme.style_label(lbl, 15, GameTheme.COL_TEXT_MUTED, false, true)
 	row.add_child(lbl)
 
 	var btns: Array[Button] = []
 	for i: int in range(count):
-		var b: Button = _TopBarScript.make_skin_btn("", "steel", Vector2(96.0, 48.0), 15, false, _buttons, 10.0, 8.0)
+		var b: Button = _TopBarScript.make_skin_btn("", "steel", Vector2(96.0, 54.0), 16, false, _buttons, 8.0, 8.0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(cb.bind(i))
 		row.add_child(b)

@@ -26,6 +26,13 @@ const DEFAULT_SELECTED_HORN_IDX: int = 0
 const DEFAULT_DEPARTURE_TIME_PRESET: int = GameConstants.TimePreset.DAY
 const DEFAULT_DEPARTURE_WEATHER_WET: bool = false
 const DEFAULT_DEPARTURE_ZONE_ID: String = "yard"
+const DEFAULT_SEAT_OFFSET_X_M: float = 0.0
+const DEFAULT_SEAT_OFFSET_Y_M: float = 0.0
+const DEFAULT_SEAT_OFFSET_Z_M: float = 0.0
+const DEFAULT_SEAT_PITCH_OFFSET_DEG: float = 0.0
+const DEFAULT_SEAT_FOV_DEG: float = GameConstants.SEAT_FOV_DEFAULT_DEG
+const DEFAULT_MIRROR_YAW_OFFSET_DEG: float = 0.0
+const DEFAULT_MIRROR_PITCH_OFFSET_DEG: float = 0.0
 
 const DEFAULT_BALANCE_VND: int = 25000000
 const DEFAULT_ACTIVE_BUS_ID: String = "vn_bluesky_45"
@@ -63,6 +70,15 @@ var selected_horn_idx: int = DEFAULT_SELECTED_HORN_IDX
 var departure_time_preset: int = DEFAULT_DEPARTURE_TIME_PRESET
 var departure_weather_wet: bool = DEFAULT_DEPARTURE_WEATHER_WET
 var departure_zone_id: String = DEFAULT_DEPARTURE_ZONE_ID
+var seat_offset_x_m: float = DEFAULT_SEAT_OFFSET_X_M
+var seat_offset_y_m: float = DEFAULT_SEAT_OFFSET_Y_M
+var seat_offset_z_m: float = DEFAULT_SEAT_OFFSET_Z_M
+var seat_pitch_offset_deg: float = DEFAULT_SEAT_PITCH_OFFSET_DEG
+var seat_fov_deg: float = DEFAULT_SEAT_FOV_DEG
+var mirror_l_yaw_offset_deg: float = DEFAULT_MIRROR_YAW_OFFSET_DEG
+var mirror_l_pitch_offset_deg: float = DEFAULT_MIRROR_PITCH_OFFSET_DEG
+var mirror_r_yaw_offset_deg: float = DEFAULT_MIRROR_YAW_OFFSET_DEG
+var mirror_r_pitch_offset_deg: float = DEFAULT_MIRROR_PITCH_OFFSET_DEG
 
 var pending_launch_config: Dictionary = {}
 
@@ -171,9 +187,9 @@ func ensure_shader_cache_version_currency(
 ) -> bool:
 	var ver: String = target_version.strip_edges()
 	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
+		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.19")).strip_edges()
 	if ver.is_empty():
-		ver = "0.1.18"
+		ver = "0.1.19"
 
 	var raw_cache_dir: String = cache_dir_override.strip_edges()
 	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
@@ -263,6 +279,8 @@ func reset_to_defaults() -> void:
 	departure_time_preset = DEFAULT_DEPARTURE_TIME_PRESET
 	departure_weather_wet = DEFAULT_DEPARTURE_WEATHER_WET
 	departure_zone_id = DEFAULT_DEPARTURE_ZONE_ID
+	reset_seat_view_defaults()
+	reset_mirror_angles_defaults("all")
 	pending_launch_config.clear()
 	balance_vnd = DEFAULT_BALANCE_VND
 	owned_buses = [DEFAULT_ACTIVE_BUS_ID]
@@ -287,6 +305,24 @@ func reset_to_defaults() -> void:
 	graphics_quality = get_platform_default_graphics_quality()
 	anti_aliasing_mode = get_platform_default_anti_aliasing_mode()
 	target_fps = DEFAULT_TARGET_FPS
+
+
+func reset_seat_view_defaults() -> void:
+	seat_offset_x_m = DEFAULT_SEAT_OFFSET_X_M
+	seat_offset_y_m = DEFAULT_SEAT_OFFSET_Y_M
+	seat_offset_z_m = DEFAULT_SEAT_OFFSET_Z_M
+	seat_pitch_offset_deg = DEFAULT_SEAT_PITCH_OFFSET_DEG
+	seat_fov_deg = DEFAULT_SEAT_FOV_DEG
+
+
+func reset_mirror_angles_defaults(side: String = "all") -> void:
+	var clean: String = side.strip_edges().to_lower()
+	if clean == "left" or clean == "all":
+		mirror_l_yaw_offset_deg = DEFAULT_MIRROR_YAW_OFFSET_DEG
+		mirror_l_pitch_offset_deg = DEFAULT_MIRROR_PITCH_OFFSET_DEG
+	if clean == "right" or clean == "all":
+		mirror_r_yaw_offset_deg = DEFAULT_MIRROR_YAW_OFFSET_DEG
+		mirror_r_pitch_offset_deg = DEFAULT_MIRROR_PITCH_OFFSET_DEG
 
 
 func load_profile() -> bool:
@@ -353,6 +389,15 @@ func to_dictionary() -> Dictionary:
 		"departure_time_preset": departure_time_preset,
 		"departure_weather_wet": departure_weather_wet,
 		"departure_zone_id": departure_zone_id,
+		"seat_offset_x_m": seat_offset_x_m,
+		"seat_offset_y_m": seat_offset_y_m,
+		"seat_offset_z_m": seat_offset_z_m,
+		"seat_pitch_offset_deg": seat_pitch_offset_deg,
+		"seat_fov_deg": seat_fov_deg,
+		"mirror_l_yaw_offset_deg": mirror_l_yaw_offset_deg,
+		"mirror_l_pitch_offset_deg": mirror_l_pitch_offset_deg,
+		"mirror_r_yaw_offset_deg": mirror_r_yaw_offset_deg,
+		"mirror_r_pitch_offset_deg": mirror_r_pitch_offset_deg,
 		"balance_vnd": balance_vnd,
 		"owned_buses": buses_export,
 		"active_bus_id": active_bus_id,
@@ -405,6 +450,15 @@ func apply_from_dictionary(d: Dictionary) -> void:
 	departure_weather_wet = _safe_bool(d, "departure_weather_wet", DEFAULT_DEPARTURE_WEATHER_WET)
 	var loaded_zone: String = _safe_string(d, "departure_zone_id", DEFAULT_DEPARTURE_ZONE_ID).strip_edges().to_lower()
 	departure_zone_id = loaded_zone if loaded_zone in ["yard", "bumps", "mountain", "highway"] else DEFAULT_DEPARTURE_ZONE_ID
+	seat_offset_x_m = clampf(_safe_float(d, "seat_offset_x_m", DEFAULT_SEAT_OFFSET_X_M), -GameConstants.SEAT_OFFSET_X_MAX_M, GameConstants.SEAT_OFFSET_X_MAX_M)
+	seat_offset_y_m = clampf(_safe_float(d, "seat_offset_y_m", DEFAULT_SEAT_OFFSET_Y_M), -GameConstants.SEAT_OFFSET_Y_MAX_M, GameConstants.SEAT_OFFSET_Y_MAX_M)
+	seat_offset_z_m = clampf(_safe_float(d, "seat_offset_z_m", DEFAULT_SEAT_OFFSET_Z_M), -GameConstants.SEAT_OFFSET_Z_MAX_M, GameConstants.SEAT_OFFSET_Z_MAX_M)
+	seat_pitch_offset_deg = clampf(_safe_float(d, "seat_pitch_offset_deg", DEFAULT_SEAT_PITCH_OFFSET_DEG), -GameConstants.SEAT_PITCH_OFFSET_MAX_DEG, GameConstants.SEAT_PITCH_OFFSET_MAX_DEG)
+	seat_fov_deg = clampf(_safe_float(d, "seat_fov_deg", DEFAULT_SEAT_FOV_DEG), GameConstants.SEAT_FOV_MIN_DEG, GameConstants.SEAT_FOV_MAX_DEG)
+	mirror_l_yaw_offset_deg = clampf(_safe_float(d, "mirror_l_yaw_offset_deg", DEFAULT_MIRROR_YAW_OFFSET_DEG), -GameConstants.MIRROR_YAW_OFFSET_MAX_DEG, GameConstants.MIRROR_YAW_OFFSET_MAX_DEG)
+	mirror_l_pitch_offset_deg = clampf(_safe_float(d, "mirror_l_pitch_offset_deg", DEFAULT_MIRROR_PITCH_OFFSET_DEG), -GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG, GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG)
+	mirror_r_yaw_offset_deg = clampf(_safe_float(d, "mirror_r_yaw_offset_deg", DEFAULT_MIRROR_YAW_OFFSET_DEG), -GameConstants.MIRROR_YAW_OFFSET_MAX_DEG, GameConstants.MIRROR_YAW_OFFSET_MAX_DEG)
+	mirror_r_pitch_offset_deg = clampf(_safe_float(d, "mirror_r_pitch_offset_deg", DEFAULT_MIRROR_PITCH_OFFSET_DEG), -GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG, GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG)
 
 	balance_vnd = maxi(_safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND), 0)
 

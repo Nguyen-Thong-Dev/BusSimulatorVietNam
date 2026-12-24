@@ -53,6 +53,17 @@ const KNEEL_OFFSET_M: float = 0.06
 const PASSENGER_AVG_MASS_KG: float = 65.0
 const DIESEL_DENSITY_KG_PER_L: float = 0.84
 
+# --- 1P Custom Seat View & Dual Mirror Safe Adjustment Limits (v0.1.19) ---
+const SEAT_OFFSET_X_MAX_M: float = 0.10
+const SEAT_OFFSET_Y_MAX_M: float = 0.12
+const SEAT_OFFSET_Z_MAX_M: float = 0.18
+const SEAT_PITCH_OFFSET_MAX_DEG: float = 10.0
+const SEAT_FOV_MIN_DEG: float = 46.0
+const SEAT_FOV_MAX_DEG: float = 66.0
+const SEAT_FOV_DEFAULT_DEG: float = 52.0
+const MIRROR_YAW_OFFSET_MAX_DEG: float = 12.0
+const MIRROR_PITCH_OFFSET_MAX_DEG: float = 10.0
+
 # --- Primary Flagship Bus Asset Defaults (v0.1.12) ---
 const DEFAULT_PRIMARY_BUS_ID: String = "vn_bluesky_45"
 const DEFAULT_PRIMARY_BUS_GLB: String = "res://assets/models/buses/vn_bluesky_45.glb"
@@ -75,9 +86,8 @@ enum SteeringMode {
 enum CameraMode {
 	COCKPIT_1P = 0,
 	CHASE_3P = 1,
-	CHASE_FAR = 2,
-	ORBIT_CINEMATIC = 3,
-	REVERSE_CAM = 4,
+	WHEEL_FRONT = 2,
+	CINEMATIC = 3,
 }
 
 enum WeatherType {

@@ -1,8 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 1: Coach Specs, Dynamic Load, Driver Assists & Livery (SpecsLoadTab — v0.1.18)
-# Zero ScrollContainer; sculpted inset coach specs header, 42px touch buttons, 5 smooth
-# ToggleSwitch assists (exposing _btn_esc to SettingsModal), and LiveryPngValidator guard.
+# SettingsModal Tab 1: Coach Specs, Dynamic Load, Driver Assists & Livery (SpecsLoadTab — v0.1.19)
+# Zero ScrollContainer; compact sculpted inset coach specs header, 48px touch rows (50x48 steppers),
+# 5 smooth 42px ToggleSwitch assists (exposing _btn_esc to SettingsModal), and LiveryPngValidator guard.
 
 const _LiveryValidatorScript := preload("res://ui/settings/LiveryPngValidator.gd")
 
@@ -62,13 +62,13 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_pax_row = _make_row_label(pax_row, 136.0)
 
 	for pi: int in range(PASSENGER_PRESETS.size()):
-		var pb: Button = _modal.call("create_segment_button", str(PASSENGER_PRESETS[pi]), 46.0, 42.0, 15, true) as Button
+		var pb: Button = _modal.call("create_segment_button", str(PASSENGER_PRESETS[pi]), 46.0, 48.0, 16, true) as Button
 		pb.pressed.connect(_on_pax_preset_selected.bind(pi))
 		pax_row.add_child(pb)
 		_pax_btns.append(pb)
 
 	for step_val: int in [-5, 5]:
-		var sb: Button = _modal.call("create_segment_button", "%+d" % step_val, 44.0, 42.0, 14, true) as Button
+		var sb: Button = _modal.call("create_segment_button", "%+d" % step_val, 50.0, 48.0, 15, true) as Button
 		sb.size_flags_horizontal = Control.SIZE_FILL
 		sb.pressed.connect(_on_pax_step.bind(step_val))
 		pax_row.add_child(sb)
@@ -77,11 +77,11 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_pax_val.custom_minimum_size = Vector2(58.0, 0.0)
 	_lbl_pax_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lbl_pax_val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_pax_val, 15, GameTheme.COL_TEXT_AMBER, true, true)
+	GameTheme.style_label(_lbl_pax_val, 16, GameTheme.COL_TEXT_AMBER, true, true)
 	pax_row.add_child(_lbl_pax_val)
 
 	# Row: Luggage (0 kg / 420 kg / 900 kg)
-	var r_lug: Dictionary = _modal.call("add_segmented_row", box, 3, _on_luggage_selected, 42.0, 136.0, 15, true)
+	var r_lug: Dictionary = _modal.call("add_segmented_row", box, 3, _on_luggage_selected, 48.0, 136.0, 16, true)
 	_lbl_luggage_row = r_lug["label"] as Label
 	_luggage_btns = r_lug["buttons"] as Array[Button]
 	_luggage_btns[0].text = "0 kg"
@@ -89,7 +89,7 @@ func build(modal: Node, parent: Control) -> Control:
 	_luggage_btns[2].text = "900 kg"
 
 	# Row: Fuel (25% / 50% / 85% / 100%)
-	var r_fuel: Dictionary = _modal.call("add_segmented_row", box, 4, _on_fuel_selected, 42.0, 136.0, 15, true)
+	var r_fuel: Dictionary = _modal.call("add_segmented_row", box, 4, _on_fuel_selected, 48.0, 136.0, 16, true)
 	_lbl_fuel_row = r_fuel["label"] as Label
 	_fuel_btns = r_fuel["buttons"] as Array[Button]
 	_fuel_btns[0].text = "25%"
@@ -125,7 +125,7 @@ func build(modal: Node, parent: Control) -> Control:
 	_btn_auto_kneel = _add_assist_toggle(assist_bot, "", _on_toggle_assist.bind("auto_kneel_on_door", "set_assist_kneel", false))
 
 	# Row: Livery (Default / UV Template / Custom PNG)
-	var r_liv: Dictionary = _modal.call("add_segmented_row", box, 3, _on_livery_selected, 42.0, 136.0, 15, true)
+	var r_liv: Dictionary = _modal.call("add_segmented_row", box, 3, _on_livery_selected, 48.0, 136.0, 16, true)
 	_lbl_livery_row = r_liv["label"] as Label
 	_livery_btns = r_liv["buttons"] as Array[Button]
 
@@ -309,7 +309,7 @@ func _make_row_label(parent: Control, width: float) -> Label:
 	return lbl
 
 func _add_assist_toggle(parent: Control, caption: String, cb: Callable) -> Button:
-	var sw: Button = _modal.call("create_toggle_switch", caption, 38.0, 14, cb, 128.0) as Button
+	var sw: Button = _modal.call("create_toggle_switch", caption, 42.0, 15, cb, 128.0) as Button
 	sw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(sw)
 	return sw

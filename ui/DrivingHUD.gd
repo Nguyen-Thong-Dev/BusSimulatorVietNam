@@ -14,6 +14,7 @@ const _MiniMapScript := preload("res://ui/hud/HudMiniMap2D.gd")
 const _SteeringScript := preload("res://ui/hud/HudSteeringControls.gd")
 const _PedalsScript := preload("res://ui/hud/HudPedalsGearbox.gd")
 const _ActionsScript := preload("res://ui/hud/HudActionClusters.gd")
+const _SeatPanelScript := preload("res://ui/hud/HudSeatMirrorPanel.gd")
 
 var _bus: Node = null
 var _bus_phys: Node3D = null
@@ -23,6 +24,7 @@ var _env_lighting: Node = null
 var _font_display: Font = null
 var _font_body: Font = null
 var _dyn_canvas: Control = null
+var _seat_panel: Control = null
 var _hud_hidden_for_modal: bool = false
 var _blink_time: float = 0.0
 var _was_paused: bool = false
@@ -66,6 +68,10 @@ func _ready() -> void:
 	add_child(_dyn_canvas)
 
 	_top.build_pip_mirror_panel(self)
+	_seat_panel = _SeatPanelScript.new() as Control
+	_seat_panel.name = "HudSeatMirrorPanel"
+	_seat_panel.connect("panel_visibility_changed", _on_seat_panel_visibility_changed)
+	add_child(_seat_panel)
 	_wire_signals(true)
 	resized.connect(_update_layout)
 	_sync_from_profile()
@@ -80,27 +86,17 @@ func _exit_tree() -> void:
 		resized.disconnect(_update_layout)
 	if _dyn_canvas != null and is_instance_valid(_dyn_canvas) and _dyn_canvas.draw.is_connected(_draw_dynamic_overlay):
 		_dyn_canvas.draw.disconnect(_draw_dynamic_overlay)
+	if _seat_panel != null and is_instance_valid(_seat_panel):
+		if _seat_panel.is_connected("panel_visibility_changed", _on_seat_panel_visibility_changed):
+			_seat_panel.disconnect("panel_visibility_changed", _on_seat_panel_visibility_changed)
+		_seat_panel.call("cleanup")
 	for mod: RefCounted in [_actions, _top, _batcher, _layout, _minimap, _steering, _pedals]:
 		if mod != null:
 			mod.call("cleanup")
-	_actions = null
-	_top = null
-	_batcher = null
-	_layout = null
-	_minimap = null
-	_steering = null
-	_pedals = null
-	_dyn_canvas = null
-	_tex_steering_wheel = null
-	_tex_pedal_brake = null
-	_tex_pedal_gas = null
-	_font_display = null
-	_font_body = null
+	_actions = null; _top = null; _batcher = null; _layout = null; _minimap = null; _steering = null; _pedals = null
+	_dyn_canvas = null; _seat_panel = null; _tex_steering_wheel = null; _tex_pedal_brake = null; _tex_pedal_gas = null
+	_font_display = null; _font_body = null; _bus = null; _bus_phys = null; _world_streamer = null; _env_lighting = null
 	_minimap_route_pts.clear()
-	_bus = null
-	_bus_phys = null
-	_world_streamer = null
-	_env_lighting = null
 
 func bind_bus(bus_ctrl: Node) -> void:
 	_bus = bus_ctrl
@@ -135,6 +131,7 @@ func set_hud_visible_for_modal(is_visible: bool) -> void:
 	_hud_hidden_for_modal = not is_visible
 	visible = is_visible
 	if not is_visible:
+		close_seat_mirror_panel()
 		_clear_active_touches()
 		if _bus != null and is_instance_valid(_bus) and _bus.has_method("set_control_inputs"):
 			_bus.call("set_control_inputs", 0.0, 0.0, 0.0)
@@ -161,6 +158,27 @@ func toggle_more_drawer() -> void:
 	if _actions != null:
 		_actions.right_drawer_expanded = not _actions.right_drawer_expanded
 		_update_layout()
+
+func is_seat_mirror_panel_open() -> bool:
+	return _seat_panel != null and is_instance_valid(_seat_panel) and bool(_seat_panel.call("is_panel_open"))
+
+func is_point_in_seat_mirror_panel(pos: Vector2) -> bool:
+	return _seat_panel != null and is_instance_valid(_seat_panel) and bool(_seat_panel.call("is_point_inside", pos))
+
+func open_seat_mirror_panel() -> void:
+	if _seat_panel == null or not is_instance_valid(_seat_panel): return
+	if _actions != null and _actions.right_drawer_expanded:
+		_actions.right_drawer_expanded = false
+	_seat_panel.call("open_panel", _get_camera_rig())
+	_update_layout()
+
+func close_seat_mirror_panel() -> void:
+	if _seat_panel != null and is_instance_valid(_seat_panel):
+		_seat_panel.call("close_panel")
+
+func toggle_seat_mirror_panel() -> void:
+	if is_seat_mirror_panel_open(): close_seat_mirror_panel()
+	else: open_seat_mirror_panel()
 
 func _is_left_stack_visible() -> bool:
 	return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_left)
@@ -203,6 +221,8 @@ func _update_layout() -> void:
 		return
 	_layout.update_layout(vp, _top.is_cockpit_1p, _hud_clean_mode, _actions.clean_expand_left, _actions.horn_row_expanded, _actions.right_drawer_expanded, _actions.selected_horn_idx, _top.is_tipped)
 	_top.sync_pip_rect(_layout.rect_pip_mirror)
+	if _seat_panel != null and is_instance_valid(_seat_panel):
+		_seat_panel.call("update_panel_layout", vp)
 	_refresh_pip_mirror()
 	_mark_both_dirty()
 
@@ -252,6 +272,7 @@ func _wire_signals(do_connect: bool) -> void:
 		["bus_telemetry_updated", _on_bus_telemetry_updated],
 		["settings_changed", _on_settings_changed],
 		["language_changed", _on_language_changed],
+		["request_seat_mirror_adjuster", open_seat_mirror_panel],
 	]
 	for pair: Array in pairs:
 		var sig: String = str(pair[0])
@@ -345,9 +366,12 @@ func _draw_dynamic_overlay() -> void:
 	_actions.render_dynamic_layer(_dyn_canvas, _batcher, f_disp, f_body, _blink_time, _hud_clean_mode, _bus_phys)
 
 func _on_cockpit_mode_changed() -> void:
-	if not _top.is_cockpit_1p and _actions != null:
-		_actions.quick_look_toggled = false
+	if not _top.is_cockpit_1p:
+		close_seat_mirror_panel()
 	_update_layout()
+
+func _on_seat_panel_visibility_changed(_is_open: bool) -> void:
+	_mark_static_dirty()
 
 func _on_bus_camera_mode_changed(mode_id: String) -> void:
 	if _top.apply_camera_mode(mode_id):
@@ -367,4 +391,6 @@ func _on_settings_changed() -> void:
 
 func _on_language_changed(_lang_code: String) -> void:
 	_minimap.refresh_zone_label()
+	if _seat_panel != null and is_instance_valid(_seat_panel):
+		_seat_panel.call("apply_translations")
 	_mark_both_dirty()

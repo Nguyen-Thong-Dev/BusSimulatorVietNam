@@ -1,8 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 0: Driving Controls (DrivingTab — v0.1.18 Roomy Mobile Redesign)
-# Steering mode (54px sculpted icon buttons), steering side (Left/Right),
-# sensitivity slider (metallic knob), gearbox mode (Auto/Manual), and 1P air-seat ToggleSwitch.
+# SettingsModal Tab 0: Driving Controls (DrivingTab — v0.1.19 Thumb-Sized Mobile Layout)
+# Steering mode (58px sculpted icon buttons), steering side (52px Left/Right),
+# sensitivity slider (48px metallic knob), gearbox mode (52px Auto/Manual), and 48px 1P air-seat ToggleSwitch.
 
 const STEER_MODE_VALUES: Array[int] = [
 	GameConstants.SteeringMode.WHEEL,
@@ -31,29 +31,29 @@ func build(modal: Node, parent: Control) -> Control:
 	box.name = "DrivingTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 12)
 	parent.add_child(box)
 
-	var r1: Dictionary = _modal.call("add_segmented_row", box, 3, _on_steer_mode_selected, 54.0, 186.0, 15)
+	var r1: Dictionary = _modal.call("add_segmented_row", box, 3, _on_steer_mode_selected, 58.0, 186.0, 16)
 	_lbl_steer_mode = r1["label"] as Label
 	_steer_btns = r1["buttons"] as Array[Button]
 	for si: int in range(mini(_steer_btns.size(), STEER_ICON_NAMES.size())):
-		_modal.call("apply_button_icon", _steer_btns[si], STEER_ICON_NAMES[si], 26)
+		_modal.call("apply_button_icon", _steer_btns[si], STEER_ICON_NAMES[si], 28)
 
-	var r2: Dictionary = _modal.call("add_segmented_row", box, 2, _on_steer_pos_selected, 46.0, 186.0, 15)
+	var r2: Dictionary = _modal.call("add_segmented_row", box, 2, _on_steer_pos_selected, 52.0, 186.0, 16)
 	_lbl_steer_pos = r2["label"] as Label
 	_steer_pos_btns = r2["buttons"] as Array[Button]
 
-	var r3: Dictionary = _modal.call("add_slider_row", box, 10.0, 100.0, 5.0, _on_steer_sens_changed, 186.0, 44.0, 17)
+	var r3: Dictionary = _modal.call("add_slider_row", box, 10.0, 100.0, 5.0, _on_steer_sens_changed, 186.0, 48.0, 18)
 	_lbl_steer_sens = r3["label"] as Label
 	_lbl_steer_sens_val = r3["value_label"] as Label
 	_slider_steer_sens = r3["slider"] as HSlider
 
-	var r4: Dictionary = _modal.call("add_segmented_row", box, 2, _on_gearbox_mode_selected, 46.0, 186.0, 15)
+	var r4: Dictionary = _modal.call("add_segmented_row", box, 2, _on_gearbox_mode_selected, 52.0, 186.0, 16)
 	_lbl_gearbox = r4["label"] as Label
 	_gearbox_btns = r4["buttons"] as Array[Button]
 
-	var r5: Dictionary = _modal.call("add_toggle_row", box, _on_seat_susp_toggled, 186.0, 44.0)
+	var r5: Dictionary = _modal.call("add_toggle_row", box, _on_seat_susp_toggled, 186.0, 48.0)
 	_lbl_cockpit_seat = r5["label"] as Label
 	_sw_seat_susp = r5["toggle"] as Button
 

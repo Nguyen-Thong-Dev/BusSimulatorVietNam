@@ -242,7 +242,7 @@ func apply_backdrop_parallax(vp_sz: Vector2, safe_top: float) -> void:
 		var sz: Vector2 = vp_sz if vp_sz.x > 1.0 else Vector2(1280.0, 720.0)
 		var emb_w: float = clampf(sz.x * 0.27, 250.0, 385.0)
 		var cx: float = sz.x * lerpf(0.59, 0.38, _garage_cam_blend) + shift * 0.42
-		_emblem_rect.position = Vector2(cx - emb_w * 0.5, safe_top + 68.0)
+		_emblem_rect.position = Vector2(cx - emb_w * 0.5, safe_top + 76.0)
 		_emblem_rect.size = Vector2(emb_w, emb_w * 0.44)
 
 func update_lights_dirty(force: bool = false) -> void:

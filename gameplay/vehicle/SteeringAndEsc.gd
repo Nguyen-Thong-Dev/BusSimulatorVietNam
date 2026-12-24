@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Speed-Sensitive Front Ackermann Steering (45 -> 6.5 deg), Rack Rate & Non-Linear Center Shaping,
-# Pacejka-Lite Wet/Dry Friction Circle, Cornering Stiffness (96k F / 235k R), Yaw Stability Damping,
+# Speed-Sensitive Front Ackermann Steering (45 -> 10.1 deg), Rack Rate & Non-Linear Center Shaping,
+# Pacejka-Lite Wet/Dry Friction Circle, Cornering Stiffness (132k F / 235k R), Yaw Stability Damping,
 # Rear Open-Diff / ASR-TCS Split, Aerodynamic Drag & Ackermann Bicycle-Model ESC (>18 km/h).
 # Strictly zero per-frame allocations during fixed physics stepping.
 
@@ -17,14 +17,14 @@ const WHEEL_COUNT: int = 4
 var max_inner_deg: float = 45.0
 var ackermann_ratio: float = 1.0
 var steering_wheel_lock_deg: float = 540.0
-var speed_assist_min_scale: float = 0.145
+var speed_assist_min_scale: float = 0.225
 var caster_return_rate: float = 1.85
 
 # --- Tire & Aero Specs ---
 var dry_peak_mu: float = 0.85
 var wet_peak_mu: float = 0.42
 var rear_dual_capacity_mult: float = 1.55
-var cornering_stiffness_front: float = 96000.0
+var cornering_stiffness_front: float = 132000.0
 var cornering_stiffness_rear: float = 235000.0
 var rolling_resistance_crr: float = 0.0068
 var aero_cd: float = 0.58
@@ -113,10 +113,10 @@ func step_steering(
 	front_track_m: float,
 	dt: float
 ) -> void:
-	# Speed-sensitive max inner lock: full 45.0 deg <= 12 km/h -> ~24.8 deg @ 32 -> ~12.4 @ 60 -> ~8.5 @ 80 -> ~6.5 @ 100 km/h
-	var speed_t: float = clampf((speed_kmh - 12.0) / 88.0, 0.0, 1.0)
-	var exp_end: float = 0.04735892  # exp(-3.05)
-	var speed_curve: float = (exp(-3.05 * speed_t) - exp_end) / (1.0 - exp_end)
+	# Speed-sensitive max inner lock: 45.0 deg <= 15 km/h -> ~28.5 @ 40 -> ~19.6 @ 60 -> ~13.5 @ 80 -> ~10.1 @ 100 km/h
+	var speed_t: float = clampf((speed_kmh - 15.0) / 85.0, 0.0, 1.0)
+	var exp_end: float = 0.13533528  # exp(-2.0)
+	var speed_curve: float = (exp(-2.0 * speed_t) - exp_end) / (1.0 - exp_end)
 	var speed_scale: float = lerpf(speed_assist_min_scale, 1.0, clampf(speed_curve, 0.0, 1.0))
 	var target_steer: float = input_steer
 
@@ -125,15 +125,15 @@ func step_steering(
 		var return_rate: float = caster_return_rate * (0.38 + 0.72 * clampf(speed_kmh / 45.0, 0.0, 1.15))
 		smooth_steer = move_toward(smooth_steer, 0.0, return_rate * dt)
 	else:
-		# Weighted heavy-coach steering rack (~0.85-1.1s center-to-lock, ~1.8-2.1s lock-to-lock)
-		var rack_rate: float = lerpf(1.22, 0.92, speed_t)
+		# Responsive heavy-coach steering rack with crisp highway authority
+		var rack_rate: float = lerpf(1.52, 1.16, speed_t)
 		if target_steer * smooth_steer < 0.0:
 			rack_rate *= 1.25  # Natural caster assistance when unwinding toward center
 		smooth_steer = move_toward(smooth_steer, target_steer, rack_rate * dt)
 
-	# Non-linear center precision shaping: gentle highway micro-corrections, full terminal lock
+	# Non-linear center precision shaping: crisp mid-turn bite + full terminal lock
 	var abs_s: float = absf(smooth_steer)
-	var shaped_mag: float = 0.48 * abs_s + 0.52 * abs_s * abs_s
+	var shaped_mag: float = 0.72 * abs_s + 0.28 * abs_s * abs_s
 	var inner_deg: float = shaped_mag * max_inner_deg * speed_scale
 	var inner_rad: float = deg_to_rad(inner_deg)
 	var outer_rad: float = 0.0
@@ -178,7 +178,7 @@ func step_esc_and_stability(
 	if grounded_wheels >= 3 and speed_mps > 3.5:
 		var yaw_rate_all: float = body.angular_velocity.dot(bus_up)
 		var spd_factor: float = clampf((speed_mps - 3.5) / 16.0, 0.0, 1.35)
-		var yaw_damp_nm: float = -yaw_rate_all * total_mass_kg * spd_factor * 0.55
+		var yaw_damp_nm: float = -yaw_rate_all * total_mass_kg * spd_factor * 0.34
 		body.apply_torque(bus_up * yaw_damp_nm)
 
 	esc_active = false

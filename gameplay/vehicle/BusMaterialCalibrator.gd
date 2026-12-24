@@ -201,16 +201,29 @@ func setup_headlight_spotlights(physics: Node3D, bus_data: Dictionary) -> void:
 
 
 func sync_headlights(headlights_on: bool, high_beam_on: bool) -> void:
-	var energy: float = 6.8 if (headlights_on and high_beam_on) else (3.8 if headlights_on else 0.0)
-	var range_m: float = 95.0 if (headlights_on and high_beam_on) else 52.0
-	var angle_deg: float = 42.0 if (headlights_on and high_beam_on) else 34.0
-	for sl: SpotLight3D in [_headlight_l, _headlight_r]:
-		if sl == null:
-			continue
-		sl.visible = headlights_on
-		sl.light_energy = energy
-		sl.spot_range = range_m
-		sl.spot_angle = angle_deg
+	var is_high: bool = headlights_on and high_beam_on
+	var energy: float = 22.0 if is_high else (10.0 if headlights_on else 0.0)
+	var range_m: float = 185.0 if is_high else 85.0
+	var angle_deg: float = 50.0 if is_high else 42.0
+	var atten: float = 0.68 if is_high else 0.85
+	var col: Color = Color(1.0, 0.985, 0.95, 1.0) if is_high else Color(1.0, 0.97, 0.91, 1.0)
+	var pitch_deg: float = -1.6 if is_high else -4.5
+	_apply_headlight_beam(_headlight_l, headlights_on, energy, range_m, angle_deg, atten, col, pitch_deg)
+	_apply_headlight_beam(_headlight_r, headlights_on, energy, range_m, angle_deg, atten, col, pitch_deg)
+
+
+func _apply_headlight_beam(sl: SpotLight3D, on: bool, energy: float, range_m: float, angle_deg: float, atten: float, col: Color, pitch_deg: float) -> void:
+	if sl == null:
+		return
+	sl.visible = on
+	sl.light_energy = energy
+	if not on:
+		return
+	sl.spot_range = range_m
+	sl.spot_angle = angle_deg
+	sl.spot_attenuation = atten
+	sl.light_color = col
+	sl.rotation_degrees.x = pitch_deg
 
 
 func get_shared_livery_material() -> StandardMaterial3D:
@@ -465,10 +478,12 @@ func _ensure_headlight_node(physics: Node3D, node_name: String, local_pos: Vecto
 		sl.name = node_name
 		physics.add_child(sl)
 	sl.position = local_pos
-	sl.rotation_degrees = Vector3(-5.0, yaw_deg, 0.0)
+	sl.rotation_degrees = Vector3(-4.5, yaw_deg, 0.0)
 	sl.shadow_enabled = false
-	sl.light_color = Color(1.0, 0.96, 0.88, 1.0)
-	sl.spot_attenuation = 1.15
+	sl.light_color = Color(1.0, 0.97, 0.91, 1.0)
+	sl.spot_range = 85.0
+	sl.spot_angle = 42.0
+	sl.spot_attenuation = 0.85
 	sl.light_energy = 0.0
 	sl.visible = false
 	return sl

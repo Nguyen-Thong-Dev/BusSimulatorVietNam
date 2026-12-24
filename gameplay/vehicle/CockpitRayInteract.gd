@@ -1,8 +1,8 @@
 extends RefCounted
 
-# Zero-Node Analytical 3D Ray-OBB Slab Interaction (v0.1.17)
+# Zero-Node Analytical 3D Ray-OBB Slab Interaction (v0.1.19)
 # Handles the 8 Btn_* cockpit dashboard switches (1P) and 7 exterior door/luggage
-# click targets (Door_Front + LuggageDoor_L1..L3/R1..R3 in ORBIT_CINEMATIC).
+# click targets (Door_Front + LuggageDoor_L1..L3/R1..R3 in CHASE_3P).
 
 const COCKPIT_BTN_NAMES: Array[String] = [
 	"Btn_Headlights",
@@ -137,7 +137,7 @@ func try_interact_cockpit(screen_pos: Vector2, cam: Camera3D, bus: Node, animato
 func try_interact_exterior(screen_pos: Vector2, cam: Camera3D, camera_rig: Node, bus: Node) -> bool:
 	if cam == null or _exterior_door_nodes.is_empty():
 		return false
-	if camera_rig != null and int(camera_rig.call("get_camera_mode")) != GameConstants.CameraMode.ORBIT_CINEMATIC:
+	if camera_rig != null and int(camera_rig.call("get_camera_mode")) != GameConstants.CameraMode.CHASE_3P:
 		return false
 
 	var ray_orig: Vector3 = cam.project_ray_origin(screen_pos)

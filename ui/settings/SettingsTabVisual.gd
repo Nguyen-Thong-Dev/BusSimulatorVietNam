@@ -1,8 +1,8 @@
 extends RefCounted
 
-# SettingsModal Tab 2: Graphics, Anti-Aliasing, HUD Scale, Mirrors & HUD (GraphicsEnvTab — v0.1.18)
-# Exposes _quality_btns (size 3) & _aa_btns (size 4) to SettingsModal, adds live HUD Scale
-# (80% - 130%) slider mapped to ProfileState.hud_scale, and upgrades 4 toggles to ToggleSwitch.
+# SettingsModal Tab 2: Graphics, Anti-Aliasing, HUD Scale, Mirrors & HUD (GraphicsEnvTab — v0.1.19)
+# Exposes _quality_btns (size 3) & _aa_btns (size 4) to SettingsModal, uniform 48px thumb-sized rows,
+# live HUD Scale (80% - 130%) slider mapped to ProfileState.hud_scale, and 48px ToggleSwitch controls.
 
 const AA_MODES: Array[String] = ["off", "fxaa", "msaa_2x", "msaa_2x_fxaa"]
 
@@ -34,24 +34,24 @@ func build(modal: Node, parent: Control) -> Control:
 	parent.add_child(box)
 
 	# Row 1: FPS Limit (30 / 60)
-	var r1: Dictionary = _modal.call("add_segmented_row", box, 2, _on_fps_selected, 42.0, 186.0, 15)
+	var r1: Dictionary = _modal.call("add_segmented_row", box, 2, _on_fps_selected, 48.0, 186.0, 16)
 	_lbl_fps_row = r1["label"] as Label
 	_fps_btns = r1["buttons"] as Array[Button]
 	_fps_btns[0].text = "30 FPS"
 	_fps_btns[1].text = "60 FPS"
 
 	# Row 2: Graphics Quality (3 buttons: Low / Mid / High -> _quality_btns)
-	var r2: Dictionary = _modal.call("add_segmented_row", box, 3, _on_quality_selected, 42.0, 186.0, 15)
+	var r2: Dictionary = _modal.call("add_segmented_row", box, 3, _on_quality_selected, 48.0, 186.0, 16)
 	_lbl_quality_row = r2["label"] as Label
 	_quality_btns = r2["buttons"] as Array[Button]
 
 	# Row 3: Anti-Aliasing (4 buttons: Off / FXAA / MSAA 2x / MSAA 2x+FXAA -> _aa_btns)
-	var r3: Dictionary = _modal.call("add_segmented_row", box, 4, _on_aa_selected, 42.0, 186.0, 14, true)
+	var r3: Dictionary = _modal.call("add_segmented_row", box, 4, _on_aa_selected, 48.0, 186.0, 14, true)
 	_lbl_aa_row = r3["label"] as Label
 	_aa_btns = r3["buttons"] as Array[Button]
 
 	# Row 4: HUD Scale (80% - 130% live mobile thumb sizing)
-	var r4: Dictionary = _modal.call("add_slider_row", box, 80.0, 130.0, 5.0, _on_hud_scale_changed, 186.0, 42.0, 16)
+	var r4: Dictionary = _modal.call("add_slider_row", box, 80.0, 130.0, 5.0, _on_hud_scale_changed, 186.0, 48.0, 17)
 	_lbl_hud_scale = r4["label"] as Label
 	_lbl_hud_scale_val = r4["value_label"] as Label
 	_slider_hud_scale = r4["slider"] as HSlider
@@ -177,7 +177,7 @@ func _make_row_label(parent: Control, min_w: float) -> Label:
 
 
 func _add_switch(parent: Control, cb: Callable) -> Button:
-	var sw: Button = _modal.call("create_toggle_switch", "", 42.0, 15, cb, 160.0) as Button
+	var sw: Button = _modal.call("create_toggle_switch", "", 48.0, 16, cb, 160.0) as Button
 	sw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(sw)
 	return sw

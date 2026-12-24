@@ -174,19 +174,19 @@ func _run_all() -> void:
 	var loc_diag: String = "missing"
 	if loc != null:
 		var def_lang: String = str(loc.call("get_language"))
-		var sub_vi: String = str(loc.call("t", "app_subtitle_v0118"))
+		var sub_vi: String = str(loc.call("t", "app_subtitle_v0119"))
 		var zone_vi: String = str(loc.call("get_zone_label", "highway"))
 		var vnd_fmt: String = str(loc.call("format_vnd", 25000000, true))
 		var tips_vi: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "en", false)
-		var sub_en: String = str(loc.call("t", "app_subtitle_v0118"))
+		var sub_en: String = str(loc.call("t", "app_subtitle_v0119"))
 		var zone_en: String = str(loc.call("get_zone_label", "highway"))
 		var tips_en: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "vi", false)
 		loc_ok = (
 			def_lang == "vi"
-			and sub_vi == "Xe Khách 45 Chỗ - v0.1.18"
-			and sub_en.contains("v0.1.18")
+			and sub_vi == "Xe Khách 45 Chỗ - v0.1.19"
+			and sub_en.contains("v0.1.19")
 			and zone_vi == "Quốc Lộ 4 Làn"
 			and zone_en == "4-Lane Highway"
 			and vnd_fmt == "25.000.000 đ"
@@ -205,8 +205,8 @@ func _run_all() -> void:
 		eb.emit_signal("ui_sfx_requested", "ui_confirm")
 
 	_check(
-		"Check 1a: project.godot version 0.1.18, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		cfg_ver == "0.1.18" and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		"Check 1a: project.godot version 0.1.19, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
+		cfg_ver == "0.1.19" and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = (cfg_ver == "0.1.18" and splash_sub_txt.contains("v0.1.18"))
+				splash_sub_ok = (cfg_ver == "0.1.19" and splash_sub_txt.contains("v0.1.19"))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")
@@ -505,7 +505,7 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.18 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
+		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.19 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
 		splash_pure_2d and splash_sub_ok and slides_loaded_cnt == 3 and emblem_loaded and warmed_shaders >= 57 and queue_first_path == "res://scenes/MainMenu.tscn" and splash_clean_orphans,
 		"pure2d=%s sub='%s' slides=%d/3 emblem=%s shaders=%d q0='%s' clean=%s" % [
 			str(splash_pure_2d), splash_sub_txt, slides_loaded_cnt, str(emblem_loaded),
@@ -807,8 +807,8 @@ func _run_all() -> void:
 				var page_r: Rect2 = page.get_global_rect()
 				var fit_this: bool = (
 					no_scroll
-					and card_r.size.x <= 864.0
-					and card_r.size.y <= 604.0
+					and card_r.size.x <= 904.0
+					and card_r.size.y <= 644.0
 					and card_r.position.x >= -1.0
 					and card_r.position.y >= -1.0
 					and card_r.end.x <= vp_size.x + 1.0
@@ -833,7 +833,7 @@ func _run_all() -> void:
 		]
 
 	_check(
-		"Check 5c: Pause -> 5-Tab SettingsModal (TAB_DRIVING=0..TAB_OTHER=4) handoff without unpausing & zero-scroll SettingsCard <= 864x604 across all 5 tabs (v0.1.18 hud_scale compat)",
+		"Check 5c: Pause -> 5-Tab SettingsModal (TAB_DRIVING=0..TAB_OTHER=4) handoff without unpausing & zero-scroll SettingsCard <= 904x644 across all 5 tabs (v0.1.19 sizing compat)",
 		tab_consts_ok and handoff_ok and tabs_fit_ok and resume_after_settings_ok,
 		tab_diag
 	)

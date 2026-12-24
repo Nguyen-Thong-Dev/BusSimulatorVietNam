@@ -10,8 +10,8 @@ const _RoadProfileScript := preload("res://gameplay/vehicle/RoadMicroProfile.gd"
 const GRAVITY_MPS2: float = 9.81
 const WHEEL_COUNT: int = 4
 const ARC_RAY_OFFSET_Z: float = 0.26
-const MAX_VISUAL_BUMP_M: float = 0.105
-const MAX_VISUAL_DROOP_M: float = 0.115
+const MAX_VISUAL_BUMP_M: float = 0.14
+const MAX_VISUAL_DROOP_M: float = 0.18
 const BUMP_SOUND_COOLDOWN_SEC: float = 0.18
 
 # --- Vehicle Dimensions & Wheel Geometry ---
@@ -40,20 +40,21 @@ var fuel_cog_local: Vector3 = Vector3(0.0, 0.62, -0.80)
 
 # --- Polytropic ECAS 6-Bellows Air Suspension Specs ---
 var suspension_system_name: String = "Bau Hoi Khi Nen ECAS 6 Bong (2 Truoc + 4 Sau)"
-var rest_length_m: float = 0.42
-var max_travel_m: float = 0.26
+var rest_length_m: float = 0.48
+var max_travel_m: float = 0.32
+var ride_height_lift_m: float = 0.06
 var front_stiffness_n_m: float = 155000.0
 var rear_stiffness_n_m: float = 235000.0
-var polytropic_gamma: float = 1.32
-var front_air_height_m: float = 0.385
-var rear_air_height_m: float = 0.340
+var polytropic_gamma: float = 1.48
+var front_air_height_m: float = 0.320
+var rear_air_height_m: float = 0.300
 var air_atm_ratio: float = 0.16
 var bump_damping: float = 16500.0
 var rebound_damping: float = 23500.0
-var bump_damping_ratio: float = 0.28
-var rebound_damping_ratio: float = 0.62
-var damper_blowoff_vel_mps: float = 0.28
-var damper_blowoff_slope: float = 0.38
+var bump_damping_ratio: float = 0.44
+var rebound_damping_ratio: float = 0.30
+var damper_blowoff_vel_mps: float = 0.62
+var damper_blowoff_slope: float = 0.62
 var front_arb_n_m: float = 108000.0
 var rear_arb_n_m: float = 88000.0
 var auto_level_rate: float = 0.40
@@ -80,12 +81,12 @@ var wheel_driven: Array[bool] = [false, false, true, true]
 var wheel_dual: Array[bool] = [false, false, true, true]
 
 var w_grounded: Array[bool] = [false, false, false, false]
-var w_comp: PackedFloat32Array = PackedFloat32Array([0.13, 0.13, 0.13, 0.13])
-var w_prev_comp: PackedFloat32Array = PackedFloat32Array([0.13, 0.13, 0.13, 0.13])
+var w_comp: PackedFloat32Array = PackedFloat32Array([0.16, 0.16, 0.16, 0.16])
+var w_prev_comp: PackedFloat32Array = PackedFloat32Array([0.16, 0.16, 0.16, 0.16])
 var w_comp_vel: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var w_normal_n: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var w_bellows_bar: PackedFloat32Array = PackedFloat32Array([5.0, 5.0, 5.2, 5.2])
-var w_vis_offset_y: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var w_vis_offset_y: PackedFloat32Array = PackedFloat32Array([-0.06, -0.06, -0.06, -0.06])
 var w_bump_sound_cd: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 var w_contact_pt: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var w_contact_nrm: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
@@ -102,7 +103,7 @@ func init_preallocated_wheel_states() -> void:
 		wheel_states.append({
 			"name": wheel_names[i],
 			"grounded": false,
-			"compression_m": 0.11,
+			"compression_m": 0.16,
 			"compression_ratio": 0.5,
 			"compression_vel": 0.0,
 			"normal_force_n": 0.0,
@@ -116,7 +117,7 @@ func init_preallocated_wheel_states() -> void:
 			"contact_normal": Vector3.UP,
 			"abs_active": false,
 			"tcs_active": false,
-			"visual_offset_y": 0.0,
+			"visual_offset_y": -ride_height_lift_m,
 			"steered": wheel_steered[i],
 			"driven": wheel_driven[i],
 			"dual": wheel_dual[i],
@@ -142,10 +143,10 @@ func ensure_chassis_collider(body: RigidBody3D) -> void:
 		chassis_collider.name = "ChassisCollider"
 		body.add_child(chassis_collider)
 	var box := BoxShape3D.new()
-	# 12.18m x 2.46m x 3.22m spanning Y = 0.34..3.56m (clears 0.30m skirt & 13cm beveled curbs)
-	box.size = Vector3(maxf(width_m - 0.04, 2.2), maxf(height_m - 0.34, 2.8), length_m)
+	# 12.02m x 2.46m x 3.12m spanning Y = 0.44..3.56m (+6cm lift -> 0.50m world clearance over washboard & potholes)
+	box.size = Vector3(maxf(width_m - 0.04, 2.2), maxf(height_m - 0.44, 2.7), length_m - 0.16)
 	chassis_collider.shape = box
-	chassis_collider.position = Vector3(0.0, 0.34 + box.size.y * 0.5, 0.05)
+	chassis_collider.position = Vector3(0.0, 0.44 + box.size.y * 0.5, 0.05)
 
 func configure(bus_data: Dictionary) -> void:
 	var dims: Dictionary = _as_dict(bus_data.get("dimensions"))
@@ -179,6 +180,7 @@ func configure(bus_data: Dictionary) -> void:
 		suspension_system_name = str(sus.get("system_name", suspension_system_name))
 		rest_length_m = maxf(float(sus.get("rest_length_m", rest_length_m)), 0.20)
 		max_travel_m = maxf(float(sus.get("max_travel_m", max_travel_m)), 0.12)
+		ride_height_lift_m = clampf(float(sus.get("ride_height_lift_m", ride_height_lift_m)), 0.0, 0.14)
 		front_stiffness_n_m = maxf(float(sus.get("front_stiffness_n_m", front_stiffness_n_m)), 30000.0)
 		rear_stiffness_n_m = maxf(float(sus.get("rear_stiffness_n_m", rear_stiffness_n_m)), 40000.0)
 		polytropic_gamma = clampf(float(sus.get("polytropic_gamma", polytropic_gamma)), 1.0, 2.0)
@@ -298,7 +300,7 @@ func step_wheel_rays_and_suspension(body: RigidBody3D, space_state: PhysicsDirec
 
 	var sag_nom: float = max_travel_m * 0.5
 	var droop_max: float = max_travel_m - sag_nom
-	var ray_start_offset_y: float = rest_length_m
+	var ray_start_offset_y: float = rest_length_m - ride_height_lift_m
 	var max_ray_len: float = rest_length_m + wheel_radius_m + droop_max
 	var down_dir: Vector3 = -bus_up
 	# High-speed deterministic road micro-profile fades smoothly in from 1.5..6.0 m/s (0.0 at rest)
@@ -352,29 +354,30 @@ func step_wheel_rays_and_suspension(body: RigidBody3D, space_state: PhysicsDirec
 			w_comp_vel[i] = clampf((clamped_comp - w_prev_comp[i]) / dt, -4.0, 4.0)
 			w_contact_pt[i] = best_pt
 			w_contact_nrm[i] = best_nrm
-			w_vis_offset_y[i] = clampf((clamped_comp + kneel_drop) - sag_nom, -MAX_VISUAL_DROOP_M, MAX_VISUAL_BUMP_M)
+			w_vis_offset_y[i] = clampf((clamped_comp + kneel_drop) - sag_nom - ride_height_lift_m, -MAX_VISUAL_DROOP_M - ride_height_lift_m, MAX_VISUAL_BUMP_M)
 			grounded_wheels += 1
-			if w_comp_vel[i] > 0.42 and w_bump_sound_cd[i] <= 0.0 and EventBus != null:
+			if w_comp_vel[i] > 0.35 and w_bump_sound_cd[i] <= 0.0 and EventBus != null:
 				w_bump_sound_cd[i] = BUMP_SOUND_COOLDOWN_SEC
-				EventBus.bus_suspension_bump.emit(i, clampf((w_comp_vel[i] - 0.38) / 2.2, 0.12, 1.0))
+				EventBus.bus_suspension_bump.emit(i, clampf((w_comp_vel[i] - 0.30) / 2.0, 0.15, 1.0))
 		else:
 			w_grounded[i] = false
 			w_comp[i] = move_toward(w_comp[i], 0.0, dt * 1.6)
 			w_comp_vel[i] = 0.0
 			w_normal_n[i] = 0.0
 			w_bellows_bar[i] = 0.8
-			w_vis_offset_y[i] = clampf(w_comp[i] - sag_nom, -MAX_VISUAL_DROOP_M, MAX_VISUAL_BUMP_M)
+			w_vis_offset_y[i] = clampf(w_comp[i] - sag_nom - ride_height_lift_m, -MAX_VISUAL_DROOP_M - ride_height_lift_m, MAX_VISUAL_BUMP_M)
 
 	# Compute live tangent air-spring stiffness k_eff for load-invariant ECAS tuning & damping
 	var k_eff_f: float = polytropic_gamma * eq_corner_front_n * (1.0 + air_atm_ratio) / maxf(front_air_height_m, 0.10)
 	var k_eff_r: float = polytropic_gamma * eq_corner_rear_n * (1.0 + air_atm_ratio) / maxf(rear_air_height_m, 0.10)
 
-	# ECAS Auto-Leveling slow trim integration when level and steady (zero drift during braking/launch)
-	if grounded_wheels == 4 and not kneeling_enabled and absf(body_roll_deg) < 3.5 and absf(g_lon) < 0.08:
+	# ECAS Auto-Leveling slow trim integration only when level, vertically steady & near ride height
+	if grounded_wheels == 4 and not kneeling_enabled and absf(body_roll_deg) < 3.5 and absf(g_lon) < 0.08 and absf(body.linear_velocity.dot(bus_up)) < 0.05:
 		var front_avg_excess: float = 0.5 * (w_comp[0] + w_comp[1]) - sag_nom
 		var rear_avg_excess: float = 0.5 * (w_comp[2] + w_comp[3]) - sag_nom
-		ecas_front_trim_n = clampf(ecas_front_trim_n + front_avg_excess * k_eff_f * auto_level_rate * dt, -12000.0, 12000.0)
-		ecas_rear_trim_n = clampf(ecas_rear_trim_n + rear_avg_excess * k_eff_r * auto_level_rate * dt, -14000.0, 14000.0)
+		if absf(front_avg_excess) < 0.045 and absf(rear_avg_excess) < 0.045:
+			ecas_front_trim_n = clampf(ecas_front_trim_n + front_avg_excess * k_eff_f * auto_level_rate * dt, -12000.0, 12000.0)
+			ecas_rear_trim_n = clampf(ecas_rear_trim_n + rear_avg_excess * k_eff_r * auto_level_rate * dt, -14000.0, 14000.0)
 
 	# Front & Rear Anti-Roll Bar Forces (Front stiffer than Rear for planted neutral-understeer balance)
 	var arb_f: float = front_arb_n_m * (w_comp[0] - w_comp[1])
@@ -390,7 +393,7 @@ func step_wheel_rays_and_suspension(body: RigidBody3D, space_state: PhysicsDirec
 		var trim_n: float = ecas_front_trim_n if is_front else ecas_rear_trim_n
 		var spring_n: float = eval_polytropic_air_spring(f_eq, h_air, w_comp[i]) + trim_n
 
-		# Load-scaled asymmetric digressive hydraulic damping (soft bump 0.28, controlled rebound 0.62, blow-off knee 0.28 m/s)
+		# Load-scaled asymmetric digressive hydraulic damping (expressive bump 0.44, buoyant rebound 0.30, blow-off 0.62 m/s)
 		var m_corner: float = maxf(f_eq / GRAVITY_MPS2, 500.0)
 		var c_crit: float = 2.0 * sqrt(k_eff * m_corner)
 		var c_vel: float = w_comp_vel[i]
@@ -415,7 +418,7 @@ func reset_on_teleport() -> void:
 		w_comp[i] = sag_nom
 		w_prev_comp[i] = sag_nom
 		w_comp_vel[i] = 0.0
-		w_vis_offset_y[i] = 0.0
+		w_vis_offset_y[i] = -ride_height_lift_m
 		w_bump_sound_cd[i] = 0.0
 	prime_ecas_trim()
 

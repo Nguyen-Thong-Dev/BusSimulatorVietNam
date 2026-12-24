@@ -1,9 +1,9 @@
 extends RefCounted
 
 # Responsive Commercial Mobile BUSSID x ToE3 HUD Layout Geometry, Live hud_scale (0.80..1.30),
-# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.18)
-# - 19.5:9 Mobile First: 244px wheel, 124x148 Brake & 118x168 Gas Banana-3 pads, 56px borderless discs
-# - 16:9 1P Cockpit Clearance: 0.00% MirrorSurface_L overlap & 0/8 3D Btn_* switch overlap (L & R steer)
+# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.19)
+# - Uniform Thumb-Sized Buttons Matching D/R Shifter (Wheel, Pedals & D/R+A/M Unchanged)
+# - 16:9 1P Cockpit Clearance: 0.00% MirrorSurface_L overlap (end.x<=78 < 82.6px) & 0/8 3D Btn_* overlap
 # - Guarded DisplayServer.get_display_safe_area() on non-headless mobile (SCEN-v0.1.6-P2-01)
 
 const DIRTY_STATIC: int = 1
@@ -61,7 +61,7 @@ var rect_more_drawer_bar: Rect2 = Rect2()
 var rect_luggage: Rect2 = Rect2()
 var rect_kneel: Rect2 = Rect2()
 var rect_mirror: Rect2 = Rect2()
-var rect_quick_look: Rect2 = Rect2()
+var rect_seat_adjust: Rect2 = Rect2()
 var rect_rescue: Rect2 = Rect2()
 var rect_telemetry: Rect2 = Rect2()
 var rect_clean_drawer_right: Rect2 = Rect2()
@@ -155,26 +155,29 @@ func update_layout(
 	drawn_hud_scale = hs
 	drawn_is_tipped = is_tipped
 
-	# 1. Top-Left Pause / Eye / Clock stacked vertically (16:9 end.x <= 68px -> 0.00% MirrorSurface_L overlap even at hud_scale=1.30)
-	var top_btn_sz: float = clampf(46.0 * hs, 38.0, 48.0) if compact_aspect else clampf(50.0 * hs, 40.0, 62.0)
+	# 1. Top-Left Pause / Eye / Clock stacked vertically (16:9 end.x <= 68px < 68.99px MirrorSurface_L across hud_scale 0.80..1.30!)
+	var tl_x: float = maxf(6.0 if compact_aspect else 14.0, safe_margins.x + (6.0 if compact_aspect else 10.0))
+	var top_btn_sz: float = clampf(54.0 * hs, 44.0, 62.0) if compact_aspect else clampf(58.0 * hs, 46.0, 68.0)
 	var top_btn_gap: float = 6.0 if compact_aspect else 8.0
-	rect_pause = Rect2(pad_l, pad_top, top_btn_sz, top_btn_sz)
-	rect_eye_clean = Rect2(pad_l, pad_top + top_btn_sz + top_btn_gap, top_btn_sz, top_btn_sz)
-	var clock_w: float = clampf(54.0 * hs, 46.0, 54.0) if compact_aspect else clampf(64.0 * hs, 52.0, 78.0)
-	var clock_h: float = clampf(20.0 * hs, 18.0, 24.0) if compact_aspect else clampf(24.0 * hs, 20.0, 30.0)
-	rect_clock = Rect2(pad_l, rect_eye_clean.end.y + top_btn_gap, clock_w, clock_h)
+	rect_pause = Rect2(tl_x, pad_top, top_btn_sz, top_btn_sz)
+	rect_eye_clean = Rect2(tl_x, pad_top + top_btn_sz + top_btn_gap, top_btn_sz, top_btn_sz)
+	var clock_w: float = clampf(54.0 * hs, 46.0, 62.0) if compact_aspect else clampf(70.0 * hs, 56.0, 82.0)
+	var clock_h: float = clampf(22.0 * hs, 18.0, 26.0) if compact_aspect else clampf(26.0 * hs, 22.0, 32.0)
+	rect_clock = Rect2(tl_x, rect_eye_clean.end.y + top_btn_gap, clock_w, clock_h)
 
-	# 2. Top-Right Enlarged 2D Route Mini-Map (252x126 on 19.5:9, 216x110 on 16:9) + large Zoom +/- discs
+	# 2. Top-Right Enlarged 2D Route Mini-Map (252x134 on 19.5:9, 216x116 on 16:9) + thumb-sized Zoom +/- discs
 	var map_w: float = clampf(216.0 * hs, 174.0, 258.0) if compact_aspect else clampf(252.0 * hs, 200.0, 306.0)
-	var map_h: float = clampf(110.0 * hs, 90.0, 130.0) if compact_aspect else clampf(126.0 * hs, 102.0, 150.0)
+	var map_h: float = clampf(116.0 * hs, 96.0, 138.0) if compact_aspect else clampf(134.0 * hs, 110.0, 160.0)
 	var map_hdr_h: float = clampf(22.0 * hs, 18.0, 26.0) if compact_aspect else clampf(24.0 * hs, 20.0, 28.0)
 	var map_x: float = vp.x - pad_r - map_w
 	rect_minimap = Rect2(map_x, pad_top, map_w, map_h)
 	rect_minimap_hdr = Rect2(map_x, pad_top, map_w, map_hdr_h)
 	rect_minimap_view = Rect2(map_x, pad_top + map_hdr_h, map_w, map_h - map_hdr_h)
-	var zoom_sz: float = clampf(28.0 * hs, 24.0, 34.0) if compact_aspect else clampf(32.0 * hs, 26.0, 40.0)
-	rect_minimap_zoom_in = Rect2(rect_minimap.end.x - zoom_sz - 6.0, rect_minimap_view.position.y + 6.0, zoom_sz, zoom_sz)
-	rect_minimap_zoom_out = Rect2(rect_minimap.end.x - zoom_sz - 6.0, rect_minimap_view.end.y - zoom_sz - 6.0, zoom_sz, zoom_sz)
+	var zoom_sz: float = clampf((38.0 if compact_aspect else 42.0) * hs, 32.0, 48.0)
+	zoom_sz = minf(zoom_sz, maxf(24.0, (rect_minimap_view.size.y - 12.0) * 0.5))
+	var z_pad: float = clampf((rect_minimap_view.size.y - zoom_sz * 2.0) * 0.30, 3.0, 6.0)
+	rect_minimap_zoom_in = Rect2(rect_minimap.end.x - zoom_sz - 6.0, rect_minimap_view.position.y + z_pad, zoom_sz, zoom_sz)
+	rect_minimap_zoom_out = Rect2(rect_minimap.end.x - zoom_sz - 6.0, rect_minimap_view.end.y - zoom_sz - z_pad, zoom_sz, zoom_sz)
 
 	# 3. Top-Center-Right Enlarged Borderless Telemetry Strip (clear of MirrorSurface_L & Mini-Map)
 	var strip_w: float = clampf(360.0 * hs, 306.0, 416.0) if compact_aspect else clampf(398.0 * hs, 336.0, 468.0)
@@ -184,12 +187,12 @@ func update_layout(
 	strip_w = minf(strip_w, maxf(240.0, rect_minimap.position.x - 10.0 - strip_x))
 	rect_cluster_pill = Rect2(strip_x, pad_top, strip_w, strip_h)
 
-	# 4. Center-Top Alert / Toast Banner (strictly clear of MirrorSurface_L, TelemetryOverlay & Strip)
+	# 4. Center-Top Larger Alert / Toast Banner (50px tall, end.y <= 74px -> strictly above TelemetryOverlay Y=126px)
 	var banner_left: float = mirror_clear_x + 8.0
 	var banner_avail_w: float = maxf(210.0, rect_cluster_pill.position.x - 12.0 - banner_left)
-	var banner_w: float = minf(440.0, banner_avail_w)
+	var banner_w: float = minf(520.0, banner_avail_w)
 	var banner_x: float = banner_left + (banner_avail_w - banner_w) * 0.5
-	rect_banner = Rect2(banner_x, pad_top + 12.0, banner_w, 36.0)
+	rect_banner = Rect2(banner_x, pad_top + 8.0, banner_w, 50.0)
 
 	# 5. Steering Wheel, Buttons, Tilt Gyro & Turn Signal Tiles
 	var compact_right_steer: bool = compact_aspect and (not steer_side_left)
@@ -218,8 +221,8 @@ func update_layout(
 	rect_gyro_bar = Rect2(steer_x, rect_steer_box.end.y - gyro_bar_h, steer_size, gyro_bar_h)
 	rect_gyro_cal = Rect2(steer_x, rect_gyro_bar.position.y - gyro_cal_h - 8.0, steer_size, gyro_cal_h)
 
-	var turn_w: float = clampf(62.0 * hs, 52.0, 70.0) if compact_right_steer else (clampf(66.0 * hs, 52.0, 80.0) if compact_aspect else clampf(76.0 * hs, 60.0, 94.0))
-	var turn_h: float = clampf(36.0 * hs, 30.0, 42.0) if compact_right_steer else (clampf(40.0 * hs, 32.0, 48.0) if compact_aspect else clampf(48.0 * hs, 38.0, 58.0))
+	var turn_w: float = minf(clampf(64.0 * hs, 54.0, 72.0), (steer_size - 6.0) * 0.5) if compact_right_steer else (clampf(72.0 * hs, 58.0, 86.0) if compact_aspect else clampf(82.0 * hs, 64.0, 100.0))
+	var turn_h: float = clampf(40.0 * hs, 34.0, 46.0) if compact_right_steer else (clampf(46.0 * hs, 36.0, 54.0) if compact_aspect else clampf(52.0 * hs, 42.0, 62.0))
 	var turn_y: float = (steer_y - turn_h - 12.0) if compact_right_steer else (steer_y - turn_h - (8.0 if compact_aspect else 10.0))
 	var turn_inset: float = 0.0 if compact_right_steer else (8.0 if compact_aspect else 10.0)
 	if turn_inset * 2.0 + turn_w * 2.0 + 10.0 > steer_size:
@@ -229,11 +232,12 @@ func update_layout(
 
 	# 6. Banana-3 Pedals & Horizontal Sculpted Shifter Directly ABOVE Pedals
 	# 16:9 Left-Hand: Brake (1054..1154, 590..708), Gas (1170..1266, 574..708), Shifter X>=1118 Y=526..566 -> 0/8 3D switch overlap!
-	var brake_w: float = clampf(100.0 * hs, 84.0, 122.0) if compact_aspect else clampf(124.0 * hs, 100.0, 152.0)
-	var brake_h: float = clampf(118.0 * hs, 98.0, 144.0) if compact_aspect else clampf(148.0 * hs, 118.0, 180.0)
-	var gas_w: float = clampf(96.0 * hs, 80.0, 118.0) if compact_aspect else clampf(118.0 * hs, 96.0, 144.0)
-	var gas_h: float = clampf(134.0 * hs, 112.0, 162.0) if compact_aspect else clampf(168.0 * hs, 134.0, 204.0)
-	var pedal_gap: float = clampf(16.0 * hs, 12.0, 20.0)
+	# 19.5:9 hs=1.00 identical (124x148 Brake, 118x168 Gas); hs=1.30 upper clamps clear Btn_Retarder (1246,543)!
+	var brake_w: float = clampf(100.0 * hs, 84.0, 122.0) if compact_aspect else clampf(124.0 * hs, 100.0, 142.0)
+	var brake_h: float = clampf(118.0 * hs, 98.0, 144.0) if compact_aspect else clampf(148.0 * hs, 118.0, 162.0)
+	var gas_w: float = clampf(96.0 * hs, 80.0, 118.0) if compact_aspect else clampf(118.0 * hs, 96.0, 138.0)
+	var gas_h: float = clampf(134.0 * hs, 112.0, 162.0) if compact_aspect else clampf(168.0 * hs, 134.0, 200.0)
+	var pedal_gap: float = clampf(16.0 * hs, 12.0, 20.0 if compact_aspect else 16.0)
 
 	var gas_x: float = 0.0
 	var brake_x: float = 0.0
@@ -276,14 +280,15 @@ func update_layout(
 	rect_auto_gears.append(rect_auto_d)
 	rect_auto_gears.append(rect_auto_r)
 
-	# 7. Left Primary Circular Action Stack (ONLY 3 clean big discs above Turn Signals!)
+	# 7. Left Primary Circular Action Stack (3 thumb-sized discs matching D/R shifter, strictly below MirrorSurface_L on 16:9!)
 	var left_anchor_y: float = (turn_y if steer_side_left else shift_y) - 10.0
-	var avail_left_h: float = maxf(114.0, left_anchor_y - (rect_clock.end.y + 8.0))
+	var left_min_top: float = maxf(rect_clock.end.y + 8.0, 188.0 if compact_aspect else 0.0)
+	var avail_left_h: float = maxf(114.0, left_anchor_y - left_min_top)
 	var left_gap: float = clampf((8.0 if compact_aspect else 10.0) * hs, 6.0, 12.0)
-	var left_circ: float = clampf((48.0 if compact_aspect else 56.0) * hs, 40.0, 66.0)
+	var left_circ: float = clampf(54.0 * hs, 44.0, 64.0) if compact_aspect else clampf(62.0 * hs, 48.0, 72.0)
 	if left_circ * 3.0 + left_gap * 2.0 > avail_left_h:
 		left_gap = 6.0
-		left_circ = clampf((avail_left_h - left_gap * 2.0) / 3.0, 34.0, left_circ)
+		left_circ = clampf((avail_left_h - left_gap * 2.0) / 3.0, 36.0, left_circ)
 
 	var row3_y: float = left_anchor_y - left_circ
 	var row2_y: float = row3_y - left_circ - left_gap
@@ -296,7 +301,7 @@ func update_layout(
 	if rect_horn_btns.size() != 3:
 		rect_horn_btns = [Rect2(), Rect2(), Rect2()]
 	var horn_base_x: float = pad_l + ((left_circ + 8.0) if (hud_clean_mode and clean_expand_left) else 0.0)
-	var toggle_sz: float = clampf((26.0 if compact_aspect else 30.0) * hs, 22.0, 34.0)
+	var toggle_sz: float = clampf((38.0 if compact_aspect else 42.0) * hs, 32.0, 48.0)
 	var toggle_y: float = row3_y + (left_circ - toggle_sz) * 0.5
 	if horn_row_expanded:
 		var h_gap: float = 8.0
@@ -314,9 +319,9 @@ func update_layout(
 	# Safety Auto-Surface: pulsing crimson Rescue on left edge whenever bus is tipped
 	rect_rescue_auto = Rect2(pad_l + left_circ + left_gap, row2_y, left_circ, left_circ) if is_tipped else Rect2()
 
-	# 8. Right Primary Stack (2 rows of 3 big discs below Mini-Map = ONLY 6 primary circles!)
-	# 16:9 hs=1.00: Y=126..230 (215px+ ABOVE 8 3D switches!); More drawer Y=242..286 (159px+ ABOVE!)
-	var r_circ: float = clampf((48.0 if compact_aspect else 56.0) * hs, 40.0, 64.0)
+	# 8. Right Primary Stack (2 rows of 3 thumb-sized discs below Mini-Map = 6 primary circles)
+	# 16:9 hs=1.30: Y=154..288 (156px+ ABOVE 8 3D switches!); More drawer Y=298..356 (88px+ ABOVE!)
+	var r_circ: float = clampf(54.0 * hs, 44.0, 62.0) if compact_aspect else clampf(62.0 * hs, 48.0, 70.0)
 	var r_gap: float = clampf((8.0 if compact_aspect else 10.0) * hs, 6.0, 12.0)
 	var r_y1: float = rect_minimap.end.y + (6.0 if compact_aspect else 10.0)
 	var r_y2: float = r_y1 + r_circ + r_gap
@@ -333,10 +338,10 @@ func update_layout(
 	rect_more_drawer = Rect2(r_x0 + (r_circ + r_gap) * 2.0, r_y2, r_circ, r_circ)
 	rect_right_drawer_toggle = rect_more_drawer
 
-	# More (...) Horizontal Utility Drawer (6 sleek 50px / 44px discs directly below Row 2)
-	var util_circ: float = clampf((44.0 if compact_aspect else 50.0) * hs, 36.0, 56.0)
+	# More (...) Horizontal Utility Drawer (6 thumb-sized discs: Luggage, Kneel, Mirror, Seat/Mirror, Rescue, Telemetry)
+	var util_circ: float = clampf(50.0 * hs, 42.0, 58.0) if compact_aspect else clampf(58.0 * hs, 46.0, 66.0)
 	var util_gap: float = clampf((6.0 if compact_aspect else 8.0) * hs, 5.0, 10.0)
-	var util_y: float = r_y2 + r_circ + 12.0
+	var util_y: float = r_y2 + r_circ + 10.0
 	if more_drawer_expanded:
 		var u_total_w: float = 6.0 * util_circ + 5.0 * util_gap
 		var u_x0: float = vp.x - pad_r - u_total_w
@@ -344,7 +349,7 @@ func update_layout(
 		rect_luggage = Rect2() if hide_aux else Rect2(u_x0, util_y, util_circ, util_circ)
 		rect_kneel = Rect2() if hide_aux else Rect2(u_x0 + (util_circ + util_gap), util_y, util_circ, util_circ)
 		rect_mirror = Rect2(u_x0 + (util_circ + util_gap) * 2.0, util_y, util_circ, util_circ)
-		rect_quick_look = Rect2(u_x0 + (util_circ + util_gap) * 3.0, util_y, util_circ, util_circ)
+		rect_seat_adjust = Rect2(u_x0 + (util_circ + util_gap) * 3.0, util_y, util_circ, util_circ)
 		rect_rescue = Rect2(u_x0 + (util_circ + util_gap) * 4.0, util_y, util_circ, util_circ)
 		rect_telemetry = Rect2(u_x0 + (util_circ + util_gap) * 5.0, util_y, util_circ, util_circ)
 	else:
@@ -352,7 +357,7 @@ func update_layout(
 		rect_luggage = Rect2()
 		rect_kneel = Rect2()
 		rect_mirror = Rect2()
-		rect_quick_look = Rect2()
+		rect_seat_adjust = Rect2()
 		rect_rescue = rect_rescue_auto
 		rect_telemetry = Rect2()
 
@@ -393,7 +398,8 @@ func get_layout_rects_dict() -> Dictionary:
 		"turn_l": rect_turn_l,
 		"hazard": rect_hazard,
 		"turn_r": rect_turn_r,
-		"quick_look": rect_quick_look,
+		"seat_adjust": rect_seat_adjust,
+		"quick_look": Rect2(),
 		"lights": rect_lights,
 		"wiper": rect_wiper,
 		"mirror": rect_mirror,
@@ -483,7 +489,7 @@ func evaluate_dirty_layers(
 		| (int(top.parking_brake) << 18) | (int(top.headlights_on) << 19) | (int(top.high_beam_on) << 20)
 		| (((turn_dir + 1) & 3) << 21) | (int(hazard_on) << 23) | ((int(top.wiper_level) & 7) << 24)
 		| (int(top.door_front_open) << 27) | (int(top.luggage_any_open) << 28) | (int(top.is_kneeling) << 29)
-		| (int(actions.sent_quick_look_dir != 0) << 30) | (int(low_air_blink) << 31)
+		| (int(actions.is_seat_panel_open()) << 30) | (int(low_air_blink) << 31)
 		| (int(tl_lit) << 32) | (int(hz_lit) << 33) | (int(tr_lit) << 34)
 		| (int(actions.sent_horn_active) << 35) | ((int(actions.selected_horn_idx) & 3) << 36)
 		| (int(final_thr > 0.01) << 38) | (int(final_brk > 0.01) << 39)

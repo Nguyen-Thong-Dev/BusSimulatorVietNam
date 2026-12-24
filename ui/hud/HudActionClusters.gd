@@ -2,7 +2,7 @@ extends RefCounted
 
 # Decluttered Left (3-Disc) & Right (2x3 6-Disc + More Utility Drawer) Borderless Glass
 # BUSSID Action Clusters, Multi-Touch Routing (DEVICE_ID_EMULATION Guarded), Keyboard
-# Shortcuts, Horn/Quick-Look & 1P/Orbit World-Tap Passthrough (v0.1.18)
+# Shortcuts, 3P Pinch/Wheel Zoom, Seat/Mirror Adjuster & 1P/3P/Cinematic World-Tap (v0.1.19)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
@@ -14,7 +14,6 @@ const _PedalsScript := preload("res://ui/hud/HudPedalsGearbox.gd")
 const MOUSE_FINGER_ID: int = -100
 const TAP_MAX_DIST_PX: float = 10.0
 const TAP_MAX_TIME_SEC: float = 0.28
-const QUICK_LOOK_TAP_SEC: float = 0.22
 const HORN_IDS: Array[String] = ["horn_1", "horn_2", "horn_3"]
 
 # Bound sibling submodule refs (all nulled in cleanup() on _exit_tree -> zero ref cycles)
@@ -33,67 +32,38 @@ var right_drawer_expanded: bool = false
 var selected_horn_idx: int = 0
 var active_horn_id: String = "horn_1"
 
-# Multi-touch & Horn / Quick-Look State
+# Multi-touch, 2-Finger Pinch Zoom & Horn State
 var active_fingers: Dictionary = {}
 var pressed_btn_id: String = ""
 var touch_horn_active: bool = false
 var key_horn_active: bool = false
 var sent_horn_active: bool = false
 var sent_horn_id: String = "horn_1"
-
-var quick_look_hold_touch: bool = false
-var quick_look_hold_key: bool = false
-var quick_look_toggled: bool = false
-var sent_quick_look_dir: int = 0
+var _prev_pinch_dist: float = -1.0
 
 
 func setup(hud: Control, lay: _LayoutScript, top: _TopClusterScript, minimap: _MiniMapScript, steering: _SteeringScript, pedals: _PedalsScript) -> void:
-	_hud = hud
-	_lay = lay
-	_top = top
-	_minimap = minimap
-	_steering = steering
-	_pedals = pedals
-
+	_hud = hud; _lay = lay; _top = top; _minimap = minimap; _steering = steering; _pedals = pedals
 
 func cleanup() -> void:
-	active_fingers.clear()
-	pressed_btn_id = ""
-	touch_horn_active = false
-	key_horn_active = false
-	sent_horn_active = false
-	quick_look_hold_touch = false
-	quick_look_hold_key = false
-	quick_look_toggled = false
-	sent_quick_look_dir = 0
-	_hud = null
-	_lay = null
-	_top = null
-	_minimap = null
-	_steering = null
-	_pedals = null
-
+	active_fingers.clear(); pressed_btn_id = ""
+	touch_horn_active = false; key_horn_active = false; sent_horn_active = false
+	_prev_pinch_dist = -1.0
+	_hud = null; _lay = null; _top = null; _minimap = null; _steering = null; _pedals = null
 
 func sync_from_profile() -> void:
 	if ProfileState != null:
 		selected_horn_idx = clampi(ProfileState.selected_horn_idx, 0, 2)
 		active_horn_id = HORN_IDS[selected_horn_idx]
 
+func is_seat_panel_open() -> bool:
+	return _hud != null and is_instance_valid(_hud) and _hud.has_method("is_seat_mirror_panel_open") and bool(_hud.call("is_seat_mirror_panel_open"))
 
-func clear_touches(bus: Node, cam_rig: Node) -> void:
-	active_fingers.clear()
-	pressed_btn_id = ""
-	touch_horn_active = false
-	key_horn_active = false
-	quick_look_hold_touch = false
-	quick_look_hold_key = false
-	quick_look_toggled = false
+func clear_touches(bus: Node, _cam_rig: Node) -> void:
+	active_fingers.clear(); pressed_btn_id = ""
+	touch_horn_active = false; key_horn_active = false; _prev_pinch_dist = -1.0
 	if sent_horn_active:
 		emit_horn_state(false, sent_horn_id, bus)
-	if sent_quick_look_dir != 0:
-		sent_quick_look_dir = 0
-		if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("set_quick_look"):
-			cam_rig.call("set_quick_look", 0)
 
 
 func emit_horn_state(active: bool, horn_id: String, bus: Node) -> void:
@@ -111,22 +81,15 @@ func emit_horn_state(active: bool, horn_id: String, bus: Node) -> void:
 		EventBus.bus_horn_triggered.emit(horn_id, active)
 
 
-func update_horn_and_look(bus: Node, cam_rig: Node) -> void:
+func update_horn_and_look(bus: Node, _cam_rig: Node) -> void:
 	var prev_key_horn: bool = key_horn_active
 	key_horn_active = Input.is_key_pressed(KEY_H)
 	if key_horn_active and not prev_key_horn:
 		active_horn_id = HORN_IDS[clampi(selected_horn_idx, 0, 2)]
-	quick_look_hold_key = Input.is_key_pressed(KEY_TAB)
 
 	var desired_horn: bool = touch_horn_active or key_horn_active
 	if desired_horn != sent_horn_active or (desired_horn and active_horn_id != sent_horn_id):
 		emit_horn_state(desired_horn, active_horn_id, bus)
-
-	var desired_look: int = 1 if (quick_look_hold_touch or quick_look_hold_key or quick_look_toggled) else 0
-	if desired_look != sent_quick_look_dir:
-		sent_quick_look_dir = desired_look
-		if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("set_quick_look"):
-			cam_rig.call("set_quick_look", sent_quick_look_dir)
 
 
 func handle_input_event(event: InputEvent, vp: Viewport, bus: Node, bus_phys: Node3D, cam_rig: Node, hud_clean_mode: bool) -> void:
@@ -145,6 +108,13 @@ func handle_input_event(event: InputEvent, vp: Viewport, bus: Node, bus_phys: No
 	if event is InputEventMouseButton:
 		var mev: InputEventMouseButton = event as InputEventMouseButton
 		if mev.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if mev.pressed and _top.is_chase_3p and (mev.button_index == MOUSE_BUTTON_WHEEL_UP or mev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			if not _is_point_in_seat_panel(mev.position):
+				if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("apply_orbit_zoom"):
+					var z_delta: float = -0.85 if mev.button_index == MOUSE_BUTTON_WHEEL_UP else 0.85
+					cam_rig.call("apply_orbit_zoom", z_delta)
+				vp.set_input_as_handled()
 			return
 		if mev.button_index == MOUSE_BUTTON_LEFT:
 			if mev.pressed:
@@ -190,82 +160,72 @@ func handle_unhandled_key(event: InputEvent, bus: Node, bus_phys: Node3D, cam_ri
 		KEY_BACKSPACE: on_btn_rescue()
 
 
+func _is_point_in_seat_panel(pos: Vector2) -> bool:
+	if _hud == null or not is_instance_valid(_hud):
+		return false
+	if _hud.has_method("is_point_in_seat_mirror_panel"):
+		return bool(_hud.call("is_point_in_seat_mirror_panel", pos))
+	if _hud.has_method("get_seat_mirror_panel_rect"):
+		var r: Variant = _hud.call("get_seat_mirror_panel_rect")
+		if r is Rect2 and (r as Rect2).size.x > 1.0:
+			return (r as Rect2).has_point(pos)
+	return false
+
+
 func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus_phys: Node3D, cam_rig: Node, hud_clean_mode: bool) -> void:
-	# 1. Top-Left Pause & Eye-Slash Clean/Ghost HUD Toggle
-	if _lay.hit_circle(_lay.rect_pause, pos, 5.0):
-		pressed_btn_id = "pause"
-		active_fingers[finger_id] = {"role": "ui_btn"}
-		GameTheme.emit_ui_sfx("ui_click")
-		if EventBus != null:
-			EventBus.request_pause_toggle.emit()
-		vp.set_input_as_handled()
-		return
-	if _lay.hit_circle(_lay.rect_eye_clean, pos, 5.0):
-		pressed_btn_id = "eye_clean"
-		active_fingers[finger_id] = {"role": "ui_btn"}
-		_hud.call("_on_btn_toggle_clean_hud")
-		vp.set_input_as_handled()
+	# 0. Floating Live 1P Seat & Mirror Adjuster Panel -> pass through to Control GUI buttons
+	if _is_point_in_seat_panel(pos):
 		return
 
-	# 1b. Safety Auto-Surface: Tipped Bus Instant 1-Tap Rescue on Left Edge
+	# 1. Top-Left Pause, Eye-Slash & Safety Auto-Surface Tipped Rescue
+	if _lay.hit_circle(_lay.rect_pause, pos, 5.0):
+		_press_ui_btn(finger_id, "pause", "ui_click")
+		# Defer modal open past current input flush (guards mobile DEVICE_ID_EMULATION press-through, SCEN-v0.1.19-P0-01)
+		if EventBus != null: EventBus.call_deferred("emit_signal", "request_pause_toggle")
+		vp.set_input_as_handled(); return
+	if _lay.hit_circle(_lay.rect_eye_clean, pos, 5.0):
+		_press_ui_btn(finger_id, "eye_clean")
+		_hud.call("_on_btn_toggle_clean_hud")
+		vp.set_input_as_handled(); return
 	if _top.is_tipped and _lay.hit_circle(_lay.rect_rescue_auto, pos, 5.0):
 		_press_ui_btn(finger_id, "rescue", "ui_click")
 		on_btn_rescue()
-		vp.set_input_as_handled()
-		return
+		vp.set_input_as_handled(); return
 
 	# 2. Top-Right Mini-Map Zoom +/- & Mini-Map/Strip/Clock tap absorb
 	var map_hit: String = _minimap.try_pointer_down(finger_id, pos, _lay, active_fingers, _hud)
 	if not map_hit.is_empty():
-		if map_hit != "consumed":
-			pressed_btn_id = map_hit
-		vp.set_input_as_handled()
-		return
+		if map_hit != "consumed": pressed_btn_id = map_hit
+		vp.set_input_as_handled(); return
 
 	# 3. Clean Mode Left & Right Drawer Expand/Collapse Buttons
 	if hud_clean_mode and _lay.hit_circle(_lay.rect_clean_drawer_left, pos, 5.0):
-		clean_expand_left = not clean_expand_left
-		GameTheme.emit_ui_sfx("ui_click")
-		active_fingers[finger_id] = {"role": "consumed"}
-		_hud.call("_update_layout")
-		vp.set_input_as_handled()
-		return
+		clean_expand_left = not clean_expand_left; GameTheme.emit_ui_sfx("ui_click")
+		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout")
+		vp.set_input_as_handled(); return
 	if hud_clean_mode and (not clean_expand_right) and _lay.hit_circle(_lay.rect_clean_drawer_right, pos, 5.0):
-		clean_expand_right = true
-		GameTheme.emit_ui_sfx("ui_click")
-		active_fingers[finger_id] = {"role": "consumed"}
-		_hud.call("_update_layout")
-		vp.set_input_as_handled()
-		return
+		clean_expand_right = true; GameTheme.emit_ui_sfx("ui_click")
+		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout")
+		vp.set_input_as_handled(); return
 
-	# 4 & 5. Steering Controls (Wheel/Buttons/Gyro) + Turn Signal Tiles
+	# 4-9. Steering, Turn Signals, Left 3-Disc Stack, Right 6-Disc + More Drawer, Pedals & Shifter
 	if _steering.try_pointer_down(finger_id, pos, _lay, active_fingers, _hud, bus, _top.turn_dir, _is_en()):
-		vp.set_input_as_handled()
-		return
-
-	# 6. Left Primary 3-Disc Action Stack (Lights, Hazard, Horn + expandable 1/2/3)
+		vp.set_input_as_handled(); return
 	if ((not hud_clean_mode) or clean_expand_left) and _try_hit_left_stack(finger_id, pos, bus):
-		vp.set_input_as_handled()
-		return
-
-	# 7. Right Primary 6-Disc Stack + More (...) Horizontal Utility Drawer
+		vp.set_input_as_handled(); return
 	if ((not hud_clean_mode) or clean_expand_right) and _try_hit_right_stack(finger_id, pos, bus, bus_phys, cam_rig, hud_clean_mode):
-		vp.set_input_as_handled()
-		return
-
-	# 8 & 9. Banana-3 Analog Swipe Pedals + Horizontal Gearbox Shifter Above Pedals
+		vp.set_input_as_handled(); return
 	if _pedals.try_pointer_down(finger_id, pos, _lay, active_fingers, _hud, bus, bus_phys, _top, _is_en()):
-		vp.set_input_as_handled()
-		return
+		vp.set_input_as_handled(); return
 
-	# 10. Non-HUD Viewport Area -> Camera Drag (>10px) or 1P Cockpit / Orbit Exterior Tap
-	active_fingers[finger_id] = {
-		"role": "camera_look",
-		"start_pos": pos,
-		"start_time_ms": Time.get_ticks_msec(),
-		"drag_dist": 0.0,
-		"dragging": false,
-	}
+	# 10. Non-HUD Viewport Area -> Camera Drag (>10px), 2-Finger 3P Pinch Zoom, or 1P/3P/Cinematic Tap
+	active_fingers[finger_id] = {"role": "camera_look", "start_pos": pos, "pos": pos, "start_time_ms": Time.get_ticks_msec(), "drag_dist": 0.0, "dragging": false, "pinched": false}
+	var look_ids: Array = _get_camera_look_finger_ids()
+	if look_ids.size() >= 2:
+		var s0: Dictionary = active_fingers[look_ids[0]] as Dictionary
+		var s1: Dictionary = active_fingers[look_ids[1]] as Dictionary
+		_prev_pinch_dist = (s0["pos"] as Vector2).distance_to(s1["pos"] as Vector2)
+		s0["pinched"] = true; s0["dragging"] = true; s1["pinched"] = true; s1["dragging"] = true
 
 
 func _press_ui_btn(finger_id: int, btn_id: String, sfx_id: String = "") -> void:
@@ -277,93 +237,62 @@ func _press_ui_btn(finger_id: int, btn_id: String, sfx_id: String = "") -> void:
 
 func _try_hit_left_stack(finger_id: int, pos: Vector2, bus: Node) -> bool:
 	if _lay.hit_circle(_lay.rect_lights, pos):
-		_press_ui_btn(finger_id, "lights", "ui_click")
-		on_btn_lights(bus)
-		return true
+		_press_ui_btn(finger_id, "lights", "ui_click"); on_btn_lights(bus); return true
 	if _lay.hit_circle(_lay.rect_hazard, pos):
-		_press_ui_btn(finger_id, "hazard", "ui_click")
-		call_bus(bus, "toggle_hazard")
-		return true
+		_press_ui_btn(finger_id, "hazard", "ui_click"); call_bus(bus, "toggle_hazard"); return true
 	if _lay.hit_circle(_lay.rect_horn_toggle, pos, 5.0):
-		horn_row_expanded = not horn_row_expanded
-		GameTheme.emit_ui_sfx("ui_click")
-		active_fingers[finger_id] = {"role": "consumed"}
-		_hud.call("_update_layout")
-		return true
+		horn_row_expanded = not horn_row_expanded; GameTheme.emit_ui_sfx("ui_click")
+		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout"); return true
 	if horn_row_expanded:
 		for hi: int in range(3):
 			if _lay.hit_circle(_lay.rect_horn_btns[hi], pos):
-				_select_and_press_horn(finger_id, hi, bus)
-				return true
+				_select_and_press_horn(finger_id, hi, bus); return true
 	elif _lay.hit_circle(_lay.rect_horn, pos, 5.0):
-		_select_and_press_horn(finger_id, selected_horn_idx, bus)
-		return true
+		_select_and_press_horn(finger_id, selected_horn_idx, bus); return true
 	return false
 
 
 func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Node3D, cam_rig: Node, hud_clean_mode: bool) -> bool:
 	if _lay.hit_circle(_lay.rect_camera, pos):
-		_press_ui_btn(finger_id, "camera", "ui_click")
-		cycle_camera_mode(bus, cam_rig)
-		return true
+		_press_ui_btn(finger_id, "camera", "ui_click"); cycle_camera_mode(bus, cam_rig); return true
 	if _lay.hit_circle(_lay.rect_parking, pos):
-		_press_ui_btn(finger_id, "parking", "ui_toggle")
-		call_bus(bus, "toggle_parking_brake")
-		return true
+		_press_ui_btn(finger_id, "parking", "ui_toggle"); call_bus(bus, "toggle_parking_brake"); return true
 	if _lay.hit_circle(_lay.rect_wiper, pos):
-		_press_ui_btn(finger_id, "wiper", "ui_click")
-		call_bus(bus, "cycle_wipers")
-		return true
+		_press_ui_btn(finger_id, "wiper", "ui_click"); call_bus(bus, "cycle_wipers"); return true
 	if _lay.hit_circle(_lay.rect_retarder, pos):
-		_press_ui_btn(finger_id, "retarder", "ui_click")
-		_pedals.cycle_retarder(bus, bus_phys, _top)
-		return true
+		_press_ui_btn(finger_id, "retarder", "ui_click"); _pedals.cycle_retarder(bus, bus_phys, _top); return true
 	if _lay.hit_circle(_lay.rect_door_front, pos):
-		_press_ui_btn(finger_id, "door_front", "ui_click")
-		on_btn_door_front(bus)
-		return true
+		_press_ui_btn(finger_id, "door_front", "ui_click"); on_btn_door_front(bus); return true
 	if _lay.hit_circle(_lay.rect_more_drawer, pos):
 		GameTheme.emit_ui_sfx("ui_click")
 		if hud_clean_mode and clean_expand_right:
-			if not right_drawer_expanded:
-				right_drawer_expanded = true
-			else:
-				right_drawer_expanded = false
-				clean_expand_right = false
+			if not right_drawer_expanded: right_drawer_expanded = true
+			else: right_drawer_expanded = false; clean_expand_right = false
 		else:
 			right_drawer_expanded = not right_drawer_expanded
-		active_fingers[finger_id] = {"role": "consumed"}
-		_hud.call("_update_layout")
-		return true
+		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout"); return true
 
 	if right_drawer_expanded:
 		if _lay.hit_circle(_lay.rect_luggage, pos):
-			_press_ui_btn(finger_id, "luggage", "ui_click")
-			call_bus(bus, "cycle_luggage_doors")
-			return true
+			_press_ui_btn(finger_id, "luggage", "ui_click"); call_bus(bus, "cycle_luggage_doors"); return true
 		if _lay.hit_circle(_lay.rect_kneel, pos):
-			_press_ui_btn(finger_id, "kneel", "ui_click")
-			call_bus(bus, "toggle_kneeling")
-			return true
+			_press_ui_btn(finger_id, "kneel", "ui_click"); call_bus(bus, "toggle_kneeling"); return true
 		if _lay.hit_circle(_lay.rect_mirror, pos):
-			_press_ui_btn(finger_id, "mirror")
-			on_btn_mirrors()
-			return true
-		if _lay.hit_circle(_lay.rect_quick_look, pos):
-			active_fingers[finger_id] = {"role": "quick_look", "start_time_ms": Time.get_ticks_msec(), "was_toggled": quick_look_toggled}
-			quick_look_hold_touch = true
-			return true
+			_press_ui_btn(finger_id, "mirror"); on_btn_mirrors(); return true
+		if _lay.hit_circle(_lay.rect_seat_adjust, pos):
+			_press_ui_btn(finger_id, "seat_adjust", "ui_click")
+			right_drawer_expanded = false
+			if _hud != null and _hud.has_method("toggle_seat_mirror_panel"):
+				_hud.call_deferred("toggle_seat_mirror_panel")
+			elif EventBus != null and EventBus.has_signal("request_seat_mirror_adjuster"):
+				EventBus.call_deferred("emit_signal", "request_seat_mirror_adjuster")
+			_hud.call("_update_layout"); return true
 		if _lay.hit_circle(_lay.rect_rescue, pos):
-			_press_ui_btn(finger_id, "rescue", "ui_click")
-			on_btn_rescue()
-			return true
+			_press_ui_btn(finger_id, "rescue", "ui_click"); on_btn_rescue(); return true
 		if _lay.hit_circle(_lay.rect_telemetry, pos):
-			_press_ui_btn(finger_id, "telemetry", "ui_toggle")
-			on_btn_telemetry()
-			return true
+			_press_ui_btn(finger_id, "telemetry", "ui_toggle"); on_btn_telemetry(); return true
 		if _lay.rect_more_drawer_bar.has_point(pos):
-			active_fingers[finger_id] = {"role": "consumed"}
-			return true
+			active_fingers[finger_id] = {"role": "consumed"}; return true
 	return false
 
 
@@ -393,6 +322,23 @@ func _on_pointer_move(finger_id: int, pos: Vector2, rel: Vector2, bus: Node, cam
 		"brake":
 			_pedals.touch_brake = _pedals.compute_analog_pedal(pos, _lay.rect_brake)
 		"camera_look":
+			state["pos"] = pos
+			var look_ids: Array = _get_camera_look_finger_ids()
+			if look_ids.size() >= 2:
+				var s0: Dictionary = active_fingers[look_ids[0]] as Dictionary
+				var s1: Dictionary = active_fingers[look_ids[1]] as Dictionary
+				s0["pinched"] = true
+				s0["dragging"] = true
+				s1["pinched"] = true
+				s1["dragging"] = true
+				var cur_dist: float = (s0["pos"] as Vector2).distance_to(s1["pos"] as Vector2)
+				if _prev_pinch_dist > 0.0 and _top.is_chase_3p:
+					var delta_px: float = _prev_pinch_dist - cur_dist
+					if absf(delta_px) > 0.01 and cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("apply_orbit_zoom"):
+						cam_rig.call("apply_orbit_zoom", delta_px * 0.025)
+				_prev_pinch_dist = cur_dist
+				return
+			_prev_pinch_dist = -1.0
 			var new_dist: float = float(state.get("drag_dist", 0.0)) + rel.length()
 			state["drag_dist"] = new_dist
 			if new_dist > TAP_MAX_DIST_PX or bool(state.get("dragging", false)):
@@ -424,10 +370,6 @@ func _on_pointer_up(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, cam_r
 			touch_horn_active = _has_any_finger_role("horn")
 			if not touch_horn_active and not key_horn_active:
 				emit_horn_state(false, sent_horn_id, bus)
-		"quick_look":
-			quick_look_hold_touch = _has_any_finger_role("quick_look")
-			var ql_elapsed: float = float(Time.get_ticks_msec() - int(state.get("start_time_ms", 0))) / 1000.0
-			quick_look_toggled = (not bool(state.get("was_toggled", false))) if ql_elapsed < QUICK_LOOK_TAP_SEC else false
 		"gas":
 			if not _has_any_finger_role("gas"):
 				_pedals.touch_throttle = 0.0
@@ -435,26 +377,53 @@ func _on_pointer_up(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, cam_r
 			if not _has_any_finger_role("brake"):
 				_pedals.touch_brake = 0.0
 		"camera_look":
-			var drag_dist: float = float(state.get("drag_dist", 0.0))
-			var elapsed_sec: float = float(Time.get_ticks_msec() - int(state.get("start_time_ms", 0))) / 1000.0
-			if drag_dist <= TAP_MAX_DIST_PX and elapsed_sec < TAP_MAX_TIME_SEC:
-				_dispatch_world_tap(pos, vp, bus, cam_rig)
+			if _get_camera_look_finger_ids().size() < 2:
+				_prev_pinch_dist = -1.0
+			if not bool(state.get("pinched", false)):
+				var drag_dist: float = float(state.get("drag_dist", 0.0))
+				var elapsed_sec: float = float(Time.get_ticks_msec() - int(state.get("start_time_ms", 0))) / 1000.0
+				if drag_dist <= TAP_MAX_DIST_PX and elapsed_sec < TAP_MAX_TIME_SEC:
+					_dispatch_world_tap(pos, vp, bus, cam_rig)
 
 
 func _dispatch_world_tap(screen_pos: Vector2, vp: Viewport, bus: Node, cam_rig: Node) -> void:
-	if bus == null or not is_instance_valid(bus):
-		return
+	var rig_ok: bool = (cam_rig != null and is_instance_valid(cam_rig))
+	var bus_ok: bool = (bus != null and is_instance_valid(bus))
 	var cam: Camera3D = null
-	if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("get_active_camera"):
+	if rig_ok and cam_rig.has_method("get_active_camera"):
 		var cam_var: Variant = cam_rig.call("get_active_camera")
 		if cam_var is Camera3D:
 			cam = cam_var as Camera3D
 	if cam == null and vp != null:
 		cam = vp.get_camera_3d()
-	if _top.is_cockpit_1p and bus.has_method("try_interact_cockpit_screen_pos"):
-		bus.call("try_interact_cockpit_screen_pos", screen_pos, cam)
-	elif _top.is_orbit_cam and bus.has_method("try_interact_exterior_screen_pos"):
-		bus.call("try_interact_exterior_screen_pos", screen_pos, cam)
+
+	if _top.is_cockpit_1p:
+		if rig_ok and cam_rig.has_method("is_look_off_center") and bool(cam_rig.call("is_look_off_center")):
+			if cam_rig.has_method("recenter_look"):
+				cam_rig.call("recenter_look")
+			return
+		if bus_ok and bus.has_method("try_interact_cockpit_screen_pos"):
+			bus.call("try_interact_cockpit_screen_pos", screen_pos, cam)
+		return
+	if _top.is_chase_3p:
+		if rig_ok and cam_rig.has_method("is_chase_orbit_off_center") and bool(cam_rig.call("is_chase_orbit_off_center")):
+			if cam_rig.has_method("recenter_chase_orbit"):
+				cam_rig.call("recenter_chase_orbit")
+			return
+		if bus_ok and bus.has_method("try_interact_exterior_screen_pos"):
+			bus.call("try_interact_exterior_screen_pos", screen_pos, cam)
+		return
+	if _top.is_cinematic:
+		if rig_ok and cam_rig.has_method("next_cinematic_shot"):
+			cam_rig.call("next_cinematic_shot")
+
+
+func _get_camera_look_finger_ids() -> Array:
+	var out: Array = []
+	for k: Variant in active_fingers.keys():
+		if str((active_fingers[k] as Dictionary).get("role", "")) == "camera_look":
+			out.append(k)
+	return out
 
 
 func _has_any_finger_role(role_name: String) -> bool:
@@ -472,9 +441,14 @@ func call_bus(bus: Node, method_name: String, args: Array = []) -> void:
 func cycle_camera_mode(bus: Node, cam_rig: Node) -> void:
 	if bus != null and is_instance_valid(bus) and bus.has_method("cycle_camera_mode"):
 		bus.call("cycle_camera_mode")
-		return
-	if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("cycle_camera_mode"):
+	elif cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("cycle_camera_mode"):
 		cam_rig.call("cycle_camera_mode")
+	var mode_id: String = _top.camera_mode_id
+	if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("get_camera_mode_id"):
+		mode_id = str(cam_rig.call("get_camera_mode_id"))
+		_top.apply_camera_mode(mode_id)
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("show_toast"):
+		_hud.call("show_toast", _top.get_camera_toast_label(mode_id), 1.6)
 
 
 func on_btn_mirrors() -> void:
@@ -687,7 +661,7 @@ func _queue_action_skins(b: _BatcherScript, hud_clean_mode: bool, left_vis: bool
 		b.queue_disc(_lay.rect_more_drawer, _BatcherScript.DISC_ACTIVE if right_drawer_expanded else _BatcherScript.DISC_IDLE)
 		b.queue_disc_icon(_lay.rect_more_drawer, "more_dots", _BatcherScript.COL_WHITE, false, 0.58)
 
-		# Horizontal More (...) Utility Drawer (Luggage, Kneel, Mirror, Quick-Look, Rescue, Telemetry)
+		# Horizontal More (...) Utility Drawer (Luggage, Kneel, Mirror, Seat/Mirror, Rescue, Telemetry)
 		if right_drawer_expanded and _lay.rect_more_drawer_bar.size.x > 1.0:
 			b.queue_glass_card(_lay.rect_more_drawer_bar, Color.WHITE)
 			if _lay.rect_luggage.size.x > 1.0:
@@ -699,8 +673,9 @@ func _queue_action_skins(b: _BatcherScript, hud_clean_mode: bool, left_vis: bool
 			var mir_on: bool = (ProfileState != null and ProfileState.right_pip_mirror_enabled) if _top.is_cockpit_1p else (ProfileState != null and ProfileState.mirrors_enabled)
 			b.queue_disc(_lay.rect_mirror, _BatcherScript.DISC_ACTIVE if mir_on else _BatcherScript.DISC_IDLE)
 			b.queue_disc_icon(_lay.rect_mirror, "mirror", _BatcherScript.COL_WHITE, false, 0.56)
-			b.queue_disc(_lay.rect_quick_look, _BatcherScript.DISC_ACTIVE if sent_quick_look_dir != 0 else _BatcherScript.DISC_IDLE)
-			b.queue_disc_icon(_lay.rect_quick_look, "quick_look", _BatcherScript.COL_WHITE, false, 0.56)
+			var seat_on: bool = is_seat_panel_open() or pressed_btn_id == "seat_adjust"
+			b.queue_disc(_lay.rect_seat_adjust, _BatcherScript.DISC_ACTIVE if seat_on else _BatcherScript.DISC_IDLE)
+			b.queue_disc_icon(_lay.rect_seat_adjust, "settings", _BatcherScript.COL_WHITE, true)
 			var r_var: int = _BatcherScript.DISC_DANGER if _top.is_tipped else (_BatcherScript.DISC_ACTIVE if pressed_btn_id == "rescue" else _BatcherScript.DISC_IDLE)
 			b.queue_disc(_lay.rect_rescue, r_var)
 			b.queue_disc_icon(_lay.rect_rescue, "rescue", _BatcherScript.COL_WHITE, false, 0.58)
@@ -727,3 +702,5 @@ func _draw_action_text_disp(canvas: CanvasItem, f_disp: Font, left_vis: bool, ri
 		if _top.wiper_level > 0:
 			canvas.draw_string(f_disp, Vector2(_lay.rect_wiper.position.x, _lay.rect_wiper.end.y - b_off), "W%d" % _top.wiper_level, HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_wiper.size.x, sub_fs, _BatcherScript.COL_WHITE)
 		canvas.draw_string(f_disp, Vector2(_lay.rect_retarder.position.x, _lay.rect_retarder.end.y - b_off), "R%d" % _top.retarder_level, HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_retarder.size.x, sub_fs, _BatcherScript.COL_WHITE if _top.retarder_level > 0 else _BatcherScript.COL_MUTED)
+		if right_drawer_expanded and _lay.rect_seat_adjust.size.x > 1.0:
+			canvas.draw_string(f_disp, Vector2(_lay.rect_seat_adjust.position.x, _lay.rect_seat_adjust.end.y - b_off), "1P", HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_seat_adjust.size.x, sub_fs, _BatcherScript.COL_WHITE)

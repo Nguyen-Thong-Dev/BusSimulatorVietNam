@@ -5,7 +5,7 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.1.18` (iOS Build `15` / Android `versionCode 15` — **DONE** with unanimous Round 2 3-Pillar Read-Only QA sign-off: `PASS` / `PASS` / `PASS_WITH_P2`; Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Pedals, 40-Icon HD Atlas & Thumb Ergonomics)
+- **Active Version:** `0.1.19` (iOS Build `16` / Android `versionCode 16` — **DONE**, unanimous Round 2 3-Pillar Read-Only QA Sign-Off **`PASS` / `PASS` / `PASS`**; 4-Mode Camera Rig, Live 1P Seat & Dual Mirror Adjuster, Thumb-Sized Controls & Toast, +6cm Ground Clearance, Expressive ECAS Air-Ride, >=40 km/h Steering & Powerful Bi-LED Night Headlights)
 - **Engine & Renderer:** Godot `4.7.2` — Forward Mobile (`driver.ios="metal"`, `driver.android="vulkan"`, `msaa_3d=1` default `MSAA 2x`, `AgX` Filmic Tonemap, `SSAO/SSIL/SDFGI/Volumetric Fog` strictly OFF)
 - **Distribution Phase:** Stage A — Market Test (Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` on GitHub Releases). Commercial App Store / Google Play (`StoreService`) deferred to Stage B `v1.0.0+` (`ADR-0006`).
 - **Studio Governance:** `ADR-0001` through `ADR-0007` active (9 permanent plugin agents, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto).
@@ -13,7 +13,7 @@
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.1.17` in `apps.json`):** `39.50 MB` (`41,413,700` bytes)
+- **Last Shipped Base `.ipa` (`v0.1.18` in `apps.json`):** `39.69 MB` (`41,613,075` bytes)
 - **Exported Mobile `assets/` Payload (excluding `packs/`):** `18.10 MB` (`est_base ~ 43.10 MB`)
 - **Current DLC Traffic Light Status:** **GREEN (`< 100 MB`)**
   - `GREEN`: `< 100 MB` | `AMBER`: `100 - 124 MB` | `RED`: `125 - 149 MB` (mandatory `.pck` offload) | `HARD FAIL`: `>= 150 MB`
@@ -22,21 +22,26 @@
 
 ---
 
-## 3. Active Production Features (Shipped & QA-Verified through `v0.1.18`)
+## 3. Active Production Features (Shipped & QA-Verified through `v0.1.19`)
+- **4-Mode Camera Rig, Live 1P Seat & Dual Mirror Adjuster, Thumb-Sized Controls & Physics/Bi-LED Tuning (`v0.1.19` — `BSVN-0119`):**
+  - **4-Mode Camera System (`gameplay/CameraRig.gd` `304` L -> `gameplay/camera/{CameraCockpit1P,CameraExteriorModes,CameraMirrorRig}.gd`):** `COCKPIT_1P` (1P custom seat `X ±10cm, Y ±12cm, Z ±18cm, Pitch ±10 deg, FOV 46-66 deg` + 1-tap screen recenter preserving all 8 3D switches), low-centered heavy `CHASE_3P` (360-deg orbit locked to bus heading, 1-tap recenter, 2-finger pinch / wheel zoom with dynamic ellipsoidal anti-clip shell & ground floor clamp), front-left `WHEEL_FRONT`, and dynamic 5-shot far-to-near `CINEMATIC` director.
+  - **Live 1P Seat & Dual Mirror Adjustment (`ui/hud/HudSeatMirrorPanel.gd` `418` L):** Translucent bottom-center floating 3-tab panel (`Ghế 1P`, `Gương Trái`, `Gương Phải` with calibrated seat-pitch-compensated unobstructed mirror previews: `0.00%` HUD/panel overlap on `1280x720` & `1560x720`) accessible from `More (...)` slot 4 (`"1P"` badge, replacing removed Quick-Look button) and `PauseMenu`, auto-saved to `ProfileState` (`172` VI/EN keys, `100%` parity).
+  - **Uniform Thumb-Sized Controls & Toast (`50px`):** Enlarged all buttons across `MainMenu` (`TopBar 72px`, `Sidebar 286px`), `GarageCustomizeDrawer`, `FreeDrivePickerDialog`, `MenuSoonDialogs`, `PauseMenu` (`552x536`), `SettingsModal` (`840x624` / `900x640`, zero scroll), and `DrivingHUD` to match the `D/R` shifter while keeping Steering Wheel, Pedals, and `D/R+A/M` unchanged (`0.00%` Left Mirror & `0/8` 3D switch overlap across `hud_scale 0.80..1.30`), plus two-layer cold-start mobile touch press-through protection (`SCEN-v0.1.19-P0-01`).
+  - **Ground Clearance, Expressive ECAS Air-Ride, High-Speed Steering & Bi-LED Night Headlights:** `+6cm` static lift (`ChassisCollider` bottom `0.44m`, flush `0.0002m` tires, `0` belly scrapes across speed bumps), lively ECAS air-ride pitch/heave over bumps (`1.342 Hz`, settles `<= 2.5s`), crisp `>= 40 km/h` steering (`~27.1 deg @ 40`, `~18.7 deg @ 60`, `~10.1 deg @ 100 km/h` with `ESC` stability), and powerful warm-white Bi-LED headlights (Cos `85m`, Pha `185m`, `0` shadows / `+0` DC, `1.68-1.73x` brighter road illumination).
 - **Commercial Mobile UI/UX Pro Redesign & Thumb Ergonomics (`v0.1.18` — `BSVN-0118`):**
   - 26 4x-supersampled 9-slice sculpted satin-metal UI skins (`assets/textures/ui/skins/*.png`), 40-slot solid-fill HD Retina icon atlas (`hud_icons_atlas.png`), Banana-3 brushed-aluminum Brake & Gas pedals (`hud_pedal_brake.png`, `hud_pedal_gas.png`, zero `"PHANH"/"GA"` text), smooth animated `ui/ToggleSwitch.gd` (`Button` subclass), and live `ProfileState.hud_scale` (`0.80..1.30`).
   - Full-height `MainMenu` sidebar (`88.1%` H, HD icons + `"SẮP RA MẮT"` pills) & `64px` full-bleed TopBar (`69` DC), multi-bus DLC-ready `GarageCustomizeDrawer`, roomy zero-scroll `SettingsModal` (`860x596` on `19.5:9` / `792x576` on `16:9`) & `PauseMenu` (`520x476`), frosted `TelemetryOverlay`, and thumb-ergonomic `DrivingHUD` (horizontal `D / R + A/M` above pedals, `More (...)` 6-disc utility drawer, auto-surfacing crimson tipped-bus Rescue, auto-fit warning banners, `0.00%` Left Mirror & `0/8` 1P 3D switch overlap across `0.80..1.30` on `1280x720` & `1560x720`).
 - **Domain-Modular Architecture & Content Registry (`v0.1.17`):**
-  - **0 grandfathered monoliths remain (`GRANDFATHERED_LINE_CAPS = {}`):** All 9 legacy monoliths refactored into Thin Facades (`< 400` L for primary orchestrators, incl. `GameTheme.gd` `378` L) + `47` focused domain submodules (`<= 793` L max, `0` circular preloads, `0` leaks).
+  - **0 grandfathered monoliths remain (`GRANDFATHERED_LINE_CAPS = {}`):** All 10 primary orchestrators refactored into Thin Facades (`< 400` L, incl. `CameraRig.gd` `304` L, `PauseMenu.gd` `384` L, `SettingsModal.gd` `388` L, `DrivingHUD.gd` `396` L, `GameTheme.gd` `378` L) + `51` focused domain submodules (`<= 793` L max, `0` circular preloads, `0` leaks).
   - **100% Data-Driven `DataCatalog` (`core/registry/*`):** Dynamic bus/route/economy/traffic registry + automatic `EventBus.dlc_pack_status_changed` overlay refresh. `BootSplash`, `MainMenu`, and `RoadBuilder` discover buses/routes dynamically.
-  - **Domain-Tiered Automated Tests:** `tests/smoke/test_core_smoke.gd`, `tests/domains/test_dlc_registry.gd`, `tests/domains/test_architecture_facades.gd`, `tests/domains/test_ui_v0118_mobile_redesign.gd` wired alongside historical `tests/audit/test_wave0..4*.gd` (`9/9` suites = `155/155 PASS` in CI).
+  - **Domain-Tiered Automated Tests:** `tests/smoke/test_core_smoke.gd`, `tests/domains/test_dlc_registry.gd`, `tests/domains/test_architecture_facades.gd`, `tests/domains/test_ui_v0118_mobile_redesign.gd`, `tests/domains/test_v0119_camera_physics_ui.gd` wired alongside historical `tests/audit/test_wave0..4*.gd` (`10/10` suites = `173/173 PASS` in CI).
 - **Playable Fleet & Route:**
   - `vn_bluesky_45` (**BlueSky 45 Touring**, `49.7k` tris, `16` mats, `MultiMesh` seats/curtains `134 -> 5` DC, `45` seat anchors, 2K BUSSID PNG livery, pantograph front door, 6 luggage hatches, ECAS kneeling).
   - `rt00_test_corridor` (`4.54 km` closed 4-zone loop, pre-baked 16-subchunk `.scn` cache `2.32 MB`, mounts in `175 ms`).
 - **Physics, Graphics & Commercial BUSSID UI/UX (`v0.1.13 - v0.1.16`, 100% Parity Verified in `v0.1.18`):**
-  - `12.8t - 17.2t` heavy coach physics, polytropic ECAS (`1.00-1.21 Hz`), speed-sensitive Ackermann + `ESC`, 10-bar air brakes + 3-level zero-heat Retarder, `0`-DC road micro-profile; `AgX` neutral cabin lighting (`-92.6%` blue cast), 4-mode live AA; Banana-3 `BootSplash` (`18` DC, `57/57` shaders `0` cold misses), `MainMenu` 2.5D Garage (`69-75` DC), 5-tab `SettingsModal`, `PauseMenu`, BUSSID `DrivingHUD` + 2D Mini-Map + Eye-Slash mode, VI/EN `Localization` (`152` keys + `8` tips), `UISfx` + `AudioManager` (`0` leaks).
-- **Measured Live Forward Mobile Vulkan Performance (`v0.1.18`):**
-  - `BootSplash`: `18` DC | `MainMenu`: `69` DC Landing / `75` DC Garage (`< 80`) | `Main` 1P Driving: `101-109` avg DC (`DrivingHUD 23-28 <= 32` DC) / Peak `144-215 << 350` DC | 1P Prims: `141k-178k <= 280k` | 720p `1280x720` Direct `Main` VRAM: `177.0-188.65 MB <= 210 MB` | `3x` `MainMenu<->Main` drift: `+0.13 MB` | `0` ObjectDB/Resource/Orphan leaks.
+  - `12.8t - 17.2t` heavy coach physics, polytropic ECAS (`1.00-1.35 Hz`), speed-sensitive Ackermann + `ESC`, 10-bar air brakes + 3-level zero-heat Retarder, `0`-DC road micro-profile; `AgX` neutral cabin lighting (`-92.6%` blue cast), 4-mode live AA; Banana-3 `BootSplash` (`18` DC, `57/57` shaders `0` cold misses), `MainMenu` 2.5D Garage (`69-75` DC), 5-tab `SettingsModal`, `PauseMenu`, BUSSID `DrivingHUD` + 2D Mini-Map + Eye-Slash mode, VI/EN `Localization` (`172` keys + `8` tips), `UISfx` + `AudioManager` (`0` leaks).
+- **Measured Live Forward Mobile Vulkan Performance (`v0.1.19`):**
+  - `BootSplash`: `18` DC | `MainMenu`: `69` DC Landing / `75` DC Garage (`< 80`) | `Main` 1P Driving: `86-127` avg DC (`DrivingHUD 23-24 <= 32` DC) / Peak `150-163 << 350` DC | 1P Prims: `100k-175k <= 280k` | 720p `1280x720` Direct `Main` VRAM: `173.50-182.55 MB <= 210 MB` (`1560x720`: `182.13-191.17 MB <= 210 MB`) | `3x` `MainMenu<->Main` plateau: `0.00 MB` drift Cycles 2->3 | `0` ObjectDB/Resource/Orphan leaks (`66/66` Live Vulkan PNGs inspected via `read_file`).
 
 ---
 
@@ -65,6 +70,6 @@
 ---
 
 ## 7. Quick Pointer Index
-- Exact folder & 47-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
+- Exact folder & 51-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
 - Sharded contracts -> `docs/studio/TECH_CONTRACTS.md` & `docs/studio/contracts/*.md`
 - Active Kanban -> `docs/studio/SPRINT_BOARD.md` | Roadmap -> `ROADMAP.md` | Bugs -> `docs/studio/BUG_LEDGER.md`

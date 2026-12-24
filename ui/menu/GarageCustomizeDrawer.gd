@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Live 3D Garage Customization Side Drawer & Safe Pre-Decode Custom PNG Livery Loader (v0.1.18)
+# Live 3D Garage Customization Side Drawer & Safe Pre-Decode Custom PNG Livery Loader (v0.1.19)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
-# - 330px full-height sculpted matte right drawer (TopBar+10 to vp.y-12) via shared SkinBatchLayer
-# - Tall 44px sculpted livery & payload chips, smooth ToggleSwitch live 3D inspection switches,
-#   46px Reset View button, 52px emerald Drive Now CTA & 46px amber Back button
+# - 352px full-height sculpted matte right drawer (TopBar+10 to vp.y-12) via shared SkinBatchLayer
+# - Thumb-sized 48px/42px livery chips, 38px/34px ToggleSwitch live 3D inspection switches,
+#   50px/42px Reset View, 46px/38px payload chips, 56px/50px Drive Now CTA & 54px Back button
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
 
-const DRAWER_WIDTH_PX: float = 330.0
+const DRAWER_WIDTH_PX: float = 352.0
 const MAX_CUSTOM_LIVERY_BYTES: int = 16777216
 const MAX_CUSTOM_LIVERY_DIM: int = 2048
 const PASSENGER_PRESETS: Array[int] = [0, 15, 28, 45]
@@ -56,7 +56,7 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	_styles = styles
 	_callbacks = callbacks
 
-	_btn_back = _TopBarScript.make_batched_btn(batcher, styles, "< Quay Lại", "amber", Vector2(150.0, 46.0), 16, true, _buttons)
+	_btn_back = _TopBarScript.make_batched_btn(batcher, styles, "< Quay Lại", "amber", Vector2(164.0, 54.0), 17, true, _buttons)
 	_btn_back.name = "GarageBackButton"
 	_btn_back.visible = false
 	_btn_back.pressed.connect(_invoke_cb.bind("exit_garage"))
@@ -65,14 +65,14 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	_drawer = PanelContainer.new()
 	_drawer.name = "GarageDrawer"
 	_drawer.visible = false
-	_drawer.add_theme_stylebox_override("panel", styles.get("empty_pad_16_12", null) as StyleBox)
+	_drawer.add_theme_stylebox_override("panel", styles.get("empty_pad_14_8", null) as StyleBox)
 	_panels.append(_drawer)
 	chrome_root.add_child(_drawer)
 	if batcher != null:
 		batcher.register_panel(_drawer, styles.get("panel_drawer", null) as StyleBox)
 
 	_drawer_vbox = VBoxContainer.new()
-	_drawer_vbox.add_theme_constant_override("separation", 6)
+	_drawer_vbox.add_theme_constant_override("separation", 2)
 	_drawer.add_child(_drawer_vbox)
 	var dv: VBoxContainer = _drawer_vbox
 
@@ -95,20 +95,24 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	_fleet_row.visible = false
 	dv.add_child(_fleet_row)
 
-	var btn_prev_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, "<", "steel", Vector2(36.0, 34.0), 14, true, _buttons)
+	var btn_prev_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, "", "steel", Vector2(46.0, 44.0), 16, true, _buttons)
 	btn_prev_bus.pressed.connect(_on_cycle_bus.bind(-1))
 	_fleet_row.add_child(btn_prev_bus)
+	if batcher != null:
+		batcher.register_text(btn_prev_bus, "<", 16)
 
 	_lbl_fleet_name = Label.new()
 	_lbl_fleet_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_fleet_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_fleet_name.clip_text = true
-	GameTheme.style_label(_lbl_fleet_name, 13, GameTheme.COL_TEXT_PRIMARY, true, true)
+	_lbl_fleet_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	GameTheme.style_label(_lbl_fleet_name, 14, GameTheme.COL_TEXT_PRIMARY, true, true)
 	_fleet_row.add_child(_lbl_fleet_name)
 
-	var btn_next_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, ">", "steel", Vector2(36.0, 34.0), 14, true, _buttons)
+	var btn_next_bus: Button = _TopBarScript.make_batched_btn(batcher, styles, "", "steel", Vector2(46.0, 44.0), 16, true, _buttons)
 	btn_next_bus.pressed.connect(_on_cycle_bus.bind(1))
 	_fleet_row.add_child(btn_next_bus)
+	if batcher != null:
+		batcher.register_text(btn_next_bus, ">", 16)
 
 	# --- Livery Section ---
 	_lbl_sec_livery = Label.new()
@@ -121,15 +125,15 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	dv.add_child(liv_row)
 	var def_liv_labels: Array[String] = ["Mặc Định", "Khung UV", "Skin user://"]
 	for i: int in range(3):
-		var lb: Button = _TopBarScript.make_batched_btn(batcher, styles, def_liv_labels[i], "steel", Vector2(84.0, 44.0), 13, false, _buttons, "empty_btn_center", true)
+		var lb: Button = _TopBarScript.make_batched_btn(batcher, styles, def_liv_labels[i], "steel", Vector2(88.0, 48.0), 13, false, _buttons, "empty_btn_center", true)
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lb.pressed.connect(_on_livery_btn.bind(i))
 		liv_row.add_child(lb)
 		_livery_btns.append(lb)
 
 	_lbl_livery_status = Label.new()
-	GameTheme.style_label(_lbl_livery_status, 11, GameTheme.COL_TEXT_MUTED, false, false)
-	_lbl_livery_status.clip_text = true
+	GameTheme.style_label(_lbl_livery_status, 11, GameTheme.COL_TEXT_MUTED, false, true)
+	_lbl_livery_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	dv.add_child(_lbl_livery_status)
 
 	# --- Live 3D Inspection Switches (Smooth ToggleSwitch Controls) ---
@@ -139,14 +143,14 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	dv.add_child(_lbl_sec_inspect)
 
 	var insp_box: PanelContainer = PanelContainer.new()
-	insp_box.add_theme_stylebox_override("panel", styles.get("empty_pad_12_6", null) as StyleBox)
+	insp_box.add_theme_stylebox_override("panel", styles.get("empty_pad_12_3", null) as StyleBox)
 	_panels.append(insp_box)
 	dv.add_child(insp_box)
 	if batcher != null:
 		batcher.register_panel(insp_box, styles.get("panel_inset_tight", null) as StyleBox)
 
 	var insp_v: VBoxContainer = VBoxContainer.new()
-	insp_v.add_theme_constant_override("separation", 2)
+	insp_v.add_theme_constant_override("separation", 0)
 	insp_box.add_child(insp_v)
 
 	_tgl_door = _add_toggle_row(insp_v, "Cửa Trước", false, "toggle_door")
@@ -154,12 +158,12 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	_tgl_lights = _add_toggle_row(insp_v, "Đèn Chiếu Sáng", true, "toggle_lights")
 	_tgl_hazard = _add_toggle_row(insp_v, "Đèn Khẩn Cấp", false, "toggle_hazard")
 
-	_btn_reset_angle = _TopBarScript.make_batched_btn(batcher, styles, "Góc Chuẩn", "steel", Vector2(220.0, 46.0), 14, true, _buttons, "empty_btn_center")
+	_btn_reset_angle = _TopBarScript.make_batched_btn(batcher, styles, "Góc Chuẩn", "steel", Vector2(220.0, 50.0), 15, true, _buttons, "empty_btn_center")
 	_btn_reset_angle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_reset_angle.pressed.connect(_on_inspect_action.bind("reset_angle"))
 	dv.add_child(_btn_reset_angle)
 	if batcher != null:
-		batcher.register_icon(_btn_reset_angle, "camera", Color(0.95, 0.97, 1.0, 0.95), "left", 16.0, 22.0)
+		batcher.register_icon(_btn_reset_angle, "camera", Color(0.95, 0.97, 1.0, 0.95), "left", 16.0, 24.0)
 
 	# --- Payload & Coach Specs ---
 	_lbl_sec_load = Label.new()
@@ -188,12 +192,12 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	cta_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dv.add_child(cta_spacer)
 
-	_btn_drive = _TopBarScript.make_batched_btn(batcher, styles, "Lái Thử Ngay", "emerald", Vector2(260.0, 52.0), 17, true, _buttons, "empty_btn_center")
+	_btn_drive = _TopBarScript.make_batched_btn(batcher, styles, "Lái Thử Ngay", "emerald", Vector2(280.0, 56.0), 18, true, _buttons, "empty_btn_center")
 	_btn_drive.name = "GarageDriveNowButton"
 	_btn_drive.pressed.connect(_invoke_cb.bind("drive_now"))
 	dv.add_child(_btn_drive)
 	if batcher != null:
-		batcher.register_icon(_btn_drive, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 18.0, 24.0)
+		batcher.register_icon(_btn_drive, "play_drive", Color(0.98, 1.0, 0.98, 1.0), "left", 18.0, 26.0)
 
 
 func set_visible_mode(enabled: bool) -> void:
@@ -207,7 +211,7 @@ func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top:
 	var top_y: float = safe_top + _TopBarScript.TOP_BAR_HEIGHT_PX + 10.0
 	if _btn_back != null:
 		_btn_back.position = Vector2(safe_left + 14.0, top_y + 2.0)
-		_btn_back.size = Vector2(150.0, 46.0)
+		_btn_back.size = Vector2(164.0, 54.0)
 	if _drawer != null:
 		var drawer_h: float = maxf(vp_sz.y - top_y - safe_bottom - 12.0, 540.0)
 		_drawer.position = Vector2(vp_sz.x - safe_right - DRAWER_WIDTH_PX - 14.0, top_y)
@@ -435,31 +439,31 @@ func _apply_fleet_density(multi_bus: bool) -> void:
 		return
 	_fleet_compact_mode = multi_bus
 	if _drawer_vbox != null:
-		_drawer_vbox.add_theme_constant_override("separation", 3 if multi_bus else 6)
-	var liv_h: float = 38.0 if multi_bus else 44.0
+		_drawer_vbox.add_theme_constant_override("separation", 2)
+	var liv_h: float = 42.0 if multi_bus else 48.0
 	for lb: Button in _livery_btns:
 		if lb != null:
 			lb.custom_minimum_size.y = liv_h
-	var tgl_h: float = 30.0 if multi_bus else 34.0
+	var tgl_h: float = 34.0 if multi_bus else 38.0
 	for tgl: _ToggleSwitchScript in [_tgl_door, _tgl_luggage, _tgl_lights, _tgl_hazard]:
 		if tgl != null:
 			tgl.custom_minimum_size.y = tgl_h
 	if _btn_reset_angle != null:
-		_btn_reset_angle.custom_minimum_size.y = 38.0 if multi_bus else 46.0
-	var preset_h: float = 34.0 if multi_bus else 40.0
+		_btn_reset_angle.custom_minimum_size.y = 42.0 if multi_bus else 50.0
+	var preset_h: float = 38.0 if multi_bus else 46.0
 	for grp: Array[Button] in [_pax_btns, _lug_btns, _fuel_btns]:
 		for b: Button in grp:
 			if b != null:
 				b.custom_minimum_size.y = preset_h
 	if _btn_drive != null:
-		_btn_drive.custom_minimum_size.y = 48.0 if multi_bus else 52.0
+		_btn_drive.custom_minimum_size.y = 50.0 if multi_bus else 56.0
 	if _batcher != null:
 		_batcher.call_deferred("queue_redraw")
 
 
 func _add_toggle_row(parent: VBoxContainer, caption: String, initial_on: bool, action_id: String) -> _ToggleSwitchScript:
 	var tgl: _ToggleSwitchScript = _ToggleSwitchScript.new(caption, initial_on, 14)
-	tgl.custom_minimum_size = Vector2(260.0, 34.0)
+	tgl.custom_minimum_size = Vector2(260.0, 38.0)
 	tgl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tgl.pressed.connect(_on_inspect_action.bind(action_id))
 	parent.add_child(tgl)
@@ -472,15 +476,17 @@ func _add_preset_row(parent: VBoxContainer, label_txt: String, opts: Array[Strin
 	parent.add_child(row)
 	var lbl: Label = Label.new()
 	lbl.text = label_txt
-	lbl.custom_minimum_size = Vector2(76.0, 0.0)
+	lbl.custom_minimum_size = Vector2(82.0, 0.0)
 	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_MUTED, false, true)
 	row.add_child(lbl)
 	var btns: Array[Button] = []
 	for i: int in range(opts.size()):
-		var b: Button = _TopBarScript.make_batched_btn(_batcher, _styles, opts[i], "steel", Vector2(44.0, 40.0), 12, false, _buttons, "empty_btn_center", true)
+		var b: Button = _TopBarScript.make_batched_btn(_batcher, _styles, "", "steel", Vector2(46.0, 46.0), 13, false, _buttons, "empty_btn_center", true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_on_load_selected.bind(i, kind))
 		row.add_child(b)
+		if _batcher != null:
+			_batcher.register_text(b, opts[i], 13)
 		btns.append(b)
 	return [lbl, btns]
 

@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		cfg_ver == "0.1.18"
+		cfg_ver == "0.1.19"
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -349,7 +349,7 @@ func _run_all() -> void:
 		and cfg_pos_sh_mob == 0
 	)
 	_check(
-		"Check 1a (AUDIT-V0113-P1-01 / v0.1.18): project.godot v0.1.18 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
+		"Check 1a (AUDIT-V0113-P1-01 / v0.1.19): project.godot v0.1.19 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
 		c1a_ok,
 		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d pos_sh=%d/%d" % [
 			cfg_ver, cfg_rm, cfg_rm_mob, cfg_ios, cfg_and,

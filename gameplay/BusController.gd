@@ -324,6 +324,7 @@ func apply_profile_settings() -> void:
 		_camera_rig.set_mirrors_enabled(ProfileState.mirrors_enabled)
 		_camera_rig.set_right_pip_enabled(ProfileState.right_pip_mirror_enabled)
 		_camera_rig.apply_graphics_quality(ProfileState.graphics_quality)
+		_camera_rig.apply_profile_camera_settings()
 	var desired_livery: String = ProfileState.active_livery_path.strip_edges()
 	if not desired_livery.is_empty() and desired_livery != get_active_livery_path():
 		apply_custom_livery(desired_livery)

@@ -108,12 +108,12 @@ func adjust_zoom(delta_z: float) -> void:
 
 
 func try_pointer_down(finger_id: int, pos: Vector2, lay: _LayoutScript, active_fingers: Dictionary, hud: Control) -> String:
-	if lay.hit_circle(lay.rect_minimap_zoom_in, pos, 5.0):
+	if lay.hit_circle(lay.rect_minimap_zoom_in, pos, 3.0):
 		active_fingers[finger_id] = {"role": "ui_btn"}
 		adjust_zoom(0.25)
 		hud.call("_mark_dynamic_dirty")
 		return "zoom_in"
-	if lay.hit_circle(lay.rect_minimap_zoom_out, pos, 5.0):
+	if lay.hit_circle(lay.rect_minimap_zoom_out, pos, 3.0):
 		active_fingers[finger_id] = {"role": "ui_btn"}
 		adjust_zoom(-0.25)
 		hud.call("_mark_dynamic_dirty")
@@ -161,7 +161,7 @@ func push_dynamic_vectors(
 	if view.size.x <= 10.0 or view.size.y <= 10.0:
 		return
 	var clip: Rect2 = view.grow(-4.0)
-	var anchor: Vector2 = Vector2(view.position.x + view.size.x * 0.45, view.position.y + view.size.y * 0.64)
+	var anchor: Vector2 = Vector2(view.position.x + view.size.x * 0.42, view.position.y + view.size.y * 0.64)
 
 	var grid_col: Color = b.mod_a(Color(0.62, 0.68, 0.76, 0.14), ga)
 	b.push_seg(Vector2(clip.position.x, anchor.y), Vector2(clip.end.x, anchor.y), 1.0, grid_col)
@@ -264,9 +264,9 @@ func push_dynamic_vectors(
 func queue_dynamic_zoom_skins(b: _BatcherScript, lay: _LayoutScript, pressed_btn_id: String, ga: float) -> void:
 	var c: Color = Color(1.0, 1.0, 1.0, ga)
 	b.queue_disc(lay.rect_minimap_zoom_in, _BatcherScript.DISC_ACTIVE if pressed_btn_id == "zoom_in" else _BatcherScript.DISC_IDLE, c)
-	b.queue_disc_icon(lay.rect_minimap_zoom_in, "zoom_in", b.mod_a(_BatcherScript.COL_WHITE, ga), false, 0.54)
+	b.queue_disc_icon(lay.rect_minimap_zoom_in, "zoom_in", b.mod_a(_BatcherScript.COL_WHITE, ga), false, 0.56)
 	b.queue_disc(lay.rect_minimap_zoom_out, _BatcherScript.DISC_ACTIVE if pressed_btn_id == "zoom_out" else _BatcherScript.DISC_IDLE, c)
-	b.queue_disc_icon(lay.rect_minimap_zoom_out, "zoom_out", b.mod_a(_BatcherScript.COL_WHITE, ga), false, 0.54)
+	b.queue_disc_icon(lay.rect_minimap_zoom_out, "zoom_out", b.mod_a(_BatcherScript.COL_WHITE, ga), false, 0.56)
 
 
 func draw_dynamic_text_body(dyn_canvas: CanvasItem, f_body: Font, b: _BatcherScript, lay: _LayoutScript, ga: float) -> void:

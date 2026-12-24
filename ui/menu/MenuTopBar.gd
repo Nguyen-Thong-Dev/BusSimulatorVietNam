@@ -1,12 +1,12 @@
 extends RefCounted
 
-# Commercial Sculpted 64px Top Header Bar, 9-Slice Skin Batcher & HD Icon Atlas Helper (v0.1.18)
+# Commercial Sculpted 72px Top Header Bar, 9-Slice Skin Batcher & HD Icon Atlas Helper (v0.1.19)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
 # - Full-bleed 0..vp.x satin-slate TopBar with safe-area padding strictly on inner TopBarMargin
 # - SkinBatchLayer draws all 9-slice StyleBoxTexture panels/buttons grouped by texture + ALL
 #   solid-fill HD icons from hud_icons_atlas.png in 1 atlas pass, keeping MainMenu < 80 DC!
 
-const TOP_BAR_HEIGHT_PX: float = 64.0
+const TOP_BAR_HEIGHT_PX: float = 72.0
 
 
 # Batched 9-Slice Sculpted Skin + Solid-Fill HD Retina Icon Atlas Renderer
@@ -16,6 +16,7 @@ class SkinBatchLayer extends Control:
 	var overlay_specs: Array[Dictionary] = []
 	var rect_specs: Array[Dictionary] = []
 	var icon_specs: Array[Dictionary] = []
+	var text_specs: Array[Dictionary] = []
 	var icon_atlas: Texture2D = null
 
 	func _ready() -> void:
@@ -70,12 +71,29 @@ class SkinBatchLayer extends Control:
 			return
 		icon_specs.append({"ctrl": ctrl, "reg": reg, "tint": tint, "mode": mode, "pad": pad, "sz": icon_sz})
 
+	func register_text(ctrl: Control, text: String, font_sz: int = 13, col: Color = GameTheme.COL_TEXT_PRIMARY) -> void:
+		if ctrl == null or text.is_empty():
+			return
+		text_specs.append({"ctrl": ctrl, "text": text, "sz": font_sz, "col": col})
+
 	func clear_all() -> void:
+		for spec: Dictionary in button_specs:
+			var b: Button = spec.get("btn", null) as Button
+			if b != null and is_instance_valid(b):
+				if b.mouse_entered.is_connected(queue_redraw):
+					b.mouse_entered.disconnect(queue_redraw)
+				if b.mouse_exited.is_connected(queue_redraw):
+					b.mouse_exited.disconnect(queue_redraw)
+				if b.button_down.is_connected(queue_redraw):
+					b.button_down.disconnect(queue_redraw)
+				if b.button_up.is_connected(queue_redraw):
+					b.button_up.disconnect(queue_redraw)
 		panel_specs.clear()
 		button_specs.clear()
 		overlay_specs.clear()
 		rect_specs.clear()
 		icon_specs.clear()
+		text_specs.clear()
 		icon_atlas = null
 
 	func _draw_panel_list(ci: RID, list: Array[Dictionary]) -> void:
@@ -153,6 +171,21 @@ class SkinBatchLayer extends Control:
 					dst = Rect2(r.position.x + pad, r.position.y + (r.size.y - side) * 0.5, side, side)
 				draw_texture_rect_region(icon_atlas, dst, ispec["reg"] as Rect2, ispec["tint"] as Color)
 
+		# Pass 4: Draw batched centered short button labels in 1 font-atlas pass
+		if not text_specs.is_empty():
+			var f: Font = GameTheme.get_font_body_bold()
+			if f != null:
+				for tspec: Dictionary in text_specs:
+					var ctrl: Control = tspec.get("ctrl", null) as Control
+					if ctrl == null or not is_instance_valid(ctrl) or not ctrl.is_visible_in_tree():
+						continue
+					var r: Rect2 = Rect2(ctrl.global_position - global_position, ctrl.size)
+					if r.size.x <= 1.0 or r.size.y <= 1.0:
+						continue
+					var sz: int = int(tspec.get("sz", 13))
+					var by: float = r.position.y + (r.size.y + f.get_ascent(sz) - f.get_descent(sz)) * 0.5
+					draw_string(f, Vector2(r.position.x, by), str(tspec.get("text", "")), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, sz, tspec["col"] as Color)
+
 
 var top_bar: PanelContainer = null
 var btn_lang: Button = null
@@ -173,10 +206,12 @@ static func create_shared_styles() -> Dictionary:
 		"_skin_atlas": atlas_tex,
 		"empty": StyleBoxEmpty.new(),
 		"empty_pad_14_14": make_empty_pad(14.0, 14.0, 14.0, 14.0),
+		"empty_pad_14_8": make_empty_pad(14.0, 8.0, 14.0, 8.0),
 		"empty_pad_16_12": make_empty_pad(16.0, 12.0, 16.0, 12.0),
 		"empty_pad_14_6": make_empty_pad(14.0, 6.0, 14.0, 6.0),
 		"empty_pad_18_7": make_empty_pad(18.0, 7.0, 18.0, 7.0),
 		"empty_pad_12_6": make_empty_pad(12.0, 6.0, 12.0, 6.0),
+		"empty_pad_12_3": make_empty_pad(12.0, 3.0, 12.0, 3.0),
 		"empty_btn_left": make_empty_pad(44.0, 6.0, 10.0, 6.0),
 		"empty_btn_left_wide": make_empty_pad(48.0, 6.0, 12.0, 6.0),
 		"empty_btn_center": make_empty_pad(8.0, 6.0, 8.0, 6.0),
@@ -467,8 +502,8 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	_margin.name = "TopBarMargin"
 	_margin.add_theme_constant_override("margin_left", 16)
 	_margin.add_theme_constant_override("margin_right", 16)
-	_margin.add_theme_constant_override("margin_top", 8)
-	_margin.add_theme_constant_override("margin_bottom", 10)
+	_margin.add_theme_constant_override("margin_top", 7)
+	_margin.add_theme_constant_override("margin_bottom", 8)
 	top_bar.add_child(_margin)
 
 	var top_row: HBoxContainer = HBoxContainer.new()
@@ -477,7 +512,8 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	_margin.add_child(top_row)
 
 	var driver_icon_slot: Control = Control.new()
-	driver_icon_slot.custom_minimum_size = Vector2(28.0, 28.0)
+	driver_icon_slot.custom_minimum_size = Vector2(30.0, 30.0)
+	driver_icon_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	driver_icon_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(driver_icon_slot)
 	if batcher != null:
@@ -486,17 +522,19 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	_lbl_player_name = Label.new()
 	_lbl_player_name.name = "DriverNameLabel"
 	_lbl_player_name.text = ProfileState.DEFAULT_PLAYER_NAME
-	GameTheme.style_label(_lbl_player_name, 17, GameTheme.COL_TEXT_PRIMARY, false, true)
+	GameTheme.style_label(_lbl_player_name, 18, GameTheme.COL_TEXT_PRIMARY, false, true)
 	top_row.add_child(_lbl_player_name)
 
-	var btn_edit: Button = _make_batched_icon_btn(batcher, styles, "edit_pencil", "steel", Vector2(40.0, 40.0), 9.0, GameTheme.COL_AMBER_BRIGHT)
+	var btn_edit: Button = _make_batched_icon_btn(batcher, styles, "edit_pencil", "steel", Vector2(52.0, 52.0), 11.0, GameTheme.COL_AMBER_BRIGHT)
 	btn_edit.name = "EditNameButton"
+	btn_edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_cb(btn_edit, callbacks, "rename")
 	top_row.add_child(btn_edit)
 
 	var bal_panel: PanelContainer = PanelContainer.new()
 	bal_panel.name = "BalancePanel"
-	bal_panel.custom_minimum_size = Vector2(0.0, 42.0)
+	bal_panel.custom_minimum_size = Vector2(0.0, 50.0)
+	bal_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bal_panel.add_theme_stylebox_override("panel", styles.get("empty_pad_14_6", sb_empty) as StyleBox)
 	_panels.append(bal_panel)
 	top_row.add_child(bal_panel)
@@ -507,11 +545,12 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	_lbl_balance.name = "BalanceLabel"
 	_lbl_balance.text = "25.000.000 đ"
 	_lbl_balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	GameTheme.style_label(_lbl_balance, 17, Color(1.0, 0.84, 0.36, 1.0), true, true)
+	GameTheme.style_label(_lbl_balance, 18, Color(1.0, 0.84, 0.36, 1.0), true, true)
 	bal_panel.add_child(_lbl_balance)
 
-	var btn_add_vnd: Button = _make_batched_icon_btn(batcher, styles, "zoom_in", "emerald", Vector2(40.0, 40.0), 9.0, Color(0.98, 1.0, 0.98, 1.0))
+	var btn_add_vnd: Button = _make_batched_icon_btn(batcher, styles, "zoom_in", "emerald", Vector2(52.0, 52.0), 11.0, Color(0.98, 1.0, 0.98, 1.0))
 	btn_add_vnd.name = "AddVndButton"
+	btn_add_vnd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_soon_cb(btn_add_vnd, callbacks, "soon_career_desc")
 	top_row.add_child(btn_add_vnd)
 
@@ -520,28 +559,33 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(top_spacer)
 
-	btn_lang = make_batched_btn(batcher, styles, "VI", "amber", Vector2(52.0, 46.0), 16, true, _buttons)
+	btn_lang = make_batched_btn(batcher, styles, "VI", "amber", Vector2(60.0, 54.0), 17, true, _buttons)
 	btn_lang.name = "LanguageToggleButton"
+	btn_lang.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn_lang.pressed.connect(toggle_language)
 	top_row.add_child(btn_lang)
 
-	var btn_events: Button = _make_batched_icon_btn(batcher, styles, "gift", "steel", Vector2(46.0, 46.0), 10.0)
+	var btn_events: Button = _make_batched_icon_btn(batcher, styles, "gift", "steel", Vector2(54.0, 54.0), 11.0)
 	btn_events.name = "EventsButton"
+	btn_events.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_soon_cb(btn_events, callbacks, "soon_events_desc")
 	top_row.add_child(btn_events)
 
-	var btn_trophy: Button = _make_batched_icon_btn(batcher, styles, "trophy", "steel", Vector2(46.0, 46.0), 10.0)
+	var btn_trophy: Button = _make_batched_icon_btn(batcher, styles, "trophy", "steel", Vector2(54.0, 54.0), 11.0)
 	btn_trophy.name = "AchievementsButton"
+	btn_trophy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_soon_cb(btn_trophy, callbacks, "soon_driver_desc")
 	top_row.add_child(btn_trophy)
 
-	btn_settings = _make_batched_icon_btn(batcher, styles, "settings", "steel", Vector2(46.0, 46.0), 10.0)
+	btn_settings = _make_batched_icon_btn(batcher, styles, "settings", "steel", Vector2(54.0, 54.0), 11.0)
 	btn_settings.name = "SettingsButton"
+	btn_settings.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_cb(btn_settings, callbacks, "settings")
 	top_row.add_child(btn_settings)
 
-	var btn_quit: Button = _make_batched_icon_btn(batcher, styles, "exit_x", "crimson", Vector2(46.0, 46.0), 11.0)
+	var btn_quit: Button = _make_batched_icon_btn(batcher, styles, "exit_x", "crimson", Vector2(54.0, 54.0), 11.0)
 	btn_quit.name = "QuitButton"
+	btn_quit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_connect_cb(btn_quit, callbacks, "quit")
 	top_row.add_child(btn_quit)
 

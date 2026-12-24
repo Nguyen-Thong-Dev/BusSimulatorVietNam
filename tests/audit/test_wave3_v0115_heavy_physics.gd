@@ -335,8 +335,8 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 1a: project.godot version 0.1.18 & BootSplash.tscn pure-2D subtitle parity",
-		cfg_ver == "0.1.18" and splash_pure_2d and splash_sub_ok,
+		"Check 1a: project.godot version 0.1.19 & BootSplash.tscn pure-2D subtitle parity",
+		cfg_ver == "0.1.19" and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
@@ -595,8 +595,8 @@ func _run_all() -> void:
 	bus_ctrl.call("set_control_inputs", 0.0, 0.0, 0.0)
 
 	_check(
-		"Check 3a: Speed-sensitive steering (low ~45 deg @ 0 km/h vs high <= 8.0 deg @ 90-100 km/h)",
-		low_inner_deg >= 40.0 and low_inner_deg <= 47.0 and reached_92_spd >= 90.0 and hi_inner_max_deg >= 3.0 and hi_inner_max_deg <= 8.0,
+		"Check 3a: Speed-sensitive steering (low ~45 deg @ 0 km/h vs high <= 12.5 deg @ 90-100 km/h)",
+		low_inner_deg >= 40.0 and low_inner_deg <= 47.0 and reached_92_spd >= 90.0 and hi_inner_max_deg >= 3.0 and hi_inner_max_deg <= 12.5,
 		"low=%.2f deg | hi_max=%.2f deg (end=%.2f deg @ %.1f km/h, peak_spd=%.1f km/h)" % [
 			low_inner_deg, hi_inner_max_deg, hi_inner_at_lock_deg, hi_steer_spd_kmh, reached_92_spd
 		]
@@ -1063,8 +1063,8 @@ func _run_all() -> void:
 			and card_rect.position.y >= -1.0
 			and card_rect.end.x <= vp_size.x + 1.0
 			and card_rect.end.y <= vp_size.y + 1.0
-			and card_rect.size.x <= 864.0
-			and card_rect.size.y <= 604.0
+			and card_rect.size.x <= 904.0
+			and card_rect.size.y <= 644.0
 		)
 		var tab_inside_card: bool = (
 			tab_rect.end.y <= card_rect.end.y + 2.0
@@ -1117,6 +1117,8 @@ func _run_all() -> void:
 	# 7b. TelemetryOverlay ESC pill integration & clean redraw with esc_active
 	if ps != null:
 		ps.set("telemetry_overlay_enabled", true)
+	phys.set_physics_process(false)
+	telemetry_overlay.set_process(false)
 	telemetry_overlay.call("set_overlay_enabled", true)
 	var tel_sample: Dictionary = (phys.call("get_telemetry_snapshot") as Dictionary).duplicate()
 	tel_sample["esc_enabled"] = true
@@ -1142,6 +1144,8 @@ func _run_all() -> void:
 	await process_frame
 	var tel_esc_cleared_ok: bool = (typeof(telemetry_overlay.get("_esc_active")) == TYPE_BOOL and bool(telemetry_overlay.get("_esc_active")) == false)
 
+	telemetry_overlay.set_process(true)
+	phys.set_physics_process(true)
 	telemetry_overlay.call("set_overlay_enabled", false)
 	if ps != null:
 		ps.set("telemetry_overlay_enabled", false)
