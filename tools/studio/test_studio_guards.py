@@ -50,6 +50,8 @@ def main() -> int:
     boot_json = json.loads(boot.stdout) if boot.returncode == 0 and boot.stdout.strip() else {}
     msg = boot_json.get("injectSteps", [{}])[0].get("systemMessage", {}).get("systemMessage", "")
     check("SessionStart hook active for Bus Simulator Viet Nam", "Bus Simulator Viet Nam Studio active" in msg, msg)
+    check("SessionStart hook reports DLC_TIER traffic light", "DLC_TIER=" in msg, msg)
+    check("SessionStart hook surfaces Tier-1 PROJECT_STATE.md", "PROJECT_STATE.md" in msg, msg)
 
     # 2. PreToolUse guard tests
     cases = [

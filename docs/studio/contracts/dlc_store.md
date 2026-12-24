@@ -1,0 +1,74 @@
+# Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
+
+> **Active Version:** `0.1.17` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`
+
+---
+
+## 1. Three-Tier Base Package Size Traffic Light (`ADR-0002` + `ADR-0007`)
+Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), excluding `assets/packs/*` and `staging/`:
+
+| Tier | Estimated Base `.ipa`/`.apk` | Exported `assets/` Proxy | Required Action |
+| :---: | :---: | :---: | :--- |
+| **GREEN** | `< 100 MB` | `< 65 MB` | Normal development (current `v0.1.16`: `39.38 MB` `.ipa`, `17.92 MB` `assets/`). |
+| **AMBER** | `100 - 124 MB` | `65 - 89 MB` | Early warning emitted by `static_audit.py` & `session_start.py`; schedule `.pck` offload for upcoming routes/coaches. |
+| **RED** | `125 - 149 MB` | `90 - 114 MB` | Mandatory offload of optional expansion routes/coaches into Asset-Only `.pck` before adding new base assets. |
+| **HARD FAIL** | `>= 150 MB` | `>= 115 MB` | CI build fails immediately (`MAX_BASE_BYTES = 157286400` in GitHub Actions & `static_audit.py`). |
+
+- **Base Offline Guarantee:** The Base package ALWAYS includes 100% of game code, shaders, UI/HUD, starter coach (`vn_bluesky_45`), starter corridor (`rt00_test_corridor`), and core traffic archetypes so players can launch and drive immediately with zero internet connection.
+
+---
+
+## 2. Asset-Only Modular `.pck` DLC Protocol (`core/DLCManager.gd` -> `core/dlc/*` — Shipped `v0.1.17`)
+- **Asset-Only Security & App Store Rule (Mechanically Enforced):**
+  - ZERO `.gd`, `.gdc`, `.gde`, `.gdshader`, `.gdextension`, `.cs`, `.dylib`, `.so`, `.dll`, `.exe`, `.py`, `.sh`, `.ps1` files inside `assets/packs/` or inside any built `.pck` pack (`pre_tool_guard.py` + `static_audit.py`). All executable logic stays signed inside the Base package.
+- **Pack Size & Streaming Constraints:**
+  - Max single pack size: `1,932,735,283` bytes (`1.8 GiB`, `DLC_MAX_PACK_BYTES`).
+  - Streaming download chunk size: `65,536` bytes (`64 KiB`) written directly to `user://dlc_tmp/<pack_id>.pck.part` (prevents iOS JetSam RAM OOM).
+  - Integrity verification: chunked `1,048,576`-byte (`1 MiB`) `SHA-256` verification before atomic rename to `user://dlc/<pack_id>.pck`.
+  - Free-space check: require `>= 1.25x` pack size available before starting download.
+- **Content-Granular Pack Strategy:**
+  - **Route Packs:** One `.pck` per major expansion route (`pack_rt01_dalat.pck`, `pack_rt02_mientay.pck`, `pack_rt03_haivan.pck`, `pack_rt04_bacnam.pck`).
+  - **Fleet Packs:** Expansion coach groups (`pack_fleet_vip_limo.pck`, `pack_fleet_provincial.pck`).
+  - **Optional HD Media Packs:** High-definition audio or optional regional prop/skin packs (`pack_audio_hd.pck`).
+- **Shipped `DLCManager` Public API (`v0.1.17` Implementation):**
+  - `fetch_manifest(url_override: String = "") -> void` (offline-safe fallback to bundled `dlc_manifest.json`)
+  - `list_packs() -> Array[Dictionary]`
+  - `get_pack_status(pack_id: String) -> String` (`"not_installed" | "downloading" | "verifying" | "mounted" | "update_available" | "error"`)
+  - `get_pack_status_code(pack_id: String) -> int` (`GameConstants.DlcPackStatus.*`)
+  - `download_pack(pack_id: String) -> Error` (resumable / cancellable via `cancel_download(pack_id)`)
+  - `mount_pack(pack_id: String) -> bool` (uses `ProjectSettings.load_resource_pack(pck_path, false)` with SHA-256 verification)
+  - `install_and_mount_local_pack(pack_id: String, part_path: String, expected_sha256: String, expected_bytes: int) -> Dictionary`
+  - `delete_pack(pack_id: String) -> bool`
+  - `get_manifest_info() -> Dictionary`
+  - `is_pack_mounted(pack_id: String) -> bool` (preserved from `v0.1.0` stub)
+  - `resolve_asset_path(res_path: String) -> String` (preserved from `v0.1.0` stub)
+- **Builder Pipeline (`tools/pipeline/build_dlc_packs.py`, shipped `v0.1.17`):**
+  - Scans `assets/packs/<pack_id>/`, asserts 0 forbidden code/shader/binary extensions, packs via guarded Godot export or deterministic PCK packager, computes `SHA-256` & exact byte size, and updates `dlc_manifest.json`.
+
+---
+
+## 3. `dlc_manifest.json` Schema (`schema_version = 1`)
+```json
+{
+  "schema_version": 1,
+  "stage": "stage_a_market_test",
+  "engine_version": "4.7.2",
+  "base_version": "0.1.17",
+  "asset_only": true,
+  "size_thresholds_mb": { "green_max": 100, "amber_max": 125, "hard_max": 150 },
+  "max_pack_bytes": 1932735283,
+  "stream_chunk_bytes": 65536,
+  "hash_chunk_bytes": 1048576,
+  "packs": []
+}
+```
+Each pack entry in `"packs"` (`v0.4.0+`) requires: `id`, `kind` (`"route" | "fleet" | "media"`), `version`, `min_base_version`, `bytes`, `sha256`, `url_stage_a` (GitHub Releases / CDN), `url_stage_b` (Apple ODR / Play Asset Delivery / CDN), `title_vi`, `title_en`.
+
+---
+
+## 4. Distribution & Stage B Commercial Store Placeholder (`ADR-0006`)
+- **Stage A — Market Test (`v0.1.0` - `v0.9.x`, ACTIVE):**
+  - Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` via GitHub Releases; 100% free offline-first experience; `export_presets.cfg` maintains `7/7` empty signing credential placeholders; zero unlicensed real-world trademarks.
+- **Stage B — Commercial Launch (`v1.0.0+`, DEFERRED until Stage A Core Sign-Off):**
+  - `core/store/StoreService.gd` (StoreKit 2 iOS + Google Play Billing v7+ Android + optional Rewarded Ads + Restore Purchases + Offline fallback), Apple Privacy Manifest (`PrivacyInfo.xcprivacy`), ATT compliance, Google Play Data Safety & 64-bit `.aab`. Do NOT add commercial ad/IAP SDK bloat during Stage A.

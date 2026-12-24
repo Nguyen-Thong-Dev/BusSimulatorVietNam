@@ -10,3 +10,4 @@ Record **why** major architectural, visual, commercial, or process choices were 
 | [0004](./0004-live-ingame-visual-inspection-gate.md) | 2026-12-20 | Accepted | Mandatory Live In-Game Playtest & Visual Screenshot Luminance Gate |
 | [0005](./0005-three-pillar-independent-qa.md) | 2026-12-20 | Accepted | 3-Pillar Independent Read-Only QA Gate (Code, Live Visual & Scenario Playtester) |
 | [0006](./0006-market-test-to-commercial-store-pipeline.md) | 2026-12-20 | Accepted | Two-Phase Distribution: SideStore/APK Market Test to App Store & Google Play |
+| [0007](./0007-modular-architecture-sharded-waves-living-context.md) | 2026-12-24 | Accepted | Domain-Modular Architecture, Sharded Multi-Subagent Waves, 3-Tier DLC Triggers & Living 2-Tier Context |

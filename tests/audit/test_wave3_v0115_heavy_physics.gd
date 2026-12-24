@@ -328,15 +328,15 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = (splash_sub_txt == "Xe Khách 45 Chỗ - v0.1.16" or splash_sub_txt.contains("v0.1.16"))
+				splash_sub_ok = (not cfg_ver.is_empty() and splash_sub_txt.contains("v" + cfg_ver))
 			sub_lbl = null
 			splash_inst.free()
 			splash_inst = null
 	splash_ps = null
 
 	_check(
-		"Check 1a: project.godot version == 0.1.16 & BootSplash.tscn pure-2D subtitle parity",
-		cfg_ver == "0.1.16" and splash_pure_2d and splash_sub_ok,
+		"Check 1a: project.godot version synced & BootSplash.tscn pure-2D subtitle parity",
+		(not cfg_ver.is_empty()) and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 

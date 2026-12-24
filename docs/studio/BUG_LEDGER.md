@@ -6,14 +6,18 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 4 non-blocking `P2` polish items — `BSVN-0116` / `v0.1.16` received unanimous 3-Pillar Independent QA `PASS` Clean Sweep on Round 2 and closed `SCEN-v0.1.15-P2-01`!)*
+*(0 open `P0`, 0 open `P1`, 8 non-blocking `P2` polish items — `BSVN-0117` / `v0.1.17` received unanimous Round 1 3-Pillar Independent QA Sign-Off: `PASS_WITH_P2` / `PASS` / `PASS_WITH_P2`, closing `AUDIT-V0117-P2-02`!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
 | `BUG-V017-P2-01` | `P2` | `v0.1.7-qa1` | `eng-platform-devops` | Godot 4.7.2 Forward Mobile Vulkan logs `WARNING: 7 RIDs of type "Texture"` at `rendering_device.cpp:8900` on `SceneTree.quit()` (`0` orphan nodes and `0` ObjectDB/Resource leaks) | OPEN |
 | `BUG-V0112-P2-01` | `P2` | `v0.1.12-qa1` | `art-blender-lead` / `eng-vehicle-physics` | At resting `COCKPIT_1P` (`FOV 52, Pitch -14`), upper `SteeringWheel` rim occludes `40-80 km/h`, `15-20 x100 RPM`, and top LCD `"BLUESKY 45 \| R0"` header (digital speed/gear/bars/needles remain readable) | OPEN |
-| `BUG-V0113-P2-01` | `P2` | `v0.1.13-qa1` | `eng-ux-av` | Night 1P Cockpit (`95m` headlights & glowing LCD/gauges crystal-clear) leaves unlit interior dash cowl/A-pillar dark (`35.39% < 0.06` in `v0.1.15`, improved from `38.49%`; compliant with `ADR-0004` night readability) | OPEN |
+| `BUG-V0113-P2-01` | `P2` | `v0.1.13-qa1` | `eng-ux-av` | Night 1P Cockpit (`95m` headlights & glowing LCD/gauges crystal-clear) leaves unlit interior dash cowl/A-pillar dark (`35.4-37.8% < 0.06`; compliant with `ADR-0004` night readability) | OPEN |
 | `SCEN-v0.1.13-P2-01` | `P2` | `v0.1.13-qa1` | `eng-vehicle-physics` | Uncompressed `2048x2048` `RGBA8` `user://liveries/*.png` upload briefly spikes Vulkan 720p staging VRAM (`+45.3 MB`, returning cleanly with `0.00 MB` leak across swaps); optional GPU/RGB8 runtime compression for future memory polish | OPEN |
+| `AUDIT-V0117-P2-01` | `P2` | `v0.1.17-qa1` | `eng-platform-devops` | `tools/pipeline/build_dlc_packs.py:309-319` `--use-godot` mode passes `-GodotArgs` via PS5.1 `-File` instead of `-Command` array literal (default Python PCK v2 builder & `--validate-only` unaffected) | OPEN |
+| `AUDIT-V0117-P2-03` | `P2` | `v0.1.17-qa1` | `eng-ux-av` / `eng-world-traffic` | `scenes/Main.gd:127` & `ui/hud/HudMiniMap2D.gd:10` default to `rt00_test_corridor` rather than consuming `pending_launch_config.route_id` via `DataCatalog.load_route_detail()` (wire before `rt01` release) | OPEN |
+| `SCEN-v0.1.17-P2-01` | `P2` | `v0.1.17-qa1` | `eng-vehicle-physics` | `VehicleDrivetrain.reset_on_rescue()` / `reset_on_teleport()` keeps pre-crash auto gear (`D3`/`D4`) instead of resetting to `D1` at `0 km/h`, adding ~0.6s downshift lag after high-speed rollover rescue | OPEN |
+| `SCEN-v0.1.17-P2-02` | `P2` | `v0.1.17-qa1` | `eng-platform-devops` | `core/registry/BusRegistry.gd:14` includes unused `template_livery_path` (`2048x2048` UV template) in `PRELOAD_ASSET_KEYS`; remove to reclaim `~5-6 MB` transient Vulkan VRAM on transitions | OPEN |
 
 ---
 

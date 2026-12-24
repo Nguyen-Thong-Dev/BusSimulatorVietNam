@@ -1,42 +1,42 @@
 ---
 name: sprint-wave
 description: >-
-  Orchestrates a version sprint or parallel engineering Wave across the 6 production
-  departments of Bus Simulator Viet Nam Studio with strictly disjoint Write Whitelists
-  and frozen contracts. Use when planning or executing multi-file features or bug-fix waves.
+  Orchestrates a version sprint or Sharded 3-Phase Parallel Wave across the 6
+  production departments (horizontally sharded up to 12 concurrent subagents) of
+  Bus Simulator Viet Nam Studio with strictly disjoint Write Whitelists, post-wave
+  git-diff whitelist auditing, and frozen contracts. Use when planning or executing
+  multi-file features, modular refactors, or bug-fix waves.
 ---
 
-# Sprint & Parallel Wave Orchestration SOP
+# Sprint & Sharded 3-Phase Parallel Wave Orchestration SOP (`ADR-0007`)
 
-Run this SOP as **Executive Producer & Chief Architect** to keep parallel agents synchronized and conflict-free.
+Run this SOP as **Executive Producer & Chief Architect** to split large tasks across up to **12 concurrent subagents** cleanly, fast, and conflict-free.
 
-## Phase 1: Contract Freeze (Before Any Worker Edits)
-1. Identify the target version/sprint, verify alignment with **ADR-0001 (Core-First Sleeper Bus Foundation -> Market Test SideStore/APK -> Commercial Scale)**, and update `docs/studio/SPRINT_BOARD.md`.
-2. If any `EventBus` signal, physics layer/mask, bus/route JSON schema, livery UV slot, or DLC/Store contract changes, update `docs/studio/TECH_CONTRACTS.md` (and `core/EventBus.gd` / `core/GameConstants.gd` via `eng-platform-devops`) **first**, before parallel workers start.
-3. If the version introduces a major architectural decision, add a concise ADR in `docs/studio/DECISIONS/NNNN-title.md`.
-4. If new 3D bus/interior/road/prop GLBs are required, run `art-blender-lead` **first** (or in its own non-overlapping asset phase) so downstream engineers bind to verified GLBs, pivots, wheel/door node names, and livery UV templates. Only **one** agent may hold the Blender MCP lock at a time.
+## Phase 0: Contract Freeze & Module Partitioning (Before Any Worker Edits)
+1. Verify alignment with `ADR-0001` (Core-First) & `ADR-0007` (Domain-Modular Thin Facades `<= 400` L, submodules `<= 500` soft / `<= 800` hard lines) and update `docs/studio/SPRINT_BOARD.md`.
+2. Update the relevant domain contract under `docs/studio/contracts/*.md` (and `core/EventBus.gd` / `core/GameConstants.gd` via `eng-platform-devops`) **BEFORE** launching parallel workers.
+3. If introducing a major architectural rule, add an ADR in `docs/studio/DECISIONS/NNNN-title.md` and update `docs/studio/DECISIONS/README.md`.
+4. If new 3D bus/interior/prop/traffic GLBs are required, run `art-blender-lead` **first** (or in a dedicated non-overlapping asset step) so engineers bind to verified GLBs, pivots, sockets, and UV templates. Only **1** worker may hold the Blender MCP lock at a time.
 
-## Phase 2: Disjoint Write Whitelist Partitioning
-1. Consult `docs/studio/STUDIO_CHARTER.md` for default department ownership.
-2. Assign up to **10 parallel workers** per Wave (split a heavy department along non-overlapping files if needed).
-3. Verify the **pairwise intersection of every worker's Write Whitelist is empty**. Zero files may be writable by two concurrent workers.
-4. Every worker brief must specify:
-   - Exact Write Whitelist (and explicit "do not touch" neighbors).
-   - Relevant `TECH_CONTRACTS.md` and `BUG_LEDGER.md` invariants.
-   - Concrete acceptance checks and required handoff summary.
+## Phase 1: Horizontal Sharding Fan-Out (Up to 12 Parallel Subagents)
+1. Consult `docs/studio/STUDIO_CHARTER.md` and `docs/studio/ARCHITECTURE_MAP.md` for domain subfolder ownership.
+2. **Horizontal Department Sharding:** When a department owns multiple independent modules or features (e.g., `ui/hud/HudMiniMap2D.gd` + `ui/menu/GarageCustomizeDrawer.gd` + `ui/settings/SettingsTabAudio.gd`, or `world/traffic/MotorbikeAI.gd` + `world/economy/BotTollGate.gd`), spawn **multiple parallel subagents sharing that department `type_name`** with distinct `Role` titles (`UX HUD MiniMap Specialist`, `UX Garage Drawer Specialist`, etc.) and **strictly disjoint file/subfolder Write Whitelists**.
+3. Default model for every production & QA subagent is `model="inherit"` for uniform engineering quality.
+4. Verify the **pairwise intersection of every worker's Write Whitelist is empty**. Zero files may be writable by two concurrent workers.
+5. **Mandatory Worker Brief & Handoff Format:** Every worker brief must specify:
+   - Exact Write Whitelist (and explicit "do not touch" Thin Facade / neighbor files).
+   - Target line-count budget (`<= 500` soft / `<= 800` hard lines for new/refactored `.gd` files).
+   - Relevant `docs/studio/contracts/*.md` and `BUG_LEDGER.md` invariants.
+   - Required structured handoff: `status`, `files_changed` (must be subset of Write Whitelist), `line_counts`, `checks_run`, `summary`, `notes_or_blockers`.
+6. **Dispatch & Watchdog (`ADR-0003`):**
+   - For repeatable/large sharded waves (3-12 workers): prefer `tools/studio/workflows/wave_dispatch.py` via `run_workflow` (automatically enforces disjoint Write Whitelists, Single Blender MCP lock, AND runs post-wave `git diff --name-only` Whitelist Verification).
+   - For adaptive waves: invoke department subagents in parallel via `invoke_subagent` (do NOT poll; wait for reactive wakeup) and **immediately arm a one-shot `schedule` Watchdog (`DurationSeconds: 480`, `TimerCondition: "any"`)**.
+   - **8-Minute Hang Rescue Protocol:** Inspect `transcript.jsonl` + running child PIDs (`Godot*.exe`, `powershell.exe`, `python.exe`); kill only stuck child PIDs first (`Stop-Process -Id <PID> -Force`), or kill & replace only a wedged worker after checking `git status` / `git diff`, then re-arm a fresh `480s` Watchdog.
+   - Every subagent executing `run_godot_guarded.ps1` or heavy build/pack/audio scripts MUST pass `NotificationTimeoutSeconds` (`120`-`300`).
 
-## Phase 3: Dispatch, Watchdog & Self-Rescue (`ADR-0003`)
-- For adaptive waves (2-6 workers): invoke department subagents (`ld-route-designer`, `art-blender-lead`, `eng-vehicle-physics`, `eng-world-traffic`, `eng-ux-av`, `eng-platform-devops`) in parallel using `invoke_subagent` (do NOT poll; wait for reactive wakeup).
-- For manifest-driven repeatable waves: execute `tools/studio/workflows/wave_dispatch.py` via `run_workflow` (automatically rejects overlapping Write Whitelists before spawning).
-- **Mandatory Producer Watchdog Timer:** Immediately alongside every `invoke_subagent` wave dispatch, arm a one-shot `schedule` watchdog (`DurationSeconds: 480`, `TimerCondition: "any"`). If any subagent responds early, the timer cancels automatically at zero token cost.
-- **8-Minute Hang Diagnosis & Surgical Rescue Protocol:**
-  1. Inspect each active subagent's `transcript.jsonl`, running child processes (`powershell.exe`, `Godot*.exe`, `python.exe`), and task logs (`0 bytes` or stale `> 5 minutes`).
-  2. If a child process is stuck (frozen Godot or stdin hang), kill **only** that child PID (`Stop-Process -Id <PID> -Force`) so the subagent recovers cleanly with its completed edits intact.
-  3. If a subagent is wedged beyond recovery, terminate only that worker via `manage_subagents(Action="kill", ConversationIds=[...])`, inspect `git status` / `git diff`, dispatch a replacement worker scoped to remaining work, and arm a fresh `480s` Watchdog.
-- **Mandatory Subagent Long-Command Timeout Rule:** Every subagent running `run_godot_guarded.ps1` or heavy build/pack/audio scripts MUST pass `NotificationTimeoutSeconds` (`120`-`300`).
-- Route post-QA bug fixes back to the **exact owning department** via `send_message`.
-
-## Phase 4: Wave Exit & Board Update
-1. Run `python tools/ci/static_audit.py` and guarded tests via `tools/ci/run_godot_guarded.ps1` (`-ProjectPath`, `-TimeoutSec`, `-GodotArgs @(...)`, `NotificationTimeoutSeconds`).
-2. Move completed tickets on `docs/studio/SPRINT_BOARD.md` to `In QA`.
-3. Hand off to `release-gate-qa` before marking any version `DONE` or tagging `vX.Y.Z`.
+## Phase 2: Thin Facade Integration, Post-Wave Whitelist Audit & Exit
+1. **Post-Wave Whitelist Audit:** Inspect `git status --short` and `git diff --name-only` against the union of Wave Write Whitelists. Immediately revert or reconcile any unauthorized out-of-scope edits before integration.
+2. **Thin Facade Integration Glue:** Wire the newly completed parallel submodules into the Thin Facades (`BusController.gd`, `DrivingHUD.gd`, `RoadBuilder.gd`, `MainMenu.gd`, `SettingsModal.gd`, `VehiclePhysics.gd`, `BootSplash.gd`, keeping each Facade `< 400` L) in a single focused integration pass.
+3. Run `python tools/ci/static_audit.py` (verifies 0-Emoji, 3-Tier Size Traffic Light, GDScript 500/800 line cap, Context Freshness, VI/EN parity) and guarded Godot tests via `tools/ci/run_godot_guarded.ps1` (`-ProjectPath`, `-TimeoutSec`, `-GodotArgs @(...)`, `NotificationTimeoutSeconds`).
+4. Route post-QA bug fixes back to the **exact owning department** via `send_message`.
+5. Move completed tickets on `docs/studio/SPRINT_BOARD.md` to `In QA` and hand off to `release-gate-qa`.

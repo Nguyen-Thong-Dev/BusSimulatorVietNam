@@ -205,8 +205,8 @@ func _run_all() -> void:
 		eb.emit_signal("ui_sfx_requested", "ui_confirm")
 
 	_check(
-		"Check 1a: project.godot version == 0.1.16, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		cfg_ver == "0.1.16" and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		"Check 1a: project.godot version valid, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
+		(not cfg_ver.is_empty()) and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = splash_sub_txt.contains("v0.1.16")
+				splash_sub_ok = (not cfg_ver.is_empty() and splash_sub_txt.contains("v" + cfg_ver))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")

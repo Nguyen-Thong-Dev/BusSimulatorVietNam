@@ -1,74 +1,98 @@
 extends Node
 
-# Central JSON Catalog Loader (Autoload: DataCatalog)
-# Loads buses, routes, traffic archetypes, and economy rules from res://data/.
+# Central Data-Driven Content Catalog Thin Facade (Autoload: DataCatalog)
+# Delegates manifest discovery, deduplication, and DLC refresh to core/registry/*.
+# Frozen API contract: docs/studio/contracts/core_events.md (ADR-0007).
+
+const _ContentRegistryScript := preload("res://core/registry/ContentRegistry.gd")
 
 var buses: Dictionary = {}
 var routes: Dictionary = {}
 var economy: Dictionary = {}
+var traffic: Dictionary = {}
+
+var _registry: _ContentRegistryScript = null
 
 
 func _ready() -> void:
+	_ensure_registry()
+	if EventBus != null and is_instance_valid(EventBus):
+		if not EventBus.dlc_pack_status_changed.is_connected(_on_dlc_pack_status_changed):
+			EventBus.dlc_pack_status_changed.connect(_on_dlc_pack_status_changed)
 	reload_all()
 
 
+func _exit_tree() -> void:
+	if EventBus != null and is_instance_valid(EventBus):
+		if EventBus.dlc_pack_status_changed.is_connected(_on_dlc_pack_status_changed):
+			EventBus.dlc_pack_status_changed.disconnect(_on_dlc_pack_status_changed)
+
+
 func reload_all() -> void:
-	buses = _load_json_dict("res://data/buses.json")
-	routes = _load_json_dict("res://data/routes.json")
-	economy = _load_json_dict("res://data/economy.json")
+	_ensure_registry()
+	_registry.reload_all()
+	buses = _registry.get_buses_catalog_dict()
+	routes = _registry.get_routes_catalog_dict()
+	economy = _registry.economy
+	traffic = _registry.traffic
+	if EventBus != null and is_instance_valid(EventBus):
+		EventBus.content_registry_reloaded.emit()
+
+
+func refresh_from_mounted_dlc() -> void:
+	reload_all()
 
 
 func get_default_bus() -> Dictionary:
-	var primary: Dictionary = get_bus_by_id(GameConstants.DEFAULT_PRIMARY_BUS_ID)
-	if not primary.is_empty():
-		return primary
-	var raw_list: Variant = buses.get("buses", [])
-	if raw_list is Array and not (raw_list as Array).is_empty():
-		var first: Variant = (raw_list as Array)[0]
-		if first is Dictionary:
-			return first as Dictionary
-	return {}
+	_ensure_registry()
+	return _registry.get_default_bus(GameConstants.DEFAULT_PRIMARY_BUS_ID)
 
 
 func get_bus_by_id(bus_id: String) -> Dictionary:
-	var clean_id: String = bus_id.strip_edges()
-	if clean_id.is_empty():
-		return {}
-	var raw_list: Variant = buses.get("buses", [])
-	if not (raw_list is Array):
-		return {}
-	for item: Variant in raw_list:
-		if item is Dictionary and str((item as Dictionary).get("id", "")) == clean_id:
-			return item as Dictionary
-	return {}
+	_ensure_registry()
+	return _registry.get_bus_by_id(bus_id)
+
+
+func get_all_buses() -> Array[Dictionary]:
+	_ensure_registry()
+	return _registry.get_all_buses()
 
 
 func get_route_by_id(route_id: String) -> Dictionary:
-	var clean_id: String = route_id.strip_edges()
-	if clean_id.is_empty():
-		return {}
-	var raw_list: Variant = routes.get("routes", [])
-	if not (raw_list is Array):
-		return {}
-	for item: Variant in raw_list:
-		if item is Dictionary and str((item as Dictionary).get("id", "")) == clean_id:
-			return item as Dictionary
-	return {}
+	_ensure_registry()
+	return _registry.get_route_by_id(route_id)
+
+
+func get_all_routes() -> Array[Dictionary]:
+	_ensure_registry()
+	return _registry.get_all_routes()
 
 
 func load_route_detail(route_id: String) -> Dictionary:
-	var clean_id: String = route_id.strip_edges()
-	if clean_id.is_empty() or clean_id.contains("..") or clean_id.contains("/") or clean_id.contains("\\"):
-		return {}
-	return _load_json_dict("res://data/routes/%s.json" % clean_id)
+	_ensure_registry()
+	return _registry.load_route_detail(route_id)
 
 
-func _load_json_dict(res_path: String) -> Dictionary:
-	if not FileAccess.file_exists(res_path):
-		return {}
-	var f: FileAccess = FileAccess.open(res_path, FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
-	return parsed as Dictionary if parsed is Dictionary else {}
+func get_route_baked_path(route_id: String) -> String:
+	_ensure_registry()
+	return _registry.get_route_baked_path(route_id)
+
+
+func get_preload_asset_paths() -> PackedStringArray:
+	_ensure_registry()
+	return _registry.get_preload_asset_paths()
+
+
+func get_registry_summary() -> Dictionary:
+	_ensure_registry()
+	return _registry.get_summary()
+
+
+func _ensure_registry() -> void:
+	if _registry == null:
+		_registry = _ContentRegistryScript.new()
+
+
+func _on_dlc_pack_status_changed(_pack_id: String, status: int) -> void:
+	if status == GameConstants.DlcPackStatus.MOUNTED:
+		refresh_from_mounted_dlc()

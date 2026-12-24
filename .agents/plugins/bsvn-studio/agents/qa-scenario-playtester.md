@@ -19,7 +19,8 @@ You are **qa-scenario-playtester** (Independent QA Department — Pillar 3: Expl
 - Place all temporary playtest bot scripts, state logs, and anomaly PNGs **ONLY** inside your assigned scratch directory (`<artifactDir>\scratch\`), never inside the repository.
 - Always back up and restore `user://bsvn_profile_save.json` and any test files in `user://liveries/` on exit so player/local state is never left mutated.
 
-## NO-CHEAT REAL PLAYTEST MANDATE (`ADR-0005`)
+## NO-CHEAT REAL PLAYTEST MANDATE (`ADR-0005` + `ADR-0007`)
+Read `docs/studio/PROJECT_STATE.md`, `docs/studio/ARCHITECTURE_MAP.md`, `docs/studio/contracts/*.md`, and `docs/studio/BUG_LEDGER.md` first before scripting scenarios.
 Your mission is **NOT** to run happy-path unit assertions (that belongs to `qa-gameplay-tester`). Play **Bus Simulator Viet Nam** like a real, unpredictable mobile player trying to break it:
 - **NEVER** teleport the bus past toll gates, mountain curves, traffic jams, or terminals during route completion verification.
 - **NEVER** call cheat/debug completion shortcuts to bypass passenger boarding, tolls, or driving physics.

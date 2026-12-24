@@ -19,6 +19,7 @@ import zlib
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 GLB_REL = "assets/models/buses/vn_bluesky_45.glb"
+STAGING_DIR_REL = "assets/models/buses/staging"
 STAGING_GDIGNORE_REL = "assets/models/buses/staging/.gdignore"
 LIVERY_DEFAULT_REL = "assets/textures/liveries/vn_bluesky_45_default.png"
 LIVERY_TEMPLATE_REL = "assets/textures/liveries/vn_bluesky_45_template.png"
@@ -366,6 +367,26 @@ def main() -> int:
         os.path.isfile(gdignore_abs),
         f"Staging ignore exists: {STAGING_GDIGNORE_REL}",
         f"Missing staging ignore file: {STAGING_GDIGNORE_REL}",
+    )
+
+    # 1b. ADR-0007 Asset Staging Hygiene: zero non-.gdignore files in assets/models/buses/staging/
+    staging_dir_abs = os.path.join(REPO_ROOT, *STAGING_DIR_REL.split("/"))
+    staging_stray_files = []
+    staging_stray_bytes = 0
+    if os.path.isdir(staging_dir_abs):
+        for root_dir, _dirs, fnames in os.walk(staging_dir_abs):
+            for fname in fnames:
+                full_p = os.path.join(root_dir, fname)
+                rel_p = os.path.relpath(full_p, staging_dir_abs).replace("\\", "/")
+                if rel_p == ".gdignore":
+                    continue
+                staging_stray_files.append(rel_p)
+                staging_stray_bytes += os.path.getsize(full_p)
+    check(
+        len(staging_stray_files) == 0,
+        f"Staging hygiene OK (ADR-0007): 0 non-.gdignore files in {STAGING_DIR_REL}/ (0 B)",
+        f"Staging hygiene violation (ADR-0007): {len(staging_stray_files)} non-.gdignore file(s) "
+        f"({staging_stray_bytes:,} B) found in {STAGING_DIR_REL}/: {staging_stray_files[:10]}",
     )
 
     # 2. External 2048x2048 livery PNGs

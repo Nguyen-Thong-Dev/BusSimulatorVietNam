@@ -49,6 +49,8 @@ signal ui_sfx_requested(sfx_id: String)
 signal language_changed(lang_code: String)
 signal player_profile_updated()
 
-# --- Modular DLC & Store ---
+# --- Modular DLC, Content Registry & Store ---
 signal dlc_pack_status_changed(pack_id: String, status: int)
+signal dlc_pack_progress(pack_id: String, downloaded_bytes: int, total_bytes: int)
+signal content_registry_reloaded()
 signal store_entitlement_updated(product_id: String, owned: bool)

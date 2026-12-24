@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Static Audit, 0-Emoji Gate, Asset-Only DLC Gate & Commercial Secret Check for Bus Simulator Viet Nam."""
+"""Static Audit, 0-Emoji Gate, Asset-Only DLC Gate, Commercial Secret Check,
+3-Tier Mobile Size Traffic Light, GDScript Line Ceilings, Living Context Freshness
+& VI/EN Localization Parity Audit for Bus Simulator Viet Nam (ADR-0007).
+"""
 
 import json
 import os
@@ -27,6 +30,23 @@ FORBIDDEN_DLC_EXTS = (
 )
 FORBIDDEN_SECRET_EXTS = (".keystore", ".jks", ".p12", ".mobileprovision")
 SKIP_DIRS = {".git", ".godot", "__pycache__", "_staging", "build", "dist"}
+
+# ADR-0007 GDScript Modularity Line Ceilings
+GDSCRIPT_SOFT_LINES = 500
+GDSCRIPT_HARD_LINES = 800
+# All 9 v0.1.16 legacy monoliths were refactored into Thin Facades (<400 L) + domain
+# submodules in v0.1.17. Zero grandfathered monoliths remain.
+GRANDFATHERED_LINE_CAPS = {}
+
+# ADR-0007 Living Context Active SSOT Max Byte Size (40 KB < 46 KB single-read cap)
+MAX_ACTIVE_SSOT_BYTES = 40960
+
+# ADR-0002 + ADR-0007 Three-Tier Mobile Size Traffic Light
+SIZE_GREEN_MAX_MB = 100.0
+SIZE_AMBER_MAX_MB = 125.0
+SIZE_HARD_FAIL_MB = 150.0
+EXPORTED_ASSETS_HARD_FAIL_MB = 115.0
+RUNTIME_OVERHEAD_EST_MB = 25.0
 
 
 def _read_image_dims(abs_path: str):
@@ -71,13 +91,229 @@ def _read_image_dims(abs_path: str):
     return None
 
 
+def _check_localization_parity(loc_path: str, errors: list) -> tuple:
+    """Verify every STRINGS key in core/Localization.gd has both non-empty 'vi' and 'en' values,
+    and LOADING_TIPS_VI / LOADING_TIPS_EN match in count."""
+    if not os.path.isfile(loc_path):
+        errors.append("[I18N] Missing core/Localization.gd")
+        return 0, 0
+    try:
+        with open(loc_path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except OSError as exc:
+        errors.append(f"[I18N] Failed reading core/Localization.gd: {exc}")
+        return 0, 0
+
+    m_block = re.search(r"const\s+STRINGS\s*:\s*Dictionary\s*=\s*\{(.*?)\n\}\s*\n", text, re.DOTALL)
+    if not m_block:
+        errors.append("[I18N] Could not locate 'const STRINGS: Dictionary' in core/Localization.gd")
+        return 0, 0
+
+    body = m_block.group(1)
+    entry_re = re.compile(r'"([^"]+)"\s*:\s*\{(.*?)\}', re.DOTALL)
+    vi_re = re.compile(r'"vi"\s*:\s*"((?:[^"\\]|\\.)*)"')
+    en_re = re.compile(r'"en"\s*:\s*"((?:[^"\\]|\\.)*)"')
+    key_count = 0
+    seen_keys = set()
+
+    for em in entry_re.finditer(body):
+        k = em.group(1)
+        val_body = em.group(2)
+        key_count += 1
+        if k in seen_keys:
+            errors.append(f"[I18N] Duplicate Localization key '{k}' in core/Localization.gd")
+        seen_keys.add(k)
+        mv = vi_re.search(val_body)
+        me = en_re.search(val_body)
+        if not mv or not mv.group(1).strip():
+            errors.append(f"[I18N] Localization key '{k}' missing non-empty 'vi' string")
+        if not me or not me.group(1).strip():
+            errors.append(f"[I18N] Localization key '{k}' missing non-empty 'en' string")
+
+    if key_count == 0:
+        errors.append("[I18N] No localization keys parsed in core/Localization.gd")
+
+    m_tips_vi = re.search(r"const\s+LOADING_TIPS_VI\s*:\s*Array\[String\]\s*=\s*\[(.*?)\]", text, re.DOTALL)
+    m_tips_en = re.search(r"const\s+LOADING_TIPS_EN\s*:\s*Array\[String\]\s*=\s*\[(.*?)\]", text, re.DOTALL)
+    tips_vi = len(re.findall(r'"(?:[^"\\]|\\.)+"', m_tips_vi.group(1))) if m_tips_vi else 0
+    tips_en = len(re.findall(r'"(?:[^"\\]|\\.)+"', m_tips_en.group(1))) if m_tips_en else 0
+    if tips_vi == 0 or tips_vi != tips_en:
+        errors.append(
+            f"[I18N] Loading tips VI/EN count mismatch in core/Localization.gd (vi={tips_vi}, en={tips_en})"
+        )
+
+    return key_count, tips_vi
+
+
+def _check_mobile_size_budget(errors: list, warnings: list) -> dict:
+    assets_dir = os.path.join(REPO_ROOT, "assets")
+    exported_bytes = 0
+    staging_bytes = 0
+    if os.path.isdir(assets_dir):
+        for root, dirs, files in os.walk(assets_dir):
+            rel_root = os.path.relpath(root, REPO_ROOT).replace("\\", "/").lower()
+            is_packs = rel_root == "assets/packs" or rel_root.startswith("assets/packs/")
+            is_staging = rel_root == "assets/models/buses/staging" or rel_root.startswith(
+                "assets/models/buses/staging/"
+            )
+            # Flag any NEW staging/qa_renders folders placed inside assets/ outside grandfathered legacy path
+            if not is_staging and (
+                rel_root.endswith("/qa_renders")
+                or "/qa_renders/" in rel_root
+                or (rel_root.endswith("/staging") and rel_root != "assets/models/buses/staging")
+            ):
+                errors.append(
+                    f"[STAGING_HYGIENE] Forbidden QA render/staging directory inside assets/: {rel_root} (ADR-0007)"
+                )
+            for fn in files:
+                if fn.endswith(".import") or fn == ".gdignore":
+                    continue
+                fp = os.path.join(root, fn)
+                try:
+                    sz = os.path.getsize(fp)
+                except OSError:
+                    continue
+                if is_packs:
+                    continue
+                if is_staging:
+                    staging_bytes += sz
+                else:
+                    exported_bytes += sz
+
+    exported_mb = exported_bytes / (1024.0 * 1024.0)
+    staging_mb = staging_bytes / (1024.0 * 1024.0)
+
+    last_ipa_mb = None
+    apps_path = os.path.join(REPO_ROOT, "apps.json")
+    if os.path.isfile(apps_path):
+        try:
+            with open(apps_path, "r", encoding="utf-8") as af:
+                apps_data = json.load(af)
+            apps = apps_data.get("apps") or []
+            if apps and isinstance(apps[0].get("size"), (int, float)):
+                last_ipa_mb = float(apps[0]["size"]) / (1024.0 * 1024.0)
+        except Exception:
+            pass
+
+    est_base_mb = max(last_ipa_mb if last_ipa_mb is not None else 0.0, exported_mb + RUNTIME_OVERHEAD_EST_MB)
+    if est_base_mb >= SIZE_HARD_FAIL_MB or exported_mb >= EXPORTED_ASSETS_HARD_FAIL_MB:
+        tier = "HARD_FAIL"
+        errors.append(
+            f"[SIZE_BUDGET] Estimated Base mobile package {est_base_mb:.2f} MB (assets={exported_mb:.2f} MB) "
+            f"breaches 150 MB hard cap (ADR-0002). Offload routes/fleets to Asset-Only .pck in assets/packs/."
+        )
+    elif est_base_mb >= SIZE_AMBER_MAX_MB:
+        tier = "RED_OFFLOAD_DLC"
+        warnings.append(
+            f"[SIZE_BUDGET] RED tier ({est_base_mb:.2f} MB >= 125 MB): mandatory Asset-Only .pck DLC offload required "
+            "before adding further base assets (ADR-0007)."
+        )
+    elif est_base_mb >= SIZE_GREEN_MAX_MB:
+        tier = "AMBER_PLAN_DLC"
+        warnings.append(
+            f"[SIZE_BUDGET] AMBER tier ({est_base_mb:.2f} MB >= 100 MB): plan Asset-Only .pck split for upcoming routes/coaches."
+        )
+    else:
+        tier = "GREEN"
+
+    if staging_bytes > 0:
+        errors.append(
+            f"[STAGING_HYGIENE] Non-empty staging payload ({staging_mb:.2f} MB) found inside "
+            "assets/models/buses/staging/ (ADR-0007: relocate raw Blender/QA files to gitignored _staging/)."
+        )
+
+    return {
+        "exported_mb": exported_mb,
+        "staging_mb": staging_mb,
+        "last_ipa_mb": last_ipa_mb,
+        "est_base_mb": est_base_mb,
+        "tier": tier,
+    }
+
+
+def _check_context_freshness(project_version: str, errors: list) -> int:
+    """Enforce ADR-0007 Living Context Freshness: active SSOT docs < 40 KB and version-synced."""
+    ssot_docs = [
+        "AGENTS.md",
+        "ROADMAP.md",
+        "docs/studio/PROJECT_STATE.md",
+        "docs/studio/ARCHITECTURE_MAP.md",
+        "docs/studio/TECH_CONTRACTS.md",
+        "docs/studio/SPRINT_BOARD.md",
+        "docs/studio/BUG_LEDGER.md",
+        "docs/studio/STUDIO_CHARTER.md",
+        "docs/studio/GDD.md",
+        "docs/studio/ART_BIBLE.md",
+    ]
+    contracts_dir = os.path.join(REPO_ROOT, "docs", "studio", "contracts")
+    if os.path.isdir(contracts_dir):
+        for fn in sorted(os.listdir(contracts_dir)):
+            if fn.endswith(".md"):
+                ssot_docs.append(f"docs/studio/contracts/{fn}")
+
+    checked_docs = 0
+    for rel in ssot_docs:
+        ap = os.path.join(REPO_ROOT, *rel.split("/"))
+        if not os.path.isfile(ap):
+            continue
+        checked_docs += 1
+        sz = os.path.getsize(ap)
+        if sz > MAX_ACTIVE_SSOT_BYTES:
+            errors.append(
+                f"[CONTEXT_SIZE] Active SSOT doc '{rel}' is {sz} bytes (> {MAX_ACTIVE_SSOT_BYTES} B / 40 KB cap). "
+                "Shard or archive old history into docs/studio/ARCHIVE/ (ADR-0007)."
+            )
+
+    if project_version:
+        ps_path = os.path.join(REPO_ROOT, "docs", "studio", "PROJECT_STATE.md")
+        if os.path.isfile(ps_path):
+            with open(ps_path, "r", encoding="utf-8") as f:
+                ps_text = f.read()
+            m = re.search(r"\*\*Active Version:\*\*\s*`([^`]+)`", ps_text)
+            if not m or m.group(1).strip() != project_version:
+                found_v = m.group(1).strip() if m else "missing"
+                errors.append(
+                    f"[CONTEXT_SYNC] docs/studio/PROJECT_STATE.md Active Version ({found_v}) "
+                    f"!= project.godot ({project_version})"
+                )
+
+        rm_path = os.path.join(REPO_ROOT, "ROADMAP.md")
+        if os.path.isfile(rm_path):
+            with open(rm_path, "r", encoding="utf-8") as f:
+                rm_text = f.read()
+            m = re.search(r"Active Version:\s*`([^`]+)`", rm_text)
+            if not m or m.group(1).strip() != project_version:
+                found_v = m.group(1).strip() if m else "missing"
+                errors.append(
+                    f"[CONTEXT_SYNC] ROADMAP.md Active Version ({found_v}) != project.godot ({project_version})"
+                )
+
+        dlc_path = os.path.join(REPO_ROOT, "dlc_manifest.json")
+        if os.path.isfile(dlc_path):
+            try:
+                with open(dlc_path, "r", encoding="utf-8") as f:
+                    dlc_data = json.load(f)
+                base_ver = str(dlc_data.get("base_version") or "").strip()
+                if base_ver != project_version:
+                    errors.append(
+                        f"[CONTEXT_SYNC] dlc_manifest.json base_version ({base_ver}) "
+                        f"!= project.godot ({project_version})"
+                    )
+            except Exception as exc:
+                errors.append(f"[CONTEXT_SYNC] Failed parsing dlc_manifest.json: {exc}")
+
+    return checked_docs
+
+
 def main() -> int:
     errors = []
+    warnings = []
     scanned = 0
     json_count = 0
     glb_count = 0
     import_uid_count = 0
     vram_tex_checked = 0
+    gd_checked = 0
     seen_import_uids = {}
 
     for root, dirs, files in os.walk(REPO_ROOT):
@@ -158,16 +394,45 @@ def main() -> int:
                     except Exception as exc:
                         errors.append(f"[JSON] Invalid JSON in {rel}: {exc}")
 
+                # ADR-0007 GDScript Line-Count Modularity Ceiling
+                if lower.endswith(".gd") and not lower.startswith("tests/audit/test_wave") and not lower.startswith("addons/"):
+                    gd_checked += 1
+                    line_count = len(text.splitlines())
+                    if rel in GRANDFATHERED_LINE_CAPS:
+                        cap = GRANDFATHERED_LINE_CAPS[rel]
+                        if line_count > cap:
+                            errors.append(
+                                f"[GD_LINES] Grandfathered monolith '{rel}' grew to {line_count} lines "
+                                f"(ratchet cap {cap}). Extract logic into domain submodule (ADR-0007)."
+                            )
+                    elif line_count > GDSCRIPT_HARD_LINES:
+                        errors.append(
+                            f"[GD_LINES] '{rel}' has {line_count} lines (> {GDSCRIPT_HARD_LINES} hard cap). "
+                            "Split into focused domain submodules <= 500 lines (ADR-0007)."
+                        )
+                    elif line_count > GDSCRIPT_SOFT_LINES:
+                        warnings.append(
+                            f"[GD_LINES] '{rel}' has {line_count} lines (> {GDSCRIPT_SOFT_LINES} soft target; hard cap {GDSCRIPT_HARD_LINES})."
+                        )
+
     required_paths = [
         "project.godot",
         "export_presets.cfg",
         "AGENTS.md",
         "ROADMAP.md",
+        "dlc_manifest.json",
         "core/EventBus.gd",
         "core/GameConstants.gd",
         "core/DataCatalog.gd",
+        "core/registry/BusRegistry.gd",
+        "core/registry/RouteRegistry.gd",
+        "core/registry/ContentRegistry.gd",
         "core/ProfileState.gd",
         "core/DLCManager.gd",
+        "core/dlc/DlcManifestLoader.gd",
+        "core/dlc/DlcVerifier.gd",
+        "core/dlc/DlcPackMounter.gd",
+        "core/dlc/DlcDownloader.gd",
         "core/Localization.gd",
         "core/UISfx.gd",
         "scenes/BootSplash.tscn",
@@ -178,6 +443,7 @@ def main() -> int:
         "assets/routes_baked/rt00_test_corridor.scn",
         "tools/pipeline/bake_route_cache.gd",
         "tools/pipeline/verify_bus_asset.py",
+        "tools/pipeline/build_dlc_packs.py",
         "data/buses.json",
         "data/routes.json",
         "data/economy.json",
@@ -208,17 +474,30 @@ def main() -> int:
         "tests/audit/test_wave2_v0113_toe3_graphics.gd",
         "tests/audit/test_wave3_v0115_heavy_physics.gd",
         "tests/audit/test_wave4_v0116_ui_overhaul.gd",
+        "tests/smoke/test_core_smoke.gd",
+        "tests/domains/test_dlc_registry.gd",
+        "tests/domains/test_architecture_facades.gd",
+        "docs/studio/PROJECT_STATE.md",
+        "docs/studio/ARCHITECTURE_MAP.md",
         "docs/studio/STUDIO_CHARTER.md",
         "docs/studio/TECH_CONTRACTS.md",
+        "docs/studio/contracts/core_events.md",
+        "docs/studio/contracts/vehicle_physics.md",
+        "docs/studio/contracts/world_routes.md",
+        "docs/studio/contracts/ui_av.md",
+        "docs/studio/contracts/dlc_store.md",
         "docs/studio/SPRINT_BOARD.md",
         "docs/studio/BUG_LEDGER.md",
+        "docs/studio/ARCHIVE/CHANGELOG_v0.1.md",
+        "docs/studio/DECISIONS/0007-modular-architecture-sharded-waves-living-context.md",
         ".agents/plugins/bsvn-studio/plugin.json",
         ".agents/plugins/bsvn-studio/hooks/pre_tool_guard.py",
         ".agents/plugins/bsvn-studio/hooks/session_start.py",
         "tools/ci/run_godot_guarded.ps1",
+        "tools/studio/workflows/wave_dispatch.py",
     ]
     for rp in required_paths:
-        if not os.path.isfile(os.path.join(REPO_ROOT, rp)):
+        if not os.path.isfile(os.path.join(REPO_ROOT, *rp.split("/"))):
             errors.append(f"[MISSING] Required studio/project file absent: {rp}")
 
     export_presets_path = os.path.join(REPO_ROOT, "export_presets.cfg")
@@ -256,15 +535,22 @@ def main() -> int:
         except OSError as exc:
             errors.append(f"[EXPORT_PRESETS] Failed reading export_presets.cfg: {exc}")
 
+    project_version = ""
     proj_path = os.path.join(REPO_ROOT, "project.godot")
     if os.path.isfile(proj_path):
         try:
             with open(proj_path, "r", encoding="utf-8") as pf:
-                proj_lines = {
-                    ln.strip()
-                    for ln in pf.read().splitlines()
-                    if ln.strip() and not ln.lstrip().startswith(";")
-                }
+                raw_lines = pf.read().splitlines()
+            proj_lines = {
+                ln.strip()
+                for ln in raw_lines
+                if ln.strip() and not ln.lstrip().startswith(";")
+            }
+            for ln in raw_lines:
+                mv = re.match(r'^config/version="([^"]+)"', ln.strip())
+                if mv:
+                    project_version = mv.group(1)
+                    break
             required_project_settings = [
                 'run/main_scene="res://scenes/BootSplash.tscn"',
                 "worker_pool/max_threads=32",
@@ -286,18 +572,66 @@ def main() -> int:
         except OSError as exc:
             errors.append(f"[IOS_BOOT] Failed reading project.godot: {exc}")
 
+    # Run ADR-0007 dynamic Data-Driven Content Registry manifest asset verification
+    buses_json = os.path.join(REPO_ROOT, "data", "buses.json")
+    if os.path.isfile(buses_json):
+        try:
+            bdata = json.load(open(buses_json, "r", encoding="utf-8"))
+            for b in bdata.get("buses") or []:
+                if not isinstance(b, dict) or b.get("dlc_pack_id"):
+                    continue
+                for k in ("glb_path", "default_livery_path", "template_livery_path", "contact_ao_path"):
+                    rp_val = str(b.get(k) or "")
+                    if rp_val.startswith("res://"):
+                        rel_asset = rp_val[len("res://"):]
+                        if not os.path.isfile(os.path.join(REPO_ROOT, *rel_asset.split("/"))):
+                            errors.append(f"[REGISTRY] Bus '{b.get('id')}' missing {k}: {rp_val}")
+        except Exception as exc:
+            errors.append(f"[REGISTRY] Failed verifying data/buses.json: {exc}")
+
+    routes_json = os.path.join(REPO_ROOT, "data", "routes.json")
+    if os.path.isfile(routes_json):
+        try:
+            rdata = json.load(open(routes_json, "r", encoding="utf-8"))
+            for rt in rdata.get("routes") or []:
+                if not isinstance(rt, dict) or rt.get("dlc_pack_id"):
+                    continue
+                dp_val = str(rt.get("detail_path") or "")
+                if dp_val.startswith("res://"):
+                    rel_detail = dp_val[len("res://"):]
+                    if not os.path.isfile(os.path.join(REPO_ROOT, *rel_detail.split("/"))):
+                        errors.append(f"[REGISTRY] Route '{rt.get('id')}' missing detail_path: {dp_val}")
+        except Exception as exc:
+            errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
+
+    # Run ADR-0007 mechanical gates
+    size_stats = _check_mobile_size_budget(errors, warnings)
+    ssot_checked = _check_context_freshness(project_version, errors)
+    i18n_keys, i18n_tips = _check_localization_parity(
+        os.path.join(REPO_ROOT, "core", "Localization.gd"), errors
+    )
+
+    ipa_str = f"{size_stats['last_ipa_mb']:.2f} MB" if size_stats["last_ipa_mb"] is not None else "n/a"
     print(
         f"[AUDIT] Scanned {scanned} text/code/config files "
-        f"({json_count} JSON validated, {glb_count} GLB verified, "
-        f"{import_uid_count} .import UIDs checked, {vram_tex_checked} VRAM textures verified)."
+        f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
+        f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
+        f"{ssot_checked} SSOT docs <40KB, {i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
+    print(
+        f"[SIZE] Exported mobile assets={size_stats['exported_mb']:.2f} MB | "
+        f"last_ipa={ipa_str} | est_base={size_stats['est_base_mb']:.2f} MB | "
+        f"DLC_TIER={size_stats['tier']} (Green<100 / Amber 100-124 / Red>=125 / HardFail>=150 MB)."
+    )
+    for w in warnings:
+        print(f"[WARN] {w}")
     if errors:
         for err in errors:
             print(f"[FAIL] {err}")
         print(f"[FAIL] Static Audit FAILED ({len(errors)} error(s)).")
         return 1
 
-    print("[PASS] Static Audit, 0-Emoji Gate, Asset-Only DLC & Secret Check PASSED (0 errors).")
+    print("[PASS] Static Audit, 0-Emoji, Asset-Only DLC, Secret, Size, Modularity, Context & I18N Gates PASSED (0 errors).")
     return 0
 
 

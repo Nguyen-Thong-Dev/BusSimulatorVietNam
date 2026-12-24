@@ -32,12 +32,16 @@ const MAX_DRAW_CALLS_MOBILE: int = 350
 const MAX_PRIMITIVES_1P_MOBILE: int = 280000
 const MAX_VRAM_720P_MB: float = 210.0
 const BASE_PACKAGE_TARGET_MB: int = 150
+const SIZE_GREEN_MAX_MB: int = 100
+const SIZE_AMBER_MAX_MB: int = 125
+const SIZE_HARD_FAIL_MB: int = 150
 const ROUTE_SUBCHUNKS_PER_ZONE: int = 4
 const ROUTE_TOTAL_SUBCHUNKS: int = 16
 const BAKED_ROUTE_CACHE_DIR: String = "res://assets/routes_baked"
 const DLC_MAX_PACK_BYTES: int = 1932735283
 const DLC_STREAM_CHUNK_BYTES: int = 65536
 const DLC_HASH_CHUNK_BYTES: int = 1048576
+const DLC_FREE_SPACE_MULT: float = 1.25
 const RETARDER_MAX_LEVEL: int = 3
 const AIR_PRESSURE_MAX_BAR: float = 10.0
 const AIR_PRESSURE_LOW_BAR: float = 4.5
@@ -101,7 +105,19 @@ enum TimePreset {
 	NIGHT = 2,
 }
 
+enum DlcPackStatus {
+	NOT_INSTALLED = 0,
+	DOWNLOADING = 1,
+	VERIFYING = 2,
+	MOUNTED = 3,
+	UPDATE_AVAILABLE = 4,
+	ERROR = 5,
+}
+
 # --- User Storage Paths ---
 const SAVE_FILE_PATH: String = "user://bsvn_profile_save.json"
 const LIVERY_USER_DIR: String = "user://liveries"
 const DLC_USER_DIR: String = "user://dlc"
+const DLC_TMP_DIR: String = "user://dlc_tmp"
+const DLC_MANIFEST_RES_PATH: String = "res://dlc_manifest.json"
+const DLC_MANIFEST_CACHE_PATH: String = "user://dlc/manifest_cache.json"

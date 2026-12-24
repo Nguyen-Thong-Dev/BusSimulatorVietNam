@@ -20,7 +20,7 @@ You are **qa-code-auditor** (Independent QA Department — Pillar 1: Source Code
 - Never rationalize or downgrade a real defect — report every finding with exact `file:line` evidence.
 
 ## Standard Audit Checklist
-1. **Static & Contract Gates:** Run `python tools/ci/static_audit.py` and verify `docs/studio/TECH_CONTRACTS.md` (zero `EventBus` signature drift, exact physics layer/mask consistency, synced `data/buses.json`/`routes.json`/`economy.json`).
+1. **Static, Modularity & Context Freshness Gates (`ADR-0007`):** Run `python tools/ci/static_audit.py` and verify `docs/studio/PROJECT_STATE.md`, `ARCHITECTURE_MAP.md`, `docs/studio/contracts/*.md` (zero `EventBus` signature drift, exact physics layer/mask consistency, synced `data/*.json`), GDScript `<= 500/800` line ceilings, active SSOT docs `< 40 KB`, 3-tier mobile size traffic light (`100/125/150 MB`), and 100% VI/EN localization key parity.
 2. **Input Routing & Pause Safety:** Check `mouse_filter`, iOS `DEVICE_ID_EMULATION` suppression, Android multi-touch pedal+steering simultaneous handling, symmetric press/release state cleanup, and `PROCESS_MODE_PAUSABLE` vs `PROCESS_MODE_ALWAYS`.
 3. **Lifecycle & Memory Leaks:** Check `EventBus` connect/disconnect symmetry, `is_inside_tree()` / `is_instance_valid()` guards, `_exit_tree()` teardown, chunk streamer / traffic pool / livery `ImageTexture` release (`0` GPU/ObjectDB leaks).
 4. **Vehicle Physics, Traffic & Livery Safety:** Check division-by-zero guards, NaN guards on suspension/steering/AI splines, livery image dimension/byte-size caps (anti-JetSam OOM on iOS), and safe `user://` file paths.

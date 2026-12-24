@@ -10,6 +10,7 @@ const STRINGS: Dictionary = {
 	# --- Brand & Boot / Loading ---
 	"app_title": {"vi": "BUS SIMULATOR VIET NAM", "en": "BUS SIMULATOR VIET NAM"},
 	"app_subtitle_v0116": {"vi": "Xe Khách 45 Chỗ - v0.1.16", "en": "45-Seat Touring Coach - v0.1.16"},
+	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
 	"boot_shader_warm": {"vi": "Đang làm ấm shader (%d/%d)...", "en": "Warming shaders (%d/%d)..."},

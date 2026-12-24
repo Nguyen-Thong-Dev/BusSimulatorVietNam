@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SessionStart hook for Bus Simulator Viet Nam Studio.
+"""SessionStart hook for Bus Simulator Viet Nam Studio (ADR-0007 2-Tier Fast Boot).
 
 Emits strict camelCase protojson matching Antigravity SessionStart contract.
 Always exits 0 so a broken environment never blocks conversation startup.
@@ -58,6 +58,80 @@ def _read_git_summary() -> str:
         return "git=uninitialized"
 
 
+def _measure_mobile_size_status() -> str:
+    assets_dir = os.path.join(REPO_ROOT, "assets")
+    exported_bytes = 0
+    if os.path.isdir(assets_dir):
+        for root, dirs, files in os.walk(assets_dir):
+            rel_root = os.path.relpath(root, REPO_ROOT).replace("\\", "/").lower()
+            if rel_root.startswith("assets/packs") or rel_root.startswith("assets/models/buses/staging"):
+                dirs[:] = []
+                continue
+            dirs[:] = [
+                d
+                for d in dirs
+                if not (rel_root == "assets" and d.lower() == "packs")
+                and not (rel_root == "assets/models/buses" and d.lower() == "staging")
+            ]
+            for fn in files:
+                if fn.endswith(".import"):
+                    continue
+                try:
+                    exported_bytes += os.path.getsize(os.path.join(root, fn))
+                except OSError:
+                    pass
+    assets_mb = exported_bytes / (1024.0 * 1024.0)
+
+    ipa_mb = None
+    apps_path = os.path.join(REPO_ROOT, "apps.json")
+    if os.path.isfile(apps_path):
+        try:
+            with open(apps_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            apps = data.get("apps") or []
+            if apps and isinstance(apps[0].get("size"), (int, float)):
+                ipa_mb = float(apps[0]["size"]) / (1024.0 * 1024.0)
+        except Exception:
+            pass
+
+    est_base_mb = max(ipa_mb if ipa_mb is not None else 0.0, assets_mb + 25.0)
+    if est_base_mb >= 150.0:
+        tier = "HARD_FAIL"
+    elif est_base_mb >= 125.0:
+        tier = "RED_OFFLOAD_DLC"
+    elif est_base_mb >= 100.0:
+        tier = "AMBER_PLAN_DLC"
+    else:
+        tier = "GREEN"
+
+    ipa_part = f", last_ipa={ipa_mb:.1f}MB" if ipa_mb is not None else ""
+    return f"assets={assets_mb:.1f}MB{ipa_part} [DLC_TIER={tier} <150MB]"
+
+
+def _read_next_milestone() -> str:
+    board = os.path.join(REPO_ROOT, "docs", "studio", "SPRINT_BOARD.md")
+    if not os.path.isfile(board):
+        return ""
+    try:
+        with open(board, "r", encoding="utf-8") as f:
+            in_ready = False
+            for line in f:
+                s = line.strip()
+                if s.startswith("## Ready"):
+                    in_ready = True
+                    continue
+                if in_ready and s.startswith("## "):
+                    break
+                if in_ready and s.startswith("- "):
+                    m = re.search(r"`(BSVN-[A-Za-z0-9-]+)`\s*\(`(v[0-9.]+)`\)", s)
+                    if m:
+                        return f" | next={m.group(1)} ({m.group(2)})"
+                    return f" | next={s[2:72]}"
+    except OSError:
+        pass
+    return ""
+
+
 def main() -> int:
     try:
         raw = sys.stdin.read()
@@ -76,13 +150,18 @@ def main() -> int:
 
     version = _read_version()
     git_info = _read_git_summary()
+    size_info = _measure_mobile_size_status()
+    next_info = _read_next_milestone()
     msg = (
-        f"[Bus Simulator Viet Nam Studio active] repo={REPO_ROOT} | version={version} | {git_info}.{ws_note} "
-        "Before planning or editing, read AGENTS.md and relevant docs/studio/ files "
-        "(STUDIO_CHARTER.md, TECH_CONTRACTS.md, SPRINT_BOARD.md, BUG_LEDGER.md). "
+        f"[Bus Simulator Viet Nam Studio active] repo={REPO_ROOT} | version={version} | {git_info} | "
+        f"{size_info}{next_info}.{ws_note} "
+        "Fast-Boot (ADR-0007): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + AGENTS.md first "
+        "(<15 KB each), then SPRINT_BOARD.md, BUG_LEDGER.md, and relevant docs/studio/contracts/*.md. "
+        "Sharded 3-Phase Waves up to 12 parallel subagents (disjoint Write Whitelists, model=inherit, post-wave git-diff check); "
         "Single Blender MCP lock belongs to art-blender-lead. "
-        "Hard budgets: Base IPA/APK < 150 MB, DLC .pck < 1.8 GB (asset-only), Draw Calls < 350, "
-        "0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, always invoke Godot via tools/ci/run_godot_guarded.ps1."
+        "Hard budgets: Base IPA/APK < 150 MB (Green<100 / Amber 100-124 / Red>=125 DLC .pck offload, asset-only <1.8 GB), "
+        "GDScript <=500/800 lines, Draw Calls < 350, 0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, "
+        "always invoke Godot via tools/ci/run_godot_guarded.ps1."
     )
     out = {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
     sys.stdout.write(json.dumps(out, ensure_ascii=True))

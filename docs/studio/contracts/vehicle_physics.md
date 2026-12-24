@@ -1,0 +1,55 @@
+# Contract 2 — Official Coach Asset (`vn_bluesky_45`), PBR Materials & Heavy-Coach Physics
+
+> **Active Version:** `0.1.17` | **Owners:** `eng-vehicle-physics`, `art-blender-lead`
+
+---
+
+## 1. Official Primary Coach Asset (`vn_bluesky_45` — BlueSky 45 Touring)
+- **Production Paths (Staging Excluded From Mobile Exports):**
+  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 49,800` tris, `16` materials `CULL_BACK`, `9/9` square PoT textures compressed VRAM, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tires flush `Y = 0.0`, verified `25/25` by `tools/pipeline/verify_bus_asset.py`).
+  - 2K BUSSID Livery: `res://assets/textures/liveries/vn_bluesky_45_default.png` & `vn_bluesky_45_template.png` (`2048x2048` square).
+  - Contact Shadow AO: `res://assets/textures/vehicles/bus_contact_ao.png` (`512x512` square RGBA8).
+- **Locked Envelope & Pivots (Godot local space):**
+  - Dimensions: `12.18m` L (`Z: -6.04..+6.14`), `2.50m` W (`X: -1.25..+1.25`), `3.56m` H (`Y: 0.0..3.56`), wheelbase `6.20m`.
+  - Wheels (`R = 0.51m`): `Wheel_FL (-1.06, 0.51, -3.35)`, `Wheel_FR (1.06, 0.51, -3.35)`, `Wheel_RL (-1.00, 0.51, 2.85)` (dual), `Wheel_RR (1.00, 0.51, 2.85)` (dual).
+  - 1P Eye Anchor: `Anchor_CockpitEye (-0.64, 2.14, -4.18)` with GLB meta `fov_deg=52.0`, `pitch_deg=-14.0`, `yaw_deg=-2.0`.
+  - Front Pantograph Door: `Door_Front (1.21, 1.50, -4.64)` + `Door_Front_Arm (1.06, 0.72, -4.74)` (`open_angle_deg = -118.0`).
+  - 6 Upward-Lift Luggage Doors: `LuggageDoor_L1..L3` (`-62 deg` around `+Z`) & `LuggageDoor_R1..R3` (`+62 deg` around `+Z`, `0.08s` bay stagger).
+  - Animated Cockpit/Exterior Nodes: `SteeringWheel` (`47 deg` tilt, `+-540 deg`), `Needle_Speed` / `Needle_RPM` (`43 deg` tilt, `0..140 km/h`, `0..3000 RPM`, `270 deg` arc), `Dash_LCD_Surface` (`224x240` `DashLCDViewport`, `PER_PIXEL` `emission 1.32`), `GearLever`, `ParkingBrakeLever`, `Pedal_Gas`, `Pedal_Brake`, `Stalk_Left`, `Stalk_Right`, `8` `Btn_*` switches (zero-node 3D Ray-OBB click), `Wiper_L/R`, `11` `Light_*` (emissive lens surface scanning), `MirrorSurface_L/R`.
+  - 10 Standardized Sockets: `Socket_Emblem_Front/Rear`, `Socket_CabinInterior`, `Socket_Grille`, `Socket_SunVisor`, `Socket_LedBoard`, `Socket_PlateFront/Rear`, `Socket_Mirrors`, `Socket_RoofAC`.
+- **Mandatory Cabin `MultiMeshInstance3D` Batching:** At boot, `BusController` caches all `45` passenger seat anchors (`get_passenger_seat_anchors()`) and converts `40` seats + `14` curtains under `Socket_CabinInterior` into `3` `MultiMeshInstance3D` nodes (`134 -> 5` DC, `cast_shadow = OFF`, `layers = VISUAL_LAYER_WORLD`).
+
+---
+
+## 2. Neutral PBR Materials, Livery Safety, `BusReflectionProbe` & `ContactShadowAO`
+- **Custom Livery Contract (`apply_custom_livery(path)`):** Replaces ONLY `albedo_texture` on `livery_body` while preserving `ao_texture`, `normal_texture`, `cull_mode = CULL_BACK`, `metallic = 0.18`, `roughness = 0.22`, `metallic_specular = 0.50`, `clearcoat = 1.0`, `clearcoat_roughness = 0.06`. Enforces pre-decode path traversal, `<= 16 MB`, PNG magic + IHDR `1..2048` validation for `user://liveries/`, and `.pck`-safe `ResourceLoader.load` for `res://`.
+- **Neutral Glazing & Cabin Charcoal (`v0.1.14` Anti-Blue-Veil Calibration):**
+  - `mat_glass_windshield`: `TRANSPARENCY_ALPHA`, `Color(0.08, 0.09, 0.10, 0.14)`, `roughness 0.04`, `clearcoat 0.80`.
+  - `mat_glass_tinted`: `TRANSPARENCY_ALPHA`, `Color(0.06, 0.08, 0.09, 0.32)`, `roughness 0.04`, `clearcoat 0.80`.
+  - `mat_dash_vinyl`: neutral `Color(0.25, 0.25, 0.255)` (`|B-R| <= 0.015`), `roughness 0.74`, `metallic_specular 0.26`, `normal_scale 0.42`.
+  - `mat_trim_black`: neutral `Color(0.22, 0.22, 0.225)`, `roughness 0.72`, `metallic_specular 0.28`, procedural seamless `NoiseTexture2D` normal (`0.38`).
+  - `mat_dash_trim`: neutral `Color(0.39, 0.39, 0.395)`, `metallic 0.12`, `roughness 0.44`.
+  - `SteeringWheel` casts real shadows (`cast_shadow = ON`); all other interior meshes `cast_shadow = OFF`.
+  - Vertex-format sanitizer guarantees `count_material_attribute_mismatches() == 0`.
+- **Child `BusReflectionProbe` & `ContactShadowAO`:**
+  - `BusReflectionProbe` child of `VehiclePhysics`: `size = (16, 9.2, 22)`, `position = (0, 1.85, 0)`, `origin_offset = (0, 4.5, 0)` (unclamped `Y=6.35m`), permanently locked to `UPDATE_ONCE` (`BUG-V017-001`), `enable_shadows = false`, `ambient_mode = AMBIENT_DISABLED`, `cull_mask = VISUAL_LAYER_WORLD`.
+  - `ContactShadowAO` at `Y = +0.03m` (`3.05 x 12.75m`, `SHADING_MODE_UNSHADED`, `TRANSPARENCY_ALPHA`, `DEPTH_DRAW_DISABLED`, `cast_shadow = OFF`).
+
+---
+
+## 3. Heavy-Coach Sim-Realism Physics Contract (`data/buses.json`, `v0.1.15`)
+- **Engine & Drivetrain (`vn_bluesky_45`):** `BS-D950 9.5L I6 Turbo` (`375 HP / 276 kW @ 1,900 RPM`, `1,800 Nm @ 1,000-1,400 RPM`, 9-point torque curve, idle `620`, redline `2,250`, turbo max `2.1 bar`, spool `1.45 bar/s`, off-boost floor `0.52`, fuel-rack slew `2.4 / 4.2 /s`), `RWD` `BS-6MT` 6-speed `[6.39, 3.97, 2.40, 1.48, 1.00, 0.73]`, final drive `3.909`, `SHIFT_DURATION_SEC = 0.55s`, `driveline_inertia_kg_m2 = 1.35`, grade-adaptive `low_gear_torque_limits = [0.60, 0.84, 0.96, 1.00, 1.00, 1.00]`, top speed `110 km/h`.
+  - Launch targets: Full (`17.2t`) `0-60 km/h` in `13.0 - 16.5 s` (`1.3 - 1.9 m/s^2`); Empty (`13.1t`) `9.8 - 12.5 s`; climbs `10%` mountain pass at full load cleanly without stalling.
+- **Dynamic Mass & CoG:** Curb `12,800 kg` (38% F / 62% R) to GVW `17,200 kg` (`passengers * 65 kg` + `luggage_kg` + `fuel_L * 0.84`), updating mass/CoG/inertia live.
+- **Polytropic ECAS 6-Bellows Air Suspension (`1.00 - 1.21 Hz`):** `max_travel_m = 0.26m`, `front_air_height_m = 0.385m`, `rear_air_height_m = 0.340m`, `polytropic_gamma = 1.32`, `air_atm_ratio = 0.16`, asymmetric digressive damping (`bump 0.28`, `rebound 0.62`, blow-off knee `0.28 m/s @ 0.38x`), `front_arb = 108k > rear_arb = 88k`, auto-leveling + Kneeling `-0.06m`.
+- **Speed-Sensitive Ackermann Steering, Tires & `ESC`:** Inner lock `45.0 deg` (`<= 12 km/h`) tapering to `6.5 deg` at `100 km/h` (`speed_assist_min_scale = 0.145`), rack `1.22 -> 0.92 /s`, non-linear center shaping `0.48*|s| + 0.52*s^2`, `cornering_stiffness` `96k F / 235k R` (positive understeer), wet/dry Pacejka friction (`dry_peak_mu = 0.85`, `wet_peak_mu = 0.42`), `ABS` + `TCS` + `Hill-Assist` + Ackermann bicycle-model `ESC` (`> 18 km/h`).
+- **Pneumatic Air Brakes & Retarder:** `10.0 bar` reservoir, `~0.15s` valve slew (`6.5 / 7.5 /s`), progressive `pow(eff_brake, 1.35)` pedal curve, thermal fade `> 320 C`, `< 3.5 bar` spring-brake emergency lock, 3-level zero-heat rear Retarder (`0..2,800 Nm`).
+- **Multi-Zone Road Micro-Profile (`0` Extra DC):** Deterministic world-space micro-waves & `38m` expansion joints (`6.20m` wheelbase delay, `0.000m` at rest) synced via `set_road_zone_id(zone_id)`.
+
+---
+
+## 4. Frozen Public APIs (Preserved on Thin Facades in `v0.1.17`)
+- **`VehiclePhysics` (`gameplay/VehiclePhysics.gd`):** `configure_from_bus_data(bus_data)`, `set_control_inputs(throttle, brake, steer)`, `set_dynamic_load(passengers, luggage_kg, fuel_ratio)`, `set_driver_assists(abs_on, tcs_on, hill_assist_on, esc_on = true)`, `set_kneeling(enabled)`, `set_gearbox_mode(mode)`, `set_auto_gear(gear)`, `shift_manual_gear(delta)`, `set_retarder_level(level)`, `set_parking_brake(enabled)`, `set_wetness(wetness)`, `set_road_zone_id(zone_id)`, `consume_air(bar_amount)`, `get_telemetry_snapshot()`, `get_wheel_states()`, `get_specs_summary()`, `teleport_pose(xf)`, `rescue_upright(safe_xf)`.
+- **`BusController` (`gameplay/BusController.gd`):** `initialize_bus(bus_id)`, `get_physics()`, `get_camera_rig()`, `get_cockpit_animator()`, `get_reflection_probe()`, `apply_custom_livery(livery_path)`, `get_passenger_seat_anchors()`, `get_cabin_multimesh_stats()`, `get_socket_node(name)`, `get_all_socket_names()`, `toggle_front_door()`, `cycle_luggage_doors()`, `set_luggage_doors_mode(mode)`, `toggle_single_luggage_door(idx)`, `toggle_kneeling()`, `set_dynamic_load(...)`, `set_road_zone_id(zone_id)`, `try_interact_cockpit_screen_pos(pos, cam)`, `try_interact_exterior_screen_pos(pos, cam)`, `count_material_attribute_mismatches()`, `get_specs_summary()`.
+- **`CameraRig` (`gameplay/CameraRig.gd`):** `set_camera_mode(mode)`, `cycle_camera_mode()`, `get_camera_mode()`, `get_active_camera()`, `get_cockpit_eye_local()`, `get_cockpit_fov()`, `set_quick_look(dir)`, `apply_look_drag(delta_px)`, `set_mirrors_enabled(enabled)`, `set_right_pip_enabled(enabled)`, `set_mirror_environment(env)`, `get_mirror_viewport_size()`, `get_right_mirror_texture()`, `is_right_mirror_rendering()`.
+  - 1P air-seat (`~1.45 Hz`, gravity-aligned inertial pitch `+-2.2 deg`), 3P chase longitudinal G elasticity (`+-0.65m`), alternating 30Hz mirrors (`192x384` mobile low/med, `256x384` high/PC, `MSAA_DISABLED`, `cull_mask = 1`).

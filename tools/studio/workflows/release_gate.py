@@ -57,8 +57,8 @@ scratch_note = (
 
 code_prompt = (
     f"Perform a full read-only Release Gate source audit for Bus Simulator Viet Nam {target_version} at {REPO} "
-    f"(inspect git diff against {base_ref}). Read docs/studio/TECH_CONTRACTS.md and BUG_LEDGER.md first. "
-    "Run `python tools/ci/static_audit.py`, check leaks, input routing, shaders, Asset-Only DLC, and commercial store compliance. "
+    f"(inspect git diff against {base_ref}). Read docs/studio/PROJECT_STATE.md, ARCHITECTURE_MAP.md, docs/studio/contracts/*.md and BUG_LEDGER.md first. "
+    "Run `python tools/ci/static_audit.py`, check leaks, input routing, shaders, GDScript 500/800 line ceilings, Context Freshness (<40KB + version sync), VI/EN parity, Asset-Only DLC, and commercial store compliance. "
     "NEVER modify any file in the repo. Return strict JSON via finish."
 )
 gameplay_prompt = (

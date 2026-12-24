@@ -22,9 +22,7 @@ import os
 # Repository & Staging Paths
 # ---------------------------------------------------------------------------
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-STAGING_DIR = os.path.join(
-    REPO_ROOT, "assets", "models", "buses", "staging", "bluesky_45"
-)
+STAGING_DIR = os.path.join(REPO_ROOT, "_staging", "bluesky_45")
 QA_RENDERS_DIR = os.path.join(STAGING_DIR, "qa_renders")
 M01_BLEND_PATH = os.path.join(STAGING_DIR, "bluesky_45_m01.blend")
 M01_COLLECTION_NAME = "M01_Chassis_Wheels"
