@@ -1,6 +1,6 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.1.17` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **Active Version:** `0.1.22` | **Owners:** `eng-platform-devops`, `ld-route-designer`
 > **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`
 
 ---
@@ -45,6 +45,8 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - `resolve_asset_path(res_path: String) -> String` (preserved from `v0.1.0` stub)
 - **Builder Pipeline (`tools/pipeline/build_dlc_packs.py`, shipped `v0.1.17`):**
   - Scans `assets/packs/<pack_id>/`, asserts 0 forbidden code/shader/binary extensions, packs via guarded Godot export or deterministic PCK packager, computes `SHA-256` & exact byte size, and updates `dlc_manifest.json`.
+- **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`, shipped `v0.1.22`):**
+  - Accessible from `MainMenu` Left Sidebar (`QUẢN LÝ -> Gói Mở Rộng / DLC`) and `FreeDrivePickerDialog` (`Quản Lý DLC`). Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
 
 ---
 

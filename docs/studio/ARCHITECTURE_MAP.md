@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `51` shipped domain submodules (`v0.1.20`, `ADR-0007`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `71` shipped domain submodules (`v0.1.23`, `ADR-0007`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.20`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.1.23`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -18,9 +18,11 @@ C:\BusSimulatorVietNam\
 |   |-- EventBus.gd                    # Frozen global signal bus
 |   |-- GameConstants.gd               # Frozen layers, enums, budgets & DlcPackStatus
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
-|   |-- ProfileState.gd (540 L)        # Persistent user save (SAVE_VERSION = 3, hud_scale + 9 seat/mirror keys)
+|   |-- ProfileState.gd (530 L)        # Persistent user save (SAVE_VERSION = 3, per-bus fuel/hp, realism, controls, graphics, day/night, seat/mirror & onboarding hints)
+|   |-- ProfileSerializer.gd (276 L)   # [v0.1.23] Extracted ProfileState dictionary serializer & type-safe sanitizers
+|   |-- ProfileShaderCache.gd (124 L)  # [v0.1.22] Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (321 L)        # Bilingual VI/EN lookup (173 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (503 L)        # Bilingual VI/EN lookup (351 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (145 L)               # Global tactile UI audio (5 dedicated players, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
@@ -28,62 +30,73 @@ C:\BusSimulatorVietNam\
 |   `-- store/                         # [Stage B v1.0+] StoreService (StoreKit 2 / Play Billing)
 |
 |-- gameplay/                          # Player coach simulation & rig (eng-vehicle-physics)
-|   |-- BusController.gd (393 L)       # Thin Facade -> gameplay/vehicle/Bus* & CockpitRayInteract
-|   |-- VehiclePhysics.gd (386 L)      # Thin Facade -> gameplay/vehicle/Vehicle*/Ecas*/Steering*/AirBrake*/RoadMicro*
+|   |-- BusController.gd (309 L)       # Thin Facade -> gameplay/vehicle/Bus*, BusSystemsController & CockpitRayInteract (+ Photo Mode hooks)
+|   |-- VehiclePhysics.gd (391 L)      # Thin Facade -> gameplay/vehicle/Vehicle*/Ecas*/Steering*/AirBrake*/RoadMicro*/CruiseAndDamage
 |   |-- CockpitAnimator.gd (491 L)     # Delegates DashLCDViewport -> CockpitLcdRenderer
-|   |-- CameraRig.gd (304 L)           # [v0.1.19] Thin Facade -> gameplay/camera/* (4 modes + 1P seat + dual mirrors)
-|   |-- camera/                        # [SHIPPED v0.1.19 — 3 submodules]:
-|   |                                  #   CameraCockpit1P (173), CameraExteriorModes (451), CameraMirrorRig (321)
-|   `-- vehicle/                       # [SHIPPED v0.1.17 — 10 submodules]:
-|                                      #   VehicleDrivetrain (492), EcasAirSuspension (482), SteeringAndEsc (412),
-|                                      #   AirBrakeThermal (332), RoadMicroProfile (63), BusMaterialCalibrator (500),
-|                                      #   BusLiveryLoader (137), BusCabinOptimizer (279), CockpitRayInteract (198),
-|                                      #   CockpitLcdRenderer (254)
+|   |-- CameraRig.gd (344 L)           # [v0.1.21] Thin Facade -> gameplay/camera/* (4 modes + 1P seat + dual mirrors + Reverse Cam PiP)
+|   |-- camera/                        # [v0.1.21 — 4 submodules]:
+|   |                                  #   CameraCockpit1P (238), CameraExteriorModes (522), CameraMirrorRig (321),
+|   |                                  #   CameraReverseRig (151)
+|   `-- vehicle/                       # [v0.1.22 — 12 submodules]:
+|                                      #   VehicleDrivetrain (486), EcasAirSuspension (497), SteeringAndEsc (413),
+|                                      #   AirBrakeThermal (354), RoadMicroProfile (63), CruiseAndDamage (313),
+|                                      #   BusMaterialCalibrator (564), BusLiveryLoader (137), BusCabinOptimizer (279),
+|                                      #   BusSystemsController (253), CockpitRayInteract (198), CockpitLcdRenderer (270)
 |
 |-- world/                             # Streaming world, roads, traffic, audio, env
-|   |-- RoadBuilder.gd (331 L)         # Thin Facade -> world/road/* [eng-world-traffic]
-|   |-- WorldStreamer.gd (292 L)       # 16-subchunk streaming, zone & wetness tracking [eng-world-traffic]
-|   |-- EnvironmentLighting.gd (793 L) # AgX lighting, sky, AA, ReflectionProbe [eng-ux-av — split before v0.3.0]
-|   |-- AudioManager.gd (725 L)        # 12 coach WAVs (engine/brake/3 horns, 0 leaks) [eng-ux-av]
-|   |-- road/                          # [SHIPPED v0.1.17 — 7 submodules]:
-|   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (433), RoadSurfaceMesher (665),
+|   |-- RoadBuilder.gd (341 L)         # Thin Facade -> world/road/* [eng-world-traffic]
+|   |-- WorldStreamer.gd (334 L)       # 16-subchunk streaming, draw distance (260/420/620m), zone & wetness [eng-world-traffic]
+|   |-- EnvironmentLighting.gd (383 L) # [v0.1.23] Thin Facade -> world/env/* (Dynamic Day/Night 24h=24m, shadows, res scale, Photo Mode sky flush) [eng-ux-av]
+|   |-- AudioManager.gd (377 L)        # [v0.1.21] Thin Facade -> world/audio/* (14 coach WAVs, 0 leaks) [eng-ux-av]
+|   |-- env/                           # [v0.1.22 — 2 submodules]: EnvSkyPresets (475), EnvQualityAA (269)
+|   |-- audio/                         # [v0.1.21 — 2 submodules]: AudioEngineLayer (357), AudioSfxLayer (358)
+|   |-- road/                          # [v0.1.22 — 7 submodules]:
+|   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (481), RoadSurfaceMesher (665),
 |   |                                  #   RoadCurbsTerrain (611), RoadGuardrailsSigns (545), RoadPropsMultiMesh (454),
 |   |                                  #   RouteCacheRebinder (160)
 |   |-- traffic/                       # [v0.2.0 NEXT] TrafficManager, MotorbikeAI, VehicleAI, TrafficLights
 |   `-- economy/                       # [v0.2.0 NEXT] BotTollGate, TerminalBoarding, EconomyManager
 |
 |-- ui/                                # Commercial BUSSID x ToE3 Sculpted Mobile UI/UX (eng-ux-av)
-|   |-- GameTheme.gd (378 L)           # 26 9-slice satin-metal skins, 40-icon HD atlas & OFL fonts
+|   |-- GameTheme.gd (382 L)           # 26 9-slice satin-metal skins, 40-icon HD atlas & batched OFL fonts
 |   |-- ToggleSwitch.gd (136 L)        # Smooth animated mobile toggle switch (Button subclass)
 |   |-- VectorIconDrawer.gd (677 L)    # Procedural vector icons (0-Emoji Gate)
-|   |-- DrivingHUD.gd (396 L)          # Thin Facade -> ui/hud/*
-|   |-- SettingsModal.gd (388 L)       # Thin Facade -> ui/settings/*
-|   |-- PauseMenu.gd (384 L)           # Dedicated in-game pause modal (552x536 + 1P Seat/Mirrors shortcut)
+|   |-- DrivingHUD.gd (364 L)          # Thin Facade -> ui/hud/* (Onboarding Hints, QCVN Speed Sign, Odometer, Full Map hook)
+|   |-- SettingsModal.gd (398 L)       # Thin Facade -> ui/settings/* (scrollable 5 tabs + sculpted sub-modals)
+|   |-- PauseMenu.gd (353 L)           # [v0.1.23] Thin Facade -> ui/pause/* (552x536, Trip Summary, Confirm Garage, Restart, Photo Mode)
 |   |-- TelemetryOverlay.gd (495 L)    # Delegates 4-wheel/G-force drawing -> ui/hud/TelemetryChartDrawer
-|   |-- hud/                           # [v0.1.19 — 9 submodules]:
-|   |                                  #   HudSdfBatcher (586), HudLayout (553), HudMiniMap2D (282),
-|   |                                  #   HudSteeringControls (346), HudPedalsGearbox (324), HudActionClusters (706),
-|   |                                  #   HudTopCluster (574), HudSeatMirrorPanel (418), TelemetryChartDrawer (431)
-|   |-- settings/                      # [v0.1.19 — 6 submodules]:
-|   |                                  #   LiveryPngValidator (88), SettingsTabSteer (175), SettingsTabVehicle (476),
-|   |                                  #   SettingsTabVisual (308), SettingsTabSound (172), SettingsTabOther (257)
-|   `-- menu/                          # [v0.1.19 — 6 submodules]:
-|                                      #   MenuTopBar (641), MenuSidebar (372), Garage3DTurntable (685),
-|                                      #   GarageCustomizeDrawer (551), FreeDrivePickerDialog (437), MenuSoonDialogs (319)
+|   |-- hud/                           # [v0.1.23 — 14 submodules]:
+|   |                                  #   HudSdfBatcher (586), HudLayout (664), HudMiniMap2D (365),
+|   |                                  #   HudSteeringControls (355), HudPedalsGearbox (330), HudActionClusters (478),
+|   |                                  #   HudActionInput (488), HudTopCluster (708), HudSeatMirrorPanel (418),
+|   |                                  #   HudReverseCamOverlay (205), HudOnboardingHints (316), HudFullRouteMap (478),
+|   |                                  #   HudSpeedSignOdometer (265), TelemetryChartDrawer (431)
+|   |-- pause/                         # [v0.1.23 — 3 submodules]:
+|   |                                  #   TripSessionTracker (124), PauseTripSummary (326), PhotoModeController (494)
+|   |-- settings/                      # [v0.1.22 — 7 submodules]:
+|   |                                  #   LiveryPngValidator (88), SettingsTabSteer (403), SettingsTabVehicle (486),
+|   |                                  #   SettingsTabVisual (415), SettingsTabSound (187), SettingsTabOther (351),
+|   |                                  #   SettingsSubModals (426)
+|   `-- menu/                          # [v0.1.22 — 7 submodules]:
+|                                      #   MenuTopBar (641), MenuSidebar (441), Garage3DTurntable (710),
+|                                      #   GarageCustomizeDrawer (634), FreeDrivePickerDialog (453),
+|                                      #   DlcManagerDialog (447), MenuSoonDialogs (319)
 |
 |-- scenes/                            # Entry scenes & thin coordinators (eng-ux-av)
 |   |-- BootSplash.tscn / .gd (369 L)  # Thin Facade -> scenes/boot/*
-|   |-- MainMenu.tscn / .gd (374 L)    # Thin Facade -> ui/menu/*
-|   |-- Main.tscn / .gd (443 L)        # Driving world coordinator
+|   |-- MainMenu.tscn / .gd (359 L)    # Thin Facade -> ui/menu/* (DLC Manager + Android Back lifecycle)
+|   |-- Main.tscn / .gd (716 L)        # Driving world coordinator (dynamic route_id, Auto-Pause, Android Back, Photo Mode, Full Map, Trip)
+|   |-- main/                          # [v0.1.23 — 1 submodule]: MainRescueAndTrip (139)
 |   `-- boot/                          # [v0.1.18 — 3 submodules]:
 |                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (379), LoadingSlideshowUI (511)
 |
-|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (27.88 MB, 0 B staging)
+|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (27.96 MB, 0 B staging)
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
 |   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd,
-|   |                                  # test_v0120_cockpit_realism.gd
+|   |                                  # test_v0120_cockpit_realism.gd, test_v0121_core_driving_lifecycle.gd,
+|   |                                  # test_v0122_settings_daynight_dlc.gd, test_v0123_onboarding_photo_map.gd
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
 |                                      # bake_route_cache, generate_ui_skins_and_icons), blender/{bluesky_45,cockpit_v2}, audio, studio workflows

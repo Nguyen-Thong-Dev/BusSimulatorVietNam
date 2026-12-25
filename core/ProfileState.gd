@@ -3,9 +3,12 @@ extends Node
 # Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
 # Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12, Section 14 & Section 15)
 
+const _ShaderCacheScript := preload("res://core/ProfileShaderCache.gd")
+const _SerializerScript := preload("res://core/ProfileSerializer.gd")
+
 const SAVE_VERSION: int = 3
-const SHADER_CACHE_DIR_PATH: String = "user://shader_cache"
-const SHADER_CACHE_VERSION_FILE: String = "user://shader_cache_version.txt"
+const SHADER_CACHE_DIR_PATH: String = _ShaderCacheScript.SHADER_CACHE_DIR_PATH
+const SHADER_CACHE_VERSION_FILE: String = _ShaderCacheScript.SHADER_CACHE_VERSION_FILE
 
 const AA_MODE_OFF: String = "off"
 const AA_MODE_FXAA: String = "fxaa"
@@ -55,6 +58,23 @@ const DEFAULT_AUTO_KNEEL_ON_DOOR: bool = true
 const DEFAULT_PASSENGER_COUNT: int = 28
 const DEFAULT_LUGGAGE_MASS_KG: float = 420.0
 const DEFAULT_FUEL_FILL_RATIO: float = 0.85
+const DEFAULT_INTEGRITY_RATIO: float = 1.00
+const DEFAULT_AUTO_CANCEL_BLINKER: bool = true
+const DEFAULT_SIMULATION_REALISM: String = "realistic"
+const DEFAULT_REALISM_FUEL_BURN: bool = true
+const DEFAULT_REALISM_AIR_BRAKE_OVERHEAT: bool = true
+const DEFAULT_REALISM_TRAFFIC_FINES: bool = true
+const DEFAULT_STEER_AUTO_CENTER_SPEED: float = 1.00
+const DEFAULT_PEDAL_SENSITIVITY: float = 1.00
+const DEFAULT_GYRO_INVERT: bool = false
+const DEFAULT_GYRO_ZERO_OFFSET: float = 0.0
+const DEFAULT_SPEED_UNIT: String = "kmh"
+const DEFAULT_HUD_OPACITY: float = 1.00
+const DEFAULT_TRAFFIC_DENSITY: String = "medium"
+const DEFAULT_SHADOW_QUALITY: String = "high"
+const DEFAULT_DRAW_DISTANCE_MODE: String = "medium"
+const DEFAULT_SHOW_FPS_COUNTER: bool = false
+const DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE: bool = true
 
 var player_name: String = DEFAULT_PLAYER_NAME
 var language: String = DEFAULT_LANGUAGE
@@ -100,7 +120,39 @@ var hill_assist_enabled: bool = DEFAULT_HILL_ASSIST_ENABLED
 var auto_kneel_on_door: bool = DEFAULT_AUTO_KNEEL_ON_DOOR
 var passenger_count: int = DEFAULT_PASSENGER_COUNT
 var luggage_mass_kg: float = DEFAULT_LUGGAGE_MASS_KG
-var fuel_fill_ratio: float = DEFAULT_FUEL_FILL_RATIO
+var _fuel_fill_ratio_backing: float = DEFAULT_FUEL_FILL_RATIO
+var fuel_fill_ratio: float:
+	get:
+		var bid: String = active_bus_id if not active_bus_id.is_empty() else DEFAULT_ACTIVE_BUS_ID
+		if bus_states.has(bid) and bus_states[bid] is Dictionary:
+			return clampf(float((bus_states[bid] as Dictionary).get("fuel_ratio", _fuel_fill_ratio_backing)), 0.0, 1.0)
+		return _fuel_fill_ratio_backing
+	set(v):
+		var clean_r: float = clampf(v, 0.0, 1.0)
+		_fuel_fill_ratio_backing = clean_r
+		var bid: String = active_bus_id if not active_bus_id.is_empty() else DEFAULT_ACTIVE_BUS_ID
+		if bus_states.has(bid) and bus_states[bid] is Dictionary:
+			(bus_states[bid] as Dictionary)["fuel_ratio"] = clean_r
+var bus_states: Dictionary = {}
+var onboarding_hints_done: Dictionary = {}
+var auto_cancel_blinker: bool = DEFAULT_AUTO_CANCEL_BLINKER
+var simulation_realism: String = DEFAULT_SIMULATION_REALISM
+var realism_fuel_burn: bool = DEFAULT_REALISM_FUEL_BURN
+var realism_air_brake_overheat: bool = DEFAULT_REALISM_AIR_BRAKE_OVERHEAT
+var realism_traffic_fines: bool = DEFAULT_REALISM_TRAFFIC_FINES
+var steer_auto_center_speed: float = DEFAULT_STEER_AUTO_CENTER_SPEED
+var pedal_sensitivity: float = DEFAULT_PEDAL_SENSITIVITY
+var gyro_invert: bool = DEFAULT_GYRO_INVERT
+var gyro_zero_offset: float = DEFAULT_GYRO_ZERO_OFFSET
+var speed_unit: String = DEFAULT_SPEED_UNIT
+var hud_opacity: float = DEFAULT_HUD_OPACITY
+var traffic_density: String = DEFAULT_TRAFFIC_DENSITY
+var shadow_quality: String = DEFAULT_SHADOW_QUALITY
+var draw_distance_mode: String = DEFAULT_DRAW_DISTANCE_MODE
+var resolution_scale: float = get_platform_default_resolution_scale()
+var resolution_scale_custom: bool = false
+var show_fps_counter: bool = DEFAULT_SHOW_FPS_COUNTER
+var dynamic_day_night_cycle: bool = DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE
 var master_volume: float = DEFAULT_MASTER_VOLUME
 var graphics_quality: String = get_platform_default_graphics_quality()
 var anti_aliasing_mode: String = get_platform_default_anti_aliasing_mode()
@@ -127,6 +179,24 @@ static func get_platform_default_anti_aliasing_mode() -> String:
 	return get_recommended_aa_for_quality(get_platform_default_graphics_quality())
 
 
+static func get_recommended_resolution_scale_for_quality(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+	match quality.strip_edges().to_lower():
+		"low":
+			return 0.70 if is_mobile else 0.75
+		"medium":
+			return 0.75 if is_mobile else 1.00
+		_:
+			return 0.85 if is_mobile else 1.00
+
+
+static func get_platform_default_resolution_scale() -> float:
+	return get_recommended_resolution_scale_for_quality(get_platform_default_graphics_quality())
+
+
+static func get_recommended_shadow_for_quality(quality: String) -> String:
+	return "low" if quality.strip_edges().to_lower() == "low" else "high"
+
+
 static func sanitize_anti_aliasing_mode(mode: String, fallback_quality: String = "") -> String:
 	var clean: String = mode.strip_edges().to_lower()
 	if clean in [AA_MODE_OFF, AA_MODE_FXAA, AA_MODE_MSAA_2X, AA_MODE_MSAA_2X_FXAA]:
@@ -149,35 +219,7 @@ func was_shader_cache_cold_on_boot() -> bool:
 
 
 func count_persisted_shader_cache_files(cache_dir_override: String = "") -> int:
-	var raw_cache_dir: String = cache_dir_override.strip_edges()
-	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
-	if not cache_dir.begins_with("user://") or cache_dir.contains(".."):
-		return 0
-	var abs_cache_dir: String = ProjectSettings.globalize_path(cache_dir)
-	if abs_cache_dir.is_empty() or not DirAccess.dir_exists_absolute(abs_cache_dir):
-		return 0
-	return _count_cache_files_recursive(abs_cache_dir)
-
-
-func _count_cache_files_recursive(abs_dir: String) -> int:
-	var da: DirAccess = DirAccess.open(abs_dir)
-	if da == null:
-		return 0
-	da.include_navigational = false
-	da.include_hidden = true
-	var count: int = 0
-	if da.list_dir_begin() == OK:
-		var entry: String = da.get_next()
-		while not entry.is_empty():
-			if entry != "." and entry != "..":
-				var child_abs: String = abs_dir.path_join(entry)
-				if da.current_is_dir():
-					count += _count_cache_files_recursive(child_abs)
-				elif entry.to_lower().ends_with(".cache"):
-					count += 1
-			entry = da.get_next()
-		da.list_dir_end()
-	return count
+	return _ShaderCacheScript.count_persisted_shader_cache_files(cache_dir_override)
 
 
 func ensure_shader_cache_version_currency(
@@ -185,83 +227,7 @@ func ensure_shader_cache_version_currency(
 	cache_dir_override: String = "",
 	stamp_file_override: String = ""
 ) -> bool:
-	var ver: String = target_version.strip_edges()
-	if ver.is_empty():
-		ver = str(ProjectSettings.get_setting("application/config/version", "0.1.20")).strip_edges()
-	if ver.is_empty():
-		ver = "0.1.20"
-
-	var raw_cache_dir: String = cache_dir_override.strip_edges()
-	var cache_dir: String = (raw_cache_dir if not raw_cache_dir.is_empty() else SHADER_CACHE_DIR_PATH).replace("\\", "/")
-	if not cache_dir.begins_with("user://") or cache_dir.contains(".."):
-		push_warning("[ProfileState] Rejected unsafe shader_cache path: %s" % cache_dir)
-		return false
-	var cache_rel: String = cache_dir.trim_prefix("user://").trim_suffix("/").strip_edges()
-	if cache_rel.is_empty():
-		push_warning("[ProfileState] Rejected root user:// as shader_cache path")
-		return false
-
-	var raw_stamp_file: String = stamp_file_override.strip_edges()
-	var stamp_file: String = (raw_stamp_file if not raw_stamp_file.is_empty() else SHADER_CACHE_VERSION_FILE).replace("\\", "/")
-	if not stamp_file.begins_with("user://") or stamp_file.contains(".."):
-		push_warning("[ProfileState] Rejected unsafe shader_cache stamp file: %s" % stamp_file)
-		return false
-	var stamp_rel: String = stamp_file.trim_prefix("user://").trim_suffix("/").strip_edges()
-	if stamp_rel.is_empty():
-		push_warning("[ProfileState] Rejected empty shader_cache stamp filename")
-		return false
-
-	if FileAccess.file_exists(stamp_file):
-		var f_read: FileAccess = FileAccess.open(stamp_file, FileAccess.READ)
-		if f_read != null:
-			var current_ver: String = f_read.get_as_text().strip_edges()
-			f_read.close()
-			if current_ver == ver:
-				return false
-
-	var abs_cache_dir: String = ProjectSettings.globalize_path(cache_dir)
-	if not abs_cache_dir.is_empty() and DirAccess.dir_exists_absolute(abs_cache_dir):
-		_remove_dir_contents_recursive(abs_cache_dir)
-
-	var stamp_base_dir: String = stamp_file.get_base_dir()
-	if not stamp_base_dir.is_empty():
-		var abs_stamp_dir: String = ProjectSettings.globalize_path(stamp_base_dir)
-		if not abs_stamp_dir.is_empty():
-			DirAccess.make_dir_recursive_absolute(abs_stamp_dir)
-
-	var f_write: FileAccess = FileAccess.open(stamp_file, FileAccess.WRITE)
-	if f_write == null:
-		return false
-	f_write.store_string(ver)
-	f_write.close()
-	return true
-
-
-func _remove_dir_contents_recursive(abs_dir: String) -> void:
-	if abs_dir.is_empty() or not DirAccess.dir_exists_absolute(abs_dir):
-		return
-	var da: DirAccess = DirAccess.open(abs_dir)
-	if da == null:
-		return
-	da.include_navigational = false
-	da.include_hidden = true
-	var child_dirs: Array[String] = []
-	var child_files: Array[String] = []
-	if da.list_dir_begin() == OK:
-		var entry: String = da.get_next()
-		while not entry.is_empty():
-			if entry != "." and entry != "..":
-				var child_abs: String = abs_dir.path_join(entry)
-				if da.current_is_dir():
-					child_dirs.append(child_abs)
-				else:
-					child_files.append(child_abs)
-			entry = da.get_next()
-		da.list_dir_end()
-	for sub_abs: String in child_dirs:
-		_remove_dir_contents_recursive(sub_abs)
-	for file_abs: String in child_files:
-		DirAccess.remove_absolute(file_abs)
+	return _ShaderCacheScript.ensure_shader_cache_version_currency(target_version, cache_dir_override, stamp_file_override)
 
 
 func reset_to_defaults() -> void:
@@ -301,10 +267,128 @@ func reset_to_defaults() -> void:
 	passenger_count = DEFAULT_PASSENGER_COUNT
 	luggage_mass_kg = DEFAULT_LUGGAGE_MASS_KG
 	fuel_fill_ratio = DEFAULT_FUEL_FILL_RATIO
+	bus_states = {DEFAULT_ACTIVE_BUS_ID: {"fuel_ratio": DEFAULT_FUEL_FILL_RATIO, "integrity_ratio": DEFAULT_INTEGRITY_RATIO}}
+	onboarding_hints_done.clear()
+	auto_cancel_blinker = DEFAULT_AUTO_CANCEL_BLINKER
+	simulation_realism = DEFAULT_SIMULATION_REALISM
+	realism_fuel_burn = DEFAULT_REALISM_FUEL_BURN
+	realism_air_brake_overheat = DEFAULT_REALISM_AIR_BRAKE_OVERHEAT
+	realism_traffic_fines = DEFAULT_REALISM_TRAFFIC_FINES
+	steer_auto_center_speed = DEFAULT_STEER_AUTO_CENTER_SPEED
+	pedal_sensitivity = DEFAULT_PEDAL_SENSITIVITY
+	gyro_invert = DEFAULT_GYRO_INVERT
+	gyro_zero_offset = DEFAULT_GYRO_ZERO_OFFSET
+	speed_unit = DEFAULT_SPEED_UNIT
+	hud_opacity = DEFAULT_HUD_OPACITY
+	traffic_density = DEFAULT_TRAFFIC_DENSITY
+	shadow_quality = DEFAULT_SHADOW_QUALITY
+	draw_distance_mode = DEFAULT_DRAW_DISTANCE_MODE
+	resolution_scale = get_platform_default_resolution_scale()
+	resolution_scale_custom = false
+	show_fps_counter = DEFAULT_SHOW_FPS_COUNTER
+	dynamic_day_night_cycle = DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE
 	master_volume = DEFAULT_MASTER_VOLUME
 	graphics_quality = get_platform_default_graphics_quality()
 	anti_aliasing_mode = get_platform_default_anti_aliasing_mode()
 	target_fps = DEFAULT_TARGET_FPS
+
+
+func reset_settings_only() -> void:
+	steer_position = DEFAULT_STEER_POSITION
+	steer_sensitivity = DEFAULT_STEER_SENSITIVITY
+	steer_auto_center_speed = DEFAULT_STEER_AUTO_CENTER_SPEED
+	pedal_sensitivity = DEFAULT_PEDAL_SENSITIVITY
+	gyro_invert = DEFAULT_GYRO_INVERT
+	gyro_zero_offset = DEFAULT_GYRO_ZERO_OFFSET
+	auto_cancel_blinker = DEFAULT_AUTO_CANCEL_BLINKER
+	steering_mode = DEFAULT_STEERING_MODE
+	gearbox_mode = DEFAULT_GEARBOX_MODE
+	cockpit_seat_suspension = DEFAULT_COCKPIT_SEAT_SUSPENSION
+	abs_enabled = DEFAULT_ABS_ENABLED
+	tcs_enabled = DEFAULT_TCS_ENABLED
+	esc_enabled = DEFAULT_ESC_ENABLED
+	hill_assist_enabled = DEFAULT_HILL_ASSIST_ENABLED
+	auto_kneel_on_door = DEFAULT_AUTO_KNEEL_ON_DOOR
+	simulation_realism = DEFAULT_SIMULATION_REALISM
+	realism_fuel_burn = DEFAULT_REALISM_FUEL_BURN
+	realism_air_brake_overheat = DEFAULT_REALISM_AIR_BRAKE_OVERHEAT
+	realism_traffic_fines = DEFAULT_REALISM_TRAFFIC_FINES
+	speed_unit = DEFAULT_SPEED_UNIT
+	mirrors_enabled = DEFAULT_MIRRORS_ENABLED
+	right_pip_mirror_enabled = DEFAULT_RIGHT_PIP_MIRROR_ENABLED
+	hide_aux_hud_in_cockpit = DEFAULT_HIDE_AUX_HUD_IN_COCKPIT
+	telemetry_overlay_enabled = DEFAULT_TELEMETRY_OVERLAY_ENABLED
+	hud_clean_mode = DEFAULT_HUD_CLEAN_MODE
+	hud_scale = DEFAULT_HUD_SCALE
+	hud_opacity = DEFAULT_HUD_OPACITY
+	minimap_zoom = DEFAULT_MINIMAP_ZOOM
+	traffic_density = DEFAULT_TRAFFIC_DENSITY
+	graphics_quality = get_platform_default_graphics_quality()
+	anti_aliasing_mode = get_platform_default_anti_aliasing_mode()
+	shadow_quality = get_recommended_shadow_for_quality(graphics_quality)
+	draw_distance_mode = DEFAULT_DRAW_DISTANCE_MODE
+	resolution_scale = get_platform_default_resolution_scale()
+	resolution_scale_custom = false
+	show_fps_counter = DEFAULT_SHOW_FPS_COUNTER
+	target_fps = DEFAULT_TARGET_FPS
+	Engine.max_fps = target_fps
+	master_volume = DEFAULT_MASTER_VOLUME
+	engine_volume = DEFAULT_ENGINE_VOLUME
+	sfx_volume = DEFAULT_SFX_VOLUME
+	ui_sfx_enabled = DEFAULT_UI_SFX_ENABLED
+	selected_horn_idx = DEFAULT_SELECTED_HORN_IDX
+	dynamic_day_night_cycle = DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE
+	departure_time_preset = DEFAULT_DEPARTURE_TIME_PRESET
+	departure_weather_wet = DEFAULT_DEPARTURE_WEATHER_WET
+	departure_zone_id = DEFAULT_DEPARTURE_ZONE_ID
+	reset_seat_view_defaults()
+	reset_mirror_angles_defaults("all")
+
+
+func wipe_save_and_reset(save_path_override: String = "") -> bool:
+	var target_path: String = save_path_override.strip_edges()
+	if target_path.is_empty():
+		target_path = GameConstants.SAVE_FILE_PATH
+	if not target_path.begins_with("user://") or target_path.contains(".."):
+		return false
+	reset_to_defaults()
+	Engine.max_fps = target_fps
+	if FileAccess.file_exists(target_path):
+		var abs_path: String = ProjectSettings.globalize_path(target_path)
+		if not abs_path.is_empty():
+			DirAccess.remove_absolute(abs_path)
+	var ok: bool = save_profile_to(target_path)
+	var eb: Node = get_node_or_null("/root/EventBus")
+	if eb != null:
+		eb.emit_signal("player_profile_updated")
+		eb.emit_signal("settings_changed")
+	return ok
+
+
+func apply_realism_preset(preset: String) -> void:
+	var clean: String = preset.strip_edges().to_lower()
+	if clean == "basic":
+		simulation_realism = "basic"
+		realism_fuel_burn = false
+		realism_air_brake_overheat = false
+		realism_traffic_fines = false
+	elif clean == "realistic":
+		simulation_realism = "realistic"
+		realism_fuel_burn = true
+		realism_air_brake_overheat = true
+		realism_traffic_fines = true
+	else:
+		simulation_realism = "custom"
+
+
+func sync_realism_preset_from_flags() -> String:
+	if realism_fuel_burn and realism_air_brake_overheat and realism_traffic_fines:
+		simulation_realism = "realistic"
+	elif (not realism_fuel_burn) and (not realism_air_brake_overheat) and (not realism_traffic_fines):
+		simulation_realism = "basic"
+	else:
+		simulation_realism = "custom"
+	return simulation_realism
 
 
 func reset_seat_view_defaults() -> void:
@@ -323,6 +407,75 @@ func reset_mirror_angles_defaults(side: String = "all") -> void:
 	if clean == "right" or clean == "all":
 		mirror_r_yaw_offset_deg = DEFAULT_MIRROR_YAW_OFFSET_DEG
 		mirror_r_pitch_offset_deg = DEFAULT_MIRROR_PITCH_OFFSET_DEG
+
+
+func _ensure_bus_state_entry(bus_id: String = "") -> Dictionary:
+	var bid: String = bus_id.strip_edges()
+	if bid.is_empty():
+		bid = active_bus_id if not active_bus_id.is_empty() else DEFAULT_ACTIVE_BUS_ID
+	if not bus_states.has(bid) or not (bus_states[bid] is Dictionary):
+		var init_fuel: float = clampf(_fuel_fill_ratio_backing if bid == active_bus_id else DEFAULT_FUEL_FILL_RATIO, 0.0, 1.0)
+		bus_states[bid] = {"fuel_ratio": init_fuel, "integrity_ratio": DEFAULT_INTEGRITY_RATIO}
+	return bus_states[bid] as Dictionary
+
+
+func get_bus_fuel_ratio(bus_id: String = "") -> float:
+	var entry: Dictionary = _ensure_bus_state_entry(bus_id)
+	return clampf(float(entry.get("fuel_ratio", _fuel_fill_ratio_backing)), 0.0, 1.0)
+
+
+func set_bus_fuel_ratio(ratio: float, bus_id: String = "") -> void:
+	var clean_r: float = clampf(ratio, 0.0, 1.0)
+	var bid: String = bus_id.strip_edges()
+	if bid.is_empty():
+		bid = active_bus_id if not active_bus_id.is_empty() else DEFAULT_ACTIVE_BUS_ID
+	var entry: Dictionary = _ensure_bus_state_entry(bid)
+	entry["fuel_ratio"] = clean_r
+	bus_states[bid] = entry
+	if bid == active_bus_id:
+		_fuel_fill_ratio_backing = clean_r
+
+
+func get_bus_integrity_ratio(bus_id: String = "") -> float:
+	var entry: Dictionary = _ensure_bus_state_entry(bus_id)
+	return clampf(float(entry.get("integrity_ratio", DEFAULT_INTEGRITY_RATIO)), 0.0, 1.0)
+
+
+func set_bus_integrity_ratio(ratio: float, bus_id: String = "") -> void:
+	var clean_r: float = clampf(ratio, 0.0, 1.0)
+	var bid: String = bus_id.strip_edges()
+	if bid.is_empty():
+		bid = active_bus_id if not active_bus_id.is_empty() else DEFAULT_ACTIVE_BUS_ID
+	var entry: Dictionary = _ensure_bus_state_entry(bid)
+	entry["integrity_ratio"] = clean_r
+	bus_states[bid] = entry
+
+
+func is_realism_economy_active() -> bool:
+	return simulation_realism != "basic"
+
+
+func is_onboarding_hint_done(hint_id: String) -> bool:
+	var clean: String = hint_id.strip_edges()
+	return (not clean.is_empty()) and bool(onboarding_hints_done.get(clean, false))
+
+
+func mark_onboarding_hint_done(hint_id: String, save_now: bool = true) -> void:
+	var clean: String = hint_id.strip_edges()
+	if clean.is_empty():
+		return
+	var already: bool = bool(onboarding_hints_done.get(clean, false))
+	onboarding_hints_done[clean] = true
+	if not already:
+		if save_now:
+			save_profile()
+		var eb: Node = get_node_or_null("/root/EventBus")
+		if eb != null and eb.has_signal("onboarding_hint_completed"):
+			eb.emit_signal("onboarding_hint_completed", clean)
+
+
+func reset_onboarding_hints() -> void:
+	onboarding_hints_done.clear()
 
 
 func load_profile() -> bool:
@@ -370,196 +523,8 @@ func save_profile_to(path: String) -> bool:
 
 
 func to_dictionary() -> Dictionary:
-	var buses_export: Array = []
-	for bus_id: String in owned_buses:
-		buses_export.append(bus_id)
-	return {
-		"save_version": SAVE_VERSION,
-		"player_name": player_name,
-		"language": language,
-		"steer_position": steer_position,
-		"steer_sensitivity": steer_sensitivity,
-		"engine_volume": engine_volume,
-		"sfx_volume": sfx_volume,
-		"ui_sfx_enabled": ui_sfx_enabled,
-		"hud_clean_mode": hud_clean_mode,
-		"hud_scale": hud_scale,
-		"minimap_zoom": minimap_zoom,
-		"selected_horn_idx": selected_horn_idx,
-		"departure_time_preset": departure_time_preset,
-		"departure_weather_wet": departure_weather_wet,
-		"departure_zone_id": departure_zone_id,
-		"seat_offset_x_m": seat_offset_x_m,
-		"seat_offset_y_m": seat_offset_y_m,
-		"seat_offset_z_m": seat_offset_z_m,
-		"seat_pitch_offset_deg": seat_pitch_offset_deg,
-		"seat_fov_deg": seat_fov_deg,
-		"mirror_l_yaw_offset_deg": mirror_l_yaw_offset_deg,
-		"mirror_l_pitch_offset_deg": mirror_l_pitch_offset_deg,
-		"mirror_r_yaw_offset_deg": mirror_r_yaw_offset_deg,
-		"mirror_r_pitch_offset_deg": mirror_r_pitch_offset_deg,
-		"balance_vnd": balance_vnd,
-		"owned_buses": buses_export,
-		"active_bus_id": active_bus_id,
-		"active_livery_path": active_livery_path,
-		"steering_mode": steering_mode,
-		"gearbox_mode": gearbox_mode,
-		"mirrors_enabled": mirrors_enabled,
-		"right_pip_mirror_enabled": right_pip_mirror_enabled,
-		"cockpit_seat_suspension": cockpit_seat_suspension,
-		"hide_aux_hud_in_cockpit": hide_aux_hud_in_cockpit,
-		"telemetry_overlay_enabled": telemetry_overlay_enabled,
-		"abs_enabled": abs_enabled,
-		"tcs_enabled": tcs_enabled,
-		"esc_enabled": esc_enabled,
-		"hill_assist_enabled": hill_assist_enabled,
-		"auto_kneel_on_door": auto_kneel_on_door,
-		"passenger_count": passenger_count,
-		"luggage_mass_kg": luggage_mass_kg,
-		"fuel_fill_ratio": fuel_fill_ratio,
-		"master_volume": master_volume,
-		"graphics_quality": graphics_quality,
-		"anti_aliasing_mode": anti_aliasing_mode,
-		"target_fps": target_fps,
-	}
+	return _SerializerScript.to_dictionary(self)
 
 
 func apply_from_dictionary(d: Dictionary) -> void:
-	var loaded_name: String = _safe_string(d, "player_name", DEFAULT_PLAYER_NAME).strip_edges()
-	if loaded_name.is_empty():
-		loaded_name = DEFAULT_PLAYER_NAME
-	elif loaded_name.length() > 24:
-		loaded_name = loaded_name.substr(0, 24)
-	player_name = loaded_name
-
-	var loaded_lang: String = _safe_string(d, "language", DEFAULT_LANGUAGE).strip_edges().to_lower()
-	language = loaded_lang if loaded_lang in ["vi", "en"] else DEFAULT_LANGUAGE
-
-	var loaded_pos: String = _safe_string(d, "steer_position", DEFAULT_STEER_POSITION).strip_edges().to_lower()
-	steer_position = loaded_pos if loaded_pos in ["left", "right"] else DEFAULT_STEER_POSITION
-
-	steer_sensitivity = clampf(_safe_float(d, "steer_sensitivity", DEFAULT_STEER_SENSITIVITY), 0.10, 1.00)
-	engine_volume = clampf(_safe_float(d, "engine_volume", DEFAULT_ENGINE_VOLUME), 0.0, 1.0)
-	sfx_volume = clampf(_safe_float(d, "sfx_volume", DEFAULT_SFX_VOLUME), 0.0, 1.0)
-	ui_sfx_enabled = _safe_bool(d, "ui_sfx_enabled", DEFAULT_UI_SFX_ENABLED)
-	hud_clean_mode = _safe_bool(d, "hud_clean_mode", DEFAULT_HUD_CLEAN_MODE)
-	hud_scale = clampf(_safe_float(d, "hud_scale", DEFAULT_HUD_SCALE), 0.80, 1.30)
-	minimap_zoom = clampf(_safe_float(d, "minimap_zoom", DEFAULT_MINIMAP_ZOOM), 0.60, 1.80)
-	selected_horn_idx = clampi(_safe_int(d, "selected_horn_idx", DEFAULT_SELECTED_HORN_IDX), 0, 2)
-	departure_time_preset = clampi(_safe_int(d, "departure_time_preset", DEFAULT_DEPARTURE_TIME_PRESET), GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
-	departure_weather_wet = _safe_bool(d, "departure_weather_wet", DEFAULT_DEPARTURE_WEATHER_WET)
-	var loaded_zone: String = _safe_string(d, "departure_zone_id", DEFAULT_DEPARTURE_ZONE_ID).strip_edges().to_lower()
-	departure_zone_id = loaded_zone if loaded_zone in ["yard", "bumps", "mountain", "highway"] else DEFAULT_DEPARTURE_ZONE_ID
-	seat_offset_x_m = clampf(_safe_float(d, "seat_offset_x_m", DEFAULT_SEAT_OFFSET_X_M), -GameConstants.SEAT_OFFSET_X_MAX_M, GameConstants.SEAT_OFFSET_X_MAX_M)
-	seat_offset_y_m = clampf(_safe_float(d, "seat_offset_y_m", DEFAULT_SEAT_OFFSET_Y_M), -GameConstants.SEAT_OFFSET_Y_MAX_M, GameConstants.SEAT_OFFSET_Y_MAX_M)
-	seat_offset_z_m = clampf(_safe_float(d, "seat_offset_z_m", DEFAULT_SEAT_OFFSET_Z_M), -GameConstants.SEAT_OFFSET_Z_MAX_M, GameConstants.SEAT_OFFSET_Z_MAX_M)
-	seat_pitch_offset_deg = clampf(_safe_float(d, "seat_pitch_offset_deg", DEFAULT_SEAT_PITCH_OFFSET_DEG), -GameConstants.SEAT_PITCH_OFFSET_MAX_DEG, GameConstants.SEAT_PITCH_OFFSET_MAX_DEG)
-	seat_fov_deg = clampf(_safe_float(d, "seat_fov_deg", DEFAULT_SEAT_FOV_DEG), GameConstants.SEAT_FOV_MIN_DEG, GameConstants.SEAT_FOV_MAX_DEG)
-	mirror_l_yaw_offset_deg = clampf(_safe_float(d, "mirror_l_yaw_offset_deg", DEFAULT_MIRROR_YAW_OFFSET_DEG), -GameConstants.MIRROR_YAW_OFFSET_MAX_DEG, GameConstants.MIRROR_YAW_OFFSET_MAX_DEG)
-	mirror_l_pitch_offset_deg = clampf(_safe_float(d, "mirror_l_pitch_offset_deg", DEFAULT_MIRROR_PITCH_OFFSET_DEG), -GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG, GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG)
-	mirror_r_yaw_offset_deg = clampf(_safe_float(d, "mirror_r_yaw_offset_deg", DEFAULT_MIRROR_YAW_OFFSET_DEG), -GameConstants.MIRROR_YAW_OFFSET_MAX_DEG, GameConstants.MIRROR_YAW_OFFSET_MAX_DEG)
-	mirror_r_pitch_offset_deg = clampf(_safe_float(d, "mirror_r_pitch_offset_deg", DEFAULT_MIRROR_PITCH_OFFSET_DEG), -GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG, GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG)
-
-	balance_vnd = maxi(_safe_int(d, "balance_vnd", DEFAULT_BALANCE_VND), 0)
-
-	var loaded_buses: Array[String] = []
-	var raw_buses: Variant = d.get("owned_buses", null)
-	if raw_buses is Array:
-		for item: Variant in raw_buses:
-			if typeof(item) == TYPE_STRING:
-				var bus_id: String = (item as String).strip_edges()
-				if not bus_id.is_empty() and not loaded_buses.has(bus_id):
-					loaded_buses.append(bus_id)
-	if not loaded_buses.has(DEFAULT_ACTIVE_BUS_ID):
-		loaded_buses.insert(0, DEFAULT_ACTIVE_BUS_ID)
-	owned_buses = loaded_buses
-
-	var loaded_active_bus: String = _safe_string(d, "active_bus_id", DEFAULT_ACTIVE_BUS_ID).strip_edges()
-	# Migrate legacy/removed bus IDs cleanly onto the official primary bus (vn_bluesky_45)
-	if loaded_active_bus.is_empty() or loaded_active_bus == "vn_sleeper_40":
-		active_bus_id = DEFAULT_ACTIVE_BUS_ID
-	else:
-		active_bus_id = loaded_active_bus
-
-	var loaded_livery: String = _safe_string(d, "active_livery_path", DEFAULT_ACTIVE_LIVERY_PATH).strip_edges()
-	if loaded_livery.is_empty() or loaded_livery.contains("vn_sleeper_40"):
-		active_livery_path = DEFAULT_ACTIVE_LIVERY_PATH
-	else:
-		active_livery_path = loaded_livery
-
-	steering_mode = clampi(_safe_int(d, "steering_mode", DEFAULT_STEERING_MODE), GameConstants.SteeringMode.WHEEL, GameConstants.SteeringMode.TILT_GYRO)
-	gearbox_mode = clampi(_safe_int(d, "gearbox_mode", DEFAULT_GEARBOX_MODE), GameConstants.GearboxMode.AUTO, GameConstants.GearboxMode.MANUAL)
-	mirrors_enabled = _safe_bool(d, "mirrors_enabled", DEFAULT_MIRRORS_ENABLED)
-	right_pip_mirror_enabled = _safe_bool(d, "right_pip_mirror_enabled", DEFAULT_RIGHT_PIP_MIRROR_ENABLED)
-	cockpit_seat_suspension = _safe_bool(d, "cockpit_seat_suspension", DEFAULT_COCKPIT_SEAT_SUSPENSION)
-	hide_aux_hud_in_cockpit = _safe_bool(d, "hide_aux_hud_in_cockpit", DEFAULT_HIDE_AUX_HUD_IN_COCKPIT)
-	telemetry_overlay_enabled = _safe_bool(d, "telemetry_overlay_enabled", DEFAULT_TELEMETRY_OVERLAY_ENABLED)
-	abs_enabled = _safe_bool(d, "abs_enabled", DEFAULT_ABS_ENABLED)
-	tcs_enabled = _safe_bool(d, "tcs_enabled", DEFAULT_TCS_ENABLED)
-	esc_enabled = _safe_bool(d, "esc_enabled", DEFAULT_ESC_ENABLED)
-	hill_assist_enabled = _safe_bool(d, "hill_assist_enabled", DEFAULT_HILL_ASSIST_ENABLED)
-	auto_kneel_on_door = _safe_bool(d, "auto_kneel_on_door", DEFAULT_AUTO_KNEEL_ON_DOOR)
-	passenger_count = clampi(_safe_int(d, "passenger_count", DEFAULT_PASSENGER_COUNT), 0, 45)
-	luggage_mass_kg = clampf(_safe_float(d, "luggage_mass_kg", DEFAULT_LUGGAGE_MASS_KG), 0.0, 900.0)
-	fuel_fill_ratio = clampf(_safe_float(d, "fuel_fill_ratio", DEFAULT_FUEL_FILL_RATIO), 0.05, 1.0)
-	master_volume = clampf(_safe_float(d, "master_volume", DEFAULT_MASTER_VOLUME), 0.0, 1.0)
-
-	var loaded_quality: String = _safe_string(d, "graphics_quality", get_platform_default_graphics_quality()).strip_edges().to_lower()
-	graphics_quality = loaded_quality if loaded_quality in ["low", "medium", "high"] else get_platform_default_graphics_quality()
-	anti_aliasing_mode = sanitize_anti_aliasing_mode(_safe_string(d, "anti_aliasing_mode", ""), graphics_quality)
-	target_fps = clampi(_safe_int(d, "target_fps", DEFAULT_TARGET_FPS), 30, 120)
-
-
-func _safe_int(d: Dictionary, key: String, default_val: int) -> int:
-	if not d.has(key):
-		return default_val
-	var v: Variant = d[key]
-	match typeof(v):
-		TYPE_INT:
-			return int(v)
-		TYPE_FLOAT:
-			var fv: float = float(v)
-			return int(round(fv)) if is_finite(fv) else default_val
-		TYPE_STRING:
-			var sv: String = (v as String).strip_edges()
-			return sv.to_int() if sv.is_valid_int() else default_val
-		_:
-			return default_val
-
-
-func _safe_float(d: Dictionary, key: String, default_val: float) -> float:
-	if not d.has(key):
-		return default_val
-	var v: Variant = d[key]
-	match typeof(v):
-		TYPE_FLOAT:
-			var fv: float = float(v)
-			return fv if is_finite(fv) else default_val
-		TYPE_INT:
-			return float(v)
-		TYPE_STRING:
-			var sv: String = (v as String).strip_edges()
-			if sv.is_valid_float():
-				var parsed_f: float = sv.to_float()
-				return parsed_f if is_finite(parsed_f) else default_val
-			return default_val
-		_:
-			return default_val
-
-
-func _safe_bool(d: Dictionary, key: String, default_val: bool) -> bool:
-	if not d.has(key):
-		return default_val
-	var v: Variant = d[key]
-	if typeof(v) == TYPE_BOOL:
-		return bool(v)
-	return default_val
-
-
-func _safe_string(d: Dictionary, key: String, default_val: String) -> String:
-	if not d.has(key):
-		return default_val
-	var v: Variant = d[key]
-	if typeof(v) == TYPE_STRING:
-		return v as String
-	return default_val
+	_SerializerScript.apply_from_dictionary(self, d)

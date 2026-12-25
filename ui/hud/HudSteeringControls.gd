@@ -62,8 +62,11 @@ func sample_gyro_raw_tilt() -> float:
 
 
 func calibrate_gyro_zero() -> void:
-	gyro_zero_offset = sample_gyro_raw_tilt()
+	gyro_zero_offset = clampf(sample_gyro_raw_tilt(), -0.80, 0.80)
 	gyro_steer = 0.0
+	if ProfileState != null:
+		ProfileState.gyro_zero_offset = gyro_zero_offset
+		ProfileState.save_profile()
 	GameTheme.emit_ui_sfx("ui_click")
 
 
@@ -160,19 +163,22 @@ func update_wheel_from_pos(state: Dictionary, pos: Vector2, rect_steer_box: Rect
 
 func update_steering(dt: float, steer_mode: int) -> float:
 	var sens_mult: float = get_steer_sensitivity_mult()
+	var auto_center_mult: float = clampf(ProfileState.steer_auto_center_speed if ProfileState != null else 1.00, 0.30, 2.00)
+	if ProfileState != null:
+		gyro_zero_offset = clampf(ProfileState.gyro_zero_offset, -0.80, 0.80)
 
 	var kb_steer_target: float = 0.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		kb_steer_target -= 1.0
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		kb_steer_target += 1.0
-	var kb_steer_rate: float = 5.5 if absf(kb_steer_target) > 0.01 else 6.0
+	var kb_steer_rate: float = 5.5 if absf(kb_steer_target) > 0.01 else (6.0 * auto_center_mult)
 	key_steer = move_toward(key_steer, kb_steer_target, kb_steer_rate * dt)
 
 	var mobile_steer: float = 0.0
 	if steer_mode == GameConstants.SteeringMode.WHEEL:
 		if not touch_steer_active:
-			touch_steer = move_toward(touch_steer, 0.0, 2.6 * dt)
+			touch_steer = move_toward(touch_steer, 0.0, 2.6 * auto_center_mult * dt)
 		mobile_steer = touch_steer
 	elif steer_mode == GameConstants.SteeringMode.BUTTONS:
 		var btn_target: float = 0.0
@@ -180,7 +186,7 @@ func update_steering(dt: float, steer_mode: int) -> float:
 			btn_target -= 1.0
 		if touch_btn_right:
 			btn_target += 1.0
-		var rate: float = (3.2 * sens_mult) if absf(btn_target) > 0.01 else (4.2 * clampf(sens_mult, 0.85, 1.25))
+		var rate: float = (3.2 * sens_mult) if absf(btn_target) > 0.01 else ((4.2 * clampf(sens_mult, 0.85, 1.25)) * auto_center_mult)
 		touch_steer = move_toward(touch_steer, btn_target, rate * dt)
 		mobile_steer = touch_steer
 	else:
@@ -188,7 +194,9 @@ func update_steering(dt: float, steer_mode: int) -> float:
 		if g.length_squared() < 0.01:
 			g = Input.get_accelerometer()
 		if g.length_squared() > 0.01:
-			var raw_tilt: float = clampf((sample_gyro_raw_tilt() - gyro_zero_offset) * sens_mult, -1.0, 1.0)
+			var gyro_inv: bool = ProfileState != null and ProfileState.gyro_invert
+			var inv_sign: float = -1.0 if gyro_inv else 1.0
+			var raw_tilt: float = clampf((sample_gyro_raw_tilt() - gyro_zero_offset) * inv_sign * sens_mult, -1.0, 1.0)
 			if absf(raw_tilt) < 0.04:
 				raw_tilt = 0.0
 			gyro_steer = lerpf(gyro_steer, raw_tilt, clampf(dt * 10.0, 0.0, 1.0))
@@ -294,13 +302,14 @@ func draw_static_text_body(
 
 # --- Dynamic Layer 1 Draw Passes ---
 
-func draw_dynamic_wheel_texture(dyn_canvas: CanvasItem, lay: _LayoutScript, steer_mode: int, hud_clean_mode: bool) -> void:
+func draw_dynamic_wheel_texture(dyn_canvas: CanvasItem, lay: _LayoutScript, steer_mode: int, hud_clean_mode: bool, user_op: float = -1.0) -> void:
 	if steer_mode != GameConstants.SteeringMode.WHEEL or tex_steering_wheel == null:
 		return
 	var wc: Vector2 = lay.rect_steer_box.get_center()
 	var half_sz: Vector2 = lay.rect_steer_box.size * 0.5
 	var visual_rad: float = deg_to_rad(final_steer * WHEEL_MAX_VISUAL_DEG)
-	var alpha: float = 0.48 if hud_clean_mode else (0.98 if touch_steer_active else 0.92)
+	var op: float = clampf(user_op if user_op >= 0.0 else (ProfileState.hud_opacity if ProfileState != null else 1.0), 0.35, 1.0)
+	var alpha: float = (0.48 if hud_clean_mode else (0.98 if touch_steer_active else 0.92)) * op
 	dyn_canvas.draw_set_transform(wc, visual_rad, Vector2.ONE)
 	dyn_canvas.draw_texture_rect(tex_steering_wheel, Rect2(-half_sz, lay.rect_steer_box.size), false, Color(1.0, 1.0, 1.0, alpha))
 	dyn_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

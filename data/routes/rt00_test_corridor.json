@@ -9,30 +9,86 @@
       "s_m": 55.0,
       "lateral_offset_m": 0.0,
       "s_start": 0.0,
-      "s_end": 550.0
+      "s_end": 550.0,
+      "speed_limit_kmh": 30
     },
     "bumps": {
       "label_vi": "Duong Loi Lom & Giam Xoc",
       "s_m": 580.0,
       "lateral_offset_m": 0.0,
       "s_start": 550.0,
-      "s_end": 1650.0
+      "s_end": 1650.0,
+      "speed_limit_kmh": 50
     },
     "mountain": {
       "label_vi": "Doc Deo 10% & Cua Tay Ao",
       "s_m": 1685.0,
       "lateral_offset_m": 0.0,
       "s_start": 1650.0,
-      "s_end": 3200.0
+      "s_end": 3200.0,
+      "speed_limit_kmh": 50
     },
     "highway": {
       "label_vi": "Quoc Lo 4 Lan Toc Do Cao",
       "s_m": 3260.0,
       "lateral_offset_m": 3.2,
       "s_start": 3200.0,
-      "s_end": 4536.85
+      "s_end": 4536.85,
+      "speed_limit_kmh": 80
     }
   },
+  "pois": [
+    {
+      "id": "poi_terminal",
+      "kind": "terminal",
+      "label_vi": "Bến Xe Miền Đông",
+      "label_en": "Mien Dong Terminal",
+      "s_m": 55.0,
+      "x": 0.0,
+      "z": -55.0,
+      "zone_id": "yard"
+    },
+    {
+      "id": "poi_fuel_rest",
+      "kind": "fuel",
+      "label_vi": "Trạm Xăng & Dừng Chân",
+      "label_en": "Diesel & Rest Stop",
+      "s_m": 503.7,
+      "x": 0.0,
+      "z": -503.65,
+      "zone_id": "yard"
+    },
+    {
+      "id": "poi_bumps",
+      "kind": "hazard",
+      "label_vi": "Đường Lồi Lõm",
+      "label_en": "Rough Road Zone",
+      "s_m": 1052.2,
+      "x": 138.75,
+      "z": -960.57,
+      "zone_id": "bumps"
+    },
+    {
+      "id": "poi_pass",
+      "kind": "pass",
+      "label_vi": "Đỉnh Đèo 10%",
+      "label_en": "10% Mountain Pass",
+      "s_m": 2356.2,
+      "x": 1071.66,
+      "z": -205.54,
+      "zone_id": "mountain"
+    },
+    {
+      "id": "poi_bot",
+      "kind": "bot",
+      "label_vi": "Trạm Thu Phí BOT",
+      "label_en": "Highway BOT Plaza",
+      "s_m": 3857.1,
+      "x": 555.61,
+      "z": 160.43,
+      "zone_id": "highway"
+    }
+  ],
   "surface_features": [
     {
       "type": "speed_bump",

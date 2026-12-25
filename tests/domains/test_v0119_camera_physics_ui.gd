@@ -168,7 +168,7 @@ func _run_all() -> void:
 		and GameConstants.CameraMode.COCKPIT_1P == 0 and GameConstants.CameraMode.CHASE_3P == 1
 		and GameConstants.CameraMode.WHEEL_FRONT == 2 and GameConstants.CameraMode.CINEMATIC == 3
 	)
-	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
+	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
 
 	var ps9_ok: bool = false; var ps9_diag: String = "no ProfileState"
 	if ps != null:
@@ -430,13 +430,16 @@ func _run_all() -> void:
 	var scard: Control = smodal.find_child("SettingsCard", true, false) as Control
 	var sr: Rect2 = scard.get_global_rect() if scard != null else Rect2()
 	var sm_sz_ok: bool = sr.size.x >= 836.0 and sr.size.x <= 850.0 and sr.size.y >= 620.0 and sr.size.y <= 634.0
-	var sm_no_scroll: bool = true
+	var sm_scroll_fit: bool = true
+	var tab_names_19: Array[String] = ["DrivingTab", "SpecsLoadTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
 	for ti: int in range(5):
 		smodal.call("select_tab", ti); await process_frame
-		if _has_scroll(smodal): sm_no_scroll = false
+		var pg19: Control = smodal.find_child(tab_names_19[ti], true, false) as Control
+		if pg19 == null or not (pg19 is ScrollContainer) or (pg19 as ScrollContainer).horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED or pg19.get_global_rect().end.y > sr.end.y + 2.0:
+			sm_scroll_fit = false
 	smodal.call("close_modal"); await process_frame
 	pcard = null; scard = null
-	_check("Check 6a: Thumb-sized HUD & toast above Telemetry, MainMenu TopBar 72px, PauseMenu 552x536 & SettingsModal 840x624 zero-scroll", menu_top_ok and menu_orph == 0 and hud_sz_ok and pm_sz_ok and sm_sz_ok and sm_no_scroll, "menuH=%.0f(o=%d) hud=%s bn=%.0f(end=%.0f<=%.0f) pm=%.0fx%.0f sm=%.0fx%.0f noscr=%s" % [menu_top_h, menu_orph, str(hud_sz_ok), r_bn.size.y, r_bn.end.y, tel_r.position.y, pr.size.x, pr.size.y, sr.size.x, sr.size.y, str(sm_no_scroll)])
+	_check("Check 6a: Thumb-sized HUD & toast above Telemetry, MainMenu TopBar 72px, PauseMenu 552x536 & SettingsModal 840x624 scrollable fit", menu_top_ok and menu_orph == 0 and hud_sz_ok and pm_sz_ok and sm_sz_ok and sm_scroll_fit, "menuH=%.0f(o=%d) hud=%s bn=%.0f(end=%.0f<=%.0f) pm=%.0fx%.0f sm=%.0fx%.0f scrfit=%s" % [menu_top_h, menu_orph, str(hud_sz_ok), r_bn.size.y, r_bn.end.y, tel_r.position.y, pr.size.x, pr.size.y, sr.size.x, sr.size.y, str(sm_scroll_fit)])
 
 	cam_rig.call("set_camera_mode", GameConstants.CameraMode.COCKPIT_1P)
 	cam_rig.call("sync_immediate"); await physics_frame; await process_frame

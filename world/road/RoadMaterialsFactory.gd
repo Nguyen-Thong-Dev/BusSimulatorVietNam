@@ -30,6 +30,11 @@ const VIS_RANGE_CANOPY_M: float = 420.0
 const VIS_RANGE_ROAD_TERRAIN_M: float = 520.0
 const VIS_RANGE_INFINITE_M: float = 0.0
 
+const DRAW_DIST_SCALE_NEAR: float = 0.72
+const DRAW_DIST_SCALE_MEDIUM: float = 1.00
+const DRAW_DIST_SCALE_FAR: float = 1.35
+const META_BASE_VIS_RANGE_END: StringName = &"bsvn_base_vis_range_end"
+
 var mat_asphalt: Material = null
 var mat_yard_concrete: Material = null
 var mat_markings: StandardMaterial3D = null
@@ -47,6 +52,8 @@ var night_factor: float = 0.0
 var wetness: float = 0.0
 var graphics_quality: String = "high"
 var quality_tier: int = 2
+var draw_distance_mode: String = "medium"
+var draw_distance_scale: float = DRAW_DIST_SCALE_MEDIUM
 
 
 func clear_materials() -> void:
@@ -224,6 +231,46 @@ func set_graphics_quality(quality: String) -> void:
 	apply_shader_quality_uniforms()
 
 
+static func resolve_draw_distance_scale(mode: String) -> float:
+	match mode.strip_edges().to_lower():
+		"near":
+			return DRAW_DIST_SCALE_NEAR
+		"far":
+			return DRAW_DIST_SCALE_FAR
+		_:
+			return DRAW_DIST_SCALE_MEDIUM
+
+
+func set_draw_distance_mode(mode: String, world_root: Node = null) -> void:
+	var clean: String = mode.strip_edges().to_lower()
+	if clean != "near" and clean != "far":
+		clean = "medium"
+	draw_distance_mode = clean
+	draw_distance_scale = resolve_draw_distance_scale(clean)
+	if world_root != null and is_instance_valid(world_root):
+		apply_draw_distance_to_tree(world_root, draw_distance_scale)
+
+
+func get_draw_distance_mode() -> String:
+	return draw_distance_mode
+
+
+static func apply_draw_distance_to_tree(node: Node, scale_mult: float) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		var base_range: float = gi.visibility_range_end
+		if gi.has_meta(META_BASE_VIS_RANGE_END):
+			base_range = float(gi.get_meta(META_BASE_VIS_RANGE_END))
+		else:
+			gi.set_meta(META_BASE_VIS_RANGE_END, base_range)
+		if base_range > 0.0:
+			gi.visibility_range_end = clampf(base_range * scale_mult, 60.0, 1200.0)
+	for child: Node in node.get_children():
+		apply_draw_distance_to_tree(child, scale_mult)
+
+
 func apply_shader_quality_uniforms() -> void:
 	var use_normals: bool = quality_tier >= 1
 	for mat_v: Material in [mat_asphalt, mat_yard_concrete, mat_terrain]:
@@ -277,6 +324,7 @@ static func configure_geometry_lod(
 	gi.visibility_range_end = range_end
 	gi.visibility_range_end_margin = 0.0
 	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	gi.set_meta(META_BASE_VIS_RANGE_END, range_end)
 
 
 static func make_simple_mat(

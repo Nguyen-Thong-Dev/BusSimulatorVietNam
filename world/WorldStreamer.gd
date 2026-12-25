@@ -6,7 +6,7 @@ extends Node3D
 # and pooled street lighting to hold Live Forward Mobile Draw Calls & rendered primitives well under budget.
 
 const FOCUS_UPDATE_MIN_DIST_SQ: float = 64.0
-const SUBCHUNK_VISIBLE_DISTANCE_M: float = 320.0
+const SUBCHUNK_VISIBLE_DISTANCE_M: float = GameConstants.DRAW_DIST_MEDIUM_M
 const ZONE_VISIBLE_DISTANCE_M: float = 950.0
 const ZONE_RING_ORDER: Array = ["yard", "bumps", "mountain", "highway"]
 
@@ -15,6 +15,8 @@ var _active_route_id: String = ""
 var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
 var _current_zone_id: String = "yard"
 var _current_subchunk_idx: int = 0
+var _draw_distance_mode: String = "medium"
+var _subchunk_visible_distance_m: float = GameConstants.DRAW_DIST_MEDIUM_M
 var _zone_aabbs: Dictionary = {}
 var _subchunk_aabbs: Array[AABB] = []
 var _signals_connected: bool = false
@@ -53,7 +55,7 @@ func initialize_route(route_id: String = "rt00_test_corridor", force_procedural:
 	_last_focus_pos = Vector3(INF, INF, INF)
 	_current_zone_id = "yard"
 	_current_subchunk_idx = 0
-	_apply_profile_graphics_quality()
+	_apply_profile_graphics_quality(true)
 
 	# Ensure all 16 sub-chunks and 4 zones start visible until focus updates refine culling
 	for c_idx: int in range(GameConstants.ROUTE_TOTAL_SUBCHUNKS):
@@ -110,6 +112,37 @@ func set_graphics_quality(quality: String) -> void:
 	_road_builder.set_graphics_quality(quality)
 
 
+static func resolve_draw_distance_m(mode: String) -> float:
+	match mode.strip_edges().to_lower():
+		"near":
+			return GameConstants.DRAW_DIST_NEAR_M
+		"far":
+			return GameConstants.DRAW_DIST_FAR_M
+		_:
+			return GameConstants.DRAW_DIST_MEDIUM_M
+
+
+func set_draw_distance_mode(mode: String) -> void:
+	var clean: String = mode.strip_edges().to_lower()
+	if clean != "near" and clean != "far":
+		clean = "medium"
+	_draw_distance_mode = clean
+	_subchunk_visible_distance_m = resolve_draw_distance_m(clean)
+	_ensure_road_builder()
+	if _road_builder != null and is_instance_valid(_road_builder):
+		_road_builder.set_draw_distance_mode(clean)
+	if _last_focus_pos.is_finite() and not _active_route_id.is_empty():
+		update_focus_position(_last_focus_pos, true)
+
+
+func get_draw_distance_mode() -> String:
+	return _draw_distance_mode
+
+
+func get_subchunk_visible_distance_m() -> float:
+	return _subchunk_visible_distance_m
+
+
 func get_wetness() -> float:
 	if _road_builder == null or not is_instance_valid(_road_builder):
 		return 0.0
@@ -134,18 +167,20 @@ func get_world_stats() -> Dictionary:
 	stats["active_zone_id"] = _current_zone_id
 	stats["active_subchunk_idx"] = _current_subchunk_idx
 	stats["active_route_id"] = _active_route_id
+	stats["draw_distance_mode"] = _draw_distance_mode
+	stats["subchunk_visible_distance_m"] = _subchunk_visible_distance_m
 	stats["total_subchunks"] = GameConstants.ROUTE_TOTAL_SUBCHUNKS
 	stats["visible_subchunks"] = _road_builder.get_visible_subchunk_count()
 	return stats
 
 
-func update_focus_position(world_pos: Vector3) -> void:
+func update_focus_position(world_pos: Vector3, force: bool = false) -> void:
 	if _road_builder == null or not is_instance_valid(_road_builder):
 		return
 	if _active_route_id.is_empty():
 		return
 
-	if _last_focus_pos.is_finite() and _last_focus_pos.distance_squared_to(world_pos) < FOCUS_UPDATE_MIN_DIST_SQ:
+	if (not force) and _last_focus_pos.is_finite() and _last_focus_pos.distance_squared_to(world_pos) < FOCUS_UPDATE_MIN_DIST_SQ:
 		return
 	_last_focus_pos = world_pos
 
@@ -163,7 +198,7 @@ func update_focus_position(world_pos: Vector3) -> void:
 
 	var prev_chunk: int = posmod(cur_chunk - 1, total_chunks)
 	var next_chunk: int = posmod(cur_chunk + 1, total_chunks)
-	var max_dist_sq: float = SUBCHUNK_VISIBLE_DISTANCE_M * SUBCHUNK_VISIBLE_DISTANCE_M
+	var max_dist_sq: float = _subchunk_visible_distance_m * _subchunk_visible_distance_m
 
 	var z_count: int = ZONE_RING_ORDER.size()
 	for z_idx: int in range(z_count):
@@ -236,19 +271,26 @@ func _disconnect_event_bus() -> void:
 
 
 func _on_settings_changed() -> void:
-	_apply_profile_graphics_quality()
+	_apply_profile_graphics_quality(false)
 
 
-func _apply_profile_graphics_quality() -> void:
+func _apply_profile_graphics_quality(force_draw_dist: bool = false) -> void:
 	if _road_builder == null or not is_instance_valid(_road_builder):
 		return
+	var target_q: String = "high"
+	var target_dd: String = "medium"
 	var ps: Node = get_node_or_null("/root/ProfileState")
 	if ps != null:
 		var q_var: Variant = ps.get("graphics_quality")
 		if typeof(q_var) == TYPE_STRING and not (q_var as String).strip_edges().is_empty():
-			_road_builder.set_graphics_quality(q_var as String)
-			return
-	_road_builder.set_graphics_quality("high")
+			target_q = q_var as String
+		var dd_var: Variant = ps.get("draw_distance_mode")
+		if typeof(dd_var) == TYPE_STRING and not (dd_var as String).strip_edges().is_empty():
+			target_dd = (dd_var as String).strip_edges().to_lower()
+	_road_builder.set_graphics_quality(target_q)
+	var clean_dd: String = target_dd if (target_dd == "near" or target_dd == "far") else "medium"
+	if force_draw_dist or clean_dd != _draw_distance_mode:
+		set_draw_distance_mode(clean_dd)
 
 
 func _on_weather_changed(weather_id: String, rain_intensity: float) -> void:

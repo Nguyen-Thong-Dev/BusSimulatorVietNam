@@ -174,19 +174,19 @@ func _run_all() -> void:
 	var loc_diag: String = "missing"
 	if loc != null:
 		var def_lang: String = str(loc.call("get_language"))
-		var sub_vi: String = str(loc.call("t", "app_subtitle_v0120"))
+		var sub_vi: String = str(loc.call("t", "app_subtitle_v0123"))
 		var zone_vi: String = str(loc.call("get_zone_label", "highway"))
 		var vnd_fmt: String = str(loc.call("format_vnd", 25000000, true))
 		var tips_vi: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "en", false)
-		var sub_en: String = str(loc.call("t", "app_subtitle_v0120"))
+		var sub_en: String = str(loc.call("t", "app_subtitle_v0123"))
 		var zone_en: String = str(loc.call("get_zone_label", "highway"))
 		var tips_en: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "vi", false)
 		loc_ok = (
 			def_lang == "vi"
-			and sub_vi == "Xe Khách 45 Chỗ - v0.1.20"
-			and sub_en.contains("v0.1.20")
+			and sub_vi == "Xe Khách 45 Chỗ - v0.1.23"
+			and sub_en.contains("v0.1.23")
 			and zone_vi == "Quốc Lộ 4 Làn"
 			and zone_en == "4-Lane Highway"
 			and vnd_fmt == "25.000.000 đ"
@@ -205,8 +205,8 @@ func _run_all() -> void:
 		eb.emit_signal("ui_sfx_requested", "ui_confirm")
 
 	_check(
-		"Check 1a: project.godot version 0.1.20, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		cfg_ver == "0.1.20" and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		"Check 1a: project.godot version 0.1.23, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
+		cfg_ver == "0.1.23" and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = (cfg_ver == "0.1.20" and splash_sub_txt.contains("v0.1.20"))
+				splash_sub_ok = (cfg_ver == "0.1.23" and splash_sub_txt.contains("v0.1.23"))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")
@@ -505,7 +505,7 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.20 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
+		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.23 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
 		splash_pure_2d and splash_sub_ok and slides_loaded_cnt == 3 and emblem_loaded and warmed_shaders >= 57 and queue_first_path == "res://scenes/MainMenu.tscn" and splash_clean_orphans,
 		"pure2d=%s sub='%s' slides=%d/3 emblem=%s shaders=%d q0='%s' clean=%s" % [
 			str(splash_pure_2d), splash_sub_txt, slides_loaded_cnt, str(emblem_loaded),
@@ -802,11 +802,14 @@ func _run_all() -> void:
 					tabs_fit_ok = false
 					bad_tabs.append("tab%d:missing_or_hidden" % ti)
 					continue
-				var no_scroll: bool = not _has_scroll_container(page)
+				var scroll_ok: bool = (
+					page is ScrollContainer
+					and (page as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+				)
 				var card_r: Rect2 = settings_card.get_global_rect()
 				var page_r: Rect2 = page.get_global_rect()
 				var fit_this: bool = (
-					no_scroll
+					scroll_ok
 					and card_r.size.x <= 904.0
 					and card_r.size.y <= 644.0
 					and card_r.position.x >= -1.0
@@ -817,8 +820,8 @@ func _run_all() -> void:
 				)
 				if not fit_this:
 					tabs_fit_ok = false
-					bad_tabs.append("tab%d(scroll=%s,card=%.0fx%.0f,pageEndY=%.1f,cardEndY=%.1f)" % [
-						ti, str(not no_scroll), card_r.size.x, card_r.size.y, page_r.end.y, card_r.end.y
+					bad_tabs.append("tab%d(scroll_ok=%s,card=%.0fx%.0f,pageEndY=%.1f,cardEndY=%.1f)" % [
+						ti, str(scroll_ok), card_r.size.x, card_r.size.y, page_r.end.y, card_r.end.y
 					])
 				page = null
 		settings_card = null
@@ -965,8 +968,8 @@ func _run_all() -> void:
 			await process_frame
 
 	_check(
-		"Check 6b: AudioManager 12/12 streams, 3 horn modes (horn_1/2/3, 0 stream swaps) & separate Engine/SFX volume mix",
-		audio_streams_cnt == 12 and horns_ok and vol_mix_ok,
+		"Check 6b: AudioManager >= 12 streams, 3 horn modes (horn_1/2/3, 0 stream swaps) & separate Engine/SFX volume mix",
+		audio_streams_cnt >= 12 and horns_ok and vol_mix_ok,
 		"%s vol_mix=%s" % [audio_diag, str(vol_mix_ok)]
 	)
 

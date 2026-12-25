@@ -13,16 +13,19 @@ const _AudioManagerScript := preload("res://world/AudioManager.gd")
 const _DrivingHUDScript := preload("res://ui/DrivingHUD.gd")
 const _TelemetryOverlayScript := preload("res://ui/TelemetryOverlay.gd")
 const _PauseMenuScript := preload("res://ui/PauseMenu.gd")
+const _TripTrackerScript := preload("res://ui/pause/TripSessionTracker.gd")
+const _PhotoModeScript := preload("res://ui/pause/PhotoModeController.gd")
+const _FullRouteMapScript := preload("res://ui/hud/HudFullRouteMap.gd")
+const _RescueHelperScript := preload("res://scenes/main/MainRescueAndTrip.gd")
 
 const DEFAULT_ROUTE_ID: String = "rt00_test_corridor"
 const DEFAULT_SPAWN_ZONE: String = "yard"
 const MAIN_MENU_SCENE_PATH: String = "res://scenes/MainMenu.tscn"
 const VALID_ZONES: Array[String] = ["yard", "bumps", "mountain", "highway"]
 const ROUTE_PROGRESS_INTERVAL_SEC: float = 0.10
-const HIGHWAY_RESCUE_LANE_OFFSET_M: float = 3.2
-const RESCUE_CLEARANCE_Y_M: float = 0.25
 const REFLECTION_PROBE_UPDATE_DIST_M: float = 75.0
 const REFLECTION_PROBE_UPDATE_DIST_SQ: float = REFLECTION_PROBE_UPDATE_DIST_M * REFLECTION_PROBE_UPDATE_DIST_M
+const STATE_SAVE_INTERVAL_SEC: float = 5.0
 
 @onready var _world_container: Node3D = $WorldContainer
 @onready var _env_lighting: EnvironmentLighting = $WorldContainer/EnvironmentLighting
@@ -35,7 +38,14 @@ const REFLECTION_PROBE_UPDATE_DIST_SQ: float = REFLECTION_PROBE_UPDATE_DIST_M * 
 @onready var _settings_modal: SettingsModal = $UILayer/SettingsModal
 @onready var _pause_menu: _PauseMenuScript = $UILayer/PauseMenu
 
+var _active_route_id: String = DEFAULT_ROUTE_ID
+var _initial_spawn_zone: String = DEFAULT_SPAWN_ZONE
+var _trip_tracker: _TripTrackerScript = _TripTrackerScript.new()
+var _rescue_helper: _RescueHelperScript = _RescueHelperScript.new()
+var _photo_mode: _PhotoModeScript = null
+var _full_route_map: _FullRouteMapScript = null
 var _route_progress_accum: float = 0.0
+var _state_save_accum: float = 0.0
 var _last_probe_update_pos: Vector3 = Vector3.ZERO
 var _has_probe_update_pos: bool = false
 var _last_road_zone_id: String = ""
@@ -43,16 +53,41 @@ var _returning_to_garage: bool = false
 
 
 func _ready() -> void:
+	_ensure_v0123_overlays()
 	_enforce_pause_modes()
 	_connect_signals()
 	_initialize_world()
 
 
 func _exit_tree() -> void:
+	_persist_bus_state(false)
 	_disconnect_signals()
+	if _trip_tracker != null:
+		_trip_tracker.cleanup()
+		_trip_tracker = null
+	if _rescue_helper != null:
+		_rescue_helper.cleanup()
+		_rescue_helper = null
+	if _photo_mode != null and is_instance_valid(_photo_mode):
+		_photo_mode.cleanup()
+	if _full_route_map != null and is_instance_valid(_full_route_map):
+		_full_route_map.cleanup()
+	_photo_mode = null
+	_full_route_map = null
 	_last_road_zone_id = ""
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_on_app_lifecycle_background()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_android_back_pressed()
+
+
+func get_active_route_id() -> String:
+	return _active_route_id
 
 
 func get_bus_controller() -> _BusControllerScript:
@@ -83,6 +118,31 @@ func get_pause_menu() -> _PauseMenuScript:
 	return _pause_menu
 
 
+func get_photo_mode() -> _PhotoModeScript:
+	return _photo_mode
+
+
+func get_full_route_map() -> _FullRouteMapScript:
+	return _full_route_map
+
+
+func get_trip_summary() -> Dictionary:
+	return _trip_tracker.get_summary() if _trip_tracker != null else {}
+
+
+func _ensure_v0123_overlays() -> void:
+	if _ui_layer == null:
+		return
+	if _full_route_map == null:
+		_full_route_map = _FullRouteMapScript.new()
+		_full_route_map.name = "HudFullRouteMap"
+		_ui_layer.add_child(_full_route_map)
+	if _photo_mode == null:
+		_photo_mode = _PhotoModeScript.new()
+		_photo_mode.name = "PhotoModeController"
+		_ui_layer.add_child(_photo_mode)
+
+
 func _enforce_pause_modes() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if _world_container != null:
@@ -97,11 +157,16 @@ func _enforce_pause_modes() -> void:
 		_settings_modal.process_mode = Node.PROCESS_MODE_ALWAYS
 	if _pause_menu != null:
 		_pause_menu.process_mode = Node.PROCESS_MODE_ALWAYS
+	if _full_route_map != null:
+		_full_route_map.process_mode = Node.PROCESS_MODE_ALWAYS
+	if _photo_mode != null:
+		_photo_mode.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _initialize_world() -> void:
 	# Consume optional Free Mode departure launch config from MainMenu (empty => preserve exact default Yard/Day/Dry)
 	var spawn_zone: String = DEFAULT_SPAWN_ZONE
+	var req_route_id: String = DEFAULT_ROUTE_ID
 	var has_launch_cfg: bool = false
 	var launch_time_preset: int = -1
 	var launch_has_wet: bool = false
@@ -110,6 +175,12 @@ func _initialize_world() -> void:
 		var cfg: Dictionary = ProfileState.pending_launch_config.duplicate()
 		ProfileState.pending_launch_config.clear()
 		has_launch_cfg = true
+		var cand_route: String = str(cfg.get("route_id", "")).strip_edges()
+		if not cand_route.is_empty():
+			if DataCatalog != null and DataCatalog.has_method("get_route_by_id"):
+				var rmeta: Dictionary = DataCatalog.call("get_route_by_id", cand_route) as Dictionary
+				if not rmeta.is_empty():
+					req_route_id = cand_route
 		var req_zone: String = str(cfg.get("zone_id", DEFAULT_SPAWN_ZONE)).strip_edges().to_lower()
 		if req_zone in VALID_ZONES:
 			spawn_zone = req_zone
@@ -118,9 +189,11 @@ func _initialize_world() -> void:
 		if cfg.has("wet"):
 			launch_has_wet = true
 			launch_wet = bool(cfg["wet"])
+	_active_route_id = req_route_id
+	_initial_spawn_zone = spawn_zone
 
 	if _world_streamer != null:
-		_world_streamer.initialize_route(DEFAULT_ROUTE_ID)
+		_world_streamer.initialize_route(_active_route_id)
 
 	if _env_lighting != null:
 		if has_launch_cfg and launch_time_preset >= 0:
@@ -160,14 +233,19 @@ func _initialize_world() -> void:
 			_sync_bus_road_zone(spawn_zone)
 
 	if _driving_hud != null:
-		_driving_hud.bind_context(_bus_controller, _world_streamer, _env_lighting)
+		_driving_hud.bind_context(_bus_controller, _world_streamer, _env_lighting, _active_route_id)
 	if _telemetry_overlay != null:
 		_telemetry_overlay.bind_bus(_bus_controller)
 	if _settings_modal != null:
 		_settings_modal.set_in_game_mode(true)
 		_settings_modal.bind_bus(_bus_controller)
+	if _photo_mode != null:
+		_photo_mode.bind_context(_bus_controller, _env_lighting, _world_streamer)
+	if _full_route_map != null:
+		_full_route_map.bind_context(_bus_controller, _active_route_id)
 
 	var bus_pos: Vector3 = _get_bus_world_position()
+	_reset_trip_tracker(bus_pos)
 	if _world_streamer != null:
 		_world_streamer.update_focus_position(bus_pos)
 		var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
@@ -187,18 +265,34 @@ func _connect_signals() -> void:
 			_pause_menu.open_settings_requested.connect(_on_pause_open_settings)
 		if not _pause_menu.return_to_garage_requested.is_connected(_on_return_to_garage):
 			_pause_menu.return_to_garage_requested.connect(_on_return_to_garage)
+		if not _pause_menu.restart_trip_requested.is_connected(restart_trip):
+			_pause_menu.restart_trip_requested.connect(restart_trip)
+		if not _pause_menu.photo_mode_requested.is_connected(open_photo_mode):
+			_pause_menu.photo_mode_requested.connect(open_photo_mode)
+	if _photo_mode != null and not _photo_mode.photo_mode_closed.is_connected(_on_photo_mode_closed):
+		_photo_mode.photo_mode_closed.connect(_on_photo_mode_closed)
+	if _full_route_map != null and not _full_route_map.map_visibility_changed.is_connected(_on_full_map_visibility_changed):
+		_full_route_map.map_visibility_changed.connect(_on_full_map_visibility_changed)
 	if EventBus == null:
 		return
 	if not EventBus.sandbox_teleport_requested.is_connected(_on_sandbox_teleport_requested):
 		EventBus.sandbox_teleport_requested.connect(_on_sandbox_teleport_requested)
 	if not EventBus.sandbox_rescue_requested.is_connected(_on_sandbox_rescue_requested):
 		EventBus.sandbox_rescue_requested.connect(_on_sandbox_rescue_requested)
+	if not EventBus.bus_emergency_service_requested.is_connected(_on_emergency_service_requested):
+		EventBus.bus_emergency_service_requested.connect(_on_emergency_service_requested)
 	if not EventBus.weather_changed.is_connected(_on_weather_changed):
 		EventBus.weather_changed.connect(_on_weather_changed)
 	if not EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
 		EventBus.request_pause_toggle.connect(_on_request_pause_toggle)
 	if not EventBus.request_return_to_garage.is_connected(_on_return_to_garage):
 		EventBus.request_return_to_garage.connect(_on_return_to_garage)
+	if EventBus.has_signal("request_restart_trip") and not EventBus.request_restart_trip.is_connected(restart_trip):
+		EventBus.request_restart_trip.connect(restart_trip)
+	if EventBus.has_signal("full_route_map_toggled") and not EventBus.full_route_map_toggled.is_connected(_on_event_full_route_map_toggled):
+		EventBus.full_route_map_toggled.connect(_on_event_full_route_map_toggled)
+	if EventBus.has_signal("traffic_violation") and not EventBus.traffic_violation.is_connected(_on_traffic_violation):
+		EventBus.traffic_violation.connect(_on_traffic_violation)
 
 
 func _disconnect_signals() -> void:
@@ -212,18 +306,34 @@ func _disconnect_signals() -> void:
 			_pause_menu.open_settings_requested.disconnect(_on_pause_open_settings)
 		if _pause_menu.return_to_garage_requested.is_connected(_on_return_to_garage):
 			_pause_menu.return_to_garage_requested.disconnect(_on_return_to_garage)
+		if _pause_menu.restart_trip_requested.is_connected(restart_trip):
+			_pause_menu.restart_trip_requested.disconnect(restart_trip)
+		if _pause_menu.photo_mode_requested.is_connected(open_photo_mode):
+			_pause_menu.photo_mode_requested.disconnect(open_photo_mode)
+	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.photo_mode_closed.is_connected(_on_photo_mode_closed):
+		_photo_mode.photo_mode_closed.disconnect(_on_photo_mode_closed)
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.map_visibility_changed.is_connected(_on_full_map_visibility_changed):
+		_full_route_map.map_visibility_changed.disconnect(_on_full_map_visibility_changed)
 	if EventBus == null:
 		return
 	if EventBus.sandbox_teleport_requested.is_connected(_on_sandbox_teleport_requested):
 		EventBus.sandbox_teleport_requested.disconnect(_on_sandbox_teleport_requested)
 	if EventBus.sandbox_rescue_requested.is_connected(_on_sandbox_rescue_requested):
 		EventBus.sandbox_rescue_requested.disconnect(_on_sandbox_rescue_requested)
+	if EventBus.bus_emergency_service_requested.is_connected(_on_emergency_service_requested):
+		EventBus.bus_emergency_service_requested.disconnect(_on_emergency_service_requested)
 	if EventBus.weather_changed.is_connected(_on_weather_changed):
 		EventBus.weather_changed.disconnect(_on_weather_changed)
 	if EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
 		EventBus.request_pause_toggle.disconnect(_on_request_pause_toggle)
 	if EventBus.request_return_to_garage.is_connected(_on_return_to_garage):
 		EventBus.request_return_to_garage.disconnect(_on_return_to_garage)
+	if EventBus.has_signal("request_restart_trip") and EventBus.request_restart_trip.is_connected(restart_trip):
+		EventBus.request_restart_trip.disconnect(restart_trip)
+	if EventBus.has_signal("full_route_map_toggled") and EventBus.full_route_map_toggled.is_connected(_on_event_full_route_map_toggled):
+		EventBus.full_route_map_toggled.disconnect(_on_event_full_route_map_toggled)
+	if EventBus.has_signal("traffic_violation") and EventBus.traffic_violation.is_connected(_on_traffic_violation):
+		EventBus.traffic_violation.disconnect(_on_traffic_violation)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -243,17 +353,31 @@ func _process(delta: float) -> void:
 	if phys == null or not is_instance_valid(phys):
 		return
 
+	var dt: float = clampf(delta, 0.0, 0.1)
 	var bus_pos: Vector3 = phys.global_position
+	if _trip_tracker != null:
+		var snap: Dictionary = phys.get_telemetry_snapshot()
+		_trip_tracker.step(dt, bus_pos, float(snap.get("fuel_liters", -1.0)), phys.get_integrity_ratio(), phys.is_engine_running())
+		if _driving_hud != null and is_instance_valid(_driving_hud):
+			_driving_hud.set_trip_distance_m(_trip_tracker.trip_distance_m)
+	var offroad_dist_m: float = 0.0
 	if _world_streamer != null and is_instance_valid(_world_streamer):
 		_world_streamer.update_focus_position(bus_pos)
 
-		_route_progress_accum += clampf(delta, 0.0, 0.1)
+		_route_progress_accum += dt
 		if _route_progress_accum >= ROUTE_PROGRESS_INTERVAL_SEC:
 			_route_progress_accum = 0.0
 			var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
+			offroad_dist_m = absf(float(progress.get("lateral_m", progress.get("dist_m", 0.0))))
 			_sync_bus_road_zone(str(progress.get("zone_id", DEFAULT_SPAWN_ZONE)))
 			if _driving_hud != null and is_instance_valid(_driving_hud):
 				_driving_hud.update_route_progress(progress)
+			_update_smart_stuck_detector(phys, offroad_dist_m, ROUTE_PROGRESS_INTERVAL_SEC)
+
+	_state_save_accum += dt
+	if _state_save_accum >= STATE_SAVE_INTERVAL_SEC:
+		_state_save_accum = 0.0
+		_persist_bus_state(false)
 
 	_update_reflection_probe(bus_pos, false)
 
@@ -325,6 +449,7 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 	_sync_bus_road_zone(zone_id)
 
 	var bus_pos: Vector3 = _get_bus_world_position()
+	if _trip_tracker != null: _trip_tracker.notify_teleport(bus_pos)
 	_world_streamer.update_focus_position(bus_pos)
 	_update_reflection_probe(bus_pos, true)
 	var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
@@ -336,44 +461,57 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 
 
 func _on_sandbox_rescue_requested() -> void:
-	if _world_streamer == null or not is_instance_valid(_world_streamer):
+	if _rescue_helper != null:
+		_rescue_helper.perform_rescue(self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, DEFAULT_SPAWN_ZONE)
+
+
+func _on_emergency_service_requested(service_kind: String) -> void:
+	if _rescue_helper != null:
+		_rescue_helper.perform_emergency_service(service_kind, self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, DEFAULT_SPAWN_ZONE)
+
+
+func _update_smart_stuck_detector(phys: _VehiclePhysicsScript, offroad_dist_m: float, step_dt: float) -> void:
+	if _rescue_helper != null:
+		_rescue_helper.update_smart_stuck_detector(phys, offroad_dist_m, step_dt)
+
+
+func _reset_stuck_state() -> void:
+	if _rescue_helper != null:
+		_rescue_helper.reset_stuck_state()
+
+
+func _persist_bus_state(save_to_disk: bool = false) -> void:
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		_bus_controller.sync_state_to_profile(save_to_disk)
+
+
+func _on_app_lifecycle_background() -> void:
+	if _returning_to_garage:
 		return
-	if _bus_controller == null or not is_instance_valid(_bus_controller):
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	_persist_bus_state(true)
+	var settings_open: bool = _settings_modal != null and is_instance_valid(_settings_modal) and _settings_modal.is_open()
+	var pause_open: bool = _pause_menu != null and is_instance_valid(_pause_menu) and _pause_menu.is_open()
+	var photo_open: bool = _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open()
+	var map_open: bool = _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open()
+	if not settings_open and not pause_open and not photo_open and not map_open and _pause_menu != null and is_instance_valid(_pause_menu):
+		_pause_menu.set_trip_summary(get_trip_summary())
+		_pause_menu.open_pause()
+
+
+func _on_android_back_pressed() -> void:
+	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open():
+		if _photo_mode.is_ui_hidden(): _photo_mode.set_ui_hidden(false)
+		else: _photo_mode.close_photo_mode(true)
 		return
-
-	var bus_pos: Vector3 = _get_bus_world_position()
-	var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
-	var s_m: float = float(progress.get("s_m", 0.0))
-	var zone_id: String = str(progress.get("zone_id", DEFAULT_SPAWN_ZONE)).strip_edges().to_lower()
-	var sample: Dictionary = _world_streamer.get_spline_sample_at_s(s_m)
-
-	var pos: Vector3 = sample.get("pos", Vector3.ZERO) as Vector3
-	var forward: Vector3 = (sample.get("forward", Vector3.FORWARD) as Vector3)
-	var right: Vector3 = (sample.get("right", Vector3.RIGHT) as Vector3)
-	var up: Vector3 = (sample.get("up", Vector3.UP) as Vector3)
-	if forward.length_squared() < 0.0001:
-		forward = Vector3.FORWARD
-	if right.length_squared() < 0.0001:
-		right = Vector3.RIGHT
-	if up.length_squared() < 0.0001:
-		up = Vector3.UP
-	forward = forward.normalized()
-	right = right.normalized()
-	up = up.normalized()
-
-	# Clear concrete highway median on divided 4-lane highway (BUG-V010-009)
-	var lane_offset_m: float = HIGHWAY_RESCUE_LANE_OFFSET_M if zone_id == "highway" else 0.0
-	var safe_pos: Vector3 = pos + right * lane_offset_m + up * RESCUE_CLEARANCE_Y_M
-	var safe_basis: Basis = Basis(right, up, -forward).orthonormalized()
-	var safe_xf: Transform3D = Transform3D(safe_basis, safe_pos)
-
-	_bus_controller.rescue_upright(safe_xf)
-	_sync_bus_road_zone(zone_id)
-	_world_streamer.update_focus_position(safe_pos)
-	_update_reflection_probe(safe_pos, false)
-	if _driving_hud != null and is_instance_valid(_driving_hud):
-		var rescue_msg: String = Localization.t("hud_rescue_done") if Localization != null else "Đã cứu hộ xe về làn an toàn"
-		_driving_hud.show_toast(rescue_msg, 1.8)
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open():
+		_full_route_map.close_map()
+		return
+	if _driving_hud != null and is_instance_valid(_driving_hud) and _driving_hud.is_seat_mirror_panel_open():
+		_driving_hud.close_seat_mirror_panel()
+		return
+	_on_request_pause_toggle()
 
 
 func _on_weather_changed(_weather_id: String, _rain_intensity: float) -> void:
@@ -383,7 +521,9 @@ func _on_weather_changed(_weather_id: String, _rain_intensity: float) -> void:
 func _sync_hud_visibility_for_modals() -> void:
 	var settings_open: bool = _settings_modal != null and is_instance_valid(_settings_modal) and _settings_modal.is_open()
 	var pause_open: bool = _pause_menu != null and is_instance_valid(_pause_menu) and _pause_menu.is_open()
-	var any_modal_open: bool = settings_open or pause_open
+	var photo_open: bool = _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open()
+	var map_open: bool = _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open()
+	var any_modal_open: bool = settings_open or pause_open or photo_open or map_open
 	if _driving_hud != null and is_instance_valid(_driving_hud):
 		_driving_hud.set_hud_visible_for_modal(not any_modal_open)
 	if _telemetry_overlay != null and is_instance_valid(_telemetry_overlay):
@@ -391,12 +531,24 @@ func _sync_hud_visibility_for_modals() -> void:
 
 
 func _on_request_pause_toggle() -> void:
+	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open():
+		if _photo_mode.is_ui_hidden(): _photo_mode.set_ui_hidden(false)
+		else: _photo_mode.close_photo_mode(true)
+		return
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open():
+		_full_route_map.close_map()
+		return
 	if _settings_modal != null and is_instance_valid(_settings_modal) and _settings_modal.is_open():
-		_settings_modal.close_modal()
+		if _settings_modal.is_submodal_open():
+			_settings_modal.close_top_submodal()
+		else:
+			_settings_modal.close_modal()
 		return
 	if _pause_menu != null and is_instance_valid(_pause_menu):
-		if not _pause_menu.is_open() and _bus_controller != null and is_instance_valid(_bus_controller):
-			_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+		if not _pause_menu.is_open():
+			if _bus_controller != null and is_instance_valid(_bus_controller):
+				_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+			_pause_menu.set_trip_summary(get_trip_summary())
 		_pause_menu.toggle_pause()
 		return
 	if _settings_modal != null and is_instance_valid(_settings_modal):
@@ -406,8 +558,128 @@ func _on_request_pause_toggle() -> void:
 
 
 func _on_pause_visibility_changed(is_open: bool) -> void:
+	if is_open:
+		if _bus_controller != null and is_instance_valid(_bus_controller):
+			_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+		if _pause_menu != null and is_instance_valid(_pause_menu):
+			_pause_menu.set_trip_summary(get_trip_summary())
+		_persist_bus_state(true)
+	_sync_hud_visibility_for_modals()
+
+
+func open_photo_mode() -> void:
+	if _photo_mode == null or not is_instance_valid(_photo_mode):
+		return
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	if _pause_menu != null and is_instance_valid(_pause_menu):
+		_pause_menu.visible = false
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open():
+		_full_route_map.close_map()
+	_photo_mode.open_photo_mode()
+	_sync_hud_visibility_for_modals()
+
+
+func _on_photo_mode_closed(return_to_pause: bool) -> void:
+	if return_to_pause and _pause_menu != null and is_instance_valid(_pause_menu):
+		_pause_menu.set_trip_summary(get_trip_summary())
+		_pause_menu.open_pause()
+	else:
+		_sync_hud_visibility_for_modals()
+
+
+func open_full_route_map(emit_bus: bool = true) -> void:
+	if _full_route_map == null or not is_instance_valid(_full_route_map) or _full_route_map.is_open():
+		return
+	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open():
+		return
+	if _pause_menu != null and is_instance_valid(_pause_menu) and _pause_menu.is_open():
+		return
+	if _settings_modal != null and is_instance_valid(_settings_modal) and _settings_modal.is_open():
+		return
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	_full_route_map.open_map(emit_bus)
+	_sync_hud_visibility_for_modals()
+
+
+func _on_event_full_route_map_toggled(should_open: bool) -> void:
+	if should_open:
+		if _full_route_map != null and is_instance_valid(_full_route_map) and not _full_route_map.is_open():
+			open_full_route_map(false)
+	elif _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.is_open():
+		_full_route_map.close_map(false)
+
+
+func _on_full_map_visibility_changed(is_open: bool) -> void:
 	if is_open and _bus_controller != null and is_instance_valid(_bus_controller):
 		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	_sync_hud_visibility_for_modals()
+
+
+func _on_traffic_violation(code: String, _fine_vnd: int, _label_vi: String) -> void:
+	if _trip_tracker != null:
+		_trip_tracker.record_violation(code)
+
+
+func _reset_trip_tracker(start_pos: Vector3) -> void:
+	if _trip_tracker == null:
+		return
+	var cur_fuel: float = -1.0
+	var cur_hp: float = 1.0
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		var phys: _VehiclePhysicsScript = _bus_controller.get_physics()
+		if phys != null and is_instance_valid(phys):
+			cur_fuel = float(phys.get_telemetry_snapshot().get("fuel_liters", -1.0))
+			cur_hp = phys.get_integrity_ratio()
+	_trip_tracker.reset_trip(_initial_spawn_zone, start_pos, cur_fuel, cur_hp)
+
+
+func restart_trip() -> void:
+	if _world_streamer == null or not is_instance_valid(_world_streamer):
+		return
+	if _bus_controller == null or not is_instance_valid(_bus_controller):
+		return
+	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.is_open():
+		_photo_mode.close_photo_mode(false)
+	if _full_route_map != null and is_instance_valid(_full_route_map):
+		if _full_route_map.is_open(): _full_route_map.close_map()
+		_full_route_map.clear_waypoint()
+	if _pause_menu != null and is_instance_valid(_pause_menu) and _pause_menu.is_open():
+		_pause_menu.close_pause()
+	if is_inside_tree() and get_tree() != null:
+		get_tree().paused = false
+	var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(_initial_spawn_zone)
+	_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	_bus_controller.teleport_to_transform(spawn_xf)
+	_bus_controller.stop_engine()
+	_bus_controller.set_auto_gear(GameConstants.AutoGear.PARK)
+	_bus_controller.set_parking_brake(true)
+	_bus_controller.set_retarder_level(0)
+	_bus_controller.set_front_door_open(false)
+	_bus_controller.set_luggage_doors_mode(GameConstants.LuggageDoorMode.CLOSED)
+	_bus_controller.set_kneeling(false)
+	_bus_controller.set_headlights(false)
+	_bus_controller.set_high_beam(false)
+	_bus_controller.set_flash_high_beam(false)
+	_bus_controller.set_cabin_light_mode(0)
+	_bus_controller.set_turn_signal(0)
+	if _bus_controller.is_hazard_on():
+		_bus_controller.toggle_hazard()
+	_bus_controller.set_wiper_level(0)
+	_reset_stuck_state()
+	_sync_bus_wetness()
+	_sync_bus_road_zone(_initial_spawn_zone)
+	var bus_pos: Vector3 = _get_bus_world_position()
+	_world_streamer.update_focus_position(bus_pos, true)
+	_update_reflection_probe(bus_pos, true)
+	_reset_trip_tracker(bus_pos)
+	if _driving_hud != null and is_instance_valid(_driving_hud):
+		_driving_hud.reset_trip_hud()
+		var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
+		_driving_hud.update_route_progress(progress)
+		var msg: String = Localization.t("pause_restart_done") if Localization != null else "Đã đặt lại chuyến đi từ đầu"
+		_driving_hud.show_toast(msg, 2.0)
 	_sync_hud_visibility_for_modals()
 
 
@@ -431,6 +703,7 @@ func _on_return_to_garage() -> void:
 	_returning_to_garage = true
 	if _bus_controller != null and is_instance_valid(_bus_controller):
 		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
+	_persist_bus_state(true)
 	if _pause_menu != null and is_instance_valid(_pause_menu):
 		_pause_menu.visible = false
 	if _settings_modal != null and is_instance_valid(_settings_modal):

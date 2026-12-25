@@ -110,6 +110,7 @@ func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool
 			_subchunk_aabbs.assign(mount_out["subchunk_aabbs"] as Array)
 			_build_stats = mount_out["build_stats"] as Dictionary
 			_materials.apply_shader_quality_uniforms()
+			_materials.set_draw_distance_mode(_materials.draw_distance_mode, _world_root)
 			set_time_lighting_factor(_materials.night_factor)
 			set_wetness(_materials.wetness)
 			return true
@@ -177,6 +178,7 @@ func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool
 	_world_root.set_meta("bsvn_lamp_positions", _guardrails_signs.lamp_light_positions.duplicate())
 
 	_materials.apply_shader_quality_uniforms()
+	_materials.set_draw_distance_mode(_materials.draw_distance_mode, _world_root)
 	set_time_lighting_factor(_materials.night_factor)
 	set_wetness(_materials.wetness)
 	return true
@@ -284,6 +286,14 @@ func get_wetness() -> float:
 
 func set_graphics_quality(quality: String) -> void:
 	_materials.set_graphics_quality(quality)
+
+
+func set_draw_distance_mode(mode: String) -> void:
+	_materials.set_draw_distance_mode(mode, _world_root)
+
+
+func get_draw_distance_mode() -> String:
+	return _materials.get_draw_distance_mode()
 
 
 func set_time_lighting_factor(night_factor: float) -> void:

@@ -351,14 +351,20 @@ def build_pck_via_godot(entries: list, out_path: str, timeout_sec: int = 120) ->
         with open(gd_path, "w", encoding="utf-8") as gf:
             gf.write(gd_script)
 
+        def _ps_quote(s: str) -> str:
+            return "'" + s.replace("'", "''") + "'"
+
+        ps_expr = (
+            f"& {_ps_quote(GUARDED_GODOT_PS1)} "
+            f"-ProjectPath {_ps_quote(REPO_ROOT)} "
+            f"-TimeoutSec {int(timeout_sec)} "
+            f"-GodotArgs @('--headless','--script',{_ps_quote(gd_path)})"
+        )
         ps_cmd = [
             "powershell",
             "-NoProfile",
             "-ExecutionPolicy", "Bypass",
-            "-File", GUARDED_GODOT_PS1,
-            "-ProjectPath", REPO_ROOT,
-            "-TimeoutSec", str(timeout_sec),
-            "-GodotArgs", "--headless", "--script", gd_path,
+            "-Command", ps_expr,
         ]
         proc = subprocess.run(ps_cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0:

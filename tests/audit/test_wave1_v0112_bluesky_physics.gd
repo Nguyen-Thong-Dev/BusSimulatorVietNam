@@ -523,6 +523,7 @@ func _run_all() -> void:
 	for _s: int in range(20):
 		await physics_frame
 
+	bus_ctrl.call("set_engine_running", true)
 	bus_ctrl.call("set_parking_brake", false)
 	bus_ctrl.call("set_auto_gear", gear_drive)
 	bus_ctrl.call("set_control_inputs", 1.0, 0.0, 0.0)
@@ -599,6 +600,7 @@ func _run_all() -> void:
 		await physics_frame
 	var mu_dry: float = float((phys.call("get_telemetry_snapshot") as Dictionary).get("effective_mu", 0.0))
 
+	bus_ctrl.call("set_engine_running", true)
 	bus_ctrl.call("set_parking_brake", false)
 	bus_ctrl.call("set_auto_gear", gear_drive)
 	bus_ctrl.call("set_control_inputs", 1.0, 0.0, 0.0)
@@ -638,6 +640,7 @@ func _run_all() -> void:
 		await physics_frame
 	var mu_wet: float = float((phys.call("get_telemetry_snapshot") as Dictionary).get("effective_mu", 0.0))
 
+	bus_ctrl.call("set_engine_running", true)
 	bus_ctrl.call("set_parking_brake", false)
 	bus_ctrl.call("set_auto_gear", gear_drive)
 	bus_ctrl.call("set_control_inputs", 1.0, 0.0, 0.0)
@@ -966,9 +969,9 @@ func _run_all() -> void:
 		]
 	)
 
-	# 10c. AudioManager 12/12 streams
+	# 10c. AudioManager >= 12 synthesized streams (14 in v0.1.21)
 	var stream_count: int = int(audio_mgr.call("get_loaded_stream_count")) if audio_mgr.has_method("get_loaded_stream_count") else -1
-	_check("Check 10c: AudioManager loaded 12/12 synthesized streams", stream_count == 12, "streams=%d" % stream_count)
+	_check("Check 10c: AudioManager loaded >= 12 synthesized streams", stream_count >= 12, "streams=%d" % stream_count)
 
 	# 10d. ProfileState save/load roundtrip + legacy vn_sleeper_40 -> vn_bluesky_45 migration
 	var rt_ok: bool = false

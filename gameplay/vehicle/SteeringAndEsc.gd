@@ -401,6 +401,7 @@ func apply_aero_drag(body: RigidBody3D, speed_mps: float) -> void:
 
 func write_telemetry(snap: Dictionary) -> void:
 	snap["steer"] = smooth_steer
+	snap["smooth_steer"] = smooth_steer
 	snap["steer_angle_deg"] = smooth_steer * steering_wheel_lock_deg
 	snap["inner_wheel_deg"] = inner_wheel_deg
 	snap["outer_wheel_deg"] = outer_wheel_deg

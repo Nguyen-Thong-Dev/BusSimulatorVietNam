@@ -260,16 +260,26 @@ func update_lights_dirty(force: bool = false) -> void:
 func cleanup() -> void:
 	if _drag_area != null and is_instance_valid(_drag_area) and _drag_area.gui_input.is_connected(_on_drag_area_gui_input):
 		_drag_area.gui_input.disconnect(_on_drag_area_gui_input)
+	if _viewport_container != null and is_instance_valid(_viewport_container):
+		_viewport_container.stretch = false
+		for ch: Node in _viewport_container.get_children():
+			if ch is TextureRect:
+				(ch as TextureRect).texture = null
 	if sub_viewport != null and is_instance_valid(sub_viewport):
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		sub_viewport.msaa_3d = Viewport.MSAA_DISABLED
+		sub_viewport.size = Vector2i(2, 2)
+	if _camera != null and is_instance_valid(_camera):
+		_camera.current = false
 	if _world_env != null and is_instance_valid(_world_env):
 		_world_env.environment = null
 	_env_res = null
 	_teardown_bus_visual()
 	if _contact_shadow != null and is_instance_valid(_contact_shadow):
 		_contact_shadow.material_override = null
+		_contact_shadow.mesh = null
 	if _contact_shadow_mat != null:
-		_contact_shadow_mat.albedo_texture = null
+		_clear_material_textures(_contact_shadow_mat)
 	for tr: TextureRect in [_backdrop_rect, _emblem_rect]:
 		if tr != null and is_instance_valid(tr):
 			tr.texture = null
@@ -412,15 +422,19 @@ func _teardown_bus_visual() -> void:
 		if mi != null and is_instance_valid(mi):
 			mi.set_surface_override_material(int(entry["surf"]), null)
 	_bound_overrides.clear()
-	var liv_mat: StandardMaterial3D = _shared_mats.get("livery_body", null) as StandardMaterial3D
-	if liv_mat != null:
-		liv_mat.albedo_texture = null
+	for mv: Variant in _shared_mats.values():
+		_clear_material_textures(mv as StandardMaterial3D)
 	_shared_mats.clear()
+	for grp: Dictionary in _light_groups:
+		for lmv: Variant in (grp.get("mats", []) as Array):
+			_clear_material_textures(lmv as StandardMaterial3D)
 	_light_groups.clear()
 	for mmi: MultiMeshInstance3D in _cabin_multimesh_nodes:
-		if mmi != null and is_instance_valid(mmi) and mmi.multimesh != null:
-			mmi.multimesh.instance_count = 0
-			mmi.multimesh.mesh = null
+		if mmi != null and is_instance_valid(mmi):
+			if mmi.multimesh != null:
+				mmi.multimesh.instance_count = 0
+				mmi.multimesh.mesh = null
+			mmi.multimesh = null
 	_cabin_multimesh_nodes.clear()
 	cabin_multimesh_stats.clear()
 	for i: int in range(_luggage_nodes.size()):
@@ -434,6 +448,17 @@ func _teardown_bus_visual() -> void:
 		_bus_visual.free()
 	_bus_visual = null
 	_loaded_glb_path = ""
+
+
+func _clear_material_textures(m: StandardMaterial3D) -> void:
+	if m == null:
+		return
+	m.albedo_texture = null
+	m.normal_texture = null
+	m.ao_texture = null
+	m.roughness_texture = null
+	m.metallic_texture = null
+	m.emission_texture = null
 
 func _optimize_cabin_multimesh(root_3d: Node3D) -> void:
 	var cabin_root: Node3D = root_3d.find_child("Socket_CabinInterior", true, false) as Node3D

@@ -11,6 +11,15 @@ const SEAT_HEAVE_MAX_M: float = 0.070
 const SEAT_PITCH_MAX_DEG: float = 2.6
 const SEAT_ROLL_MAX_DEG: float = 2.1
 
+# Ergonomic collision jolt bounds (max ~3.4cm / <= 2.2 deg roll/pitch, ~0.35s decay)
+const SHAKE_DURATION_SEC: float = 0.36
+const SHAKE_DECAY_TAU_SEC: float = 0.125
+const SHAKE_MAX_X_M: float = 0.021
+const SHAKE_MAX_Y_M: float = 0.017
+const SHAKE_MAX_Z_M: float = 0.020
+const SHAKE_MAX_PITCH_DEG: float = 1.45
+const SHAKE_MAX_ROLL_DEG: float = 1.60
+
 # Base 1P optics read from Anchor_CockpitEye extras / data/buses.json
 var _cockpit_eye_local: Vector3 = Vector3(-0.64, 2.14, -4.18)
 var _cockpit_fov_deg: float = 52.0
@@ -30,6 +39,14 @@ var _seat_heave_vel: float = 0.0
 var _seat_roll_deg: float = 0.0
 var _seat_pitch_deg: float = 0.0
 
+# Damped collision camera shake state
+var _shake_amp: float = 0.0
+var _shake_time: float = 0.0
+var _shake_sign: float = 1.0
+var _shake_offset: Vector3 = Vector3.ZERO
+var _shake_pitch_deg: float = 0.0
+var _shake_roll_deg: float = 0.0
+
 
 func configure(bus_visual: Node3D, opt: Dictionary) -> void:
 	if not opt.is_empty():
@@ -47,6 +64,7 @@ func configure(bus_visual: Node3D, opt: Dictionary) -> void:
 			_base_yaw_deg = _read_node_extra_float(anchor, "yaw_deg", _base_yaw_deg)
 
 	reset_suspension()
+	reset_shake()
 	sync_profile_offsets()
 
 
@@ -95,6 +113,52 @@ func reset_suspension() -> void:
 	_seat_pitch_deg = 0.0
 
 
+func trigger_shake(intensity: float) -> void:
+	var clamped: float = clampf(intensity, 0.0, 1.0)
+	if clamped <= 0.01:
+		return
+	_shake_amp = maxf(_shake_amp, clamped)
+	_shake_time = 0.0
+	_shake_sign = -_shake_sign
+	_eval_shake()
+
+
+func step_shake(dt: float) -> void:
+	if _shake_amp <= 0.001:
+		return
+	_shake_time += dt
+	_eval_shake()
+
+
+func reset_shake() -> void:
+	_shake_amp = 0.0
+	_shake_time = 0.0
+	_shake_offset = Vector3.ZERO
+	_shake_pitch_deg = 0.0
+	_shake_roll_deg = 0.0
+
+
+func is_shake_active() -> bool:
+	return _shake_amp > 0.001
+
+
+func _eval_shake() -> void:
+	if _shake_amp <= 0.001 or _shake_time >= SHAKE_DURATION_SEC:
+		reset_shake()
+		return
+	var u: float = clampf(_shake_time / SHAKE_DURATION_SEC, 0.0, 1.0)
+	var env: float = _shake_amp * exp(-_shake_time / SHAKE_DECAY_TAU_SEC) * (1.0 - u)
+	var t: float = _shake_time
+	var sgn: float = _shake_sign
+	_shake_offset = Vector3(
+		cos(t * 34.0) * sgn * SHAKE_MAX_X_M,
+		sin(t * 46.0 + 0.45) * SHAKE_MAX_Y_M,
+		cos(t * 25.0 + 0.20) * SHAKE_MAX_Z_M
+	) * env
+	_shake_pitch_deg = cos(t * 30.0 + 0.25) * SHAKE_MAX_PITCH_DEG * env
+	_shake_roll_deg = cos(t * 38.0) * sgn * SHAKE_MAX_ROLL_DEG * env
+
+
 func step_and_apply(
 	cam: Camera3D,
 	bus_xf: Transform3D,
@@ -125,10 +189,10 @@ func step_and_apply(
 
 
 func apply_transform(cam: Camera3D, bus_xf: Transform3D, look_yaw_deg: float, look_pitch_deg: float) -> void:
-	var eye_local: Vector3 = _cockpit_eye_local + Vector3(_seat_off_x_m, _seat_off_y_m + _seat_heave_m, _seat_off_z_m)
+	var eye_local: Vector3 = _cockpit_eye_local + Vector3(_seat_off_x_m, _seat_off_y_m + _seat_heave_m, _seat_off_z_m) + _shake_offset
 	var yaw_rad: float = deg_to_rad(_base_yaw_deg + look_yaw_deg)
-	var pitch_rad: float = deg_to_rad(_base_pitch_deg + _seat_off_pitch_deg + look_pitch_deg + _seat_pitch_deg)
-	var roll_rad: float = deg_to_rad(_seat_roll_deg)
+	var pitch_rad: float = deg_to_rad(_base_pitch_deg + _seat_off_pitch_deg + look_pitch_deg + _seat_pitch_deg + _shake_pitch_deg)
+	var roll_rad: float = deg_to_rad(_seat_roll_deg + _shake_roll_deg)
 
 	cam.fov = _seat_custom_fov_deg
 	cam.near = COCKPIT_NEAR_M
@@ -138,6 +202,7 @@ func apply_transform(cam: Camera3D, bus_xf: Transform3D, look_yaw_deg: float, lo
 
 func cleanup() -> void:
 	reset_suspension()
+	reset_shake()
 
 
 func _compute_local_pos_in_root(node: Node3D, root: Node3D) -> Vector3:

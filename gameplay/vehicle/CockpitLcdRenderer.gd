@@ -21,6 +21,8 @@ var _lcd_last_hash: int = -1
 
 class _DashLCDCanvas extends Control:
 	var speed_kmh: int = 0
+	var speed_display: int = 0
+	var speed_unit_lbl: String = "KM/H"
 	var gear_label: String = "N"
 	var air_bar: float = 9.2
 	var air_max_bar: float = 10.0
@@ -57,8 +59,8 @@ class _DashLCDCanvas extends Control:
 		draw_rect(Rect2(10.0, 34.0, 62.0, 56.0), Color(0.22, 0.86, 0.56, 1.0), false, 1.5)
 		draw_string(font, Vector2(12.0, 74.0), gear_label, HORIZONTAL_ALIGNMENT_CENTER, 58.0, 30, Color(0.24, 0.96, 0.56, 1.0))
 
-		draw_string(font, Vector2(78.0, 70.0), "%03d" % speed_kmh, HORIZONTAL_ALIGNMENT_RIGHT, 132.0, 36, Color(0.96, 0.99, 1.0, 1.0))
-		draw_string(font, Vector2(78.0, 88.0), "KM/H", HORIZONTAL_ALIGNMENT_RIGHT, 132.0, 11, Color(0.32, 0.84, 1.0, 1.0))
+		draw_string(font, Vector2(78.0, 70.0), "%03d" % speed_display, HORIZONTAL_ALIGNMENT_RIGHT, 132.0, 36, Color(0.96, 0.99, 1.0, 1.0))
+		draw_string(font, Vector2(78.0, 88.0), speed_unit_lbl, HORIZONTAL_ALIGNMENT_RIGHT, 132.0, 11, Color(0.32, 0.84, 1.0, 1.0))
 
 		# Air Pressure bar
 		var air_col: Color = Color(0.96, 0.24, 0.24, 1.0) if low_air else Color(0.24, 0.82, 1.0, 1.0)
@@ -171,6 +173,14 @@ func get_viewport() -> SubViewport:
 	return _lcd_viewport
 
 
+func get_displayed_speed() -> int:
+	return _lcd_canvas.speed_display if _lcd_canvas != null else 0
+
+
+func get_speed_unit_label() -> String:
+	return _lcd_canvas.speed_unit_lbl if _lcd_canvas != null else "KM/H"
+
+
 func update(dt: float, telemetry: Dictionary, front_door_open: bool, luggage_open: bool) -> void:
 	if _lcd_viewport == null or _lcd_canvas == null or telemetry.is_empty():
 		return
@@ -181,7 +191,10 @@ func update(dt: float, telemetry: Dictionary, front_door_open: bool, luggage_ope
 		return
 	_lcd_timer = 0.0
 
-	var spd_i: int = int(round(float(telemetry.get("speed_kmh", 0.0))))
+	var use_mph: bool = (ProfileState != null and ProfileState.speed_unit == "mph")
+	var raw_spd_kmh: float = absf(float(telemetry.get("speed_kmh", 0.0)))
+	var spd_i: int = int(round(raw_spd_kmh))
+	var spd_disp: int = clampi(int(round(raw_spd_kmh * (GameConstants.KMH_TO_MPH if use_mph else 1.0))), 0, 999)
 	var gear_s: String = str(telemetry.get("gear_label", "N"))
 	var air_i: int = int(round(float(telemetry.get("air_pressure_bar", 9.2)) * 10.0))
 	var tmp_i: int = int(round(float(telemetry.get("brake_temp_c", 45.0))))
@@ -204,9 +217,10 @@ func update(dt: float, telemetry: Dictionary, front_door_open: bool, luggage_ope
 		| ((1 if abs_b else 0) << 5)
 		| ((1 if tcs_b else 0) << 6)
 		| ((1 if fade_b else 0) << 7)
+		| ((1 if use_mph else 0) << 8)
 	)
 	var state_hash: int = (
-		spd_i * 73856093
+		spd_disp * 73856093
 		^ gear_s.hash()
 		^ (air_i * 19349663)
 		^ (tmp_i * 83492791)
@@ -220,6 +234,8 @@ func update(dt: float, telemetry: Dictionary, front_door_open: bool, luggage_ope
 	_lcd_last_hash = state_hash
 
 	_lcd_canvas.speed_kmh = spd_i
+	_lcd_canvas.speed_display = spd_disp
+	_lcd_canvas.speed_unit_lbl = "MPH" if use_mph else "KM/H"
 	_lcd_canvas.gear_label = gear_s
 	_lcd_canvas.air_bar = float(air_i) * 0.1
 	_lcd_canvas.air_max_bar = float(telemetry.get("air_max_bar", 10.0))

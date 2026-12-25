@@ -43,19 +43,25 @@ func clear_inputs() -> void:
 	final_brake = 0.0
 
 
+func get_pedal_sensitivity() -> float:
+	return clampf(ProfileState.pedal_sensitivity if ProfileState != null else 1.00, 0.40, 1.60)
+
+
 func compute_analog_pedal(pos: Vector2, rect: Rect2) -> float:
 	if rect.size.y <= 1.0:
 		return 1.0
 	var norm_y: float = clampf((rect.end.y - pos.y) / rect.size.y, 0.0, 1.0)
 	var scaled: float = clampf(norm_y / 0.90, 0.0, 1.0)
-	return clampf(0.18 + 0.82 * pow(scaled, 1.25), 0.18, 1.0)
+	var exp_v: float = clampf(1.25 / get_pedal_sensitivity(), 0.65, 2.20)
+	return clampf(0.18 + 0.82 * pow(scaled, exp_v), 0.18, 1.0)
 
 
 func update_pedals(dt: float) -> void:
+	var psens: float = get_pedal_sensitivity()
 	var kb_gas_target: float = 1.0 if (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) else 0.0
 	var kb_brk_target: float = 1.0 if (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) else 0.0
-	key_throttle = move_toward(key_throttle, kb_gas_target, 5.5 * dt)
-	key_brake = move_toward(key_brake, kb_brk_target, 7.0 * dt)
+	key_throttle = move_toward(key_throttle, kb_gas_target, 5.5 * psens * dt)
+	key_brake = move_toward(key_brake, kb_brk_target, 7.0 * psens * dt)
 	final_throttle = clampf(maxf(touch_throttle, key_throttle), 0.0, 1.0)
 	final_brake = clampf(maxf(touch_brake, key_brake), 0.0, 1.0)
 

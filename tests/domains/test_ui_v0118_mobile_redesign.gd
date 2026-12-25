@@ -180,7 +180,7 @@ func _run_all() -> void:
 		var tex: Texture2D = GameTheme.get_skin_texture(sk)
 		if tex != null and tex.get_width() > 0 and tex.get_height() > 0: skins_ok += 1
 		else: missing_skins.append(sk)
-	_check("Check 1a: Version 0.1.20 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.20" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
+	_check("Check 1a: Version 0.1.23 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.23" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
 
 	var atlas: Texture2D = GameTheme.get_icon_atlas()
 	var atlas_ok: bool = (atlas != null and atlas.get_width() == 1024 and atlas.get_height() == 640)
@@ -246,21 +246,21 @@ func _run_all() -> void:
 	if ps != null and ps.has_method("ensure_shader_cache_version_currency"):
 		var abs_root: String = ProjectSettings.globalize_path(TMP_SC_ROOT)
 		_rm_dir_abs(abs_root); DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_SC_CACHE_DIR))
-		var old_c: String = "%s/stale_v0119.cache" % TMP_SC_CACHE_DIR
+		var old_c: String = "%s/stale_v0122.cache" % TMP_SC_CACHE_DIR
 		var f1: FileAccess = FileAccess.open(old_c, FileAccess.WRITE); if f1 != null: f1.store_string("stale"); f1.close()
-		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.19"); fst.close()
-		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.20", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.22"); fst.close()
+		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.23", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var rm1: bool = not FileAccess.file_exists(old_c)
 		var st_after: String = FileAccess.get_file_as_string(TMP_SC_STAMP_FILE).strip_edges()
-		var new_c: String = "%s/fresh_v0120.cache" % TMP_SC_CACHE_DIR
+		var new_c: String = "%s/fresh_v0123.cache" % TMP_SC_CACHE_DIR
 		var f2: FileAccess = FileAccess.open(new_c, FileAccess.WRITE); if f2 != null: f2.store_string("fresh"); f2.close()
-		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.20", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.23", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var kept: bool = FileAccess.file_exists(new_c)
 		_rm_dir_abs(abs_root)
 		var clean_sc: bool = not DirAccess.dir_exists_absolute(abs_root)
-		ota_ok = p1 and rm1 and st_after == "0.1.20" and (not p2) and kept and clean_sc
+		ota_ok = p1 and rm1 and st_after == "0.1.23" and (not p2) and kept and clean_sc
 		ota_diag = "p1=%s rm=%s stamp='%s' p2=%s kept=%s clean=%s" % [str(p1), str(rm1), st_after, str(p2), str(kept), str(clean_sc)]
-	_check("Check 2b: Isolated OTA 0.1.19 -> 0.1.20 shader cache purge & cleanup", ota_ok, ota_diag)
+	_check("Check 2b: Isolated OTA 0.1.22 -> 0.1.23 shader cache purge & cleanup", ota_ok, ota_diag)
 
 	# CHECK 3: MainMenu.tscn v0.1.18 Sidebar (>=80% vp), 64px TopBar, StyleBoxTexture & ToggleSwitches
 	var menu_ps: PackedScene = load("res://scenes/MainMenu.tscn") as PackedScene
@@ -329,7 +329,8 @@ func _run_all() -> void:
 		for ti: int in range(5):
 			smodal.call("select_tab", ti); await process_frame
 			var pg: Control = smodal.find_child(tab_names[ti], true, false) as Control
-			if pg == null or not pg.visible or _has_scroll(pg) or pg.get_global_rect().end.y > sr.end.y + 2.0:
+			var pg_sc: bool = (pg is ScrollContainer and (pg as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED)
+			if pg == null or not pg.visible or (not pg_sc) or pg.get_global_rect().end.y > sr.end.y + 2.0:
 				tabs_ok = false; bad_t.append("tab%d" % ti)
 		smodal.call("select_tab", 1); await process_frame
 		var esc_b: Button = smodal.get("_btn_esc") as Button
@@ -348,7 +349,7 @@ func _run_all() -> void:
 		sm_ok = sc_sbt and sz_ok and tabs_ok and esc_tgl and esc_flip and sl_ok
 		sm_diag = "sbt=%s sz=%.0fx%.0f tabs=%s(%s) esc=%s/%s sl=%s" % [str(sc_sbt), sr.size.x, sr.size.y, str(tabs_ok), str(bad_t), str(esc_tgl), str(esc_flip), str(sl_ok)]
 		sc = null; esc_b = null; sl = null
-	_check("Check 4a: SettingsModal sculpted <= 904x644 zero-scroll 5-tab card, ToggleSwitch _btn_esc & Tab 2 hud_scale slider", sm_ok, sm_diag)
+	_check("Check 4a: SettingsModal sculpted <= 904x644 scrollable 5-tab card, ToggleSwitch _btn_esc & Tab 2 hud_scale slider", sm_ok, sm_diag)
 
 	# Check 4b: PauseMenu (<= 560x544) & TelemetryOverlay StyleBoxTexture
 	var pm_ok: bool = false; var pm_diag: String = ""

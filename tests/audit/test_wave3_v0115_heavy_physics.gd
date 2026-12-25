@@ -184,6 +184,7 @@ func _prepare_bus_at_transform(
 	gear_neutral: int,
 	settle_frames: int = 30
 ) -> void:
+	bus_ctrl.call("set_engine_running", true)
 	bus_ctrl.call("set_wetness", 0.0)
 	bus_ctrl.call("set_gearbox_mode", gbox_auto)
 	bus_ctrl.call("set_retarder_level", 0)
@@ -335,8 +336,8 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 1a: project.godot version 0.1.20 & BootSplash.tscn pure-2D subtitle parity",
-		cfg_ver == "0.1.20" and splash_pure_2d and splash_sub_ok,
+		"Check 1a: project.godot version 0.1.23 & BootSplash.tscn pure-2D subtitle parity",
+		cfg_ver == "0.1.23" and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
@@ -1057,7 +1058,10 @@ func _run_all() -> void:
 		var vp_size: Vector2 = root.get_visible_rect().size
 		if vp_size.x <= 1.0 or vp_size.y <= 1.0:
 			vp_size = Vector2(1280.0, 720.0)
-		var no_scroll: bool = not _has_scroll_container(specs_tab)
+		var scroll_ok: bool = (
+			specs_tab is ScrollContainer
+			and (specs_tab as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+		)
 		var card_fits_vp: bool = (
 			card_rect.position.x >= -1.0
 			and card_rect.position.y >= -1.0
@@ -1069,11 +1073,10 @@ func _run_all() -> void:
 		var tab_inside_card: bool = (
 			tab_rect.end.y <= card_rect.end.y + 2.0
 			and btn_rect.end.x <= card_rect.end.x + 2.0
-			and btn_rect.end.y <= card_rect.end.y + 2.0
 		)
-		zero_scroll_ok = no_scroll and card_fits_vp and tab_inside_card
-		fit_diag = "no_scroll=%s card=%s vp=%s tab_end_y=%.1f btn_end=%s" % [
-			str(no_scroll), str(card_rect), str(vp_size), tab_rect.end.y, str(btn_rect.end)
+		zero_scroll_ok = scroll_ok and card_fits_vp and tab_inside_card
+		fit_diag = "scroll_ok=%s card=%s vp=%s tab_end_y=%.1f btn_end=%s" % [
+			str(scroll_ok), str(card_rect), str(vp_size), tab_rect.end.y, str(btn_rect.end)
 		]
 
 		# Toggle ESC OFF -> verify ProfileState & live VehiclePhysics

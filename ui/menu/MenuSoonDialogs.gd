@@ -125,7 +125,7 @@ func apply_layout(vp_sz: Vector2, safe_bottom: float) -> void:
 		_soon_card.custom_minimum_size = Vector2(card_w, 262.0)
 	if _toast_panel != null:
 		var tw: float = clampf(minf(500.0, vp_sz.x - 80.0), 340.0, 500.0)
-		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 72.0)
+		_toast_panel.position = Vector2((vp_sz.x - tw) * 0.5, vp_sz.y - safe_bottom - 114.0)
 		_toast_panel.size = Vector2(tw, 52.0)
 
 

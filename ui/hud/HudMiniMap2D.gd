@@ -12,43 +12,64 @@ const DEFAULT_ROUTE_JSON_PATH: String = "res://data/routes/rt00_test_corridor.js
 var route_pts: PackedVector2Array = PackedVector2Array()
 var route_closed: bool = true
 var route_loaded: bool = false
+var loaded_route_id: String = ""
 
 var zone_id: String = "yard"
 var zone_label: String = "Sân Bến Xe"
 var route_progress_ratio: float = 0.0
+var waypoint_active: bool = false
+var waypoint_xz: Vector2 = Vector2.ZERO
 
 
 func cleanup() -> void:
 	route_pts.clear()
+	route_loaded = false
+	loaded_route_id = ""
+	waypoint_active = false
+	waypoint_xz = Vector2.ZERO
+
+
+func set_waypoint(active: bool, world_xz: Vector2) -> void:
+	waypoint_active = active
+	waypoint_xz = world_xz if active else Vector2.ZERO
 
 
 func load_route_once() -> void:
-	if route_loaded:
+	if route_loaded and not route_pts.is_empty():
+		return
+	var rid: String = ""
+	if ProfileState != null and ProfileState.pending_launch_config is Dictionary:
+		rid = str(ProfileState.pending_launch_config.get("route_id", "")).strip_edges()
+	load_route_for_id(rid)
+
+
+func load_route_for_id(route_id: String) -> void:
+	var clean_id: String = route_id.strip_edges()
+	if route_loaded and not route_pts.is_empty() and clean_id == loaded_route_id:
 		return
 	route_loaded = true
+	loaded_route_id = clean_id
 	route_pts.clear()
-	var route_path: String = DEFAULT_ROUTE_JSON_PATH
-	if ProfileState != null and ProfileState.pending_launch_config is Dictionary:
-		var rid: String = str(ProfileState.pending_launch_config.get("route_id", "")).strip_edges()
-		if not rid.is_empty() and DataCatalog != null and DataCatalog.has_method("get_route_by_id"):
-			var rmeta: Variant = DataCatalog.call("get_route_by_id", rid)
-			if rmeta is Dictionary:
-				var p: String = str((rmeta as Dictionary).get("route_json_path", ""))
-				if not p.is_empty() and FileAccess.file_exists(p):
-					route_path = p
-	if not FileAccess.file_exists(route_path):
-		route_path = DEFAULT_ROUTE_JSON_PATH
-	if not FileAccess.file_exists(route_path):
-		return
-	var f: FileAccess = FileAccess.open(route_path, FileAccess.READ)
-	if f == null:
-		return
-	var raw: String = f.get_as_text()
-	f.close()
-	var parsed: Variant = JSON.parse_string(raw)
-	if not (parsed is Dictionary):
-		return
-	var root: Dictionary = parsed as Dictionary
+	var root: Dictionary = {}
+	if not clean_id.is_empty() and DataCatalog != null and DataCatalog.has_method("load_route_detail"):
+		var detail_v: Variant = DataCatalog.call("load_route_detail", clean_id)
+		if detail_v is Dictionary and not (detail_v as Dictionary).is_empty():
+			root = detail_v as Dictionary
+	if root.is_empty():
+		var route_path: String = _resolve_route_json_path(clean_id)
+		if not FileAccess.file_exists(route_path):
+			route_path = DEFAULT_ROUTE_JSON_PATH
+		if not FileAccess.file_exists(route_path):
+			return
+		var f: FileAccess = FileAccess.open(route_path, FileAccess.READ)
+		if f == null:
+			return
+		var raw: String = f.get_as_text()
+		f.close()
+		var parsed: Variant = JSON.parse_string(raw)
+		if not (parsed is Dictionary):
+			return
+		root = parsed as Dictionary
 	route_closed = bool(root.get("is_closed_loop", true))
 	var cps: Variant = root.get("control_points", null)
 	if not (cps is Array):
@@ -65,6 +86,21 @@ func load_route_once() -> void:
 			var d: Dictionary = pt_v as Dictionary
 			route_pts.append(Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))))
 		idx += step
+
+
+func _resolve_route_json_path(route_id: String) -> String:
+	if not route_id.is_empty():
+		if DataCatalog != null and DataCatalog.has_method("get_route_by_id"):
+			var rmeta: Variant = DataCatalog.call("get_route_by_id", route_id)
+			if rmeta is Dictionary:
+				var d: Dictionary = rmeta as Dictionary
+				var p: String = str(d.get("detail_path", d.get("route_json_path", ""))).strip_edges()
+				if not p.is_empty() and FileAccess.file_exists(p):
+					return p
+		var direct: String = "res://data/routes/%s.json" % route_id
+		if FileAccess.file_exists(direct):
+			return direct
+	return DEFAULT_ROUTE_JSON_PATH
 
 
 func refresh_zone_label() -> void:
@@ -118,7 +154,10 @@ func try_pointer_down(finger_id: int, pos: Vector2, lay: _LayoutScript, active_f
 		adjust_zoom(-0.25)
 		hud.call("_mark_dynamic_dirty")
 		return "zoom_out"
-	if lay.rect_minimap.has_point(pos) or lay.rect_cluster_pill.has_point(pos) or lay.rect_clock.has_point(pos):
+	if lay.rect_minimap.has_point(pos):
+		active_fingers[finger_id] = {"role": "ui_btn"}
+		return "open_full_map"
+	if lay.rect_cluster_pill.has_point(pos) or lay.rect_clock.has_point(pos):
 		active_fingers[finger_id] = {"role": "consumed"}
 		return "consumed"
 	return ""
@@ -250,6 +289,9 @@ func push_dynamic_vectors(
 				b.push_seg(ca, cb, road_w, col_road)
 				b.push_seg(ca, cb, center_w, col_gps)
 
+	if waypoint_active:
+		_push_waypoint_pin(b, clip, anchor, bus_xz, fwd_xz, right_xz, px_per_m, ga)
+
 	# Crisp red-amber bus navigation arrow with bright halo
 	var tip: Vector2 = anchor + Vector2(0.0, -11.5)
 	var wing_l: Vector2 = anchor + Vector2(-8.6, 7.6)
@@ -259,6 +301,47 @@ func push_dynamic_vectors(
 	b.push_tri(tip + Vector2(0.0, -2.0), notch + Vector2(0.0, 1.6), wing_l + Vector2(-2.0, 1.6), b.mod_a(_BatcherScript.COL_WHITE, ga))
 	b.push_tri(tip, wing_r, notch, b.mod_a(_BatcherScript.COL_CRIMSON_HI, ga))
 	b.push_tri(tip, notch, wing_l, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
+
+
+func _push_waypoint_pin(b: _BatcherScript, clip: Rect2, anchor: Vector2, bus_xz: Vector2, fwd_xz: Vector2, right_xz: Vector2, px_per_m: float, ga: float) -> void:
+	var inner: Rect2 = clip.grow(-6.0)
+	if inner.size.x <= 4.0 or inner.size.y <= 4.0:
+		return
+	var rw: Vector2 = waypoint_xz - bus_xz
+	var pw: Vector2 = Vector2(anchor.x + rw.dot(right_xz) * px_per_m, anchor.y - rw.dot(fwd_xz) * px_per_m)
+	var col_halo: Color = b.mod_a(Color(0.20, 0.94, 0.68, 0.34), ga)
+	var col_rim: Color = b.mod_a(_BatcherScript.COL_WHITE, ga)
+	var col_gold: Color = b.mod_a(_BatcherScript.COL_GOLD, ga)
+	var col_em: Color = b.mod_a(Color(0.18, 0.88, 0.56, 1.0), ga)
+	if inner.has_point(pw):
+		b.push_disc(pw, 10.5, 12, col_halo)
+		_push_diamond(b, pw, 7.2, col_rim)
+		_push_diamond(b, pw, 5.4, col_gold)
+		_push_diamond(b, pw, 2.8, col_em)
+		return
+	var d: Vector2 = pw - anchor
+	if d.length_squared() < 0.0001:
+		return
+	var t: float = 1.0
+	if d.x > 0.0001: t = minf(t, (inner.end.x - anchor.x) / d.x)
+	elif d.x < -0.0001: t = minf(t, (inner.position.x - anchor.x) / d.x)
+	if d.y > 0.0001: t = minf(t, (inner.end.y - anchor.y) / d.y)
+	elif d.y < -0.0001: t = minf(t, (inner.position.y - anchor.y) / d.y)
+	var ep: Vector2 = anchor + d * clampf(t, 0.0, 1.0)
+	var dir: Vector2 = d.normalized()
+	var perp: Vector2 = Vector2(-dir.y, dir.x)
+	b.push_disc(ep, 9.5, 10, col_halo)
+	var tip: Vector2 = ep + dir * 8.2
+	var back: Vector2 = ep - dir * 5.2
+	var side_l: Vector2 = ep - perp * 5.8
+	var side_r: Vector2 = ep + perp * 5.8
+	b.push_quad(tip + dir * 1.6, side_r + perp * 1.5, back - dir * 1.3, side_l - perp * 1.5, col_rim)
+	b.push_quad(tip, side_r, back, side_l, col_gold)
+	b.push_tri(tip - dir * 1.6, ep + perp * 3.0, ep - perp * 3.0, col_em)
+
+
+func _push_diamond(b: _BatcherScript, c: Vector2, r: float, col: Color) -> void:
+	b.push_quad(c + Vector2(0.0, -r), c + Vector2(r, 0.0), c + Vector2(0.0, r), c + Vector2(-r, 0.0), col)
 
 
 func queue_dynamic_zoom_skins(b: _BatcherScript, lay: _LayoutScript, pressed_btn_id: String, ga: float) -> void:

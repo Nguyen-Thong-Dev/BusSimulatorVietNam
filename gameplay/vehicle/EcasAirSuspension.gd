@@ -40,6 +40,9 @@ var fuel_cog_local: Vector3 = Vector3(0.0, 0.62, -0.80)
 
 # --- Polytropic ECAS 6-Bellows Air Suspension Specs ---
 var suspension_system_name: String = "Bau Hoi Khi Nen ECAS 6 Bong (2 Truoc + 4 Sau)"
+var suspension_name: String:
+	get: return suspension_system_name
+	set(v): suspension_system_name = v
 var rest_length_m: float = 0.48
 var max_travel_m: float = 0.32
 var ride_height_lift_m: float = 0.06
@@ -151,14 +154,16 @@ func ensure_chassis_collider(body: RigidBody3D) -> void:
 func configure(bus_data: Dictionary) -> void:
 	var dims: Dictionary = _as_dict(bus_data.get("dimensions"))
 	if not dims.is_empty():
-		length_m = float(dims.get("length", length_m))
-		width_m = float(dims.get("width", width_m))
-		height_m = float(dims.get("height", height_m))
+		length_m = maxf(float(dims.get("length", length_m)), 3.0)
+		width_m = maxf(float(dims.get("width", width_m)), 1.5)
+		height_m = maxf(float(dims.get("height", height_m)), 1.8)
 		wheelbase_m = maxf(float(dims.get("wheelbase", wheelbase_m)), 1.0)
 		front_track_m = float(dims.get("front_track", front_track_m))
 		rear_track_m = float(dims.get("rear_track", rear_track_m))
 		wheel_radius_m = maxf(float(dims.get("wheel_radius", wheel_radius_m)), 0.30)
-		tire_spec = str(dims.get("tire_spec", tire_spec))
+		var raw_tire: String = str(dims.get("tire_spec", "")).strip_edges()
+		if not raw_tire.is_empty():
+			tire_spec = raw_tire
 		turning_radius_m = float(dims.get("turning_radius_m", turning_radius_m))
 
 	var ml: Dictionary = _as_dict(bus_data.get("mass_and_load"))
@@ -174,10 +179,14 @@ func configure(bus_data: Dictionary) -> void:
 		passenger_cog_local = _as_vec3(ml.get("passenger_cog_local"), passenger_cog_local)
 		luggage_cog_local = _as_vec3(ml.get("luggage_cog_local"), luggage_cog_local)
 		fuel_cog_local = _as_vec3(ml.get("fuel_cog_local"), fuel_cog_local)
+	passenger_count = clampi(passenger_count, 0, max_passengers)
+	luggage_kg = clampf(luggage_kg, 0.0, max_luggage_kg)
 
 	var sus: Dictionary = _as_dict(bus_data.get("suspension"))
 	if not sus.is_empty():
-		suspension_system_name = str(sus.get("system_name", suspension_system_name))
+		var raw_sus_name: String = str(sus.get("system_name", "")).strip_edges()
+		if not raw_sus_name.is_empty():
+			suspension_system_name = raw_sus_name
 		rest_length_m = maxf(float(sus.get("rest_length_m", rest_length_m)), 0.20)
 		max_travel_m = maxf(float(sus.get("max_travel_m", max_travel_m)), 0.12)
 		ride_height_lift_m = clampf(float(sus.get("ride_height_lift_m", ride_height_lift_m)), 0.0, 0.14)
@@ -466,10 +475,13 @@ func write_specs_summary(out: Dictionary) -> void:
 	out["turning_radius_m"] = turning_radius_m
 	out["tire_spec"] = tire_spec
 	out["suspension_system"] = suspension_system_name
+	out["suspension_name"] = suspension_system_name
 	out["curb_mass_kg"] = curb_mass_kg
 	out["max_gvw_kg"] = max_gvw_kg
 	out["max_passengers"] = max_passengers
+	out["passenger_mass_kg"] = passenger_mass_kg
 	out["max_luggage_kg"] = max_luggage_kg
+	out["fuel_density_kg_l"] = fuel_density_kg_l
 	out["current_passengers"] = passenger_count
 	out["current_luggage_kg"] = luggage_kg
 	out["current_total_mass_kg"] = total_mass_kg

@@ -53,6 +53,50 @@ const KNEEL_OFFSET_M: float = 0.06
 const PASSENGER_AVG_MASS_KG: float = 65.0
 const DIESEL_DENSITY_KG_PER_L: float = 0.84
 
+# --- v0.1.21 Engine Cold-Start, Cruise Control, Damage, Smart Rescue & Service Constants ---
+const ENGINE_CRANK_DURATION_SEC: float = 1.0
+const CRUISE_MIN_SPEED_KMH: float = 25.0
+const CRUISE_MAX_SPEED_KMH: float = 100.0
+const CRUISE_DISENGAGE_SPEED_KMH: float = 20.0
+const CRUISE_STEP_KMH: float = 5.0
+const DAMAGE_POWER_LOSS_THRESHOLD: float = 0.40
+const DAMAGE_MAX_POWER_PENALTY: float = 0.30
+const STUCK_OFFROAD_DIST_M: float = 16.0
+const STUCK_THROTTLE_HOLD_SEC: float = 4.0
+const STUCK_MAX_SPEED_KMH: float = 1.5
+const EMERGENCY_REFUEL_FEE_VND: int = 180000
+const EMERGENCY_REPAIR_FEE_VND: int = 350000
+const GARAGE_FUEL_PRICE_PER_L_VND: int = 21000
+const GARAGE_REPAIR_MAX_VND: int = 1200000
+
+# --- v0.1.22 Dynamic Day/Night Cycle, Units & Granular Graphics Constants ---
+const DYNAMIC_CYCLE_GAME_HOURS_PER_REAL_SEC: float = 1.0 / 60.0
+const KMH_TO_MPH: float = 0.621371
+const KM_TO_MILES: float = 0.621371
+const DRAW_DIST_NEAR_M: float = 260.0
+const DRAW_DIST_MEDIUM_M: float = 420.0
+const DRAW_DIST_FAR_M: float = 620.0
+
+# --- v0.1.23 Onboarding, QCVN Speed Limits, Overspeed, Warnings & Photo Mode Constants ---
+const ZONE_SPEED_LIMITS_KMH: Dictionary = {
+	"yard": 30.0,
+	"bumps": 50.0,
+	"mountain": 50.0,
+	"highway": 80.0,
+}
+const OVERSPEED_GRACE_KMH: float = 5.0
+const OVERSPEED_INFRACTION_HOLD_SEC: float = 3.0
+const OVERSPEED_INFRACTION_COOLDOWN_SEC: float = 12.0
+const LOW_FUEL_WARN_RATIO: float = 0.15
+const HEAVY_DAMAGE_WARN_RATIO: float = 0.40
+const ONBOARDING_HINT_IDS: PackedStringArray = [
+	"engine_start",
+	"release_park_shift_d",
+	"cockpit_3d_switches",
+	"recenter_tap",
+	"mountain_retarder",
+]
+
 # --- 1P Custom Seat View & Dual Mirror Safe Adjustment Limits (v0.1.19) ---
 const SEAT_OFFSET_X_MAX_M: float = 0.10
 const SEAT_OFFSET_Y_MAX_M: float = 0.12
@@ -115,6 +159,18 @@ enum TimePreset {
 	NIGHT = 2,
 }
 
+enum EngineState {
+	OFF = 0,
+	CRANKING = 1,
+	RUNNING = 2,
+}
+
+enum CabinLightMode {
+	OFF = 0,
+	DRIVER_DOME = 1,
+	FULL_CABIN = 2,
+}
+
 enum DlcPackStatus {
 	NOT_INSTALLED = 0,
 	DOWNLOADING = 1,
@@ -127,6 +183,7 @@ enum DlcPackStatus {
 # --- User Storage Paths ---
 const SAVE_FILE_PATH: String = "user://bsvn_profile_save.json"
 const LIVERY_USER_DIR: String = "user://liveries"
+const SCREENSHOTS_USER_DIR: String = "user://screenshots"
 const DLC_USER_DIR: String = "user://dlc"
 const DLC_TMP_DIR: String = "user://dlc_tmp"
 const DLC_MANIFEST_RES_PATH: String = "res://dlc_manifest.json"

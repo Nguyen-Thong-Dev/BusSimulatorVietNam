@@ -43,6 +43,13 @@ const CINEMATIC_FLYBY_HEIGHT_M: float = 1.8
 const CINEMATIC_FLYBY_PASS_CUT_M: float = 18.0
 const CINEMATIC_STOPPED_KMH: float = 2.0
 
+# Damped exterior collision jolt bounds (max ~13.9cm <= 14cm, ~0.35s decay)
+const SHAKE_DURATION_SEC: float = 0.36
+const SHAKE_DECAY_TAU_SEC: float = 0.125
+const SHAKE_MAX_X_M: float = 0.090
+const SHAKE_MAX_Y_M: float = 0.075
+const SHAKE_MAX_Z_M: float = 0.075
+
 var _cam_ray_query: PhysicsRayQueryParameters3D = null
 
 # CHASE_3P state
@@ -66,6 +73,12 @@ var _cin_flyby_initialized: bool = false
 var _cin_focus_world: Vector3 = Vector3.ZERO
 var _cin_focus_initialized: bool = false
 
+# Damped exterior collision shake state
+var _shake_amp: float = 0.0
+var _shake_time: float = 0.0
+var _shake_sign: float = 1.0
+var _shake_local_offset: Vector3 = Vector3.ZERO
+
 
 func init_ray_query(exclude_rid: RID) -> void:
 	_cam_ray_query = PhysicsRayQueryParameters3D.new()
@@ -83,6 +96,7 @@ func reset_all() -> void:
 	_chase_zoom_dist_m = CHASE_DEFAULT_DIST_M
 	_chase_dist_offset_m = 0.0
 	_chase_recentering = false
+	reset_shake()
 	reset_cinematic()
 
 
@@ -162,6 +176,47 @@ func recenter_chase_orbit() -> void:
 	_chase_recentering = true
 
 
+func trigger_shake(intensity: float) -> void:
+	var clamped: float = clampf(intensity, 0.0, 1.0)
+	if clamped <= 0.01:
+		return
+	_shake_amp = maxf(_shake_amp, clamped)
+	_shake_time = 0.0
+	_shake_sign = -_shake_sign
+	_eval_shake()
+
+
+func step_shake(dt: float) -> void:
+	if _shake_amp <= 0.001:
+		return
+	_shake_time += dt
+	_eval_shake()
+
+
+func reset_shake() -> void:
+	_shake_amp = 0.0
+	_shake_time = 0.0
+	_shake_local_offset = Vector3.ZERO
+
+
+func is_shake_active() -> bool:
+	return _shake_amp > 0.001
+
+
+func _eval_shake() -> void:
+	if _shake_amp <= 0.001 or _shake_time >= SHAKE_DURATION_SEC:
+		reset_shake()
+		return
+	var u: float = clampf(_shake_time / SHAKE_DURATION_SEC, 0.0, 1.0)
+	var env: float = _shake_amp * exp(-_shake_time / SHAKE_DECAY_TAU_SEC) * (1.0 - u)
+	var t: float = _shake_time
+	_shake_local_offset = Vector3(
+		cos(t * 32.0) * _shake_sign * SHAKE_MAX_X_M,
+		sin(t * 44.0 + 0.45) * SHAKE_MAX_Y_M,
+		cos(t * 24.0 + 0.20) * SHAKE_MAX_Z_M
+	) * env
+
+
 func update_chase_3p(
 	cam: Camera3D,
 	world_3d: World3D,
@@ -228,6 +283,10 @@ func update_chase_3p(
 	cam.fov = CHASE_FOV_DEG
 	cam.near = EXTERIOR_NEAR_M
 	var look_target: Vector3 = pivot_world + Vector3(0.0, CHASE_LOOK_Y_OFFSET_M, 0.0)
+	if _shake_amp > 0.001:
+		var shake_w: Vector3 = bus_basis * _shake_local_offset
+		safe_pos = _guard_outside_bus_hull(safe_pos + shake_w, bus_xf, bus_pos.y + CHASE_GROUND_CLEARANCE_M)
+		look_target += shake_w * 0.40
 	_safe_look_at(cam, safe_pos, look_target, Vector3.UP)
 
 
@@ -240,6 +299,11 @@ func update_wheel_front(cam: Camera3D, world_3d: World3D, bus_xf: Transform3D) -
 	safe_pos.y = maxf(safe_pos.y, bus_pos.y + 0.32)
 
 	var target_world: Vector3 = bus_xf * WHEEL_CAM_TARGET_LOCAL
+	if _shake_amp > 0.001:
+		var shake_w: Vector3 = bus_basis * (_shake_local_offset * 0.55)
+		safe_pos += shake_w
+		safe_pos.y = maxf(safe_pos.y, bus_pos.y + 0.32)
+		target_world += shake_w * 0.35
 	var cam_up: Vector3 = bus_basis.y if bus_basis.y.y >= 0.25 else Vector3.UP
 
 	cam.fov = WHEEL_CAM_FOV_DEG
@@ -351,9 +415,15 @@ func update_cinematic(
 	safe_pos = _clamp_above_ground(world_3d, safe_pos, bus_pos.y + CINEMATIC_GROUND_CLEARANCE_M, CINEMATIC_GROUND_CLEARANCE_M)
 	safe_pos = _guard_outside_bus_hull(safe_pos, bus_xf, bus_pos.y + CINEMATIC_GROUND_CLEARANCE_M)
 
+	var cin_focus: Vector3 = _cin_focus_world
+	if _shake_amp > 0.001:
+		var shake_w: Vector3 = bus_basis * (_shake_local_offset * 0.65)
+		safe_pos = _guard_outside_bus_hull(safe_pos + shake_w, bus_xf, bus_pos.y + CINEMATIC_GROUND_CLEARANCE_M)
+		cin_focus += shake_w * 0.35
+
 	cam.fov = shot_fov
 	cam.near = EXTERIOR_NEAR_M
-	_safe_look_at(cam, safe_pos, _cin_focus_world, Vector3.UP)
+	_safe_look_at(cam, safe_pos, cin_focus, Vector3.UP)
 
 
 func cleanup() -> void:
@@ -361,6 +431,7 @@ func cleanup() -> void:
 	_chase_initialized = false
 	_cin_flyby_initialized = false
 	_cin_focus_initialized = false
+	reset_shake()
 
 
 func _get_shot_duration(idx: int) -> float:

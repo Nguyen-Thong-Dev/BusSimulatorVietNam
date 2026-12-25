@@ -1,10 +1,10 @@
 class_name CameraRig
 extends Node3D
 
-# Heavy-Coach 4-Mode Camera Rig Thin Facade (v0.1.19).
+# Heavy-Coach 4-Mode Camera Rig Thin Facade (v0.1.21).
 # Delegates 1P seat optics & air-seat spring-damper to CameraCockpit1P,
 # exterior modes (CHASE_3P / WHEEL_FRONT / CINEMATIC) to CameraExteriorModes,
-# and dual 30Hz side mirrors to CameraMirrorRig.
+# dual 30Hz side mirrors to CameraMirrorRig, and auto reverse PiP to CameraReverseRig.
 
 const MAIN_FAR_M: float = 1800.0
 const QUICK_LOOK_RIGHT_YAW_DEG: float = -42.0
@@ -20,6 +20,7 @@ const _VehiclePhysicsScript := preload("res://gameplay/VehiclePhysics.gd")
 const _Cockpit1PScript := preload("res://gameplay/camera/CameraCockpit1P.gd")
 const _ExteriorModesScript := preload("res://gameplay/camera/CameraExteriorModes.gd")
 const _MirrorRigScript := preload("res://gameplay/camera/CameraMirrorRig.gd")
+const _ReverseRigScript := preload("res://gameplay/camera/CameraReverseRig.gd")
 
 const CAMERA_MODE_IDS: Array[String] = ["COCKPIT_1P", "CHASE_3P", "WHEEL_FRONT", "CINEMATIC"]
 
@@ -28,6 +29,7 @@ var _main_camera: Camera3D = null
 var _cockpit_1p: _Cockpit1PScript = _Cockpit1PScript.new()
 var _exterior: _ExteriorModesScript = _ExteriorModesScript.new()
 var _mirrors: _MirrorRigScript = _MirrorRigScript.new()
+var _reverse: _ReverseRigScript = _ReverseRigScript.new()
 
 # Active mode & 1P interactive look state
 var _camera_mode: int = GameConstants.CameraMode.COCKPIT_1P
@@ -45,8 +47,12 @@ func _ready() -> void:
 	_ensure_submodules()
 	_ensure_main_camera()
 	_mirrors.ensure_viewports(self)
+	_reverse.ensure_viewport(self)
 
 func _exit_tree() -> void:
+	if _reverse != null:
+		_reverse.cleanup()
+		_reverse = null
 	if _mirrors != null:
 		_mirrors.cleanup()
 		_mirrors = null
@@ -66,6 +72,8 @@ func _ensure_submodules() -> void:
 		_exterior = _ExteriorModesScript.new()
 	if _mirrors == null:
 		_mirrors = _MirrorRigScript.new()
+	if _reverse == null:
+		_reverse = _ReverseRigScript.new()
 
 func _ensure_main_camera() -> void:
 	_main_camera = get_node_or_null("MainCamera") as Camera3D
@@ -84,11 +92,13 @@ func setup(physics: _VehiclePhysicsScript, bus_visual: Node3D, bus_data: Diction
 	_ensure_submodules()
 	_ensure_main_camera()
 	_mirrors.ensure_viewports(self)
+	_reverse.ensure_viewport(self)
 	_exterior.init_ray_query(_physics.get_rid() if _physics != null else RID())
 	var raw_optics: Variant = bus_data.get("optics", null)
 	var opt: Dictionary = (raw_optics as Dictionary) if raw_optics is Dictionary else {}
 	_cockpit_1p.configure(bus_visual, opt)
 	_mirrors.configure_from_optics(opt, bus_visual)
+	_reverse.configure_from_optics(opt)
 	_exterior.reset_all()
 	sync_immediate()
 
@@ -131,6 +141,26 @@ func get_cinematic_shot_index() -> int: return _exterior.get_cinematic_shot_inde
 func get_mirror_viewport_size() -> Vector2i: return _mirrors.get_mirror_viewport_size() if _mirrors != null else _MirrorRigScript.MIRROR_VP_SIZE
 func get_right_mirror_texture() -> Texture2D: return _mirrors.get_right_mirror_texture() if _mirrors != null else null
 func is_right_mirror_rendering() -> bool: return _mirrors.is_right_mirror_rendering() if _mirrors != null else false
+func get_reverse_cam_texture() -> Texture2D: return _reverse.get_texture() if _reverse != null else null
+func is_reverse_cam_rendering() -> bool: return _reverse.is_rendering() if _reverse != null else false
+
+func set_reverse_cam_active(active: bool) -> void:
+	if _reverse == null:
+		return
+	_reverse.set_active(active)
+	if active and _physics != null:
+		_reverse.update_reverse(_physics.global_transform, true)
+
+func trigger_collision_shake(intensity: float) -> void:
+	var clamped: float = clampf(intensity, 0.0, 1.0)
+	if clamped <= 0.01:
+		return
+	if _cockpit_1p != null:
+		_cockpit_1p.trigger_shake(clamped)
+	if _exterior != null:
+		_exterior.trigger_shake(clamped)
+	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
+		Input.vibrate_handheld(int(clampf(intensity * 160.0, 35.0, 180.0)))
 
 func set_quick_look(dir: int) -> void:
 	var clamped_dir: int = clampi(dir, -1, 1)
@@ -245,6 +275,8 @@ func set_right_pip_enabled(enabled: bool) -> void:
 func set_mirror_environment(env: Environment) -> void:
 	if _mirrors != null:
 		_mirrors.set_mirror_environment(env)
+	if _reverse != null:
+		_reverse.set_environment(env)
 
 func apply_graphics_quality(quality: String) -> void:
 	if _mirrors != null:
@@ -258,6 +290,8 @@ func sync_immediate() -> void:
 	_update_main_camera(0.016, true)
 	if _mirrors != null:
 		_mirrors.update_mirrors(_physics.global_transform, _camera_mode, _quick_look_dir, _look_yaw_deg, _target_look_yaw_deg, true)
+	if _reverse != null:
+		_reverse.update_reverse(_physics.global_transform, true)
 
 # ---------------------------------------------------------------------------
 # Per-Frame Update (Zero Heap Allocations)
@@ -266,9 +300,15 @@ func _process(delta: float) -> void:
 	if _physics == null or _main_camera == null:
 		return
 	var dt: float = clampf(delta, 0.0001, 0.05)
+	if _cockpit_1p != null:
+		_cockpit_1p.step_shake(dt)
+	if _exterior != null:
+		_exterior.step_shake(dt)
 	_update_main_camera(dt, false)
 	if _mirrors != null:
 		_mirrors.update_mirrors(_physics.global_transform, _camera_mode, _quick_look_dir, _look_yaw_deg, _target_look_yaw_deg, false)
+	if _reverse != null:
+		_reverse.update_reverse(_physics.global_transform, false)
 
 func _update_main_camera(dt: float, immediate: bool) -> void:
 	var bus_xf: Transform3D = _physics.global_transform

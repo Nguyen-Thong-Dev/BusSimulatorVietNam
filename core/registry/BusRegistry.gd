@@ -10,7 +10,6 @@ const EXTRA_MANIFESTS_DIR: String = "res://data/buses"
 const PRELOAD_ASSET_KEYS: Array[String] = [
 	"glb_path",
 	"default_livery_path",
-	"template_livery_path",
 	"contact_ao_path",
 ]
 

@@ -1,9 +1,9 @@
 class_name SettingsModal
 extends Control
 
-# Commercial 5-Tab Roomy Mobile Sculpted Settings Modal Thin Facade (v0.1.19)
+# Commercial 5-Tab Roomy Scrollable Mobile Sculpted Settings Modal Thin Facade (v0.1.22)
 # Shared by Main.tscn (in-game pause) and MainMenu.tscn (non-pausing garage);
-# Responsive mobile sizing (900x640 on 19.5:9 wide mobile, 840x624 on 16:9), zero-scroll.
+# Responsive mobile sizing (900x640 on 19.5:9 wide mobile, 840x624 on 16:9), scrollable 5 tabs + sub-modals.
 
 signal modal_visibility_changed(is_open: bool)
 
@@ -14,6 +14,7 @@ const _TabVehicleScript := preload("res://ui/settings/SettingsTabVehicle.gd")
 const _TabVisualScript := preload("res://ui/settings/SettingsTabVisual.gd")
 const _TabSoundScript := preload("res://ui/settings/SettingsTabSound.gd")
 const _TabOtherScript := preload("res://ui/settings/SettingsTabOther.gd")
+const _SubModalsScript := preload("res://ui/settings/SettingsSubModals.gd")
 
 const TAB_DRIVING: int = 0
 const TAB_SPECS_LOAD: int = 1
@@ -46,6 +47,7 @@ var _btn_esc: Button = null
 var _quality_btns: Array[Button] = []
 var _aa_btns: Array[Button] = []
 var _tab_list: Array[RefCounted] = []
+var _sub_modals: RefCounted = null
 var _all_styled_buttons: Array[Button] = []
 var _all_styled_sliders: Array[HSlider] = []
 var _styles: Dictionary = {}
@@ -67,36 +69,30 @@ func _ready() -> void:
 	_apply_translations()
 	_sync_from_profile()
 
+func _process(delta: float) -> void:
+	if visible and _sub_modals != null: _sub_modals.call("tick", clampf(delta, 0.0, 0.1))
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_SIZE_CHANGED: _update_responsive_card_size()
 
 func _exit_tree() -> void:
 	_arm_seq += 1
 	_set_signals_connected(false)
-	if resized.is_connected(_update_responsive_card_size):
-		resized.disconnect(_update_responsive_card_size)
-	if _in_game_mode and visible and is_inside_tree() and get_tree() != null:
-		get_tree().paused = false
-	if _card != null and is_instance_valid(_card):
-		_card.remove_theme_stylebox_override("panel")
+	if resized.is_connected(_update_responsive_card_size): resized.disconnect(_update_responsive_card_size)
+	if _in_game_mode and visible and is_inside_tree() and get_tree() != null: get_tree().paused = false
+	if _card != null and is_instance_valid(_card): _card.remove_theme_stylebox_override("panel")
 	for b: Button in _all_styled_buttons:
 		if b != null and is_instance_valid(b):
-			_disconnect_all(b.pressed)
-			b.icon = null
-			for k: String in ["normal", "hover", "pressed", "disabled"]:
-				b.remove_theme_stylebox_override(k)
+			_disconnect_all(b.pressed); b.icon = null
+			for k: String in ["normal", "hover", "pressed", "disabled"]: b.remove_theme_stylebox_override(k)
 	for sl: HSlider in _all_styled_sliders:
 		if sl != null and is_instance_valid(sl):
-			for sig: Signal in [sl.value_changed, sl.drag_ended]:
-				_disconnect_all(sig)
-			for k: String in ["slider", "grabber_area", "grabber_area_highlight"]:
-				sl.remove_theme_stylebox_override(k)
-			for ik: String in ["grabber", "grabber_highlight"]:
-				sl.remove_theme_icon_override(ik)
-	for tab: RefCounted in _tab_list:
-		tab.call("cleanup")
-	for arr: Array in [_tab_list, _all_styled_buttons, _all_styled_sliders, _tab_btns, _tab_pages, _quality_btns, _aa_btns]:
-		arr.clear()
+			for sig: Signal in [sl.value_changed, sl.drag_ended]: _disconnect_all(sig)
+			for k: String in ["slider", "grabber_area", "grabber_area_highlight"]: sl.remove_theme_stylebox_override(k)
+			for ik: String in ["grabber", "grabber_highlight"]: sl.remove_theme_icon_override(ik)
+	for tab: RefCounted in _tab_list: tab.call("cleanup")
+	if _sub_modals != null: _sub_modals.call("cleanup"); _sub_modals = null
+	for arr: Array in [_tab_list, _all_styled_buttons, _all_styled_sliders, _tab_btns, _tab_pages, _quality_btns, _aa_btns]: arr.clear()
 	_styles.clear()
 	_btn_esc = null; _btn_apply_close = null; _lbl_title = null; _center = null; _card = null; _bus_ref = null; _tex_grabber = null
 
@@ -124,9 +120,24 @@ func select_tab(tab_idx: int) -> void:
 		_tab_list[TAB_SPECS_LOAD].call("refresh_specs_and_load_ui")
 
 func is_open() -> bool: return visible
-func close_modal() -> void: _set_modal_visible(false)
+func is_submodal_open() -> bool: return _sub_modals != null and bool(_sub_modals.call("is_any_open"))
+func close_top_submodal() -> bool: return _sub_modals != null and bool(_sub_modals.call("close_top_submodal"))
+func close_modal() -> void:
+	while is_submodal_open():
+		if not close_top_submodal(): break
+	_set_modal_visible(false)
 func toggle_modal() -> void: close_modal() if visible else open_modal()
 func get_style(key: String) -> StyleBox: return _styles.get(key) as StyleBox
+func open_controls_guide() -> void:
+	if _sub_modals != null: _sub_modals.call("open_controls_guide")
+func open_about_privacy() -> void:
+	if _sub_modals != null: _sub_modals.call("open_about_privacy")
+func open_reset_settings_confirm() -> void:
+	if _sub_modals != null: _sub_modals.call("open_reset_settings_confirm")
+func open_reset_save_confirm() -> void:
+	if _sub_modals != null: _sub_modals.call("open_reset_save_confirm")
+func show_inline_toast(msg: String, duration_sec: float = 2.0) -> void:
+	if _sub_modals != null: _sub_modals.call("show_toast", msg, duration_sec)
 
 func open_modal() -> void:
 	_update_responsive_card_size(); on_language_changed(); _set_modal_visible(true)
@@ -230,6 +241,7 @@ func _update_responsive_card_size() -> void:
 	var w: float = minf(900.0 if vp.x >= 1400.0 else 840.0, maxf(680.0, vp.x - 32.0))
 	var h: float = minf(640.0 if vp.x >= 1400.0 else 624.0, maxf(520.0, vp.y - 28.0))
 	_card.custom_minimum_size = Vector2(w, h)
+	if _sub_modals != null: _sub_modals.call("apply_layout", vp)
 
 func _set_modal_visible(open_flag: bool) -> void:
 	_arm_seq += 1
@@ -342,6 +354,8 @@ func _build_ui() -> void:
 	_btn_apply_close = create_action_button("", "btn_apply", "btn_apply_hover", 260.0, 54.0, 17, true)
 	_btn_apply_close.pressed.connect(_on_close_btn_pressed.bind("ui_confirm"))
 	footer.add_child(_btn_apply_close)
+	_sub_modals = _SubModalsScript.new()
+	_sub_modals.call("build", self, self, _styles)
 
 func _add_pad(parent: Control, min_sz: Vector2, col: Color = Color(0.0, 0.0, 0.0, 0.0), exp_h: bool = false) -> void:
 	var c: Control = ColorRect.new() if col.a > 0.0 else Control.new()
@@ -357,6 +371,7 @@ func _apply_translations() -> void:
 	for i: int in range(mini(_tab_btns.size(), tab_keys.size())):
 		_tab_btns[i].text = Localization.t(tab_keys[i]) if Localization != null else tab_keys[i]
 	for tab: RefCounted in _tab_list: tab.call("apply_translations")
+	if _sub_modals != null: _sub_modals.call("apply_translations")
 
 func _sync_from_profile() -> void:
 	_updating_ui = true
@@ -364,10 +379,8 @@ func _sync_from_profile() -> void:
 	_updating_ui = false
 
 func _set_signals_connected(bind: bool) -> void:
-	if EventBus == null or _tab_list.size() < 5:
-		return
-	var veh: RefCounted = _tab_list[TAB_SPECS_LOAD]
-	var oth: RefCounted = _tab_list[TAB_OTHER]
+	if EventBus == null or _tab_list.size() < 5: return
+	var veh: RefCounted = _tab_list[TAB_SPECS_LOAD]; var oth: RefCounted = _tab_list[TAB_OTHER]
 	for p: Array in [
 		[EventBus.language_changed, on_language_changed],
 		[EventBus.weather_changed, Callable(oth, "on_event_weather_changed")], [EventBus.time_of_day_changed, Callable(oth, "on_event_time_of_day_changed")],
@@ -375,14 +388,11 @@ func _set_signals_connected(bind: bool) -> void:
 		[EventBus.bus_livery_changed, Callable(veh, "on_bus_livery_changed")],
 	]:
 		var sig: Signal = p[0]
-		if bind and not sig.is_connected(p[1]):
-			sig.connect(p[1])
-		elif not bind and sig.is_connected(p[1]):
-			sig.disconnect(p[1])
+		if bind and not sig.is_connected(p[1]): sig.connect(p[1])
+		elif not bind and sig.is_connected(p[1]): sig.disconnect(p[1])
 
 func _on_tab_button_pressed(tab_idx: int) -> void: GameTheme.emit_ui_sfx("ui_tab"); select_tab(tab_idx)
 func _on_close_btn_pressed(sfx_id: String) -> void: GameTheme.emit_ui_sfx(sfx_id); close_modal()
 func _on_slider_drag_ended(_value_changed: bool) -> void: GameTheme.emit_ui_sfx("ui_click")
 func _apply_livery_path(livery_path: String) -> void:
-	if _tab_list.size() > TAB_SPECS_LOAD:
-		_tab_list[TAB_SPECS_LOAD].call("apply_livery_path", livery_path)
+	if _tab_list.size() > TAB_SPECS_LOAD: _tab_list[TAB_SPECS_LOAD].call("apply_livery_path", livery_path)

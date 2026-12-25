@@ -26,14 +26,14 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "VehiclePhysics",
 		"path": "res://gameplay/VehiclePhysics.gd",
-		"methods": ["configure_from_bus_data", "set_control_inputs", "set_dynamic_load", "set_driver_assists", "teleport_pose", "rescue_upright", "get_telemetry_snapshot", "get_wheel_states"],
-		"submodules": ["res://gameplay/vehicle/VehicleDrivetrain.gd", "res://gameplay/vehicle/EcasAirSuspension.gd", "res://gameplay/vehicle/SteeringAndEsc.gd", "res://gameplay/vehicle/AirBrakeThermal.gd", "res://gameplay/vehicle/RoadMicroProfile.gd"],
+		"methods": ["configure_from_bus_data", "set_control_inputs", "set_dynamic_load", "set_driver_assists", "teleport_pose", "rescue_upright", "get_telemetry_snapshot", "get_wheel_states", "start_engine", "stop_engine", "toggle_cruise_control", "get_integrity_ratio"],
+		"submodules": ["res://gameplay/vehicle/VehicleDrivetrain.gd", "res://gameplay/vehicle/EcasAirSuspension.gd", "res://gameplay/vehicle/SteeringAndEsc.gd", "res://gameplay/vehicle/AirBrakeThermal.gd", "res://gameplay/vehicle/RoadMicroProfile.gd", "res://gameplay/vehicle/CruiseAndDamage.gd"],
 	},
 	{
 		"name": "BusController",
 		"path": "res://gameplay/BusController.gd",
-		"methods": ["initialize_bus", "get_physics", "get_cockpit_animator", "get_camera_rig", "count_material_attribute_mismatches", "apply_custom_livery", "toggle_front_door", "set_luggage_doors_mode"],
-		"submodules": ["res://gameplay/vehicle/BusMaterialCalibrator.gd", "res://gameplay/vehicle/BusLiveryLoader.gd", "res://gameplay/vehicle/BusCabinOptimizer.gd", "res://gameplay/vehicle/CockpitRayInteract.gd"],
+		"methods": ["initialize_bus", "get_physics", "get_cockpit_animator", "get_camera_rig", "count_material_attribute_mismatches", "apply_custom_livery", "toggle_front_door", "set_luggage_doors_mode", "toggle_engine", "toggle_cruise_control", "cycle_cabin_lights", "set_flash_high_beam"],
+		"submodules": ["res://gameplay/vehicle/BusMaterialCalibrator.gd", "res://gameplay/vehicle/BusLiveryLoader.gd", "res://gameplay/vehicle/BusCabinOptimizer.gd", "res://gameplay/vehicle/CockpitRayInteract.gd", "res://gameplay/vehicle/BusSystemsController.gd"],
 	},
 	{
 		"name": "CockpitAnimator",
@@ -50,8 +50,14 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "DrivingHUD",
 		"path": "res://ui/DrivingHUD.gd",
-		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects", "open_seat_mirror_panel", "close_seat_mirror_panel"],
-		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudSeatMirrorPanel.gd"],
+		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects", "open_seat_mirror_panel", "close_seat_mirror_panel", "get_onboarding_hints", "set_trip_distance_m", "reset_trip_hud", "get_speed_sign_state"],
+		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudActionInput.gd", "res://ui/hud/HudSeatMirrorPanel.gd", "res://ui/hud/HudReverseCamOverlay.gd", "res://ui/hud/HudOnboardingHints.gd", "res://ui/hud/HudFullRouteMap.gd", "res://ui/hud/HudSpeedSignOdometer.gd"],
+	},
+	{
+		"name": "PauseMenu",
+		"path": "res://ui/PauseMenu.gd",
+		"methods": ["is_open", "open_pause", "close_pause", "toggle_pause", "set_trip_summary", "open_return_confirm", "close_confirm", "is_confirm_open", "confirm_return_to_garage", "get_confirm_card_rect"],
+		"submodules": ["res://ui/pause/TripSessionTracker.gd", "res://ui/pause/PauseTripSummary.gd", "res://ui/pause/PhotoModeController.gd"],
 	},
 	{
 		"name": "TelemetryOverlay",
@@ -62,14 +68,14 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "SettingsModal",
 		"path": "res://ui/SettingsModal.gd",
-		"methods": ["set_in_game_mode", "bind_bus", "select_tab", "is_open", "open_modal", "close_modal", "toggle_modal"],
-		"submodules": ["res://ui/settings/LiveryPngValidator.gd", "res://ui/settings/SettingsTabSteer.gd", "res://ui/settings/SettingsTabVehicle.gd", "res://ui/settings/SettingsTabVisual.gd", "res://ui/settings/SettingsTabSound.gd", "res://ui/settings/SettingsTabOther.gd"],
+		"methods": ["set_in_game_mode", "bind_bus", "select_tab", "is_open", "open_modal", "close_modal", "toggle_modal", "open_controls_guide", "open_about_privacy", "open_reset_settings_confirm", "open_reset_save_confirm", "is_submodal_open", "close_top_submodal"],
+		"submodules": ["res://ui/settings/LiveryPngValidator.gd", "res://ui/settings/SettingsTabSteer.gd", "res://ui/settings/SettingsTabVehicle.gd", "res://ui/settings/SettingsTabVisual.gd", "res://ui/settings/SettingsTabSound.gd", "res://ui/settings/SettingsTabOther.gd", "res://ui/settings/SettingsSubModals.gd"],
 	},
 	{
 		"name": "MainMenu",
 		"path": "res://scenes/MainMenu.gd",
-		"methods": ["is_in_garage_mode", "enter_garage_mode", "exit_garage_mode", "get_cabin_multimesh_stats", "get_showcase_viewport", "get_settings_modal", "open_free_launch_dialog"],
-		"submodules": ["res://ui/menu/MenuTopBar.gd", "res://ui/menu/MenuSidebar.gd", "res://ui/menu/Garage3DTurntable.gd", "res://ui/menu/GarageCustomizeDrawer.gd", "res://ui/menu/FreeDrivePickerDialog.gd", "res://ui/menu/MenuSoonDialogs.gd"],
+		"methods": ["is_in_garage_mode", "enter_garage_mode", "exit_garage_mode", "get_cabin_multimesh_stats", "get_showcase_viewport", "get_settings_modal", "open_free_launch_dialog", "open_dlc_manager", "get_dlc_manager_dialog"],
+		"submodules": ["res://ui/menu/MenuTopBar.gd", "res://ui/menu/MenuSidebar.gd", "res://ui/menu/Garage3DTurntable.gd", "res://ui/menu/GarageCustomizeDrawer.gd", "res://ui/menu/FreeDrivePickerDialog.gd", "res://ui/menu/DlcManagerDialog.gd", "res://ui/menu/MenuSoonDialogs.gd"],
 	},
 	{
 		"name": "BootSplash",
@@ -80,8 +86,32 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "CameraRig",
 		"path": "res://gameplay/CameraRig.gd",
-		"methods": ["set_camera_mode", "cycle_camera_mode", "get_camera_mode", "get_camera_mode_id", "get_active_camera", "apply_look_drag", "apply_orbit_zoom", "recenter_look", "is_look_off_center", "recenter_chase_orbit", "is_chase_orbit_off_center", "apply_profile_camera_settings", "set_mirror_adjust_preview", "set_mirrors_enabled", "set_right_pip_enabled", "is_right_mirror_rendering"],
-		"submodules": ["res://gameplay/camera/CameraCockpit1P.gd", "res://gameplay/camera/CameraExteriorModes.gd", "res://gameplay/camera/CameraMirrorRig.gd"],
+		"methods": ["set_camera_mode", "cycle_camera_mode", "get_camera_mode", "get_camera_mode_id", "get_active_camera", "apply_look_drag", "apply_orbit_zoom", "recenter_look", "is_look_off_center", "recenter_chase_orbit", "is_chase_orbit_off_center", "apply_profile_camera_settings", "set_mirror_adjust_preview", "set_mirrors_enabled", "set_right_pip_enabled", "is_right_mirror_rendering", "set_reverse_cam_active", "get_reverse_cam_texture", "is_reverse_cam_rendering", "trigger_collision_shake"],
+		"submodules": ["res://gameplay/camera/CameraCockpit1P.gd", "res://gameplay/camera/CameraExteriorModes.gd", "res://gameplay/camera/CameraMirrorRig.gd", "res://gameplay/camera/CameraReverseRig.gd"],
+	},
+	{
+		"name": "EnvironmentLighting",
+		"path": "res://world/EnvironmentLighting.gd",
+		"methods": ["set_time_preset", "get_time_preset", "get_current_hour_24", "set_hour_of_day", "is_dynamic_cycle_enabled", "set_dynamic_cycle_enabled", "apply_graphics_quality", "apply_shadow_quality", "apply_anti_aliasing_mode", "get_mirror_environment", "register_bus_reflection_probe", "request_reflection_probe_update"],
+		"submodules": ["res://world/env/EnvSkyPresets.gd", "res://world/env/EnvQualityAA.gd"],
+	},
+	{
+		"name": "AudioManager",
+		"path": "res://world/AudioManager.gd",
+		"methods": ["get_loaded_stream_count", "get_engine_volume", "get_sfx_volume", "get_active_horn_id"],
+		"submodules": ["res://world/audio/AudioEngineLayer.gd", "res://world/audio/AudioSfxLayer.gd"],
+	},
+	{
+		"name": "ProfileState",
+		"path": "res://core/ProfileState.gd",
+		"methods": ["apply_realism_preset", "sync_realism_preset_from_flags", "reset_settings_only", "wipe_save_and_reset", "ensure_shader_cache_version_currency", "is_onboarding_hint_done", "mark_onboarding_hint_done", "reset_onboarding_hints"],
+		"submodules": ["res://core/ProfileShaderCache.gd", "res://core/ProfileSerializer.gd"],
+	},
+	{
+		"name": "Main",
+		"path": "res://scenes/Main.gd",
+		"methods": ["get_active_route_id", "get_photo_mode", "get_full_route_map", "get_trip_summary", "restart_trip", "open_photo_mode", "open_full_route_map"],
+		"submodules": ["res://scenes/main/MainRescueAndTrip.gd"],
 	},
 ]
 
@@ -165,19 +195,27 @@ func _run_all() -> void:
 		)
 	_check(
 		"All %d refactored domain submodules verified loadable" % total_submodules,
-		missing_submodules.is_empty() and total_submodules >= 51,
+		missing_submodules.is_empty() and total_submodules >= 71,
 		"total=%d missing=%s" % [total_submodules, str(missing_submodules)]
 	)
 
-	var cam_lines: int = 0
-	var cam_f: FileAccess = FileAccess.open("res://gameplay/CameraRig.gd", FileAccess.READ)
-	if cam_f != null:
-		cam_lines = cam_f.get_as_text().split("\n", false).size()
-		cam_f.close()
+	var facade_caps_ok: bool = true
+	var facade_cap_diag: Array[String] = []
+	for fp: String in [
+		"res://gameplay/CameraRig.gd", "res://gameplay/BusController.gd",
+		"res://gameplay/VehiclePhysics.gd", "res://ui/DrivingHUD.gd",
+		"res://ui/PauseMenu.gd", "res://ui/SettingsModal.gd", "res://scenes/MainMenu.gd",
+		"res://world/EnvironmentLighting.gd", "res://world/RoadBuilder.gd", "res://world/AudioManager.gd",
+	]:
+		var lf: FileAccess = FileAccess.open(fp, FileAccess.READ)
+		var lcnt: int = lf.get_as_text().split("\n", false).size() if lf != null else -1
+		if lf != null: lf.close()
+		if lcnt <= 0 or lcnt >= 400: facade_caps_ok = false
+		facade_cap_diag.append("%s=%d" % [fp.get_file(), lcnt])
 	_check(
-		"CameraRig Thin Facade line budget strictly < 400 lines (AUDIT-V0119-P2-01)",
-		cam_lines > 0 and cam_lines < 400,
-		"lines=%d" % cam_lines
+		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.23)",
+		facade_caps_ok,
+		", ".join(facade_cap_diag)
 	)
 
 	# Verify autoload live has_method() parity for DataCatalog & DLCManager
@@ -236,7 +274,7 @@ func _run_all() -> void:
 		menu_ready_ms = Time.get_ticks_msec() - t0
 		await process_frame
 
-		menu_methods_missing = _missing_instance_methods(menu_inst, FACADE_SPECS[9]["methods"] as Array)
+		menu_methods_missing = _missing_instance_methods(menu_inst, FACADE_SPECS[10]["methods"] as Array)
 		var btn_free: Button = menu_inst.get("_btn_free_mode") as Button
 		var btn_gar: Button = menu_inst.get("_btn_garage") as Button
 		var btn_lang: Button = menu_inst.get("_btn_lang") as Button
@@ -319,9 +357,10 @@ func _run_all() -> void:
 		missing_live.append_array(_missing_instance_methods(anim, FACADE_SPECS[4]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(rb, FACADE_SPECS[5]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(hud, FACADE_SPECS[6]["methods"] as Array))
-		missing_live.append_array(_missing_instance_methods(telemetry, FACADE_SPECS[7]["methods"] as Array))
-		missing_live.append_array(_missing_instance_methods(smodal, FACADE_SPECS[8]["methods"] as Array))
-		missing_live.append_array(_missing_instance_methods(cam_rig, FACADE_SPECS[11]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(pmenu, FACADE_SPECS[7]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(telemetry, FACADE_SPECS[8]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(smodal, FACADE_SPECS[9]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(cam_rig, FACADE_SPECS[12]["methods"] as Array))
 		live_methods_ok = missing_live.is_empty()
 
 		if bus_ctrl != null and bus_ctrl.has_method("count_material_attribute_mismatches"):

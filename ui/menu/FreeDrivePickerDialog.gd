@@ -18,6 +18,7 @@ var _card: PanelContainer = null
 var _lbl_title: Label = null
 var _lbl_route_k: Label = null
 var _lbl_route_v: Label = null
+var _btn_dlc_shortcut: Button = null
 var _btn_route_prev: Button = null
 var _btn_route_next: Button = null
 var _lbl_zone: Label = null
@@ -108,6 +109,13 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	_lbl_route_k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GameTheme.style_label(_lbl_route_k, 14, GameTheme.COL_TEXT_MUTED, false, true)
 	rhdr.add_child(_lbl_route_k)
+
+	_btn_dlc_shortcut = _TopBarScript.make_skin_btn("Quản Lý DLC", "amber", Vector2(164.0, 44.0), 14, true, _buttons, 12.0, 6.0)
+	_btn_dlc_shortcut.name = "LaunchDlcButton"
+	_TopBarScript.attach_left_icon(_btn_dlc_shortcut, "tour_route", _atlas_textures, 8)
+	_btn_dlc_shortcut.add_theme_constant_override("icon_max_width", 22)
+	_btn_dlc_shortcut.pressed.connect(_on_open_dlc_pressed)
+	rhdr.add_child(_btn_dlc_shortcut)
 
 	_btn_route_prev = _TopBarScript.make_skin_btn("<", "steel", Vector2(48.0, 44.0), 16, true, _buttons, 10.0, 6.0)
 	_btn_route_prev.name = "RoutePrevButton"
@@ -246,6 +254,8 @@ func apply_localized_texts() -> void:
 		_lbl_title.text = _loc("launch_title")
 	if _lbl_route_k != null:
 		_lbl_route_k.text = _loc("launch_route_label")
+	if _btn_dlc_shortcut != null:
+		_btn_dlc_shortcut.text = _loc("launch_dlc_btn")
 	_refresh_route_label()
 	if _lbl_zone != null:
 		_lbl_zone.text = _loc("launch_zone_label")
@@ -293,6 +303,7 @@ func cleanup() -> void:
 	_lbl_title = null
 	_lbl_route_k = null
 	_lbl_route_v = null
+	_btn_dlc_shortcut = null
 	_btn_route_prev = null
 	_btn_route_next = null
 	_lbl_zone = null
@@ -321,6 +332,11 @@ func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
 		row.add_child(b)
 		btns.append(b)
 	return [lbl, btns]
+
+
+func _on_open_dlc_pressed() -> void:
+	close()
+	_invoke_cb("open_dlc")
 
 
 func _on_cycle_route(step: int) -> void:

@@ -108,6 +108,9 @@ func set_parking_brake(enabled: bool) -> bool:
 func consume_air(bar_amount: float) -> bool:
 	if bar_amount <= 0.0:
 		return false
+	if ProfileState != null and not ProfileState.realism_air_brake_overheat:
+		air_pressure_bar = maxf(air_pressure_bar, minf(9.0, air_max_bar))
+		return false
 	air_pressure_bar = clampf(air_pressure_bar - bar_amount, 0.0, air_max_bar)
 	if air_pressure_bar < air_spring_lock_bar:
 		spring_brake_locked = true
@@ -143,6 +146,7 @@ func reset_on_rescue() -> void:
 
 func step_air_and_brakes(
 	input_brake: float,
+	engine_running: bool,
 	has_fuel: bool,
 	engine_rpm: float,
 	idle_rpm: float,
@@ -151,12 +155,14 @@ func step_air_and_brakes(
 	wetness: float,
 	dt: float
 ) -> void:
+	var air_thermal_realism: bool = ProfileState.realism_air_brake_overheat if ProfileState != null else true
+
 	# Pneumatic brake valve pressure build-up (~0.15s rise) & smooth release
 	var brk_rate: float = brake_valve_rise_rate if input_brake > effective_brake else brake_valve_fall_rate
 	effective_brake = move_toward(effective_brake, input_brake, brk_rate * dt)
 
-	# Compressor recharges reservoir proportional to engine RPM up to 10.0 bar
-	if has_fuel and air_pressure_bar < air_max_bar:
+	# Compressor recharges reservoir ONLY when engine is RUNNING and has fuel
+	if engine_running and has_fuel and air_pressure_bar < air_max_bar:
 		var rpm_norm: float = clampf((engine_rpm - idle_rpm) / maxf(redline_rpm - idle_rpm, 100.0), 0.0, 1.0)
 		var charge_rate: float = 0.085 + 0.165 * rpm_norm
 		air_pressure_bar = minf(air_pressure_bar + charge_rate * dt, air_max_bar)
@@ -164,11 +170,13 @@ func step_air_and_brakes(
 	# Service brake application consumes reservoir air; release emits pneumatic hiss
 	var brake_delta: float = input_brake - prev_brake_input
 	if brake_delta > 0.015:
-		var air_use: float = brake_delta * 0.24
-		air_pressure_bar = maxf(air_pressure_bar - air_use, 0.0)
+		if air_thermal_realism:
+			var air_use: float = brake_delta * 0.24
+			air_pressure_bar = maxf(air_pressure_bar - air_use, 0.0)
 		brake_air_charge = minf(brake_air_charge + brake_delta, 1.0)
 	elif input_brake > 0.15:
-		air_pressure_bar = maxf(air_pressure_bar - 0.025 * input_brake * dt, 0.0)
+		if air_thermal_realism:
+			air_pressure_bar = maxf(air_pressure_bar - 0.025 * input_brake * dt, 0.0)
 		brake_air_charge = maxf(brake_air_charge, input_brake)
 
 	if prev_brake_input > 0.18 and input_brake <= 0.05 and brake_air_charge >= 0.20:
@@ -176,6 +184,15 @@ func step_air_and_brakes(
 			EventBus.bus_air_brake_release.emit(false, clampf(brake_air_charge, 0.25, 1.0))
 		brake_air_charge = 0.0
 	prev_brake_input = input_brake
+
+	if not air_thermal_realism:
+		air_pressure_bar = maxf(air_pressure_bar, minf(9.0, air_max_bar))
+		if spring_brake_locked:
+			spring_brake_locked = false
+			_dirty = true
+		brake_temp_c = brake_ambient_c
+		brake_fade_factor = 1.0
+		return
 
 	# Spring-brake emergency lock below 3.5 bar; releases once compressor rebuilds >= 4.8 bar
 	if air_pressure_bar < air_spring_lock_bar:
@@ -301,9 +318,14 @@ func finish_tire_brake_step(
 	dt: float
 ) -> void:
 	# Accumulate brake thermal heating strictly from service brake power (kW)
-	if _step_service_brake_n > 10.0 and absf(forward_mps) > 0.2:
-		var brake_power_kw: float = _step_service_brake_n * absf(forward_mps) * 0.001
-		brake_temp_c = minf(brake_temp_c + brake_power_kw * 0.036 * dt, brake_max_c)
+	var air_thermal_realism: bool = ProfileState.realism_air_brake_overheat if ProfileState != null else true
+	if air_thermal_realism:
+		if _step_service_brake_n > 10.0 and absf(forward_mps) > 0.2:
+			var brake_power_kw: float = _step_service_brake_n * absf(forward_mps) * 0.001
+			brake_temp_c = minf(brake_temp_c + brake_power_kw * 0.036 * dt, brake_max_c)
+	else:
+		brake_temp_c = brake_ambient_c
+		brake_fade_factor = 1.0
 
 	# Zero-creep static slope brake lock when fully stopped with parking brake on
 	if _step_park_engaged and grounded_wheels >= 2 and speed_mps < 0.08:

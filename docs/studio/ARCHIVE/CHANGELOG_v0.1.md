@@ -1,10 +1,19 @@
-# Archive Changelog — `v0.0.0` through `v0.1.15` (Bus Simulator Viet Nam)
+# Archive Changelog — `v0.0.0` through `v0.1.18` (Bus Simulator Viet Nam)
 
 > **Historical Archive (`ADR-0007`):** Preserves detailed milestone completion logs retired from `docs/studio/SPRINT_BOARD.md` to keep active Tier-1/Tier-2 studio docs strictly under `40 KB`. For current state see `docs/studio/PROJECT_STATE.md` and `docs/studio/SPRINT_BOARD.md`.
 
 ---
 
-## Completed Milestones (`v0.0.0` -> `v0.1.15`)
+## Completed Milestones (`v0.0.0` -> `v0.1.18`)
+
+- **`BSVN-0118` (`v0.1.18` — 2026-12-24) — Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Brushed-Aluminum Pedals, 40-Icon HD Atlas, `ToggleSwitch` & `hud_scale` Ergonomics:**
+  - Replaced flat boxes with 26 4x-supersampled 9-slice satin-metal skins (`assets/textures/ui/skins/*.png`), 40-slot solid-fill Retina Icon Atlas (`hud_icons_atlas.png`), Banana-3 brushed-aluminum Brake & Gas pedals, animated `ui/ToggleSwitch.gd`, persistent `ProfileState.hud_scale` (`0.80..1.30`), full-height `MainMenu` sidebar (`69` DC), roomy zero-scroll `SettingsModal` & `PauseMenu`, and thumb-ergonomic `DrivingHUD` (`0.00%` Left Mirror & `0/8` 1P switch overlap across `0.80..1.30`). Unanimous Round 2 3-Pillar QA sign-off (`PASS` / `PASS` / `PASS_WITH_P2`, `9/9` CI = `155/155 PASS`, `0` leaks).
+
+- **`BSVN-0117` (`v0.1.17` — 2026-12-24) — Domain-Modular Thin Facade Refactor, 100% Data-Driven Content Registry, Real Asset-Only `.pck` `DLCManager` + Builder, Asset Staging Hygiene & Domain-Tiered Regression Suites (`ADR-0007`):**
+  - Refactored all 9 oversized monoliths into Thin Facades `< 400` L + `47` focused submodules (`0` grandfathered monoliths left), launched `core/registry/` (`DataCatalog`) & `core/dlc/` (`DLCManager` + `build_dlc_packs.py` real PCK v2 mount), relocated `71.94 MB` staging bloat to gitignored `_staging/`, and tiered tests (`tests/smoke/` + `tests/domains/`, `8/8` CI = `141/141 PASS`). Unanimous Round 1 3-Pillar QA sign-off (`PASS_WITH_P2` / `PASS` / `PASS_WITH_P2`, `0` leaks).
+
+- **`BSVN-0116` (`v0.1.16` — 2026-12-24) — Commercial BUSSID UI/UX Overhaul, 2.5D Garage Main Menu Hub, Banana-3 Key-Art Loading Slideshow, Bilingual VI/EN Localization, Tactile UI SFX & BUSSID DrivingHUD with 2D Mini-Map:**
+  - Industrial Charcoal + Warm Amber (`#F08200`) game chrome (`ui/GameTheme.gd`), SIL OFL Vietnamese fonts (`ChakraPetch` + `BeVietnamPro`), bilingual VI/EN `Localization`, 5 leak-free `UISfx` WAVs, 6 Banana-3 art assets, `BootSplash` 3-slide Ken Burns loader (`18` DC), `MainMenu` 2.5D Hybrid Garage (`75` DC), shared 5-tab `SettingsModal`, `PauseMenu`, and BUSSID `DrivingHUD` + 2D Mini-Map + Eye-Slash mode. Unanimous 3-Pillar QA `PASS` (`39.38 MB` SideStore `.ipa`).
 
 - **`BSVN-0115` (`v0.1.15` — 2026-12-23) — Heavy-Coach Sim-Realism Physics, True Polytropic ECAS Air-Ride, Anti-Fishtail + ESC, High-Speed Multi-Zone Road Micro-Profile & Mobile Weighted Controls:**
   - Replaced arcade launch with diesel fuel-rack slew (`2.4/4.2 /s`), off-boost floor (`0.52`), VGT spool (`1.45 bar/s`), driveline inertia (`1.35`), grade-adaptive low-gear limits (`[0.60, 0.84, 0.96, 1, 1, 1]`), `0.55s` shift cadence (`0-60 km/h` Full `16.9t`: `15.33s`, Empty `13.1t`: `12.24s`; climbs `10%` pass at `27.8-47.2 km/h`).

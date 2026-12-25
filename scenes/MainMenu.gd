@@ -1,20 +1,15 @@
 class_name MainMenu
 extends Control
 
-# Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.18 — ADR-0007)
-# Orchestrates 6 RefCounted submodules under ui/menu/ wired to DataCatalog:
-# - Garage3DTurntable: Layer 0 2.5D hangar backdrop + emblem & Layer 1 live 3D coach (< 80 DC)
-# - MenuTopBar: 64px full-bleed sculpted header (BUG-V0116-P1-02) & 40-icon HD Retina atlas
-# - MenuSidebar: 264px full-height satin-glass sidebar, 310px vehicle status card & drag hint
-# - GarageCustomizeDrawer: 330px Gara Xe drawer, ToggleSwitch 3D controls & PNG livery validator
-# - FreeDrivePickerDialog: Responsive 800x530 Lai Tu Do picker wired to DataCatalog
-# - MenuSoonDialogs: Sculpted 560px roadmap previews, driver rename modal & toast banner
+# Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.22 — ADR-0007)
+# Orchestrates 7 RefCounted submodules under ui/menu/ wired to DataCatalog & DLCManager.
 
 const _MenuTopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _MenuSidebarScript := preload("res://ui/menu/MenuSidebar.gd")
 const _Garage3DTurntableScript := preload("res://ui/menu/Garage3DTurntable.gd")
 const _GarageCustomizeDrawerScript := preload("res://ui/menu/GarageCustomizeDrawer.gd")
 const _FreeDrivePickerScript := preload("res://ui/menu/FreeDrivePickerDialog.gd")
+const _DlcDialogScript := preload("res://ui/menu/DlcManagerDialog.gd")
 const _MenuSoonDialogsScript := preload("res://ui/menu/MenuSoonDialogs.gd")
 
 # Test-inspected private members preserved directly on MainMenu (Wave 4 UI overhaul audit)
@@ -32,6 +27,7 @@ var _top_bar_ui: _MenuTopBarScript = null
 var _sidebar_ui: _MenuSidebarScript = null
 var _garage_drawer: _GarageCustomizeDrawerScript = null
 var _free_picker: _FreeDrivePickerScript = null
+var _dlc_dialog: _DlcDialogScript = null
 var _soon_dialogs: _MenuSoonDialogsScript = null
 
 var _in_garage_mode: bool = false
@@ -79,6 +75,7 @@ func _ready() -> void:
 	_sidebar_ui.build(_chrome_root, _skin_batcher, _styles, {
 		"free_mode": open_free_launch_dialog,
 		"enter_garage": _on_toggle_garage_pressed.bind(true),
+		"open_dlc": open_dlc_manager,
 		"soon": _on_open_soon_pressed,
 	})
 	_btn_free_mode = _sidebar_ui.btn_free_mode
@@ -91,10 +88,18 @@ func _ready() -> void:
 		"cycle_bus": _on_garage_cycle_bus,
 		"inspect": _on_garage_inspect_action,
 		"drive_now": _on_garage_drive_now_pressed,
+		"toast": _show_toast,
 	})
 
 	_free_picker = _FreeDrivePickerScript.new()
 	_free_picker.build(self, _styles, {
+		"cancel_drag": _cancel_active_drag,
+		"open_dlc": open_dlc_manager,
+		"toast": _show_toast,
+	})
+
+	_dlc_dialog = _DlcDialogScript.new()
+	_dlc_dialog.build(self, _styles, {
 		"cancel_drag": _cancel_active_drag,
 		"toast": _show_toast,
 	})
@@ -121,25 +126,13 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	set_process(false)
 	_toggle_eventbus_signals(false)
-	for sub: RefCounted in [_soon_dialogs, _free_picker, _garage_drawer, _sidebar_ui, _top_bar_ui, _turntable]:
-		if sub != null:
-			sub.call("cleanup")
-	if _skin_batcher != null and is_instance_valid(_skin_batcher):
-		_skin_batcher.clear_all()
-	_skin_batcher = null
-	_soon_dialogs = null
-	_free_picker = null
-	_garage_drawer = null
-	_sidebar_ui = null
-	_top_bar_ui = null
-	_turntable = null
-	_btn_free_mode = null
-	_btn_garage = null
-	_btn_lang = null
-	_btn_settings = null
-	_settings_modal = null
-	_chrome_root = null
-	_styles.clear()
+	for sub: RefCounted in [_soon_dialogs, _dlc_dialog, _free_picker, _garage_drawer, _sidebar_ui, _top_bar_ui, _turntable]:
+		if sub != null: sub.call("cleanup")
+	if _skin_batcher != null and is_instance_valid(_skin_batcher): _skin_batcher.clear_all()
+	_skin_batcher = null; _soon_dialogs = null; _dlc_dialog = null; _free_picker = null
+	_garage_drawer = null; _sidebar_ui = null; _top_bar_ui = null; _turntable = null
+	_btn_free_mode = null; _btn_garage = null; _btn_lang = null; _btn_settings = null
+	_settings_modal = null; _chrome_root = null; _styles.clear()
 
 func _process(delta: float) -> void:
 	var dt: float = clampf(delta, 0.001, 0.05)
@@ -150,53 +143,51 @@ func _process(delta: float) -> void:
 	if _soon_dialogs != null:
 		_soon_dialogs.tick(dt)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back_navigation(true)
+
+func _handle_back_navigation(allow_quit_at_root: bool = false) -> bool:
+	if _settings_modal != null and _settings_modal.is_open():
+		if _settings_modal.is_submodal_open(): _settings_modal.close_top_submodal()
+		else: _settings_modal.close_modal()
+		return true
+	if _dlc_dialog != null and _dlc_dialog.is_open():
+		_dlc_dialog.close(); return true
+	if _free_picker != null and _free_picker.is_open():
+		_free_picker.close(); return true
+	if _soon_dialogs != null and _soon_dialogs.is_rename_open():
+		_soon_dialogs.close_rename(); return true
+	if _soon_dialogs != null and _soon_dialogs.is_soon_open():
+		_soon_dialogs.close_soon(); return true
+	if _in_garage_mode:
+		_set_garage_mode(false); return true
+	if allow_quit_at_root:
+		_on_quit_pressed(); return true
+	return false
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var kev: InputEventKey = event as InputEventKey
 	if not kev.pressed or kev.echo or kev.keycode != KEY_ESCAPE:
 		return
-	if _settings_modal != null and _settings_modal.is_open():
-		_settings_modal.close_modal()
-		get_viewport().set_input_as_handled()
-	elif _free_picker != null and _free_picker.is_open():
-		_free_picker.close()
-		get_viewport().set_input_as_handled()
-	elif _soon_dialogs != null and _soon_dialogs.is_rename_open():
-		_soon_dialogs.close_rename()
-		get_viewport().set_input_as_handled()
-	elif _soon_dialogs != null and _soon_dialogs.is_soon_open():
-		_soon_dialogs.close_soon()
-		get_viewport().set_input_as_handled()
-	elif _in_garage_mode:
-		_set_garage_mode(false)
+	if _handle_back_navigation(false):
 		get_viewport().set_input_as_handled()
 
 # --- Frozen Public Inspection & Navigation APIs ---
-func is_in_garage_mode() -> bool:
-	return _in_garage_mode
-
-func get_turntable_yaw_deg() -> float:
-	return _turntable.turntable_yaw_deg if _turntable != null else 0.0
-
-func get_cabin_multimesh_stats() -> Dictionary:
-	return _turntable.cabin_multimesh_stats.duplicate() if _turntable != null else {}
-
-func get_showcase_viewport() -> SubViewport:
-	return _turntable.sub_viewport if _turntable != null else null
-
-func get_settings_modal() -> SettingsModal:
-	return _settings_modal
-
-func enter_garage_mode() -> void:
-	_set_garage_mode(true)
-
-func exit_garage_mode() -> void:
-	_set_garage_mode(false)
-
+func is_in_garage_mode() -> bool: return _in_garage_mode
+func get_turntable_yaw_deg() -> float: return _turntable.turntable_yaw_deg if _turntable != null else 0.0
+func get_cabin_multimesh_stats() -> Dictionary: return _turntable.cabin_multimesh_stats.duplicate() if _turntable != null else {}
+func get_showcase_viewport() -> SubViewport: return _turntable.sub_viewport if _turntable != null else null
+func get_settings_modal() -> SettingsModal: return _settings_modal
+func get_dlc_manager_dialog() -> RefCounted: return _dlc_dialog
+func enter_garage_mode() -> void: _set_garage_mode(true)
+func exit_garage_mode() -> void: _set_garage_mode(false)
 func open_free_launch_dialog() -> void:
-	if _free_picker != null:
-		_free_picker.open()
+	if _free_picker != null: _free_picker.open()
+func open_dlc_manager() -> void:
+	if _dlc_dialog != null: _dlc_dialog.open()
 
 func get_active_bus_spec() -> Dictionary:
 	if DataCatalog == null:
@@ -235,10 +226,9 @@ func _apply_safe_area_layout() -> void:
 		_sidebar_ui.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top, _safe_bottom, _in_garage_mode)
 	if _garage_drawer != null:
 		_garage_drawer.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top, _safe_bottom)
-	if _free_picker != null:
-		_free_picker.apply_layout(vp_sz)
-	if _soon_dialogs != null:
-		_soon_dialogs.apply_layout(vp_sz, _safe_bottom)
+	if _free_picker != null: _free_picker.apply_layout(vp_sz)
+	if _dlc_dialog != null: _dlc_dialog.apply_layout(vp_sz)
+	if _soon_dialogs != null: _soon_dialogs.apply_layout(vp_sz, _safe_bottom)
 	if _turntable != null:
 		_turntable.update_camera_framing(vp_sz)
 		_turntable.apply_backdrop_parallax(vp_sz, _safe_top)
@@ -281,24 +271,19 @@ func _on_content_registry_reloaded() -> void:
 		_turntable.load_bus_spec(bus_spec)
 	if _garage_drawer != null:
 		_garage_drawer.apply_initial_livery(bus_spec, _turntable)
-	if _free_picker != null:
-		_free_picker.refresh_routes_from_catalog()
+	if _free_picker != null: _free_picker.refresh_routes_from_catalog()
+	if _dlc_dialog != null: _dlc_dialog.refresh_packs()
 	_refresh_all_ui()
 
 func _apply_localized_texts() -> void:
 	var lang: String = Localization.get_language() if Localization != null else "vi"
-	if _top_bar_ui != null:
-		_top_bar_ui.apply_localized_texts(lang)
-	if _sidebar_ui != null:
-		_sidebar_ui.apply_localized_texts()
-	if _garage_drawer != null:
-		_garage_drawer.apply_localized_texts()
-	if _free_picker != null:
-		_free_picker.apply_localized_texts()
-	if _soon_dialogs != null:
-		_soon_dialogs.apply_localized_texts()
-	if _skin_batcher != null:
-		_skin_batcher.call_deferred("queue_redraw")
+	if _top_bar_ui != null: _top_bar_ui.apply_localized_texts(lang)
+	if _sidebar_ui != null: _sidebar_ui.apply_localized_texts()
+	if _garage_drawer != null: _garage_drawer.apply_localized_texts()
+	if _free_picker != null: _free_picker.apply_localized_texts()
+	if _dlc_dialog != null: _dlc_dialog.apply_localized_texts()
+	if _soon_dialogs != null: _soon_dialogs.apply_localized_texts()
+	if _skin_batcher != null: _skin_batcher.call_deferred("queue_redraw")
 
 func _refresh_all_ui() -> void:
 	var pname: String = ProfileState.player_name if ProfileState != null else ProfileState.DEFAULT_PLAYER_NAME

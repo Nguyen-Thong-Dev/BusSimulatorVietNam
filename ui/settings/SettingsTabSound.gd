@@ -1,8 +1,9 @@
 extends RefCounted
 
-# SettingsModal Tab 3: Audio & Horns (SoundTab — v0.1.19 Thumb-Sized Mobile Layout)
-# Master, Engine, and SFX volume sliders (48px metallic grabber + 18px % readout),
-# 48px UI Click Sound ToggleSwitch, and 52px sculpted Default VN Air Horn 1/2/3 selector.
+# SettingsModal Tab 3: Scrollable Audio & Horns (SoundTab — v0.1.22 Mobile Layout)
+# Wraps the 5 thumb-sized sound/horn rows in a vertical ScrollContainer ("SoundTab"):
+# Master/Engine/SFX sliders (48px metallic grabber + 18px % readout), 48px UI Click ToggleSwitch,
+# and 52px sculpted Default VN Air Horn 1/2/3 selector with 100% parity.
 
 var _modal: Node = null
 var _lbl_vol_master: Label = null
@@ -22,12 +23,26 @@ var _horn_btns: Array[Button] = []
 
 func build(modal: Node, parent: Control) -> Control:
 	_modal = modal
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "SoundTab"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(scroll)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	scroll.add_child(margin)
+
 	var box: VBoxContainer = VBoxContainer.new()
-	box.name = "SoundTab"
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 12)
-	parent.add_child(box)
+	margin.add_child(box)
 
 	var r1: Dictionary = _modal.call("add_slider_row", box, 0.0, 100.0, 5.0, _on_master_vol_changed, 196.0, 48.0, 18)
 	_lbl_vol_master = r1["label"] as Label
@@ -52,7 +67,7 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_default_horn = r5["label"] as Label
 	_horn_btns = r5["buttons"] as Array[Button]
 
-	return box
+	return scroll
 
 
 func apply_translations() -> void:
@@ -81,15 +96,15 @@ func sync_from_profile() -> void:
 	var e_pct: int = clampi(int(round(ProfileState.engine_volume * 100.0)), 0, 100)
 	var s_pct: int = clampi(int(round(ProfileState.sfx_volume * 100.0)), 0, 100)
 	if _slider_vol_master != null:
-		_slider_vol_master.value = float(m_pct)
+		_slider_vol_master.set_value_no_signal(float(m_pct))
 	if _lbl_vol_master_val != null:
 		_lbl_vol_master_val.text = "%d%%" % m_pct
 	if _slider_vol_engine != null:
-		_slider_vol_engine.value = float(e_pct)
+		_slider_vol_engine.set_value_no_signal(float(e_pct))
 	if _lbl_vol_engine_val != null:
 		_lbl_vol_engine_val.text = "%d%%" % e_pct
 	if _slider_vol_sfx != null:
-		_slider_vol_sfx.value = float(s_pct)
+		_slider_vol_sfx.set_value_no_signal(float(s_pct))
 	if _lbl_vol_sfx_val != null:
 		_lbl_vol_sfx_val.text = "%d%%" % s_pct
 	if _sw_ui_sfx != null:

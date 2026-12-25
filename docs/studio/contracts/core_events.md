@@ -1,6 +1,6 @@
 # Contract 1 — Core Autoloads, Layers, EventBus, ProfileState & Content Registry
 
-> **Active Version:** `0.1.20` | **Owner:** `eng-platform-devops`
+> **Active Version:** `0.1.23` | **Owner:** `eng-platform-devops`
 
 ---
 
@@ -61,6 +61,10 @@
 - `GearboxMode`: `AUTO = 0`, `MANUAL = 1`
 - `AutoGear`: `PARK = 0`, `REVERSE = 1`, `NEUTRAL = 2`, `DRIVE = 3`
 - `TimePreset`: `DAY = 0`, `SUNSET = 1`, `NIGHT = 2`
+- `EngineState` (`v0.1.21`): `OFF = 0`, `CRANKING = 1`, `RUNNING = 2` (`ENGINE_CRANK_DURATION_SEC = 1.0`)
+- `CabinLightMode` (`v0.1.21`): `OFF = 0`, `DRIVER_DOME = 1`, `FULL_CABIN = 2`
+- Cruise, Damage & Smart Rescue (`v0.1.21`): `CRUISE_MIN_SPEED_KMH = 25.0`, `CRUISE_MAX_SPEED_KMH = 100.0`, `CRUISE_DISENGAGE_SPEED_KMH = 20.0`, `CRUISE_STEP_KMH = 5.0`, `DAMAGE_POWER_LOSS_THRESHOLD = 0.40`, `DAMAGE_MAX_POWER_PENALTY = 0.30`, `STUCK_OFFROAD_DIST_M = 16.0`, `STUCK_THROTTLE_HOLD_SEC = 4.0`, `STUCK_MAX_SPEED_KMH = 1.5`, `EMERGENCY_REFUEL_FEE_VND = 180000`, `EMERGENCY_REPAIR_FEE_VND = 350000`
+- QCVN Speed Limits, Warnings, Onboarding & Photo Mode (`v0.1.23`): `ZONE_SPEED_LIMITS_KMH = {"yard": 30, "bumps": 50, "mountain": 50, "highway": 80}`, `OVERSPEED_GRACE_KMH = 5.0`, `OVERSPEED_INFRACTION_HOLD_SEC = 3.0`, `OVERSPEED_INFRACTION_COOLDOWN_SEC = 12.0`, `LOW_FUEL_WARN_RATIO = 0.15`, `HEAVY_DAMAGE_WARN_RATIO = 0.40`, `KM_TO_MILES = 0.621371`, `SCREENSHOTS_USER_DIR = "user://screenshots"`, `ONBOARDING_HINT_IDS = ["engine_start", "release_park_shift_d", "cockpit_3d_switches", "recenter_tap", "mountain_retarder"]`
 
 ---
 
@@ -70,6 +74,13 @@
   - `bus_drivetrain_changed(gearbox_mode: int, auto_gear: int, current_gear: int, retarder_level: int, parking_brake: bool, air_pressure_bar: float)`
   - `bus_fuel_changed(fuel_liters: float, max_fuel_liters: float)`
   - `bus_damage_changed(integrity_ratio: float, impact_pos: Vector3)`
+  - `bus_collision_impact(intensity: float, integrity_ratio: float, impact_pos: Vector3)` (`v0.1.21`)
+  - `bus_engine_state_changed(engine_state: int, is_running: bool)` (`v0.1.21`)
+  - `bus_cruise_control_changed(enabled: bool, target_kmh: float)` (`v0.1.21`)
+  - `bus_cabin_lights_changed(mode: int)` (`v0.1.21`)
+  - `bus_flash_high_beam_changed(active: bool)` (`v0.1.21`)
+  - `bus_stuck_state_changed(is_stuck: bool, reason_id: String)` (`v0.1.21`)
+  - `bus_emergency_service_requested(service_kind: String)` (`v0.1.21`)
   - `bus_lights_changed(headlights_on: bool, high_beam_on: bool, turn_dir: int, hazard_on: bool)`
   - `bus_wipers_changed(wiper_level: int)`
   - `bus_doors_changed(is_open: bool)`, `bus_doors_state_changed(front_open: bool, mid_open: bool)`
@@ -88,7 +99,7 @@
   - `language_changed(lang_code: String)`, `player_profile_updated()`
 - **Route / Economy / World / DLC / Registry / Store:**
   - `route_started`, `terminal_arrived`, `passengers_boarded`, `toll_paid`, `traffic_violation`, `route_completed`
-  - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_seat_mirror_adjuster`, `request_return_to_garage`
+  - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_seat_mirror_adjuster`, `request_return_to_garage`, `request_restart_trip`, `photo_mode_changed`, `full_route_map_toggled`, `route_waypoint_changed`, `onboarding_hint_completed`, `overspeed_warning_triggered`
   - `dlc_pack_status_changed(pack_id: String, status: int)`, `dlc_pack_progress(pack_id: String, downloaded_bytes: int, total_bytes: int)`
   - `content_registry_reloaded()`, `store_entitlement_updated(product_id: String, owned: bool)`
 
@@ -102,6 +113,10 @@ Persists to `user://bsvn_profile_save.json` using safe `JSON.new().parse()` and 
 - **Graphics & HUD:** `graphics_quality` (`"medium"` mobile / `"high"` desktop), `target_fps` (`60`), `anti_aliasing_mode` (`"off" | "fxaa" | "msaa_2x" | "msaa_2x_fxaa"`, helpers `get_recommended_aa_for_quality`, `get_platform_default_anti_aliasing_mode`, `sanitize_anti_aliasing_mode`), `mirrors_enabled`, `right_pip_mirror_enabled`, `hide_aux_hud_in_cockpit`, `telemetry_overlay_enabled`, `hud_clean_mode`, `minimap_zoom` (`0.60..1.80`).
 - **Audio & Departure:** `master_volume`, `engine_volume`, `sfx_volume`, `ui_sfx_enabled`, `selected_horn_idx` (`0..2`), `departure_time_preset` (`0..2`), `departure_weather_wet`, `departure_zone_id`, transient `pending_launch_config`.
 - **1P Seat & Dual Mirror Adjustment (`v0.1.19`, `SAVE_VERSION = 3` backward-compatible):** `seat_offset_x_m` (`[-0.10..0.10]`), `seat_offset_y_m` (`[-0.12..0.12]`), `seat_offset_z_m` (`[-0.18..0.18]`), `seat_pitch_offset_deg` (`[-10..10]`), `seat_fov_deg` (`[46..66]`, default `52`), `mirror_l_yaw_offset_deg` (`[-12..12]`), `mirror_l_pitch_offset_deg` (`[-10..10]`), `mirror_r_yaw_offset_deg` (`[-12..12]`), `mirror_r_pitch_offset_deg` (`[-10..10]`), helpers `reset_seat_view_defaults()`, `reset_mirror_angles_defaults(side)`.
+- **Persistent Bus State & Realism Keys (`v0.1.21`, `SAVE_VERSION = 3` backward-compatible):** `bus_states` (`Dictionary` keyed by `bus_id` -> `{"fuel_ratio": [0..1], "integrity_ratio": [0..1]}`), helpers `get_bus_fuel_ratio(bus_id)`, `set_bus_fuel_ratio(ratio, bus_id)`, `get_bus_integrity_ratio(bus_id)`, `set_bus_integrity_ratio(ratio, bus_id)`, `auto_cancel_blinker` (default `true`), `simulation_realism` (`"realistic" | "basic" | "custom"`), `realism_fuel_burn`, `realism_air_brake_overheat`, `realism_traffic_fines`, `is_realism_economy_active()`.
+- **Settings Overhaul & Dynamic Day/Night Keys (`v0.1.22`, `SAVE_VERSION = 3` backward-compatible):** `steer_auto_center_speed` (`[0.30..2.00]`, def `1.0`), `pedal_sensitivity` (`[0.40..1.60]`, def `1.0`), `gyro_invert` (def `false`), `gyro_zero_offset` (`[-0.80..0.80]`, def `0.0`), `speed_unit` (`"kmh" | "mph"`, def `"kmh"`), `hud_opacity` (`[0.35..1.00]`, def `1.0`), `traffic_density` (`"off" | "low" | "medium" | "high"`, def `"medium"`), `shadow_quality` (`"off" | "low" | "high"`, def `"high"`), `draw_distance_mode` (`"near" | "medium" | "far"`, def `"medium"`), `resolution_scale` (`[0.70..1.00]`), `resolution_scale_custom` (def `false`), `show_fps_counter` (def `false`), `dynamic_day_night_cycle` (def `true`), plus helpers `apply_realism_preset(preset)`, `sync_realism_preset_from_flags()`, `reset_settings_only()`, `wipe_save_and_reset()`. Shader cache helper lives in `core/ProfileShaderCache.gd`.
+- **Onboarding Hints Persistence & Serialization Split (`v0.1.23`, `SAVE_VERSION = 3` backward-compatible):** `onboarding_hints_done` (`Dictionary` of completed hint IDs), helpers `is_onboarding_hint_done(hint_id)`, `mark_onboarding_hint_done(hint_id, save_now)`, `reset_onboarding_hints()`. Dictionary serialization/deserialization lives in `core/ProfileSerializer.gd` (`ProfileState.gd` stays `< 550` L).
+- **Mobile Lifecycle (`v0.1.21`):** `Main.gd` auto-pauses & zeros control inputs on `NOTIFICATION_APPLICATION_PAUSED` / `NOTIFICATION_APPLICATION_FOCUS_OUT`; `Main.gd` and `MainMenu.gd` handle Android Back (`NOTIFICATION_WM_GO_BACK_REQUEST`).
 - **OTA Shader Cache Currency:** `ensure_shader_cache_version_currency()` runs in `ProfileState._ready()`, comparing `user://shader_cache_version.txt` against `application/config/version` and purging stale compiled files while preserving `ShaderRD` directory structure on every version upgrade. Also exposes `was_shader_cache_cold_on_boot()` and `count_persisted_shader_cache_files()`.
 
 ---

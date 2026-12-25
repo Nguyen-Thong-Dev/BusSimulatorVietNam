@@ -48,6 +48,8 @@ var _contact_shadow_mat: StandardMaterial3D = null
 var _reflection_probe: ReflectionProbe = null
 var _headlight_l: SpotLight3D = null
 var _headlight_r: SpotLight3D = null
+var _cabin_light_driver: OmniLight3D = null
+var _cabin_light_passenger: OmniLight3D = null
 
 
 func cleanup() -> void:
@@ -65,6 +67,14 @@ func cleanup() -> void:
 	_reflection_probe = null
 	_headlight_l = null
 	_headlight_r = null
+	if _cabin_light_driver != null and is_instance_valid(_cabin_light_driver):
+		_cabin_light_driver.visible = false
+		_cabin_light_driver.light_energy = 0.0
+	_cabin_light_driver = null
+	if _cabin_light_passenger != null and is_instance_valid(_cabin_light_passenger):
+		_cabin_light_passenger.visible = false
+		_cabin_light_passenger.light_energy = 0.0
+	_cabin_light_passenger = null
 
 
 func clear_livery_bindings() -> void:
@@ -199,20 +209,49 @@ func setup_headlight_spotlights(physics: Node3D, bus_data: Dictionary) -> void:
 	_headlight_r = _ensure_headlight_node(physics, "HeadlightSpot_R", pos_r, 2.5)
 
 
-func sync_headlights(headlights_on: bool, high_beam_on: bool) -> void:
-	var is_high: bool = headlights_on and high_beam_on
-	var energy: float = 22.0 if is_high else (10.0 if headlights_on else 0.0)
+func sync_headlights(headlights_on: bool, high_beam_on: bool, flash_high_beam: bool = false) -> void:
+	var beam_on: bool = headlights_on or flash_high_beam
+	var is_high: bool = flash_high_beam or (headlights_on and high_beam_on)
+	var energy: float = 22.0 if is_high else (10.0 if beam_on else 0.0)
 	var range_m: float = 185.0 if is_high else 85.0
 	var angle_deg: float = 50.0 if is_high else 42.0
 	var atten: float = 0.68 if is_high else 0.85
 	var col: Color = Color(1.0, 0.985, 0.95, 1.0) if is_high else Color(1.0, 0.97, 0.91, 1.0)
 	var pitch_deg: float = -1.6 if is_high else -4.5
-	_apply_headlight_beam(_headlight_l, headlights_on, energy, range_m, angle_deg, atten, col, pitch_deg)
-	_apply_headlight_beam(_headlight_r, headlights_on, energy, range_m, angle_deg, atten, col, pitch_deg)
+	_apply_headlight_beam(_headlight_l, beam_on, energy, range_m, angle_deg, atten, col, pitch_deg)
+	_apply_headlight_beam(_headlight_r, beam_on, energy, range_m, angle_deg, atten, col, pitch_deg)
+
+
+func setup_cabin_lights(physics: Node3D) -> void:
+	if physics == null:
+		return
+	_cabin_light_driver = _ensure_cabin_light_node(
+		physics, "CabinLight_Driver", Vector3(-0.35, 2.78, -4.35),
+		Color(1.0, 0.90, 0.74, 1.0), 3.6, 1.15,
+		GameConstants.VISUAL_LAYER_COCKPIT | GameConstants.VISUAL_LAYER_WORLD
+	)
+	_cabin_light_passenger = _ensure_cabin_light_node(
+		physics, "CabinLight_Passenger", Vector3(0.0, 2.85, 0.20),
+		Color(1.0, 0.92, 0.78, 1.0), 8.2, 1.05,
+		GameConstants.VISUAL_LAYER_WORLD
+	)
+	sync_cabin_lights(GameConstants.CabinLightMode.OFF)
+
+
+func sync_cabin_lights(mode: int) -> void:
+	var m: int = clampi(mode, GameConstants.CabinLightMode.OFF, GameConstants.CabinLightMode.FULL_CABIN)
+	var driver_on: bool = (m >= GameConstants.CabinLightMode.DRIVER_DOME)
+	var pax_on: bool = (m == GameConstants.CabinLightMode.FULL_CABIN)
+	if _cabin_light_driver != null and is_instance_valid(_cabin_light_driver):
+		_cabin_light_driver.visible = driver_on
+		_cabin_light_driver.light_energy = 0.85 if driver_on else 0.0
+	if _cabin_light_passenger != null and is_instance_valid(_cabin_light_passenger):
+		_cabin_light_passenger.visible = pax_on
+		_cabin_light_passenger.light_energy = 1.10 if pax_on else 0.0
 
 
 func _apply_headlight_beam(sl: SpotLight3D, on: bool, energy: float, range_m: float, angle_deg: float, atten: float, col: Color, pitch_deg: float) -> void:
-	if sl == null:
+	if sl == null or not is_instance_valid(sl):
 		return
 	sl.visible = on
 	sl.light_energy = energy
@@ -491,6 +530,31 @@ func _ensure_headlight_node(physics: Node3D, node_name: String, local_pos: Vecto
 	sl.light_energy = 0.0
 	sl.visible = false
 	return sl
+
+
+func _ensure_cabin_light_node(
+	physics: Node3D,
+	node_name: String,
+	local_pos: Vector3,
+	col: Color,
+	range_m: float,
+	atten: float,
+	cull_mask: int
+) -> OmniLight3D:
+	var ol: OmniLight3D = physics.get_node_or_null(node_name) as OmniLight3D
+	if ol == null:
+		ol = OmniLight3D.new()
+		ol.name = node_name
+		physics.add_child(ol)
+	ol.position = local_pos
+	ol.shadow_enabled = false
+	ol.light_color = col
+	ol.omni_range = range_m
+	ol.omni_attenuation = atten
+	ol.light_cull_mask = cull_mask
+	ol.light_energy = 0.0
+	ol.visible = false
+	return ol
 
 
 func _as_vec3(v: Variant, fallback: Vector3) -> Vector3:

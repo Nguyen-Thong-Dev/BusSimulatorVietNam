@@ -1,14 +1,10 @@
 class_name BusController
 extends Node3D
 
-# Flagship Coach Thin Facade Orchestrator (v0.1.17 — vn_bluesky_45 BlueSky 45 Touring)
-# Delegates PBR calibration/attachments to BusMaterialCalibrator, livery swapping to
-# BusLiveryLoader, cabin MultiMesh/sockets to BusCabinOptimizer, and 3D Ray-OBB
-# interaction to CockpitRayInteract while preserving 100% public API parity.
-
-const TURN_BLINK_INTERVAL_SEC: float = 0.42
-const DOOR_SPEED_LOCK_KMH: float = 5.0
-const LUGGAGE_MODE_IDS: PackedStringArray = ["CLOSED", "RIGHT_ONLY", "LEFT_ONLY", "ALL_OPEN"]
+# Flagship Coach Thin Facade Orchestrator (v0.1.21 — vn_bluesky_45 BlueSky 45 Touring)
+# Delegates PBR/lights to BusMaterialCalibrator, livery to BusLiveryLoader, cabin MultiMesh/sockets
+# to BusCabinOptimizer, 3D Ray-OBB to CockpitRayInteract, and doors/lights/wipers/blinker to
+# BusSystemsController while keeping < 400 lines and 100% public API parity.
 
 const _VehiclePhysicsScript := preload("res://gameplay/VehiclePhysics.gd")
 const _CockpitAnimatorScript := preload("res://gameplay/CockpitAnimator.gd")
@@ -17,7 +13,11 @@ const _MaterialCalibratorScript := preload("res://gameplay/vehicle/BusMaterialCa
 const _LiveryLoaderScript := preload("res://gameplay/vehicle/BusLiveryLoader.gd")
 const _CabinOptimizerScript := preload("res://gameplay/vehicle/BusCabinOptimizer.gd")
 const _RayInteractScript := preload("res://gameplay/vehicle/CockpitRayInteract.gd")
+const _SystemsScript := preload("res://gameplay/vehicle/BusSystemsController.gd")
 
+const TURN_BLINK_INTERVAL_SEC: float = _SystemsScript.TURN_BLINK_INTERVAL_SEC
+const DOOR_SPEED_LOCK_KMH: float = _SystemsScript.DOOR_SPEED_LOCK_KMH
+const LUGGAGE_MODE_IDS: PackedStringArray = _SystemsScript.LUGGAGE_MODE_IDS
 const MAX_CUSTOM_LIVERY_BYTES: int = _LiveryLoaderScript.MAX_CUSTOM_LIVERY_BYTES
 const MAX_CUSTOM_LIVERY_DIM: int = _LiveryLoaderScript.MAX_CUSTOM_LIVERY_DIM
 
@@ -26,6 +26,10 @@ var _bus_data: Dictionary = {}
 var _last_profile_pax: int = -1
 var _last_profile_luggage: float = -1.0
 var _last_profile_fuel_ratio: float = -1.0
+var _last_profile_integrity_ratio: float = -1.0
+var _signals_connected: bool = false
+var _last_rev_cam_active: bool = false
+var _photo_mode_active: bool = false
 
 var _physics: _VehiclePhysicsScript = null
 var _bus_visual: Node3D = null
@@ -35,21 +39,7 @@ var _calibrator: _MaterialCalibratorScript = _MaterialCalibratorScript.new()
 var _livery_loader: _LiveryLoaderScript = _LiveryLoaderScript.new()
 var _cabin_optimizer: _CabinOptimizerScript = _CabinOptimizerScript.new()
 var _ray_interact: _RayInteractScript = _RayInteractScript.new()
-
-var _front_door_open: bool = false
-var _luggage_mode: int = GameConstants.LuggageDoorMode.CLOSED
-var _luggage_door_states: Array[bool] = [false, false, false, false, false, false]
-var _auto_kneel_active: bool = false
-var _last_reported_kneeling: bool = false
-var _headlights_on: bool = false
-var _high_beam_on: bool = false
-var _turn_dir: int = 0
-var _hazard_on: bool = false
-var _blink_timer: float = 0.0
-var _blink_on: bool = false
-var _wiper_level: int = 0
-var _horn_active: bool = false
-var _signals_connected: bool = false
+var _sys: _SystemsScript = _SystemsScript.new()
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -59,20 +49,19 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_set_signals_connected(false)
-	for sub: RefCounted in [_calibrator, _livery_loader, _cabin_optimizer, _ray_interact]:
+	for sub: RefCounted in [_calibrator, _livery_loader, _cabin_optimizer, _ray_interact, _sys]:
 		if sub != null: sub.call("cleanup")
-	_calibrator = null
-	_livery_loader = null
-	_cabin_optimizer = null
-	_ray_interact = null
-	_bus_visual = null
-	_cockpit_animator = null
-	_camera_rig = null
-	_physics = null
+	_calibrator = null; _livery_loader = null; _cabin_optimizer = null; _ray_interact = null; _sys = null
+	_bus_visual = null; _cockpit_animator = null; _camera_rig = null; _physics = null
 
 func _set_signals_connected(enable: bool) -> void:
 	if _signals_connected == enable or EventBus == null: return
-	for pair: Array in [[EventBus.settings_changed, _on_settings_changed], [EventBus.weather_changed, _on_weather_changed], [EventBus.bus_camera_mode_changed, _on_bus_camera_mode_changed]]:
+	for pair: Array in [
+		[EventBus.settings_changed, _on_settings_changed],
+		[EventBus.weather_changed, _on_weather_changed],
+		[EventBus.bus_camera_mode_changed, _on_bus_camera_mode_changed],
+		[EventBus.bus_collision_impact, _on_bus_collision_impact],
+	]:
 		var sig: Signal = pair[0] as Signal
 		var cb: Callable = pair[1] as Callable
 		if enable and not sig.is_connected(cb): sig.connect(cb)
@@ -84,7 +73,6 @@ func initialize_bus(bus_id: String = "") -> bool:
 	_ensure_subsystems()
 	_bus_data = _cabin_optimizer.resolve_bus_data(bus_id)
 	_bus_id = str(_bus_data.get("id", GameConstants.DEFAULT_PRIMARY_BUS_ID))
-
 	_physics.configure_from_bus_data(_bus_data)
 	_calibrator.clear_livery_bindings()
 	_bus_visual = _cabin_optimizer.instantiate_bus_visual(_physics, _bus_data, _bus_visual)
@@ -95,21 +83,18 @@ func initialize_bus(bus_id: String = "") -> bool:
 	_calibrator.setup_reflection_probe(_physics)
 	_calibrator.setup_contact_shadow_ao(_physics, _bus_data)
 	_calibrator.setup_headlight_spotlights(_physics, _bus_data)
+	_calibrator.setup_cabin_lights(_physics)
 	_cockpit_animator.bind_bus_nodes(_bus_visual, _physics, _bus_data)
 	_camera_rig.setup(_physics, _bus_visual, _bus_data)
+	_last_profile_fuel_ratio = -1.0
+	_last_profile_integrity_ratio = -1.0
 	apply_profile_settings()
 	_livery_loader.apply_initial_livery(_calibrator.get_shared_livery_material(), _calibrator.get_default_livery_texture(), _bus_data)
 	_update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
-	_calibrator.sync_headlights(_headlights_on, _high_beam_on)
-	_sync_animator_button_states()
+	_sys.emit_initial_states(_calibrator, _cockpit_animator, _physics)
 	if EventBus != null:
 		EventBus.bus_specs_updated.emit(get_specs_summary())
-		EventBus.bus_lights_changed.emit(_headlights_on, _high_beam_on, _turn_dir, _hazard_on)
-		EventBus.bus_wipers_changed.emit(_wiper_level)
-		EventBus.bus_doors_changed.emit(_front_door_open)
-		EventBus.bus_doors_state_changed.emit(_front_door_open, is_any_luggage_door_open())
-		EventBus.bus_luggage_doors_changed.emit(_luggage_mode_to_id(_luggage_mode), _luggage_door_states.duplicate())
-		EventBus.bus_kneeling_changed.emit(false, 0.0)
+		EventBus.bus_engine_state_changed.emit(_physics.get_engine_state(), _physics.is_engine_running())
 	return _bus_visual != null
 
 func _ensure_subsystems() -> void:
@@ -117,14 +102,14 @@ func _ensure_subsystems() -> void:
 	if _livery_loader == null: _livery_loader = _LiveryLoaderScript.new()
 	if _cabin_optimizer == null: _cabin_optimizer = _CabinOptimizerScript.new()
 	if _ray_interact == null: _ray_interact = _RayInteractScript.new()
+	if _sys == null: _sys = _SystemsScript.new()
 	_physics = _ensure_child("VehiclePhysics", _VehiclePhysicsScript) as _VehiclePhysicsScript
 	_cockpit_animator = _ensure_child("CockpitAnimator", _CockpitAnimatorScript) as _CockpitAnimatorScript
 	_camera_rig = _ensure_child("CameraRig", _CameraRigScript) as _CameraRigScript
 
 func _ensure_child(node_name: String, script_res: Script) -> Node:
 	var existing: Node = get_node_or_null(node_name)
-	if existing != null:
-		return existing
+	if existing != null: return existing
 	var created: Node = script_res.new() as Node
 	created.name = node_name
 	add_child(created)
@@ -133,7 +118,6 @@ func _ensure_child(node_name: String, script_res: Script) -> Node:
 # Delegated Getters & Submodule Facade API
 func apply_custom_livery(livery_path: String) -> bool:
 	return _livery_loader.apply_custom_livery(livery_path, _calibrator.get_shared_livery_material(), _calibrator.get_default_livery_texture(), _bus_data) if (_livery_loader != null and _calibrator != null) else false
-
 func get_active_livery_path() -> String: return _livery_loader.get_active_livery_path() if _livery_loader != null else GameConstants.DEFAULT_LIVERY_PATH
 func count_material_attribute_mismatches() -> int: return _calibrator.count_material_attribute_mismatches(_bus_visual) if _calibrator != null else 0
 func get_physics() -> _VehiclePhysicsScript: return _physics
@@ -150,7 +134,7 @@ func get_cabin_multimesh_stats() -> Dictionary: return _cabin_optimizer.get_cabi
 func get_socket_node(socket_name: String) -> Node3D: return _cabin_optimizer.get_socket_node(socket_name) if _cabin_optimizer != null else null
 func get_all_socket_names() -> PackedStringArray: return _cabin_optimizer.get_all_socket_names() if _cabin_optimizer != null else PackedStringArray()
 
-# Physics, Load, Gearbox & Pose Forwarders
+# Physics, Engine, Cruise, Durability, Load & Pose Forwarders
 func set_control_inputs(throttle: float, brake: float, steer: float) -> void:
 	if _physics != null: _physics.set_control_inputs(throttle, brake, steer)
 func set_wetness(wetness: float) -> void:
@@ -163,6 +147,32 @@ func set_auto_gear(gear: int) -> void:
 	if _physics != null: _physics.set_auto_gear(gear)
 func shift_manual_gear(delta: int) -> void:
 	if _physics != null: _physics.shift_manual_gear(delta)
+func start_engine() -> bool: return _physics.start_engine() if _physics != null else false
+func stop_engine() -> void:
+	if _physics != null: _physics.stop_engine()
+func toggle_engine() -> bool: return _physics.toggle_engine() if _physics != null else false
+func set_engine_running(running: bool) -> void:
+	if _physics != null: _physics.set_engine_running(running)
+func is_engine_running() -> bool: return _physics.is_engine_running() if _physics != null else false
+func get_engine_state() -> int: return _physics.get_engine_state() if _physics != null else GameConstants.EngineState.OFF
+func toggle_cruise_control() -> bool: return _physics.toggle_cruise_control() if _physics != null else false
+func set_cruise_control(enabled: bool) -> bool: return _physics.set_cruise_control(enabled) if _physics != null else false
+func adjust_cruise_speed(delta_kmh: float) -> float: return _physics.adjust_cruise_speed(delta_kmh) if _physics != null else 0.0
+func is_cruise_active() -> bool: return _physics.is_cruise_active() if _physics != null else false
+func get_cruise_target_kmh() -> float: return _physics.get_cruise_target_kmh() if _physics != null else 0.0
+func get_integrity_ratio() -> float: return _physics.get_integrity_ratio() if _physics != null else 1.0
+func set_integrity_ratio(ratio: float) -> void:
+	if _physics != null: _physics.set_integrity_ratio(ratio)
+func apply_emergency_service(fuel_ratio: float, integrity_ratio: float) -> void:
+	if _physics != null: _physics.apply_emergency_service(fuel_ratio, integrity_ratio)
+	sync_state_to_profile(true)
+func sync_state_to_profile(save_now: bool = false) -> void:
+	if ProfileState == null or _physics == null: return
+	ProfileState.set_bus_fuel_ratio(_physics.get_fuel_ratio(), _bus_id)
+	ProfileState.set_bus_integrity_ratio(_physics.get_integrity_ratio(), _bus_id)
+	_last_profile_fuel_ratio = ProfileState.get_bus_fuel_ratio(_bus_id)
+	_last_profile_integrity_ratio = ProfileState.get_bus_integrity_ratio(_bus_id)
+	if save_now: ProfileState.save_profile()
 func set_dynamic_load(passengers: int, luggage_kg: float, fuel_ratio: float) -> void:
 	if _physics == null: return
 	_physics.set_dynamic_load(passengers, luggage_kg, fuel_ratio)
@@ -174,139 +184,58 @@ func rescue_upright(safe_xf: Transform3D) -> void:
 	if _physics != null: _physics.rescue_upright(safe_xf)
 	if _camera_rig != null: _camera_rig.sync_immediate()
 
-# Doors, Luggage & Kneeling
-func toggle_front_door() -> bool: return set_front_door_open(not _front_door_open)
-func is_front_door_open() -> bool: return _front_door_open
-func get_luggage_doors_mode() -> int: return _luggage_mode
-func get_luggage_door_states() -> Array[bool]: return _luggage_door_states.duplicate()
+# Doors, Luggage, Kneeling, Lights, Cabin Lights, Wipers, Horn, Parking & Retarder
+func toggle_front_door() -> bool: return set_front_door_open(not _sys.front_door_open)
+func is_front_door_open() -> bool: return _sys.front_door_open if _sys != null else false
+func get_luggage_doors_mode() -> int: return _sys.luggage_mode if _sys != null else 0
+func get_luggage_door_states() -> Array[bool]: return _sys.luggage_door_states.duplicate() if _sys != null else []
 func is_kneeling() -> bool: return _physics.is_kneeling() if _physics != null else false
-func is_any_luggage_door_open() -> bool: return _luggage_door_states.has(true)
+func is_any_luggage_door_open() -> bool: return _sys.is_any_luggage_door_open() if _sys != null else false
 func toggle_all_luggage_doors() -> bool: return set_luggage_doors_mode(GameConstants.LuggageDoorMode.CLOSED if is_any_luggage_door_open() else GameConstants.LuggageDoorMode.ALL_OPEN)
-
-func set_front_door_open(open: bool) -> bool:
-	if _physics != null and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH: return false
-	if _front_door_open == open: return true
-	_front_door_open = open
-	if _physics != null: _physics.consume_air(0.15)
-	if _cockpit_animator != null: _cockpit_animator.set_front_door_target(_front_door_open)
-	var auto_kneel: bool = ProfileState.auto_kneel_on_door if ProfileState != null else true
-	if _front_door_open and auto_kneel and _physics != null and _physics.get_speed_kmh() < DOOR_SPEED_LOCK_KMH and not _physics.is_kneeling():
-		_auto_kneel_active = true
-		set_kneeling(true)
-	elif not _front_door_open and _auto_kneel_active:
-		_auto_kneel_active = false
-		set_kneeling(false)
-	_sync_animator_button_states()
-	if EventBus != null:
-		EventBus.bus_doors_changed.emit(_front_door_open or is_any_luggage_door_open())
-		EventBus.bus_doors_state_changed.emit(_front_door_open, is_any_luggage_door_open())
-	return true
-
+func set_front_door_open(open: bool) -> bool: return _sys.set_front_door_open(open, _physics, _cockpit_animator)
 func cycle_luggage_doors() -> int:
-	if _physics != null and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH: return _luggage_mode
-	set_luggage_doors_mode((_luggage_mode + 1) % 4)
-	return _luggage_mode
-
-func set_luggage_doors_mode(mode: int) -> bool:
-	if _physics != null and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH: return false
-	_luggage_mode = clampi(mode, GameConstants.LuggageDoorMode.CLOSED, GameConstants.LuggageDoorMode.ALL_OPEN)
-	var open_l: bool = (_luggage_mode == GameConstants.LuggageDoorMode.LEFT_ONLY or _luggage_mode == GameConstants.LuggageDoorMode.ALL_OPEN)
-	var open_r: bool = (_luggage_mode == GameConstants.LuggageDoorMode.RIGHT_ONLY or _luggage_mode == GameConstants.LuggageDoorMode.ALL_OPEN)
-	for i: int in range(3):
-		_luggage_door_states[i] = open_l
-		_luggage_door_states[i + 3] = open_r
-	if _physics != null: _physics.consume_air(0.08)
-	if _cockpit_animator != null: _cockpit_animator.set_luggage_targets(_luggage_door_states, true)
-	_sync_animator_button_states()
-	_emit_luggage_and_door_signals()
-	return true
-
-func toggle_single_luggage_door(idx: int) -> bool:
-	if idx < 0 or idx >= 6 or (_physics != null and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH): return false
-	_luggage_door_states[idx] = not _luggage_door_states[idx]
-	_luggage_mode = _infer_luggage_mode()
-	if _physics != null: _physics.consume_air(0.05)
-	if _cockpit_animator != null: _cockpit_animator.set_luggage_targets(_luggage_door_states, false)
-	_sync_animator_button_states()
-	_emit_luggage_and_door_signals()
-	return true
-
+	if _physics != null and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH: return _sys.luggage_mode
+	set_luggage_doors_mode((_sys.luggage_mode + 1) % 4)
+	return _sys.luggage_mode
+func set_luggage_doors_mode(mode: int) -> bool: return _sys.set_luggage_doors_mode(mode, _physics, _cockpit_animator)
+func toggle_single_luggage_door(idx: int) -> bool: return _sys.toggle_single_luggage_door(idx, _physics, _cockpit_animator)
 func toggle_kneeling() -> bool:
-	_auto_kneel_active = false
-	return set_kneeling(not (_physics.is_kneeling() if _physics != null else false))
-
-func set_kneeling(enabled: bool) -> bool:
-	if _physics == null or (enabled and _physics.get_speed_kmh() > DOOR_SPEED_LOCK_KMH): return false
-	_physics.set_kneeling(enabled)
-	var active_now: bool = _physics.is_kneeling()
-	_last_reported_kneeling = active_now
-	if EventBus != null: EventBus.bus_kneeling_changed.emit(active_now, GameConstants.KNEEL_OFFSET_M if active_now else 0.0)
-	return true
-
-# Lights, Wipers, Horn, Parking Brake & Retarder
-func toggle_headlights() -> void: set_headlights(not _headlights_on)
-func is_headlights_on() -> bool: return _headlights_on
-func toggle_high_beam() -> void: set_high_beam(not _high_beam_on)
-func is_high_beam_on() -> bool: return _high_beam_on
-func toggle_turn_left() -> void: set_turn_signal(0 if _turn_dir < 0 else -1)
-func toggle_turn_right() -> void: set_turn_signal(0 if _turn_dir > 0 else 1)
-func is_hazard_on() -> bool: return _hazard_on
-func cycle_wipers() -> void: set_wiper_level((_wiper_level + 1) % 4)
-func get_wiper_level() -> int: return _wiper_level
+	_sys.auto_kneel_active = false
+	return set_kneeling(not is_kneeling())
+func set_kneeling(enabled: bool) -> bool: return _sys.set_kneeling(enabled, _physics)
+func toggle_headlights() -> void: set_headlights(not _sys.headlights_on)
+func is_headlights_on() -> bool: return _sys.headlights_on if _sys != null else false
+func toggle_high_beam() -> void: set_high_beam(not _sys.high_beam_on)
+func is_high_beam_on() -> bool: return _sys.high_beam_on if _sys != null else false
+func set_headlights(on: bool) -> void: _sys.set_headlights(on, _calibrator, _cockpit_animator, _physics)
+func set_high_beam(on: bool) -> void: _sys.set_high_beam(on, _calibrator, _cockpit_animator, _physics)
+func set_flash_high_beam(active: bool) -> void: _sys.set_flash_high_beam(active, _calibrator)
+func cycle_cabin_lights() -> int:
+	set_cabin_light_mode((_sys.cabin_light_mode + 1) % 3)
+	return _sys.cabin_light_mode
+func set_cabin_light_mode(mode: int) -> void: _sys.set_cabin_light_mode(mode, _calibrator)
+func get_cabin_light_mode() -> int: return _sys.cabin_light_mode if _sys != null else 0
+func toggle_turn_left() -> void: set_turn_signal(0 if _sys.turn_dir < 0 else -1)
+func toggle_turn_right() -> void: set_turn_signal(0 if _sys.turn_dir > 0 else 1)
+func set_turn_signal(dir: int) -> void: _sys.set_turn_signal(dir)
+func is_hazard_on() -> bool: return _sys.hazard_on if _sys != null else false
+func toggle_hazard() -> void: _sys.toggle_hazard(_cockpit_animator, _physics)
+func cycle_wipers() -> void: set_wiper_level((_sys.wiper_level + 1) % 4)
+func get_wiper_level() -> int: return _sys.wiper_level if _sys != null else 0
+func set_wiper_level(level: int) -> void: _sys.set_wiper_level(level, _cockpit_animator, _physics)
+func set_horn_active(active: bool, horn_id: String = "air_horn") -> void: _sys.set_horn_active(active, horn_id)
 func toggle_parking_brake() -> void:
 	if _physics != null: set_parking_brake(not _physics.get_parking_brake())
-func cycle_retarder() -> void:
-	if _physics != null: set_retarder_level((_physics.get_retarder_level() + 1) % (GameConstants.RETARDER_MAX_LEVEL + 1))
-
-func set_headlights(on: bool) -> void:
-	_headlights_on = on
-	if not _headlights_on: _high_beam_on = false
-	if _calibrator != null: _calibrator.sync_headlights(_headlights_on, _high_beam_on)
-	_sync_animator_button_states()
-	if EventBus != null: EventBus.bus_lights_changed.emit(_headlights_on, _high_beam_on, _turn_dir, _hazard_on)
-
-func set_high_beam(on: bool) -> void:
-	_high_beam_on = on
-	if _high_beam_on and not _headlights_on: _headlights_on = true
-	if _calibrator != null: _calibrator.sync_headlights(_headlights_on, _high_beam_on)
-	_sync_animator_button_states()
-	if EventBus != null: EventBus.bus_lights_changed.emit(_headlights_on, _high_beam_on, _turn_dir, _hazard_on)
-
-func set_turn_signal(dir: int) -> void:
-	_turn_dir = clampi(dir, -1, 1)
-	if _turn_dir != 0:
-		_blink_timer = 0.0
-		_blink_on = true
-	if EventBus != null: EventBus.bus_lights_changed.emit(_headlights_on, _high_beam_on, _turn_dir, _hazard_on)
-
-func toggle_hazard() -> void:
-	_hazard_on = not _hazard_on
-	if _hazard_on:
-		_blink_timer = 0.0
-		_blink_on = true
-	_sync_animator_button_states()
-	if EventBus != null: EventBus.bus_lights_changed.emit(_headlights_on, _high_beam_on, _turn_dir, _hazard_on)
-
-func set_wiper_level(level: int) -> void:
-	_wiper_level = clampi(level, 0, 3)
-	if _cockpit_animator != null: _cockpit_animator.set_wiper_level(_wiper_level)
-	_sync_animator_button_states()
-	if EventBus != null: EventBus.bus_wipers_changed.emit(_wiper_level)
-
-func set_horn_active(active: bool, horn_id: String = "air_horn") -> void:
-	if _horn_active == active: return
-	_horn_active = active
-	if EventBus != null: EventBus.bus_horn_triggered.emit(horn_id, _horn_active)
-
 func set_parking_brake(enabled: bool) -> void:
 	if _physics == null: return
 	_physics.set_parking_brake(enabled)
-	_sync_animator_button_states()
-
+	_sys.sync_animator_buttons(_cockpit_animator, _physics)
+func cycle_retarder() -> void:
+	if _physics != null: set_retarder_level((_physics.get_retarder_level() + 1) % (GameConstants.RETARDER_MAX_LEVEL + 1))
 func set_retarder_level(level: int) -> void:
 	if _physics == null: return
 	_physics.set_retarder_level(level)
-	_sync_animator_button_states()
+	_sys.sync_animator_buttons(_cockpit_animator, _physics)
 
 # Profile Sync, Ray-OBB Delegation & Frame Update
 func apply_profile_settings() -> void:
@@ -315,11 +244,16 @@ func apply_profile_settings() -> void:
 		_physics.set_gearbox_mode(ProfileState.gearbox_mode)
 		var esc_val: Variant = ProfileState.get("esc_enabled")
 		_physics.set_driver_assists(ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled, bool(esc_val) if esc_val != null else true)
-		if _last_profile_pax != ProfileState.passenger_count or not is_equal_approx(_last_profile_luggage, ProfileState.luggage_mass_kg) or not is_equal_approx(_last_profile_fuel_ratio, ProfileState.fuel_fill_ratio):
+		var prof_fuel: float = ProfileState.get_bus_fuel_ratio(_bus_id)
+		if _last_profile_pax != ProfileState.passenger_count or not is_equal_approx(_last_profile_luggage, ProfileState.luggage_mass_kg) or not is_equal_approx(_last_profile_fuel_ratio, prof_fuel):
 			_last_profile_pax = ProfileState.passenger_count
 			_last_profile_luggage = ProfileState.luggage_mass_kg
-			_last_profile_fuel_ratio = ProfileState.fuel_fill_ratio
-			_physics.set_dynamic_load(ProfileState.passenger_count, ProfileState.luggage_mass_kg, ProfileState.fuel_fill_ratio)
+			_last_profile_fuel_ratio = prof_fuel
+			_physics.set_dynamic_load(ProfileState.passenger_count, ProfileState.luggage_mass_kg, prof_fuel)
+		var prof_hp: float = ProfileState.get_bus_integrity_ratio(_bus_id)
+		if not is_equal_approx(_last_profile_integrity_ratio, prof_hp):
+			_last_profile_integrity_ratio = prof_hp
+			_physics.set_integrity_ratio(prof_hp)
 	if _camera_rig != null:
 		_camera_rig.set_mirrors_enabled(ProfileState.mirrors_enabled)
 		_camera_rig.set_right_pip_enabled(ProfileState.right_pip_mirror_enabled)
@@ -334,57 +268,39 @@ func try_interact_exterior_screen_pos(screen_pos: Vector2, cam: Camera3D) -> boo
 
 func _process(delta: float) -> void:
 	var dt: float = clampf(delta, 0.0001, 0.05)
-	if _hazard_on or _turn_dir != 0:
-		_blink_timer += dt
-		if _blink_timer >= TURN_BLINK_INTERVAL_SEC:
-			_blink_timer -= TURN_BLINK_INTERVAL_SEC
-			_blink_on = not _blink_on
-	else:
-		_blink_timer = 0.0
-		_blink_on = false
+	if _sys != null: _sys.tick(dt, _physics)
 	if _physics == null: return
-	var cur_kneel: bool = _physics.is_kneeling()
-	if cur_kneel != _last_reported_kneeling:
-		_last_reported_kneeling = cur_kneel
-		if not cur_kneel: _auto_kneel_active = false
-		if EventBus != null: EventBus.bus_kneeling_changed.emit(cur_kneel, GameConstants.KNEEL_OFFSET_M if cur_kneel else 0.0)
-	if _cockpit_animator != null:
-		var tel: Dictionary = _physics.get_telemetry_snapshot()
+	var tel: Dictionary = _physics.get_telemetry_snapshot()
+	var is_rev: bool = (str(tel.get("gear_label", "N")) == "R")
+	if _camera_rig != null and is_rev != _last_rev_cam_active:
+		_last_rev_cam_active = is_rev
+		_camera_rig.set_reverse_cam_active(is_rev)
+	if _cockpit_animator != null and _sys != null:
 		var brake_lit: bool = (float(tel.get("brake", 0.0)) > 0.05) or (int(tel.get("retarder_level", 0)) > 0 and float(tel.get("speed_kmh", 0.0)) > 6.0)
-		_cockpit_animator.set_lights_state(_headlights_on, _high_beam_on, _turn_dir, _hazard_on, _blink_on, brake_lit, str(tel.get("gear_label", "N")) == "R")
+		_cockpit_animator.set_lights_state(_sys.headlights_on or _sys.flash_high_beam, _sys.high_beam_on or _sys.flash_high_beam, _sys.turn_dir, _sys.hazard_on, _sys.blink_on, brake_lit, is_rev)
 		_cockpit_animator.update_animation(dt)
 
-func _sync_animator_button_states() -> void:
-	if _cockpit_animator == null: return
-	var park_on: bool = _physics.get_parking_brake() if _physics != null else true
-	var ret_on: bool = (_physics.get_retarder_level() > 0) if _physics != null else false
-	_cockpit_animator.set_button_active_states(_headlights_on, _high_beam_on, _hazard_on, _wiper_level > 0, _front_door_open, is_any_luggage_door_open(), park_on, ret_on)
-
-func _emit_luggage_and_door_signals() -> void:
-	if EventBus == null: return
-	var any_lugg: bool = is_any_luggage_door_open()
-	EventBus.bus_luggage_doors_changed.emit(_luggage_mode_to_id(_luggage_mode), _luggage_door_states.duplicate())
-	EventBus.bus_doors_changed.emit(_front_door_open or any_lugg)
-	EventBus.bus_doors_state_changed.emit(_front_door_open, any_lugg)
-
-func _infer_luggage_mode() -> int:
-	var any_l: bool = _luggage_door_states[0] or _luggage_door_states[1] or _luggage_door_states[2]
-	var any_r: bool = _luggage_door_states[3] or _luggage_door_states[4] or _luggage_door_states[5]
-	if any_l and any_r: return GameConstants.LuggageDoorMode.ALL_OPEN
-	if any_r: return GameConstants.LuggageDoorMode.RIGHT_ONLY
-	if any_l: return GameConstants.LuggageDoorMode.LEFT_ONLY
-	return GameConstants.LuggageDoorMode.CLOSED
-
-func _luggage_mode_to_id(mode: int) -> String: return LUGGAGE_MODE_IDS[mode] if (mode >= 0 and mode < LUGGAGE_MODE_IDS.size()) else "CLOSED"
 func _on_settings_changed() -> void: apply_profile_settings()
+func _on_bus_collision_impact(intensity: float, _integrity_ratio: float, _impact_pos: Vector3) -> void:
+	if _camera_rig != null: _camera_rig.trigger_collision_shake(intensity)
 func _on_bus_camera_mode_changed(_mode_id: String) -> void:
-	if _camera_rig != null: _update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
-
+	if _camera_rig != null and not _photo_mode_active: _update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
+func set_photo_mode_active(active: bool) -> void:
+	_photo_mode_active = active
+	if active:
+		if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(true)
+		if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(true)
+	elif _camera_rig != null:
+		_update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
+func step_photo_mode_animation(dt: float) -> void:
+	if _cockpit_animator == null or _sys == null: return
+	var safe_dt: float = clampf(dt, 0.0001, 0.05)
+	_cockpit_animator.set_lights_state(_sys.headlights_on or _sys.flash_high_beam, _sys.high_beam_on or _sys.flash_high_beam, _sys.turn_dir, _sys.hazard_on, _sys.blink_on, false, false)
+	_cockpit_animator.update_animation(safe_dt)
 func _update_cabin_visibility_for_camera(cam_mode: int) -> void:
 	var is_1p: bool = (cam_mode == GameConstants.CameraMode.COCKPIT_1P)
 	if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(not is_1p)
 	if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(is_1p)
-
 func _on_weather_changed(weather_id: String, rain_intensity: float) -> void:
 	var clean: String = weather_id.strip_edges().to_lower()
 	var wet: float = clampf(rain_intensity, 0.0, 1.0)

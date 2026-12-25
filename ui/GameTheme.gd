@@ -81,27 +81,31 @@ static var _skin_tex_cache: Dictionary = {}
 static var _icon_atlas_tex: Texture2D = null
 
 
+static func _load_font_batched(path: String) -> Font:
+	if not ResourceLoader.exists(path): return null
+	var f: Font = ResourceLoader.load(path) as Font
+	if f is FontFile:
+		(f as FontFile).subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	return f
+
+
 static func get_font_display_bold() -> Font:
-	if _font_display_bold == null and ResourceLoader.exists(FONT_DISPLAY_BOLD_PATH):
-		_font_display_bold = ResourceLoader.load(FONT_DISPLAY_BOLD_PATH) as Font
+	if _font_display_bold == null: _font_display_bold = _load_font_batched(FONT_DISPLAY_BOLD_PATH)
 	return _font_display_bold if _font_display_bold != null else ThemeDB.fallback_font
 
 
 static func get_font_display_semibold() -> Font:
-	if _font_display_semibold == null and ResourceLoader.exists(FONT_DISPLAY_SEMIBOLD_PATH):
-		_font_display_semibold = ResourceLoader.load(FONT_DISPLAY_SEMIBOLD_PATH) as Font
+	if _font_display_semibold == null: _font_display_semibold = _load_font_batched(FONT_DISPLAY_SEMIBOLD_PATH)
 	return _font_display_semibold if _font_display_semibold != null else ThemeDB.fallback_font
 
 
 static func get_font_body_bold() -> Font:
-	if _font_body_bold == null and ResourceLoader.exists(FONT_BODY_BOLD_PATH):
-		_font_body_bold = ResourceLoader.load(FONT_BODY_BOLD_PATH) as Font
+	if _font_body_bold == null: _font_body_bold = _load_font_batched(FONT_BODY_BOLD_PATH)
 	return _font_body_bold if _font_body_bold != null else ThemeDB.fallback_font
 
 
 static func get_font_body_semibold() -> Font:
-	if _font_body_semibold == null and ResourceLoader.exists(FONT_BODY_SEMIBOLD_PATH):
-		_font_body_semibold = ResourceLoader.load(FONT_BODY_SEMIBOLD_PATH) as Font
+	if _font_body_semibold == null: _font_body_semibold = _load_font_batched(FONT_BODY_SEMIBOLD_PATH)
 	return _font_body_semibold if _font_body_semibold != null else ThemeDB.fallback_font
 
 
