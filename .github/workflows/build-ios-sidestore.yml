@@ -190,8 +190,10 @@ jobs:
           IPA_PATH="dist/${IPA_NAME}"
           IPA_BYTES="$(python3 -c 'import os, sys; print(os.path.getsize(sys.argv[1]))' "$IPA_PATH")"
           IPA_MB="$(python3 -c 'import sys; print(f"{int(sys.argv[1]) / (1024 * 1024):.2f}")' "$IPA_BYTES")"
+          IPA_BUILD_VERSION="$(python3 -c 'import plistlib, sys, zipfile; zf = zipfile.ZipFile(sys.argv[1], "r"); pl = [n for n in zf.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist") and n.count("/") == 2]; assert pl, "Missing Info.plist"; bv = str(plistlib.loads(zf.read(pl[0])).get("CFBundleVersion", "")).strip(); assert bv, "Missing CFBundleVersion"; print(bv)' "$IPA_PATH")"
           echo "ipa_bytes=${IPA_BYTES}" >> "$GITHUB_OUTPUT"
-          echo "[SIZE] ${IPA_NAME}: ${IPA_BYTES} bytes (${IPA_MB} MB) / budget ${MAX_BASE_BYTES} bytes (150.00 MB)"
+          echo "ipa_build_version=${IPA_BUILD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "[SIZE] ${IPA_NAME}: ${IPA_BYTES} bytes (${IPA_MB} MB), CFBundleVersion=${IPA_BUILD_VERSION} / budget ${MAX_BASE_BYTES} bytes (150.00 MB)"
           if [ "$IPA_BYTES" -ge "$MAX_BASE_BYTES" ]; then
             echo "[FAIL] Base iOS IPA exceeded hard < 150 MB budget (${IPA_BYTES} >= ${MAX_BASE_BYTES})!"
             exit 1
@@ -232,6 +234,7 @@ jobs:
           BUILD_DATE: ${{ steps.meta.outputs.build_date }}
           IPA_NAME: ${{ steps.meta.outputs.ipa_name }}
           IPA_BYTES: ${{ steps.size_gate.outputs.ipa_bytes }}
+          IPA_BUILD_VERSION: ${{ steps.size_gate.outputs.ipa_build_version }}
         run: |
           set -euo pipefail
           git fetch origin main
@@ -247,6 +250,8 @@ jobs:
           build_date = os.environ["BUILD_DATE"]
           ipa_name = os.environ["IPA_NAME"]
           ipa_bytes = int(os.environ["IPA_BYTES"])
+          ipa_build_version = os.environ["IPA_BUILD_VERSION"].strip()
+          assert ipa_build_version, "IPA_BUILD_VERSION must not be empty"
           download_url = f"https://github.com/{repo_slug}/releases/download/{tag_name}/{ipa_name}"
 
           with open("apps.json", "r", encoding="utf-8") as f:
@@ -261,6 +266,7 @@ jobs:
           existing = next((v for v in versions if v.get("version") == version), None)
 
           if existing is not None:
+              existing["buildVersion"] = ipa_build_version
               existing["date"] = build_date
               existing["downloadURL"] = download_url
               existing["size"] = ipa_bytes
@@ -270,7 +276,7 @@ jobs:
               ver_desc = f"Bus Simulator Viet Nam {tag_name} Market Test build."
               versions.insert(0, {
                   "version": version,
-                  "buildVersion": str(len(versions) + 1),
+                  "buildVersion": ipa_build_version,
                   "date": build_date,
                   "localizedDescription": ver_desc,
                   "downloadURL": download_url,
