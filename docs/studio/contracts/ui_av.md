@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.23` | **Owners:** `eng-ux-av`, `eng-platform-devops`
+> **Active Version:** `0.1.24` | **Owners:** `eng-ux-av`, `eng-platform-devops`
 
 ---
 
@@ -31,9 +31,11 @@
 
 ---
 
-## 3. Leak-Free Audio (`world/AudioManager.gd`)
-- `14` synthesized WAV streams (`world/AudioManager.gd` `377` L Thin Facade -> `world/audio/{AudioEngineLayer,AudioSfxLayer}.gd`) bound once to dedicated `AudioStreamPlayer`s (`0` runtime `.stream` hot-swaps per `BUG-V0112-WASAPI-LEAK`, `0` ObjectDB/Resource leaks on Dummy & Live WASAPI): diesel RPM/load, turbo, `engine_starter.wav`, `collision_impact.wav`, air-brake release, retarder, door/luggage, suspension bumps, and **3 distinct VN Horn modes** (`horn_1`, `horn_2`, `horn_3`).
-- Separate `master_volume`, `engine_volume`, and `sfx_volume` mix; `_on_settings_changed()` syncs `selected_horn_idx` whenever idle (`AUDIT-V0116-P2-03`). Engine/turbo/idle layers fade strictly silent when `EngineState.OFF`.
+## 3. Leak-Free Real-Sample Audio (`world/AudioManager.gd` — `v0.1.24`)
+- `32` audio streams (`23` mastered OGG Vorbis `~740 KB` + `9` preserved WAVs) via `world/AudioManager.gd` (`< 400` L Thin Facade) -> `world/audio/{AudioBusRig,AudioEngineLayer,AudioSfxLayer}.gd`, all bound ONCE to dedicated fixed `AudioStreamPlayer`s (`0` runtime `.stream` hot-swaps per `BUG-V0112-WASAPI-LEAK`, `0` ObjectDB/Resource/AudioServer bus leaks on Dummy & Live WASAPI).
+- **Real-Time 1P/3P DSP (`AudioBusRig.gd`):** Dynamic `BSVN_Exterior` (`LPF 1580 Hz` + `EQ6` cabin floor warmth + tight `0.11` wet early reflections + `-2.0 dB` in `COCKPIT_1P`; transparent bypassed DSP in `3P`) and `BSVN_Cockpit` (`0 dB` in `1P`, `-14 dB` in `3P`), smoothly interpolated over `~165 ms` on `EventBus.bus_camera_mode_changed`.
+- **Engine v4 (`AudioEngineLayer.gd`, `17` players):** `6` unloaded RPM bands (`602..2200 RPM`) + `5` heavy-load/exhaust bark bands (`602..2050 RPM`, responsive to both uphill load and stationary `N`/`P` free-revving, `<= 4` active decoders at any instant), off-throttle `engine_brake_decel`, Founder-approved ultra-soft airflow `turbo_spool` (`<= 0.14` gain) + soft lift-off `turbo_flutter`, 3-level `retarder_whine`, real adapted `engine_start.ogg` (`3.20s` seamless catch/flare handoff), and real compression `engine_stop.ogg` (`2.20s` strictly on `RUNNING -> OFF`).
+- **Real 3 Horns, Synchronized Wipers & 1P/3P Rain (`AudioSfxLayer.gd`, `15` players):** `3` dedicated distinct horn players (`horn_1` `horn_air.ogg` Còi Hơi, `horn_2` `horn_ngan.ogg` Còi Ngân VN, `horn_3` `horn_city.ogg` Còi Phố), Wiener-denoised `wiper_up`/`wiper_down` phase-locked to `CockpitAnimator` (`0.45/1.05/1.65 Hz`), stereo thunder-free `rain_exterior_3p`/`rain_interior_1p` crossfading live with camera mode & `EventBus.weather_changed`, plus `8` preserved pneumatic/cabin/collision one-shots. Separate `master_volume`, `engine_volume`, and `sfx_volume` mix; `_on_settings_changed()` syncs `selected_horn_idx` whenever idle (`AUDIT-V0116-P2-03`).
 
 ---
 

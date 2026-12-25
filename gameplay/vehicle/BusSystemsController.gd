@@ -24,11 +24,13 @@ var blink_timer: float = 0.0
 var blink_on: bool = false
 var wiper_level: int = 0
 var horn_active: bool = false
+var active_horn_id: String = "horn_1"
 
 
 func cleanup() -> void:
 	flash_high_beam = false
 	horn_active = false
+	active_horn_id = "horn_1"
 
 
 func is_any_luggage_door_open() -> bool:
@@ -194,9 +196,11 @@ func set_wiper_level(level: int, animator: Node, physics: Node) -> void:
 
 
 func set_horn_active(active: bool, horn_id: String = "air_horn") -> void:
-	if horn_active == active:
+	if horn_active == active and (not active or active_horn_id == horn_id):
 		return
 	horn_active = active
+	if active:
+		active_horn_id = horn_id
 	if EventBus != null:
 		EventBus.bus_horn_triggered.emit(horn_id, horn_active)
 

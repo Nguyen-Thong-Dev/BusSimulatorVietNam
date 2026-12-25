@@ -174,19 +174,19 @@ func _run_all() -> void:
 	var loc_diag: String = "missing"
 	if loc != null:
 		var def_lang: String = str(loc.call("get_language"))
-		var sub_vi: String = str(loc.call("t", "app_subtitle_v0123"))
+		var sub_vi: String = str(loc.call("t", "app_subtitle_v0124"))
 		var zone_vi: String = str(loc.call("get_zone_label", "highway"))
 		var vnd_fmt: String = str(loc.call("format_vnd", 25000000, true))
 		var tips_vi: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "en", false)
-		var sub_en: String = str(loc.call("t", "app_subtitle_v0123"))
+		var sub_en: String = str(loc.call("t", "app_subtitle_v0124"))
 		var zone_en: String = str(loc.call("get_zone_label", "highway"))
 		var tips_en: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "vi", false)
 		loc_ok = (
 			def_lang == "vi"
-			and sub_vi == "Xe Khách 45 Chỗ - v0.1.23"
-			and sub_en.contains("v0.1.23")
+			and sub_vi == "Xe Khách 45 Chỗ - v0.1.24"
+			and sub_en.contains("v0.1.24")
 			and zone_vi == "Quốc Lộ 4 Làn"
 			and zone_en == "4-Lane Highway"
 			and vnd_fmt == "25.000.000 đ"
@@ -205,8 +205,8 @@ func _run_all() -> void:
 		eb.emit_signal("ui_sfx_requested", "ui_confirm")
 
 	_check(
-		"Check 1a: project.godot version 0.1.23, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		cfg_ver == "0.1.23" and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		"Check 1a: project.godot version 0.1.24, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
+		cfg_ver == "0.1.24" and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = (cfg_ver == "0.1.23" and splash_sub_txt.contains("v0.1.23"))
+				splash_sub_ok = (cfg_ver == "0.1.24" and splash_sub_txt.contains("v0.1.24"))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")
@@ -505,7 +505,7 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.23 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
+		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.24 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
 		splash_pure_2d and splash_sub_ok and slides_loaded_cnt == 3 and emblem_loaded and warmed_shaders >= 57 and queue_first_path == "res://scenes/MainMenu.tscn" and splash_clean_orphans,
 		"pure2d=%s sub='%s' slides=%d/3 emblem=%s shaders=%d q0='%s' clean=%s" % [
 			str(splash_pure_2d), splash_sub_txt, slides_loaded_cnt, str(emblem_loaded),
@@ -910,7 +910,7 @@ func _run_all() -> void:
 		hud_diag
 	)
 
-	# Check 6b: AudioManager 12/12 streams + 3 horn modes (horn_1/2/3) with 0 stream swaps + volume mix
+	# Check 6b: AudioManager >= 12 streams + 3 distinct real horn players (horn_1/2/3, 0 stream swaps) + volume mix
 	var audio_streams_cnt: int = -1
 	var horns_ok: bool = false
 	var vol_mix_ok: bool = false
@@ -920,36 +920,45 @@ func _run_all() -> void:
 		audio_streams_cnt = int(audio_mgr.call("get_loaded_stream_count"))
 		var horn_player: AudioStreamPlayer = audio_mgr.get("_horn_player") as AudioStreamPlayer
 		var init_stream: AudioStream = horn_player.stream if horn_player != null else null
-		if horn_player != null and init_stream != null:
+		var sfx_layer: RefCounted = audio_mgr.call("get_sfx_layer") as RefCounted if audio_mgr.has_method("get_sfx_layer") else null
+		var hp1: AudioStreamPlayer = sfx_layer.call("get_horn_player_by_id", "horn_1") as AudioStreamPlayer if (sfx_layer != null and sfx_layer.has_method("get_horn_player_by_id")) else horn_player
+		var hp2: AudioStreamPlayer = sfx_layer.call("get_horn_player_by_id", "horn_2") as AudioStreamPlayer if (sfx_layer != null and sfx_layer.has_method("get_horn_player_by_id")) else horn_player
+		var hp3: AudioStreamPlayer = sfx_layer.call("get_horn_player_by_id", "horn_3") as AudioStreamPlayer if (sfx_layer != null and sfx_layer.has_method("get_horn_player_by_id")) else horn_player
+		var st1: AudioStream = hp1.stream if hp1 != null else null
+		var st2: AudioStream = hp2.stream if hp2 != null else null
+		var st3: AudioStream = hp3.stream if hp3 != null else null
+		if horn_player != null and init_stream != null and st1 != null and st2 != null and st3 != null:
 			eb.emit_signal("bus_horn_triggered", "horn_1", true)
 			await process_frame
 			var h1_id: String = str(audio_mgr.call("get_active_horn_id"))
-			var h1_pitch: float = horn_player.pitch_scale
-			var h1_same: bool = (horn_player.stream == init_stream)
+			var h1_same: bool = (hp1.stream == st1 and horn_player.stream == init_stream)
 
 			eb.emit_signal("bus_horn_triggered", "horn_2", true)
 			await process_frame
 			var h2_id: String = str(audio_mgr.call("get_active_horn_id"))
-			var h2_pitch: float = horn_player.pitch_scale
-			var h2_same: bool = (horn_player.stream == init_stream)
+			var h2_same: bool = (hp2.stream == st2 and horn_player.stream == init_stream)
 
 			eb.emit_signal("bus_horn_triggered", "horn_3", true)
 			await process_frame
 			var h3_id: String = str(audio_mgr.call("get_active_horn_id"))
-			var h3_pitch: float = horn_player.pitch_scale
-			var h3_same: bool = (horn_player.stream == init_stream)
+			var h3_same: bool = (hp3.stream == st3 and horn_player.stream == init_stream)
 
 			eb.emit_signal("bus_horn_triggered", "horn_3", false)
 			await process_frame
 
+			var distinct_streams: bool = (st1 != st2 and st2 != st3 and st1 != st3)
 			horns_ok = (
-				h1_id == "horn_1" and is_equal_approx(h1_pitch, 1.00) and h1_same
-				and h2_id == "horn_2" and h2_pitch >= 1.12 and h2_same
-				and h3_id == "horn_3" and is_equal_approx(h3_pitch, 0.78) and h3_same
+				h1_id == "horn_1" and h1_same
+				and h2_id == "horn_2" and h2_same
+				and h3_id == "horn_3" and h3_same
+				and distinct_streams
 			)
-			audio_diag = "streams=%d/12 h1=(%s,%.2f,%s) h2=(%s,%.2f,%s) h3=(%s,%.2f,%s)" % [
-				audio_streams_cnt, h1_id, h1_pitch, str(h1_same), h2_id, h2_pitch, str(h2_same), h3_id, h3_pitch, str(h3_same)
+			audio_diag = "streams=%d h1=(%s,%s) h2=(%s,%s) h3=(%s,%s) distinct=%s" % [
+				audio_streams_cnt, h1_id, str(h1_same), h2_id, str(h2_same), h3_id, str(h3_same), str(distinct_streams)
 			]
+		hp1 = null; hp2 = null; hp3 = null
+		st1 = null; st2 = null; st3 = null
+		sfx_layer = null
 		horn_player = null
 		init_stream = null
 

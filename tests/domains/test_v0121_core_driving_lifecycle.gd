@@ -64,7 +64,7 @@ func _run_all() -> void:
 		if p.contains("template"): has_tpl = true
 	_check(
 		"Check 1: Version >= 0.1.21 parity & BusRegistry excludes unused template_livery_path (SCEN-v0.1.17-P2-02)",
-		(cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
+		(cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
 		"ver=%s sub='%s' has_tpl=%s preloads=%d" % [cfg_ver, sub_vi, str(has_tpl), preloads.size()]
 	)
 
@@ -282,8 +282,8 @@ func _run_all() -> void:
 	var pwr_full: float = float(phys.call("get_power_scale"))
 	var aud_streams: int = int(audio_mgr.call("get_loaded_stream_count")) if audio_mgr != null else -1
 	_check(
-		"Check 8: Auto-Cancel Blinker (incl. AUDIT-P1-01 manual cancel clear), Damage Power Loss & 14 Streams",
-		stay_on_straight and cancelled_ok and pwr_low < 0.90 and pwr_low >= 0.70 and is_equal_approx(pwr_full, 1.0) and aud_streams == 14,
+		"Check 8: Auto-Cancel Blinker (incl. AUDIT-P1-01 manual cancel clear), Damage Power Loss & >= 14 Streams",
+		stay_on_straight and cancelled_ok and pwr_low < 0.90 and pwr_low >= 0.70 and is_equal_approx(pwr_full, 1.0) and aud_streams >= 14,
 		"stay=%s cancel=%s pwr=%.2f/%.2f streams=%d" % [str(stay_on_straight), str(cancelled_ok), pwr_low, pwr_full, aud_streams]
 	)
 

@@ -16,6 +16,7 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0121": {"vi": "Xe Khách 45 Chỗ - v0.1.21", "en": "45-Seat Touring Coach - v0.1.21"},
 	"app_subtitle_v0122": {"vi": "Xe Khách 45 Chỗ - v0.1.22", "en": "45-Seat Touring Coach - v0.1.22"},
 	"app_subtitle_v0123": {"vi": "Xe Khách 45 Chỗ - v0.1.23", "en": "45-Seat Touring Coach - v0.1.23"},
+	"app_subtitle_v0124": {"vi": "Xe Khách 45 Chỗ - v0.1.24", "en": "45-Seat Touring Coach - v0.1.24"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
@@ -174,9 +175,9 @@ const STRINGS: Dictionary = {
 	"set_vol_sfx": {"vi": "Hiệu ứng & Còi", "en": "Effects & Horn"},
 	"set_ui_sfx": {"vi": "Âm thanh bấm nút", "en": "UI Click Sound"},
 	"set_default_horn": {"vi": "Kiểu còi mặc định", "en": "Default Horn"},
-	"horn_1_label": {"vi": "1 - Còi Hơi Chuẩn", "en": "1 - Standard Air"},
-	"horn_2_label": {"vi": "2 - Còi Ngân Cao", "en": "2 - High Melody"},
-	"horn_3_label": {"vi": "3 - Còi Đôi Trầm", "en": "3 - Deep Dual"},
+	"horn_1_label": {"vi": "1 - Còi Hơi", "en": "1 - Air Horn"},
+	"horn_2_label": {"vi": "2 - Còi Ngân", "en": "2 - VN Melody"},
+	"horn_3_label": {"vi": "3 - Còi Phố", "en": "3 - City Horn"},
 
 	"set_language": {"vi": "Ngôn ngữ", "en": "Language"},
 	"set_departure_time": {"vi": "Thời điểm", "en": "Time of Day"},
@@ -416,7 +417,7 @@ const LOADING_TIPS_VI: Array[String] = [
 	"Bạn có thể tự thiết kế Skin nhà xe PNG 2048x2048 rồi chép vào thư mục user://liveries/ để dán ngay trong Gara.",
 	"Hệ thống bầu hơi ECAS 6 bóng sẽ tự động hạ gầm 6 cm khi mở cửa trước giúp hành khách lên xuống dễ dàng.",
 	"Khi mặt đường ướt sau mưa, quãng đường phanh tăng hơn 45% - hãy giữ khoảng cách và vào cua sớm hơn.",
-	"Dùng cụm 3 nút Còi (1-2-3) bên trái để chuyển đổi giữa còi hơi chuẩn, còi ngân cao và còi đôi trầm đặc trưng."
+	"Dùng cụm 3 nút Còi (1-2-3) bên trái để chuyển đổi giữa còi hơi, còi ngân và còi phố đặc trưng."
 ]
 
 const LOADING_TIPS_EN: Array[String] = [
@@ -427,7 +428,7 @@ const LOADING_TIPS_EN: Array[String] = [
 	"Drop custom 2048x2048 PNG coach liveries into user://liveries/ and preview them live on the 3D Garage turntable.",
 	"ECAS 6-bellows air suspension automatically kneels 6 cm when opening the front door for easier boarding.",
 	"Wet post-rain asphalt increases braking distance by over 45% - brake earlier and steer smoothly through corners.",
-	"Expand the left Horn buttons (1-2-3) to switch between Standard Air Horn, High Melody Horn, and Deep Dual Horn."
+	"Expand the left Horn buttons (1-2-3) to switch between Air Horn, VN Melody, and City Horn."
 ]
 
 

@@ -28,8 +28,12 @@ func _ready() -> void:
 	)
 	_load_streams()
 	_create_players()
-	if EventBus != null and not EventBus.ui_sfx_requested.is_connected(_on_ui_sfx_requested):
-		EventBus.ui_sfx_requested.connect(_on_ui_sfx_requested)
+	sync_master_bus_volume()
+	if EventBus != null:
+		if not EventBus.ui_sfx_requested.is_connected(_on_ui_sfx_requested):
+			EventBus.ui_sfx_requested.connect(_on_ui_sfx_requested)
+		if not EventBus.settings_changed.is_connected(_on_settings_changed):
+			EventBus.settings_changed.connect(_on_settings_changed)
 
 
 func _notification(what: int) -> void:
@@ -38,11 +42,24 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
-	if EventBus != null and EventBus.ui_sfx_requested.is_connected(_on_ui_sfx_requested):
-		EventBus.ui_sfx_requested.disconnect(_on_ui_sfx_requested)
+	if EventBus != null:
+		if EventBus.ui_sfx_requested.is_connected(_on_ui_sfx_requested):
+			EventBus.ui_sfx_requested.disconnect(_on_ui_sfx_requested)
+		if EventBus.settings_changed.is_connected(_on_settings_changed):
+			EventBus.settings_changed.disconnect(_on_settings_changed)
 	_stop_all(true)
 	_players.clear()
 	_streams.clear()
+
+
+func sync_master_bus_volume() -> void:
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx < 0:
+		return
+	var vol: float = clampf(ProfileState.master_volume if ProfileState != null else 0.85, 0.0, 1.0)
+	AudioServer.set_bus_mute(master_idx, vol <= 0.001)
+	if vol > 0.001:
+		AudioServer.set_bus_volume_db(master_idx, linear_to_db(vol))
 
 
 func play(sfx_id: String = "ui_click") -> void:
@@ -55,15 +72,15 @@ func play(sfx_id: String = "ui_click") -> void:
 			return
 		master_vol = clampf(ProfileState.master_volume, 0.0, 1.0)
 		sfx_vol = clampf(ProfileState.sfx_volume, 0.0, 1.0)
-	var eff_vol: float = master_vol * sfx_vol
-	if eff_vol <= 0.005:
+	# Master bus already applies master_vol globally; scale UI player strictly by sfx_vol (no master_vol^2)
+	if master_vol <= 0.005 or sfx_vol <= 0.005:
 		return
 	var key: String = _normalize_key(sfx_id)
 	var p: AudioStreamPlayer = _players.get(key, null) as AudioStreamPlayer
 	if p == null or not is_instance_valid(p) or p.stream == null:
 		return
 	p.stop()
-	p.volume_db = linear_to_db(clampf(eff_vol * 0.65, 0.0001, 1.0))
+	p.volume_db = linear_to_db(clampf(sfx_vol * 0.65, 0.0001, 1.0))
 	p.pitch_scale = _pitch_for_key(sfx_id)
 	p.play()
 
@@ -143,3 +160,7 @@ func _stop_all(clear_streams: bool) -> void:
 
 func _on_ui_sfx_requested(sfx_id: String) -> void:
 	play(sfx_id)
+
+
+func _on_settings_changed() -> void:
+	sync_master_bus_volume()

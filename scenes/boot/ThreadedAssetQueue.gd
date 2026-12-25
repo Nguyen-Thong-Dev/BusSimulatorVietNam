@@ -20,9 +20,32 @@ const FALLBACK_BUS_ROUTE_ASSETS: Array[String] = [
 ]
 
 const CORE_AUDIO_ASSETS: Array[String] = [
-	"res://assets/audio/diesel_idle.wav",
-	"res://assets/audio/diesel_load.wav",
-	"res://assets/audio/turbo_whistle.wav",
+	# Engine v4 (16 real-sample OGGs)
+	"res://assets/audio/engine_rpm_0600_idle.ogg",
+	"res://assets/audio/engine_rpm_0850.ogg",
+	"res://assets/audio/engine_rpm_1150.ogg",
+	"res://assets/audio/engine_rpm_1500.ogg",
+	"res://assets/audio/engine_rpm_1900.ogg",
+	"res://assets/audio/engine_rpm_2200.ogg",
+	"res://assets/audio/load_rpm_0600.ogg",
+	"res://assets/audio/load_rpm_0900.ogg",
+	"res://assets/audio/load_rpm_1250.ogg",
+	"res://assets/audio/load_rpm_1650.ogg",
+	"res://assets/audio/load_rpm_2050.ogg",
+	"res://assets/audio/engine_brake_decel.ogg",
+	"res://assets/audio/turbo_spool.ogg",
+	"res://assets/audio/turbo_flutter.ogg",
+	"res://assets/audio/engine_start.ogg",
+	"res://assets/audio/engine_stop.ogg",
+	# 3 Distinct Real Horns, Wipers & 1P/3P Monsoon Rain (7 OGGs)
+	"res://assets/audio/horn_air.ogg",
+	"res://assets/audio/horn_ngan.ogg",
+	"res://assets/audio/horn_city.ogg",
+	"res://assets/audio/wiper_up.ogg",
+	"res://assets/audio/wiper_down.ogg",
+	"res://assets/audio/rain_exterior_3p.ogg",
+	"res://assets/audio/rain_interior_1p.ogg",
+	# Preserved Coach Pneumatic, Retarder, Cabin & Collision SFX (9 WAVs)
 	"res://assets/audio/retarder_whine.wav",
 	"res://assets/audio/air_brake_hiss.wav",
 	"res://assets/audio/parking_brake_pssh.wav",
@@ -31,7 +54,7 @@ const CORE_AUDIO_ASSETS: Array[String] = [
 	"res://assets/audio/suspension_thump.wav",
 	"res://assets/audio/low_air_beep.wav",
 	"res://assets/audio/turn_tick.wav",
-	"res://assets/audio/air_horn_vn.wav",
+	"res://assets/audio/collision_impact.wav",
 ]
 
 const CORE_SKY_ASSETS: Array[String] = [

@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `71` shipped domain submodules (`v0.1.23`, `ADR-0007`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `72` shipped domain submodules (`v0.1.24`, `ADR-0007`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.23`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.1.24`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -22,8 +22,8 @@ C:\BusSimulatorVietNam\
 |   |-- ProfileSerializer.gd (276 L)   # [v0.1.23] Extracted ProfileState dictionary serializer & type-safe sanitizers
 |   |-- ProfileShaderCache.gd (124 L)  # [v0.1.22] Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (503 L)        # Bilingual VI/EN lookup (351 keys + 8 tips, 100% parity)
-|   |-- UISfx.gd (145 L)               # Global tactile UI audio (5 dedicated players, 0 leaks)
+|   |-- Localization.gd (504 L)        # Bilingual VI/EN lookup (352 keys + 8 tips, 100% parity)
+|   |-- UISfx.gd (166 L)               # Global tactile UI audio + Master bus volume/mute sync (5 dedicated players, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
 |   |                                  #                   DlcPackMounter (313), DlcDownloader (291)
@@ -41,15 +41,15 @@ C:\BusSimulatorVietNam\
 |                                      #   VehicleDrivetrain (486), EcasAirSuspension (497), SteeringAndEsc (413),
 |                                      #   AirBrakeThermal (354), RoadMicroProfile (63), CruiseAndDamage (313),
 |                                      #   BusMaterialCalibrator (564), BusLiveryLoader (137), BusCabinOptimizer (279),
-|                                      #   BusSystemsController (253), CockpitRayInteract (198), CockpitLcdRenderer (270)
+|                                      #   BusSystemsController (257), CockpitRayInteract (198), CockpitLcdRenderer (270)
 |
 |-- world/                             # Streaming world, roads, traffic, audio, env
 |   |-- RoadBuilder.gd (341 L)         # Thin Facade -> world/road/* [eng-world-traffic]
 |   |-- WorldStreamer.gd (334 L)       # 16-subchunk streaming, draw distance (260/420/620m), zone & wetness [eng-world-traffic]
 |   |-- EnvironmentLighting.gd (383 L) # [v0.1.23] Thin Facade -> world/env/* (Dynamic Day/Night 24h=24m, shadows, res scale, Photo Mode sky flush) [eng-ux-av]
-|   |-- AudioManager.gd (377 L)        # [v0.1.21] Thin Facade -> world/audio/* (14 coach WAVs, 0 leaks) [eng-ux-av]
+|   |-- AudioManager.gd (346 L)        # [v0.1.24] Thin Facade -> world/audio/* (32 streams: 23 OGG + 9 WAV, 1P/3P DSP, 0 leaks) [eng-ux-av]
 |   |-- env/                           # [v0.1.22 — 2 submodules]: EnvSkyPresets (475), EnvQualityAA (269)
-|   |-- audio/                         # [v0.1.21 — 2 submodules]: AudioEngineLayer (357), AudioSfxLayer (358)
+|   |-- audio/                         # [v0.1.24 — 3 submodules]: AudioBusRig (171), AudioEngineLayer (489), AudioSfxLayer (468)
 |   |-- road/                          # [v0.1.22 — 7 submodules]:
 |   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (481), RoadSurfaceMesher (665),
 |   |                                  #   RoadCurbsTerrain (611), RoadGuardrailsSigns (545), RoadPropsMultiMesh (454),
@@ -88,15 +88,16 @@ C:\BusSimulatorVietNam\
 |   |-- Main.tscn / .gd (716 L)        # Driving world coordinator (dynamic route_id, Auto-Pause, Android Back, Photo Mode, Full Map, Trip)
 |   |-- main/                          # [v0.1.23 — 1 submodule]: MainRescueAndTrip (139)
 |   `-- boot/                          # [v0.1.18 — 3 submodules]:
-|                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (379), LoadingSlideshowUI (511)
+|                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (402), LoadingSlideshowUI (511)
 |
-|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (27.96 MB, 0 B staging)
+|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (28.41 MB, 0 B staging)
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
 |   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd,
 |   |                                  # test_v0120_cockpit_realism.gd, test_v0121_core_driving_lifecycle.gd,
-|   |                                  # test_v0122_settings_daynight_dlc.gd, test_v0123_onboarding_photo_map.gd
+|   |                                  # test_v0122_settings_daynight_dlc.gd, test_v0123_onboarding_photo_map.gd,
+|   |                                  # test_v0124_audio_overhaul.gd
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
 |                                      # bake_route_cache, generate_ui_skins_and_icons), blender/{bluesky_45,cockpit_v2}, audio, studio workflows

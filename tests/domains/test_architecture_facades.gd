@@ -98,8 +98,8 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "AudioManager",
 		"path": "res://world/AudioManager.gd",
-		"methods": ["get_loaded_stream_count", "get_engine_volume", "get_sfx_volume", "get_active_horn_id"],
-		"submodules": ["res://world/audio/AudioEngineLayer.gd", "res://world/audio/AudioSfxLayer.gd"],
+		"methods": ["get_loaded_stream_count", "get_engine_volume", "get_sfx_volume", "get_active_horn_id", "is_cockpit_1p_mix", "get_rain_intensity"],
+		"submodules": ["res://world/audio/AudioBusRig.gd", "res://world/audio/AudioEngineLayer.gd", "res://world/audio/AudioSfxLayer.gd"],
 	},
 	{
 		"name": "ProfileState",
@@ -213,7 +213,7 @@ func _run_all() -> void:
 		if lcnt <= 0 or lcnt >= 400: facade_caps_ok = false
 		facade_cap_diag.append("%s=%d" % [fp.get_file(), lcnt])
 	_check(
-		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.23)",
+		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.24)",
 		facade_caps_ok,
 		", ".join(facade_cap_diag)
 	)

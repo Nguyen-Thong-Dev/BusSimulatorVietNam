@@ -1,10 +1,16 @@
-# Archive Changelog — `v0.0.0` through `v0.1.18` (Bus Simulator Viet Nam)
+# Archive Changelog — `v0.0.0` through `v0.1.20` (Bus Simulator Viet Nam)
 
 > **Historical Archive (`ADR-0007`):** Preserves detailed milestone completion logs retired from `docs/studio/SPRINT_BOARD.md` to keep active Tier-1/Tier-2 studio docs strictly under `40 KB`. For current state see `docs/studio/PROJECT_STATE.md` and `docs/studio/SPRINT_BOARD.md`.
 
 ---
 
-## Completed Milestones (`v0.0.0` -> `v0.1.18`)
+## Completed Milestones (`v0.0.0` -> `v0.1.20`)
+
+- **`BSVN-0120` (`v0.1.20` — 2026-12-25) — Cockpit v2 "Realism" Upgrade: Stitched Leather Steering Wheel, Two-Tone Grained OEM Dash with 2.5mm Shut-Lines & Baked AO, A-Pillar Trim, Black Quilted Leather Seat & `mat_cpv2_*` Calibrator Pass-Through:**
+  - Upgraded `vn_bluesky_45.glb` (`60.6k` tris, `19` mats, `17` square PoT VRAM textures, `9.63 MB`), added `mat_cpv2_*` pass-through in `BusMaterialCalibrator.gd` & calibrated Sunset ambient (`BUG-V0120-P1-01` CLOSED `1.39-3.95% << 5%` crushed, `0.00%` clipped), locked in `test_v0120_cockpit_realism.gd` (`11/11` CI = `180/180 PASS`, unanimous 3-Pillar QA `PASS` / `PASS_WITH_P2` / `PASS`, `0` leaks).
+
+- **`BSVN-0119` (`v0.1.19` — 2026-12-24) — 4-Mode Camera Rig, Live 1P Seat & Dual Mirror Adjuster, Thumb-Sized Controls & Toast, +6cm Clearance, Expressive ECAS, >=40 km/h Steering & Bi-LED Headlights:**
+  - Extracted `CameraRig.gd` Thin Facade (`304` L) + `gameplay/camera/*` (4 modes + seat-pitch-compensated mirror glances), added `HudSeatMirrorPanel.gd`, enlarged controls & fixed mobile emulated-mouse modal press-through (`SCEN-v0.1.19-P0-01`), raised clearance `+6cm`, tuned ECAS (`1.34 Hz`) & Bi-LED (`85m/185m`), locked in `test_v0119_camera_physics_ui.gd` (`10/10` CI = `173/173 PASS`, unanimous R2 `PASS`/`PASS`/`PASS`, `0` leaks).
 
 - **`BSVN-0118` (`v0.1.18` — 2026-12-24) — Commercial Sculpted Mobile UI/UX Pro Redesign, 26 9-Slice Skins, Banana-3 Brushed-Aluminum Pedals, 40-Icon HD Atlas, `ToggleSwitch` & `hud_scale` Ergonomics:**
   - Replaced flat boxes with 26 4x-supersampled 9-slice satin-metal skins (`assets/textures/ui/skins/*.png`), 40-slot solid-fill Retina Icon Atlas (`hud_icons_atlas.png`), Banana-3 brushed-aluminum Brake & Gas pedals, animated `ui/ToggleSwitch.gd`, persistent `ProfileState.hud_scale` (`0.80..1.30`), full-height `MainMenu` sidebar (`69` DC), roomy zero-scroll `SettingsModal` & `PauseMenu`, and thumb-ergonomic `DrivingHUD` (`0.00%` Left Mirror & `0/8` 1P switch overlap across `0.80..1.30`). Unanimous Round 2 3-Pillar QA sign-off (`PASS` / `PASS` / `PASS_WITH_P2`, `9/9` CI = `155/155 PASS`, `0` leaks).
