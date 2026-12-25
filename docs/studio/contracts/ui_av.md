@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.25` | **Owners:** `eng-ux-av`, `eng-platform-devops`
+> **Active Version:** `0.1.26` | **Owners:** `eng-ux-av`, `eng-platform-devops`
 
 ---
 
@@ -152,3 +152,25 @@
 - **Full-Bleed Clear Loading Screen (`scenes/boot/LoadingSlideshowUI.gd`, `scenes/BootSplash.tscn`):**
   - Eliminates the opaque `180px` dark `BottomStrip` slab and dark `TipPanel` box (transparent `StyleBoxEmpty` containers), replacing the heavy `BottomFade` with a single gentle bottom-edge feather gradient (`0.0 -> 0.16 -> 0.46` max alpha over bottom `196px`) and slim `12px` translucent progress bar (`BOTTOM_STRIP_HEIGHT = 128.0`).
   - Renders `LocationLabel`, `SubtitleLabel`, `TipPrefixLabel`, `TipBodyLabel`, `StatusLabel`, and `PctLabel` floating directly over the full-bleed artwork with crisp `4px` dark outline (`rgba(0.03,0.04,0.06,0.94)`) + soft drop shadow (`33 DC` pure-2D `0 Node3D`/`0 SubViewport`, `0` leaks; `BUG-V0125-P2-01` tracks future label outline batching back to `<= 18 DC`).
+
+---
+
+## 11. Frozen `v0.1.26` Original Electronic Menu BGM Trio (`MenuBgm` Autoload & SoundTab Controls) Contract
+- **Version & Build Bump:** `application/config/version = "0.1.26"`, iOS `short_version = "0.1.26"` / `version = "23"`, Android `version/name = "0.1.26"` / `version/code = 23` / `export_path = "dist/BusSimulatorVietNam-0.1.26-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.26"`, `Localization` `app_subtitle_v0126`.
+- **100% Original Zero-Guitar Electronic BGM Assets (`assets/audio/`, `ADR-0006` Commercial-Safe, `~3.02 MB` total OGG):**
+  - `assets/audio/bgm_menu_empire.ogg` — Track 1: **Đế Chế Nhà Xe / Fleet Empire** (`120 BPM` Melodic Deep House, `81.8s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `0.96 MB`).
+  - `assets/audio/bgm_menu_pulse.ogg` — Track 2: **Nhịp Cao Tốc / Highway Pulse** (`124 BPM` Progressive Synth, `83.0s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `1.05 MB`).
+  - `assets/audio/bgm_menu_terminal.ogg` — Track 3: **Bến Xe Hiện Đại / Neon Terminal** (`112 BPM` Modern Future-Pop / Chill-House, `83.2s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `1.00 MB`).
+  - Reproducible pure Python/NumPy synthesis source archived in `tools/audio/menu_bgm_synth.py` & `tools/audio/generate_menu_bgm.py` (0 external samples, 0 copyrighted melodies, 0 emojis).
+- **Leak-Free `MenuBgm` Autoload (`core/MenuBgm.gd`, `< 350` L, 8th Autoload in `project.godot`):**
+  - Strictly `PROCESS_MODE_ALWAYS`, `3` fixed `AudioStreamPlayer` children (`Player_bgm_0..2`, bus `"Master"`), each bound ONCE on `_ready()` (`0` runtime `.stream` swaps per `BUG-V0112-WASAPI-LEAK`).
+  - **Silent on `BootSplash` cold start** (`_in_menu == false`).
+  - **`MainMenu` / `Gara Xe` Scope Only:** `MainMenu._ready()` calls `MenuBgm.enter_menu()` (smooth `0.65s` fade-in); exiting `MainMenu` into `BootSplash` -> `Main.tscn` calls `MenuBgm.leave_menu(0.80)` (smooth `0.80s` fade-out across transition & full stop so `Main.tscn` driving has `0` BGM playing, plus safety guard in `Main._ready()`).
+  - **No-Repeat Shuffle & Smooth Crossfade:** In `"shuffle"` mode (default), picks a random track `!= _last_track_idx` on every menu entry and crossfades smoothly (`1.5s`) to a different random track when `remaining <= 1.5s`. In locked mode (`"track_1"`, `"track_2"`, `"track_3"`), plays and cleanly repeats that exact track.
+  - **Live Settings Preview & Realtime Volume:** Reacts to `EventBus.settings_changed` (`music_volume` `0.0..1.0`, default `0.55`; `0.0` cleanly silences/pauses players) and exposes `preview_track_mode(mode: String)` to crossfade (`0.45s`) immediately when toggling tracks in `SettingsTabSound` while in `MainMenu`.
+  - **Mobile OS Lifecycle & Teardown:** Pauses on `NOTIFICATION_APPLICATION_PAUSED` / `FOCUS_OUT`, resumes on `RESUMED` / `FOCUS_IN` (only if `_in_menu`), and drains/clears all players & signals on `NOTIFICATION_WM_CLOSE_REQUEST` & `_exit_tree()` (`0` WASAPI/Dummy/ObjectDB/Resource/Orphan leaks).
+- **Minimal Clean UI (`MainMenu` Unchanged + `SettingsTabSound` 2 New Rows):**
+  - Zero new buttons added to `MainMenu` (`MainMenu < 80` DC preserved).
+  - `ui/settings/SettingsTabSound.gd` adds inside its existing vertical `ScrollContainer`:
+    1. Thumb-sized `48px` slider **`Âm lượng Nhạc nền / Music Volume`** (`0-100%`, step `5%`, default `55%`).
+    2. Thumb-sized `52px` 4-button segmented selector **`Nhạc nền Menu / Menu Music`** (`Ngẫu nhiên / Shuffle`, `Bản 1 / Track 1`, `Bản 2 / Track 2`, `Bản 3 / Track 3`).

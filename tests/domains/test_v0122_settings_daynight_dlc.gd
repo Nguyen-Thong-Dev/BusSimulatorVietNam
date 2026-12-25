@@ -81,10 +81,10 @@ func _run_all() -> void:
 	var man_parsed: Variant = JSON.parse_string(man_raw)
 	var man_ver: String = str((man_parsed as Dictionary).get("base_version", "")) if man_parsed is Dictionary else ""
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version/name=\"0.1.25\"")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
+	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.26\"") and exp_txt.contains("version/name=\"0.1.26\"")) or (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version/name=\"0.1.25\"")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
 	_check(
 		"Check 1: Version >= 0.1.22 parity across project.godot, Localization, dlc_manifest & export_presets",
-		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
+		(cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.1.26" or man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
 		"ver=%s sub='%s' man=%s exp=%s" % [cfg_ver, sub_vi, man_ver, str(exp_ok)]
 	)
 

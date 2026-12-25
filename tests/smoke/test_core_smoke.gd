@@ -1,10 +1,10 @@
 extends SceneTree
 
 # Fast Core Smoke Suite (ADR-0007 Tier 1: tests/smoke/, target < 10s)
-# Verifies all 7 studio autoloads, dynamic project.godot <-> dlc_manifest.json semver
+# Verifies all 8 studio autoloads, dynamic project.godot <-> dlc_manifest.json semver
 # parity, DataCatalog content registry summary, ProfileState SAVE_VERSION == 3 &
 # isolated OTA shader-cache currency purge, Localization VI/EN + format_vnd,
-# UISfx 5 PROCESS_MODE_ALWAYS players, pure-2D BootSplash.tscn, and 0 orphan leaks.
+# UISfx 5 + MenuBgm 3 PROCESS_MODE_ALWAYS players, pure-2D BootSplash.tscn, and 0 orphan leaks.
 
 const TMP_SC_ROOT: String = "user://test_v0117_smoke_sc"
 const TMP_SC_CACHE_DIR: String = "user://test_v0117_smoke_sc/cache"
@@ -121,7 +121,7 @@ func _run_all() -> void:
 	await process_frame
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
-	# 1. Verify all 7 core autoloads
+	# 1. Verify all 8 core autoloads
 	var autoload_names: Array[String] = [
 		"EventBus",
 		"GameConstants",
@@ -130,6 +130,7 @@ func _run_all() -> void:
 		"DLCManager",
 		"Localization",
 		"UISfx",
+		"MenuBgm",
 	]
 	var autoloads: Dictionary = {}
 	var missing_autoloads: Array[String] = []
@@ -139,7 +140,7 @@ func _run_all() -> void:
 		if node == null:
 			missing_autoloads.append(aname)
 	_check(
-		"All 7 core autoloads registered and active",
+		"All 8 core autoloads registered and active",
 		missing_autoloads.is_empty(),
 		"missing=%s" % str(missing_autoloads)
 	)
@@ -149,6 +150,7 @@ func _run_all() -> void:
 	var ps: Node = autoloads.get("ProfileState", null) as Node
 	var loc: Node = autoloads.get("Localization", null) as Node
 	var uis: Node = autoloads.get("UISfx", null) as Node
+	var bgm: Node = autoloads.get("MenuBgm", null) as Node
 
 	# 2. Dynamic semver version parity between project.godot and dlc_manifest.json
 	var cfg_ver: String = _read_project_version()
@@ -284,6 +286,15 @@ func _run_all() -> void:
 		"streams=%d players=%d always=%s" % [uis_stream_cnt, uis_players_ok, str(uis_all_always)]
 	)
 
+	var bgm_tracks: int = int(bgm.call("get_loaded_track_count")) if bgm != null else 0
+	var bgm_players: int = int(bgm.call("get_player_count")) if bgm != null else 0
+	var bgm_always: bool = (bgm != null and bgm.process_mode == Node.PROCESS_MODE_ALWAYS)
+	_check(
+		"MenuBgm 3/3 OGG tracks & 3 AudioStreamPlayers with PROCESS_MODE_ALWAYS (silent cold start)",
+		bgm_tracks == 3 and bgm_players == 3 and bgm_always and not bool(bgm.call("is_in_menu")),
+		"tracks=%d players=%d always=%s in_menu=%s" % [bgm_tracks, bgm_players, str(bgm_always), str(bgm.call("is_in_menu")) if bgm != null else "null"]
+	)
+
 	# 6. BootSplash.tscn pure-2D instantiation (0 Node3D, 0 SubViewport) & 0 orphan leaks
 	var orphans_pre_splash: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var splash_ps: PackedScene = load("res://scenes/BootSplash.tscn") as PackedScene
@@ -324,6 +335,7 @@ func _run_all() -> void:
 	ps = null
 	loc = null
 	uis = null
+	bgm = null
 	autoloads.clear()
 	await process_frame
 

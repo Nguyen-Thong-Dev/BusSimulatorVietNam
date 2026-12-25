@@ -5,7 +5,7 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.1.25` (iOS Build `22` / Android `versionCode 22` — **DONE**: UI/UX Streamline & Polish — 4-Tab `SettingsModal` w/ Locked Realistic Defaults, Streamlined `Gara Xe`, `MenuTopBar` Cobalt `DLC` Button, 2-Row Symmetric Left `DrivingHUD` `100%` Equal Diameter, Shifter-Anchored Cruise `[ < | CC | > ]`, Silent Live Driving HUD SFX & Full-Bleed Clear Outlined `BootSplash` Loading Screen; Unanimous Round 1 3-Pillar QA Sign-Off **`PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`**)
+- **Active Version:** `0.1.26` (iOS Build `23` / Android `versionCode 23` — **DONE**: Original Electronic Menu BGM Trio — 3 zero-guitar *Truck Simulator: Ultimate*-style Stereo OGG tracks `bgm_menu_{empire,pulse,terminal}.ogg`, `MenuBgm` 8th Autoload w/ no-repeat shuffle, `1.5s` crossfade, `0.8s` fade-out into driving, silent `BootSplash`/`Main` & `SettingsTabSound` slider + 4-button selector; unanimous Round 2 3-Pillar Read-Only QA **`PASS` / `PASS` / `PASS`**)
 - **Engine & Renderer:** Godot `4.7.2` — Forward Mobile (`driver.ios="metal"`, `driver.android="vulkan"`, `msaa_3d=1` default `MSAA 2x`, `AgX` Filmic Tonemap, `SSAO/SSIL/SDFGI/Volumetric Fog` strictly OFF)
 - **Distribution Phase:** Stage A — Market Test (Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` on GitHub Releases). Commercial App Store / Google Play (`StoreService`) deferred to Stage B `v1.0.0+` (`ADR-0006`).
 - **Studio Governance:** `ADR-0001` through `ADR-0007` active (9 permanent plugin agents, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto).
@@ -13,8 +13,8 @@
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.1.24` in `apps.json`, build `21`):** `44.31 MB` (`46,466,794` bytes)
-- **Exported Mobile `assets/` Payload (excluding `packs/`):** `28.41 MB` (`est_base ~ 53.41 MB`)
+- **Last Shipped Base `.ipa` (`v0.1.25` in `apps.json`, build `22`):** `44.29 MB` (`46,444,234` bytes)
+- **Exported Mobile `assets/` Payload (excluding `packs/`):** `31.43 MB` (`est_base ~ 56.43 MB`, incl. `+3.02 MB` 3 Stereo 112 kbps Menu BGM OGGs)
 - **Current DLC Traffic Light Status:** **GREEN (`< 100 MB`)**
   - `GREEN`: `< 100 MB` | `AMBER`: `100 - 124 MB` | `RED`: `125 - 149 MB` (mandatory `.pck` offload) | `HARD FAIL`: `>= 150 MB`
 - **DLC Infrastructure Status (SHIPPED in `v0.1.17`):** Real Asset-Only `.pck` `DLCManager` (`core/dlc/*`: `64 KiB` streaming download, `1 MiB` chunked `SHA-256`, `<= 1.8 GiB` cap, `1.25x` free-space check, rollback-safe atomic install, `load_resource_pack(..., false)`) + `tools/pipeline/build_dlc_packs.py` (deterministic PCK v2 packer & Asset-Only gate). Verified live on Vulkan mounting a real `.pck` that dynamically adds a new bus into `MainMenu` 3D Garage.
@@ -22,7 +22,12 @@
 
 ---
 
-## 3. Active Production Features (Shipped & QA-Verified through `v0.1.25`)
+## 3. Active Production Features (Shipped & QA-Verified through `v0.1.26`)
+- **Original Electronic Menu BGM Trio, `MenuBgm` Autoload & Sound Settings (`v0.1.26` — `BSVN-0126`):**
+  - **3 Original Zero-Guitar Electronic Tracks (`assets/audio/bgm_menu_{empire,pulse,terminal}.ogg`, `3.02 MB` total, Stereo 44.1 kHz 112 kbps Ogg Vorbis):** Pure Python+NumPy DSP (`tools/audio/menu_bgm_synth.py` + `tools/audio/generate_menu_bgm.py`, `0` external samples, ADR-0006 commercial-safe) inspired by *Truck Simulator: Ultimate* (`120` / `124` / `112` BPM).
+  - **8th Autoload `core/MenuBgm.gd` (`345` L, `3` fixed `PROCESS_MODE_ALWAYS` players, `0` `.stream` swaps):** Plays strictly in `MainMenu` & `Gara Xe` (`0.65s` fade-in, `1.5s` equal-power no-repeat shuffle crossfade, `0.80s` fade-out across loading transition), strictly silent on cold `BootSplash` & driving `Main.tscn` (`Main._ready()` calls `MenuBgm.stop_immediate()`, OS pause/resume guards mid-fade stops cleanly).
+  - **`SettingsTabSound` (`275` L) & Persistence (`ProfileState.gd` `533` L, `ProfileSerializer.gd` `280` L, `Localization.gd` `513` L `361` VI/EN keys):** Added `Music Volume` (`0-100%`, default `55%`, step `5%`) & 4-button `Menu Music` selector (`Shuffle`, `Track 1..3`, live `0.45s` preview in `MainMenu`, silent in `Main.tscn`), `0` new `MainMenu` buttons (`MainMenu 70 < 80` DC).
+  - **Verification & Measured Live Vulkan Performance (`v0.1.26`):** `17/17` CI suites = **`250/250 PASS`** (`test_v0126_menu_bgm.gd` `8/8` Headless & Live Vulkan, `test_core_smoke.gd` `15/15`, `test_architecture_facades.gd` `27/27`, `70/70` submodules, all core Thin Facades `< 400` L), `static_audit.py` `0` errors (`212` files, `109` GDScripts, `361` VI/EN keys, `31.43 MB GREEN`), `test_studio_guards.py` `17/17`, `verify_bus_asset.py` `27/27`, unanimous Round 2 3-Pillar Read-Only QA **`PASS` / `PASS` / `PASS`** (`0` P0, `0` P1, `0` new P2; `MainMenu 70 < 80` DC, `Gara 76 < 80` DC, `Main 88-163 << 350` DC, `112.7k-183.9k <= 280k` Prims, Direct 720p VRAM `182.25-187.00 <= 210 MB`, `3x` scene-loop `0.00 MB` drift, `0` leaks, `36/36` Live Vulkan PNGs inspected via `read_file` by QA + Producer).
 - **UI/UX Streamline, 4-Tab Settings, Symmetric Left HUD, Shifter Cruise Pill, TopBar DLC, Silent Driving SFX & Full-Bleed Clear Loading Screen (`v0.1.25` — `BSVN-0125`):**
   - **4-Tab `SettingsModal` & Locked Realistic Defaults (`ui/SettingsModal.gd` `383` L, `ui/settings/SettingsTabSteer.gd` `483` L, `core/ProfileState.gd` `519` L, `core/ProfileSerializer.gd` `275` L):** Retired `SpecsLoadTab` (`SettingsTabVehicle.gd` & `LiveryPngValidator.gd`), removing coach intro card, simulation difficulty/rules, passenger/luggage/fuel presets, and duplicate livery controls; merged Speed Unit (`km/h`/`mph`) & 5 Driver Assists (`ABS/TCS/ESC/Hill-Assist/Auto-Kneel`, preserving `_btn_esc`) into Tab 0 (`DrivingTab`) -> 4 crisp tabs (`Lái Xe`, `Đồ Họa`, `Âm Thanh`, `Khác & Bản Đồ`); locked always-on Realistic simulation defaults (`fuel_burn/air_brake_overheat/traffic_fines = true`, legacy `"basic"` save auto-migrates).
   - **Streamlined `MainMenu` TopBar DLC & `Gara Xe` (`scenes/MainMenu.gd` `358` L, `ui/menu/{MenuTopBar,MenuSidebar,GarageCustomizeDrawer,FreeDrivePickerDialog}.gd`):** Moved cobalt `[Icon + DLC]` (`98x54`, `+0` extra DC via `SkinBatchLayer`, `MainMenu 70 < 80` DC) onto `MenuTopBar` beside `VI/EN`; removed DLC shortcuts from `MenuSidebar` & `FreeDrivePickerDialog`; removed passenger/luggage/fuel quick presets from `GarageCustomizeDrawer` while keeping PNG livery, 3D inspection toggles, `Đổ Đầy Dầu` / `Sửa Xe 100%`, and `Lái Thử Ngay`.
@@ -56,11 +61,12 @@
 5. `DLCManager` (`res://core/DLCManager.gd` -> `core/dlc/*`)
 6. `Localization` (`res://core/Localization.gd`)
 7. `UISfx` (`res://core/UISfx.gd`)
+8. `MenuBgm` (`res://core/MenuBgm.gd`, `v0.1.26`)
 
 ---
 
 ## 5. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1)
-- **Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `v0.1.25` unanimously signed off Round 1 **`PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`**):**
+- **Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `v0.1.26` unanimously signed off Round 2 **`PASS` / `PASS` / `PASS`** with `0` new open P2s):**
   - New `v0.1.25` non-blocking P2s (`BUG_LEDGER.md`): `BUG-V0125-P2-01` / `SCEN-v0.1.25-P2-02` (`BootSplash` `33 DC` due to unbatched outline+shadow on 6 Labels; pure-2D `33 << 350`, `0` leaks, visually 10/10), `AUDIT-V0125-P2-02` (`3 px` graze on iOS bottom safe-area + Right steer + max `hs=1.30`), `SCEN-v0.1.25-P2-01` (`rect_brake.grow(8)` touch slop at `1560x720` Left steer max `hs=1.30` intercepts `Btn_Retarder`, visual `0%` overlap, `95/96` passthrough), `SCEN-v0.1.25-P2-03` (Godot 4 lacks `unload_resource_pack()` so same-session mount->delete keeps deleted DLC bus in-memory until restart). `AUDIT-V0125-P2-01` (Living Context sync) closed at release wrap-up.
   - Pre-existing (`BUG_LEDGER.md`): `BUG-V017-P2-01` (Godot 4.7.2 Vulkan 7 Texture RID exit warning, `0` leaks), `BUG-V0112-P2-01` (upper rim over top gauge numerals), `SCEN-v0.1.13-P2-01` (transient 2K RGBA8 custom livery staging VRAM), `BUG-V0120-P2-01` (macro close-up bevel facets), `SCEN-v0.1.18-P2-03` & `SCEN-v0.1.22-P2-02` (direct 720p VRAM `178.6-187.6 <= 210 MB`, `3x` loop `198.50 MB` `0.00 MB` drift; combined optional `RightPipMirror` + `ReverseCam` or Far `620m` teleports transiently exceed `210 MB`).
 

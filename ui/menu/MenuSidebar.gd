@@ -114,10 +114,10 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_v.add_child(bottom_spacer)
 
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.25")).strip_edges()
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.26")).strip_edges()
 	var lbl_ver: Label = Label.new()
 	lbl_ver.name = "VersionLabel"
-	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.25")
+	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.26")
 	lbl_ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameTheme.style_label(lbl_ver, 12, Color(0.58, 0.62, 0.70, 0.85), true, true)
 	side_v.add_child(lbl_ver)

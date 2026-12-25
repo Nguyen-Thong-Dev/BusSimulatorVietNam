@@ -53,6 +53,8 @@ var _returning_to_garage: bool = false
 
 
 func _ready() -> void:
+	if MenuBgm != null:
+		MenuBgm.stop_immediate()
 	_ensure_v0123_overlays()
 	_enforce_pause_modes()
 	_connect_signals()

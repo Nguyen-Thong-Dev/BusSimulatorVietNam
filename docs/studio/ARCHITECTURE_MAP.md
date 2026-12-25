@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `70` shipped domain submodules (`v0.1.25`, `ADR-0007`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `70` shipped domain submodules (`v0.1.26`, `ADR-0007`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.25`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.1.26`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -18,12 +18,13 @@ C:\BusSimulatorVietNam\
 |   |-- EventBus.gd                    # Frozen global signal bus
 |   |-- GameConstants.gd               # Frozen layers, enums, budgets & DlcPackStatus
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
-|   |-- ProfileState.gd (519 L)        # Persistent user save (SAVE_VERSION = 3, per-bus fuel/hp, locked realistic defaults, controls, graphics, day/night, seat/mirror & onboarding hints)
-|   |-- ProfileSerializer.gd (275 L)   # [v0.1.25] Extracted ProfileState dictionary serializer & locked-realistic sanitizers
+|   |-- ProfileState.gd (533 L)        # Persistent user save (SAVE_VERSION = 3, per-bus fuel/hp, locked realistic defaults, controls, graphics, day/night, seat/mirror, music BGM & onboarding hints)
+|   |-- ProfileSerializer.gd (280 L)   # [v0.1.26] Extracted ProfileState dictionary serializer, locked-realistic & music BGM sanitizers
 |   |-- ProfileShaderCache.gd (124 L)  # [v0.1.22] Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (506 L)        # Bilingual VI/EN lookup (354 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (513 L)        # Bilingual VI/EN lookup (361 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (166 L)               # Global tactile UI audio + Master bus volume/mute sync (5 dedicated players, 0 leaks)
+|   |-- MenuBgm.gd (345 L)             # [v0.1.26] Global Menu/Garage 3-track electronic BGM autoload (no-repeat shuffle, 1.5s crossfade, 0.8s fade-out, silent BootSplash/Main, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (223), RouteRegistry (233), ContentRegistry (169)
 |   |-- dlc/                           # [SHIPPED v0.1.17] DlcManifestLoader (333), DlcVerifier (255),
 |   |                                  #                   DlcPackMounter (313), DlcDownloader (291)
@@ -73,8 +74,8 @@ C:\BusSimulatorVietNam\
 |   |                                  #   HudSpeedSignOdometer (265), TelemetryChartDrawer (431)
 |   |-- pause/                         # [v0.1.23 — 3 submodules]:
 |   |                                  #   TripSessionTracker (124), PauseTripSummary (326), PhotoModeController (494)
-|   |-- settings/                      # [v0.1.25 — 5 submodules]:
-|   |                                  #   SettingsTabSteer (483), SettingsTabVisual (415), SettingsTabSound (187),
+|   |-- settings/                      # [v0.1.26 — 5 submodules]:
+|   |                                  #   SettingsTabSteer (483), SettingsTabVisual (415), SettingsTabSound (275),
 |   |                                  #   SettingsTabOther (351), SettingsSubModals (426)
 |   `-- menu/                          # [v0.1.25 — 7 submodules]:
 |                                      #   MenuTopBar (630), MenuSidebar (427), Garage3DTurntable (710),
@@ -83,20 +84,21 @@ C:\BusSimulatorVietNam\
 |
 |-- scenes/                            # Entry scenes & thin coordinators (eng-ux-av)
 |   |-- BootSplash.tscn / .gd (369 L)  # Thin Facade -> scenes/boot/*
-|   |-- MainMenu.tscn / .gd (358 L)    # Thin Facade -> ui/menu/* (TopBar DLC Manager + Android Back lifecycle)
-|   |-- Main.tscn / .gd (716 L)        # Driving world coordinator (dynamic route_id, Auto-Pause, Android Back, Photo Mode, Full Map, Trip)
+|   |-- MainMenu.tscn / .gd (362 L)    # Thin Facade -> ui/menu/* (TopBar DLC Manager, MenuBgm lifecycle & Android Back)
+|   |-- Main.tscn / .gd (718 L)        # Driving world coordinator (dynamic route_id, Auto-Pause, MenuBgm stop_immediate, Android Back, Photo Mode, Full Map, Trip)
 |   |-- main/                          # [v0.1.23 — 1 submodule]: MainRescueAndTrip (139)
 |   `-- boot/                          # [v0.1.25 — 3 submodules]:
 |                                      #   ShaderPrewarmer (261), ThreadedAssetQueue (402), LoadingSlideshowUI (496)
 |
-|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (28.41 MB, 0 B staging)
+|-- shaders/ | data/ | assets/         # Shaders, JSON manifests, exported mobile assets (31.43 MB, 0 B staging)
 |-- tests/
-|   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (303 L, ~230 ms)
+|   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (353 L, ~230 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
 |   |                                  # test_ui_v0118_mobile_redesign.gd, test_v0119_camera_physics_ui.gd,
 |   |                                  # test_v0120_cockpit_realism.gd, test_v0121_core_driving_lifecycle.gd,
 |   |                                  # test_v0122_settings_daynight_dlc.gd, test_v0123_onboarding_photo_map.gd,
-|   |                                  # test_v0124_audio_overhaul.gd, test_v0125_ui_streamline.gd
+|   |                                  # test_v0124_audio_overhaul.gd, test_v0125_ui_streamline.gd,
+|   |                                  # test_v0126_menu_bgm.gd (299 L)
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
 |                                      # bake_route_cache, generate_ui_skins_and_icons), blender/{bluesky_45,cockpit_v2}, audio, studio workflows

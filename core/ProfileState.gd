@@ -21,6 +21,9 @@ const DEFAULT_STEER_POSITION: String = "left"
 const DEFAULT_STEER_SENSITIVITY: float = 0.50
 const DEFAULT_ENGINE_VOLUME: float = 0.85
 const DEFAULT_SFX_VOLUME: float = 0.85
+const DEFAULT_MUSIC_VOLUME: float = 0.55
+const DEFAULT_MUSIC_TRACK_MODE: String = "shuffle"
+const VALID_MUSIC_TRACK_MODES: Array[String] = ["shuffle", "track_1", "track_2", "track_3"]
 const DEFAULT_UI_SFX_ENABLED: bool = true
 const DEFAULT_HUD_CLEAN_MODE: bool = false
 const DEFAULT_HUD_SCALE: float = 1.00
@@ -82,6 +85,8 @@ var steer_position: String = DEFAULT_STEER_POSITION
 var steer_sensitivity: float = DEFAULT_STEER_SENSITIVITY
 var engine_volume: float = DEFAULT_ENGINE_VOLUME
 var sfx_volume: float = DEFAULT_SFX_VOLUME
+var music_volume: float = DEFAULT_MUSIC_VOLUME
+var music_track_mode: String = DEFAULT_MUSIC_TRACK_MODE
 var ui_sfx_enabled: bool = DEFAULT_UI_SFX_ENABLED
 var hud_clean_mode: bool = DEFAULT_HUD_CLEAN_MODE
 var hud_scale: float = DEFAULT_HUD_SCALE
@@ -207,6 +212,11 @@ static func sanitize_anti_aliasing_mode(mode: String, fallback_quality: String =
 	return get_recommended_aa_for_quality(fb_q)
 
 
+static func sanitize_music_track_mode(raw: String) -> String:
+	var clean: String = raw.strip_edges().to_lower()
+	return clean if clean in VALID_MUSIC_TRACK_MODES else DEFAULT_MUSIC_TRACK_MODE
+
+
 func _ready() -> void:
 	var pre_existing_cache_files: int = count_persisted_shader_cache_files()
 	var purged: bool = ensure_shader_cache_version_currency()
@@ -237,6 +247,8 @@ func reset_to_defaults() -> void:
 	steer_sensitivity = DEFAULT_STEER_SENSITIVITY
 	engine_volume = DEFAULT_ENGINE_VOLUME
 	sfx_volume = DEFAULT_SFX_VOLUME
+	music_volume = DEFAULT_MUSIC_VOLUME
+	music_track_mode = DEFAULT_MUSIC_TRACK_MODE
 	ui_sfx_enabled = DEFAULT_UI_SFX_ENABLED
 	hud_clean_mode = DEFAULT_HUD_CLEAN_MODE
 	hud_scale = DEFAULT_HUD_SCALE
@@ -335,6 +347,8 @@ func reset_settings_only() -> void:
 	master_volume = DEFAULT_MASTER_VOLUME
 	engine_volume = DEFAULT_ENGINE_VOLUME
 	sfx_volume = DEFAULT_SFX_VOLUME
+	music_volume = DEFAULT_MUSIC_VOLUME
+	music_track_mode = DEFAULT_MUSIC_TRACK_MODE
 	ui_sfx_enabled = DEFAULT_UI_SFX_ENABLED
 	selected_horn_idx = DEFAULT_SELECTED_HORN_IDX
 	dynamic_day_night_cycle = DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE

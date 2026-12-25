@@ -1,6 +1,6 @@
 extends RefCounted
 
-# ProfileState Dictionary Serialization, Deserialization & Type-Safe Sanitizers (v0.1.25 — ADR-0007)
+# ProfileState Dictionary Serialization, Deserialization & Type-Safe Sanitizers (v0.1.26 — ADR-0007)
 # Keeps core/ProfileState.gd comfortably below the 800-line ceiling while preserving 100%
 # SAVE_VERSION = 3 roundtrip & legacy v1/v2 backward-compatibility parity.
 
@@ -23,6 +23,8 @@ static func to_dictionary(ps: Node) -> Dictionary:
 		"steer_sensitivity": ps.steer_sensitivity,
 		"engine_volume": ps.engine_volume,
 		"sfx_volume": ps.sfx_volume,
+		"music_volume": ps.music_volume,
+		"music_track_mode": ps.music_track_mode,
 		"ui_sfx_enabled": ps.ui_sfx_enabled,
 		"hud_clean_mode": ps.hud_clean_mode,
 		"hud_scale": ps.hud_scale,
@@ -103,6 +105,9 @@ static func apply_from_dictionary(ps: Node, d: Dictionary) -> void:
 	ps.steer_sensitivity = clampf(safe_float(d, "steer_sensitivity", ps.DEFAULT_STEER_SENSITIVITY), 0.10, 1.00)
 	ps.engine_volume = clampf(safe_float(d, "engine_volume", ps.DEFAULT_ENGINE_VOLUME), 0.0, 1.0)
 	ps.sfx_volume = clampf(safe_float(d, "sfx_volume", ps.DEFAULT_SFX_VOLUME), 0.0, 1.0)
+	ps.music_volume = clampf(safe_float(d, "music_volume", ps.DEFAULT_MUSIC_VOLUME), 0.0, 1.0)
+	var loaded_bgm: String = safe_string(d, "music_track_mode", ps.DEFAULT_MUSIC_TRACK_MODE).strip_edges().to_lower()
+	ps.music_track_mode = loaded_bgm if loaded_bgm in ["shuffle", "track_1", "track_2", "track_3"] else ps.DEFAULT_MUSIC_TRACK_MODE
 	ps.ui_sfx_enabled = safe_bool(d, "ui_sfx_enabled", ps.DEFAULT_UI_SFX_ENABLED)
 	ps.hud_clean_mode = safe_bool(d, "hud_clean_mode", ps.DEFAULT_HUD_CLEAN_MODE)
 	ps.hud_scale = clampf(safe_float(d, "hud_scale", ps.DEFAULT_HUD_SCALE), 0.80, 1.30)

@@ -64,7 +64,7 @@ func _run_all() -> void:
 		if p.contains("template"): has_tpl = true
 	_check(
 		"Check 1: Version >= 0.1.21 parity & BusRegistry excludes unused template_livery_path (SCEN-v0.1.17-P2-02)",
-		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
+		(cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
 		"ver=%s sub='%s' has_tpl=%s preloads=%d" % [cfg_ver, sub_vi, str(has_tpl), preloads.size()]
 	)
 

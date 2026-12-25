@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.1.25` (`BSVN-0125`, iOS Build `22` / Android `versionCode 22` — UI/UX Streamline: 4-Tab `SettingsModal` w/ Locked Realistic Defaults, Streamlined `Gara Xe`, `MenuTopBar` Cobalt `DLC` Button, 2-Row Symmetric Left `DrivingHUD` `100%` Equal Diameter, Shifter-Anchored Cruise `[ < | CC | > ]`, Silent Live Driving HUD SFX & Clear Full-Bleed `BootSplash`) **DONE** (Unanimous Round 1 3-Pillar Read-Only QA Sign-Off: **`PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`**; `16/16` CI = `241/241 PASS`).
+> **Current State:** `v0.1.26` (`BSVN-0126`, iOS Build `23` / Android `versionCode 23` — 3 Original Zero-Guitar Electronic Menu BGM Tracks, `MenuBgm` 8th Autoload w/ No-Repeat Shuffle & Crossfade, `SettingsTabSound` Music Volume + 4-Button Track Selector) **DONE** (Unanimous Round 2 3-Pillar Read-Only QA Sign-Off: **`PASS` / `PASS` / `PASS`**; `17/17` CI = `250/250 PASS`).
 > **Next Up:** **`BSVN-020` (`v0.2.0` — Traffic AI & VND Economy)**.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
@@ -29,16 +29,25 @@
 ---
 
 ## In Progress
-*(Empty — `BSVN-0125` completed and moved to `Done`.)*
+*(Empty — `BSVN-0126` unanimously signed off Round 2 **`PASS` / `PASS` / `PASS`** and shipped.)*
 
 ---
 
 ## In QA
-*(Empty — `BSVN-0125` unanimously signed off Round 1 `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`.)*
+*(Empty — `BSVN-0126` unanimously signed off Round 2 **`PASS` / `PASS` / `PASS`**.)*
 
 ---
 
 ## Done (Recent Releases — Full `v0.0.0`..`v0.1.20` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-0126` (`v0.1.26`, iOS Build `23` / Android `versionCode 23` — 2026-12-25) — Original Electronic Menu BGM Trio (*Truck Simulator: Ultimate* Style, 0% Guitar), `MenuBgm` 8th Autoload & `SettingsTabSound` Music Controls (Unanimous Round 2 3-Pillar Independent QA Sign-Off: `PASS` / `PASS` / `PASS`):**
+  - **3 Original Zero-Guitar Electronic Menu BGM OGGs (`assets/audio/bgm_menu_{empire,pulse,terminal}.ogg`, `3.02 MB`, Stereo 44.1 kHz 112 kbps Ogg Vorbis):** 100% pure Python+NumPy DSP (`tools/audio/menu_bgm_synth.py` `26,272` B + `tools/audio/generate_menu_bgm.py`, `0` external samples, `ADR-0006` commercial-safe): `120 BPM` Melodic Deep House (*Fleet Empire*), `124 BPM` Progressive Synth (*Highway Pulse*), `112 BPM` Future-Pop/Chill-House (*Neon Terminal*).
+  - **8th Autoload `core/MenuBgm.gd` (`345` L, `3` fixed `PROCESS_MODE_ALWAYS` players, `0` `.stream` swaps) & Scene Lifecycle (`scenes/MainMenu.gd` `362` L, `scenes/Main.gd` `718` L):** Strictly silent on cold `BootSplash` & while driving in `Main.tscn` (`Main._ready()` calls `MenuBgm.stop_immediate()`); plays ONLY in `MainMenu` & `Gara Xe` (`0.65s` fade-in, `1.5s` equal-power no-repeat shuffle crossfade, `0.80s` smooth fade-out into loading, full Mobile OS `PAUSED`/`FOCUS_OUT` <-> `RESUMED`/`FOCUS_IN` handling with clean mid-fade stop on driving entry).
+  - **`SettingsTabSound` (`275` L) & Save Persistence (`core/ProfileState.gd` `533` L, `core/ProfileSerializer.gd` `280` L, `core/Localization.gd` `513` L `361` VI/EN keys):** Added `Âm lượng Nhạc nền / Music Volume` (`0-100%`, step `5%`, default `55%`, realtime `0%` mute) and 4-button segmented `Nhạc nền Menu / Menu Music` (`Shuffle`, `Track 1..3`, live `0.45s` preview in `MainMenu`, silent in `Main.tscn`); `0` new `MainMenu` buttons (`MainMenu 70 < 80` DC).
+  - **Verification & CI (`tests/domains/test_v0126_menu_bgm.gd` `8/8`, `tests/smoke/test_core_smoke.gd` `15/15`, `test_architecture_facades.gd` `27/27`, `.github/workflows/qa-headless.yml` `[17/17]`):** `17/17` CI suites = **`250/250 PASS`** (+ Live Vulkan `test_v0126` `8/8 PASS`), `static_audit.py` `0` errors (`212` files, `109` GDScripts, `361` VI/EN keys, `70` submodules, all core Thin Facades `< 400` L, `31.43 MB GREEN`), `test_studio_guards.py` `17/17`, `verify_bus_asset.py` `27/27`, `build_dlc_packs.py --validate-only` PASS.
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; closed `AUDIT-V0126-P1-01`, `AUDIT-V0126-P2-01/02`, `SCEN-v0.1.26-P2-01`; pure-Python DSP AST verified, `--verbose` `0` warnings/errors/leaks).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new P2; `MainMenu 70 < 80` DC, `Gara 76 < 80` DC, `Main 88-143 << 350` DC, `112.7k-183.9k <= 280k` Prims, `182.25-187.00 <= 210 MB` Direct 720p VRAM, `0` leaks; `17/17` Live Vulkan PNGs inspected via `read_file` by QA + Producer).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new P2; closed `SCEN-v0.1.26-P2-01` with `0.00s` mid-fade resume blip in `Main.tscn`; `6/6` no-cheat suites PASS, `520.1 m` live drive, `470+` inputs, `3x` scene-loop `0.00 MB` VRAM drift, Peak `163 << 350` DC, `0` leaks; `19/19` R1+R2 Live Vulkan PNGs inspected via `read_file` by QA + Producer).
 - **`BSVN-0125` (`v0.1.25`, iOS Build `22` / Android `versionCode 22` — 2026-12-25) — UI/UX Streamline, 4-Tab Settings w/ Locked Realistic Defaults, Streamlined Garage, TopBar Cobalt DLC, Symmetric 2-Row Left HUD, Shifter-Anchored Cruise `<>`, Silent Live Driving HUD SFX & Clear Full-Bleed Loading Screen (Unanimous Round 1 3-Pillar Independent QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`):**
   - **4-Tab `SettingsModal` & Locked Realistic Defaults (`ui/SettingsModal.gd` `383` L, `ui/settings/SettingsTabSteer.gd` `483` L, `core/ProfileState.gd` `519` L, `core/ProfileSerializer.gd` `275` L, `core/Localization.gd` `506` L `354` VI/EN keys):** Retired `SpecsLoadTab` (`SettingsTabVehicle.gd` & `LiveryPngValidator.gd`), removing coach intro card, simulation difficulty/rules, pax/luggage/fuel quick presets, and duplicate livery selector; merged Speed Unit (`km/h`/`mph`) & 5 Driver Assists (`ABS/TCS/ESC/Hill-Assist/Auto-Kneel`, preserving `_btn_esc`) into Tab 0 (`DrivingTab`) -> 4 tabs (`Lái Xe`, `Đồ Họa`, `Âm Thanh`, `Khác & Bản Đồ`); locked Realistic simulation rules always ON (auto-migrating legacy `"basic"`/`"custom"` saves).
   - **MainMenu TopBar Cobalt DLC & Streamlined `Gara Xe` (`scenes/MainMenu.gd` `358` L, `ui/menu/{MenuTopBar,MenuSidebar,GarageCustomizeDrawer,FreeDrivePickerDialog}.gd`):** Moved `DlcPacksButton` (`98x54` cobalt `[Icon + DLC]`, `+0` extra DC via `SkinBatchLayer`, `MainMenu 70 < 80` DC) to `MenuTopBar` beside `VI/EN`; removed DLC shortcuts from `MenuSidebar` & `FreeDrivePickerDialog`; removed Pax/Luggage/Fuel quick presets from `GarageCustomizeDrawer` while keeping PNG livery, 3D inspection toggles, `Đổ Đầy Dầu` / `Sửa Xe 100%` (`76 < 80` DC), and `Lái Thử Ngay`.

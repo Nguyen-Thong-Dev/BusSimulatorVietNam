@@ -1,6 +1,6 @@
 # Contract 1 — Core Autoloads, Layers, EventBus, ProfileState & Content Registry
 
-> **Active Version:** `0.1.25` | **Owner:** `eng-platform-devops`
+> **Active Version:** `0.1.26` | **Owner:** `eng-platform-devops`
 
 ---
 
@@ -12,6 +12,7 @@
 5. `DLCManager` -> `res://core/DLCManager.gd`
 6. `Localization` -> `res://core/Localization.gd`
 7. `UISfx` -> `res://core/UISfx.gd`
+8. `MenuBgm` -> `res://core/MenuBgm.gd` (`v0.1.26` Menu/Garage 3-track electronic BGM player; silent on `BootSplash` & `Main`)
 
 *(Scene-level managers in `Main.tscn` / `MainMenu.tscn` communicate strictly via `EventBus` and frozen domain contract APIs.)*
 
@@ -111,7 +112,7 @@ Persists to `user://bsvn_profile_save.json` using safe `JSON.new().parse()` and 
 - **Controls & Assists:** `steering_mode` (`0..2`), `steer_position` (`"left" | "right"`), `steer_sensitivity` (`0.10..1.00`), `gearbox_mode` (`0..1`), `cockpit_seat_suspension`, `abs_enabled`, `tcs_enabled`, `hill_assist_enabled`, `esc_enabled` (default `true`), `auto_kneel_on_door`.
 - **Dynamic Load:** `passenger_count` (`0..45`), `luggage_mass_kg` (`0.0..900.0`), `fuel_fill_ratio` (`0.05..1.0`).
 - **Graphics & HUD:** `graphics_quality` (`"medium"` mobile / `"high"` desktop), `target_fps` (`60`), `anti_aliasing_mode` (`"off" | "fxaa" | "msaa_2x" | "msaa_2x_fxaa"`, helpers `get_recommended_aa_for_quality`, `get_platform_default_anti_aliasing_mode`, `sanitize_anti_aliasing_mode`), `mirrors_enabled`, `right_pip_mirror_enabled`, `hide_aux_hud_in_cockpit`, `telemetry_overlay_enabled`, `hud_clean_mode`, `minimap_zoom` (`0.60..1.80`).
-- **Audio & Departure:** `master_volume`, `engine_volume`, `sfx_volume`, `ui_sfx_enabled`, `selected_horn_idx` (`0..2`), `departure_time_preset` (`0..2`), `departure_weather_wet`, `departure_zone_id`, transient `pending_launch_config`.
+- **Audio & Departure:** `master_volume`, `engine_volume`, `sfx_volume`, `music_volume` (`0.0..1.0`, def `0.55`, `v0.1.26`), `music_track_mode` (`"shuffle" | "track_1" | "track_2" | "track_3"`, def `"shuffle"`, `v0.1.26`), `ui_sfx_enabled`, `selected_horn_idx` (`0..2`), `departure_time_preset` (`0..2`), `departure_weather_wet`, `departure_zone_id`, transient `pending_launch_config`.
 - **1P Seat & Dual Mirror Adjustment (`v0.1.19`, `SAVE_VERSION = 3` backward-compatible):** `seat_offset_x_m` (`[-0.10..0.10]`), `seat_offset_y_m` (`[-0.12..0.12]`), `seat_offset_z_m` (`[-0.18..0.18]`), `seat_pitch_offset_deg` (`[-10..10]`), `seat_fov_deg` (`[46..66]`, default `52`), `mirror_l_yaw_offset_deg` (`[-12..12]`), `mirror_l_pitch_offset_deg` (`[-10..10]`), `mirror_r_yaw_offset_deg` (`[-12..12]`), `mirror_r_pitch_offset_deg` (`[-10..10]`), helpers `reset_seat_view_defaults()`, `reset_mirror_angles_defaults(side)`.
 - **Persistent Bus State & Locked Realistic Defaults (`v0.1.21` / `v0.1.25`, `SAVE_VERSION = 3` backward-compatible):** `bus_states` (`Dictionary` keyed by `bus_id` -> `{"fuel_ratio": [0..1], "integrity_ratio": [0..1]}`), helpers `get_bus_fuel_ratio(bus_id)`, `set_bus_fuel_ratio(ratio, bus_id)`, `get_bus_integrity_ratio(bus_id)`, `set_bus_integrity_ratio(ratio, bus_id)`, `auto_cancel_blinker` (default `true`), `simulation_realism` (locked `"realistic"` in `v0.1.25`; legacy `"basic"`/`"custom"` saves auto-migrate on load), `realism_fuel_burn` (`true`), `realism_air_brake_overheat` (`true`), `realism_traffic_fines` (`true`), `is_realism_economy_active()` (`true`).
 - **Settings Overhaul & Dynamic Day/Night Keys (`v0.1.22`, `SAVE_VERSION = 3` backward-compatible):** `steer_auto_center_speed` (`[0.30..2.00]`, def `1.0`), `pedal_sensitivity` (`[0.40..1.60]`, def `1.0`), `gyro_invert` (def `false`), `gyro_zero_offset` (`[-0.80..0.80]`, def `0.0`), `speed_unit` (`"kmh" | "mph"`, def `"kmh"`), `hud_opacity` (`[0.35..1.00]`, def `1.0`), `traffic_density` (`"off" | "low" | "medium" | "high"`, def `"medium"`), `shadow_quality` (`"off" | "low" | "high"`, def `"high"`), `draw_distance_mode` (`"near" | "medium" | "far"`, def `"medium"`), `resolution_scale` (`[0.70..1.00]`), `resolution_scale_custom` (def `false`), `show_fps_counter` (def `false`), `dynamic_day_night_cycle` (def `true`), plus helpers `apply_realism_preset(preset)`, `sync_realism_preset_from_flags()`, `reset_settings_only()`, `wipe_save_and_reset()`. Shader cache helper lives in `core/ProfileShaderCache.gd`.

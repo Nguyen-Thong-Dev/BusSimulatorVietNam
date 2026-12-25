@@ -121,8 +121,12 @@ func _ready() -> void:
 	_apply_localized_texts()
 	_refresh_all_ui()
 	set_process(true)
+	if MenuBgm != null:
+		MenuBgm.enter_menu()
 
 func _exit_tree() -> void:
+	if MenuBgm != null:
+		MenuBgm.leave_menu(0.80)
 	set_process(false)
 	_toggle_eventbus_signals(false)
 	for sub: RefCounted in [_soon_dialogs, _dlc_dialog, _free_picker, _garage_drawer, _sidebar_ui, _top_bar_ui, _turntable]:

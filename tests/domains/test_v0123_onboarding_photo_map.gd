@@ -91,7 +91,7 @@ func _run_all() -> void:
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ver: String = str((man_v as Dictionary).get("base_version", "")) if man_v is Dictionary else ""
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version=\"22\"") and exp_txt.contains("version/name=\"0.1.25\"") and exp_txt.contains("version/code=22")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version=\"21\"") and exp_txt.contains("version/name=\"0.1.24\"") and exp_txt.contains("version/code=21")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version=\"20\"") and exp_txt.contains("version/name=\"0.1.23\"") and exp_txt.contains("version/code=20"))
+	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.26\"") and exp_txt.contains("version=\"23\"") and exp_txt.contains("version/name=\"0.1.26\"") and exp_txt.contains("version/code=23")) or (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version=\"22\"") and exp_txt.contains("version/name=\"0.1.25\"") and exp_txt.contains("version/code=22")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version=\"21\"") and exp_txt.contains("version/name=\"0.1.24\"") and exp_txt.contains("version/code=21")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version=\"20\"") and exp_txt.contains("version/name=\"0.1.23\"") and exp_txt.contains("version/code=20"))
 	var rt_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes/rt00_test_corridor.json"))
 	var rt_ok: bool = false
 	if rt_v is Dictionary:
@@ -107,7 +107,7 @@ func _run_all() -> void:
 		)
 	_check(
 		"Check 1: Version >= 0.1.23 parity & rt00_test_corridor QCVN limits (30/50/50/80) + 5 POIs",
-		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23") and sub_vi == "Xe Khách 45 Chỗ - v0.1.23" and sub_en.contains("0.1.23") and (man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23") and exp_ok and rt_ok,
+		(cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23") and sub_vi == "Xe Khách 45 Chỗ - v0.1.23" and sub_en.contains("0.1.23") and (man_ver == "0.1.26" or man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23") and exp_ok and rt_ok,
 		"ver=%s sub='%s' man=%s exp=%s rt=%s" % [cfg_ver, sub_vi, man_ver, str(exp_ok), str(rt_ok)]
 	)
 
