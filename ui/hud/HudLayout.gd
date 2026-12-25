@@ -1,8 +1,9 @@
 extends RefCounted
 
 # Responsive Commercial Mobile BUSSID x ToE3 HUD Layout Geometry, Live hud_scale (0.80..1.30),
-# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.25)
-# - Symmetric 2-Row Left & Right Primary Discs (100% unified r_circ), Shifter-Anchored Cruise [ < | CC XX | > ],
+# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.27)
+# - Symmetric 2-Row Left & Right Primary Discs (100% unified r_circ; CC on Right Primary Row 2 Col 0,
+#   Retarder R0..R3 inside More Drawer Row 1 Col 1), Shifter-Anchored Cruise [ < | CC XX | > ],
 #   Engine Auto, 2-Row 9-Disc More (...) Drawer & Auto Reverse Camera PiP
 # - 16:9 & 19.5:9 1P Cockpit Clearance: 0.00% MirrorSurface_L overlap & 0/8 3D Btn_* overlap
 # - Guarded DisplayServer.get_display_safe_area() on non-headless mobile (SCEN-v0.1.6-P2-01)
@@ -412,7 +413,7 @@ func update_layout(
 	rect_parking = Rect2(r_x0 + (r_circ + r_gap), r_y1, r_circ, r_circ)
 	rect_wiper = Rect2(r_x0 + (r_circ + r_gap) * 2.0, r_y1, r_circ, r_circ)
 
-	rect_retarder = Rect2(r_x0, r_y2, r_circ, r_circ)
+	rect_cruise_btn = Rect2(r_x0, r_y2, r_circ, r_circ)
 	rect_door_front = Rect2() if hide_aux else Rect2(r_x0 + (r_circ + r_gap), r_y2, r_circ, r_circ)
 	rect_more_drawer = Rect2(r_x0 + (r_circ + r_gap) * 2.0, r_y2, r_circ, r_circ)
 	rect_right_drawer_toggle = rect_more_drawer
@@ -452,7 +453,7 @@ func update_layout(
 		var u_y2: float = util_y + u_step
 		rect_more_drawer_bar = Rect2(u_x0 - u_px, util_y - u_py, u_row_w + u_px * 2.0, util_circ * 2.0 + u_gap + u_py * 2.0)
 		rect_engine_btn = Rect2(u_x0, util_y, util_circ, util_circ)
-		rect_cruise_btn = Rect2(u_x0 + u_step, util_y, util_circ, util_circ)
+		rect_retarder = Rect2(u_x0 + u_step, util_y, util_circ, util_circ)
 		rect_cabin_lights = Rect2(u_x0 + u_step * 2.0, util_y, util_circ, util_circ)
 		rect_luggage = Rect2() if hide_aux else Rect2(u_x0 + u_step * 3.0, util_y, util_circ, util_circ)
 		rect_kneel = Rect2() if hide_aux else Rect2(u_x0 + u_step * 4.0, util_y, util_circ, util_circ)
@@ -461,7 +462,7 @@ func update_layout(
 		rect_rescue = Rect2(u_x0 + u_step * 3.0, u_y2, util_circ, util_circ)
 		rect_telemetry = Rect2(u_x0 + u_step * 4.0, u_y2, util_circ, util_circ)
 	else:
-		rect_more_drawer_bar = Rect2(); rect_engine_btn = Rect2(); rect_cruise_btn = Rect2()
+		rect_more_drawer_bar = Rect2(); rect_engine_btn = Rect2(); rect_retarder = Rect2()
 		rect_cabin_lights = Rect2(); rect_luggage = Rect2(); rect_kneel = Rect2()
 		rect_mirror = Rect2(); rect_seat_adjust = Rect2(); rect_telemetry = Rect2()
 
@@ -640,6 +641,7 @@ func evaluate_dirty_layers(
 	var b_msg: String = top.banner_msg
 	var hp_q: int = clampi(int(round(top.integrity_ratio * 100.0)), 0, 100)
 	var hp_crit_blink: bool = (top.integrity_ratio < GameConstants.DAMAGE_POWER_LOSS_THRESHOLD) and blink_fast
+	var wheel_horn_on: bool = actions.sent_horn_active and actions.is_wheel_horn_pressed()
 	var dyn_bits: int = (
 		(steer_mode & 3) | (int(hud_clean_mode) << 2) | (int(low_air) << 3)
 		| (int(low_air_blink) << 4) | (int(brk_warn_blink) << 5)
@@ -649,6 +651,7 @@ func evaluate_dirty_layers(
 		| (int(steering.touch_steer_active and steer_mode == GameConstants.SteeringMode.WHEEL) << 20)
 		| ((hp_q & 127) << 21) | (int(hp_crit_blink) << 28)
 		| ((op_q & 127) << 29) | (int(is_mph) << 36) | (int(fps_on) << 37) | ((clampi(fps_i + 1, 0, 1023) & 1023) << 38)
+		| (int(actions.sent_horn_active) << 48) | (int(wheel_horn_on) << 49)
 	)
 	var dyn_extra: Vector4i = Vector4i(
 		int(round(top.speed_limit_kmh)),

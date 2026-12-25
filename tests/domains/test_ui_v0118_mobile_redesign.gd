@@ -36,7 +36,7 @@ const COCKPIT_BTN_NAMES: Array[String] = [
 const ACTIVE_HUD_KEYS: Array[String] = [
 	"pause", "eye_toggle", "clock", "cluster_pill", "minimap",
 	"steer_box", "turn_l", "turn_r", "lights", "hazard", "horn", "horn_toggle",
-	"camera", "parking", "wiper", "retarder", "door_front", "more_drawer",
+	"camera", "parking", "wiper", "cruise_btn", "retarder", "door_front", "more_drawer",
 	"brake", "gas", "am_toggle", "auto_D", "auto_R",
 ]
 
@@ -180,7 +180,7 @@ func _run_all() -> void:
 		var tex: Texture2D = GameTheme.get_skin_texture(sk)
 		if tex != null and tex.get_width() > 0 and tex.get_height() > 0: skins_ok += 1
 		else: missing_skins.append(sk)
-	_check("Check 1a: Version 0.1.26 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.26" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
+	_check("Check 1a: Version 0.1.27 & all 26 9-slice sculpted skins load via GameTheme", cfg_ver == "0.1.27" and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
 
 	var atlas: Texture2D = GameTheme.get_icon_atlas()
 	var atlas_ok: bool = (atlas != null and atlas.get_width() == 1024 and atlas.get_height() == 640)
@@ -246,21 +246,21 @@ func _run_all() -> void:
 	if ps != null and ps.has_method("ensure_shader_cache_version_currency"):
 		var abs_root: String = ProjectSettings.globalize_path(TMP_SC_ROOT)
 		_rm_dir_abs(abs_root); DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_SC_CACHE_DIR))
-		var old_c: String = "%s/stale_v0125.cache" % TMP_SC_CACHE_DIR
+		var old_c: String = "%s/stale_v0126.cache" % TMP_SC_CACHE_DIR
 		var f1: FileAccess = FileAccess.open(old_c, FileAccess.WRITE); if f1 != null: f1.store_string("stale"); f1.close()
-		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.25"); fst.close()
-		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.26", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var fst: FileAccess = FileAccess.open(TMP_SC_STAMP_FILE, FileAccess.WRITE); if fst != null: fst.store_string("0.1.26"); fst.close()
+		var p1: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.27", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var rm1: bool = not FileAccess.file_exists(old_c)
 		var st_after: String = FileAccess.get_file_as_string(TMP_SC_STAMP_FILE).strip_edges()
-		var new_c: String = "%s/fresh_v0126.cache" % TMP_SC_CACHE_DIR
+		var new_c: String = "%s/fresh_v0127.cache" % TMP_SC_CACHE_DIR
 		var f2: FileAccess = FileAccess.open(new_c, FileAccess.WRITE); if f2 != null: f2.store_string("fresh"); f2.close()
-		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.26", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
+		var p2: bool = bool(ps.call("ensure_shader_cache_version_currency", "0.1.27", TMP_SC_CACHE_DIR, TMP_SC_STAMP_FILE))
 		var kept: bool = FileAccess.file_exists(new_c)
 		_rm_dir_abs(abs_root)
 		var clean_sc: bool = not DirAccess.dir_exists_absolute(abs_root)
-		ota_ok = p1 and rm1 and st_after == "0.1.26" and (not p2) and kept and clean_sc
+		ota_ok = p1 and rm1 and st_after == "0.1.27" and (not p2) and kept and clean_sc
 		ota_diag = "p1=%s rm=%s stamp='%s' p2=%s kept=%s clean=%s" % [str(p1), str(rm1), st_after, str(p2), str(kept), str(clean_sc)]
-	_check("Check 2b: Isolated OTA 0.1.25 -> 0.1.26 shader cache purge & cleanup", ota_ok, ota_diag)
+	_check("Check 2b: Isolated OTA 0.1.26 -> 0.1.27 shader cache purge & cleanup", ota_ok, ota_diag)
 
 	# CHECK 3: MainMenu.tscn v0.1.18 Sidebar (>=80% vp), 64px TopBar, StyleBoxTexture & ToggleSwitches
 	var menu_ps: PackedScene = load("res://scenes/MainMenu.tscn") as PackedScene
@@ -398,10 +398,10 @@ func _run_all() -> void:
 		var rd: Rect2 = rb.get("auto_D", Rect2()) as Rect2; var rr: Rect2 = rb.get("auto_R", Rect2()) as Rect2
 		var ram: Rect2 = rb.get("am_toggle", Rect2()) as Rect2; var rgas: Rect2 = rb.get("gas", Rect2()) as Rect2; var rbrk: Rect2 = rb.get("brake", Rect2()) as Rect2
 		var sh_ok: bool = (rd.size.x > 30.0 and rr.size.x > 30.0 and ram.size.x > 30.0 and absf(rd.position.y - rr.position.y) <= 1.0 and absf(rr.position.y - ram.position.y) <= 1.0 and rd.position.x < rr.position.x and rr.position.x < ram.position.x and rd.end.y <= rgas.position.y + 1.0 and rd.end.y <= rbrk.position.y + 1.0)
-		var init_closed: bool = (not bool(hud.call("is_more_drawer_open"))) and (rb.get("luggage", Rect2()) as Rect2).size.x <= 1.0
+		var init_closed: bool = (not bool(hud.call("is_more_drawer_open"))) and (rb.get("luggage", Rect2()) as Rect2).size.x <= 1.0 and (rb.get("retarder", Rect2()) as Rect2).size.x <= 1.0 and (rb.get("cruise_btn", Rect2()) as Rect2).size.x >= 30.0
 		hud.call("toggle_more_drawer"); await process_frame
 		var ro: Dictionary = hud.call("get_hud_layout_rects") as Dictionary
-		var ukeys: Array[String] = ["luggage", "kneel", "mirror", "seat_adjust", "rescue", "telemetry", "more_drawer_bar"]
+		var ukeys: Array[String] = ["retarder", "luggage", "kneel", "mirror", "seat_adjust", "rescue", "telemetry", "more_drawer_bar"]
 		var u_vis: bool = bool(hud.call("is_more_drawer_open"))
 		for uk: String in ukeys:
 			if (ro.get(uk, Rect2()) as Rect2).size.x < 30.0: u_vis = false

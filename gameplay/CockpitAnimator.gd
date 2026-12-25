@@ -22,6 +22,7 @@ const DOOR_FRONT_ARM_R0: Vector3 = Vector3(0.125, 0.180, -0.450)
 const LUGGAGE_DEFAULT_ANGLE_DEG: float = 62.0
 const LUGGAGE_DURATION_SEC: float = 0.78
 const LUGGAGE_BAY_STAGGER_SEC: float = 0.08
+const WIPER_MAX_SWEEP_DEG: float = 73.0
 
 const _VehiclePhysicsScript := preload("res://gameplay/VehiclePhysics.gd")
 const _CockpitLcdRendererScript := preload("res://gameplay/vehicle/CockpitLcdRenderer.gd")
@@ -270,6 +271,7 @@ func get_light_surface_index(light_name: String) -> int:
 # Public State Setters & Getters (Called by BusController)
 func set_front_door_target(is_open: bool) -> void: _front_door_target = 1.0 if is_open else 0.0
 func set_wiper_level(level: int) -> void: _wiper_level = clampi(level, 0, 3)
+func get_wiper_angle_deg() -> float: return _wiper_angle_deg
 func get_front_door_progress() -> float: return _front_door_progress
 func get_luggage_door_progress(idx: int) -> float: return _luggage_progress[idx] if (idx >= 0 and idx < 6) else 0.0
 func get_lcd_viewport() -> SubViewport: return _lcd_renderer.get_viewport() if _lcd_renderer != null else null
@@ -430,10 +432,10 @@ func _update_wipers(dt: float) -> void:
 	if _wiper_level > 0:
 		var freq: float = 0.45 if _wiper_level == 1 else (1.05 if _wiper_level == 2 else 1.65)
 		_wiper_phase = fposmod(_wiper_phase + dt * freq * TAU, TAU)
-		target_deg = (0.5 - 0.5 * cos(_wiper_phase)) * 68.0
+		target_deg = (0.5 - 0.5 * cos(_wiper_phase)) * WIPER_MAX_SWEEP_DEG
 	else:
 		_wiper_phase = 0.0
-	_wiper_angle_deg = move_toward(_wiper_angle_deg, target_deg, dt * 240.0)
+	_wiper_angle_deg = move_toward(_wiper_angle_deg, target_deg, dt * 260.0)
 	var rad: float = deg_to_rad(_wiper_angle_deg)
 	if _wiper_l != null: _wiper_l.basis = Basis(_wiper_axis, rad) * _wiper_l_rest_basis
 	if _wiper_r != null: _wiper_r.basis = Basis(_wiper_axis, -rad) * _wiper_r_rest_basis

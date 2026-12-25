@@ -159,8 +159,6 @@ func trigger_collision_shake(intensity: float) -> void:
 		_cockpit_1p.trigger_shake(clamped)
 	if _exterior != null:
 		_exterior.trigger_shake(clamped)
-	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-		Input.vibrate_handheld(int(clampf(intensity * 160.0, 35.0, 180.0)))
 
 func set_quick_look(dir: int) -> void:
 	var clamped_dir: int = clampi(dir, -1, 1)

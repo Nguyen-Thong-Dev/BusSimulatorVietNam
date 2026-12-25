@@ -1,7 +1,8 @@
 extends RefCounted
 
 # DrivingHUD Multi-Touch, Mouse (DEVICE_ID_EMULATION Guarded), Keyboard Shortcuts,
-# 2-Finger 3P Pinch Zoom, Hold-to-Flash High Beam & 1P/3P/Cinematic World-Tap Router (v0.1.21)
+# 2D/3D Steering Wheel Center-Hub Horn, 2-Finger 3P Pinch Zoom, Hold-to-Flash High Beam
+# & 1P/3P/Cinematic World-Tap Router (v0.1.27)
 
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
 const _TopClusterScript := preload("res://ui/hud/HudTopCluster.gd")
@@ -67,7 +68,9 @@ func update_continuous_inputs(bus: Node, _cam_rig: Node) -> void:
 	var prev_key_horn: bool = key_horn_active
 	key_horn_active = Input.is_key_pressed(KEY_H)
 	if key_horn_active and not prev_key_horn:
-		act.set("active_horn_id", HORN_IDS[clampi(int(act.get("selected_horn_idx")), 0, 2)])
+		var k_idx: int = _resolve_active_horn_idx(act)
+		act.set("selected_horn_idx", k_idx)
+		act.set("active_horn_id", HORN_IDS[k_idx])
 	var desired_horn: bool = touch_horn_active or key_horn_active
 	var cur_horn_id: String = str(act.get("active_horn_id"))
 	if desired_horn != bool(act.get("sent_horn_active")) or (desired_horn and cur_horn_id != str(act.get("sent_horn_id"))):
@@ -243,7 +246,14 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout")
 		vp.set_input_as_handled(); return
 
-	# 5-9. Steering, Turn Signals, Left Stack, Right Stack + More Drawer, Pedals & Shifter
+	# 5a. 2D HUD Steering Wheel Center Hub -> Press-and-Hold Horn (never steals rim steering)
+	var steer_mode: int = ProfileState.steering_mode if ProfileState != null else GameConstants.SteeringMode.WHEEL
+	if steer_mode == GameConstants.SteeringMode.WHEEL and _steering.is_point_in_wheel_horn_hub(pos, _lay.rect_steer_box):
+		_select_and_press_horn(finger_id, _resolve_active_horn_idx(act), bus, true, false)
+		if vp != null: vp.set_input_as_handled()
+		return
+
+	# 5b-9. Steering, Turn Signals, Left Stack, Right Stack + More Drawer, Pedals & Shifter
 	if _steering.try_pointer_down(finger_id, pos, _lay, active_fingers, _hud, bus, _top.turn_dir, _is_en()):
 		vp.set_input_as_handled(); return
 	if ((not hud_clean_mode) or exp_l) and _try_hit_left_stack(finger_id, pos, bus):
@@ -259,7 +269,17 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 					_hud.call("notify_gas_while_immobile")
 		vp.set_input_as_handled(); return
 
-	# 10. Non-HUD Viewport Area -> Camera Drag (>10px), 2-Finger 3P Pinch Zoom, or 1P/3P/Cinematic Tap
+	# 10a. 3D 1P Cockpit SteeringWheel Center Hub -> Press-and-Hold Horn (works in Wheel/Buttons/Gyro)
+	if _top.is_cockpit_1p and bus != null and is_instance_valid(bus) and bus.has_method("try_hit_cockpit_horn"):
+		var look_off: bool = cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("is_look_off_center") and bool(cam_rig.call("is_look_off_center"))
+		if not look_off:
+			var cam3d: Camera3D = _resolve_active_camera(vp, cam_rig)
+			if cam3d != null and bool(bus.call("try_hit_cockpit_horn", pos, cam3d)):
+				_select_and_press_horn(finger_id, _resolve_active_horn_idx(act), bus, false, false)
+				if vp != null: vp.set_input_as_handled()
+				return
+
+	# 10b. Non-HUD Viewport Area -> Camera Drag (>10px), 2-Finger 3P Pinch Zoom, or 1P/3P/Cinematic Tap
 	active_fingers[finger_id] = {"role": "camera_look", "start_pos": pos, "pos": pos, "start_time_ms": Time.get_ticks_msec(), "drag_dist": 0.0, "dragging": false, "pinched": false}
 	var look_ids: Array = _get_camera_look_finger_ids()
 	if look_ids.size() >= 2:
@@ -271,8 +291,7 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 
 func _press_ui_btn(finger_id: int, btn_id: String) -> void:
 	var act: RefCounted = _get_actions()
-	if act != null:
-		act.set("pressed_btn_id", btn_id)
+	if act != null: act.set("pressed_btn_id", btn_id)
 	active_fingers[finger_id] = {"role": "ui_btn"}
 
 
@@ -295,9 +314,9 @@ func _try_hit_left_stack(finger_id: int, pos: Vector2, bus: Node) -> bool:
 	if bool(act.get("horn_row_expanded")):
 		for hi: int in range(3):
 			if _lay.hit_circle(_lay.rect_horn_btns[hi], pos):
-				_select_and_press_horn(finger_id, hi, bus); return true
+				_select_and_press_horn(finger_id, hi, bus, false, true); return true
 	elif _lay.hit_circle(_lay.rect_horn, pos, 5.0):
-		_select_and_press_horn(finger_id, int(act.get("selected_horn_idx")), bus); return true
+		_select_and_press_horn(finger_id, _resolve_active_horn_idx(act), bus, false, false); return true
 	return false
 
 
@@ -310,8 +329,8 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 		_press_ui_btn(finger_id, "parking"); act.call("call_bus", bus, "toggle_parking_brake"); return true
 	if _lay.hit_circle(_lay.rect_wiper, pos):
 		_press_ui_btn(finger_id, "wiper"); act.call("call_bus", bus, "cycle_wipers"); return true
-	if _lay.hit_circle(_lay.rect_retarder, pos):
-		_press_ui_btn(finger_id, "retarder"); _pedals.cycle_retarder(bus, bus_phys, _top); return true
+	if _lay.hit_circle(_lay.rect_cruise_btn, pos):
+		_press_ui_btn(finger_id, "cruise_btn"); act.call("on_btn_cruise_toggle", bus); return true
 	if _lay.hit_circle(_lay.rect_door_front, pos):
 		_press_ui_btn(finger_id, "door_front"); act.call("on_btn_door_front", bus); return true
 	if _lay.hit_circle(_lay.rect_more_drawer, pos):
@@ -326,8 +345,8 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 	if bool(act.get("right_drawer_expanded")):
 		if _lay.hit_circle(_lay.rect_engine_btn, pos):
 			_press_ui_btn(finger_id, "engine_btn"); act.call("on_btn_engine_toggle", bus); return true
-		if _lay.hit_circle(_lay.rect_cruise_btn, pos):
-			_press_ui_btn(finger_id, "cruise_btn"); act.call("on_btn_cruise_toggle", bus); return true
+		if _lay.hit_circle(_lay.rect_retarder, pos):
+			_press_ui_btn(finger_id, "retarder"); _pedals.cycle_retarder(bus, bus_phys, _top); return true
 		if _lay.hit_circle(_lay.rect_cabin_lights, pos):
 			_press_ui_btn(finger_id, "cabin_lights"); act.call("on_btn_cabin_lights", bus); return true
 		if _lay.hit_circle(_lay.rect_luggage, pos):
@@ -353,20 +372,23 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 	return false
 
 
-func _select_and_press_horn(finger_id: int, horn_idx: int, bus: Node) -> void:
+func _resolve_active_horn_idx(act: RefCounted) -> int:
+	return clampi(ProfileState.selected_horn_idx if ProfileState != null else int(act.get("selected_horn_idx")), 0, 2)
+
+func _select_and_press_horn(finger_id: int, horn_idx: int, bus: Node, from_wheel: bool = false, persist_selection: bool = false) -> void:
 	var act: RefCounted = _get_actions()
 	if act == null: return
 	var idx: int = clampi(horn_idx, 0, 2)
 	var changed_idx: bool = (int(act.get("selected_horn_idx")) != idx)
-	act.set("selected_horn_idx", idx)
-	act.set("active_horn_id", HORN_IDS[idx])
-	if ProfileState != null and changed_idx:
-		ProfileState.selected_horn_idx = idx
-		ProfileState.save_profile()
-	active_fingers[finger_id] = {"role": "horn", "horn_idx": idx}
+	act.set("selected_horn_idx", idx); act.set("active_horn_id", HORN_IDS[idx])
+	if persist_selection and ProfileState != null and (changed_idx or ProfileState.selected_horn_idx != idx):
+		ProfileState.selected_horn_idx = idx; ProfileState.save_profile()
+	active_fingers[finger_id] = {"role": "horn", "horn_idx": idx, "from_wheel": from_wheel}
 	touch_horn_active = true
 	act.call("emit_horn_state", true, HORN_IDS[idx], bus)
-	_hud.call("_mark_static_dirty")
+	if _hud != null and is_instance_valid(_hud):
+		_hud.call("_mark_static_dirty")
+		if from_wheel: _hud.call("_mark_dynamic_dirty")
 
 
 func _on_pointer_move(finger_id: int, pos: Vector2, rel: Vector2, bus: Node, cam_rig: Node) -> void:
@@ -421,6 +443,8 @@ func _on_pointer_up(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, cam_r
 			touch_horn_active = _has_any_finger_role("horn")
 			if not touch_horn_active and not key_horn_active and act != null:
 				act.call("emit_horn_state", false, str(act.get("sent_horn_id")), bus)
+			if bool(state.get("from_wheel", false)) and _hud != null and is_instance_valid(_hud):
+				_hud.call("_mark_dynamic_dirty")
 		"flash_beam":
 			touch_flash_active = _has_any_finger_role("flash_beam")
 			if not touch_flash_active and not key_flash_active and act != null:
@@ -439,14 +463,17 @@ func _on_pointer_up(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, cam_r
 					_dispatch_world_tap(pos, vp, bus, cam_rig)
 
 
+func _resolve_active_camera(vp: Viewport, cam_rig: Node) -> Camera3D:
+	if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("get_active_camera"):
+		var cam_var: Variant = cam_rig.call("get_active_camera")
+		if cam_var is Camera3D: return cam_var as Camera3D
+	return vp.get_camera_3d() if vp != null else null
+
+
 func _dispatch_world_tap(screen_pos: Vector2, vp: Viewport, bus: Node, cam_rig: Node) -> void:
 	var rig_ok: bool = (cam_rig != null and is_instance_valid(cam_rig))
 	var bus_ok: bool = (bus != null and is_instance_valid(bus))
-	var cam: Camera3D = null
-	if rig_ok and cam_rig.has_method("get_active_camera"):
-		var cam_var: Variant = cam_rig.call("get_active_camera")
-		if cam_var is Camera3D: cam = cam_var as Camera3D
-	if cam == null and vp != null: cam = vp.get_camera_3d()
+	var cam: Camera3D = _resolve_active_camera(vp, cam_rig)
 
 	if _top.is_cockpit_1p:
 		if rig_ok and cam_rig.has_method("is_look_off_center") and bool(cam_rig.call("is_look_off_center")):
@@ -473,6 +500,12 @@ func _get_camera_look_finger_ids() -> Array:
 	for k: Variant in active_fingers.keys():
 		if str((active_fingers[k] as Dictionary).get("role", "")) == "camera_look": out.append(k)
 	return out
+
+func is_wheel_horn_pressed() -> bool:
+	for k: Variant in active_fingers.keys():
+		var st: Dictionary = active_fingers[k] as Dictionary
+		if str(st.get("role", "")) == "horn" and bool(st.get("from_wheel", false)): return true
+	return false
 
 func _has_any_finger_role(role_name: String) -> bool:
 	for k: Variant in active_fingers.keys():

@@ -1,8 +1,11 @@
 extends RefCounted
 
-# Zero-Node Analytical 3D Ray-OBB Slab Interaction (v0.1.19)
-# Handles the 8 Btn_* cockpit dashboard switches (1P) and 7 exterior door/luggage
-# click targets (Door_Front + LuggageDoor_L1..L3/R1..R3 in CHASE_3P).
+# Zero-Node Analytical 3D Ray-OBB & Sphere Interaction (v0.1.27)
+# Handles the 8 Btn_* cockpit dashboard switches (1P), 3D SteeringWheel center-hub horn
+# hit testing (1P), and 7 exterior door/luggage click targets (CHASE_3P).
+
+const STEERING_HORN_HUB_RADIUS_M: float = 0.088
+const STEERING_HORN_MAX_DIST_M: float = 2.0
 
 const COCKPIT_BTN_NAMES: Array[String] = [
 	"Btn_Headlights",
@@ -40,6 +43,7 @@ var _cockpit_btn_aabbs: Array[AABB] = []
 var _exterior_door_nodes: Array[Node3D] = []
 var _exterior_door_aabbs: Array[AABB] = []
 var _exterior_door_ids: PackedStringArray = PackedStringArray()
+var _steering_wheel_node: Node3D = null
 
 
 func cleanup() -> void:
@@ -48,12 +52,15 @@ func cleanup() -> void:
 	_exterior_door_nodes.clear()
 	_exterior_door_aabbs.clear()
 	_exterior_door_ids.clear()
+	_steering_wheel_node = null
 
 
 func cache_targets(bus_visual: Node3D) -> void:
 	cleanup()
 	if bus_visual == null:
 		return
+
+	_steering_wheel_node = bus_visual.find_child("SteeringWheel", true, false) as Node3D
 
 	for b_name: String in COCKPIT_BTN_NAMES:
 		var bn: Node3D = bus_visual.find_child(b_name, true, false) as Node3D
@@ -81,6 +88,24 @@ func cache_targets(bus_visual: Node3D) -> void:
 				_exterior_door_aabbs.append((ln as MeshInstance3D).mesh.get_aabb().grow(0.03))
 			else:
 				_exterior_door_aabbs.append(AABB(Vector3(-0.15, -1.05, -0.76), Vector3(0.30, 1.08, 1.52)))
+
+
+func get_steering_wheel_node() -> Node3D:
+	return _steering_wheel_node if (_steering_wheel_node != null and is_instance_valid(_steering_wheel_node)) else null
+
+
+func try_hit_cockpit_horn(screen_pos: Vector2, cam: Camera3D) -> bool:
+	if cam == null or _steering_wheel_node == null or not is_instance_valid(_steering_wheel_node):
+		return false
+	if not _steering_wheel_node.is_visible_in_tree():
+		return false
+	var ray_orig: Vector3 = cam.project_ray_origin(screen_pos)
+	var ray_dir: Vector3 = cam.project_ray_normal(screen_pos)
+	var inv_xf: Transform3D = _steering_wheel_node.global_transform.affine_inverse()
+	var loc_orig: Vector3 = inv_xf * ray_orig
+	var loc_dir: Vector3 = inv_xf.basis * ray_dir
+	var t_hit: float = _intersect_ray_sphere(loc_orig, loc_dir, Vector3.ZERO, STEERING_HORN_HUB_RADIUS_M, STEERING_HORN_MAX_DIST_M)
+	return t_hit >= 0.0 and t_hit <= STEERING_HORN_MAX_DIST_M
 
 
 func try_interact_cockpit(screen_pos: Vector2, cam: Camera3D, bus: Node, animator: Node) -> bool:
@@ -196,3 +221,21 @@ func _intersect_ray_aabb(orig: Vector3, dir: Vector3, box: AABB, max_t: float) -
 			if t_min > t_max:
 				return -1.0
 	return t_min
+
+
+func _intersect_ray_sphere(orig: Vector3, dir: Vector3, center: Vector3, radius: float, max_t: float) -> float:
+	var oc: Vector3 = orig - center
+	var a: float = dir.dot(dir)
+	if a < 0.000001:
+		return -1.0
+	var half_b: float = oc.dot(dir)
+	var c: float = oc.dot(oc) - radius * radius
+	var disc: float = half_b * half_b - a * c
+	if disc < 0.0:
+		return -1.0
+	var sqrt_d: float = sqrt(disc)
+	var t0: float = (-half_b - sqrt_d) / a
+	var t1: float = (-half_b + sqrt_d) / a
+	if t1 < 0.0 or t0 > max_t:
+		return -1.0
+	return maxf(t0, 0.0)

@@ -56,6 +56,9 @@ func sync_from_profile() -> void:
 func is_seat_panel_open() -> bool:
 	return _hud != null and is_instance_valid(_hud) and _hud.has_method("is_seat_mirror_panel_open") and bool(_hud.call("is_seat_mirror_panel_open"))
 
+func is_wheel_horn_pressed() -> bool:
+	return _input != null and _input.is_wheel_horn_pressed()
+
 func clear_touches(bus: Node, _cam_rig: Node) -> void:
 	if _input != null: _input.clear_touches(bus)
 	pressed_btn_id = ""
@@ -310,7 +313,7 @@ func render_dynamic_layer(dyn_canvas: CanvasItem, b: _BatcherScript, f_disp: Fon
 	_top.push_dynamic_vectors(b, _lay, ga, blink_fast)
 	if _speed_sign != null: _speed_sign.call("push_dynamic_vectors", b, _lay, ga, blink_fast)
 	_minimap.push_dynamic_vectors(b, _lay, bus_phys, ga)
-	_steering.push_dynamic_vectors(b, _lay, steer_mode, ga)
+	_steering.push_dynamic_vectors(b, _lay, steer_mode, ga, sent_horn_active and is_wheel_horn_pressed())
 	b.flush_dynamic(dyn_canvas.get_canvas_item())
 
 	# Pass 5: Mini-Map Floating Zoom +/- Discs & HD Icons ABOVE Road Spline
@@ -404,8 +407,8 @@ func _queue_action_skins(b: _BatcherScript, hud_clean_mode: bool, left_vis: bool
 		b.queue_disc(_lay.rect_wiper, _BatcherScript.DISC_ACTIVE if wp_on else _BatcherScript.DISC_IDLE, c_ga)
 		b.queue_disc_icon(_lay.rect_wiper, "wiper", ic_w, wp_on)
 
-		b.queue_disc(_lay.rect_retarder, _BatcherScript.DISC_ACTIVE if _top.retarder_level > 0 else _BatcherScript.DISC_IDLE, c_ga)
-		b.queue_disc_icon(_lay.rect_retarder, "retarder", ic_w, true)
+		b.queue_disc(_lay.rect_cruise_btn, _BatcherScript.DISC_ACTIVE if _top.cruise_active else _BatcherScript.DISC_IDLE, c_ga)
+		b.queue_disc_icon(_lay.rect_cruise_btn, "air_gauge", ic_w, true)
 		if _lay.rect_door_front.size.x > 1.0:
 			b.queue_disc(_lay.rect_door_front, _BatcherScript.DISC_ACTIVE if _top.door_front_open else _BatcherScript.DISC_IDLE, c_ga)
 			b.queue_disc_icon(_lay.rect_door_front, "door_front", ic_w, false, 0.56)
@@ -417,10 +420,10 @@ func _queue_action_skins(b: _BatcherScript, hud_clean_mode: bool, left_vis: bool
 			var eng_v: int = _BatcherScript.DISC_DANGER if _top.is_destroyed else (_BatcherScript.DISC_ACTIVE if _top.engine_state != GameConstants.EngineState.OFF else _BatcherScript.DISC_IDLE)
 			b.queue_disc(_lay.rect_engine_btn, eng_v, c_ga)
 			b.queue_disc_icon(_lay.rect_engine_btn, "play_drive", ic_w, true)
-			b.queue_disc(_lay.rect_cruise_btn, _BatcherScript.DISC_ACTIVE if _top.cruise_active else _BatcherScript.DISC_IDLE, c_ga)
-			b.queue_disc_icon(_lay.rect_cruise_btn, "air_gauge", ic_w, true)
+			b.queue_disc(_lay.rect_retarder, _BatcherScript.DISC_ACTIVE if _top.retarder_level > 0 else _BatcherScript.DISC_IDLE, c_ga)
+			b.queue_disc_icon(_lay.rect_retarder, "retarder", ic_w, true)
 			b.queue_disc(_lay.rect_cabin_lights, _BatcherScript.DISC_ACTIVE if _top.cabin_light_mode > 0 else _BatcherScript.DISC_IDLE, c_ga)
-			b.queue_disc_icon(_lay.rect_cabin_lights, "headlight", b.mod_a(_BatcherScript.COL_GOLD, ga) if _top.cabin_light_mode > 0 else ic_w, true)
+			b.queue_disc_icon(_lay.rect_cabin_lights, "cabin_led", b.mod_a(_BatcherScript.COL_GOLD, ga) if _top.cabin_light_mode > 0 else ic_w, true)
 			if _lay.rect_luggage.size.x > 1.0:
 				b.queue_disc(_lay.rect_luggage, _BatcherScript.DISC_ACTIVE if _top.luggage_any_open else _BatcherScript.DISC_IDLE, c_ga)
 				b.queue_disc_icon(_lay.rect_luggage, "luggage", ic_w, false, 0.56)
@@ -469,9 +472,9 @@ func _draw_action_text_disp(canvas: CanvasItem, f_disp: Font, b: _BatcherScript,
 		_draw_sub(canvas, f_disp, _lay.rect_camera, _top.get_camera_index_label(_top.camera_mode_id), sub_fs, _BatcherScript.COL_WHITE, ga)
 		if _top.wiper_level > 0:
 			_draw_sub(canvas, f_disp, _lay.rect_wiper, "W%d" % _top.wiper_level, sub_fs, _BatcherScript.COL_WHITE, ga)
-		_draw_sub(canvas, f_disp, _lay.rect_retarder, "R%d" % _top.retarder_level, sub_fs, _BatcherScript.COL_WHITE if _top.retarder_level > 0 else _BatcherScript.COL_MUTED, ga)
+		_draw_sub(canvas, f_disp, _lay.rect_cruise_btn, "CC", sub_fs, _BatcherScript.COL_WHITE if _top.cruise_active else Color(0.86, 0.90, 0.96, 0.96), ga)
 		if right_drawer_expanded and _lay.rect_more_drawer_bar.size.x > 1.0:
 			_draw_sub(canvas, f_disp, _lay.rect_engine_btn, "..." if _top.engine_state == GameConstants.EngineState.CRANKING else "ENG", sub_fs, _BatcherScript.COL_WHITE, ga)
-			_draw_sub(canvas, f_disp, _lay.rect_cruise_btn, "CC", sub_fs, _BatcherScript.COL_WHITE, ga)
-			_draw_sub(canvas, f_disp, _lay.rect_cabin_lights, "C2" if _top.cabin_light_mode == 2 else ("C1" if _top.cabin_light_mode == 1 else "CAB"), sub_fs, _BatcherScript.COL_WHITE, ga)
+			_draw_sub(canvas, f_disp, _lay.rect_retarder, "R%d" % _top.retarder_level, sub_fs, _BatcherScript.COL_WHITE if _top.retarder_level > 0 else _BatcherScript.COL_MUTED, ga)
+			_draw_sub(canvas, f_disp, _lay.rect_cabin_lights, "L2" if _top.cabin_light_mode == 2 else ("L1" if _top.cabin_light_mode == 1 else "LED"), sub_fs, _BatcherScript.COL_WHITE, ga)
 			_draw_sub(canvas, f_disp, _lay.rect_seat_adjust, "1P", sub_fs, _BatcherScript.COL_WHITE, ga)

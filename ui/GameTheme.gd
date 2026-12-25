@@ -28,7 +28,7 @@ const ICON_INDICES: Dictionary = {
 	"hazard": 5, "horn": 6, "camera": 7,
 	"parking_brake": 8, "wiper": 9, "retarder": 10, "door_front": 11,
 	"luggage": 12, "kneel": 13, "more_dots": 14, "dots_drawer": 14, "rescue": 15,
-	"mirror": 16, "quick_look": 17, "look_right": 17, "telemetry": 18,
+	"mirror": 16, "cabin_led": 17, "dome_light": 17, "quick_look": 17, "look_right": 17, "telemetry": 18,
 	"turn_left": 19, "arrow_left": 19, "turn_right": 20, "arrow_right": 20,
 	"grid_drawer": 21, "zoom_in": 22, "zoom_out": 23,
 	"wheel": 24, "gyro": 25, "arrows_lr": 26, "settings": 27,

@@ -4,7 +4,7 @@ extends SceneTree
 # Verifies all 8 studio autoloads, dynamic project.godot <-> dlc_manifest.json semver
 # parity, DataCatalog content registry summary, ProfileState SAVE_VERSION == 3 &
 # isolated OTA shader-cache currency purge, Localization VI/EN + format_vnd,
-# UISfx 5 + MenuBgm 3 PROCESS_MODE_ALWAYS players, pure-2D BootSplash.tscn, and 0 orphan leaks.
+# UISfx 5 UI + 3 horn preview & MenuBgm 3 PROCESS_MODE_ALWAYS players, pure-2D BootSplash.tscn, and 0 orphan leaks.
 
 const TMP_SC_ROOT: String = "user://test_v0117_smoke_sc"
 const TMP_SC_CACHE_DIR: String = "user://test_v0117_smoke_sc/cache"
@@ -272,6 +272,7 @@ func _run_all() -> void:
 	)
 
 	var uis_stream_cnt: int = int(uis.call("get_loaded_ui_stream_count")) if uis != null else 0
+	var uis_horn_cnt: int = int(uis.call("get_loaded_horn_preview_count")) if (uis != null and uis.has_method("get_loaded_horn_preview_count")) else 0
 	var uis_players_ok: int = 0
 	var uis_all_always: bool = (uis != null and uis.process_mode == Node.PROCESS_MODE_ALWAYS)
 	if uis != null:
@@ -281,9 +282,9 @@ func _run_all() -> void:
 				if ch.process_mode != Node.PROCESS_MODE_ALWAYS:
 					uis_all_always = false
 	_check(
-		"UISfx 5/5 streams & 5 AudioStreamPlayers with PROCESS_MODE_ALWAYS",
-		uis_stream_cnt == 5 and uis_players_ok == 5 and uis_all_always,
-		"streams=%d players=%d always=%s" % [uis_stream_cnt, uis_players_ok, str(uis_all_always)]
+		"UISfx 5/5 UI + 3/3 horn preview streams & 8 AudioStreamPlayers with PROCESS_MODE_ALWAYS",
+		uis_stream_cnt == 5 and uis_horn_cnt == 3 and uis_players_ok == 8 and uis_all_always,
+		"streams=%d horns=%d players=%d always=%s" % [uis_stream_cnt, uis_horn_cnt, uis_players_ok, str(uis_all_always)]
 	)
 
 	var bgm_tracks: int = int(bgm.call("get_loaded_track_count")) if bgm != null else 0

@@ -1,12 +1,12 @@
 # Contract 2 — Official Coach Asset (`vn_bluesky_45`), PBR Materials & Heavy-Coach Physics
 
-> **Active Version:** `0.1.21` | **Owners:** `eng-vehicle-physics`, `art-blender-lead`
+> **Active Version:** `0.1.27` | **Owners:** `eng-vehicle-physics`, `art-blender-lead`
 
 ---
 
 ## 1. Official Primary Coach Asset (`vn_bluesky_45` — BlueSky 45 Touring)
 - **Production Paths (Staging Excluded From Mobile Exports):**
-  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 62,000` tris (`60,604` scene / `52,756` unique with `v0.1.20` Cockpit Realism), `19` materials `CULL_BACK`, `17` embedded square PoT images / `18` textures VRAM-compressed `compress/mode=2`, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tires flush `Y = 0.0`, verified `27/27` by `tools/pipeline/verify_bus_asset.py`).
+  - GLB: `res://assets/models/buses/vn_bluesky_45.glb` (`<= 62,000` tris (`60,848` scene / `53,000` unique with `v0.1.27` Crossed-X full-reach wipers & `v0.1.20` Cockpit Realism), `19` materials `CULL_BACK`, `17` embedded square PoT images / `18` textures VRAM-compressed `compress/mode=2`, `100%` TANGENT, `0` COLOR_*, Godot Y-up, forward `-Z`, tires flush `Y = 0.0`, verified `27/27` by `tools/pipeline/verify_bus_asset.py`).
   - 2K BUSSID Livery: `res://assets/textures/liveries/vn_bluesky_45_default.png` & `vn_bluesky_45_template.png` (`2048x2048` square).
   - Contact Shadow AO: `res://assets/textures/vehicles/bus_contact_ao.png` (`512x512` square RGBA8).
 - **Locked Envelope & Pivots (Godot local space):**
@@ -75,3 +75,16 @@
   - Hold-to-flash High Beam: `set_flash_high_beam(active: bool)` momentarily engages high-beam spots & lens emission without altering persistent headlight toggle.
 - **Auto-Cancel Turn Signal:** Cancels active `turn_dir` (`-1` or `+1`) when `ProfileState.auto_cancel_blinker` is true after steering reaches `>= 0.35` in the turn direction and unwinds back within `< 0.10` of center.
 - **Auto Reverse Camera PiP (`CameraReverseRig.gd`):** Wide-angle rear `SubViewport` (`320x180`, `MSAA_DISABLED`, `positional_shadow_atlas_size = 0`, `UPDATE_DISABLED` whenever not in gear `R`, `UPDATE_ONCE` at 20-30Hz ONLY while in gear `R` -> `0` DC cost in forward drive).
+
+---
+
+## 6. Frozen `v0.1.27` Crossed-X Full-Reach Windshield Wipers, 3D Steering Hub Horn, Upgraded Cabin LED Lighting & No-Haptic Collision Contract
+- **Crossed-X Opposing Full-Reach Wipers (`Wiper_L` / `Wiper_R` in `vn_bluesky_45.glb`, `mod03_exterior_details.py` & `CockpitAnimator.gd`):**
+  - Pivots remain solidly grounded into the lower windshield cowl at `WIPER_PIVOT_L = (-0.920, 5.798, 1.360)` and `WIPER_PIVOT_R = (+0.920, 5.798, 1.360)` (Blender; `(-/+0.920, 1.360, -5.798)` Godot).
+  - Each arm + blade extends to **`~1.26 - 1.30m`** total radius from pivot (`~1.05m` curved blade, `+38%` longer than legacy `0.92m`).
+  - **OFF (Crossed-X Rest Posture):** Both wipers cross diagonally past centerline `X = 0` (`Wiper_L` tip near `X ~ +0.34, Z ~ 1.62`; `Wiper_R` tip near `X ~ -0.34, Z ~ 1.62`, ~`11.5 deg` low crossed X across lower windshield) with staggered windshield-normal clearance (`Wiper_L` inner layer vs `Wiper_R` outer layer separated by `>= 15mm` along glass normal so `0` wiper-to-wiper intersection and `>= +2mm` glass clearance across the entire sweep).
+  - **Active Sweep (`CockpitAnimator.gd`):** Sweeps `0 .. 73 deg` around `_wiper_axis` (`Wiper_L +rad`, `Wiper_R -rad`), reaching `Z_tip ~ 2.64m` (**~85% of the `1.53m` windshield height**, well above 1P driver sightline `Z = 2.14m`, strictly inside A-pillars & top brow with zero clipping). Preserves all `127/127` GLB nodes, `19` materials, `17` square PoT textures, `<= 62,000` tris, `100%` TANGENT, `0` COLOR_0 (`verify_bus_asset.py` `27/27 PASS`).
+- **3D Cockpit `SteeringWheel` Center-Hub Horn (`CockpitRayInteract.gd` + `BusController.gd`):**
+  - Exposes `try_hit_cockpit_horn(screen_pos: Vector2, cam: Camera3D) -> bool` using analytical local sphere/AABB around `SteeringWheel` pivot (`radius = 0.088m`) strictly inside the airbag/emblem center pad so 1P touches honk continuously without blocking outer dash switches or 1P look drags.
+- **No-Haptic Collision Shake (`CameraRig.gd`):** `trigger_collision_shake(intensity)` triggers 1P/3P visual camera shake ONLY (`0` `Input.vibrate_handheld` calls).
+- **Upgraded 3-Step Cabin & Ceiling LED Lighting (`BusMaterialCalibrator.gd`):** `CabinLight_Driver` (`energy 1.55`, `range 4.4m`), `CabinLight_Passenger` (`energy 2.20`, `range 9.5m`), and dedicated per-surface override on `Cabin_Ceiling_LED` (surf `1`) + `Cabin_Overhead_Racks` (surf `2`) toggling passenger ceiling LED emissive (`0.0` on `OFF`/`L1`, `2.6` on `L2`, `0` shadow DC, `0` leaks).

@@ -69,6 +69,7 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_arm_seq += 1
+	_stop_horn_preview()
 	_set_signals_connected(false)
 	if resized.is_connected(_update_responsive_card_size): resized.disconnect(_update_responsive_card_size)
 	if _in_game_mode and visible and is_inside_tree() and get_tree() != null: get_tree().paused = false
@@ -112,9 +113,13 @@ func is_open() -> bool: return visible
 func is_submodal_open() -> bool: return _sub_modals != null and bool(_sub_modals.call("is_any_open"))
 func close_top_submodal() -> bool: return _sub_modals != null and bool(_sub_modals.call("close_top_submodal"))
 func close_modal() -> void:
+	_stop_horn_preview()
 	while is_submodal_open():
 		if not close_top_submodal(): break
 	_set_modal_visible(false)
+
+func _stop_horn_preview() -> void:
+	if UISfx != null and UISfx.has_method("stop_horn_preview"): UISfx.stop_horn_preview()
 func toggle_modal() -> void: close_modal() if visible else open_modal()
 func get_style(key: String) -> StyleBox: return _styles.get(key) as StyleBox
 func open_controls_guide() -> void:

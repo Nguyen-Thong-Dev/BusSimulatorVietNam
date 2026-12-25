@@ -1587,78 +1587,251 @@ def nose_point_and_normal_at_x(x_target: float, z: float) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# Part 4: Full-Scale 12m Opposing Non-Crossing Coach Wipers (`Wiper_L/R`)
+# Part 4: Full-Reach 12m Crossed-X Opposing Coach Wipers (`Wiper_L/R`, v0.1.27)
 #         100% Matched to CockpitAnimator.gd (_wiper_axis=(0,-0.20,0.98) Godot
-#         == (0,-0.98,-0.20) Blender, Wiper_L: 0..+68 deg, Wiper_R: 0..-68 deg)
+#         == (0,-0.98,-0.20) Blender, Wiper_L: 0..+73 deg, Wiper_R: 0..-73 deg)
 # ---------------------------------------------------------------------------
+def _wiper_sweep_h_max(
+    r_m: float,
+    alpha_deg: float,
+    u_off: float = 0.0,
+    max_sweep_deg: float = 73.0,
+) -> float:
+    """Max analytical nose elevation along N_PLANE = -WIPER_ROT_AXIS_BLENDER over 0..73 deg."""
+    wiper_axis = Vector(bp.WIPER_ROT_AXIS_BLENDER).normalized()
+    n_plane = -wiper_axis
+    e_x = Vector((1.0, 0.0, 0.0))
+    e_u = wiper_axis.cross(e_x).normalized()
+    piv_l = Vector(bp.WIPER_PIVOT_L)
+    a0 = math.radians(alpha_deg)
+    x0 = r_m * math.cos(a0) - u_off * math.sin(a0)
+    u0 = r_m * math.sin(a0) + u_off * math.cos(a0)
+    r_eff = math.hypot(x0, u0)
+    ang0 = math.atan2(u0, x0)
+    h_max = -1e9
+    for step in range(0, 74):
+        deg = step * (max_sweep_deg / 73.0)
+        th = ang0 + math.radians(deg)
+        pt = piv_l + r_eff * (math.cos(th) * e_x + math.sin(th) * e_u)
+        p_an, _ = nose_point_and_normal_at_x(pt.x, max(1.26, min(2.85, pt.z)))
+        h = (p_an - piv_l).dot(n_plane)
+        if h > h_max:
+            h_max = h
+    return h_max
+
+
 def build_windshield_wipers(materials: list, collection) -> list:
-    r"""Build full-scale 12m symmetrical opposing coach twin-rod pantograph wipers (`Wiper_L` & `Wiper_R`):
-      - Pivots at WIPER_PIVOT_L=(-0.920, 5.798, 1.360) and WIPER_PIVOT_R=(+0.920, 5.798, 1.360)
-        matched to exact curved lower windshield cowl (`nose_y_at_xz(+-0.920, 1.360) + 0.012`).
-      - Wiper_L covers full left windshield half X in [-0.950..-0.015] (0.94m thick curved blade,
-        twin-rod pantograph arm from X=-0.920, Z=1.360 to clamp at X=-0.440, Z=1.430).
-      - Wiper_R mirrors symmetrically on right half X in [+0.015..+0.950] (total 1.90m parked coverage,
-        0% overlap at rest, symmetrical \  / opening up to 68 deg with ZERO X-crossing!).
-      - Outward glass clearance tuned (+20.5mm blade centerline w/ slim 5.5mm half-depth -> >=+1mm
-        clearance on EVERY mesh vertex throughout the entire 0..68 deg curved-glass sweep!)."""
+    """Build authentic Hyundai Universe / Thaco Bluesky Crossed-X heavy coach wipers (`Wiper_L` & `Wiper_R`):
+      - Pivots preserved at WIPER_PIVOT_L=(-0.920, 5.798, 1.360) and WIPER_PIVOT_R=(+0.920, 5.798, 1.360).
+      - Extended ~1.287m total reach (~1.05m aero beam blade, twin-rod pantograph arm + central yoke +
+        deeply grounded cowl pivot spindle) angled at 11.8 deg above horizontal in Crossed-X rest posture:
+          * Wiper_L (inner layer): crosses X=0 to tip (+0.330, 1.643); peaks at Z=2.64m (~85% height) at +73 deg.
+          * Wiper_R (outer layer): staggered +17.5mm proud along windshield normal (taller cowl spindle) so
+            0 triangle overlap and >= +7.8mm 3D inter-wiper clearance across 0..73 deg!
+      - Every non-spindle vertex clears analytical nose by >= +2.3mm (and Glass_Exterior by >= +12mm)."""
+    wiper_axis = Vector(bp.WIPER_ROT_AXIS_BLENDER).normalized()
+    n_plane = -wiper_axis
+    e_x = Vector((1.0, 0.0, 0.0))
+    e_u = wiper_axis.cross(e_x).normalized()
+
+    alpha_deg = 11.8
+    r_blade_start = 0.225
+    r_blade_end = 1.275
+    r_clamp = 0.750
+    base_clear_an_m = 0.0036
+    blade_half_h = 0.0046
+    blade_half_t = 0.0115
+
+    def h_back_inner(r_m: float, u_off: float = 0.0) -> float:
+        h0 = _wiper_sweep_h_max(r_m, alpha_deg, u_off)
+        h_up = _wiper_sweep_h_max(r_m, alpha_deg, u_off + 0.012)
+        h_dn = _wiper_sweep_h_max(r_m, alpha_deg, u_off - 0.012)
+        return max(h0, h_up, h_dn) + base_clear_an_m
+
     objs = []
-    specs = [
-        # (name, pivot, x_piv, x_clamp, z_clamp, x_b0, x_b1, z_blade)
-        ("Wiper_L", Vector(bp.WIPER_PIVOT_L), -0.920, -0.440, 1.430, -0.950, -0.015, 1.430),
-        ("Wiper_R", Vector(bp.WIPER_PIVOT_R),  0.920,  0.440, 1.430,  0.950,  0.015, 1.430),
-    ]
-    for (wname, pivot, x_piv, x_clamp, z_clamp, x_b0, x_b1, z_blade) in specs:
+    specs = (
+        ("Wiper_L", -1.0, Vector(bp.WIPER_PIVOT_L), 0.0),
+        ("Wiper_R",  1.0, Vector(bp.WIPER_PIVOT_R), 0.0175),
+    )
+    for (wname, side_sgn, pivot, layer_offset_m) in specs:
         bm = bmesh.new()
+        dx_dir = -side_sgn
+        a0 = math.radians(alpha_deg)
+        d_rad = (dx_dir * math.cos(a0)) * e_x + math.sin(a0) * e_u
+        d_tan = (-dx_dir * math.sin(a0)) * e_x + math.cos(a0) * e_u
 
-        # 1. Grounded Black Pivot Spindle anchored squarely at exact WIPER_PIVOT_L/R into lower cowl!
-        p_cowl, n_cowl = nose_point_and_normal_at_x(x_piv, pivot.z)
-        spindle_pts = [
-            p_cowl - n_cowl * 0.018,
-            p_cowl + n_cowl * 0.002,
-            pivot + n_cowl * 0.004,
-            pivot + n_cowl * 0.014,
-        ]
-        add_swept_aero_tube(
-            bm, spindle_pts, rx=0.023, rz=0.023, n_seg=8, mat_idx=MAT_TRIM,
-            scale_fn=lambda f: (1.06, 1.00, 0.72, 0.52)[min(3, int(round(f * 3)))],
+        def pt_at(r_m: float, u_off: float, h_m: float) -> Vector:
+            return pivot + d_rad * r_m + d_tan * u_off + n_plane * h_m
+
+        def add_profile_sweep(stations, profile_2d):
+            rings = [
+                [bm.verts.new(pt_at(r_m, u_m + pt_t * s_t, h_m + pt_h * s_h)) for (pt_t, pt_h) in profile_2d]
+                for (r_m, u_m, h_m, s_t, s_h) in stations
+            ]
+            n_p = len(profile_2d)
+            faces = []
+            for si in range(len(rings) - 1):
+                r0, r1 = rings[si], rings[si + 1]
+                for i in range(n_p):
+                    ni = (i + 1) % n_p
+                    f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+                    f.material_index = MAT_TRIM
+                    f.smooth = True
+                    faces.append(f)
+            faces.extend(_cap_ring_triangles(bm, rings[0], MAT_TRIM, reverse=True))
+            faces.extend(_cap_ring_triangles(bm, rings[-1], MAT_TRIM, reverse=False))
+            _ensure_island_outward(bm, faces)
+
+        # 1. Grounded Tapered Cowl Pivot Spindle (Wiper_R taller by +17.5mm, rooted deep into cowl)
+        p_cowl, _ = nose_point_and_normal_at_x(pivot.x, pivot.z)
+        h_arm_root = h_back_inner(0.035, 0.0) + blade_half_h + layer_offset_m
+        h_cowl_in = (p_cowl - pivot).dot(n_plane) - 0.026
+        h_cowl_surf = (p_cowl - pivot).dot(n_plane) + 0.002
+        h_grom_top = h_cowl_surf + 0.011
+        h_cap_top = h_arm_root + 0.0075
+
+        sp_stations = (
+            (h_cowl_in, 0.024),
+            (h_cowl_surf, 0.024),
+            (h_grom_top, 0.019),
+            (h_arm_root - 0.003, 0.015),
+            (h_cap_top, 0.009),
         )
+        n_sp = 8
+        sp_rings = [
+            [
+                bm.verts.new(
+                    pivot
+                    + d_rad * (rad * math.cos(2.0 * math.pi * i / n_sp))
+                    + d_tan * (rad * math.sin(2.0 * math.pi * i / n_sp))
+                    + n_plane * hm
+                )
+                for i in range(n_sp)
+            ]
+            for (hm, rad) in sp_stations
+        ]
+        sp_faces = []
+        for si in range(len(sp_rings) - 1):
+            r0, r1 = sp_rings[si], sp_rings[si + 1]
+            for i in range(n_sp):
+                ni = (i + 1) % n_sp
+                f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+                f.material_index = MAT_TRIM
+                f.smooth = True
+                sp_faces.append(f)
+        sp_faces.extend(_cap_ring_triangles(bm, sp_rings[0], MAT_TRIM, reverse=True))
+        sp_faces.extend(_cap_ring_triangles(bm, sp_rings[-1], MAT_TRIM, reverse=False))
+        _ensure_island_outward(bm, sp_faces)
 
-        # 2. Long Heavy-Duty Twin-Rod Pantograph Arm (spindle -> central blade clamp at X=+-0.440)
-        arm_pts = []
-        rod2_pts = []
+        # Secondary pantograph pivot lug rooted into cowl
+        lug_u = -0.024
+        lug_r = 0.016
+        h_lug_arm = h_back_inner(0.040, lug_u) + blade_half_h + layer_offset_m
+        lug_stations = (
+            (h_cowl_in + 0.004, 0.012),
+            (h_cowl_surf + 0.004, 0.012),
+            (h_lug_arm, 0.009),
+            (h_lug_arm + 0.005, 0.006),
+        )
+        n_lg = 6
+        lg_rings = [
+            [
+                bm.verts.new(
+                    pt_at(
+                        lug_r + rad * math.cos(2.0 * math.pi * i / n_lg),
+                        lug_u + rad * math.sin(2.0 * math.pi * i / n_lg),
+                        hm,
+                    )
+                )
+                for i in range(n_lg)
+            ]
+            for (hm, rad) in lug_stations
+        ]
+        lg_faces = []
+        for si in range(len(lg_rings) - 1):
+            r0, r1 = lg_rings[si], lg_rings[si + 1]
+            for i in range(n_lg):
+                ni = (i + 1) % n_lg
+                f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+                f.material_index = MAT_TRIM
+                f.smooth = True
+                lg_faces.append(f)
+        lg_faces.extend(_cap_ring_triangles(bm, lg_rings[0], MAT_TRIM, reverse=True))
+        lg_faces.extend(_cap_ring_triangles(bm, lg_rings[-1], MAT_TRIM, reverse=False))
+        _ensure_island_outward(bm, lg_faces)
+
+        # 2. Heavy-Duty Twin-Rod Pantograph Arm (spindle -> central blade yoke)
+        arm_prof = (
+            (-0.0088, -0.0030), (0.0088, -0.0030), (0.0092, 0.0012),
+            (0.0060, 0.0042), (-0.0060, 0.0042), (-0.0092, 0.0012),
+        )
+        arm_st = []
         for i in range(7):
             t = i / 6.0
-            xw = x_piv + t * (x_clamp - x_piv)
-            zw = pivot.z + (z_clamp - pivot.z) * (0.30 * t + 0.70 * math.sin(0.5 * math.pi * t))
-            p_s, n_s = nose_point_and_normal_at_x(xw, zw)
-            clr = 0.024 * (1.0 - t) + 0.021 * t + 0.002 * math.sin(math.pi * t)
-            arm_pts.append(p_s + n_s * clr)
-            if i in (0, 2, 4, 6):
-                z2 = zw + 0.022 * (1.0 - 0.15 * t)
-                p_s2, n_s2 = nose_point_and_normal_at_x(xw, z2)
-                rod2_pts.append(p_s2 + n_s2 * (clr - 0.001))
+            rm = t * r_clamp
+            hm = h_back_inner(max(0.035, rm), 0.0) + blade_half_h + 0.0022 + layer_offset_m
+            arm_st.append((rm, 0.0, hm, 1.15 - 0.35 * t, 1.12 - 0.16 * t))
+        add_profile_sweep(arm_st, arm_prof)
 
-        add_swept_aero_tube(
-            bm, arm_pts, rx=0.0070, rz=0.0120, n_seg=6, mat_idx=MAT_TRIM,
-            scale_fn=lambda f: 1.18 - 0.28 * f,
-        )
-        add_swept_aero_tube(
-            bm, rod2_pts, rx=0.0048, rz=0.0048, n_seg=4, mat_idx=MAT_TRIM,
-        )
+        rod_prof = [
+            (0.0044 * math.cos(2.0 * math.pi * k / 5), 0.0040 * math.sin(2.0 * math.pi * k / 5))
+            for k in range(5)
+        ]
+        rod_st = []
+        for i in range(5):
+            t = i / 4.0
+            rm = lug_r + t * (r_clamp - 0.012 - lug_r)
+            um = lug_u * (1.0 - 0.30 * t)
+            hm = h_back_inner(max(0.040, rm), um) + blade_half_h + 0.0015 + layer_offset_m
+            rod_st.append((rm, um, hm, 1.0, 1.0))
+        add_profile_sweep(rod_st, rod_prof)
 
-        # 3. Full-Length 0.94m Heavy Curved Commercial Coach Blade hugging the curved windshield!
-        #    Centerline clear=20.5mm with rx=5.5mm half-depth guarantees >= +1mm vertex clearance at 34/68 deg!
-        blade_pts = []
+        # 3. Central Mechanical Blade Clamp / Yoke Bracket
+        yoke_prof = (
+            (-0.0125, -0.0042), (0.0125, -0.0042), (0.0125, 0.0038),
+            (0.0085, 0.0072), (-0.0085, 0.0072), (-0.0125, 0.0038),
+        )
+        yoke_st = []
+        for dr, sc_t, sc_h in ((-0.040, 0.78, 0.85), (-0.022, 1.0, 1.0), (0.022, 1.0, 1.0), (0.040, 0.78, 0.85)):
+            rm = r_clamp + dr
+            hm = h_back_inner(rm, 0.0) + blade_half_h + layer_offset_m
+            yoke_st.append((rm, -0.003, hm, sc_t, sc_h))
+        add_profile_sweep(yoke_st, yoke_prof)
+
+        # 4. Full-Length 1.050m Commercial Coach Curved Aero Beam Blade (r = 0.225 .. 1.275m)
+        blade_prof = (
+            (-0.0030, -blade_half_h),
+            ( 0.0030, -blade_half_h),
+            ( blade_half_t, -0.0012),
+            ( 0.0052,  blade_half_h),
+            (-0.0052,  blade_half_h),
+            (-blade_half_t, -0.0012),
+        )
+        blade_st = []
         for i in range(9):
             t = i / 8.0
-            xw = x_b0 + t * (x_b1 - x_b0)
-            p_s, n_s = nose_point_and_normal_at_x(xw, z_blade)
-            blade_pts.append(p_s + n_s * 0.0205)
+            rm = r_blade_start + t * (r_blade_end - r_blade_start)
+            hm = h_back_inner(rm, 0.0) + blade_half_h + layer_offset_m
+            sc_t = 0.68 + 0.34 * math.sin(math.pi * t)
+            sc_h = 0.88 + 0.12 * math.sin(math.pi * t)
+            blade_st.append((rm, 0.0, hm, sc_t, sc_h))
+        add_profile_sweep(blade_st, blade_prof)
 
-        add_swept_aero_tube(
-            bm, blade_pts, rx=0.0055, rz=0.0135, n_seg=6, mat_idx=MAT_TRIM,
-            scale_fn=lambda f: 0.80 + 0.28 * math.sin(math.pi * f),
-        )
+        # Clean UVMap so glTF export emits 100% TANGENT
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        bm.normal_update()
+        for f in bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for loop in f.loops:
+                co = loop.vert.co - pivot
+                if az >= ax and az >= ay:
+                    u_c, v_c = co.x * 0.5 + 0.5, co.y * 0.5 + 0.5
+                elif ay >= ax and ay >= az:
+                    u_c, v_c = co.x * 0.5 + 0.5, co.z * 0.5 + 0.5
+                else:
+                    u_c, v_c = co.y * 0.5 + 0.5, co.z * 0.5 + 0.5
+                loop[uv_layer].uv = (u_c, v_c)
 
         objs.append(finalize_m03_object(
             wname, bm, pivot, materials, collection, keep_only_used_mats=True
@@ -2536,48 +2709,73 @@ def audit_module3(m1_objs: list, m2_objs: list, m3_mesh_objs: list, m3_sockets: 
 
     missing_objs = [n for n in bp.M03_REQUIRED_OBJECTS if n not in r3["per_object"]]
     missing_socks = [n for n in bp.M03_REQUIRED_SOCKETS if n not in m3_sockets]
-    # Exact Godot CockpitAnimator Wiper Sweep & Non-Crossing Assert (0, 34, 68 deg around Blender axis (0,-0.98,-0.20)!)
+    # Exact Godot CockpitAnimator Crossed-X Wiper Sweep & Inter-Wiper Clearance Assert (0..73 deg!)
+    from mathutils.bvhtree import BVHTree
     wiper_axis_b = Vector(bp.WIPER_ROT_AXIS_BLENDER).normalized()
+    w_objs = {}
     for wname, piv_ref, dir_sgn in (("Wiper_L", bp.WIPER_PIVOT_L, 1.0), ("Wiper_R", bp.WIPER_PIVOT_R, -1.0)):
         w_obj = bpy.data.objects[wname]
+        w_objs[wname] = w_obj
         assert (w_obj.location - Vector(piv_ref)).length < 1e-5, f"FAIL: {wname} pivot drifted!"
         r_max_w = max(v.co.length for v in w_obj.data.vertices)
-        assert r_max_w >= 0.90, f"FAIL: {wname} reach {r_max_w:.3f}m < 0.90m (too short!)"
+        assert 1.25 <= r_max_w <= 1.32, f"FAIL: {wname} reach {r_max_w:.3f}m outside [1.25, 1.32]m!"
         min_clr_all = 1e9
-        max_x_l = -1e9
-        min_x_r = 1e9
         max_z_all = -1e9
-        for ang_deg in (0.0, 34.0, 68.0):
+        rest_tip_x = max((w_obj.location + v.co).x for v in w_obj.data.vertices) if wname == "Wiper_L" else min((w_obj.location + v.co).x for v in w_obj.data.vertices)
+        if wname == "Wiper_L":
+            assert rest_tip_x >= 0.30, f"FAIL: Wiper_L Crossed-X rest tip too short: x={rest_tip_x:.4f}"
+        else:
+            assert rest_tip_x <= -0.30, f"FAIL: Wiper_R Crossed-X rest tip too short: x={rest_tip_x:.4f}"
+        for ang_deg in (0.0, 15.0, 30.0, 45.0, 60.0, 73.0):
             rot_m = Matrix.Rotation(math.radians(dir_sgn * ang_deg), 3, wiper_axis_b)
             for v in w_obj.data.vertices:
                 w_pt = w_obj.location + (rot_m @ v.co)
                 max_z_all = max(max_z_all, w_pt.z)
-                if wname == "Wiper_L":
-                    max_x_l = max(max_x_l, w_pt.x)
-                    assert w_pt.x < -0.005, (
-                        f"FAIL: Wiper_L crosses center X>= -0.005 at {ang_deg} deg: x={w_pt.x:.4f}"
-                    )
-                else:
-                    min_x_r = min(min_x_r, w_pt.x)
-                    assert w_pt.x > 0.005, (
-                        f"FAIL: Wiper_R crosses center X<= +0.005 at {ang_deg} deg: x={w_pt.x:.4f}"
-                    )
-                assert abs(w_pt.x) <= 1.10 and w_pt.z <= 2.80, (
-                    f"FAIL: {wname} at {ang_deg} deg exceeds windshield bounds: {tuple(round(c,3) for c in w_pt)}"
+                assert abs(w_pt.x) <= 1.06 and w_pt.z <= 2.80, (
+                    f"FAIL: {wname} at {ang_deg} deg exceeds windshield bounds: {tuple(round(c, 3) for c in w_pt)}"
                 )
                 # Skip spindle root embedded into cowl (< 6.5cm from pivot)
                 if v.co.length > 0.065:
                     p_gl, n_gl = nose_point_and_normal_at_x(w_pt.x, max(1.26, min(2.85, w_pt.z)))
                     clr_m = (w_pt - p_gl).dot(n_gl)
                     min_clr_all = min(min_clr_all, clr_m)
-                    assert clr_m >= 0.0005, (
-                        f"FAIL: {wname} at {ang_deg} deg penetrates glass ({clr_m*1000:.2f}mm) at {tuple(round(c,3) for c in w_pt)}"
+                    assert clr_m >= 0.0020, (
+                        f"FAIL: {wname} at {ang_deg} deg glass clearance {clr_m * 1000:.2f}mm < 2.0mm at {tuple(round(c, 3) for c in w_pt)}"
                     )
-        edge_str = f"max_x={max_x_l:+.4f}" if wname == "Wiper_L" else f"min_x={min_x_r:+.4f}"
+        assert max_z_all >= 2.58, f"FAIL: {wname} 73 deg peak Z={max_z_all:.3f}m < 2.58m!"
         print(
-            f"  WIPER SWEEP VERIFY {wname:8s}: R_max={r_max_w:.3f}m | {edge_str} (0% X-cross!) "
-            f"| max_z={max_z_all:.3f}m | min_glass_clr={min_clr_all*1000:+.2f}mm (0/34/68 deg PASS)"
+            f"  WIPER SWEEP VERIFY {wname:8s}: R_max={r_max_w:.3f}m | rest_tip_x={rest_tip_x:+.3f}m "
+            f"| max_z={max_z_all:.3f}m | min_glass_clr={min_clr_all * 1000:+.2f}mm (0..73 deg PASS)"
         )
+
+    # Inter-wiper 3D non-intersection check across Crossed-X sweep (strictly >= 5.0mm!)
+    min_inter_m = 1e9
+    for ang_deg in (0.0, 15.0, 30.0, 45.0, 60.0, 73.0):
+        bm_lw = bmesh.new()
+        bm_lw.from_mesh(w_objs["Wiper_L"].data)
+        rot_l = Matrix.Rotation(math.radians(+ang_deg), 3, wiper_axis_b)
+        for v in bm_lw.verts:
+            v.co = w_objs["Wiper_L"].location + (rot_l @ v.co)
+        bm_rw = bmesh.new()
+        bm_rw.from_mesh(w_objs["Wiper_R"].data)
+        rot_r = Matrix.Rotation(math.radians(-ang_deg), 3, wiper_axis_b)
+        for v in bm_rw.verts:
+            v.co = w_objs["Wiper_R"].location + (rot_r @ v.co)
+        bvh_l = BVHTree.FromBMesh(bm_lw)
+        bvh_r = BVHTree.FromBMesh(bm_rw)
+        assert len(bvh_l.overlap(bvh_r)) == 0, f"FAIL: Wiper_L & Wiper_R intersect at {ang_deg} deg!"
+        for v in bm_lw.verts:
+            _, _, _, d = bvh_r.find_nearest(v.co)
+            if d is not None and d < min_inter_m:
+                min_inter_m = d
+        for v in bm_rw.verts:
+            _, _, _, d = bvh_l.find_nearest(v.co)
+            if d is not None and d < min_inter_m:
+                min_inter_m = d
+        bm_lw.free()
+        bm_rw.free()
+    assert min_inter_m >= 0.0050, f"FAIL: Inter-wiper min gap {min_inter_m * 1000:.2f}mm < 5.0mm!"
+    print(f"  WIPER INTER-GAP VERIFY       : min_3d_gap={min_inter_m * 1000:.2f}mm >= 5.00mm (0 overlaps PASS)")
 
     assert not missing_objs, f"FAIL: Missing required M03 objects: {missing_objs}"
     assert not missing_socks, f"FAIL: Missing required M03 sockets: {missing_socks}"

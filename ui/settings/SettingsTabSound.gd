@@ -1,10 +1,10 @@
 extends RefCounted
 
-# SettingsModal Tab 3: Scrollable Audio, Menu BGM & Horns (SoundTab — v0.1.26 Mobile Layout)
-# Wraps the 7 thumb-sized sound/BGM/horn rows in a vertical ScrollContainer ("SoundTab"):
+# SettingsModal Tab 2: Scrollable Audio & Menu BGM (SoundTab — v0.1.27 Mobile Layout)
+# Wraps the 6 thumb-sized sound/BGM rows in a vertical ScrollContainer ("SoundTab"):
 # Master/Engine/SFX/Music sliders (48px metallic grabber + 18px % readout),
 # 52px 4-mode Menu Music Track selector (Shuffle / Track 1-3 with live preview in MainMenu),
-# 48px UI Click ToggleSwitch, and 52px sculpted Default VN Air Horn 1/2/3 selector.
+# and 48px UI Click ToggleSwitch. (Default VN Air Horn moved to DrivingTab in v0.1.27.)
 
 const MUSIC_TRACK_MODES: Array[String] = ["shuffle", "track_1", "track_2", "track_3"]
 
@@ -25,8 +25,6 @@ var _lbl_music_track: Label = null
 var _music_track_btns: Array[Button] = []
 var _lbl_ui_sfx: Label = null
 var _sw_ui_sfx: Button = null
-var _lbl_default_horn: Label = null
-var _horn_btns: Array[Button] = []
 
 
 func get_music_volume_slider() -> HSlider:
@@ -92,10 +90,6 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_ui_sfx = r6["label"] as Label
 	_sw_ui_sfx = r6["toggle"] as Button
 
-	var r7: Dictionary = _modal.call("add_segmented_row", box, 3, _on_horn_selected, 52.0, 196.0, 15, true)
-	_lbl_default_horn = r7["label"] as Label
-	_horn_btns = r7["buttons"] as Array[Button]
-
 	return scroll
 
 
@@ -119,12 +113,6 @@ func apply_translations() -> void:
 		_music_track_btns[3].text = _loc("music_track_3")
 	if _lbl_ui_sfx != null:
 		_lbl_ui_sfx.text = _loc("set_ui_sfx")
-	if _lbl_default_horn != null:
-		_lbl_default_horn.text = _loc("set_default_horn")
-	if _horn_btns.size() == 3:
-		_horn_btns[0].text = _loc("horn_1_label")
-		_horn_btns[1].text = _loc("horn_2_label")
-		_horn_btns[2].text = _loc("horn_3_label")
 
 
 func sync_from_profile() -> void:
@@ -155,11 +143,9 @@ func sync_from_profile() -> void:
 	_modal.call("set_active_index", _music_track_btns, mode_idx if mode_idx >= 0 else 0, true)
 	if _sw_ui_sfx != null:
 		_modal.call("set_toggle_visual", _sw_ui_sfx, "", ProfileState.ui_sfx_enabled)
-	_modal.call("set_active_index", _horn_btns, clampi(ProfileState.selected_horn_idx, 0, 2), true)
 
 
 func cleanup() -> void:
-	_horn_btns.clear()
 	_music_track_btns.clear()
 	_sw_ui_sfx = null
 	_slider_vol_master = null
@@ -176,7 +162,6 @@ func cleanup() -> void:
 	_lbl_vol_music_val = null
 	_lbl_music_track = null
 	_lbl_ui_sfx = null
-	_lbl_default_horn = null
 	_modal = null
 
 
@@ -263,13 +248,4 @@ func _on_ui_sfx_toggled() -> void:
 		_modal.call("set_toggle_visual", _sw_ui_sfx, "", ProfileState.ui_sfx_enabled)
 	if ProfileState.ui_sfx_enabled:
 		GameTheme.emit_ui_sfx("ui_toggle")
-	_modal.call("commit_settings_change")
-
-
-func _on_horn_selected(idx: int) -> void:
-	if _is_updating() or ProfileState == null:
-		return
-	ProfileState.selected_horn_idx = clampi(idx, 0, 2)
-	_modal.call("set_active_index", _horn_btns, ProfileState.selected_horn_idx, true)
-	GameTheme.emit_ui_sfx("ui_toggle")
 	_modal.call("commit_settings_change")

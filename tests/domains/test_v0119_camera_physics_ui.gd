@@ -25,7 +25,7 @@ const COCKPIT_BTN_NAMES: Array[String] = [
 const ACTIVE_HUD_KEYS: Array[String] = [
 	"pause", "eye_toggle", "clock", "cluster_pill", "minimap",
 	"steer_box", "turn_l", "turn_r", "lights", "hazard", "horn", "horn_toggle",
-	"camera", "parking", "wiper", "retarder", "door_front", "more_drawer",
+	"camera", "parking", "wiper", "cruise_btn", "retarder", "door_front", "more_drawer",
 	"brake", "gas", "am_toggle", "auto_D", "auto_R",
 ]
 
@@ -168,7 +168,7 @@ func _run_all() -> void:
 		and GameConstants.CameraMode.COCKPIT_1P == 0 and GameConstants.CameraMode.CHASE_3P == 1
 		and GameConstants.CameraMode.WHEEL_FRONT == 2 and GameConstants.CameraMode.CINEMATIC == 3
 	)
-	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
+	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
 
 	var ps9_ok: bool = false; var ps9_diag: String = "no ProfileState"
 	if ps != null:
@@ -505,7 +505,7 @@ func _run_all() -> void:
 	var c16_ok: bool = true; var c16_errs: Array[String] = []
 	var mir_r_mi: MeshInstance3D = bus_vis.find_child("MirrorSurface_R", true, false) as MeshInstance3D
 	var mir_l_mi: MeshInstance3D = bus_vis.find_child("MirrorSurface_L", true, false) as MeshInstance3D
-	var r_check_keys: Array[String] = ["cluster_pill", "minimap", "camera", "parking", "wiper", "retarder", "door_front", "more_drawer"]
+	var r_check_keys: Array[String] = ["cluster_pill", "minimap", "camera", "parking", "wiper", "cruise_btn", "retarder", "door_front", "more_drawer"]
 	var l_check_keys: Array[String] = ["pause", "eye_toggle", "clock", "cluster_pill", "lights", "hazard", "horn", "horn_toggle", "steer_box", "turn_l", "turn_r"]
 	cam_rig.call("set_camera_mode", GameConstants.CameraMode.COCKPIT_1P)
 	ps.set("hud_scale", 1.00); ps.set("steer_position", "left")

@@ -36,11 +36,14 @@ var _shared_dash_vinyl_mat: StandardMaterial3D = null
 var _shared_dash_trim_mat: StandardMaterial3D = null
 var _shared_glass_windshield_mat: StandardMaterial3D = null
 var _shared_glass_tinted_mat: StandardMaterial3D = null
+var _cabin_led_emissive_mat: StandardMaterial3D = null
 var _procedural_cabin_grain_normal: NoiseTexture2D = null
 var _livery_bound_meshes: Array[MeshInstance3D] = []
 var _livery_bound_surfaces: PackedInt32Array = PackedInt32Array()
 var _calibrated_override_meshes: Array[MeshInstance3D] = []
 var _calibrated_override_surfaces: PackedInt32Array = PackedInt32Array()
+var _cabin_led_meshes: Array[MeshInstance3D] = []
+var _cabin_led_surfaces: PackedInt32Array = PackedInt32Array()
 var _default_livery_texture: Texture2D = null
 
 var _contact_shadow: MeshInstance3D = null
@@ -90,6 +93,12 @@ func clear_livery_bindings() -> void:
 			cmi.set_surface_override_material(_calibrated_override_surfaces[i], null)
 	_calibrated_override_meshes.clear()
 	_calibrated_override_surfaces.clear()
+	for i: int in range(_cabin_led_meshes.size()):
+		var lmi: MeshInstance3D = _cabin_led_meshes[i]
+		if lmi != null and is_instance_valid(lmi):
+			lmi.set_surface_override_material(_cabin_led_surfaces[i], null)
+	_cabin_led_meshes.clear()
+	_cabin_led_surfaces.clear()
 	if _shared_trim_black_mat != null:
 		_shared_trim_black_mat.normal_texture = null
 	if _shared_dash_vinyl_mat != null:
@@ -102,6 +111,7 @@ func clear_livery_bindings() -> void:
 	_shared_dash_trim_mat = null
 	_shared_glass_windshield_mat = null
 	_shared_glass_tinted_mat = null
+	_cabin_led_emissive_mat = null
 
 
 func calibrate_bus_visual(bus_visual: Node3D) -> void:
@@ -227,12 +237,12 @@ func setup_cabin_lights(physics: Node3D) -> void:
 		return
 	_cabin_light_driver = _ensure_cabin_light_node(
 		physics, "CabinLight_Driver", Vector3(-0.35, 2.78, -4.35),
-		Color(1.0, 0.90, 0.74, 1.0), 3.6, 1.15,
+		Color(1.0, 0.93, 0.80, 1.0), 4.4, 1.05,
 		GameConstants.VISUAL_LAYER_COCKPIT | GameConstants.VISUAL_LAYER_WORLD
 	)
 	_cabin_light_passenger = _ensure_cabin_light_node(
 		physics, "CabinLight_Passenger", Vector3(0.0, 2.85, 0.20),
-		Color(1.0, 0.92, 0.78, 1.0), 8.2, 1.05,
+		Color(1.0, 0.94, 0.84, 1.0), 9.5, 0.95,
 		GameConstants.VISUAL_LAYER_WORLD
 	)
 	sync_cabin_lights(GameConstants.CabinLightMode.OFF)
@@ -244,10 +254,13 @@ func sync_cabin_lights(mode: int) -> void:
 	var pax_on: bool = (m == GameConstants.CabinLightMode.FULL_CABIN)
 	if _cabin_light_driver != null and is_instance_valid(_cabin_light_driver):
 		_cabin_light_driver.visible = driver_on
-		_cabin_light_driver.light_energy = 0.85 if driver_on else 0.0
+		_cabin_light_driver.light_energy = 1.55 if driver_on else 0.0
 	if _cabin_light_passenger != null and is_instance_valid(_cabin_light_passenger):
 		_cabin_light_passenger.visible = pax_on
-		_cabin_light_passenger.light_energy = 1.10 if pax_on else 0.0
+		_cabin_light_passenger.light_energy = 2.20 if pax_on else 0.0
+	if _cabin_led_emissive_mat != null:
+		_cabin_led_emissive_mat.emission_enabled = pax_on
+		_cabin_led_emissive_mat.emission_energy_multiplier = 2.6 if pax_on else 0.0
 
 
 func _apply_headlight_beam(sl: SpotLight3D, on: bool, energy: float, range_m: float, angle_deg: float, atten: float, col: Color, pitch_deg: float) -> void:
@@ -266,6 +279,10 @@ func _apply_headlight_beam(sl: SpotLight3D, on: bool, energy: float, range_m: fl
 
 func get_shared_livery_material() -> StandardMaterial3D:
 	return _shared_livery_material
+
+
+func get_cabin_led_emissive_material() -> StandardMaterial3D:
+	return _cabin_led_emissive_mat
 
 
 func get_default_livery_texture() -> Texture2D:
@@ -348,6 +365,19 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 		if mat_name.begins_with("mat_cpv2_"):
 			if _material_has_attr_mismatch(std, fmt):
 				_apply_calibrated_override(mi, s_idx, std.duplicate() as StandardMaterial3D, fmt)
+			continue
+
+		if (mi.name == "Cabin_Ceiling_LED" or mi.name == "Cabin_Overhead_Racks") and mat_name == "mat_cockpit_ui_atlas":
+			if _cabin_led_emissive_mat == null:
+				_cabin_led_emissive_mat = std.duplicate() as StandardMaterial3D
+				_cabin_led_emissive_mat.resource_name = "mat_cabin_ceiling_led"
+				_cabin_led_emissive_mat.cull_mode = BaseMaterial3D.CULL_BACK
+				_cabin_led_emissive_mat.emission_enabled = false
+				_cabin_led_emissive_mat.emission_energy_multiplier = 0.0
+			_sanitize_single_material(_cabin_led_emissive_mat, fmt)
+			mi.set_surface_override_material(s_idx, _cabin_led_emissive_mat)
+			_cabin_led_meshes.append(mi)
+			_cabin_led_surfaces.append(s_idx)
 			continue
 
 		if mat_name == "livery_body" or mat_name.begins_with("livery_body"):

@@ -1,10 +1,11 @@
 extends RefCounted
 
-# SettingsModal Tab 0: Scrollable Driving Controls, Speed Unit & Driver Assists (DrivingTab -- v0.1.25)
-# Smooth vertical ScrollContainer wrapping 13 thumb-sized (46-56px) sculpted driving rows:
+# SettingsModal Tab 0: Scrollable Driving Controls, Horn Style, Speed Unit & Driver Assists (DrivingTab -- v0.1.27)
+# Smooth vertical ScrollContainer wrapping 14 thumb-sized (46-56px) sculpted driving rows:
 # Steering Mode/Side, Sensitivity, Auto-Center Speed, Pedal Sensitivity, Gearbox,
-# Speed Unit (km/h / mph), Driver Assists (ABS/TCS/ESC/Hill-Assist/Auto-Kneel),
-# 1P Air Seat, Auto-Cancel Blinker, Invert Tilt Gyro, Calibrate 0° Gyro & Controls Guide.
+# Default Horn (1/2/3 with live ~0.45s preview), Speed Unit (km/h / mph), Driver Assists
+# (ABS/TCS/ESC/Hill-Assist/Auto-Kneel), 1P Air Seat, Auto-Cancel Blinker, Invert Tilt Gyro,
+# Calibrate 0° Gyro & Controls Guide.
 
 const STEER_MODE_VALUES: Array[int] = [
 	GameConstants.SteeringMode.WHEEL,
@@ -25,6 +26,7 @@ var _lbl_auto_center_val: Label = null
 var _lbl_pedal_sens: Label = null
 var _lbl_pedal_sens_val: Label = null
 var _lbl_gearbox: Label = null
+var _lbl_default_horn: Label = null
 var _lbl_speed_unit: Label = null
 var _lbl_assists: Label = null
 var _lbl_cockpit_seat: Label = null
@@ -39,6 +41,7 @@ var _slider_steer_sens: HSlider = null
 var _slider_auto_center: HSlider = null
 var _slider_pedal_sens: HSlider = null
 var _gearbox_btns: Array[Button] = []
+var _horn_btns: Array[Button] = []
 var _speed_unit_btns: Array[Button] = []
 var _btn_abs: Button = null
 var _btn_tcs: Button = null
@@ -112,12 +115,19 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_gearbox = r6["label"] as Label
 	_gearbox_btns = r6["buttons"] as Array[Button]
 
-	# 7. Speed Unit (km/h / mph, 48px compact)
+	# 7. Default VN Air Horn Style (1/2/3 with live ~0.45s preview, 52px compact)
+	var r_horn: Dictionary = _modal.call("add_segmented_row", box, 3, _on_horn_selected, 52.0, LABEL_COL_W, 15, true)
+	_lbl_default_horn = r_horn["label"] as Label
+	_horn_btns = r_horn["buttons"] as Array[Button]
+	for hi: int in range(_horn_btns.size()):
+		_horn_btns[hi].name = "HornStyleBtn_%d" % hi
+
+	# 8. Speed Unit (km/h / mph, 48px compact)
 	var r_unit: Dictionary = _modal.call("add_segmented_row", box, 2, _on_speed_unit_selected, 48.0, LABEL_COL_W, 16, true)
 	_lbl_speed_unit = r_unit["label"] as Label
 	_speed_unit_btns = r_unit["buttons"] as Array[Button]
 
-	# 8. Driver Assists (2-row ToggleSwitch strip: ABS/TCS/ESC + Hill-Assist/Auto-Kneel)
+	# 9. Driver Assists (2-row ToggleSwitch strip: ABS/TCS/ESC + Hill-Assist/Auto-Kneel)
 	var ast_strip: Dictionary = _add_two_row_strip(box)
 	_lbl_assists = ast_strip["label"] as Label
 	_btn_abs = _add_switch(ast_strip["top"] as Control, "ABS", 46.0, 15, _on_toggle_assist.bind("abs_enabled", "ABS", true))
@@ -126,29 +136,29 @@ func build(modal: Node, parent: Control) -> Control:
 	_btn_hill = _add_switch(ast_strip["bot"] as Control, "", 46.0, 15, _on_toggle_assist.bind("hill_assist_enabled", "set_assist_hill", true))
 	_btn_auto_kneel = _add_switch(ast_strip["bot"] as Control, "", 46.0, 15, _on_toggle_assist.bind("auto_kneel_on_door", "set_assist_kneel", false))
 
-	# 9. 1P Air Seat Suspension (48px toggle)
+	# 10. 1P Air Seat Suspension (48px toggle)
 	var r7: Dictionary = _modal.call("add_toggle_row", box, _on_seat_susp_toggled, LABEL_COL_W, 48.0)
 	_lbl_cockpit_seat = r7["label"] as Label
 	_sw_seat_susp = r7["toggle"] as Button
 
-	# 10. Auto-Cancel Blinker (48px toggle)
+	# 11. Auto-Cancel Blinker (48px toggle)
 	var r8: Dictionary = _modal.call("add_toggle_row", box, _on_auto_blinker_toggled, LABEL_COL_W, 48.0)
 	_lbl_auto_blinker = r8["label"] as Label
 	_sw_auto_blinker = r8["toggle"] as Button
 
-	# 11. Invert Tilt Gyro (48px toggle)
+	# 12. Invert Tilt Gyro (48px toggle)
 	var r9: Dictionary = _modal.call("add_toggle_row", box, _on_gyro_invert_toggled, LABEL_COL_W, 48.0)
 	_lbl_gyro_invert = r9["label"] as Label
 	_sw_gyro_invert = r9["toggle"] as Button
 
-	# 12. Calibrate 0° Gyro (48px sculpted steel action button)
+	# 13. Calibrate 0° Gyro (48px sculpted steel action button)
 	var cal_row: Dictionary = _add_action_row(
 		box, "ZeroGyroSettingsButton", "btn_normal", "btn_hover", 48.0, 15, false, "gyro", _on_gyro_cal_pressed
 	)
 	_lbl_gyro_cal = cal_row["label"] as Label
 	_btn_gyro_cal = cal_row["button"] as Button
 
-	# 13. Controls Guide (50px sculpted amber action button)
+	# 14. Controls Guide (50px sculpted amber action button)
 	var guide_row: Dictionary = _add_action_row(
 		box, "ControlsGuideButton", "btn_active", "btn_active_hover", 50.0, 16, true, "grid_drawer", _on_controls_guide_pressed
 	)
@@ -162,16 +172,20 @@ func get_esc_button() -> Button:
 	return _btn_esc
 
 
+func get_horn_buttons() -> Array[Button]:
+	return _horn_btns
+
+
 func apply_translations() -> void:
 	if _modal == null: return
 	for pair: Array in [
 		[_lbl_steer_mode, "set_steer_mode"], [_lbl_steer_pos, "set_steer_pos"],
 		[_lbl_steer_sens, "set_steer_sens"], [_lbl_auto_center, "set_auto_center"],
 		[_lbl_pedal_sens, "set_pedal_sens"], [_lbl_gearbox, "set_gearbox"],
-		[_lbl_speed_unit, "set_speed_unit"], [_lbl_assists, "set_assists"],
-		[_lbl_cockpit_seat, "set_cockpit_seat"], [_lbl_auto_blinker, "set_auto_blinker"],
-		[_lbl_gyro_invert, "set_gyro_invert"], [_lbl_gyro_cal, "set_gyro_calibrate"],
-		[_lbl_controls_guide, "set_controls_guide"],
+		[_lbl_default_horn, "set_default_horn"], [_lbl_speed_unit, "set_speed_unit"],
+		[_lbl_assists, "set_assists"], [_lbl_cockpit_seat, "set_cockpit_seat"],
+		[_lbl_auto_blinker, "set_auto_blinker"], [_lbl_gyro_invert, "set_gyro_invert"],
+		[_lbl_gyro_cal, "set_gyro_calibrate"], [_lbl_controls_guide, "set_controls_guide"],
 	]:
 		if pair[0] != null: (pair[0] as Label).text = _loc(str(pair[1]))
 	if _steer_btns.size() == 3:
@@ -182,6 +196,10 @@ func apply_translations() -> void:
 		_steer_pos_btns[0].text = _loc("set_left"); _steer_pos_btns[1].text = _loc("set_right")
 	if _gearbox_btns.size() == 2:
 		_gearbox_btns[0].text = _loc("set_gear_auto"); _gearbox_btns[1].text = _loc("set_gear_manual")
+	if _horn_btns.size() == 3:
+		_horn_btns[0].text = _loc("horn_1_label")
+		_horn_btns[1].text = _loc("horn_2_label")
+		_horn_btns[2].text = _loc("horn_3_label")
 	if _speed_unit_btns.size() == 2:
 		_speed_unit_btns[0].text = _loc("unit_kmh"); _speed_unit_btns[1].text = _loc("unit_mph")
 	for swp: Array in [[_btn_hill, "set_assist_hill"], [_btn_auto_kneel, "set_assist_kneel"]]:
@@ -210,6 +228,7 @@ func sync_from_profile() -> void:
 	if _lbl_pedal_sens_val != null: _lbl_pedal_sens_val.text = "%d%%" % ped_pct
 
 	_modal.call("set_active_index", _gearbox_btns, clampi(ProfileState.gearbox_mode, 0, 1))
+	_modal.call("set_active_index", _horn_btns, clampi(ProfileState.selected_horn_idx, 0, 2), true)
 	_modal.call("set_active_index", _speed_unit_btns, 1 if ProfileState.speed_unit == "mph" else 0, true)
 	_modal.call("set_toggle_visual", _btn_abs, "ABS", ProfileState.abs_enabled, true)
 	_modal.call("set_toggle_visual", _btn_tcs, "TCS", ProfileState.tcs_enabled, true)
@@ -222,7 +241,7 @@ func sync_from_profile() -> void:
 
 
 func cleanup() -> void:
-	for arr: Array in [_steer_btns, _steer_pos_btns, _gearbox_btns, _speed_unit_btns]:
+	for arr: Array in [_steer_btns, _steer_pos_btns, _gearbox_btns, _horn_btns, _speed_unit_btns]:
 		arr.clear()
 	_scroll = null; _slider_steer_sens = null; _slider_auto_center = null; _slider_pedal_sens = null
 	_btn_abs = null; _btn_tcs = null; _btn_esc = null; _btn_hill = null; _btn_auto_kneel = null
@@ -230,7 +249,7 @@ func cleanup() -> void:
 	_btn_gyro_cal = null; _btn_controls_guide = null
 	_lbl_steer_mode = null; _lbl_steer_pos = null; _lbl_steer_sens = null; _lbl_steer_sens_val = null
 	_lbl_auto_center = null; _lbl_auto_center_val = null; _lbl_pedal_sens = null; _lbl_pedal_sens_val = null
-	_lbl_gearbox = null; _lbl_speed_unit = null; _lbl_assists = null
+	_lbl_gearbox = null; _lbl_default_horn = null; _lbl_speed_unit = null; _lbl_assists = null
 	_lbl_cockpit_seat = null; _lbl_auto_blinker = null; _lbl_gyro_invert = null
 	_lbl_gyro_cal = null; _lbl_controls_guide = null; _modal = null
 
@@ -408,6 +427,18 @@ func _apply_driver_assists_to_bus() -> void:
 			if phys != null and is_instance_valid(phys) and (phys as Object).has_method("set_driver_assists"):
 				_call_set_driver_assists(phys as Object, ProfileState.abs_enabled, ProfileState.tcs_enabled, ProfileState.hill_assist_enabled, esc_on)
 	_modal.call("commit_settings_change")
+
+
+func _on_horn_selected(idx: int) -> void:
+	if _is_updating() or ProfileState == null:
+		return
+	ProfileState.selected_horn_idx = clampi(idx, 0, 2)
+	_modal.call("set_active_index", _horn_btns, ProfileState.selected_horn_idx, true)
+	_modal.call("commit_settings_change")
+	if UISfx != null and UISfx.has_method("preview_horn"):
+		UISfx.preview_horn(ProfileState.selected_horn_idx, 0.45)
+	else:
+		GameTheme.emit_ui_sfx("ui_toggle")
 
 
 func _on_speed_unit_selected(idx: int) -> void:

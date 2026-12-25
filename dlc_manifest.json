@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.1.26",
+  "base_version": "0.1.27",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,

@@ -127,6 +127,7 @@ func get_bus_visual() -> Node3D: return _bus_visual
 func get_bus_id() -> String: return _bus_id
 func get_bus_data() -> Dictionary: return _bus_data
 func get_shared_livery_material() -> StandardMaterial3D: return _calibrator.get_shared_livery_material() if _calibrator != null else null
+func get_cabin_led_emissive_material() -> StandardMaterial3D: return _calibrator.get_cabin_led_emissive_material() if _calibrator != null else null
 func get_reflection_probe() -> ReflectionProbe: return _calibrator.get_reflection_probe() if _calibrator != null else null
 func get_specs_summary() -> Dictionary: return _physics.get_specs_summary() if _physics != null else {}
 func get_passenger_seat_anchors() -> Array[Transform3D]: return _cabin_optimizer.get_passenger_seat_anchors() if _cabin_optimizer != null else []
@@ -264,6 +265,7 @@ func apply_profile_settings() -> void:
 		apply_custom_livery(desired_livery)
 
 func try_interact_cockpit_screen_pos(screen_pos: Vector2, cam: Camera3D) -> bool: return _ray_interact.try_interact_cockpit(screen_pos, cam, self, _cockpit_animator) if _ray_interact != null else false
+func try_hit_cockpit_horn(screen_pos: Vector2, cam: Camera3D) -> bool: return _ray_interact.try_hit_cockpit_horn(screen_pos, cam) if _ray_interact != null else false
 func try_interact_exterior_screen_pos(screen_pos: Vector2, cam: Camera3D) -> bool: return _ray_interact.try_interact_exterior(screen_pos, cam, _camera_rig, self) if _ray_interact != null else false
 
 func _process(delta: float) -> void:

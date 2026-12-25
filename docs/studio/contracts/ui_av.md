@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.26` | **Owners:** `eng-ux-av`, `eng-platform-devops`
+> **Active Version:** `0.1.27` | **Owners:** `eng-ux-av`, `eng-platform-devops`
 
 ---
 
@@ -174,3 +174,23 @@
   - `ui/settings/SettingsTabSound.gd` adds inside its existing vertical `ScrollContainer`:
     1. Thumb-sized `48px` slider **`Âm lượng Nhạc nền / Music Volume`** (`0-100%`, step `5%`, default `55%`).
     2. Thumb-sized `52px` 4-button segmented selector **`Nhạc nền Menu / Menu Music`** (`Ngẫu nhiên / Shuffle`, `Bản 1 / Track 1`, `Bản 2 / Track 2`, `Bản 3 / Track 3`).
+
+---
+
+## 12. Frozen `v0.1.27` Cockpit/HUD Ergonomics, Steering Wheel Horn, DrivingTab Horn Selector w/ Preview, `LED` Cabin Lights, Crossed-X Wipers & No-Haptic Collision Contract
+- **Version & Build Bump:** `application/config/version = "0.1.27"`, iOS `short_version = "0.1.27"` / `version = "24"`, Android `version/name = "0.1.27"` / `version/code = 24` / `export_path = "dist/BusSimulatorVietNam-0.1.27-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.27"`, `Localization` `app_subtitle_v0127`.
+- **Swap `CC` <-> `R0` on `DrivingHUD` (`ui/hud/{HudLayout,HudActionClusters,HudActionInput}.gd`):**
+  - **Right Primary Stack Row 2, Col 0** now holds **`rect_cruise_btn`** (`CC` disc, always visible on primary HUD, exact `r_circ`, amber active glow, pops `[ < | CC XX | > ]` speed pill above gear shifter when engaged).
+  - **`More (...)` Drawer Row 1, Col 1** now holds **`rect_retarder`** (`R0`..`R3` disc, amber active glow when `retarder_level > 0`, never hidden by `hide_aux`).
+  - Zero overlap (`0.00%` Left Mirror, `0/8` 3D switch overlap preserved across `1280x720` & `1560x720`, `hud_scale 0.80..1.30`, Left/Right steer).
+- **Press Steering Wheel Center Hub to Honk (2D HUD + 3D 1P Cockpit) (`ui/hud/{HudSteeringControls,HudActionInput}.gd`, `gameplay/vehicle/CockpitRayInteract.gd`, `gameplay/BusController.gd`):**
+  - **2D HUD Steering Wheel (`WHEEL` mode):** Touching/holding the inner center horn pad (`dist <= rect_steer_box.size.x * 0.165`, ~33% wheel diameter) immediately triggers continuous horn using `ProfileState.selected_horn_idx` without spinning/jerking steering; outer spokes/rim drag-steer normally; subtle Layer 1 amber hub pulse ring while active (`+0` DC).
+  - **3D 1P Cockpit `SteeringWheel`:** Touching/holding the center hub (`radius = 0.088m` around `SteeringWheel` pivot via `BusController.try_hit_cockpit_horn()`) immediately triggers continuous horn using `ProfileState.selected_horn_idx` without panning 1P camera (works across Wheel, Buttons & Tilt Gyro modes!).
+  - **Left HUD Horn (`rect_horn` + `>` `1/2/3`):** Preserved intact and synced 2-way with `ProfileState.selected_horn_idx`.
+- **Move Horn Style Setting from SoundTab -> DrivingTab + Live `~0.45s` Preview (`ui/settings/{SettingsTabSound,SettingsTabSteer}.gd`, `ui/SettingsModal.gd`, `core/UISfx.gd`):**
+  - Moves `set_default_horn` (`HornStyleBtn_0..2`: `1 - Còi Hơi` / `2 - Còi Ngân` / `3 - Còi Phố`) out of `SettingsTabSound` (`6` rows) into `SettingsTabSteer` (`DrivingTab`).
+  - `core/UISfx.gd` hosts `3` fixed `PROCESS_MODE_ALWAYS` preview players (`Player_horn_preview_0..2`, bound ONCE to `horn_{air,ngan,city}.ogg`, `0` runtime `.stream` swaps, `0` leaks) exposing `preview_horn(idx: int, duration_sec: float = 0.45)` & `stop_horn_preview()`, cleanly fading out over `60ms` and stopping immediately on modal close or driving entry. Works in both `MainMenu` and in-game `Pause -> Settings`.
+- **`LED` (`LED / L1 / L2`) Interior Cabin Lights Upgrade (`tools/pipeline/generate_ui_skins_and_icons.py`, `ui/GameTheme.gd`, `ui/VectorIconDrawer.gd`, `ui/hud/HudActionClusters.gd`, `gameplay/vehicle/BusMaterialCalibrator.gd`):**
+  - Keeps button in `More (...)` Row 1 Col 2; replaces retired slot `17` in `hud_icons_atlas.png` (`1024x640`, `1` DC, `+0 B` VRAM) with dedicated crisp glowing dome/bulb icon `"cabin_led"` (preserving `"quick_look"`/`"look_right"` aliases); updates sub-label to **`LED` (OFF) / `L1` (Driver Dome) / `L2` (Full Cabin)** and updates `guide_body_core` / `guide_body_cockpit`.
+  - Upgrades `BusMaterialCalibrator`: brighter shadowless `CabinLight_Driver` (`energy 1.55`, `range 4.4m`, warm `Color(1.0, 0.93, 0.80)`) & `CabinLight_Passenger` (`energy 2.20`, `range 9.5m`), plus dedicated shared surface-override `_cabin_led_emissive_mat` strictly on `Cabin_Ceiling_LED` (surf `1`) & `Cabin_Overhead_Racks` (surf `2`) so real 3D ceiling LED spine & reading strips switch genuinely OFF (`0.0`) on `OFF`/`L1` and luminous ON (`2.6`) on `L2` (`+0` shadow DC, `0` leaks, zero effect on `Btn_*`/`Dash_Backlight`).
+- **No-Haptic Collision Vibration (`gameplay/CameraRig.gd`):** Removes `Input.vibrate_handheld(...)` completely from `CameraRig.trigger_collision_shake()`, while preserving subtle 1P & 3P visual camera shake (`_cockpit_1p.trigger_shake`, `_exterior.trigger_shake`), collision SFX, and bus durability damage.

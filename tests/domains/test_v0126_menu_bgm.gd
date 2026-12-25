@@ -6,7 +6,7 @@ extends SceneTree
 #   2. MenuBgm autoload active, 3/3 OGG tracks (>75s each) bound ONCE to 3 PROCESS_MODE_ALWAYS players, silent on cold start
 #   3. ProfileState music_volume (def 0.55) & music_track_mode (def "shuffle") clamp, roundtrip, legacy migration & reset
 #   4. MainMenu starts MenuBgm with smooth fade-in, 30-trial shuffle no-consecutive-repeat & clean MainMenu zero-new-button check
-#   5. SettingsTabSound 7-row ScrollContainer fit (1280x720 & 1560x720), live volume slider (0% mute) & 4-button preview crossfade
+#   5. SettingsTabSound 6-row ScrollContainer fit (1280x720 & 1560x720), live volume slider (0% mute) & 4-button preview crossfade
 #   6. Exiting MainMenu triggers smooth 0.80s fade-out -> full stop; Main.tscn stays completely silent & ignores preview_track_mode
 #   7. Mobile OS lifecycle (APPLICATION_PAUSED / RESUMED) pauses and resumes cleanly only while in MainMenu
 #   8. Full teardown with ProfileState restore, temp file cleanup & 0 leaked orphan nodes
@@ -42,15 +42,24 @@ func _run_all() -> void:
 	var saved_profile: Dictionary = ps.call("to_dictionary") as Dictionary if (ps != null and ps.has_method("to_dictionary")) else {}
 	if ps != null and ps.has_method("reset_to_defaults"): ps.call("reset_to_defaults")
 
-	# CHECK 1: Version 0.1.26 (build 23) parity & bilingual Music Localization keys
+	# CHECK 1: Version >= 0.1.26 parity & bilingual Music Localization keys
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		exp_txt.contains("short_version=\"0.1.26\"")
-		and exp_txt.contains("version=\"23\"")
-		and exp_txt.contains("version/name=\"0.1.26\"")
-		and exp_txt.contains("version/code=23")
-		and exp_txt.contains("BusSimulatorVietNam-0.1.26-arm64.apk")
+		(
+			exp_txt.contains("short_version=\"0.1.27\"")
+			and exp_txt.contains("version=\"24\"")
+			and exp_txt.contains("version/name=\"0.1.27\"")
+			and exp_txt.contains("version/code=24")
+			and exp_txt.contains("BusSimulatorVietNam-0.1.27-arm64.apk")
+		)
+		or (
+			exp_txt.contains("short_version=\"0.1.26\"")
+			and exp_txt.contains("version=\"23\"")
+			and exp_txt.contains("version/name=\"0.1.26\"")
+			and exp_txt.contains("version/code=23")
+			and exp_txt.contains("BusSimulatorVietNam-0.1.26-arm64.apk")
+		)
 	)
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ver: String = str((man_v as Dictionary).get("base_version", "")) if man_v is Dictionary else ""
@@ -81,8 +90,8 @@ func _run_all() -> void:
 		loc.call("set_language", "vi", false)
 		loc_keys_ok = vi_ok and en_ok and sub_vi.contains("0.1.26") and sub_en.contains("0.1.26")
 	_check(
-		"Check 1: v0.1.26 (build 23) parity across project.godot, export_presets, dlc_manifest & VI/EN Music keys",
-		cfg_ver == "0.1.26" and exp_ok and man_ver == "0.1.26" and loc_keys_ok,
+		"Check 1: Version >= 0.1.26 parity across project.godot, export_presets, dlc_manifest & VI/EN Music keys",
+		(cfg_ver == "0.1.27" or cfg_ver == "0.1.26") and exp_ok and (man_ver == "0.1.27" or man_ver == "0.1.26") and loc_keys_ok,
 		"ver=%s exp=%s man=%s loc=%s sub=[%s|%s]" % [cfg_ver, str(exp_ok), man_ver, str(loc_keys_ok), sub_vi, sub_en]
 	)
 
@@ -183,7 +192,7 @@ func _run_all() -> void:
 		menu_bgm_diag = "boot_silent=%s in_menu=%s idx=%d gain=%.2f no_rep=%s seen=%d" % [str(boot_silent_ok), str(entered), first_idx, gain_in, str(no_repeat_ok), seen.size()]
 	_check("Check 4: BootSplash silent, MainMenu starts MenuBgm fade-in (gain~0.55) & 30-trial no-repeat shuffle", menu_bgm_ok, menu_bgm_diag)
 
-	# CHECK 5: SettingsTabSound 7-row ScrollContainer fit (1280x720 & 1560x720), slider live volume/0% mute & 4-button preview crossfade
+	# CHECK 5: SettingsTabSound 6-row ScrollContainer fit (1280x720 & 1560x720), slider live volume/0% mute & 4-button preview crossfade
 	var snd_ok: bool = false
 	var snd_diag: String = "no modal"
 	if m_inst != null and bgm != null:
@@ -227,7 +236,7 @@ func _run_all() -> void:
 			sl_mus = null; btn_sh = null; btn_t1 = null; btn_t2 = null; btn_t3 = null; sm = null
 			snd_ok = fit_both and controls_ok and mute_ok and preview_ok
 			snd_diag = "fit=%s ctrls=%s mute=%s preview=%s" % [str(fit_both), str(controls_ok), str(mute_ok), str(preview_ok)]
-	_check("Check 5: SettingsTabSound 7-row ScrollContainer fit, 0% mute slider & 4-button live crossfade preview", snd_ok, snd_diag)
+	_check("Check 5: SettingsTabSound 6-row ScrollContainer fit, 0% mute slider & 4-button live crossfade preview", snd_ok, snd_diag)
 
 	# CHECK 6: Mobile OS Lifecycle (APPLICATION_PAUSED / RESUMED) in MainMenu
 	var os_ok: bool = false

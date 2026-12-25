@@ -5,7 +5,7 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.1.26` (iOS Build `23` / Android `versionCode 23` — **DONE**: Original Electronic Menu BGM Trio — 3 zero-guitar *Truck Simulator: Ultimate*-style Stereo OGG tracks `bgm_menu_{empire,pulse,terminal}.ogg`, `MenuBgm` 8th Autoload w/ no-repeat shuffle, `1.5s` crossfade, `0.8s` fade-out into driving, silent `BootSplash`/`Main` & `SettingsTabSound` slider + 4-button selector; unanimous Round 2 3-Pillar Read-Only QA **`PASS` / `PASS` / `PASS`**)
+- **Active Version:** `0.1.27` (iOS Build `24` / Android `versionCode 24` — **DONE**: Cockpit & HUD Ergonomics Polish — `CC <-> R0` swap, 2D + 3D Steering Wheel center-hub horn, Horn style moved from `SoundTab` -> `DrivingTab` w/ live `~0.45s` `UISfx` preview, `LED / L1 / L2` cabin lights w/ dedicated `cabin_led` icon & real 3D ceiling LED toggle, `~1.29 m` Crossed-X full-reach wipers `~85%` windshield height, and No-Haptic collision shake; unanimous Round 1 3-Pillar Read-Only QA **`PASS_WITH_P2` / `PASS` / `PASS`**, `AUDIT-V0127-P2-01` closed at wrap-up)
 - **Engine & Renderer:** Godot `4.7.2` — Forward Mobile (`driver.ios="metal"`, `driver.android="vulkan"`, `msaa_3d=1` default `MSAA 2x`, `AgX` Filmic Tonemap, `SSAO/SSIL/SDFGI/Volumetric Fog` strictly OFF)
 - **Distribution Phase:** Stage A — Market Test (Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` on GitHub Releases). Commercial App Store / Google Play (`StoreService`) deferred to Stage B `v1.0.0+` (`ADR-0006`).
 - **Studio Governance:** `ADR-0001` through `ADR-0007` active (9 permanent plugin agents, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto).
@@ -13,8 +13,8 @@
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.1.25` in `apps.json`, build `22`):** `44.29 MB` (`46,444,234` bytes)
-- **Exported Mobile `assets/` Payload (excluding `packs/`):** `31.43 MB` (`est_base ~ 56.43 MB`, incl. `+3.02 MB` 3 Stereo 112 kbps Menu BGM OGGs)
+- **Last Shipped Base `.ipa` (`v0.1.26` in `apps.json`, build `23`):** `47.33 MB`
+- **Exported Mobile `assets/` Payload (excluding `packs/`):** `31.45 MB` (`est_base ~ 56.45 MB`)
 - **Current DLC Traffic Light Status:** **GREEN (`< 100 MB`)**
   - `GREEN`: `< 100 MB` | `AMBER`: `100 - 124 MB` | `RED`: `125 - 149 MB` (mandatory `.pck` offload) | `HARD FAIL`: `>= 150 MB`
 - **DLC Infrastructure Status (SHIPPED in `v0.1.17`):** Real Asset-Only `.pck` `DLCManager` (`core/dlc/*`: `64 KiB` streaming download, `1 MiB` chunked `SHA-256`, `<= 1.8 GiB` cap, `1.25x` free-space check, rollback-safe atomic install, `load_resource_pack(..., false)`) + `tools/pipeline/build_dlc_packs.py` (deterministic PCK v2 packer & Asset-Only gate). Verified live on Vulkan mounting a real `.pck` that dynamically adds a new bus into `MainMenu` 3D Garage.
@@ -22,7 +22,13 @@
 
 ---
 
-## 3. Active Production Features (Shipped & QA-Verified through `v0.1.26`)
+## 3. Active Production Features (Shipped & QA-Verified through `v0.1.27`)
+- **Cockpit & HUD Ergonomics, 2D+3D Wheel Horn, DrivingTab Horn Preview, `LED` Cabin Lights, Crossed-X Wipers & No-Haptic Collision (`v0.1.27` — `BSVN-0127`):**
+  - **Swap `CC <-> R0` & 2D+3D Steering Wheel Horn (`ui/hud/{HudLayout,HudActionClusters,HudActionInput,HudSteeringControls}.gd`, `gameplay/vehicle/CockpitRayInteract.gd` `241` L, `gameplay/BusController.gd` `311` L):** Moved `CC` permanently onto Right Primary Stack Row 2 Col 0 (`r_circ` exact) and `R0..R3` into `More (...)` Row 1 Col 1 (`0 px^2` overlap, `0.00%` Left Mirror, `0/8` 3D switches); added press-and-hold horn on BOTH 2D HUD wheel center hub (`WHEEL_HORN_HUB_RADIUS_RATIO = 0.165`, glowing amber hub ring `+0` DC, `0.0` steer drift) and 3D 1P `SteeringWheel` hub (`radius = 0.088 m`, works across Wheel/Buttons/Tilt Gyro with `0` look drift & preserved 1P off-center recenter); preserved Left HUD Horn + `>` `1/2/3` synced 2-way with `DrivingTab`.
+  - **Horn Selector Moved `SoundTab -> DrivingTab` w/ Live `~0.45s` Preview (`core/UISfx.gd` `245` L, `ui/settings/{SettingsTabSound,SettingsTabSteer}.gd`, `ui/SettingsModal.gd` `388` L, `scenes/Main.gd` `720` L):** Moved `HornStyleBtn_0..2` cleanly into `DrivingTab` (`SoundTab` now `6` crisp rows); added `3` fixed `PROCESS_MODE_ALWAYS` preview players (`Player_horn_preview_0..2`, `0` `.stream` swaps, `60 ms` tail fade, immediate stop on modal close/OS pause/`Main._ready()`).
+  - **`LED / L1 / L2` Cabin Lights & Dedicated `"cabin_led"` Icon (`assets/textures/ui/hud_icons_atlas.png` `1024x640`, `ui/GameTheme.gd` `382` L, `ui/VectorIconDrawer.gd` `693` L, `gameplay/vehicle/BusMaterialCalibrator.gd` `594` L):** Replaced retired atlas slot `17` with solid-fill ceiling dome icon `"cabin_led"` (`+0 B` VRAM, `1` DC); renamed `CAB/C1/C2` -> `LED/L1/L2`; upgraded shadowless `CabinLight_Driver` (`1.55`, `3.09x` night 1P luminance) & `CabinLight_Passenger` (`2.20`) plus dedicated per-surface `_cabin_led_emissive_mat` toggling real 3D `Cabin_Ceiling_LED` & `Cabin_Overhead_Racks` emissive strips (`5.48x` night cabin ROI, `+0` shadow DC, `0` mismatches).
+  - **`~1.29 m` Crossed-X Full-Reach Wipers & No-Haptic Collision (`assets/models/buses/vn_bluesky_45.glb` `9.64 MB`, `60,848` tris, `mod03_exterior_details.py`, `gameplay/CockpitAnimator.gd` `493` L, `gameplay/CameraRig.gd` `342` L):** Rebuilt `Wiper_L`/`Wiper_R` into opposing low Crossed-X twin-rod pantograph wipers (`~1.29 m` reach, `73 deg` sweep covering `84.7-84.9%` windshield height, `>= 12.07 mm` BVH glass clearance & `>= 7.82 mm` inter-wiper separation, preserving `17/17` byte-identical textures incl. `v0.1.20` Sunset safety `0.01-2.25% << 5%` crushed); removed `Input.vibrate_handheld` from `CameraRig.trigger_collision_shake()` while keeping subtle 1P/3P visual camera shake.
+  - **Verification & Measured Live Vulkan Performance (`v0.1.27`):** `18/18` CI suites = **`259/259 PASS`** (+ Live Vulkan `test_v0127_cockpit_hud_ergonomics.gd` `9/9 PASS`), `static_audit.py` `0` errors (`213` files, `110` GDScripts, `362` VI/EN keys, `31.45 MB GREEN`), `test_studio_guards.py` `17/17`, `verify_bus_asset.py` `27/27`, unanimous Round 1 3-Pillar Read-Only QA **`PASS_WITH_P2` / `PASS` / `PASS`** (`0` P0, `0` P1, `0` new open P2; `MainMenu 70 < 80` DC, `Main 78-164 << 350` DC, `113.3k-190.5k <= 280k` 1P Prims, Direct 720p VRAM `178.75-188.25 <= 210 MB`, `3x` scene-loop `0.00 MB` drift, `0` leaks, `40/40` Live Vulkan PNGs inspected via `read_file` by QA + Producer).
 - **Original Electronic Menu BGM Trio, `MenuBgm` Autoload & Sound Settings (`v0.1.26` — `BSVN-0126`):**
   - **3 Original Zero-Guitar Electronic Tracks (`assets/audio/bgm_menu_{empire,pulse,terminal}.ogg`, `3.02 MB` total, Stereo 44.1 kHz 112 kbps Ogg Vorbis):** Pure Python+NumPy DSP (`tools/audio/menu_bgm_synth.py` + `tools/audio/generate_menu_bgm.py`, `0` external samples, ADR-0006 commercial-safe) inspired by *Truck Simulator: Ultimate* (`120` / `124` / `112` BPM).
   - **8th Autoload `core/MenuBgm.gd` (`345` L, `3` fixed `PROCESS_MODE_ALWAYS` players, `0` `.stream` swaps):** Plays strictly in `MainMenu` & `Gara Xe` (`0.65s` fade-in, `1.5s` equal-power no-repeat shuffle crossfade, `0.80s` fade-out across loading transition), strictly silent on cold `BootSplash` & driving `Main.tscn` (`Main._ready()` calls `MenuBgm.stop_immediate()`, OS pause/resume guards mid-fade stops cleanly).
@@ -66,7 +72,7 @@
 ---
 
 ## 5. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1)
-- **Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `v0.1.26` unanimously signed off Round 2 **`PASS` / `PASS` / `PASS`** with `0` new open P2s):**
+- **Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `v0.1.27` unanimously signed off Round 1 **`PASS_WITH_P2` / `PASS` / `PASS`** with `AUDIT-V0127-P2-01` closed at wrap-up -> `0` new open P2s):**
   - New `v0.1.25` non-blocking P2s (`BUG_LEDGER.md`): `BUG-V0125-P2-01` / `SCEN-v0.1.25-P2-02` (`BootSplash` `33 DC` due to unbatched outline+shadow on 6 Labels; pure-2D `33 << 350`, `0` leaks, visually 10/10), `AUDIT-V0125-P2-02` (`3 px` graze on iOS bottom safe-area + Right steer + max `hs=1.30`), `SCEN-v0.1.25-P2-01` (`rect_brake.grow(8)` touch slop at `1560x720` Left steer max `hs=1.30` intercepts `Btn_Retarder`, visual `0%` overlap, `95/96` passthrough), `SCEN-v0.1.25-P2-03` (Godot 4 lacks `unload_resource_pack()` so same-session mount->delete keeps deleted DLC bus in-memory until restart). `AUDIT-V0125-P2-01` (Living Context sync) closed at release wrap-up.
   - Pre-existing (`BUG_LEDGER.md`): `BUG-V017-P2-01` (Godot 4.7.2 Vulkan 7 Texture RID exit warning, `0` leaks), `BUG-V0112-P2-01` (upper rim over top gauge numerals), `SCEN-v0.1.13-P2-01` (transient 2K RGBA8 custom livery staging VRAM), `BUG-V0120-P2-01` (macro close-up bevel facets), `SCEN-v0.1.18-P2-03` & `SCEN-v0.1.22-P2-02` (direct 720p VRAM `178.6-187.6 <= 210 MB`, `3x` loop `198.50 MB` `0.00 MB` drift; combined optional `RightPipMirror` + `ReverseCam` or Far `620m` teleports transiently exceed `210 MB`).
 
@@ -80,6 +86,6 @@
 ---
 
 ## 7. Quick Pointer Index
-- Exact folder & 72-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
+- Exact folder & 70-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
 - Sharded contracts -> `docs/studio/TECH_CONTRACTS.md` & `docs/studio/contracts/*.md`
 - Active Kanban -> `docs/studio/SPRINT_BOARD.md` | Roadmap -> `ROADMAP.md` | Bugs -> `docs/studio/BUG_LEDGER.md`

@@ -7,6 +7,7 @@ const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
 const _LayoutScript := preload("res://ui/hud/HudLayout.gd")
 
 const WHEEL_MAX_VISUAL_DEG: float = 450.0
+const WHEEL_HORN_HUB_RADIUS_RATIO: float = 0.165
 
 var tex_steering_wheel: Texture2D = null
 
@@ -82,6 +83,12 @@ func toggle_turn_signal(dir: int, bus: Node, current_turn_dir: int) -> void:
 		bus.call("set_turn_signal", 0 if current_turn_dir == dir else dir)
 
 
+func is_point_in_wheel_horn_hub(pos: Vector2, rect_steer_box: Rect2) -> bool:
+	if rect_steer_box.size.x <= 1.0 or rect_steer_box.size.y <= 1.0:
+		return false
+	return pos.distance_to(rect_steer_box.get_center()) <= rect_steer_box.size.x * WHEEL_HORN_HUB_RADIUS_RATIO
+
+
 func try_pointer_down(
 	finger_id: int,
 	pos: Vector2,
@@ -94,6 +101,8 @@ func try_pointer_down(
 ) -> bool:
 	var steer_mode: int = ProfileState.steering_mode if ProfileState != null else GameConstants.SteeringMode.WHEEL
 	if steer_mode == GameConstants.SteeringMode.WHEEL and lay.rect_steer_box.grow(10.0).has_point(pos):
+		if is_point_in_wheel_horn_hub(pos, lay.rect_steer_box):
+			return false
 		active_fingers[finger_id] = create_wheel_finger_state(pos, lay.rect_steer_box)
 		return true
 	elif steer_mode == GameConstants.SteeringMode.BUTTONS:
@@ -312,16 +321,18 @@ func draw_dynamic_wheel_texture(dyn_canvas: CanvasItem, lay: _LayoutScript, stee
 	dyn_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func push_dynamic_vectors(b: _BatcherScript, lay: _LayoutScript, steer_mode: int, ga: float) -> void:
+func push_dynamic_vectors(b: _BatcherScript, lay: _LayoutScript, steer_mode: int, ga: float, wheel_horn_active: bool = false) -> void:
 	if steer_mode == GameConstants.SteeringMode.WHEEL:
+		var wc: Vector2 = lay.rect_steer_box.get_center()
 		if tex_steering_wheel == null:
 			_push_steering_wheel_fallback(b, lay, ga)
 		elif absf(final_steer) > 0.02:
-			var wc: Vector2 = lay.rect_steer_box.get_center()
 			var wr: float = lay.rect_steer_box.size.x * 0.5 + 3.0
 			var a0: float = -PI * 0.5
 			var a1: float = a0 + final_steer * (PI * 0.48)
 			b.push_arc(wc, wr, minf(a0, a1), maxf(a0, a1), 20, 3.6, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
+		if wheel_horn_active and lay.rect_steer_box.size.x > 1.0:
+			b.push_arc(wc, lay.rect_steer_box.size.x * WHEEL_HORN_HUB_RADIUS_RATIO, 0.0, TAU, 24, 3.0, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
 	elif steer_mode == GameConstants.SteeringMode.TILT_GYRO:
 		var track_y: float = lay.rect_gyro_bar.position.y + lay.rect_gyro_bar.size.y * 0.62
 		var x_l: float = lay.rect_gyro_bar.position.x + 14.0

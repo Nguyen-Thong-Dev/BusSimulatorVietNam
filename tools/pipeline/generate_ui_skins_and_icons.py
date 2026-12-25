@@ -428,7 +428,7 @@ ICON_GRID = [
     # Row 1 (8..15)
     "parking_brake", "wiper", "retarder", "door_front", "luggage", "kneel", "more_dots", "rescue",
     # Row 2 (16..23)
-    "mirror", "quick_look", "telemetry", "turn_left", "turn_right", "grid_drawer", "zoom_in", "zoom_out",
+    "mirror", "cabin_led", "telemetry", "turn_left", "turn_right", "grid_drawer", "zoom_in", "zoom_out",
     # Row 3 (24..31)
     "wheel", "gyro", "arrows_lr", "settings", "garage_wrench", "play_drive", "trophy", "gift",
     # Row 4 (32..39)
@@ -593,10 +593,19 @@ def _draw_solid_icon(name: str) -> Image.Image:
         d.line([(188, 194), (96, 194)], fill=W, width=32)
         d.line([(96, 194), (96, 304)], fill=W, width=32)
 
-    elif name == "quick_look":
-        # Bold curved glance-right arrow
-        d.arc([100, 146, 366, 412], start=180, end=295, fill=W, width=38)
-        d.polygon([(282, 92), (420, 186), (274, 262)], fill=W)
+    elif name == "cabin_led":
+        # Bold solid ceiling dome light: flat ceiling mount bar + glowing dome lens + 5 downward rays
+        d.rounded_rectangle([100, 100, 412, 146], radius=22, fill=W)
+        d.pieslice([142, 52, 370, 288], start=0, end=180, fill=W)
+        ray_ox, ray_oy = 256.0, 174.0
+        for deg in (34.0, 62.0, 90.0, 118.0, 146.0):
+            rad = math.radians(deg)
+            ca, sa = math.cos(rad), math.sin(rad)
+            x0, y0 = int(round(ray_ox + ca * 158.0)), int(round(ray_oy + sa * 158.0))
+            x1, y1 = int(round(ray_ox + ca * 216.0)), int(round(ray_oy + sa * 216.0))
+            d.line([(x0, y0), (x1, y1)], fill=W, width=30)
+            d.ellipse([x0 - 15, y0 - 15, x0 + 15, y0 + 15], fill=W)
+            d.ellipse([x1 - 15, y1 - 15, x1 + 15, y1 + 15], fill=W)
 
     elif name == "telemetry":
         # Crisp bar chart / ECG waveform inside rounded frame

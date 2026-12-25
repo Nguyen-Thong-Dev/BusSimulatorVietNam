@@ -387,10 +387,10 @@ func _ensure_bottom_strip() -> void:
 	_ensure_ctrl(header_row, "HeaderSpacer", "Control").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sub_lbl: Label = _ensure_styled_label(header_row, "SubtitleLabel", 15, GameTheme.COL_TEXT_AMBER, true, true)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.26")).strip_edges()
-	if app_ver.is_empty(): app_ver = "0.1.26"
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.27")).strip_edges()
+	if app_ver.is_empty(): app_ver = "0.1.27"
 	var fmt_sub: String = tr_format("app_subtitle_fmt", [app_ver], "Xe Khách 45 Chỗ - v%s")
-	sub_lbl.text = tr_text("app_subtitle_v0126", fmt_sub) if app_ver == "0.1.26" else fmt_sub
+	sub_lbl.text = tr_text("app_subtitle_v0127", fmt_sub) if app_ver == "0.1.27" else fmt_sub
 
 	var tip_panel: PanelContainer = _ensure_ctrl(vbox, "TipPanel", "Panel") as PanelContainer
 	tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

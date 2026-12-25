@@ -129,6 +129,8 @@ static func draw_icon(
 			_draw_kneel(canvas, c, r, col, w)
 		"mirror":
 			_draw_mirror(canvas, c, r, col, w)
+		"cabin_led", "dome_light":
+			_draw_cabin_led(canvas, c, r, col, w)
 		"quick_look", "look_right":
 			_draw_quick_look(canvas, c, r, col, w)
 		"grid_drawer":
@@ -550,6 +552,20 @@ static func _draw_mirror(canvas: CanvasItem, c: Vector2, r: float, col: Color, w
 	# Diagonal glass specular accents
 	canvas.draw_line(c + Vector2(-r * 0.08, -r * 0.42), c + Vector2(r * 0.38, -r * 0.04), col, w * 0.78, true)
 	canvas.draw_line(c + Vector2(-r * 0.08, r * 0.04), c + Vector2(r * 0.28, r * 0.34), col, w * 0.78, true)
+
+
+static func _draw_cabin_led(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
+	# Ceiling mount bar + glowing dome hemisphere + 5 downward radial light rays
+	var bar_y: float = c.y - r * 0.62
+	canvas.draw_line(Vector2(c.x - r * 0.76, bar_y), Vector2(c.x + r * 0.76, bar_y), col, w * 1.35, true)
+	var dome_c: Vector2 = c + Vector2(0.0, -r * 0.34)
+	var dome_r: float = r * 0.50
+	canvas.draw_arc(dome_c, dome_r, 0.0, PI, 18, col, w * 1.1, true)
+	canvas.draw_line(dome_c + Vector2(-dome_r, 0.0), dome_c + Vector2(dome_r, 0.0), col, w * 0.95, true)
+	for deg: float in [34.0, 62.0, 90.0, 118.0, 146.0]:
+		var a: float = deg_to_rad(deg)
+		var dir: Vector2 = Vector2(cos(a), sin(a))
+		canvas.draw_line(dome_c + dir * (r * 0.74), dome_c + dir * (r * 1.08), col, w * 0.95, true)
 
 
 static func _draw_quick_look(canvas: CanvasItem, c: Vector2, r: float, col: Color, w: float) -> void:
