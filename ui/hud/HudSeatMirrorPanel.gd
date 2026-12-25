@@ -342,8 +342,8 @@ func _wire_signals(do_connect: bool) -> void:
 
 func _on_resized() -> void: update_panel_layout(get_viewport_rect().size)
 func _on_language_changed(_lang: String) -> void: apply_translations()
-func _on_tab_pressed(tab_idx: int) -> void: GameTheme.emit_ui_sfx("ui_tab"); select_tab(tab_idx)
-func _on_done_pressed() -> void: GameTheme.emit_ui_sfx("ui_confirm"); close_panel()
+func _on_tab_pressed(tab_idx: int) -> void: select_tab(tab_idx)
+func _on_done_pressed() -> void: close_panel()
 
 func _on_seat_nudge(axis_key: String, dir_sign: float) -> void:
 	if ProfileState == null: return
@@ -358,7 +358,7 @@ func _on_seat_nudge(axis_key: String, dir_sign: float) -> void:
 			ProfileState.seat_pitch_offset_deg = clampf(ProfileState.seat_pitch_offset_deg + dir_sign * STEP_SEAT_PITCH_DEG, -GameConstants.SEAT_PITCH_OFFSET_MAX_DEG, GameConstants.SEAT_PITCH_OFFSET_MAX_DEG)
 		"fov":
 			ProfileState.seat_fov_deg = clampf(ProfileState.seat_fov_deg + dir_sign * STEP_SEAT_FOV_DEG, GameConstants.SEAT_FOV_MIN_DEG, GameConstants.SEAT_FOV_MAX_DEG)
-	_apply_and_save("ui_click")
+	_apply_and_save()
 
 func _on_mirror_nudge(delta_yaw: float, delta_pitch: float) -> void:
 	if ProfileState == null: return
@@ -368,21 +368,20 @@ func _on_mirror_nudge(delta_yaw: float, delta_pitch: float) -> void:
 	elif _active_tab == TAB_MIRROR_R:
 		ProfileState.mirror_r_yaw_offset_deg = clampf(ProfileState.mirror_r_yaw_offset_deg + delta_yaw, -GameConstants.MIRROR_YAW_OFFSET_MAX_DEG, GameConstants.MIRROR_YAW_OFFSET_MAX_DEG)
 		ProfileState.mirror_r_pitch_offset_deg = clampf(ProfileState.mirror_r_pitch_offset_deg + delta_pitch, -GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG, GameConstants.MIRROR_PITCH_OFFSET_MAX_DEG)
-	_apply_and_save("ui_click")
+	_apply_and_save()
 
 func _on_reset_pressed() -> void:
 	if ProfileState == null: return
 	if _active_tab == TAB_SEAT: ProfileState.reset_seat_view_defaults()
 	elif _active_tab == TAB_MIRROR_L: ProfileState.reset_mirror_angles_defaults("left")
 	else: ProfileState.reset_mirror_angles_defaults("right")
-	_apply_and_save("ui_toggle")
+	_apply_and_save()
 
-func _apply_and_save(sfx_id: String) -> void:
+func _apply_and_save() -> void:
 	if _cam_rig != null and is_instance_valid(_cam_rig) and _cam_rig.has_method("apply_profile_camera_settings"):
 		_cam_rig.call("apply_profile_camera_settings")
 	if ProfileState != null: ProfileState.save_profile()
 	_refresh_values()
-	GameTheme.emit_ui_sfx(sfx_id)
 
 func _push_mirror_preview_mode(side_mode: String) -> void:
 	if _cam_rig != null and is_instance_valid(_cam_rig) and _cam_rig.has_method("set_mirror_adjust_preview"):

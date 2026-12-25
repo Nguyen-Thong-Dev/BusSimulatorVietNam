@@ -365,30 +365,19 @@ func wipe_save_and_reset(save_path_override: String = "") -> bool:
 	return ok
 
 
-func apply_realism_preset(preset: String) -> void:
-	var clean: String = preset.strip_edges().to_lower()
-	if clean == "basic":
-		simulation_realism = "basic"
-		realism_fuel_burn = false
-		realism_air_brake_overheat = false
-		realism_traffic_fines = false
-	elif clean == "realistic":
-		simulation_realism = "realistic"
-		realism_fuel_burn = true
-		realism_air_brake_overheat = true
-		realism_traffic_fines = true
-	else:
-		simulation_realism = "custom"
+func apply_realism_preset(_preset: String) -> void:
+	simulation_realism = "realistic"
+	realism_fuel_burn = true
+	realism_air_brake_overheat = true
+	realism_traffic_fines = true
 
 
 func sync_realism_preset_from_flags() -> String:
-	if realism_fuel_burn and realism_air_brake_overheat and realism_traffic_fines:
-		simulation_realism = "realistic"
-	elif (not realism_fuel_burn) and (not realism_air_brake_overheat) and (not realism_traffic_fines):
-		simulation_realism = "basic"
-	else:
-		simulation_realism = "custom"
-	return simulation_realism
+	simulation_realism = "realistic"
+	realism_fuel_burn = true
+	realism_air_brake_overheat = true
+	realism_traffic_fines = true
+	return "realistic"
 
 
 func reset_seat_view_defaults() -> void:
@@ -452,7 +441,7 @@ func set_bus_integrity_ratio(ratio: float, bus_id: String = "") -> void:
 
 
 func is_realism_economy_active() -> bool:
-	return simulation_realism != "basic"
+	return true
 
 
 func is_onboarding_hint_done(hint_id: String) -> bool:

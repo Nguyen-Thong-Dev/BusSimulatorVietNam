@@ -181,7 +181,6 @@ func _on_btn_toggle_clean_hud() -> void:
 	if _actions != null:
 		_actions.clean_expand_left = false
 		_actions.clean_expand_right = false
-	GameTheme.emit_ui_sfx("ui_toggle")
 	if ProfileState != null:
 		ProfileState.hud_clean_mode = _hud_clean_mode
 		ProfileState.save_profile()
@@ -302,7 +301,7 @@ func _check_and_queue_dirty_layers() -> void:
 	var rev_now: bool = (_top.gear_label == "R")
 	var fps_now: bool = (ProfileState != null and ProfileState.show_fps_counter)
 	var pip_now: bool = _top.is_cockpit_1p and (not rev_now) and ProfileState != null and ProfileState.mirrors_enabled and ProfileState.right_pip_mirror_enabled
-	if hide_aux != _layout.drawn_hide_aux or clean_pref != _hud_clean_mode or want_left != _layout.steer_side_left or absf(cur_scale - _layout.drawn_hud_scale) > 0.005 or _top.is_tipped != _layout.drawn_is_tipped or pip_now != _layout.drawn_pip_active or rev_now != _last_rev_gear or fps_now != _last_show_fps:
+	if hide_aux != _layout.drawn_hide_aux or clean_pref != _hud_clean_mode or want_left != _layout.steer_side_left or absf(cur_scale - _layout.drawn_hud_scale) > 0.005 or _top.is_tipped != _layout.drawn_is_tipped or _top.cruise_active != _layout.drawn_cruise_active or pip_now != _layout.drawn_pip_active or rev_now != _last_rev_gear or fps_now != _last_show_fps:
 		_hud_clean_mode = clean_pref
 		_update_layout()
 	var mask: int = _layout.evaluate_dirty_layers(_blink_time, _hud_clean_mode, _top, _minimap, _steering, _pedals, _actions, _bus_phys)

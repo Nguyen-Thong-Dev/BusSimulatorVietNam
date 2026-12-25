@@ -1,6 +1,28 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scenes/BootSplash.gd" id="1_boot"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_clear"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_track"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.06, 0.08, 0.11, 0.56)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.24)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [node name="BootSplash" type="Control"]
 process_mode = 3
@@ -60,7 +82,7 @@ stretch_mode = 6
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 216.0
+offset_bottom = 148.0
 grow_horizontal = 2
 mouse_filter = 2
 expand_mode = 1
@@ -72,8 +94,8 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -276.0
-offset_bottom = -180.0
+offset_top = -196.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -96,33 +118,43 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -180.0
+offset_top = -128.0
 grow_horizontal = 2
 grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_clear")
 
 [node name="StripMargin" type="MarginContainer" parent="BottomStrip"]
 layout_mode = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 12
+theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 12
 
 [node name="StripVBox" type="VBoxContainer" parent="BottomStrip/StripMargin"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="HeaderRow" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="LocationPill" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_clear")
 
 [node name="LocationLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/LocationPill"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.96, 0.97, 0.98, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 15
 text = "Đèo Bảo Lộc - Lâm Đồng (Bình Minh)"
 
 [node name="SlideDots" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
@@ -138,12 +170,12 @@ color = Color(0.94, 0.51, 0.02, 1)
 [node name="Dot1" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/SlideDots"]
 custom_minimum_size = Vector2(12, 4)
 layout_mode = 2
-color = Color(0.36, 0.39, 0.44, 0.85)
+color = Color(0.88, 0.92, 0.98, 0.55)
 
 [node name="Dot2" type="ColorRect" parent="BottomStrip/StripMargin/StripVBox/HeaderRow/SlideDots"]
 custom_minimum_size = Vector2(12, 4)
 layout_mode = 2
-color = Color(0.36, 0.39, 0.44, 0.85)
+color = Color(0.88, 0.92, 0.98, 0.55)
 
 [node name="HeaderSpacer" type="Control" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
 layout_mode = 2
@@ -151,30 +183,50 @@ size_flags_horizontal = 3
 
 [node name="SubtitleLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.6, 0.08, 1)
+theme_override_colors/font_color = Color(1, 0.64, 0.14, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
 theme_override_font_sizes/font_size = 15
-text = "Xe Khách 45 Chỗ - v0.1.24"
+text = "Xe Khách 45 Chỗ - v0.1.25"
 horizontal_alignment = 2
 
 [node name="TipPanel" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_clear")
 
 [node name="TipRow" type="HBoxContainer" parent="BottomStrip/StripMargin/StripVBox/TipPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 10
 
 [node name="TipPrefixLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/TipPanel/TipRow"]
 layout_mode = 2
 size_flags_vertical = 0
-theme_override_colors/font_color = Color(1, 0.63, 0.12, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(1, 0.66, 0.15, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 15
 text = "MẸO LÁI XE:"
 
 [node name="TipBodyLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/TipPanel/TipRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.92, 0.94, 0.96, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.99, 0.995, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 15
 text = "Khi đổ dốc đèo 10%, hãy bật Phanh Cúp Pô (Retarder R1-R3) để hãm tốc mà không làm cháy má phanh."
 autowrap_mode = 3
 
@@ -189,21 +241,34 @@ theme_override_constants/separation = 8
 [node name="StatusLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/StatusRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.76, 0.79, 0.84, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.96, 0.97, 0.99, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 14
 text = "Đang khởi tạo hệ thống..."
 
 [node name="PctLabel" type="Label" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/StatusRow"]
-custom_minimum_size = Vector2(56, 0)
+custom_minimum_size = Vector2(62, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.63, 0.12, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.66, 0.15, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 0.94)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.72)
+theme_override_constants/outline_size = 4
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_constants/shadow_outline_size = 4
+theme_override_font_sizes/font_size = 18
 text = "0%"
 horizontal_alignment = 2
 
 [node name="ProgressTrack" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox"]
-custom_minimum_size = Vector2(0, 18)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_track")
 
 [node name="ProgressClip" type="Control" parent="BottomStrip/StripMargin/StripVBox/ProgressVBox/ProgressTrack"]
 clip_contents = true

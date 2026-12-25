@@ -159,30 +159,25 @@ func try_pointer_down(
 		touch_brake = compute_analog_pedal(pos, lay.rect_brake)
 		return true
 	if lay.rect_am_toggle.grow(3.0).has_point(pos):
-		GameTheme.emit_ui_sfx("ui_toggle")
 		hud.call("show_toast", toggle_gearbox_mode_and_save(bus, top, is_en), 1.5)
 		active_fingers[finger_id] = {"role": "consumed"}
 		return true
 
 	if top.gearbox_mode == GameConstants.GearboxMode.AUTO:
 		if lay.rect_auto_d.grow(3.0).has_point(pos):
-			GameTheme.emit_ui_sfx("ui_click")
 			toggle_auto_drive_or_reverse(GameConstants.AutoGear.DRIVE, bus, top)
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
 		if lay.rect_auto_r.grow(3.0).has_point(pos):
-			GameTheme.emit_ui_sfx("ui_click")
 			toggle_auto_drive_or_reverse(GameConstants.AutoGear.REVERSE, bus, top)
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
 	else:
 		if lay.rect_manual_up.grow(3.0).has_point(pos):
-			GameTheme.emit_ui_sfx("ui_click")
 			shift_gear_step(1, bus, bus_phys, top)
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true
 		if lay.rect_manual_down.grow(3.0).has_point(pos):
-			GameTheme.emit_ui_sfx("ui_click")
 			shift_gear_step(-1, bus, bus_phys, top)
 			active_fingers[finger_id] = {"role": "consumed"}
 			return true

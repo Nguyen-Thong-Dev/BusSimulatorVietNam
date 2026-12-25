@@ -188,7 +188,7 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 
 	# 1. Top-Left Pause, Eye-Slash & Safety Auto-Surface Rescue (tipped / stuck / out of fuel / destroyed)
 	if _lay.hit_circle(_lay.rect_pause, pos, 5.0):
-		_press_ui_btn(finger_id, "pause", "ui_click")
+		_press_ui_btn(finger_id, "pause")
 		# Defer modal open past current input flush (guards mobile DEVICE_ID_EMULATION press-through, SCEN-v0.1.19-P0-01)
 		if EventBus != null: EventBus.call_deferred("emit_signal", "request_pause_toggle")
 		vp.set_input_as_handled(); return
@@ -197,26 +197,26 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 		_hud.call("_on_btn_toggle_clean_hud")
 		vp.set_input_as_handled(); return
 	if _top.needs_emergency_rescue() and _lay.hit_circle(_lay.rect_rescue_auto, pos, 5.0):
-		_press_ui_btn(finger_id, "rescue", "ui_click")
+		_press_ui_btn(finger_id, "rescue")
 		act.call("on_btn_rescue")
 		vp.set_input_as_handled(); return
 
 	# 2. Auto-Surfacing Cold-Start Engine Disc & Floating Cruise Control Pill
 	if _top.engine_state != GameConstants.EngineState.RUNNING and _lay.hit_circle(_lay.rect_engine_auto, pos, 5.0):
-		_press_ui_btn(finger_id, "engine_auto", "ui_click")
+		_press_ui_btn(finger_id, "engine_auto")
 		act.call("on_btn_engine_toggle", bus)
 		vp.set_input_as_handled(); return
 	if _top.cruise_active and _lay.rect_cruise_pill.size.x > 1.0:
 		if _lay.rect_cruise_minus.grow(3.0).has_point(pos):
-			_press_ui_btn(finger_id, "cruise_minus", "ui_click")
+			_press_ui_btn(finger_id, "cruise_minus")
 			act.call("on_btn_cruise_step", -GameConstants.CRUISE_STEP_KMH, bus)
 			vp.set_input_as_handled(); return
 		if _lay.rect_cruise_plus.grow(3.0).has_point(pos):
-			_press_ui_btn(finger_id, "cruise_plus", "ui_click")
+			_press_ui_btn(finger_id, "cruise_plus")
 			act.call("on_btn_cruise_step", GameConstants.CRUISE_STEP_KMH, bus)
 			vp.set_input_as_handled(); return
 		if _lay.rect_cruise_pill.has_point(pos):
-			_press_ui_btn(finger_id, "cruise_pill", "ui_toggle")
+			_press_ui_btn(finger_id, "cruise_pill")
 			act.call("on_btn_cruise_toggle", bus)
 			vp.set_input_as_handled(); return
 
@@ -224,7 +224,7 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 	var map_hit: String = _minimap.try_pointer_down(finger_id, pos, _lay, active_fingers, _hud)
 	if not map_hit.is_empty():
 		if map_hit == "open_full_map":
-			_press_ui_btn(finger_id, "minimap", "ui_click")
+			_press_ui_btn(finger_id, "minimap")
 			if EventBus != null and EventBus.has_signal("full_route_map_toggled"):
 				EventBus.call_deferred("emit_signal", "full_route_map_toggled", true)
 		elif map_hit != "consumed":
@@ -235,11 +235,11 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 	var exp_l: bool = bool(act.get("clean_expand_left"))
 	var exp_r: bool = bool(act.get("clean_expand_right"))
 	if hud_clean_mode and _lay.hit_circle(_lay.rect_clean_drawer_left, pos, 5.0):
-		act.set("clean_expand_left", not exp_l); GameTheme.emit_ui_sfx("ui_click")
+		act.set("clean_expand_left", not exp_l)
 		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout")
 		vp.set_input_as_handled(); return
 	if hud_clean_mode and (not exp_r) and _lay.hit_circle(_lay.rect_clean_drawer_right, pos, 5.0):
-		act.set("clean_expand_right", true); GameTheme.emit_ui_sfx("ui_click")
+		act.set("clean_expand_right", true)
 		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout")
 		vp.set_input_as_handled(); return
 
@@ -269,32 +269,28 @@ func _on_pointer_down(finger_id: int, pos: Vector2, vp: Viewport, bus: Node, bus
 		s0["pinched"] = true; s0["dragging"] = true; s1["pinched"] = true; s1["dragging"] = true
 
 
-func _press_ui_btn(finger_id: int, btn_id: String, sfx_id: String = "") -> void:
+func _press_ui_btn(finger_id: int, btn_id: String) -> void:
 	var act: RefCounted = _get_actions()
 	if act != null:
 		act.set("pressed_btn_id", btn_id)
 	active_fingers[finger_id] = {"role": "ui_btn"}
-	if not sfx_id.is_empty():
-		GameTheme.emit_ui_sfx(sfx_id)
 
 
 func _try_hit_left_stack(finger_id: int, pos: Vector2, bus: Node) -> bool:
 	var act: RefCounted = _get_actions()
 	if act == null: return false
 	if _lay.hit_circle(_lay.rect_lights, pos):
-		_press_ui_btn(finger_id, "lights", "ui_click"); act.call("on_btn_lights", bus); return true
+		_press_ui_btn(finger_id, "lights"); act.call("on_btn_lights", bus); return true
 	if _lay.hit_circle(_lay.rect_flash_beam, pos):
 		active_fingers[finger_id] = {"role": "flash_beam"}
 		touch_flash_active = true
-		GameTheme.emit_ui_sfx("ui_click")
 		act.call("emit_flash_beam_state", true, bus)
 		if _hud != null and is_instance_valid(_hud) and _hud.has_method("_mark_static_dirty"): _hud.call("_mark_static_dirty")
 		return true
 	if _lay.hit_circle(_lay.rect_hazard, pos):
-		_press_ui_btn(finger_id, "hazard", "ui_click"); act.call("call_bus", bus, "toggle_hazard"); return true
+		_press_ui_btn(finger_id, "hazard"); act.call("call_bus", bus, "toggle_hazard"); return true
 	if _lay.hit_circle(_lay.rect_horn_toggle, pos, 5.0):
 		act.set("horn_row_expanded", not bool(act.get("horn_row_expanded")))
-		GameTheme.emit_ui_sfx("ui_click")
 		active_fingers[finger_id] = {"role": "consumed"}; _hud.call("_update_layout"); return true
 	if bool(act.get("horn_row_expanded")):
 		for hi: int in range(3):
@@ -309,17 +305,16 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 	var act: RefCounted = _get_actions()
 	if act == null: return false
 	if _lay.hit_circle(_lay.rect_camera, pos):
-		_press_ui_btn(finger_id, "camera", "ui_click"); act.call("cycle_camera_mode", bus, cam_rig); return true
+		_press_ui_btn(finger_id, "camera"); act.call("cycle_camera_mode", bus, cam_rig); return true
 	if _lay.hit_circle(_lay.rect_parking, pos):
-		_press_ui_btn(finger_id, "parking", "ui_toggle"); act.call("call_bus", bus, "toggle_parking_brake"); return true
+		_press_ui_btn(finger_id, "parking"); act.call("call_bus", bus, "toggle_parking_brake"); return true
 	if _lay.hit_circle(_lay.rect_wiper, pos):
-		_press_ui_btn(finger_id, "wiper", "ui_click"); act.call("call_bus", bus, "cycle_wipers"); return true
+		_press_ui_btn(finger_id, "wiper"); act.call("call_bus", bus, "cycle_wipers"); return true
 	if _lay.hit_circle(_lay.rect_retarder, pos):
-		_press_ui_btn(finger_id, "retarder", "ui_click"); _pedals.cycle_retarder(bus, bus_phys, _top); return true
+		_press_ui_btn(finger_id, "retarder"); _pedals.cycle_retarder(bus, bus_phys, _top); return true
 	if _lay.hit_circle(_lay.rect_door_front, pos):
-		_press_ui_btn(finger_id, "door_front", "ui_click"); act.call("on_btn_door_front", bus); return true
+		_press_ui_btn(finger_id, "door_front"); act.call("on_btn_door_front", bus); return true
 	if _lay.hit_circle(_lay.rect_more_drawer, pos):
-		GameTheme.emit_ui_sfx("ui_click")
 		var r_exp: bool = bool(act.get("right_drawer_expanded"))
 		if hud_clean_mode and bool(act.get("clean_expand_right")):
 			if not r_exp: act.set("right_drawer_expanded", true)
@@ -330,19 +325,19 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 
 	if bool(act.get("right_drawer_expanded")):
 		if _lay.hit_circle(_lay.rect_engine_btn, pos):
-			_press_ui_btn(finger_id, "engine_btn", "ui_click"); act.call("on_btn_engine_toggle", bus); return true
+			_press_ui_btn(finger_id, "engine_btn"); act.call("on_btn_engine_toggle", bus); return true
 		if _lay.hit_circle(_lay.rect_cruise_btn, pos):
-			_press_ui_btn(finger_id, "cruise_btn", "ui_toggle"); act.call("on_btn_cruise_toggle", bus); return true
+			_press_ui_btn(finger_id, "cruise_btn"); act.call("on_btn_cruise_toggle", bus); return true
 		if _lay.hit_circle(_lay.rect_cabin_lights, pos):
-			_press_ui_btn(finger_id, "cabin_lights", "ui_click"); act.call("on_btn_cabin_lights", bus); return true
+			_press_ui_btn(finger_id, "cabin_lights"); act.call("on_btn_cabin_lights", bus); return true
 		if _lay.hit_circle(_lay.rect_luggage, pos):
-			_press_ui_btn(finger_id, "luggage", "ui_click"); act.call("call_bus", bus, "cycle_luggage_doors"); return true
+			_press_ui_btn(finger_id, "luggage"); act.call("call_bus", bus, "cycle_luggage_doors"); return true
 		if _lay.hit_circle(_lay.rect_kneel, pos):
-			_press_ui_btn(finger_id, "kneel", "ui_click"); act.call("call_bus", bus, "toggle_kneeling"); return true
+			_press_ui_btn(finger_id, "kneel"); act.call("call_bus", bus, "toggle_kneeling"); return true
 		if _lay.hit_circle(_lay.rect_mirror, pos):
 			_press_ui_btn(finger_id, "mirror"); act.call("on_btn_mirrors"); return true
 		if _lay.hit_circle(_lay.rect_seat_adjust, pos):
-			_press_ui_btn(finger_id, "seat_adjust", "ui_click")
+			_press_ui_btn(finger_id, "seat_adjust")
 			act.set("right_drawer_expanded", false)
 			if _hud != null and _hud.has_method("toggle_seat_mirror_panel"):
 				_hud.call_deferred("toggle_seat_mirror_panel")
@@ -350,9 +345,9 @@ func _try_hit_right_stack(finger_id: int, pos: Vector2, bus: Node, bus_phys: Nod
 				EventBus.call_deferred("emit_signal", "request_seat_mirror_adjuster")
 			_hud.call("_update_layout"); return true
 		if _lay.hit_circle(_lay.rect_rescue, pos):
-			_press_ui_btn(finger_id, "rescue", "ui_click"); act.call("on_btn_rescue"); return true
+			_press_ui_btn(finger_id, "rescue"); act.call("on_btn_rescue"); return true
 		if _lay.hit_circle(_lay.rect_telemetry, pos):
-			_press_ui_btn(finger_id, "telemetry", "ui_toggle"); act.call("on_btn_telemetry"); return true
+			_press_ui_btn(finger_id, "telemetry"); act.call("on_btn_telemetry"); return true
 		if _lay.rect_more_drawer_bar.has_point(pos):
 			active_fingers[finger_id] = {"role": "consumed"}; return true
 	return false

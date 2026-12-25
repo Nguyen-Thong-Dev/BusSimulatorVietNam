@@ -336,8 +336,8 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 1a: project.godot version 0.1.24 & BootSplash.tscn pure-2D subtitle parity",
-		cfg_ver == "0.1.24" and splash_pure_2d and splash_sub_ok,
+		"Check 1a: project.godot version 0.1.25 & BootSplash.tscn pure-2D subtitle parity",
+		cfg_ver == "0.1.25" and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
@@ -1030,11 +1030,11 @@ func _run_all() -> void:
 		ps.set("esc_enabled", true)
 
 	settings_modal.call("open_modal")
-	settings_modal.call("select_tab", 1)  # TAB_SPECS_LOAD
+	settings_modal.call("select_tab", 0)  # TAB_DRIVING (v0.1.25 merged Driver Assists)
 	await process_frame
 	await process_frame
 
-	var specs_tab: Control = settings_modal.find_child("SpecsLoadTab", true, false) as Control
+	var specs_tab: Control = settings_modal.find_child("DrivingTab", true, false) as Control
 	var settings_card: Control = settings_modal.find_child("SettingsCard", true, false) as Control
 	var esc_btn: Button = null
 	var direct_esc: Variant = settings_modal.get("_btn_esc")
@@ -1088,9 +1088,9 @@ func _run_all() -> void:
 		await physics_frame
 		esc_ui_off_phys = (bool((phys.call("get_telemetry_snapshot") as Dictionary).get("esc_enabled", true)) == false)
 
-		# Re-open Tab 1 and toggle ESC ON -> verify ProfileState & live VehiclePhysics
+		# Re-open Tab 0 and toggle ESC ON -> verify ProfileState & live VehiclePhysics
 		settings_modal.call("open_modal")
-		settings_modal.call("select_tab", 1)
+		settings_modal.call("select_tab", 0)
 		await process_frame
 		esc_btn.pressed.emit()
 		await process_frame

@@ -69,7 +69,7 @@ const FACADE_SPECS: Array[Dictionary] = [
 		"name": "SettingsModal",
 		"path": "res://ui/SettingsModal.gd",
 		"methods": ["set_in_game_mode", "bind_bus", "select_tab", "is_open", "open_modal", "close_modal", "toggle_modal", "open_controls_guide", "open_about_privacy", "open_reset_settings_confirm", "open_reset_save_confirm", "is_submodal_open", "close_top_submodal"],
-		"submodules": ["res://ui/settings/LiveryPngValidator.gd", "res://ui/settings/SettingsTabSteer.gd", "res://ui/settings/SettingsTabVehicle.gd", "res://ui/settings/SettingsTabVisual.gd", "res://ui/settings/SettingsTabSound.gd", "res://ui/settings/SettingsTabOther.gd", "res://ui/settings/SettingsSubModals.gd"],
+		"submodules": ["res://ui/settings/SettingsTabSteer.gd", "res://ui/settings/SettingsTabVisual.gd", "res://ui/settings/SettingsTabSound.gd", "res://ui/settings/SettingsTabOther.gd", "res://ui/settings/SettingsSubModals.gd"],
 	},
 	{
 		"name": "MainMenu",
@@ -195,7 +195,7 @@ func _run_all() -> void:
 		)
 	_check(
 		"All %d refactored domain submodules verified loadable" % total_submodules,
-		missing_submodules.is_empty() and total_submodules >= 71,
+		missing_submodules.is_empty() and total_submodules >= 70,
 		"total=%d missing=%s" % [total_submodules, str(missing_submodules)]
 	)
 
@@ -213,7 +213,7 @@ func _run_all() -> void:
 		if lcnt <= 0 or lcnt >= 400: facade_caps_ok = false
 		facade_cap_diag.append("%s=%d" % [fp.get_file(), lcnt])
 	_check(
-		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.24)",
+		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.25)",
 		facade_caps_ok,
 		", ".join(facade_cap_diag)
 	)

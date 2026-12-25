@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 
-# Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.22 — ADR-0007)
+# Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.25 — ADR-0007)
 # Orchestrates 7 RefCounted submodules under ui/menu/ wired to DataCatalog & DLCManager.
 
 const _MenuTopBarScript := preload("res://ui/menu/MenuTopBar.gd")
@@ -64,6 +64,7 @@ func _ready() -> void:
 	_top_bar_ui = _MenuTopBarScript.new()
 	_top_bar_ui.build(_chrome_root, _skin_batcher, _styles, {
 		"rename": _on_open_rename_pressed,
+		"open_dlc": open_dlc_manager,
 		"soon": _on_open_soon_pressed,
 		"settings": _on_open_settings_pressed,
 		"quit": _on_quit_pressed,
@@ -75,7 +76,6 @@ func _ready() -> void:
 	_sidebar_ui.build(_chrome_root, _skin_batcher, _styles, {
 		"free_mode": open_free_launch_dialog,
 		"enter_garage": _on_toggle_garage_pressed.bind(true),
-		"open_dlc": open_dlc_manager,
 		"soon": _on_open_soon_pressed,
 	})
 	_btn_free_mode = _sidebar_ui.btn_free_mode
@@ -94,7 +94,6 @@ func _ready() -> void:
 	_free_picker = _FreeDrivePickerScript.new()
 	_free_picker.build(self, _styles, {
 		"cancel_drag": _cancel_active_drag,
-		"open_dlc": open_dlc_manager,
 		"toast": _show_toast,
 	})
 

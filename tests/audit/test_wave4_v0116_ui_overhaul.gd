@@ -174,19 +174,19 @@ func _run_all() -> void:
 	var loc_diag: String = "missing"
 	if loc != null:
 		var def_lang: String = str(loc.call("get_language"))
-		var sub_vi: String = str(loc.call("t", "app_subtitle_v0124"))
+		var sub_vi: String = str(loc.call("t", "app_subtitle_v0125"))
 		var zone_vi: String = str(loc.call("get_zone_label", "highway"))
 		var vnd_fmt: String = str(loc.call("format_vnd", 25000000, true))
 		var tips_vi: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "en", false)
-		var sub_en: String = str(loc.call("t", "app_subtitle_v0124"))
+		var sub_en: String = str(loc.call("t", "app_subtitle_v0125"))
 		var zone_en: String = str(loc.call("get_zone_label", "highway"))
 		var tips_en: Array = loc.call("get_loading_tips") as Array
 		loc.call("set_language", "vi", false)
 		loc_ok = (
 			def_lang == "vi"
-			and sub_vi == "Xe Khách 45 Chỗ - v0.1.24"
-			and sub_en.contains("v0.1.24")
+			and sub_vi == "Xe Khách 45 Chỗ - v0.1.25"
+			and sub_en.contains("v0.1.25")
 			and zone_vi == "Quốc Lộ 4 Làn"
 			and zone_en == "4-Lane Highway"
 			and vnd_fmt == "25.000.000 đ"
@@ -205,8 +205,8 @@ func _run_all() -> void:
 		eb.emit_signal("ui_sfx_requested", "ui_confirm")
 
 	_check(
-		"Check 1a: project.godot version 0.1.24, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		cfg_ver == "0.1.24" and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		"Check 1a: project.godot version 0.1.25, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
+		cfg_ver == "0.1.25" and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = (cfg_ver == "0.1.24" and splash_sub_txt.contains("v0.1.24"))
+				splash_sub_ok = (cfg_ver == "0.1.25" and splash_sub_txt.contains("v0.1.25"))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")
@@ -505,7 +505,7 @@ func _run_all() -> void:
 	splash_ps = null
 
 	_check(
-		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.24 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
+		"Check 3a: BootSplash.tscn pure-2D (0 Node3D, 0 SubViewport), v0.1.25 subtitle, 3 Banana-3 slides + emblem, >= 57 shaders warmed, MainMenu queued[0] & 0 leaks",
 		splash_pure_2d and splash_sub_ok and slides_loaded_cnt == 3 and emblem_loaded and warmed_shaders >= 57 and queue_first_path == "res://scenes/MainMenu.tscn" and splash_clean_orphans,
 		"pure2d=%s sub='%s' slides=%d/3 emblem=%s shaders=%d q0='%s' clean=%s" % [
 			str(splash_pure_2d), splash_sub_txt, slides_loaded_cnt, str(emblem_loaded),
@@ -765,10 +765,9 @@ func _run_all() -> void:
 		sm_script = null
 		tab_consts_ok = (
 			int(sm_consts.get("TAB_DRIVING", -1)) == 0
-			and int(sm_consts.get("TAB_SPECS_LOAD", -1)) == 1
-			and int(sm_consts.get("TAB_GRAPHICS", -1)) == 2
-			and int(sm_consts.get("TAB_SOUND", -1)) == 3
-			and int(sm_consts.get("TAB_OTHER", -1)) == 4
+			and int(sm_consts.get("TAB_GRAPHICS", -1)) == 1
+			and int(sm_consts.get("TAB_SOUND", -1)) == 2
+			and int(sm_consts.get("TAB_OTHER", -1)) == 3
 		)
 
 		pause_menu.call("open_pause")
@@ -785,7 +784,7 @@ func _run_all() -> void:
 		handoff_ok = paused_mid_handoff and paused and bool(settings_modal.call("is_open")) and (not driving_hud.visible)
 
 		var settings_card: Control = settings_modal.find_child("SettingsCard", true, false) as Control
-		var tab_names: Array[String] = ["DrivingTab", "SpecsLoadTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
+		var tab_names: Array[String] = ["DrivingTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
 		var vp_size: Vector2 = root.get_visible_rect().size
 		if vp_size.x <= 1.0 or vp_size.y <= 1.0:
 			vp_size = Vector2(1280.0, 720.0)
@@ -793,7 +792,7 @@ func _run_all() -> void:
 		tabs_fit_ok = (settings_card != null)
 		var bad_tabs: Array[String] = []
 		if settings_card != null:
-			for ti: int in range(5):
+			for ti: int in range(4):
 				settings_modal.call("select_tab", ti)
 				await process_frame
 				await process_frame
@@ -836,7 +835,7 @@ func _run_all() -> void:
 		]
 
 	_check(
-		"Check 5c: Pause -> 5-Tab SettingsModal (TAB_DRIVING=0..TAB_OTHER=4) handoff without unpausing & zero-scroll SettingsCard <= 904x644 across all 5 tabs (v0.1.19 sizing compat)",
+		"Check 5c: Pause -> 4-Tab SettingsModal (TAB_DRIVING=0..TAB_OTHER=3) handoff without unpausing & scrollable SettingsCard <= 904x644 across all 4 tabs (v0.1.25)",
 		tab_consts_ok and handoff_ok and tabs_fit_ok and resume_after_settings_ok,
 		tab_diag
 	)

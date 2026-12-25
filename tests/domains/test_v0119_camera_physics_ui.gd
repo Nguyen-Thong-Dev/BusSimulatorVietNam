@@ -168,7 +168,7 @@ func _run_all() -> void:
 		and GameConstants.CameraMode.COCKPIT_1P == 0 and GameConstants.CameraMode.CHASE_3P == 1
 		and GameConstants.CameraMode.WHEEL_FRONT == 2 and GameConstants.CameraMode.CINEMATIC == 3
 	)
-	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
+	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
 
 	var ps9_ok: bool = false; var ps9_diag: String = "no ProfileState"
 	if ps != null:
@@ -431,8 +431,8 @@ func _run_all() -> void:
 	var sr: Rect2 = scard.get_global_rect() if scard != null else Rect2()
 	var sm_sz_ok: bool = sr.size.x >= 836.0 and sr.size.x <= 850.0 and sr.size.y >= 620.0 and sr.size.y <= 634.0
 	var sm_scroll_fit: bool = true
-	var tab_names_19: Array[String] = ["DrivingTab", "SpecsLoadTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
-	for ti: int in range(5):
+	var tab_names_19: Array[String] = ["DrivingTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
+	for ti: int in range(4):
 		smodal.call("select_tab", ti); await process_frame
 		var pg19: Control = smodal.find_child(tab_names_19[ti], true, false) as Control
 		if pg19 == null or not (pg19 is ScrollContainer) or (pg19 as ScrollContainer).horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED or pg19.get_global_rect().end.y > sr.end.y + 2.0:

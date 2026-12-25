@@ -1,9 +1,9 @@
 extends RefCounted
 
-# Live 3D Garage Customization Side Drawer, Maintenance & Safe PNG Livery Loader (v0.1.21)
+# Live 3D Garage Customization Side Drawer, Maintenance & Safe PNG Livery Loader (v0.1.25)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
 # - 352px full-height sculpted matte right drawer (TopBar+10 to vp.y-12) via shared SkinBatchLayer
-# - Livery chips, 4 ToggleSwitch 3D controls, payload presets, Refuel/Repair row & Drive Now CTA
+# - Livery chips, 4 ToggleSwitch 3D controls, Refuel/Repair maintenance row & Drive Now CTA
 
 const _TopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
@@ -11,9 +11,6 @@ const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
 const DRAWER_WIDTH_PX: float = 352.0
 const MAX_CUSTOM_LIVERY_BYTES: int = 16777216
 const MAX_CUSTOM_LIVERY_DIM: int = 2048
-const PASSENGER_PRESETS: Array[int] = [0, 15, 28, 45]
-const LUGGAGE_PRESETS: Array[float] = [0.0, 420.0, 900.0]
-const FUEL_PRESETS: Array[float] = [0.25, 0.50, 0.85, 1.0]
 
 var _btn_back: Button = null
 var _drawer: PanelContainer = null
@@ -32,12 +29,6 @@ var _tgl_luggage: _ToggleSwitchScript = null
 var _tgl_lights: _ToggleSwitchScript = null
 var _tgl_hazard: _ToggleSwitchScript = null
 var _btn_reset_angle: Button = null
-var _lbl_pax: Label = null
-var _lbl_lug: Label = null
-var _lbl_fuel: Label = null
-var _pax_btns: Array[Button] = []
-var _lug_btns: Array[Button] = []
-var _fuel_btns: Array[Button] = []
 var _maint_row: HBoxContainer = null
 var _btn_refuel: Button = null
 var _btn_repair: Button = null
@@ -75,7 +66,7 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 		batcher.register_panel(_drawer, styles.get("panel_drawer", null) as StyleBox)
 
 	_drawer_vbox = VBoxContainer.new()
-	_drawer_vbox.add_theme_constant_override("separation", 2)
+	_drawer_vbox.add_theme_constant_override("separation", 5)
 	_drawer.add_child(_drawer_vbox)
 	var dv: VBoxContainer = _drawer_vbox
 
@@ -168,27 +159,15 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	if batcher != null:
 		batcher.register_icon(_btn_reset_angle, "camera", Color(0.95, 0.97, 1.0, 0.95), "left", 16.0, 22.0)
 
-	# --- Payload & Coach Specs ---
+	# --- Maintenance & Coach Specs ---
 	_lbl_sec_load = Label.new()
-	_lbl_sec_load.text = "Tải Trọng & Thông Số Xe"
+	_lbl_sec_load.text = "Bảo Dưỡng & Thông Số Xe"
 	GameTheme.style_label(_lbl_sec_load, 13, GameTheme.COL_TEXT_PRIMARY, false, true)
 	dv.add_child(_lbl_sec_load)
 
 	_lbl_mass_status = Label.new()
 	GameTheme.style_label(_lbl_mass_status, 12, Color(1.0, 0.86, 0.44, 1.0), false, true)
 	dv.add_child(_lbl_mass_status)
-
-	var pax_pair: Array = _add_preset_row(dv, "Hành khách", ["0", "15", "28", "45"], "pax")
-	_lbl_pax = pax_pair[0] as Label
-	_pax_btns = pax_pair[1] as Array[Button]
-
-	var lug_pair: Array = _add_preset_row(dv, "Hành lý", ["0 kg", "420", "900"], "lug")
-	_lbl_lug = lug_pair[0] as Label
-	_lug_btns = lug_pair[1] as Array[Button]
-
-	var fuel_pair: Array = _add_preset_row(dv, "Nhiên liệu", ["25%", "50%", "85%", "100%"], "fuel")
-	_lbl_fuel = fuel_pair[0] as Label
-	_fuel_btns = fuel_pair[1] as Array[Button]
 
 	# --- Maintenance Row: Refuel Full & Repair 100% (v0.1.21) ---
 	_maint_row = HBoxContainer.new()
@@ -245,8 +224,7 @@ func apply_localized_texts() -> void:
 	for pair: Array in [
 		[_lbl_title, "garage_title"], [_lbl_sec_livery, "garage_section_livery"],
 		[_lbl_sec_inspect, "garage_section_inspect"], [_lbl_sec_load, "garage_section_load"],
-		[_btn_reset_angle, "garage_btn_reset_angle"], [_lbl_pax, "set_passengers"],
-		[_lbl_lug, "set_luggage"], [_lbl_fuel, "set_fuel"], [_btn_drive, "garage_drive_now"],
+		[_btn_reset_angle, "garage_btn_reset_angle"], [_btn_drive, "garage_drive_now"],
 	]:
 		if pair[0] != null:
 			(pair[0] as Object).set("text", _loc(str(pair[1])))
@@ -294,11 +272,6 @@ func refresh_ui(bus_spec: Dictionary, load_line: String, door_open: bool, lug_op
 	if _tgl_hazard != null:
 		_tgl_hazard.set_on(hazard_on, true)
 
-	if ProfileState != null:
-		var bus_id: String = _get_active_bus_id(bus_spec)
-		_TopBarScript.set_batched_segmented_highlight(_batcher, _pax_btns, PASSENGER_PRESETS.find(ProfileState.passenger_count))
-		_TopBarScript.set_batched_segmented_highlight(_batcher, _lug_btns, _nearest_float_idx(LUGGAGE_PRESETS, ProfileState.luggage_mass_kg))
-		_TopBarScript.set_batched_segmented_highlight(_batcher, _fuel_btns, _nearest_float_idx(FUEL_PRESETS, ProfileState.get_bus_fuel_ratio(bus_id)))
 	_refresh_maintenance_buttons(bus_spec)
 
 func apply_initial_livery(bus_spec: Dictionary, turntable: RefCounted) -> void:
@@ -435,9 +408,6 @@ func cleanup() -> void:
 	_TopBarScript.clear_tracked_panels(_panels)
 	_TopBarScript.clear_tracked_buttons(_buttons)
 	_livery_btns.clear()
-	_pax_btns.clear()
-	_lug_btns.clear()
-	_fuel_btns.clear()
 	_active_bus_spec.clear()
 	_custom_livery_tex = null
 	_batcher = null
@@ -447,7 +417,6 @@ func cleanup() -> void:
 	_lbl_title = null; _lbl_sec_livery = null; _lbl_sec_inspect = null; _lbl_sec_load = null
 	_lbl_livery_status = null; _lbl_mass_status = null; _tgl_door = null; _tgl_luggage = null
 	_tgl_lights = null; _tgl_hazard = null; _btn_reset_angle = null
-	_lbl_pax = null; _lbl_lug = null; _lbl_fuel = null
 	_maint_row = null; _btn_refuel = null; _btn_repair = null; _btn_drive = null
 
 func _apply_fleet_density(multi_bus: bool) -> void:
@@ -455,7 +424,7 @@ func _apply_fleet_density(multi_bus: bool) -> void:
 		return
 	_fleet_compact_mode = multi_bus
 	if _drawer_vbox != null:
-		_drawer_vbox.add_theme_constant_override("separation", 2)
+		_drawer_vbox.add_theme_constant_override("separation", 4 if multi_bus else 5)
 	var liv_h: float = 36.0 if multi_bus else 42.0
 	for lb: Button in _livery_btns:
 		if lb != null:
@@ -466,11 +435,6 @@ func _apply_fleet_density(multi_bus: bool) -> void:
 			tgl.custom_minimum_size.y = tgl_h
 	if _btn_reset_angle != null:
 		_btn_reset_angle.custom_minimum_size.y = 36.0 if multi_bus else 42.0
-	var preset_h: float = 34.0 if multi_bus else 40.0
-	for grp: Array[Button] in [_pax_btns, _lug_btns, _fuel_btns]:
-		for b: Button in grp:
-			if b != null:
-				b.custom_minimum_size.y = preset_h
 	var maint_h: float = 38.0 if multi_bus else 44.0
 	for mb: Button in [_btn_refuel, _btn_repair]:
 		if mb != null:
@@ -488,26 +452,6 @@ func _add_toggle_row(parent: VBoxContainer, caption: String, initial_on: bool, a
 	parent.add_child(tgl)
 	return tgl
 
-func _add_preset_row(parent: VBoxContainer, label_txt: String, opts: Array[String], kind: String) -> Array:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	parent.add_child(row)
-	var lbl: Label = Label.new()
-	lbl.text = label_txt
-	lbl.custom_minimum_size = Vector2(82.0, 0.0)
-	GameTheme.style_label(lbl, 12, GameTheme.COL_TEXT_MUTED, false, true)
-	row.add_child(lbl)
-	var btns: Array[Button] = []
-	for i: int in range(opts.size()):
-		var b: Button = _TopBarScript.make_batched_btn(_batcher, _styles, "", "steel", Vector2(46.0, 40.0), 13, false, _buttons, "empty_btn_center", true)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_on_load_selected.bind(i, kind))
-		row.add_child(b)
-		if _batcher != null:
-			_batcher.register_text(b, opts[i], 13)
-		btns.append(b)
-	return [lbl, btns]
-
 func _on_inspect_action(action_id: String) -> void:
 	_invoke_cb_arg("inspect", action_id)
 
@@ -521,20 +465,6 @@ func _invoke_cb_arg(key: String, arg: Variant) -> void:
 	var cb: Variant = _callbacks.get(key, null)
 	if cb is Callable and (cb as Callable).is_valid():
 		(cb as Callable).call(arg)
-
-func _on_load_selected(idx: int, kind: String) -> void:
-	GameTheme.emit_ui_sfx("ui_click")
-	if ProfileState == null:
-		return
-	if kind == "pax" and idx >= 0 and idx < PASSENGER_PRESETS.size():
-		ProfileState.passenger_count = PASSENGER_PRESETS[idx]
-	elif kind == "lug" and idx >= 0 and idx < LUGGAGE_PRESETS.size():
-		ProfileState.luggage_mass_kg = LUGGAGE_PRESETS[idx]
-	elif kind == "fuel" and idx >= 0 and idx < FUEL_PRESETS.size():
-		ProfileState.set_bus_fuel_ratio(FUEL_PRESETS[idx], _get_active_bus_id(_active_bus_spec))
-	ProfileState.save_profile()
-	if EventBus != null:
-		EventBus.settings_changed.emit()
 
 func _refresh_maintenance_buttons(bus_spec: Dictionary) -> void:
 	var bus_id: String = _get_active_bus_id(bus_spec)
@@ -616,16 +546,6 @@ func _invoke_cb(key: String) -> void:
 func _bus_livery(bus_spec: Dictionary, key: String, fallback: String) -> String:
 	var p: String = str(bus_spec.get(key, "")).strip_edges()
 	return p if not p.is_empty() else fallback
-
-func _nearest_float_idx(arr: Array[float], val: float) -> int:
-	var best_i: int = 0
-	var best_d: float = 999999.0
-	for i: int in range(arr.size()):
-		var d: float = absf(arr[i] - val)
-		if d < best_d:
-			best_d = d
-			best_i = i
-	return best_i
 
 func _loc(key: String) -> String:
 	return Localization.t(key) if Localization != null else key

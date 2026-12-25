@@ -137,7 +137,6 @@ func update_route_progress(info: Dictionary) -> void:
 
 
 func adjust_zoom(delta_z: float) -> void:
-	GameTheme.emit_ui_sfx("ui_click")
 	if ProfileState != null:
 		ProfileState.minimap_zoom = clampf(ProfileState.minimap_zoom + delta_z, 0.60, 1.80)
 		ProfileState.save_profile()

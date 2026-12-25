@@ -115,7 +115,6 @@ func cycle_camera_mode(bus: Node, cam_rig: Node) -> void:
 
 
 func on_btn_mirrors() -> void:
-	GameTheme.emit_ui_sfx("ui_toggle")
 	if ProfileState == null:
 		return
 	var en: bool = _is_en()
@@ -453,8 +452,8 @@ func _draw_action_text_disp(canvas: CanvasItem, f_disp: Font, b: _BatcherScript,
 	if _top.cruise_active and _lay.rect_cruise_pill.size.x > 1.0:
 		var cc_fs: int = 13 if _lay.is_compact_aspect else 14
 		var cy: float = _lay.rect_cruise_pill.position.y + _lay.rect_cruise_pill.size.y * 0.5 + float(cc_fs) * 0.36
-		canvas.draw_string(f_disp, Vector2(_lay.rect_cruise_minus.position.x, cy), "-", HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_cruise_minus.size.x, cc_fs + 2, b.mod_a(_BatcherScript.COL_WHITE, ga))
-		canvas.draw_string(f_disp, Vector2(_lay.rect_cruise_plus.position.x, cy), "+", HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_cruise_plus.size.x, cc_fs + 2, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_disp, Vector2(_lay.rect_cruise_minus.position.x, cy), "<", HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_cruise_minus.size.x, cc_fs + 2, b.mod_a(_BatcherScript.COL_WHITE, ga))
+		canvas.draw_string(f_disp, Vector2(_lay.rect_cruise_plus.position.x, cy), ">", HORIZONTAL_ALIGNMENT_CENTER, _lay.rect_cruise_plus.size.x, cc_fs + 2, b.mod_a(_BatcherScript.COL_WHITE, ga))
 		var mid_x: float = _lay.rect_cruise_minus.end.x
 		canvas.draw_string(f_disp, Vector2(mid_x, cy), "CC %d" % _top.display_speed(_top.cruise_target_kmh), HORIZONTAL_ALIGNMENT_CENTER, maxf(24.0, _lay.rect_cruise_plus.position.x - mid_x), cc_fs, b.mod_a(_BatcherScript.COL_AMBER_HI, ga))
 	if left_vis:

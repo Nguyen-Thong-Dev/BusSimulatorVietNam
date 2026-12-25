@@ -1,35 +1,27 @@
 class_name SettingsModal
 extends Control
 
-# Commercial 5-Tab Roomy Scrollable Mobile Sculpted Settings Modal Thin Facade (v0.1.22)
+# Commercial 4-Tab Roomy Scrollable Mobile Sculpted Settings Modal Thin Facade (v0.1.25)
 # Shared by Main.tscn (in-game pause) and MainMenu.tscn (non-pausing garage);
-# Responsive mobile sizing (900x640 on 19.5:9 wide mobile, 840x624 on 16:9), scrollable 5 tabs + sub-modals.
+# Responsive mobile sizing (900x640 on 19.5:9 wide mobile, 840x624 on 16:9), scrollable 4 tabs + sub-modals.
 
 signal modal_visibility_changed(is_open: bool)
 
 const _ToggleSwitchScript := preload("res://ui/ToggleSwitch.gd")
-const _LiveryValidatorScript := preload("res://ui/settings/LiveryPngValidator.gd")
 const _TabSteerScript := preload("res://ui/settings/SettingsTabSteer.gd")
-const _TabVehicleScript := preload("res://ui/settings/SettingsTabVehicle.gd")
 const _TabVisualScript := preload("res://ui/settings/SettingsTabVisual.gd")
 const _TabSoundScript := preload("res://ui/settings/SettingsTabSound.gd")
 const _TabOtherScript := preload("res://ui/settings/SettingsTabOther.gd")
 const _SubModalsScript := preload("res://ui/settings/SettingsSubModals.gd")
 
 const TAB_DRIVING: int = 0
-const TAB_SPECS_LOAD: int = 1
-const TAB_GRAPHICS: int = 2
-const TAB_SOUND: int = 3
-const TAB_OTHER: int = 4
+const TAB_GRAPHICS: int = 1
+const TAB_SOUND: int = 2
+const TAB_OTHER: int = 3
 
 const ZONE_IDS: Array[String] = _TabOtherScript.ZONE_IDS
 const AA_MODES: Array[String] = _TabVisualScript.AA_MODES
 const STEER_MODE_VALUES: Array[int] = _TabSteerScript.STEER_MODE_VALUES
-const PASSENGER_PRESETS: Array[int] = _TabVehicleScript.PASSENGER_PRESETS
-const LUGGAGE_PRESETS: Array[float] = _TabVehicleScript.LUGGAGE_PRESETS
-const FUEL_PRESETS: Array[float] = _TabVehicleScript.FUEL_PRESETS
-const MAX_CUSTOM_LIVERY_BYTES: int = _LiveryValidatorScript.MAX_CUSTOM_LIVERY_BYTES
-const MAX_CUSTOM_LIVERY_DIM: int = _LiveryValidatorScript.MAX_CUSTOM_LIVERY_DIM
 
 var _bus_ref: Node = null
 var _in_game_mode: bool = true
@@ -105,7 +97,6 @@ func set_in_game_mode(in_game: bool) -> void:
 
 func bind_bus(bus_ctrl: Node) -> void:
 	_bus_ref = bus_ctrl
-	if _tab_list.size() > TAB_SPECS_LOAD: _tab_list[TAB_SPECS_LOAD].call("refresh_specs_and_load_ui")
 
 func select_tab(tab_idx: int) -> void:
 	_active_tab = clampi(tab_idx, TAB_DRIVING, TAB_OTHER)
@@ -116,8 +107,6 @@ func select_tab(tab_idx: int) -> void:
 		_tab_btns[i].add_theme_stylebox_override("normal", get_style("tab_active" if is_sel else "tab_normal"))
 		_tab_btns[i].add_theme_stylebox_override("hover", get_style("tab_active" if is_sel else "tab_hover"))
 		_tab_btns[i].add_theme_color_override("font_color", Color.WHITE if is_sel else GameTheme.COL_TEXT_MUTED)
-	if _active_tab == TAB_SPECS_LOAD and _tab_list.size() > TAB_SPECS_LOAD:
-		_tab_list[TAB_SPECS_LOAD].call("refresh_specs_and_load_ui")
 
 func is_open() -> bool: return visible
 func is_submodal_open() -> bool: return _sub_modals != null and bool(_sub_modals.call("is_any_open"))
@@ -147,7 +136,6 @@ func commit_settings_change() -> void:
 	if EventBus != null: EventBus.settings_changed.emit()
 
 func on_language_changed(_lang_code: String = "") -> void:
-	if _tab_list.size() > TAB_SPECS_LOAD: _tab_list[TAB_SPECS_LOAD].call("clear_livery_error")
 	_apply_translations(); _sync_from_profile()
 
 func create_segment_button(text: String, min_w: float, min_h: float, font_sz: int = 15, compact: bool = false) -> Button:
@@ -331,7 +319,7 @@ func _build_ui() -> void:
 	btn_close_x.pressed.connect(_on_close_btn_pressed.bind("ui_back")); header.add_child(btn_close_x)
 	var tab_wrap: VBoxContainer = _add_box(root_vbox, VBoxContainer.new(), 0) as VBoxContainer
 	var tab_bar: HBoxContainer = _add_box(tab_wrap, HBoxContainer.new(), 4) as HBoxContainer
-	for ti: int in range(5):
+	for ti: int in range(4):
 		var tb: Button = create_action_button("", "tab_normal", "tab_hover", 104.0, 52.0, 16, true, "tab_active", GameTheme.COL_TEXT_MUTED)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tb.pressed.connect(_on_tab_button_pressed.bind(ti))
 		tab_bar.add_child(tb); _tab_btns.append(tb)
@@ -342,10 +330,10 @@ func _build_ui() -> void:
 	var content_holder: VBoxContainer = _add_box(content_margin, VBoxContainer.new(), 4, true) as VBoxContainer
 	for c: Control in [content_margin, content_holder]:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_tab_list = [_TabSteerScript.new(), _TabVehicleScript.new(), _TabVisualScript.new(), _TabSoundScript.new(), _TabOtherScript.new()]
+	_tab_list = [_TabSteerScript.new(), _TabVisualScript.new(), _TabSoundScript.new(), _TabOtherScript.new()]
 	for tab: RefCounted in _tab_list:
 		_tab_pages.append(tab.call("build", self, content_holder) as Control)
-	_btn_esc = _tab_list[TAB_SPECS_LOAD].call("get_esc_button") as Button
+	_btn_esc = _tab_list[TAB_DRIVING].call("get_esc_button") as Button
 	_quality_btns = _tab_list[TAB_GRAPHICS].call("get_quality_buttons") as Array[Button]
 	_aa_btns = _tab_list[TAB_GRAPHICS].call("get_aa_buttons") as Array[Button]
 	_add_pad(root_vbox, Vector2(0.0, 1.0), Color(0.32, 0.35, 0.42, 0.65))
@@ -367,7 +355,7 @@ func _add_pad(parent: Control, min_sz: Vector2, col: Color = Color(0.0, 0.0, 0.0
 func _apply_translations() -> void:
 	if _lbl_title != null: _lbl_title.text = Localization.t("settings_title") if Localization != null else "settings_title"
 	if _btn_apply_close != null: _btn_apply_close.text = Localization.t("set_continue_btn") if Localization != null else "set_continue_btn"
-	var tab_keys: Array[String] = ["tab_steer", "tab_vehicle", "tab_visual", "tab_sound", "tab_other"]
+	var tab_keys: Array[String] = ["tab_steer", "tab_visual", "tab_sound", "tab_other"]
 	for i: int in range(mini(_tab_btns.size(), tab_keys.size())):
 		_tab_btns[i].text = Localization.t(tab_keys[i]) if Localization != null else tab_keys[i]
 	for tab: RefCounted in _tab_list: tab.call("apply_translations")
@@ -379,13 +367,12 @@ func _sync_from_profile() -> void:
 	_updating_ui = false
 
 func _set_signals_connected(bind: bool) -> void:
-	if EventBus == null or _tab_list.size() < 5: return
-	var veh: RefCounted = _tab_list[TAB_SPECS_LOAD]; var oth: RefCounted = _tab_list[TAB_OTHER]
+	if EventBus == null or _tab_list.size() <= TAB_OTHER: return
+	var oth: RefCounted = _tab_list[TAB_OTHER]
 	for p: Array in [
 		[EventBus.language_changed, on_language_changed],
-		[EventBus.weather_changed, Callable(oth, "on_event_weather_changed")], [EventBus.time_of_day_changed, Callable(oth, "on_event_time_of_day_changed")],
-		[EventBus.bus_specs_updated, Callable(veh, "on_bus_specs_updated")], [EventBus.bus_load_changed, Callable(veh, "on_bus_load_changed")],
-		[EventBus.bus_livery_changed, Callable(veh, "on_bus_livery_changed")],
+		[EventBus.weather_changed, Callable(oth, "on_event_weather_changed")],
+		[EventBus.time_of_day_changed, Callable(oth, "on_event_time_of_day_changed")],
 	]:
 		var sig: Signal = p[0]
 		if bind and not sig.is_connected(p[1]): sig.connect(p[1])
@@ -394,5 +381,3 @@ func _set_signals_connected(bind: bool) -> void:
 func _on_tab_button_pressed(tab_idx: int) -> void: GameTheme.emit_ui_sfx("ui_tab"); select_tab(tab_idx)
 func _on_close_btn_pressed(sfx_id: String) -> void: GameTheme.emit_ui_sfx(sfx_id); close_modal()
 func _on_slider_drag_ended(_value_changed: bool) -> void: GameTheme.emit_ui_sfx("ui_click")
-func _apply_livery_path(livery_path: String) -> void:
-	if _tab_list.size() > TAB_SPECS_LOAD: _tab_list[TAB_SPECS_LOAD].call("apply_livery_path", livery_path)

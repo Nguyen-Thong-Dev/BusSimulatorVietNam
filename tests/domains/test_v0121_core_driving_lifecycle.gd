@@ -64,7 +64,7 @@ func _run_all() -> void:
 		if p.contains("template"): has_tpl = true
 	_check(
 		"Check 1: Version >= 0.1.21 parity & BusRegistry excludes unused template_livery_path (SCEN-v0.1.17-P2-02)",
-		(cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
+		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
 		"ver=%s sub='%s' has_tpl=%s preloads=%d" % [cfg_ver, sub_vi, str(has_tpl), preloads.size()]
 	)
 
@@ -91,9 +91,9 @@ func _run_all() -> void:
 		if FileAccess.file_exists(TMP_PROFILE_PATH):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PROFILE_PATH))
 		ps.call("reset_to_defaults")
-		prof_ok = sv_ok and ld_ok and is_equal_approx(rf, 0.42) and is_equal_approx(ri, 0.63) and is_equal_approx(getter_b2, 0.77) and is_equal_approx(getter_b1, 0.42) and (not ab) and (not econ)
+		prof_ok = sv_ok and ld_ok and is_equal_approx(rf, 0.42) and is_equal_approx(ri, 0.63) and is_equal_approx(getter_b2, 0.77) and is_equal_approx(getter_b1, 0.42) and (not ab) and econ
 		prof_diag = "sv=%s ld=%s fuel=%.2f hp=%.2f b2=%.2f b1=%.2f blink=%s econ=%s" % [str(sv_ok), str(ld_ok), rf, ri, getter_b2, getter_b1, str(ab), str(econ)]
-	_check("Check 2: ProfileState per-bus fuel/integrity, multi-bus getter & realism roundtrip", prof_ok, prof_diag)
+	_check("Check 2: ProfileState per-bus fuel/integrity, multi-bus getter & locked-realistic migration", prof_ok, prof_diag)
 
 	# CHECK 3: MainMenu Maintenance (Refuel/Repair), Android Back & VRAM Cleanup (SCEN-v0.1.18-P2-03)
 	var mm_ok: bool = false; var mm_diag: String = ""

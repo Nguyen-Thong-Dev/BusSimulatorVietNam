@@ -926,17 +926,19 @@ func _run_all() -> void:
 		]
 	)
 
-	# 10b. SettingsModal 3 tabs (TAB_DRIVING, TAB_SPECS_LOAD, TAB_GRAPHICS) & DrivingHUD hides on modal open
+	# 10b. SettingsModal 4 tabs (TAB_DRIVING, TAB_GRAPHICS, TAB_SOUND, TAB_OTHER) & DrivingHUD hides on modal open
 	var sm_script: Script = settings_modal.get_script() as Script
 	var sm_consts: Dictionary = sm_script.get_script_constant_map() if sm_script != null else {}
 	var tab_drv: int = int(sm_consts.get("TAB_DRIVING", -1))
-	var tab_spec: int = int(sm_consts.get("TAB_SPECS_LOAD", -1))
 	var tab_gfx: int = int(sm_consts.get("TAB_GRAPHICS", -1))
+	var tab_snd: int = int(sm_consts.get("TAB_SOUND", -1))
+	var tab_oth: int = int(sm_consts.get("TAB_OTHER", -1))
 	sm_script = null
 	var tab_const_ok: bool = (
 		tab_drv == 0
-		and tab_spec == 1
-		and tab_gfx == 2
+		and tab_gfx == 1
+		and tab_snd == 2
+		and tab_oth == 3
 	)
 	settings_modal.call("open_modal")
 	await process_frame
@@ -944,25 +946,25 @@ func _run_all() -> void:
 
 	settings_modal.call("select_tab", tab_drv)
 	var p_drv: Control = settings_modal.find_child("DrivingTab", true, false) as Control
-	var p_spec: Control = settings_modal.find_child("SpecsLoadTab", true, false) as Control
 	var p_gfx: Control = settings_modal.find_child("GraphicsEnvTab", true, false) as Control
-	var t0_ok: bool = p_drv != null and p_drv.visible and p_spec != null and (not p_spec.visible) and p_gfx != null and (not p_gfx.visible)
-
-	settings_modal.call("select_tab", tab_spec)
-	var t1_ok: bool = p_drv != null and (not p_drv.visible) and p_spec != null and p_spec.visible and p_gfx != null and (not p_gfx.visible)
+	var p_snd: Control = settings_modal.find_child("SoundTab", true, false) as Control
+	var t0_ok: bool = p_drv != null and p_drv.visible and p_gfx != null and (not p_gfx.visible) and p_snd != null and (not p_snd.visible)
 
 	settings_modal.call("select_tab", tab_gfx)
-	var t2_ok: bool = p_drv != null and (not p_drv.visible) and p_spec != null and (not p_spec.visible) and p_gfx != null and p_gfx.visible
+	var t1_ok: bool = p_drv != null and (not p_drv.visible) and p_gfx != null and p_gfx.visible and p_snd != null and (not p_snd.visible)
+
+	settings_modal.call("select_tab", tab_snd)
+	var t2_ok: bool = p_drv != null and (not p_drv.visible) and p_gfx != null and (not p_gfx.visible) and p_snd != null and p_snd.visible
 
 	settings_modal.call("close_modal")
 	await process_frame
 	var modal_closed_ok: bool = (not bool(settings_modal.call("is_open"))) and (not self.paused) and driving_hud.visible
 	p_drv = null
-	p_spec = null
 	p_gfx = null
+	p_snd = null
 
 	_check(
-		"Check 10b: SettingsModal 3 tabs (TAB_DRIVING/SPECS_LOAD/GRAPHICS) & DrivingHUD hides on modal open",
+		"Check 10b: SettingsModal 4 tabs (TAB_DRIVING/GRAPHICS/SOUND/OTHER) & DrivingHUD hides on modal open",
 		tab_const_ok and modal_opened_ok and t0_ok and t1_ok and t2_ok and modal_closed_ok,
 		"consts=%s open=%s tabs=%s/%s/%s close=%s" % [
 			str(tab_const_ok), str(modal_opened_ok), str(t0_ok), str(t1_ok), str(t2_ok), str(modal_closed_ok)

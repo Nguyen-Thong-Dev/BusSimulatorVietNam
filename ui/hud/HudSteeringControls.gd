@@ -67,7 +67,6 @@ func calibrate_gyro_zero() -> void:
 	if ProfileState != null:
 		ProfileState.gyro_zero_offset = gyro_zero_offset
 		ProfileState.save_profile()
-	GameTheme.emit_ui_sfx("ui_click")
 
 
 func toggle_turn_signal(dir: int, bus: Node, current_turn_dir: int) -> void:
@@ -114,12 +113,10 @@ func try_pointer_down(
 			return true
 
 	if lay.rect_turn_l.grow(4.0).has_point(pos):
-		GameTheme.emit_ui_sfx("ui_click")
 		toggle_turn_signal(-1, bus, current_turn_dir)
 		active_fingers[finger_id] = {"role": "consumed"}
 		return true
 	if lay.rect_turn_r.grow(4.0).has_point(pos):
-		GameTheme.emit_ui_sfx("ui_click")
 		toggle_turn_signal(1, bus, current_turn_dir)
 		active_fingers[finger_id] = {"role": "consumed"}
 		return true

@@ -295,7 +295,6 @@ func trigger_engine_off_gas_prompt(hud: Control = null) -> void:
 	else:
 		show_toast(msg, 2.0)
 		_on_profile_updated()
-	GameTheme.emit_ui_sfx("ui_toggle")
 
 func get_clock_total_minutes() -> int:
 	var dyn_on: bool = (ProfileState == null or ProfileState.dynamic_day_night_cycle)

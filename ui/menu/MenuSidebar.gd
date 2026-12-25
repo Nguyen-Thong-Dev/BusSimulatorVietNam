@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Full-Height Docked Commercial Left Rail, Vehicle Status Card & Drag Hint (v0.1.19)
+# Full-Height Docked Commercial Left Rail, Vehicle Status Card & Drag Hint (v0.1.25)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
 # - 286px wide full-height satin-glass sidebar rail stretching from TopBar+10 to vp.y-12
 # - Renders all 9-slice skins, pills, divider/condition bar & solid HD icons through shared
@@ -14,7 +14,6 @@ const VCARD_WIDTH_PX: float = 310.0
 # Public references exposed to MainMenu Thin Facade (inspected by Wave 4 & facade tests)
 var btn_free_mode: Button = null
 var btn_garage: Button = null
-var btn_dlc: Button = null
 
 var _left_sidebar: PanelContainer = null
 var _lbl_sec_play: Label = null
@@ -101,16 +100,6 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	if batcher != null:
 		batcher.register_icon(btn_garage, "garage_wrench", Color(1.0, 0.99, 0.95, 1.0), "left", 14.0, 25.0)
 
-	btn_dlc = _TopBarScript.make_batched_btn(
-		batcher, styles, "Gói Mở Rộng / DLC", "cobalt", Vector2(256.0, 48.0), 15, true, _buttons, "empty_btn_left_wide"
-	)
-	btn_dlc.name = "DlcPacksButton"
-	btn_dlc.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_connect_cb(btn_dlc, callbacks, "open_dlc")
-	side_v.add_child(btn_dlc)
-	if batcher != null:
-		batcher.register_icon(btn_dlc, "tour_route", Color(0.96, 0.98, 1.0, 1.0), "left", 14.0, 24.0)
-
 	_btn_shop = _create_badged_btn(
 		side_v, batcher, styles, "ShopButton", "Cửa Hàng", "steel", "gift",
 		44.0, "soon_shop_desc", sb_pill, callbacks
@@ -125,10 +114,10 @@ func build(chrome_root: Control, batcher: _TopBarScript.SkinBatchLayer, styles: 
 	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_v.add_child(bottom_spacer)
 
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.22")).strip_edges()
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.25")).strip_edges()
 	var lbl_ver: Label = Label.new()
 	lbl_ver.name = "VersionLabel"
-	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.22")
+	lbl_ver.text = "BSVN v%s" % (app_ver if not app_ver.is_empty() else "0.1.25")
 	lbl_ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameTheme.style_label(lbl_ver, 12, Color(0.58, 0.62, 0.70, 0.85), true, true)
 	side_v.add_child(lbl_ver)
@@ -266,8 +255,6 @@ func apply_localized_texts() -> void:
 		_lbl_sec_mgmt.text = _loc("menu_management")
 	if btn_garage != null:
 		btn_garage.text = _loc("menu_garage")
-	if btn_dlc != null:
-		btn_dlc.text = _loc("menu_dlc_packs")
 	if _btn_shop != null:
 		_btn_shop.text = _loc("menu_shop")
 	if _btn_driver != null:
@@ -343,7 +330,6 @@ func cleanup() -> void:
 	_lbl_drag_hint = null
 	btn_free_mode = null
 	btn_garage = null
-	btn_dlc = null
 
 
 func _refresh_condition_display(bus_id: String) -> void:

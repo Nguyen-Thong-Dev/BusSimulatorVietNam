@@ -146,7 +146,6 @@ func notify_gas_while_immobile(top: RefCounted, hud: Control) -> void:
 	_last_gas_toast_msec = Time.get_ticks_msec()
 	var msg: String = _loc("hud_park_or_neutral_gas_toast", "Hãy nhả Phanh tay (P) và vào số D để chạy xe!")
 	if hud.has_method("show_toast"): hud.call("show_toast", msg, GAS_IMMOBILE_TOAST_DURATION_SEC)
-	GameTheme.emit_ui_sfx("ui_toggle")
 
 func get_active_hint_id() -> String: return _active_hint_id
 func is_hint_visible() -> bool: return visible and _card != null and is_instance_valid(_card) and _card.visible and not _active_hint_id.is_empty()
@@ -157,7 +156,6 @@ func dismiss_active_hint() -> void:
 	if _active_hint_id.is_empty():
 		visible = false; return
 	_mark_done(_active_hint_id); _set_active_hint("")
-	GameTheme.emit_ui_sfx("ui_click")
 
 func notify_view_recentered() -> void:
 	if not _is_done(HINT_RECENTER_TAP): _mark_done(HINT_RECENTER_TAP)

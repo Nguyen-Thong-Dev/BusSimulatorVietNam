@@ -48,17 +48,15 @@ func _run_all() -> void:
 	var ps: Node = root.get_node_or_null("ProfileState")
 	var loc: Node = root.get_node_or_null("Localization")
 
-	# Check 1: Version 0.1.24 (build 21) parity + Localization VI/EN labels for all 3 real horns
+	# Check 1: Version >= 0.1.24 parity + Localization VI/EN labels for all 3 real horns
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		exp_txt.contains("short_version=\"0.1.24\"")
-		and exp_txt.contains("version=\"21\"")
-		and exp_txt.contains("version/name=\"0.1.24\"")
-		and exp_txt.contains("version/code=21")
+		(exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version=\"22\"") and exp_txt.contains("version/name=\"0.1.25\"") and exp_txt.contains("version/code=22"))
+		or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version=\"21\"") and exp_txt.contains("version/name=\"0.1.24\"") and exp_txt.contains("version/code=21"))
 	)
 	var man_txt: String = FileAccess.get_file_as_string("res://dlc_manifest.json")
-	var man_ok: bool = man_txt.contains("\"0.1.24\"")
+	var man_ok: bool = man_txt.contains("\"0.1.25\"") or man_txt.contains("\"0.1.24\"")
 	var h1_vi: String = ""; var h2_vi: String = ""; var h3_vi: String = ""; var h3_en: String = ""
 	var sub_vi: String = ""; var sub_en: String = ""
 	if loc != null:
@@ -72,8 +70,8 @@ func _run_all() -> void:
 		sub_en = str(loc.call("t", "app_subtitle_v0124"))
 		loc.call("set_language", "vi", false)
 	_check(
-		"Check 1: v0.1.24 (build 21) parity & Localization VI/EN labels for 3 real horns (Coi Hoi / Coi Ngan / Coi Pho)",
-		cfg_ver == "0.1.24" and exp_ok and man_ok and sub_vi == "Xe Khách 45 Chỗ - v0.1.24" and sub_en.contains("0.1.24")
+		"Check 1: Version >= 0.1.24 parity & Localization VI/EN labels for 3 real horns (Coi Hoi / Coi Ngan / Coi Pho)",
+		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24") and exp_ok and man_ok and sub_vi == "Xe Khách 45 Chỗ - v0.1.24" and sub_en.contains("0.1.24")
 		and h1_vi.find("Hơi") >= 0 and h2_vi.find("Ngân") >= 0 and h3_vi.find("Phố") >= 0 and h3_en.find("City") >= 0,
 		"ver=%s exp=%s man=%s sub=[%s|%s] vi=[%s|%s|%s] en3=[%s]" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, h1_vi, h2_vi, h3_vi, h3_en]
 	)

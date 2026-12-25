@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Pure-2D Banana-3 Loading Slideshow & Industrial Progress UI (v0.1.17 — ADR-0007 Submodule)
-# Strictly 0 Node3D, 0 SubViewport, 0 emojis, preserving exact 18-DC pure-2D layout:
-# 3-slide crossfade + Ken Burns zoom, winged emblem, location badge + slide dots,
-# rotating VN/EN driving tips, beveled amber progress bar, mobile safe-area & error UI.
+# Pure-2D Full-Bleed Banana-3 Loading Slideshow & Floating Progress UI (v0.1.25 — ADR-0007 Submodule)
+# Strictly 0 Node3D, 0 SubViewport, 0 emojis, <= 18 DC pure-2D layout:
+# 3-slide crossfade + Ken Burns zoom, winged emblem, soft edge feather vignette,
+# crisp outlined floating location/tips/status over full-bleed artwork & slim translucent bar.
 
 const SLIDE_HOLD_SEC: float = 2.6
 const SLIDE_FADE_SEC: float = 0.55
 const KEN_BURNS_MIN_SCALE: float = 1.00
 const KEN_BURNS_MAX_SCALE: float = 1.06
-const BOTTOM_STRIP_HEIGHT: float = 180.0
+const BOTTOM_STRIP_HEIGHT: float = 128.0
 
 const SLIDE_SPECS: Array[Dictionary] = [
 	{"path": "res://assets/textures/loading/loading_01_da_lat.jpg", "caption_key": "loading_scene_1", "fallback": "Đèo Bảo Lộc - Lâm Đồng (Bình Minh)"},
@@ -143,12 +143,12 @@ func apply_safe_area_layout() -> void:
 	var pad_b: float = maxf(12.0, safe.w + 8.0)
 	var strip_h: float = BOTTOM_STRIP_HEIGHT + maxf(0.0, safe.w * 0.65)
 	_set_bottom_offsets(_ui.get("bottom_strip") as Control, -strip_h, 0.0)
-	_set_bottom_offsets(_ui.get("bottom_fade") as Control, -(strip_h + 96.0), -strip_h)
+	_set_bottom_offsets(_ui.get("bottom_fade") as Control, -(strip_h + 68.0), 0.0)
 	var strip_margin: MarginContainer = _ui.get("strip_margin") as MarginContainer
 	if strip_margin != null:
 		strip_margin.add_theme_constant_override("margin_left", int(round(pad_l)))
 		strip_margin.add_theme_constant_override("margin_right", int(round(pad_r)))
-		strip_margin.add_theme_constant_override("margin_top", 12)
+		strip_margin.add_theme_constant_override("margin_top", 8)
 		strip_margin.add_theme_constant_override("margin_bottom", int(round(pad_b)))
 	var emblem_logo: TextureRect = _ui.get("emblem_logo") as TextureRect
 	if emblem_logo != null:
@@ -157,27 +157,22 @@ func apply_safe_area_layout() -> void:
 	var slide_a: TextureRect = _ui.get("slide_a") as TextureRect
 	var slide_b: TextureRect = _ui.get("slide_b") as TextureRect
 	if slide_a != null and slide_b != null:
-		slide_a.pivot_offset = vp_size * 0.5
-		slide_b.pivot_offset = vp_size * 0.5
+		slide_a.pivot_offset = vp_size * 0.5; slide_b.pivot_offset = vp_size * 0.5
 
 func set_status(status_text: String, progress_value: float) -> void:
 	var status_lbl: Label = _ui.get("status_label") as Label
-	if status_lbl != null:
-		status_lbl.text = status_text
+	if status_lbl != null: status_lbl.text = status_text
 	set_progress(progress_value)
 
 func set_progress(progress_value: float) -> void:
 	_progress = clampf(progress_value, 0.0, 1.0)
 	var prog_fill: TextureRect = _ui.get("progress_fill") as TextureRect
 	if prog_fill != null:
-		prog_fill.anchor_left = 0.0
-		prog_fill.anchor_top = 0.0
-		prog_fill.anchor_right = _progress
-		prog_fill.anchor_bottom = 1.0
+		prog_fill.anchor_left = 0.0; prog_fill.anchor_top = 0.0
+		prog_fill.anchor_right = _progress; prog_fill.anchor_bottom = 1.0
 		_set_offsets(prog_fill, 0.0, 0.0, 0.0, 0.0)
 	var pct_lbl: Label = _ui.get("pct_label") as Label
-	if pct_lbl != null:
-		pct_lbl.text = "%d%%" % int(round(_progress * 100.0))
+	if pct_lbl != null: pct_lbl.text = "%d%%" % int(round(_progress * 100.0))
 
 func show_error(error_text: String) -> void:
 	var status_lbl: Label = _ui.get("status_label") as Label
@@ -189,72 +184,57 @@ func tr_text(key: String, fallback: String) -> String:
 	var loc: Node = _get_localization()
 	if loc != null and loc.has_method("t"):
 		var txt: String = str(loc.call("t", key))
-		if txt != key:
-			return txt
+		if txt != key: return txt
 	return fallback
 
 func tr_format(key: String, args: Array, fallback: String) -> String:
 	var loc: Node = _get_localization()
 	if loc != null and loc.has_method("tf"):
 		var txt: String = str(loc.call("tf", key, args))
-		if txt != key:
-			return txt
+		if txt != key: return txt
 	return fallback if args.is_empty() else (fallback % args)
 
 func release() -> void:
 	for rect: TextureRect in _tex_rects:
-		if rect != null and is_instance_valid(rect):
-			rect.texture = null
+		if rect != null and is_instance_valid(rect): rect.texture = null
 	for panel: PanelContainer in _styled_panels:
-		if panel != null and is_instance_valid(panel):
-			panel.remove_theme_stylebox_override("panel")
+		if panel != null and is_instance_valid(panel): panel.remove_theme_stylebox_override("panel")
 	for lbl: Label in _styled_labels:
-		if lbl != null and is_instance_valid(lbl):
-			lbl.remove_theme_font_override("font")
-
-	_tex_rects.clear()
-	_styled_panels.clear()
-	_styled_labels.clear()
-	_owned_resources.clear()
-	_slide_textures.clear()
-	_slide_dots.clear()
-	_ui.clear()
-	_emblem_tex = null
-	_host = null
+		if lbl == null or not is_instance_valid(lbl): continue
+		lbl.remove_theme_font_override("font")
+		lbl.remove_theme_font_size_override("font_size")
+		for col_key: String in ["font_color", "font_outline_color", "font_shadow_color"]:
+			lbl.remove_theme_color_override(col_key)
+		for const_key: String in ["outline_size", "shadow_offset_x", "shadow_offset_y", "shadow_outline_size"]:
+			lbl.remove_theme_constant_override(const_key)
+	_tex_rects.clear(); _styled_panels.clear(); _styled_labels.clear()
+	_owned_resources.clear(); _slide_textures.clear(); _slide_dots.clear()
+	_ui.clear(); _emblem_tex = null; _host = null
 
 func _init_slideshow_and_tips() -> void:
 	_next_slide_seed = int(Time.get_ticks_usec() % SLIDE_SPECS.size()) if _next_slide_seed < 0 else (_next_slide_seed + 1) % SLIDE_SPECS.size()
 	_slide_index = _next_slide_seed
-	_slide_timer = 0.0
-	_is_fading = false
-	_fade_elapsed = 0.0
-	_active_slide_elapsed = 0.0
-	_outgoing_slide_elapsed = 0.0
-	_front_is_a = true
+	_slide_timer = 0.0; _is_fading = false; _fade_elapsed = 0.0
+	_active_slide_elapsed = 0.0; _outgoing_slide_elapsed = 0.0; _front_is_a = true
 
 	var tips: Array[String] = _get_loading_tips()
+	_tip_index = 0
 	if not tips.is_empty():
 		_next_tip_seed = int(Time.get_ticks_usec() % tips.size()) if _next_tip_seed < 0 else (_next_tip_seed + 1) % tips.size()
 		_tip_index = _next_tip_seed
-	else:
-		_tip_index = 0
 
 	_set_slide_rect(_ui.get("slide_a") as TextureRect, _ensure_slide_texture(_slide_index), true, 1.0)
 	_set_slide_rect(_ui.get("slide_b") as TextureRect, null, false, 0.0)
-
 	var emblem_logo: TextureRect = _ui.get("emblem_logo") as TextureRect
 	if emblem_logo != null and ResourceLoader.exists(GameTheme.TEX_EMBLEM_LOGO_PATH):
 		_emblem_tex = ResourceLoader.load(GameTheme.TEX_EMBLEM_LOGO_PATH) as Texture2D
 		emblem_logo.texture = _emblem_tex
-
 	_refresh_slide_caption_and_dots()
 	_refresh_tip_text()
 
 func _set_slide_rect(rect: TextureRect, tex: Texture2D, vis: bool, alpha: float) -> void:
-	if rect == null:
-		return
-	rect.texture = tex
-	rect.visible = vis
+	if rect == null: return
+	rect.texture = tex; rect.visible = vis
 	rect.modulate = Color(1.0, 1.0, 1.0, alpha)
 	rect.scale = Vector2(KEN_BURNS_MIN_SCALE, KEN_BURNS_MIN_SCALE)
 
@@ -278,7 +258,7 @@ func _refresh_slide_caption_and_dots() -> void:
 		if dot == null or not is_instance_valid(dot):
 			continue
 		dot.custom_minimum_size = Vector2(24.0 if i == safe_idx else 12.0, 4.0)
-		dot.color = GameTheme.COL_AMBER_BRIGHT if i == safe_idx else Color(0.40, 0.44, 0.50, 0.78)
+		dot.color = GameTheme.COL_AMBER_BRIGHT if i == safe_idx else Color(0.88, 0.92, 0.98, 0.55)
 
 func _refresh_tip_text() -> void:
 	var prefix_lbl: Label = _ui.get("tip_prefix_label") as Label
@@ -308,29 +288,39 @@ func _get_loading_tips() -> Array[String]:
 
 func _make_grad_tex(from_uv: Vector2, to_uv: Vector2, offsets: PackedFloat32Array, colors: PackedColorArray, w: int, h: int) -> GradientTexture2D:
 	var grad: Gradient = Gradient.new()
-	grad.offsets = offsets
-	grad.colors = colors
+	grad.offsets = offsets; grad.colors = colors
 	var tex: GradientTexture2D = GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill = GradientTexture2D.FILL_LINEAR
-	tex.fill_from = from_uv
-	tex.fill_to = to_uv
-	tex.width = w
-	tex.height = h
+	tex.gradient = grad; tex.fill = GradientTexture2D.FILL_LINEAR
+	tex.fill_from = from_uv; tex.fill_to = to_uv
+	tex.width = w; tex.height = h
 	_owned_resources.append(tex)
 	return tex
 
 func _apply_panel_style(panel: PanelContainer, bg: Color, border: Color, b: Vector4i, radius: int, m: Vector4) -> void:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
+	sb.bg_color = bg; sb.border_color = border
 	sb.border_width_left = b.x; sb.border_width_top = b.y; sb.border_width_right = b.z; sb.border_width_bottom = b.w
 	sb.set_corner_radius_all(radius)
 	if m != Vector4.ZERO:
 		sb.content_margin_left = m.x; sb.content_margin_top = m.y; sb.content_margin_right = m.z; sb.content_margin_bottom = m.w
 	panel.add_theme_stylebox_override("panel", sb)
-	_owned_resources.append(sb)
-	_styled_panels.append(panel)
+	_owned_resources.append(sb); _styled_panels.append(panel)
+
+func _apply_empty_panel(panel: PanelContainer, pad_x: float = 0.0, pad_y: float = 0.0) -> void:
+	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
+	sb.content_margin_left = pad_x; sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y; sb.content_margin_bottom = pad_y
+	panel.add_theme_stylebox_override("panel", sb)
+	_owned_resources.append(sb); _styled_panels.append(panel)
+
+func _apply_floating_text_outline(lbl: Label, outline_px: int = 4) -> void:
+	if lbl == null: return
+	lbl.add_theme_constant_override("outline_size", outline_px)
+	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.06, 0.94))
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 2)
+	lbl.add_theme_constant_override("shadow_outline_size", outline_px)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.72))
 
 func _ensure_ui() -> void:
 	if _host == null:
@@ -349,19 +339,18 @@ func _ensure_ui() -> void:
 	_ui["slide_b"] = _ensure_tex_rect(slide_clip, "SlideB", TextureRect.STRETCH_KEEP_ASPECT_COVERED, true)
 
 	var top_vig: TextureRect = _ensure_tex_rect(_host, "TopVignette", TextureRect.STRETCH_SCALE, false)
-	if top_vig.offset_bottom <= 0.0:
-		top_vig.anchor_right = 1.0
-		top_vig.offset_bottom = 216.0
+	top_vig.anchor_right = 1.0
+	top_vig.offset_bottom = 148.0
 	top_vig.texture = _make_grad_tex(
 		Vector2(0.5, 0.0), Vector2(0.5, 1.0), PackedFloat32Array([0.0, 0.55, 1.0]),
-		PackedColorArray([Color(0.05, 0.06, 0.08, 0.78), Color(0.05, 0.06, 0.08, 0.28), Color(0.05, 0.06, 0.08, 0.0)]), 16, 128
+		PackedColorArray([Color(0.04, 0.05, 0.07, 0.44), Color(0.04, 0.05, 0.07, 0.14), Color(0.04, 0.05, 0.07, 0.0)]), 16, 128
 	)
 
 	var bottom_fade: TextureRect = _ensure_tex_rect(_host, "BottomFade", TextureRect.STRETCH_SCALE, false)
-	_anchor_bottom_band(bottom_fade, -(BOTTOM_STRIP_HEIGHT + 96.0), -BOTTOM_STRIP_HEIGHT)
+	_anchor_bottom_band(bottom_fade, -(BOTTOM_STRIP_HEIGHT + 68.0), 0.0)
 	bottom_fade.texture = _make_grad_tex(
-		Vector2(0.5, 0.0), Vector2(0.5, 1.0), PackedFloat32Array([0.0, 0.65, 1.0]),
-		PackedColorArray([Color(0.078, 0.086, 0.102, 0.0), Color(0.078, 0.086, 0.102, 0.48), Color(0.078, 0.086, 0.102, 0.88)]), 16, 96
+		Vector2(0.5, 0.0), Vector2(0.5, 1.0), PackedFloat32Array([0.0, 0.55, 1.0]),
+		PackedColorArray([Color(0.04, 0.05, 0.07, 0.0), Color(0.04, 0.05, 0.07, 0.16), Color(0.04, 0.05, 0.07, 0.46)]), 16, 128
 	)
 	_ui["bottom_fade"] = bottom_fade
 
@@ -371,26 +360,21 @@ func _ensure_ui() -> void:
 	_ui["emblem_logo"] = emblem_logo
 	_ensure_bottom_strip()
 
-func _apply_skin_panel(panel: PanelContainer, kind: String, pad_x: float, pad_y: float) -> void:
-	var sb: StyleBox = GameTheme.make_skin_panel(kind, pad_x, pad_y)
-	panel.add_theme_stylebox_override("panel", sb)
-	_owned_resources.append(sb)
-	_styled_panels.append(panel)
-
-
 func _ensure_bottom_strip() -> void:
 	var bottom_strip: PanelContainer = _ensure_ctrl(_host, "BottomStrip", "Panel") as PanelContainer
 	_anchor_bottom_band(bottom_strip, -BOTTOM_STRIP_HEIGHT, 0.0)
-	_apply_panel_style(bottom_strip, Color(0.068, 0.076, 0.094, 0.94), Color(0.95, 0.56, 0.08, 0.82), Vector4i(0, 2, 0, 0), 0, Vector4.ZERO)
+	bottom_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_empty_panel(bottom_strip, 0.0, 0.0)
 	_ui["bottom_strip"] = bottom_strip
 	_ui["strip_margin"] = _ensure_ctrl(bottom_strip, "StripMargin", "Margin")
 
-	var vbox: VBoxContainer = _ensure_box(_ui["strip_margin"] as Node, "StripVBox", true, 8, true) as VBoxContainer
+	var vbox: VBoxContainer = _ensure_box(_ui["strip_margin"] as Node, "StripVBox", true, 6, true) as VBoxContainer
 	var header_row: HBoxContainer = _ensure_box(vbox, "HeaderRow", false, 12, false) as HBoxContainer
 
 	var loc_pill: PanelContainer = _ensure_ctrl(header_row, "LocationPill", "Panel") as PanelContainer
-	_apply_skin_panel(loc_pill, "glass_card", 16.0, 6.0)
-	_ui["location_label"] = _ensure_styled_label(loc_pill, "LocationLabel", 14, GameTheme.COL_TEXT_PRIMARY, false, true)
+	loc_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_empty_panel(loc_pill, 0.0, 0.0)
+	_ui["location_label"] = _ensure_styled_label(loc_pill, "LocationLabel", 15, Color(1.0, 1.0, 1.0, 1.0), false, true)
 
 	var dots_row: HBoxContainer = _ensure_box(header_row, "SlideDots", false, 6, false) as HBoxContainer
 	dots_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -403,26 +387,26 @@ func _ensure_bottom_strip() -> void:
 	_ensure_ctrl(header_row, "HeaderSpacer", "Control").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sub_lbl: Label = _ensure_styled_label(header_row, "SubtitleLabel", 15, GameTheme.COL_TEXT_AMBER, true, true)
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.18")).strip_edges()
-	if app_ver == "0.1.18":
-		sub_lbl.text = tr_text("app_subtitle_v0118", "Xe Khách 45 Chỗ - v0.1.18")
-	else:
-		sub_lbl.text = tr_format("app_subtitle_fmt", [app_ver], "Xe Khách 45 Chỗ - v%s" % app_ver)
+	var app_ver: String = str(ProjectSettings.get_setting("application/config/version", "0.1.25")).strip_edges()
+	if app_ver.is_empty(): app_ver = "0.1.25"
+	var fmt_sub: String = tr_format("app_subtitle_fmt", [app_ver], "Xe Khách 45 Chỗ - v%s")
+	sub_lbl.text = tr_text("app_subtitle_v0125", fmt_sub) if app_ver == "0.1.25" else fmt_sub
 
 	var tip_panel: PanelContainer = _ensure_ctrl(vbox, "TipPanel", "Panel") as PanelContainer
-	_apply_skin_panel(tip_panel, "inset", 14.0, 7.0)
+	tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_apply_empty_panel(tip_panel, 0.0, 0.0)
 	var tip_row: HBoxContainer = _ensure_box(tip_panel, "TipRow", false, 10, false) as HBoxContainer
-	var tip_prefix: Label = _ensure_styled_label(tip_row, "TipPrefixLabel", 14, GameTheme.COL_AMBER_BRIGHT, true, true)
+	var tip_prefix: Label = _ensure_styled_label(tip_row, "TipPrefixLabel", 15, GameTheme.COL_AMBER_BRIGHT, true, true)
 	tip_prefix.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_ui["tip_prefix_label"] = tip_prefix
-	var tip_body: Label = _ensure_styled_label(tip_row, "TipBodyLabel", 14, Color(0.93, 0.95, 0.98, 1.0), false, false)
+	var tip_body: Label = _ensure_styled_label(tip_row, "TipBodyLabel", 15, Color(0.99, 0.995, 1.0, 1.0), false, true)
 	tip_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ui["tip_body_label"] = tip_body
 
 	var prog_vbox: VBoxContainer = _ensure_box(vbox, "ProgressVBox", true, 5, false) as VBoxContainer
 	var status_row: HBoxContainer = _ensure_box(prog_vbox, "StatusRow", false, 8, false) as HBoxContainer
-	var status_lbl: Label = _ensure_styled_label(status_row, "StatusLabel", 14, Color(0.86, 0.89, 0.93, 1.0), false, true)
+	var status_lbl: Label = _ensure_styled_label(status_row, "StatusLabel", 14, Color(0.96, 0.97, 0.99, 1.0), false, true)
 	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ui["status_label"] = status_lbl
 	var pct_lbl: Label = _ensure_styled_label(status_row, "PctLabel", 18, GameTheme.COL_AMBER_BRIGHT, true, true)
@@ -432,8 +416,8 @@ func _ensure_bottom_strip() -> void:
 	_ui["pct_label"] = pct_lbl
 
 	var prog_track: PanelContainer = _ensure_ctrl(prog_vbox, "ProgressTrack", "Panel") as PanelContainer
-	prog_track.custom_minimum_size = Vector2(0.0, 18.0)
-	_apply_skin_panel(prog_track, "inset", 3.0, 3.0)
+	prog_track.custom_minimum_size = Vector2(0.0, 12.0)
+	_apply_panel_style(prog_track, Color(0.06, 0.08, 0.11, 0.56), Color(1.0, 1.0, 1.0, 0.24), Vector4i(1, 1, 1, 1), 6, Vector4(2.0, 2.0, 2.0, 2.0))
 
 	var prog_clip: Control = _ensure_ctrl(prog_track, "ProgressClip", "Control")
 	prog_clip.clip_contents = true
@@ -452,8 +436,8 @@ func _ensure_bottom_strip() -> void:
 	hl.color = Color(1.0, 0.92, 0.72, 0.52)
 
 func _anchor_bottom_band(ctrl: Control, top_off: float, bot_off: float) -> void:
-	ctrl.anchor_top = 1.0; ctrl.anchor_right = 1.0; ctrl.anchor_bottom = 1.0
-	ctrl.offset_top = top_off; ctrl.offset_bottom = bot_off
+	ctrl.anchor_left = 0.0; ctrl.anchor_top = 1.0; ctrl.anchor_right = 1.0; ctrl.anchor_bottom = 1.0
+	ctrl.offset_left = 0.0; ctrl.offset_top = top_off; ctrl.offset_right = 0.0; ctrl.offset_bottom = bot_off
 
 func _set_bottom_offsets(ctrl: Control, top_off: float, bot_off: float) -> void:
 	if ctrl != null:
@@ -500,12 +484,13 @@ func _ensure_box(parent: Node, node_name: String, vertical: bool, sep: int, cent
 		parent.add_child(box)
 	return box
 
-func _ensure_styled_label(parent: Node, node_name: String, font_size: int, color: Color, display_font: bool, shadow: bool) -> Label:
+func _ensure_styled_label(parent: Node, node_name: String, font_size: int, color: Color, display_font: bool, bold: bool) -> Label:
 	var lbl: Label = parent.get_node_or_null(node_name) as Label
 	if lbl == null:
 		lbl = Label.new()
 		lbl.name = node_name
 		parent.add_child(lbl)
-	GameTheme.style_label(lbl, font_size, color, display_font, shadow)
+	GameTheme.style_label(lbl, font_size, color, display_font, bold)
+	_apply_floating_text_outline(lbl, 4)
 	_styled_labels.append(lbl)
 	return lbl

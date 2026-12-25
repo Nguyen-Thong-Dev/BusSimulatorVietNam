@@ -81,10 +81,10 @@ func _run_all() -> void:
 	var man_parsed: Variant = JSON.parse_string(man_raw)
 	var man_ver: String = str((man_parsed as Dictionary).get("base_version", "")) if man_parsed is Dictionary else ""
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
+	var exp_ok: bool = (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version/name=\"0.1.25\"")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
 	_check(
 		"Check 1: Version >= 0.1.22 parity across project.godot, Localization, dlc_manifest & export_presets",
-		(cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
+		(cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
 		"ver=%s sub='%s' man=%s exp=%s" % [cfg_ver, sub_vi, man_ver, str(exp_ok)]
 	)
 
@@ -111,10 +111,10 @@ func _run_all() -> void:
 			and bool(ps.get("dynamic_day_night_cycle")) == true
 		)
 		ps.call("apply_realism_preset", "basic")
-		var basic_ok: bool = str(ps.get("simulation_realism")) == "basic" and (not bool(ps.get("realism_fuel_burn"))) and (not bool(ps.get("realism_air_brake_overheat")))
-		ps.set("realism_fuel_burn", true)
+		var basic_ok: bool = str(ps.get("simulation_realism")) == "realistic" and bool(ps.get("realism_fuel_burn")) and bool(ps.get("realism_air_brake_overheat")) and bool(ps.get("realism_traffic_fines"))
+		ps.set("realism_fuel_burn", false)
 		ps.call("sync_realism_preset_from_flags")
-		var cust_ok: bool = str(ps.get("simulation_realism")) == "custom"
+		var cust_ok: bool = str(ps.get("simulation_realism")) == "realistic" and bool(ps.get("realism_fuel_burn"))
 		ps.call("apply_realism_preset", "realistic")
 		var real_ok: bool = str(ps.get("simulation_realism")) == "realistic" and bool(ps.get("realism_fuel_burn")) and bool(ps.get("realism_air_brake_overheat")) and bool(ps.get("realism_traffic_fines"))
 
@@ -195,16 +195,12 @@ func _run_all() -> void:
 			m_inst.call("_unhandled_input", esc_ev); await process_frame
 			back_close_ok = not bool(dlc_dlg.call("is_open"))
 
-		# Open FreeDrivePicker -> click LaunchDlcButton -> closes picker & opens DlcManagerDialog
+		# Verify LaunchDlcButton removed from FreeDrivePickerDialog in v0.1.25 (DLC moved to TopBar)
 		m_inst.call("open_free_launch_dialog"); await process_frame
 		var launch_dlc_btn: Button = m_inst.find_child("LaunchDlcButton", true, false) as Button
-		var shortcut_ok: bool = false
-		if launch_dlc_btn != null and dlc_dlg != null:
-			launch_dlc_btn.pressed.emit(); await process_frame
-			var fd_root: Control = m_inst.find_child("FreeLaunchDialog", true, false) as Control
-			shortcut_ok = (fd_root != null and not fd_root.visible and bool(dlc_dlg.call("is_open")))
-			fd_root = null
-			dlc_dlg.call("close"); await process_frame
+		var shortcut_ok: bool = (launch_dlc_btn == null)
+		var esc_ev2: InputEventKey = InputEventKey.new(); esc_ev2.pressed = true; esc_ev2.keycode = KEY_ESCAPE
+		m_inst.call("_unhandled_input", esc_ev2); await process_frame
 
 		# Populated pack card check via synthetic local manifest entry & live progress event
 		var pop_ok: bool = false
@@ -261,14 +257,14 @@ func _run_all() -> void:
 	if smodal != null and ps != null:
 		smodal.call("open_modal"); await process_frame; await process_frame
 		var sc: PanelContainer = smodal.find_child("SettingsCard", true, false) as PanelContainer
-		var tab_names: Array[String] = ["DrivingTab", "SpecsLoadTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
+		var tab_names: Array[String] = ["DrivingTab", "GraphicsEnvTab", "SoundTab", "OtherMapsTab"]
 		var all_scroll_ok: bool = true
 		for sz_v: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720)]:
 			root.size = sz_v; await process_frame; await process_frame
 			var cr: Rect2 = sc.get_global_rect()
 			if cr.size.x > 904.0 or cr.size.y > 644.0 or cr.end.x > float(sz_v.x) + 1.0 or cr.end.y > float(sz_v.y) + 1.0:
 				all_scroll_ok = false
-			for ti: int in range(5):
+			for ti: int in range(4):
 				smodal.call("select_tab", ti); await process_frame
 				var pg: Control = smodal.find_child(tab_names[ti], true, false) as Control
 				if pg == null or not (pg is ScrollContainer) or (pg as ScrollContainer).horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED or pg.get_global_rect().end.y > cr.end.y + 2.0:
@@ -301,46 +297,39 @@ func _run_all() -> void:
 		sc = null; ac_sl = null; pd_sl = null; zg_btn = null; cg_btn = null
 	_check("Check 4: Scrollable 5-Tab SettingsModal (16:9 & 19.5:9), Tab 0 controls & ControlsGuide sub-modal ESC stack", tab0_ok, tab0_diag)
 
-	# CHECK 5: Tab 1 Realism/Basic/Custom, km/h-mph & 100% Dynamic Bus Specs (synthetic 24-bed Limousine)
+	# CHECK 5: Dynamic non-45-seat bus specs (synthetic 24-bed Limousine) & speed_unit in Tab 0 (v0.1.25)
 	var tab1_ok: bool = false; var tab1_diag: String = ""
 	if smodal != null and ps != null:
-		smodal.call("select_tab", 1); await process_frame
-		var tab_list: Variant = smodal.get("_tab_list")
-		var veh_tab: RefCounted = (tab_list as Array)[1] as RefCounted if (tab_list is Array and (tab_list as Array).size() > 1) else null
+		smodal.call("select_tab", 0); await process_frame
 		var dyn_ok: bool = false
-		if veh_tab != null:
-			var ecas_scr: Script = load("res://gameplay/vehicle/EcasAirSuspension.gd") as Script
-			var ecas: RefCounted = ecas_scr.new() as RefCounted
-			var limo: Dictionary = {
-				"id": "vn_limo_24", "name": "Limousine 24",
-				"dimensions": {"wheelbase": 5.9, "length": 11.80, "width": 2.48, "height": 3.65, "tire_spec": "11R22.5"},
-				"mass_and_load": {"max_passengers": 24, "max_luggage_kg": 600.0},
-				"suspension": {"system_name": "ECAS 4-Bag"}
-			}
-			ecas.call("configure", limo)
-			ecas.call("set_load", 99, 9999.0)
-			var sum_d: Dictionary = {}
-			ecas.call("write_specs_summary", sum_d)
-			var clamped_ok: bool = int(ecas.get("passenger_count")) == 24 and is_equal_approx(float(ecas.get("luggage_kg")), 600.0) and is_equal_approx(float(sum_d.get("length_m", 0.0)), 11.80)
-			# Verify live tab displays 45 seats for vn_bluesky_45 and dynamically derives pax presets array
-			var p_vals: Variant = veh_tab.get("_active_pax_presets")
-			var lug_vals: Variant = veh_tab.get("_active_lug_presets")
-			var bs_ok: bool = (p_vals is Array and (p_vals as Array) == [0, 15, 28, 45] and lug_vals is Array and (lug_vals as Array).size() == 3)
-			dyn_ok = clamped_ok and bs_ok
-			ecas = null; ecas_scr = null
+		var ecas_scr: Script = load("res://gameplay/vehicle/EcasAirSuspension.gd") as Script
+		var ecas: RefCounted = ecas_scr.new() as RefCounted
+		var limo: Dictionary = {
+			"id": "vn_limo_24", "name": "Limousine 24",
+			"dimensions": {"wheelbase": 5.9, "length": 11.80, "width": 2.48, "height": 3.65, "tire_spec": "11R22.5"},
+			"mass_and_load": {"max_passengers": 24, "max_luggage_kg": 600.0},
+			"suspension": {"system_name": "ECAS 4-Bag"}
+		}
+		ecas.call("configure", limo)
+		ecas.call("set_load", 99, 9999.0)
+		var sum_d: Dictionary = {}
+		ecas.call("write_specs_summary", sum_d)
+		var clamped_ok: bool = int(ecas.get("passenger_count")) == 24 and is_equal_approx(float(ecas.get("luggage_kg")), 600.0) and is_equal_approx(float(sum_d.get("length_m", 0.0)), 11.80)
+		var no_specs_tab: bool = (smodal.find_child("SpecsLoadTab", true, false) == null)
+		dyn_ok = clamped_ok and no_specs_tab
+		ecas = null; ecas_scr = null
 		var mph_ok: bool = false
 		ps.set("speed_unit", "mph"); if eb != null: eb.emit_signal("settings_changed"); await process_frame
 		mph_ok = str(ps.get("speed_unit")) == "mph"
 		ps.set("speed_unit", "kmh"); if eb != null: eb.emit_signal("settings_changed"); await process_frame
 		tab1_ok = dyn_ok and mph_ok
 		tab1_diag = "dyn=%s mph=%s" % [str(dyn_ok), str(mph_ok)]
-		veh_tab = null
-	_check("Check 5: Tab 1 dynamic non-45-seat bus specs (24-bed Limousine clamp + BlueSky presets) & speed_unit", tab1_ok, tab1_diag)
+	_check("Check 5: Dynamic non-45-seat bus specs (24-bed Limousine clamp), SpecsLoadTab retired & speed_unit", tab1_ok, tab1_diag)
 
-	# CHECK 6: Tab 2 Graphics Controls (HUD Scale first HSlider, Opacity, Shadows, Draw Distance, Res Scale, FPS Counter)
+	# CHECK 6: Tab 1 Graphics Controls (HUD Scale first HSlider, Opacity, Shadows, Draw Distance, Res Scale, FPS Counter)
 	var tab2_ok: bool = false; var tab2_diag: String = ""
 	if smodal != null and ps != null and env_l != null and ws != null:
-		smodal.call("select_tab", 2); await process_frame
+		smodal.call("select_tab", 1); await process_frame
 		var gtab: Control = smodal.find_child("GraphicsEnvTab", true, false) as Control
 		var first_sl: HSlider = _find_first_hslider(gtab)
 		var first_ok: bool = (first_sl != null and is_equal_approx(first_sl.min_value, 80.0) and is_equal_approx(first_sl.max_value, 130.0))
@@ -376,10 +365,10 @@ func _run_all() -> void:
 		gtab = null; first_sl = null; fps_tgl = null; sun = null
 	_check("Check 6: Tab 2 Graphics live Shadows (off/low/high), Draw Distance (260/420/620m), Res Scale & FPS Toggle", tab2_ok, tab2_diag)
 
-	# CHECK 7: Tab 4 Dynamic Day/Night Toggle, About/Privacy Sub-Modal, Reset Settings & 2-Step Reset Save
+	# CHECK 7: Tab 3 Dynamic Day/Night Toggle, About/Privacy Sub-Modal, Reset Settings & 2-Step Reset Save
 	var tab4_ok: bool = false; var tab4_diag: String = ""
 	if smodal != null and ps != null:
-		smodal.call("select_tab", 4); await process_frame
+		smodal.call("select_tab", 3); await process_frame
 		var dn_tgl: Button = smodal.find_child("DayNightCycleToggle", true, false) as Button
 		var ab_btn: Button = smodal.find_child("AboutPrivacyButton", true, false) as Button
 		var rs_btn: Button = smodal.find_child("ResetSettingsButton", true, false) as Button

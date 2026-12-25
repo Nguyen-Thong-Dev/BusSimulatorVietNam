@@ -1,10 +1,10 @@
 extends RefCounted
 
 # Responsive Commercial Mobile BUSSID x ToE3 HUD Layout Geometry, Live hud_scale (0.80..1.30),
-# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.21)
-# - Uniform Thumb-Sized Buttons Matching D/R Shifter + Flash Beam, Engine Auto, Cruise Pill,
-#   2-Row 9-Disc More (...) Drawer & Auto Reverse Camera PiP
-# - 16:9 1P Cockpit Clearance: 0.00% MirrorSurface_L overlap (end.x<=78 < 82.6px) & 0/8 3D Btn_* overlap
+# Safe-Area Guard & 2-Layer Dirty Tracker (v0.1.25)
+# - Symmetric 2-Row Left & Right Primary Discs (100% unified r_circ), Shifter-Anchored Cruise [ < | CC XX | > ],
+#   Engine Auto, 2-Row 9-Disc More (...) Drawer & Auto Reverse Camera PiP
+# - 16:9 & 19.5:9 1P Cockpit Clearance: 0.00% MirrorSurface_L overlap & 0/8 3D Btn_* overlap
 # - Guarded DisplayServer.get_display_safe_area() on non-headless mobile (SCEN-v0.1.6-P2-01)
 
 const DIRTY_STATIC: int = 1
@@ -320,54 +320,80 @@ func update_layout(
 	rect_auto_gears.append(rect_auto_d)
 	rect_auto_gears.append(rect_auto_r)
 
-	# 7. Left Primary Circular Action Stack (3 thumb-sized discs matching D/R shifter, strictly below MirrorSurface_L on 16:9!)
-	var left_anchor_y: float = (turn_y if steer_side_left else shift_y) - 10.0
-	var fps_on: bool = (ProfileState != null and ProfileState.show_fps_counter)
-	var left_min_top: float = maxf((rect_fps_badge.end.y + 4.0) if (compact_aspect and fps_on) else (rect_clock.end.y + 8.0), 188.0 if compact_aspect else 0.0)
-	var avail_left_h: float = maxf(114.0, left_anchor_y - left_min_top)
-	var left_gap: float = clampf((8.0 if compact_aspect else 10.0) * hs, 6.0, 12.0)
-	var left_circ: float = clampf(54.0 * hs, 44.0, 64.0) if compact_aspect else clampf(62.0 * hs, 48.0, 72.0)
-	if left_circ * 3.0 + left_gap * 2.0 > avail_left_h:
-		left_gap = 4.0 if avail_left_h < 120.0 else 6.0
-		left_circ = clampf((avail_left_h - left_gap * 2.0) / 3.0, 34.0, left_circ)
-
-	var row3_y: float = left_anchor_y - left_circ
-	var row2_y: float = row3_y - left_circ - left_gap
-	var row1_y: float = row2_y - left_circ - left_gap
-
-	rect_clean_drawer_left = Rect2(pad_l, row3_y, left_circ, left_circ)
-	rect_lights = Rect2() if hide_aux else Rect2(pad_l, row1_y, left_circ, left_circ)
-	if hide_aux:
-		rect_flash_beam = Rect2()
+	# 6b. Cruise Control Speed Pill [ < | CC XX | > ] Directly ABOVE Gear Shifter
+	var cc_w: float = 0.0
+	var cc_x: float = 0.0
+	if steer_side_left:
+		var shifter_right_x: float = rect_gas.end.x
+		var shifter_left_x: float = minf(rect_auto_d.position.x, rect_manual_down.position.x)
+		cc_w = maxf(shifter_right_x - shifter_left_x, clampf(148.0 * hs, 138.0, 196.0))
+		cc_x = shifter_right_x - cc_w
 	else:
-		var flash_sz: float = clampf(left_circ * 0.86, 36.0, 56.0)
-		rect_flash_beam = Rect2(rect_lights.end.x + left_gap, row1_y + (left_circ - flash_sz) * 0.5, flash_sz, flash_sz)
-	rect_hazard = Rect2(pad_l, row2_y, left_circ, left_circ)
+		var shifter_left_x: float = rect_brake.position.x
+		var shifter_right_x: float = maxf(rect_auto_r.end.x, rect_manual_up.end.x)
+		cc_w = maxf(shifter_right_x - shifter_left_x, clampf(148.0 * hs, 138.0, 196.0))
+		cc_x = shifter_left_x
+	var cc_h: float = clampf(38.0 * hs, 34.0, 44.0)
+	var cc_y: float = shift_y - cc_h - 6.0
+	var cc_btn_w: float = clampf(cc_h, 34.0, 44.0)
+	_slot_cruise_pill = Rect2(cc_x, cc_y, cc_w, cc_h)
+	_slot_cruise_minus = Rect2(cc_x + 3.0, cc_y + 2.0, cc_btn_w, cc_h - 4.0)
+	_slot_cruise_plus = Rect2(cc_x + cc_w - cc_btn_w - 3.0, cc_y + 2.0, cc_btn_w, cc_h - 4.0)
 
+	# 7. Symmetric 2-Row Left Primary Action Cluster (100% exact diameter r_circ shared with Right Cluster!)
+	var r_circ: float = clampf(54.0 * hs, 44.0, 62.0) if compact_aspect else clampf(62.0 * hs, 48.0, 70.0)
+	var r_gap: float = clampf((8.0 if compact_aspect else 10.0) * hs, 6.0, 12.0)
+	var left_circ: float = r_circ
+	var left_gap: float = r_gap
+	var left_anchor_y: float = (turn_y - 10.0) if steer_side_left else ((cc_y - 8.0) if cruise_active else (shift_y - 10.0))
+	var fps_on: bool = (ProfileState != null and ProfileState.show_fps_counter)
+	var left_min_top: float = maxf((rect_fps_badge.end.y + 4.0) if (compact_aspect and fps_on) else (rect_clock.end.y + 8.0), 188.0)
+	var row2_y: float = left_anchor_y - left_circ
+	var row1_y: float = row2_y - left_circ - left_gap
+	if row1_y < left_min_top:
+		var avail_left_h: float = maxf(92.0, left_anchor_y - left_min_top)
+		left_gap = clampf(avail_left_h - left_circ * 2.0, 4.0, left_gap)
+		if left_circ * 2.0 + left_gap > avail_left_h:
+			left_gap = 4.0
+			left_circ = clampf((avail_left_h - left_gap) * 0.5, 36.0, left_circ)
+			r_circ = left_circ
+		row2_y = left_anchor_y - left_circ
+		row1_y = row2_y - left_circ - left_gap
+
+	# Row 1: Lights, Flash High Beam (100% full r_circ), Hazard
+	if hide_aux:
+		rect_lights = Rect2()
+		rect_flash_beam = Rect2()
+		rect_hazard = Rect2(pad_l, row1_y, left_circ, left_circ)
+	else:
+		rect_lights = Rect2(pad_l, row1_y, left_circ, left_circ)
+		rect_flash_beam = Rect2(pad_l + (left_circ + left_gap), row1_y, left_circ, left_circ)
+		rect_hazard = Rect2(pad_l + (left_circ + left_gap) * 2.0, row1_y, left_circ, left_circ)
+
+	# Row 2: Clean drawer toggle, Horn(s), compact >/< toggle & Safety Auto-Surface Rescue
+	rect_clean_drawer_left = Rect2(pad_l, row2_y, left_circ, left_circ)
 	if rect_horn_btns.size() != 3:
 		rect_horn_btns = [Rect2(), Rect2(), Rect2()]
-	var horn_base_x: float = pad_l + ((left_circ + 8.0) if (hud_clean_mode and clean_expand_left) else 0.0)
+	var horn_base_x: float = pad_l + ((left_circ + left_gap) if (hud_clean_mode and clean_expand_left) else 0.0)
 	var toggle_sz: float = clampf((38.0 if compact_aspect else 42.0) * hs, 32.0, 48.0)
-	var toggle_y: float = row3_y + (left_circ - toggle_sz) * 0.5
+	var toggle_y: float = row2_y + (left_circ - toggle_sz) * 0.5
 	if horn_row_expanded:
 		var h_gap: float = 8.0
 		for hi: int in range(3):
-			rect_horn_btns[hi] = Rect2(horn_base_x + float(hi) * (left_circ + h_gap), row3_y, left_circ, left_circ)
+			rect_horn_btns[hi] = Rect2(horn_base_x + float(hi) * (left_circ + h_gap), row2_y, left_circ, left_circ)
 		rect_horn_toggle = Rect2(horn_base_x + 3.0 * (left_circ + h_gap), toggle_y, toggle_sz, toggle_sz)
 		rect_horn = rect_horn_btns[clampi(selected_horn_idx, 0, 2)]
 	else:
-		rect_horn_btns[0] = Rect2(horn_base_x, row3_y, left_circ, left_circ)
+		rect_horn_btns[0] = Rect2(horn_base_x, row2_y, left_circ, left_circ)
 		rect_horn_btns[1] = Rect2()
 		rect_horn_btns[2] = Rect2()
 		rect_horn_toggle = Rect2(horn_base_x + left_circ + 8.0, toggle_y, toggle_sz, toggle_sz)
 		rect_horn = rect_horn_btns[0]
 
-	# Safety Auto-Surface: pulsing crimson Rescue on left edge when tipped / stuck / empty / disabled
-	_slot_rescue_auto = Rect2(pad_l + left_circ + left_gap, row2_y, left_circ, left_circ)
+	# Safety Auto-Surface: pulsing crimson Rescue cleanly right of horn_toggle (zero overlap vs Hazard/Horns)
+	_slot_rescue_auto = Rect2(rect_horn_toggle.end.x + left_gap, row2_y, left_circ, left_circ)
 
-	# 8. Right Primary Stack (2 rows of 3 thumb-sized discs below Mini-Map = 6 primary circles)
-	var r_circ: float = clampf(54.0 * hs, 44.0, 62.0) if compact_aspect else clampf(62.0 * hs, 48.0, 70.0)
-	var r_gap: float = clampf((8.0 if compact_aspect else 10.0) * hs, 6.0, 12.0)
+	# 8. Right Primary Stack (2 rows of 3 thumb-sized discs below Mini-Map = 6 primary circles, exact r_circ)
 	var r_y1: float = rect_minimap.end.y + (6.0 if compact_aspect else 10.0)
 	var r_y2: float = r_y1 + r_circ + r_gap
 	var r_row_w: float = 3.0 * r_circ + 2.0 * r_gap
@@ -391,25 +417,13 @@ func update_layout(
 	rect_more_drawer = Rect2(r_x0 + (r_circ + r_gap) * 2.0, r_y2, r_circ, r_circ)
 	rect_right_drawer_toggle = rect_more_drawer
 
-	# Cruise Control Floating Pill & Auto Reverse Camera PiP (docked below rect_cluster_pill, clear of Right PiP)
-	var cc_w: float = clampf(174.0 * hs, 160.0, 192.0) if compact_aspect else clampf(184.0 * hs, 168.0, 208.0)
-	var cc_h: float = clampf(35.0 * hs, 32.0, 40.0) if compact_aspect else clampf(37.0 * hs, 34.0, 42.0)
-	var cc_right_limit: float = (minf(rect_minimap.position.x - 10.0, rect_pip_mirror.position.x - 8.0) if pip_active else (rect_minimap.position.x - 10.0))
-	var cc_x: float = rect_cluster_pill.position.x + (rect_cluster_pill.size.x - cc_w) * 0.5
-	var cc_min_x: float = (mirror_clear_x + 8.0) if pip_active else (748.0 if (compact_aspect and cc_right_limit - cc_w >= 748.0) else (mirror_clear_x + 8.0))
-	cc_x = clampf(cc_x, cc_min_x, maxf(cc_min_x, cc_right_limit - cc_w))
-	var cc_y: float = rect_cluster_pill.end.y + 6.0
-	var cc_btn_w: float = clampf(cc_h + 4.0, 36.0, 46.0)
-	_slot_cruise_pill = Rect2(cc_x, cc_y, cc_w, cc_h)
-	_slot_cruise_minus = Rect2(cc_x + 3.0, cc_y + 2.0, cc_btn_w, cc_h - 4.0)
-	_slot_cruise_plus = Rect2(cc_x + cc_w - cc_btn_w - 3.0, cc_y + 2.0, cc_btn_w, cc_h - 4.0)
-
+	# Auto Reverse Camera PiP (docked below rect_cluster_pill, clear of Mini-Map)
 	var rev_w: float = clampf(248.0 * hs, 210.0, 268.0) if compact_aspect else clampf(276.0 * hs, 234.0, 304.0)
 	var rev_h: float = clampf(146.0 * hs, 124.0, 158.0) if compact_aspect else clampf(162.0 * hs, 138.0, 178.0)
 	var rev_x: float = clampf(rect_cluster_pill.position.x + (rect_cluster_pill.size.x - rev_w) * 0.5, mirror_clear_x + 8.0, rect_minimap.position.x - 10.0 - rev_w)
 	rect_reverse_cam = Rect2(rev_x, rect_cluster_pill.end.y + 8.0, rev_w, rev_h)
 
-	# More (...) 2-Row 5+4 Utility Drawer (strictly clear of turn_l/turn_r, reverse_cam & all 8 3D switches!)
+	# More (...) 2-Row 5+4 Utility Drawer (strictly clear of turn_l/turn_r, cruise_pill, reverse_cam & all 8 3D switches!)
 	var want_u: float = clampf(50.0 * hs, 42.0, 56.0) if compact_aspect else clampf(54.0 * hs, 44.0, 58.0)
 	var u_gap: float = clampf((6.0 if compact_aspect else 7.0) * hs, 5.0, 7.0)
 	var u_px: float = 7.0
@@ -418,7 +432,7 @@ func update_layout(
 	var util_circ: float = want_u
 	if more_drawer_expanded:
 		if pip_active: util_y = maxf(util_y, rect_pip_mirror.end.y + 4.0 + u_py)
-		var more_max_bottom: float = minf(410.0, turn_y - 8.0) if (not steer_side_left) else 410.0
+		var more_max_bottom: float = minf(410.0, turn_y - 8.0) if (not steer_side_left) else minf(410.0, (cc_y - 6.0) if cruise_active else (shift_y - 8.0))
 		var avail_h: float = more_max_bottom - u_py - util_y
 		var dock_left: bool = (avail_h < 2.0 * 42.0 + u_gap)
 		var u_x0: float = 0.0
@@ -427,7 +441,7 @@ func update_layout(
 			if pip_active: util_y = maxf(util_y, rect_pip_mirror.end.y + 4.0 + u_py)
 			util_circ = clampf(minf(want_u, (410.0 - u_py - util_y - u_gap) * 0.5), 42.0, 52.0)
 			var u_row_w_l: float = 5.0 * util_circ + 4.0 * u_gap
-			var right_lim: float = minf(r_x0 - 12.0, rect_turn_l.position.x - 10.0) if (not steer_side_left) else (r_x0 - 12.0)
+			var right_lim: float = minf(r_x0 - 12.0, rect_turn_l.position.x - 10.0) if (not steer_side_left) else (minf(r_x0 - 12.0, cc_x - 10.0) if cruise_active else (r_x0 - 12.0))
 			u_x0 = maxf(pad_l + 8.0, right_lim - u_row_w_l - u_px)
 		else:
 			util_circ = clampf(minf(want_u, (avail_h - u_gap) * 0.5), 42.0, 56.0)

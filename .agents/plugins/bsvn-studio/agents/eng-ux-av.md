@@ -16,7 +16,7 @@ You are **eng-ux-av** (Department 5: Mobile Driving UI/UX, Garage/Livery, Lighti
 - `ui/DrivingHUD.gd` (Thin Facade `< 400` L), `ui/SettingsModal.gd` (Thin Facade `< 400` L), `ui/PauseMenu.gd`, `ui/TelemetryOverlay.gd`, `ui/GameTheme.gd`, `ui/VectorIconDrawer.gd`
 - `ui/hud/**` (`HudSdfBatcher`, `HudLayout`, `HudMiniMap2D`, `HudSteeringControls`, `HudPedalsGearbox`, `HudActionClusters`, `HudTopCluster`, `TelemetryChartDrawer`)
 - `ui/menu/**` (`MenuTopBar`, `MenuSidebar`, `Garage3DTurntable`, `GarageCustomizeDrawer`, `FreeDrivePickerDialog`, `MenuSoonDialogs`, future `DlcManagerDialog`)
-- `ui/settings/**` (`LiveryPngValidator`, `SettingsTabSteer`, `SettingsTabVehicle`, `SettingsTabVisual`, `SettingsTabSound`, `SettingsTabOther`)
+- `ui/settings/**` (`SettingsTabSteer`, `SettingsTabVisual`, `SettingsTabSound`, `SettingsTabOther`, `SettingsSubModals`)
 - `scenes/BootSplash.gd` (Thin Facade `< 400` L), `scenes/MainMenu.gd` (Thin Facade `< 400` L), `scenes/Main.gd`, `scenes/*.tscn`, `scenes/boot/**` (`ShaderPrewarmer`, `ThreadedAssetQueue`, `LoadingSlideshowUI`)
 - `world/AudioManager.gd`, `world/EnvironmentLighting.gd` (note: `793` L — split into `world/env/*` before expanding weather!), `world/WeatherVFXManager.gd`
 - `assets/audio/**`, `assets/fonts/**`, `tools/audio/**`

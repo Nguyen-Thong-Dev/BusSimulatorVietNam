@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Commercial Sculpted 72px Top Header Bar, 9-Slice Skin Batcher & HD Icon Atlas Helper (v0.1.19)
+# Commercial Sculpted 72px Top Header Bar, 9-Slice Skin Batcher & HD Icon Atlas Helper (v0.1.25)
 # Submodule of scenes/MainMenu.gd (ADR-0007 Thin Facade Refactor).
 # - Full-bleed 0..vp.x satin-slate TopBar with safe-area padding strictly on inner TopBarMargin
 # - SkinBatchLayer draws all 9-slice StyleBoxTexture panels/buttons grouped by texture + ALL
@@ -188,6 +188,7 @@ class SkinBatchLayer extends Control:
 
 
 var top_bar: PanelContainer = null
+var btn_dlc: Button = null
 var btn_lang: Button = null
 var btn_settings: Button = null
 
@@ -196,7 +197,6 @@ var _lbl_player_name: Label = null
 var _lbl_balance: Label = null
 var _buttons: Array[Button] = []
 var _panels: Array[PanelContainer] = []
-
 
 static func create_shared_styles() -> Dictionary:
 	var packed: Dictionary = _build_runtime_skin_atlas()
@@ -231,7 +231,6 @@ static func create_shared_styles() -> Dictionary:
 	for variant: String in ["steel", "steel_hover", "steel_pressed", "amber", "amber_hover", "emerald", "emerald_hover", "cobalt", "violet", "magenta", "crimson", "crimson_hover"]:
 		styles["btn_" + variant] = _make_atlas_button(atlas_tex, regions, variant, 12.0, 8.0)
 	return styles
-
 
 static func _build_runtime_skin_atlas() -> Dictionary:
 	var names: Array[String] = [
@@ -276,7 +275,6 @@ static func _build_runtime_skin_atlas() -> Dictionary:
 		return {"tex": null, "regions": {}}
 	return {"tex": ImageTexture.create_from_image(atlas_img), "regions": regions}
 
-
 static func _make_atlas_panel(atlas_tex: Texture2D, regions: Dictionary, fn: String, kind: String, margin_px: float, expand_px: float, pad_x: float, pad_y: float) -> StyleBox:
 	if atlas_tex != null and regions.has(fn):
 		var sbt: StyleBoxTexture = StyleBoxTexture.new()
@@ -290,7 +288,6 @@ static func _make_atlas_panel(atlas_tex: Texture2D, regions: Dictionary, fn: Str
 		sbt.content_margin_top = pad_y; sbt.content_margin_bottom = pad_y
 		return sbt
 	return GameTheme.make_skin_panel(kind, pad_x, pad_y)
-
 
 static func _make_atlas_button(atlas_tex: Texture2D, regions: Dictionary, variant: String, pad_x: float, pad_y: float) -> StyleBox:
 	var fn: String = "skin_btn_" + variant + ".png"
@@ -307,7 +304,6 @@ static func _make_atlas_button(atlas_tex: Texture2D, regions: Dictionary, varian
 		return sbt
 	return GameTheme.make_skin_button(variant, pad_x, pad_y)
 
-
 static func make_empty_pad(l: float, t: float, r: float, b: float) -> StyleBoxEmpty:
 	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
 	sb.content_margin_left = l
@@ -315,7 +311,6 @@ static func make_empty_pad(l: float, t: float, r: float, b: float) -> StyleBoxEm
 	sb.content_margin_right = r
 	sb.content_margin_bottom = b
 	return sb
-
 
 static func _make_soon_pill_style(atlas_tex: Texture2D, regions: Dictionary) -> StyleBox:
 	var fn: String = "skin_panel_inset.png"
@@ -328,7 +323,6 @@ static func _make_soon_pill_style(atlas_tex: Texture2D, regions: Dictionary) -> 
 		sbt.modulate_color = Color(0.08, 0.10, 0.14, 0.76)
 		return sbt
 	return GameTheme.make_panel_box(Color(0.06, 0.08, 0.12, 0.65), Color(1.0, 1.0, 1.0, 0.18), 6, 1, 7.0, 2.0, 0)
-
 
 static func make_batched_btn(
 	batcher: SkinBatchLayer,
@@ -360,7 +354,6 @@ static func make_batched_btn(
 		batcher.register_button(btn, norm, hov, prs, act_n, act_h)
 	return btn
 
-
 static func make_skin_btn(
 	text: String,
 	variant: String,
@@ -377,7 +370,6 @@ static func make_skin_btn(
 	GameTheme.apply_skin_button(btn, variant, font_sz, use_display, pad_x, pad_y)
 	track_list.append(btn)
 	return btn
-
 
 static func make_icon_btn(
 	icon_name: String,
@@ -404,7 +396,6 @@ static func make_icon_btn(
 	track_list.append(btn)
 	return btn
 
-
 static func attach_left_icon(
 	btn: Button,
 	icon_name: String,
@@ -425,7 +416,6 @@ static func attach_left_icon(
 	btn.add_theme_color_override("icon_hover_color", Color(1.0, 1.0, 1.0, 1.0))
 	btn.add_theme_color_override("icon_pressed_color", Color(1.0, 0.96, 0.88, 1.0))
 
-
 static func set_segmented_highlight(btns: Array[Button], active_idx: int, styles: Dictionary) -> void:
 	var sb_on: StyleBox = styles.get("btn_amber", null) as StyleBox
 	var sb_on_h: StyleBox = styles.get("btn_amber_hover", null) as StyleBox
@@ -438,13 +428,11 @@ static func set_segmented_highlight(btns: Array[Button], active_idx: int, styles
 		btns[i].add_theme_stylebox_override("hover", sb_on_h if active else sb_off_h)
 		btns[i].add_theme_stylebox_override("pressed", sb_on if active else sb_off_p)
 
-
 static func set_batched_segmented_highlight(batcher: SkinBatchLayer, btns: Array[Button], active_idx: int) -> void:
 	if batcher == null:
 		return
 	for i: int in range(btns.size()):
 		batcher.set_button_active(btns[i], i == active_idx)
-
 
 static func clear_tracked_buttons(btns: Array[Button]) -> void:
 	for b: Button in btns:
@@ -454,13 +442,11 @@ static func clear_tracked_buttons(btns: Array[Button]) -> void:
 				b.remove_theme_stylebox_override(st)
 	btns.clear()
 
-
 static func clear_tracked_panels(panels: Array[PanelContainer]) -> void:
 	for p: PanelContainer in panels:
 		if p != null and is_instance_valid(p):
 			p.remove_theme_stylebox_override("panel")
 	panels.clear()
-
 
 static func clear_tracked_atlases(atlases: Array[AtlasTexture]) -> void:
 	for at: AtlasTexture in atlases:
@@ -468,13 +454,11 @@ static func clear_tracked_atlases(atlases: Array[AtlasTexture]) -> void:
 			at.atlas = null
 	atlases.clear()
 
-
 static func toggle_language() -> void:
 	GameTheme.emit_ui_sfx("ui_toggle")
 	if Localization != null:
 		var next_lang: String = Localization.LANG_EN if Localization.get_language() == Localization.LANG_VI else Localization.LANG_VI
 		Localization.set_language(next_lang, true)
-
 
 static func request_quit(host: Node, show_toast_cb: Callable) -> void:
 	GameTheme.emit_ui_sfx("ui_back")
@@ -485,7 +469,6 @@ static func request_quit(host: Node, show_toast_cb: Callable) -> void:
 		return
 	if host != null and host.is_inside_tree() and host.get_tree() != null:
 		host.get_tree().quit()
-
 
 func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, callbacks: Dictionary) -> void:
 	var sb_empty: StyleBox = styles.get("empty", null) as StyleBox
@@ -559,6 +542,15 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(top_spacer)
 
+	btn_dlc = make_batched_btn(batcher, styles, "DLC", "cobalt", Vector2(98.0, 54.0), 16, true, _buttons, "empty_btn_left")
+	btn_dlc.name = "DlcPacksButton"
+	btn_dlc.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn_dlc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_connect_cb(btn_dlc, callbacks, "open_dlc")
+	top_row.add_child(btn_dlc)
+	if batcher != null:
+		batcher.register_icon(btn_dlc, "tour_route", Color(0.97, 0.99, 1.0, 1.0), "left", 12.0, 22.0)
+
 	btn_lang = make_batched_btn(batcher, styles, "VI", "amber", Vector2(60.0, 54.0), 17, true, _buttons)
 	btn_lang.name = "LanguageToggleButton"
 	btn_lang.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -589,7 +581,6 @@ func build(chrome_root: Control, batcher: SkinBatchLayer, styles: Dictionary, ca
 	_connect_cb(btn_quit, callbacks, "quit")
 	top_row.add_child(btn_quit)
 
-
 func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top: float) -> void:
 	if top_bar != null:
 		top_bar.position = Vector2(0.0, safe_top)
@@ -598,18 +589,18 @@ func apply_layout(vp_sz: Vector2, safe_left: float, safe_right: float, safe_top:
 		_margin.add_theme_constant_override("margin_left", 16 + int(round(safe_left)))
 		_margin.add_theme_constant_override("margin_right", 16 + int(round(safe_right)))
 
-
 func apply_localized_texts(lang: String) -> void:
+	if btn_dlc != null:
+		var dlc_txt: String = Localization.t("menu_dlc_short") if Localization != null else "DLC"
+		btn_dlc.text = "DLC" if (dlc_txt.is_empty() or dlc_txt == "menu_dlc_short") else dlc_txt
 	if btn_lang != null:
 		btn_lang.text = "VI" if lang == "vi" else "EN"
-
 
 func refresh_profile(player_name: String, balance_vnd: int) -> void:
 	if _lbl_player_name != null:
 		_lbl_player_name.text = player_name
 	if _lbl_balance != null:
 		_lbl_balance.text = Localization.format_vnd(balance_vnd, true)
-
 
 func cleanup() -> void:
 	clear_tracked_buttons(_buttons)
@@ -618,9 +609,9 @@ func cleanup() -> void:
 	_lbl_player_name = null
 	_lbl_balance = null
 	top_bar = null
+	btn_dlc = null
 	btn_lang = null
 	btn_settings = null
-
 
 func _make_batched_icon_btn(batcher: SkinBatchLayer, styles: Dictionary, icon_name: String, variant: String, min_sz: Vector2, pad_px: float, tint: Color = Color(0.97, 0.98, 1.0, 1.0)) -> Button:
 	var btn: Button = make_batched_btn(batcher, styles, "", variant, min_sz, 14, false, _buttons, "empty")
@@ -628,12 +619,10 @@ func _make_batched_icon_btn(batcher: SkinBatchLayer, styles: Dictionary, icon_na
 		batcher.register_icon(btn, icon_name, tint, "center", pad_px)
 	return btn
 
-
 func _connect_cb(btn: Button, callbacks: Dictionary, key: String) -> void:
 	var cb: Variant = callbacks.get(key, null)
 	if cb is Callable and (cb as Callable).is_valid():
 		btn.pressed.connect(cb as Callable)
-
 
 func _connect_soon_cb(btn: Button, callbacks: Dictionary, desc_key: String) -> void:
 	var cb: Variant = callbacks.get("soon", null)

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# ProfileState Dictionary Serialization, Deserialization & Type-Safe Sanitizers (v0.1.23 — ADR-0007)
+# ProfileState Dictionary Serialization, Deserialization & Type-Safe Sanitizers (v0.1.25 — ADR-0007)
 # Keeps core/ProfileState.gd comfortably below the 800-line ceiling while preserving 100%
 # SAVE_VERSION = 3 roundtrip & legacy v1/v2 backward-compatibility parity.
 
@@ -192,11 +192,10 @@ static func apply_from_dictionary(ps: Node, d: Dictionary) -> void:
 	ps.onboarding_hints_done = loaded_hints
 
 	ps.auto_cancel_blinker = safe_bool(d, "auto_cancel_blinker", ps.DEFAULT_AUTO_CANCEL_BLINKER)
-	var loaded_real: String = safe_string(d, "simulation_realism", ps.DEFAULT_SIMULATION_REALISM).strip_edges().to_lower()
-	ps.simulation_realism = loaded_real if loaded_real in ["realistic", "basic", "custom"] else ps.DEFAULT_SIMULATION_REALISM
-	ps.realism_fuel_burn = safe_bool(d, "realism_fuel_burn", ps.DEFAULT_REALISM_FUEL_BURN)
-	ps.realism_air_brake_overheat = safe_bool(d, "realism_air_brake_overheat", ps.DEFAULT_REALISM_AIR_BRAKE_OVERHEAT)
-	ps.realism_traffic_fines = safe_bool(d, "realism_traffic_fines", ps.DEFAULT_REALISM_TRAFFIC_FINES)
+	ps.simulation_realism = ps.DEFAULT_SIMULATION_REALISM
+	ps.realism_fuel_burn = true
+	ps.realism_air_brake_overheat = true
+	ps.realism_traffic_fines = true
 	ps.steer_auto_center_speed = clampf(safe_float(d, "steer_auto_center_speed", ps.DEFAULT_STEER_AUTO_CENTER_SPEED), 0.30, 2.00)
 	ps.pedal_sensitivity = clampf(safe_float(d, "pedal_sensitivity", ps.DEFAULT_PEDAL_SENSITIVITY), 0.40, 1.60)
 	ps.gyro_invert = safe_bool(d, "gyro_invert", ps.DEFAULT_GYRO_INVERT)
