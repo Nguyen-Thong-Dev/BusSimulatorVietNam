@@ -15,6 +15,11 @@ Enforces:
 6. 0-Emoji Gate: denies forbidden emoji/dingbat glyphs in repo code/data/docs writes.
 7. Asset-Only DLC Gate: denies code/script/binary files inside assets/packs/.
 8. Signing Secret Gate: denies writing Apple/Android signing secrets (.keystore/.jks/.p12/.mobileprovision) inside repo.
+9. Stage A Real-World Field Survey Gate (ADR-0008 Rev 5.2): before allowing write/edit on any v0.2.x map production
+   script (compile_*km*.py, build_*km*.py, build_seg*_km*.py), verifies on disk:
+   (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS coords, both Left/Right flanks);
+   (b) Real Street View dir in _staging/geo/streetview_* with >= 25 valid images (>= 800x500 px);
+   (c) Real DEM/OSM JSON (_staging/geo/*_real_geo.json) and z17 satellite image in _staging/geo/satellite/.
 
 Output contract (Antigravity PreToolUse):
 - Exit 0 and print strict camelCase JSON on stdout:
@@ -24,11 +29,13 @@ Output contract (Antigravity PreToolUse):
 import json
 import os
 import re
+import struct
 import sys
 
 
 REPO_ROOT = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
+    os.environ.get("BSVN_REPO_ROOT")
+    or os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
 )
 NORM_REPO = os.path.normcase(os.path.normpath(REPO_ROOT))
 
@@ -133,6 +140,24 @@ HEAVY_PY_EXEC_RE = re.compile(
 )
 MIN_NOTIFICATION_TIMEOUT_SEC = 1
 MAX_NOTIFICATION_TIMEOUT_SEC = 900
+
+# Stage A Field Survey Gate (ADR-0008 Rev 5.2)
+MAP_STAGE_SCRIPT_RE = re.compile(
+    r"^(?:"
+    r"tools/blender/world_vn/(?:compile|build)_(?:(?P<seg1>seg_?\d+)[_-])?(?P<km1>km\d+)[^/]*\.py|"
+    r"tools/map_pipeline/build_(?P<seg2>seg_?\d+)[_-](?P<km2>km\d+)[^/]*\.py"
+    r")$",
+    re.IGNORECASE,
+)
+MIN_BLUEPRINT_BYTES = 3072
+MIN_STREETVIEW_IMAGES = 25
+MIN_STREETVIEW_W = 800
+MIN_STREETVIEW_H = 500
+GPS_LAT_RE = re.compile(r"\b(?:[89]|1\d|2[0-4])\.\d{3,6}\b")
+GPS_LON_RE = re.compile(r"\b10[2-9]\.\d{3,6}\b")
+STOP_MARKER_RE = re.compile(r"(?i)\bstop\s*\d+\b")
+FLANK_LEFT_RE = re.compile(r"(?i)(?:\bleft\b|\bnw\b|bên trái|\btrái\b|tây bắc|lề trái)")
+FLANK_RIGHT_RE = re.compile(r"(?i)(?:\bright\b|\bse\b|bên phải|\bphải\b|đông nam|lề phải)")
 
 GODOT_EXAMPLE_PS51 = (
     "& 'C:\\BusSimulatorVietNam\\tools\\ci\\run_godot_guarded.ps1' "
@@ -306,6 +331,202 @@ def _check_run_command(args: dict):
     return None
 
 
+def _read_image_size(fpath: str):
+    """Pure-stdlib PNG/JPEG image dimension reader (zero external dependencies)."""
+    try:
+        with open(fpath, "rb") as f:
+            head = f.read(24)
+            if len(head) >= 24 and head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+                w, h = struct.unpack(">II", head[16:24])
+                return (int(w), int(h)) if w > 0 and h > 0 else None
+            if len(head) >= 2 and head[:2] == b"\xff\xd8":
+                f.seek(2)
+                sof_markers = {
+                    0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                    0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+                }
+                while True:
+                    b = f.read(1)
+                    if not b:
+                        return None
+                    while b == b"\xff":
+                        b = f.read(1)
+                        if not b:
+                            return None
+                    marker = b[0]
+                    if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                        continue
+                    seg_len_raw = f.read(2)
+                    if len(seg_len_raw) < 2:
+                        return None
+                    seg_len = struct.unpack(">H", seg_len_raw)[0]
+                    if seg_len < 2:
+                        return None
+                    if marker in sof_markers:
+                        sof = f.read(5)
+                        if len(sof) < 5:
+                            return None
+                        h, w = struct.unpack(">HH", sof[1:5])
+                        return (int(w), int(h)) if w > 0 and h > 0 else None
+                    f.seek(seg_len - 2, 1)
+    except OSError:
+        return None
+    return None
+
+
+def _norm_seg_token(seg_raw):
+    if not seg_raw:
+        return None
+    m = re.match(r"(?i)^seg_?(\d+)$", seg_raw)
+    if not m:
+        return seg_raw.lower()
+    return f"seg_{int(m.group(1)):02d}"
+
+
+def _matches_seg_and_km(name_lower: str, seg_norm, km_norm: str) -> bool:
+    if km_norm not in name_lower:
+        return False
+    if seg_norm is None:
+        return True
+    seg_compact = seg_norm.replace("_", "")
+    return (seg_norm in name_lower) or (seg_compact in name_lower)
+
+
+def _validate_blueprint_file(fpath: str) -> list:
+    issues = []
+    try:
+        size_b = os.path.getsize(fpath)
+    except OSError:
+        return ["cannot stat blueprint"]
+    if size_b < MIN_BLUEPRINT_BYTES:
+        issues.append(f"size {size_b} B < {MIN_BLUEPRINT_BYTES} B (3 KB)")
+    try:
+        text = open(fpath, "r", encoding="utf-8").read()
+    except OSError:
+        return ["cannot read blueprint"]
+    if "|" not in text or not STOP_MARKER_RE.search(text):
+        issues.append("missing Markdown Stop table ('Stop N' + '|')")
+    if not (GPS_LAT_RE.search(text) and GPS_LON_RE.search(text)):
+        issues.append("missing real Vietnam decimal GPS coordinates (lat + lon)")
+    if not (FLANK_LEFT_RE.search(text) and FLANK_RIGHT_RE.search(text)):
+        issues.append("missing explicit dual-flank Left/Right (Trai/Phai) coverage")
+    return issues
+
+
+def _check_map_stage_a_prereqs(rel: str):
+    """Real-time Stage A Field Survey Gate (ADR-0008 Rev 5.2) for map production scripts."""
+    m = MAP_STAGE_SCRIPT_RE.match(rel)
+    if not m:
+        return None
+    seg_norm = _norm_seg_token(m.group("seg1") or m.group("seg2"))
+    km_norm = (m.group("km1") or m.group("km2")).lower()
+    missing = []
+
+    # (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS, both Left/Right flanks)
+    bp_dir = os.path.join(REPO_ROOT, "docs", "studio", "blueprints")
+    bp_candidates = []
+    if os.path.isdir(bp_dir):
+        for fn in sorted(os.listdir(bp_dir)):
+            if fn.lower().endswith(".md") and _matches_seg_and_km(fn.lower(), seg_norm, km_norm):
+                bp_candidates.append(os.path.join(bp_dir, fn))
+    if not bp_candidates:
+        missing.append(f"Blueprint matching ({seg_norm or 'seg_*'}, {km_norm}) in docs/studio/blueprints/")
+    else:
+        best_issues = None
+        for bp_path in bp_candidates:
+            iss = _validate_blueprint_file(bp_path)
+            if not iss:
+                best_issues = []
+                break
+            if best_issues is None or len(iss) < len(best_issues):
+                best_issues = iss
+        if best_issues:
+            missing.append(f"Blueprint incomplete ({'; '.join(best_issues)})")
+
+    # (b) Real Street View directory in _staging/geo/streetview_* (>= 25 valid images >= 800x500 px)
+    geo_dir = os.path.join(REPO_ROOT, "_staging", "geo")
+    sv_dirs = []
+    if os.path.isdir(geo_dir):
+        for entry in sorted(os.listdir(geo_dir)):
+            full = os.path.join(geo_dir, entry)
+            el = entry.lower()
+            if not os.path.isdir(full) or not el.startswith("streetview"):
+                continue
+            if km_norm not in el:
+                continue
+            if seg_norm is not None and seg_norm != "seg_01":
+                if seg_norm not in el and seg_norm.replace("_", "") not in el:
+                    continue
+            sv_dirs.append(full)
+    if not sv_dirs:
+        missing.append(f"Street View directory matching _staging/geo/streetview_*{km_norm}*")
+    else:
+        is_legacy_seg01_km01 = (seg_norm in (None, "seg_01")) and (km_norm == "km01")
+        best_valid = -1
+        best_total = 0
+        for sd in sv_dirs:
+            total_imgs = 0
+            valid_imgs = 0
+            for fn in os.listdir(sd):
+                if not fn.lower().endswith((".png", ".jpg", ".jpeg")):
+                    continue
+                total_imgs += 1
+                dims = _read_image_size(os.path.join(sd, fn))
+                if dims is None:
+                    continue
+                w, h = dims
+                if (w >= MIN_STREETVIEW_W and h >= MIN_STREETVIEW_H) or (
+                    is_legacy_seg01_km01 and w >= 720 and h >= 720
+                ):
+                    valid_imgs += 1
+            if valid_imgs > best_valid:
+                best_valid = valid_imgs
+                best_total = total_imgs
+        if best_valid < MIN_STREETVIEW_IMAGES:
+            missing.append(
+                f"Street View captures too few/small ({best_valid} valid >=800x500 of {best_total} total; "
+                f"need >= {MIN_STREETVIEW_IMAGES} real captures)"
+            )
+
+    # (c) DEM/OSM _staging/geo/*_real_geo.json + z17 satellite in _staging/geo/satellite/
+    geo_jsons = []
+    if os.path.isdir(geo_dir):
+        for fn in sorted(os.listdir(geo_dir)):
+            fl = fn.lower()
+            if not fl.endswith("_real_geo.json"):
+                continue
+            if seg_norm is not None and seg_norm not in fl and seg_norm.replace("_", "") not in fl:
+                continue
+            full = os.path.join(geo_dir, fn)
+            if os.path.isfile(full) and os.path.getsize(full) >= 1024:
+                geo_jsons.append(full)
+    if not geo_jsons:
+        missing.append(f"DEM/OSM real geo JSON (_staging/geo/{seg_norm or '*'}*_real_geo.json)")
+
+    sat_dir = os.path.join(geo_dir, "satellite")
+    z17_found = False
+    if os.path.isdir(sat_dir):
+        for fn in os.listdir(sat_dir):
+            fl = fn.lower()
+            if "z17" in fl and fl.endswith((".jpg", ".jpeg", ".png")):
+                if os.path.getsize(os.path.join(sat_dir, fn)) >= 4096:
+                    z17_found = True
+                    break
+    if not z17_found:
+        missing.append("Esri z17 satellite imagery in _staging/geo/satellite/*z17*.{jpg,png}")
+
+    if missing:
+        return (
+            "deny",
+            f"Blocked by Stage A Field Survey Gate (ADR-0008 Rev 5.2): cannot write/edit '{rel}' before "
+            "completing Stage A real-world reconnaissance & Blueprint. Missing/invalid: "
+            + " | ".join(missing)
+            + ". Complete real Mapillary Street View (>=25-30+ photos >=800x500 covering both Left/Right flanks "
+            "& opposite direction where occluded), z17 satellite + DEM, and Blueprint first.",
+        )
+    return None
+
+
 def _check_file_write(args: dict):
     path_str = str(args.get("Path") or "")
     rel = _rel_in_repo(path_str)
@@ -328,6 +549,11 @@ def _check_file_write(args: dict):
                 f"Blocked by Asset-Only DLC Gate: '{rel}' cannot contain code, shader, script, "
                 "or binary files inside assets/packs/. Keep all scripts in the Base IPA/APK.",
             )
+
+    # Stage A Field Survey Gate (blocks map PBR/3D/corridor scripts before real-world survey + Blueprint)
+    stage_a_verdict = _check_map_stage_a_prereqs(rel)
+    if stage_a_verdict is not None:
+        return stage_a_verdict
 
     # 0-Emoji Gate on text writes inside the repo
     should_check_emoji = lower.endswith(EMOJI_CHECK_EXTS) or (

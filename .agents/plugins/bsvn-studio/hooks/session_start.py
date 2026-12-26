@@ -132,6 +132,22 @@ def _read_next_milestone() -> str:
     return ""
 
 
+def _read_map_stage_status() -> str:
+    mf = os.path.join(REPO_ROOT, "data", "routes", "rt01_saigon_dalat", "route_manifest.json")
+    if not os.path.isfile(mf):
+        return ""
+    try:
+        with open(mf, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        km = float(data.get("total_length_m", 0.0)) / 1000.0
+        secs = data.get("sectors") or []
+        co = secs[-1].get("connector_out", {}) if secs and isinstance(secs[-1], dict) else {}
+        s_out = float(co.get("s_m", km * 1000.0))
+        return f" | map=rt01_saigon_dalat {km:.2f}km (connector_out s={s_out:.0f}m)"
+    except Exception:
+        return ""
+
+
 def main() -> int:
     try:
         raw = sys.stdin.read()
@@ -151,17 +167,21 @@ def main() -> int:
     version = _read_version()
     git_info = _read_git_summary()
     size_info = _measure_mobile_size_status()
+    map_info = _read_map_stage_status()
     next_info = _read_next_milestone()
     msg = (
         f"[Bus Simulator Viet Nam Studio active] repo={REPO_ROOT} | version={version} | {git_info} | "
-        f"{size_info}{next_info}.{ws_note} "
-        "Fast-Boot (ADR-0007): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + AGENTS.md first "
-        "(<15 KB each), then SPRINT_BOARD.md, BUG_LEDGER.md, and relevant docs/studio/contracts/*.md. "
+        f"{size_info}{map_info}{next_info}.{ws_note} "
+        "Fast-Boot (ADR-0007 + ADR-0008 Rev 5.2): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + "
+        "docs/studio/MAP_PRODUCTION_STANDARD.md + AGENTS.md first (<15 KB each), then SPRINT_BOARD.md, BUG_LEDGER.md, "
+        "and relevant docs/studio/contracts/*.md. For ANY v0.2.x map km task, load skill `vietnam-map-production`! "
         "Sharded 3-Phase Waves up to 12 parallel subagents (disjoint Write Whitelists, model=inherit, post-wave git-diff check); "
         "Single Blender MCP lock belongs to art-blender-lead. "
         "Hard budgets: Base IPA/APK < 150 MB (Green<100 / Amber 100-124 / Red>=125 DLC .pck offload, asset-only <1.8 GB), "
-        "GDScript <=500/800 lines, Draw Calls < 350, 0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, "
-        "always invoke Godot via tools/ci/run_godot_guarded.ps1."
+        "GDScript <=500/800 lines, Draw Calls < 350, Map v2 1P Prims <= 330k / VRAM <= 230 MB, 0 city_blocks, "
+        "traffic lights STRICTLY BEFORE intersections, Stage 3+ 0 political/flags & 0 real brands (natural original VN names only), "
+        "Stage A dual-flank/dual-direction >=25-30+ Street View + z17 + DEM + Blueprint + survey_evidence SHA-256 hard-gated by pre_tool_guard & static_audit, "
+        "0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, always invoke Godot via tools/ci/run_godot_guarded.ps1."
     )
     out = {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
     sys.stdout.write(json.dumps(out, ensure_ascii=True))

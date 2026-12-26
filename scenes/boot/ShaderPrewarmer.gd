@@ -1,12 +1,12 @@
 extends RefCounted
 
-# Forward Mobile Shader Pre-Warmer (v0.2.0 Rev 3 — ADR-0007/ADR-0008 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.2.1 Rev 4 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
 #   up to 5 custom spatial .gdshader materials (asphalt, 3L splat, 4L splat, river water,
 #   and traffic countdown LED via ResourceLoader.exists guard)
-#   + 57 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01
-#   and rt01 trigger/GLB keys per AUDIT-V020-R3-P2-01 -> 0 cold misses across rt00 & rt01).
+#   + 65 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
+#   rt01 Rev 4 photoreal GLBs, PBR fences/MSE walls & tinted MultiMeshes -> 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
@@ -18,7 +18,7 @@ const SHADER_TRAFFIC_COUNTDOWN_PATH: String = "res://shaders/vn_traffic_countdow
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 57 StandardMaterial3D MaterialKey permutations (+ 4..5 custom spatial shaders = 61..62 entries)
+# 65 StandardMaterial3D MaterialKey permutations (+ 5 custom spatial shaders = 70 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -78,6 +78,13 @@ const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{"tr": 1, "sh": 0, "cm": 2},
 	{"albT": true, "norm": true, "ao": true, "uv2": false, "emis": true, "emisT": true, "eo": 1},
 	{"albT": true, "norm": true, "ao": true, "uv2": false, "emis": true, "emisT": true, "eo": 1, "vcol": true},
+	{"albT": true, "norm": true, "ao": true, "uv2": false, "emis": true, "emisT": true, "eo": 1, "cm": 2},
+	{"albT": true, "norm": true, "ao": true, "uv2": false, "vcol": true},
+	{"albT": true, "norm": true, "emis": true, "emisT": true, "eo": 1},
+	{"albT": true, "norm": true, "emis": true, "emisT": true, "eo": 1, "vcol": true},
+	{"albT": true, "norm": true, "cm": 2},
+	{"albT": true, "tr": 2, "cm": 2, "vcol": true},
+	{"albT": true, "ao": true, "uv2": false},
 ]
 
 var _dummy_tex: ImageTexture = null

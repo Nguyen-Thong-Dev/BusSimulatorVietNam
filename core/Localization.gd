@@ -21,6 +21,7 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0126": {"vi": "Xe Khách 45 Chỗ - v0.1.26", "en": "45-Seat Touring Coach - v0.1.26"},
 	"app_subtitle_v0127": {"vi": "Xe Khách 45 Chỗ - v0.1.27", "en": "45-Seat Touring Coach - v0.1.27"},
 	"app_subtitle_v020": {"vi": "Xe Khách 45 Chỗ - v0.2.0", "en": "45-Seat Touring Coach - v0.2.0"},
+	"app_subtitle_v021": {"vi": "Xe Khách 45 Chỗ - v0.2.1", "en": "45-Seat Touring Coach - v0.2.1"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
@@ -123,11 +124,28 @@ const STRINGS: Dictionary = {
 	"zone_mountain": {"vi": "Dốc Đèo 10%", "en": "10% Mountain Pass"},
 	"zone_highway": {"vi": "Quốc Lộ 4 Làn", "en": "4-Lane Highway"},
 	"zone_bxmd_moi": {"vi": "BX Miền Đông Mới", "en": "Mien Dong Terminal"},
-	"zone_xa_lo_ha_noi": {"vi": "Xa Lộ Hà Nội", "en": "Hanoi Highway"},
+	"zone_ga_suoi_tien": {"vi": "Ga Metro Suối Tiên", "en": "Suoi Tien Metro Station"},
+	"zone_xa_lo_ha_noi": {"vi": "Xa Lộ Hà Nội - Thống Nhất", "en": "Hanoi Hwy - Thong Nhat"},
+	"zone_kcn_binh_an": {"vi": "KCN Bình An - Đền Hùng", "en": "Binh An IP - Den Hung"},
+	"zone_gara_binh_an": {"vi": "Gara Ô Tô Bình An", "en": "Binh An Repair Garage"},
+	"zone_tram_xang_hiep_phu": {"vi": "Trạm Xăng Hiệp Phú 2", "en": "Hiep Phu 2 Fuel Station"},
+	"zone_binh_an_km1": {"vi": "Cửa Ngõ Bình An (Km 1)", "en": "Binh An Gateway (Km 1)"},
 	"zone_binh_an_fuel": {"vi": "Cây Xăng Bình An", "en": "Binh An Fuel Stop"},
 	"zone_tan_van": {"vi": "Ngã Ba Tân Vạn", "en": "Tan Van Curve"},
+	"zone_nga_ba_tan_van": {"vi": "Ngã Ba Tân Vạn (ĐT.743)", "en": "Tan Van Junction (DT.743)"},
+	"zone_tram_xang_nam_dong": {"vi": "Trạm Xăng Dầu Nam Đông", "en": "Nam Dong Fuel Station"},
+	"zone_icd_tan_van": {"vi": "Cảng Hàng Hóa Bến Sông", "en": "Ben Song Cargo Port"},
+	"zone_cau_vuot_tan_van": {"vi": "Cầu Vượt Tân Vạn", "en": "Tan Van Overpass"},
 	"zone_cau_dong_nai": {"vi": "Cầu Sông Đồng Nai", "en": "Dong Nai Bridge"},
+	"zone_cau_dong_nai_west": {"vi": "Đường Dẫn Cầu Đồng Nai", "en": "Dong Nai Bridge Approach"},
+	"zone_cau_song_dong_nai": {"vi": "Cầu Sông Đồng Nai", "en": "Dong Nai River Bridge"},
+	"zone_bien_hoa_eastbank": {"vi": "Bờ Đông TP. Biên Hòa", "en": "Bien Hoa East Bank"},
 	"zone_dong_nai_east": {"vi": "Bờ Đông Đồng Nai", "en": "Dong Nai East Bank"},
+	"zone_cau_vuot_vung_tau": {"vi": "Cầu Vượt Ngã Tư Vũng Tàu", "en": "Vung Tau Flyover"},
+	"zone_vong_xoay_vung_tau": {"vi": "Vòng Xoay Ngã Tư Vũng Tàu", "en": "Vung Tau Roundabout"},
+	"zone_tram_xang_bien_hoa": {"vi": "Trạm Xăng Dầu Đồng Nai Đông", "en": "Dong Nai East Fuel Station"},
+	"zone_kcn_bien_hoa": {"vi": "QL.1A - KCN Biên Hòa", "en": "QL.1A - Bien Hoa IP"},
+	"zone_tram_dung_bien_hoa": {"vi": "Trạm Dừng Nghỉ Biên Hòa", "en": "Bien Hoa Coach Rest Stop"},
 	"time_day": {"vi": "Ban Ngày", "en": "Day"},
 	"time_sunset": {"vi": "Hoàng Hôn", "en": "Sunset"},
 	"time_night": {"vi": "Ban Đêm", "en": "Night"},
@@ -433,7 +451,30 @@ const STRINGS: Dictionary = {
 	"field_rest_done": {"vi": "Đã nghỉ ngơi +6 giờ (%.0f:00)", "en": "Rested +6 hours (%.0f:00)"},
 	"field_bot_paid": {"vi": "ETC tự động: Trạm BOT (-%s đ)", "en": "ETC Auto-Pass: BOT Toll (-%s VND)"},
 	"poi_binh_an_repair_garage": {"vi": "Gara Sửa Chữa Xe Khách Bình An", "en": "Binh An Coach Repair Garage"},
+	"poi_bxmd_moi": {"vi": "Bến Xe Miền Đông Mới", "en": "New Mien Dong Terminal"},
 	"poi_bxmd_gate": {"vi": "Cổng Bến Xe Miền Đông Mới", "en": "New Mien Dong Terminal Gate"},
+	"poi_ga_suoi_tien": {"vi": "Ga Metro Bến Xe Suối Tiên", "en": "Suoi Tien Metro Station"},
+	"poi_bv_ung_buou_cs2": {"vi": "Bệnh Viện Đa Khoa Cơ Sở 2", "en": "General Hospital Campus 2"},
+	"poi_den_hung": {"vi": "Cổng & Đồi Rừng Đền Hùng", "en": "Hung Kings Memorial Gate"},
+	"poi_thong_nhat": {"vi": "Ngã Ba Đường Thống Nhất (KCN Bình An)", "en": "Thong Nhat Junction (Binh An IP)"},
+	"poi_gara_binh_an": {"vi": "Gara Ô Tô Bình An (Sửa Xe)", "en": "Binh An Coach Repair Garage"},
+	"poi_tram_xang_hiep_phu": {"vi": "Trạm Xăng Dầu Hiệp Phú 2", "en": "Hiep Phu 2 Fuel Station"},
+	"poi_tan_van_km2": {"vi": "Cửa Ngõ Tân Vạn (Quay Đầu Km 2.1)", "en": "Tan Van Gateway (Km 2.1 Turnaround)"},
+	"poi_nha_may_ngk_saigon": {"vi": "Nhà Máy Nước Giải Khát Sài Gòn", "en": "Saigon Beverage Plant"},
+	"poi_tong_kho_dai_an": {"vi": "Tổng Kho Đại An", "en": "Dai An Logistics Depot"},
+	"poi_binh_an_km1": {"vi": "Cửa Ngõ Bình An (Quay Đầu Km 1)", "en": "Binh An Gateway (Km 1 Turnaround)"},
+	"poi_nga_ba_tan_van": {"vi": "Ngã Ba Tân Vạn (ĐT.743)", "en": "Tan Van Junction (DT.743)"},
+	"poi_tram_xang_nam_dong": {"vi": "Trạm Xăng Dầu Nam Đông", "en": "Nam Dong Fuel Station"},
+	"poi_cang_ben_song": {"vi": "Cảng Hàng Hóa Bến Sông (ICD Tân Vạn)", "en": "Ben Song Cargo Port (ICD Tan Van)"},
+	"poi_cau_dong_nai_km3": {"vi": "Cầu Vượt Tân Vạn - Đường Dẫn Cầu Đồng Nai", "en": "Tan Van Overpass - Dong Nai Approach"},
+	"poi_cau_song_dong_nai": {"vi": "Cầu Sông Đồng Nai (453m)", "en": "Dong Nai River Bridge (453m)"},
+	"poi_bien_hoa_eastbank_km4": {"vi": "Cửa Ngõ TP. Biên Hòa (Quay Đầu Km 4.2)", "en": "Bien Hoa Gateway (Km 4.2 Turnaround)"},
+	"turnaround_km04": {"vi": "Cửa Ngõ TP. Biên Hòa — Quay Đầu Km 4.2", "en": "Bien Hoa Gateway — Km 4.2 Turnaround"},
+	"poi_cau_vuot_vung_tau": {"vi": "Cầu Vượt Ngã Tư Vũng Tàu", "en": "Vung Tau Junction Flyover"},
+	"poi_tram_xang_bien_hoa": {"vi": "Trạm Xăng Dầu Đồng Nai Đông", "en": "Dong Nai East Fuel Station"},
+	"poi_tram_dung_bien_hoa": {"vi": "Trạm Dừng Nghỉ Xe Khách Biên Hòa", "en": "Bien Hoa Coach Rest Stop"},
+	"poi_kcn_bien_hoa_km5": {"vi": "QL.1A / KCN Biên Hòa (Quay Đầu Km 5.2)", "en": "QL.1A / Bien Hoa IP (Km 5.2 Turnaround)"},
+	"turnaround_km05": {"vi": "QL.1A / KCN Biên Hòa — Quay Đầu Km 5.2", "en": "QL.1A / Bien Hoa IP — Km 5.2 Turnaround"},
 }
 
 const LOADING_TIPS_VI: Array[String] = [
@@ -509,16 +550,50 @@ func get_zone_label(zone_id: String) -> String:
 			return t("zone_highway")
 		"bxmd_moi":
 			return t("zone_bxmd_moi")
+		"ga_suoi_tien":
+			return t("zone_ga_suoi_tien")
 		"xa_lo_ha_noi":
 			return t("zone_xa_lo_ha_noi")
+		"kcn_binh_an":
+			return t("zone_kcn_binh_an")
+		"gara_binh_an":
+			return t("zone_gara_binh_an")
+		"tram_xang_hiep_phu":
+			return t("zone_tram_xang_hiep_phu")
+		"binh_an_km1":
+			return t("zone_binh_an_km1")
 		"binh_an_fuel":
 			return t("zone_binh_an_fuel")
 		"tan_van":
 			return t("zone_tan_van")
+		"nga_ba_tan_van":
+			return t("zone_nga_ba_tan_van")
+		"tram_xang_nam_dong":
+			return t("zone_tram_xang_nam_dong")
+		"icd_tan_van":
+			return t("zone_icd_tan_van")
+		"cau_vuot_tan_van":
+			return t("zone_cau_vuot_tan_van")
 		"cau_dong_nai":
 			return t("zone_cau_dong_nai")
+		"cau_dong_nai_west":
+			return t("zone_cau_dong_nai_west")
+		"cau_song_dong_nai":
+			return t("zone_cau_song_dong_nai")
+		"bien_hoa_eastbank":
+			return t("zone_bien_hoa_eastbank")
 		"dong_nai_east":
 			return t("zone_dong_nai_east")
+		"cau_vuot_vung_tau":
+			return t("zone_cau_vuot_vung_tau")
+		"vong_xoay_vung_tau":
+			return t("zone_vong_xoay_vung_tau")
+		"tram_xang_bien_hoa":
+			return t("zone_tram_xang_bien_hoa")
+		"kcn_bien_hoa":
+			return t("zone_kcn_bien_hoa")
+		"tram_dung_bien_hoa":
+			return t("zone_tram_dung_bien_hoa")
 		_:
 			var dyn_key: String = "zone_" + clean
 			if not clean.is_empty() and STRINGS.has(dyn_key):

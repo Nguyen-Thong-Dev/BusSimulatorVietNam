@@ -11,6 +11,7 @@ const _GC := preload("res://core/GameConstants.gd")
 const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd")
+const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 
 const NEAR_CORRIDOR_MAX_M: float = 200.0
 const NEAR_GRID_STEP_M: float = 16.0
@@ -18,16 +19,12 @@ const NEAR_CHUNK_TILE_M: float = 550.0
 const COLLISION_MAX_DIST_M: float = 135.0
 const SHOULDER_TAPER_M: float = 18.0
 const SHOULDER_RINGS: Array = [0.0, 2.5, 7.5, 13.5, 18.0]
-const ROAD_CLAMP_MARGIN_M: float = 6.5
+const ROAD_CLAMP_MARGIN_M: float = 8.0
 const ROAD_CLAMP_TAPER_M: float = 22.0
-const ROAD_CLAMP_DROP_M: float = 0.18
+const ROAD_CLAMP_DROP_M: float = 0.24
 const RAMP_SUPPRESS_DIST_M: float = 16.0
-const HERO_TERMINAL_PAD_R_M: float = 50.0
-const HERO_GAS_PAD_R_M: float = 28.0
-const HERO_GATE_PAD_R_M: float = 18.0
-const HERO_GARAGE_PAD_R_M: float = 24.0
-const HERO_PAD_DROP_M: float = 0.14
-const HERO_PAD_TAPER_M: float = 22.0
+const HERO_PAD_RULES: Array = _Catalog.HERO_PAD_RULES
+const HERO_PAD_DROP_M: float = 0.14; const HERO_PAD_TAPER_M: float = 22.0
 const RIVER_BED_DEPTH_M: float = 2.4
 const RIVER_BANK_TAPER_M: float = 16.0
 const RIVER_SPLAT_BAND_M: float = 28.0
@@ -68,7 +65,7 @@ func build_sector_terrain(parent: Node3D, sector_id: String, sector_data: Dictio
 	var bounds: Dictionary = _compute_edges_xz_bounds(edges)
 	var st_apron: SurfaceTool = SurfaceTool.new(); st_apron.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var col_faces: PackedVector3Array = PackedVector3Array()
-	var apron_tris: int = _emit_road_shoulder_aprons(st_apron, col_faces, road_graph, edges)
+	var apron_tris: int = _emit_road_shoulder_aprons(st_apron, col_faces, road_graph, edges, sector_data)
 	if apron_tris > 0:
 		_Mesher.commit_mesh_instance(st_apron, mat_terrain_4l, "terrain_4l", "DemNearTerrain", terrain_root, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, true, stats)
 	var grid_res: Dictionary = _emit_near_dem_grid(terrain_root, col_faces, road_graph, bounds, mat_terrain_4l, stats)
@@ -111,31 +108,37 @@ func _eval_sculpted_y(x: float, z: float, dem_y: float, near: Dictionary, rg: _R
 func _apply_road_clamp(y: float, road_q: Dictionary) -> float:
 	var dm: float = float(road_q["dist_m"]); var hw: float = float(road_q["half_w"]); var ry: float = float(road_q["road_y"])
 	if bool(road_q.get("bridge", false)):
-		return minf(y, lerpf(_water_y_m - RIVER_BED_DEPTH_M, y, _smoothstep(hw + 10.0, hw + 36.0, dm))) if dm <= hw + 36.0 else y
+		return minf(y, ry - 0.55) if dm <= hw + 4.0 else y
 	var cr: float = hw + ROAD_CLAMP_MARGIN_M; var low_y: float = minf(y, ry - ROAD_CLAMP_DROP_M)
 	if dm <= cr: return low_y
 	if dm <= cr + ROAD_CLAMP_TAPER_M: return lerpf(low_y, y, _smoothstep(cr, cr + ROAD_CLAMP_TAPER_M, dm))
 	return y
 
-func _emit_road_shoulder_aprons(st: SurfaceTool, col_faces: PackedVector3Array, rg: _RoadGraph, edges: Array[Dictionary]) -> int:
+func _emit_road_shoulder_aprons(st: SurfaceTool, col_faces: PackedVector3Array, rg: _RoadGraph, edges: Array[Dictionary], sector_data: Dictionary) -> int:
 	var tris: int = 0; var rcnt: int = SHOULDER_RINGS.size()
+	var raw_sh: Dictionary = _parse_edge_shoulders(sector_data)
 	for ed: Dictionary in edges:
 		if bool(ed.get("bridge", false)): continue
 		var eid: String = str(ed["id"]); var prof: String = str(ed.get("profile", "urban_4lane"))
 		var is_mainline: bool = bool(ed.get("is_mainline", false)); var is_side: bool = (prof == "side_road")
-		var base_sw: bool = (prof == "urban_4lane" or prof == "plaza_apron" or is_side)
+		var is_front: bool = (prof == "frontage_2lane"); var is_turn: bool = (prof == "turnaround_loop")
+		var base_sw: bool = (prof == "urban_4lane" or prof == "plaza_apron" or is_side or is_front or is_turn)
+		var sh_meta: Dictionary = raw_sh.get(eid, {}) as Dictionary
+		var is_gravel: bool = (str(sh_meta.get("sh", "brick")) == "gravel")
+		var sw_side: String = str(sh_meta.get("sw", "both"))
 		var sts: Array[Dictionary] = rg.generate_edge_stations(eid, 6.0)
 		if sts.size() < 2: continue
 		for side: float in [-1.0, 1.0]:
+			var side_sw: bool = (sw_side == "both") or (sw_side == "left" and side < 0.0) or (sw_side == "right" and side > 0.0)
 			var prev_r: PackedVector3Array = PackedVector3Array(); var prev_c: PackedColorArray = PackedColorArray()
 			for si: int in range(sts.size()):
 				var smp: Dictionary = sts[si]
 				var pos: Vector3 = smp["pos"] as Vector3; var rv: Vector3 = smp["right"] as Vector3; var uv: Vector3 = smp["up"] as Vector3
 				var hw: float = float(smp["width_m"]) * 0.5
 				var edge_p: Vector3 = pos + rv * (side * hw)
-				var has_sw: bool = base_sw and not ((is_mainline or is_side) and _is_branch_opening(rg, eid, edge_p, is_mainline))
-				var outer_ex: float = (2.28 if is_side else 2.68) if has_sw else -0.10
-				var y_off: float = 0.13 if has_sw else -0.16
+				var has_sw: bool = base_sw and side_sw and not ((is_mainline or is_side or is_front or is_turn) and _is_branch_opening(rg, eid, edge_p, is_mainline))
+				var outer_ex: float = (2.38 if is_side else 3.38) if has_sw else -0.35
+				var y_off: float = (-0.09 if is_gravel else 0.11) if has_sw else -0.04
 				var ep: Vector3 = pos + rv * (side * (hw + outer_ex)) + uv * y_off
 				var fr: Vector3 = Vector3(rv.x, 0.0, rv.z)
 				fr = fr.normalized() if fr.length_squared() > 1e-6 else Vector3.RIGHT
@@ -149,10 +152,10 @@ func _emit_road_shoulder_aprons(st: SurfaceTool, col_faces: PackedVector3Array, 
 						var ty: float = _apply_river_carve(wp.x, wp.z, _apply_hero_pads(wp.x, wp.z, sample_dem_raw_y(wp.x, wp.z)))
 						wy = lerpf(ep.y, ty, _smoothstep(0.0, SHOULDER_TAPER_M, dout))
 					var oth: Dictionary = rg.query_nearest_drivable_surface(Vector2(wp.x, wp.z), eid)
-					if bool(oth.get("found", false)): wy = _apply_road_clamp(wy, oth)
-					if ri > 0:
+					if bool(oth.get("found", false)) and not bool(oth.get("bridge", false)): wy = _apply_road_clamp(wy, oth)
+					if ri > 0 or not has_sw:
 						var any_r: Dictionary = rg.query_nearest_drivable_surface(Vector2(wp.x, wp.z))
-						if bool(any_r.get("found", false)) and not bool(any_r.get("bridge", false)) and float(any_r["dist_m"]) <= float(any_r["half_w"]) + 0.5:
+						if bool(any_r.get("found", false)) and not bool(any_r.get("bridge", false)) and float(any_r["dist_m"]) <= float(any_r["half_w"]) + 1.0:
 							wy = minf(wy, float(any_r["road_y"]) - ROAD_CLAMP_DROP_M)
 					row[ri] = Vector3(wp.x, wy, wp.z)
 					cols[ri] = _eval_splat_color(row[ri], dout, 1.0, _is_near_river_bank(wp.x, wp.z), _query_landuse_group(wp.x, wp.z))
@@ -160,7 +163,8 @@ func _emit_road_shoulder_aprons(st: SurfaceTool, col_faces: PackedVector3Array, 
 					for ri: int in range(rcnt - 1):
 						var p00: Vector3 = prev_r[ri]; var p01: Vector3 = prev_r[ri + 1]; var p10: Vector3 = row[ri]; var p11: Vector3 = row[ri + 1]
 						var pc: Vector2 = Vector2(0.25 * (p00.x + p01.x + p10.x + p11.x), 0.25 * (p00.z + p01.z + p10.z + p11.z))
-						if _is_under_opaque_road(rg, pc): continue
+						var oq: Dictionary = rg.query_nearest_drivable_surface(pc, eid)
+						if bool(oq.get("found", false)) and not bool(oq.get("bridge", false)) and float(oq["dist_m"]) <= float(oq["half_w"]) - 0.15: continue
 						_Mesher.add_quad_cw_with_collision(st, col_faces, p00, p10, p11, p01, Vector2(p00.x * 0.08, p00.z * 0.08), Vector2(p10.x * 0.08, p10.z * 0.08), Vector2(p11.x * 0.08, p11.z * 0.08), Vector2(p01.x * 0.08, p01.z * 0.08), prev_c[ri], cols[ri], cols[ri + 1], prev_c[ri + 1], Vector3.UP)
 						tris += 2
 				prev_r = row; prev_c = cols
@@ -206,7 +210,7 @@ func _emit_near_dem_grid(parent: Node3D, col_faces: PackedVector3Array, rg: _Roa
 			var p00: Vector3 = pts[i00]; var p10: Vector3 = pts[i10]; var p01: Vector3 = pts[i01]; var p11: Vector3 = pts[i11]
 			var pc_xz: Vector2 = Vector2(0.25 * (p00.x + p10.x + p01.x + p11.x), 0.25 * (p00.z + p10.z + p01.z + p11.z))
 			var min_d: float = minf(minf(dists[i00], dists[i10]), minf(dists[i01], dists[i11]))
-			if min_d <= 32.0 and _is_under_opaque_road(rg, pc_xz): continue
+			if min_d <= 36.0 and _is_under_opaque_road(rg, pc_xz): continue
 			var tkey: Vector2i = Vector2i(int(floor(pc_xz.x / NEAR_CHUNK_TILE_M)), int(floor(pc_xz.y / NEAR_CHUNK_TILE_M)))
 			if not tile_sts.has(tkey):
 				var nst: SurfaceTool = SurfaceTool.new(); nst.begin(Mesh.PRIMITIVE_TRIANGLES); tile_sts[tkey] = nst
@@ -307,12 +311,34 @@ func _parse_hero_pads(sector_data: Dictionary) -> void:
 		if not (hv is Dictionary): continue
 		var hd: Dictionary = hv as Dictionary
 		var kind: String = str(hd.get("asset_type", hd.get("asset", hd.get("id", "")))).to_lower()
-		var def_rad: float = HERO_TERMINAL_PAD_R_M if kind.contains("terminal") else (HERO_GAS_PAD_R_M if kind.contains("gas_station") else (HERO_GATE_PAD_R_M if kind.contains("bxmd_gate") else (HERO_GARAGE_PAD_R_M if kind.contains("repair_garage") else 0.0)))
+		var def_rad: float = 0.0
+		for rule: Variant in _Catalog.HERO_PAD_RULES:
+			var ra: Array = rule as Array
+			if kind.contains(str(ra[0])):
+				def_rad = float(ra[1]); break
 		var rad: float = float(hd["pad_radius_m"]) if hd.has("pad_radius_m") else def_rad
+		if rad <= 1.0: continue
 		var rp: Variant = hd.get("pos", null)
-		if rad > 1.0 and rp is Array and (rp as Array).size() >= 3:
+		if rp is Array and (rp as Array).size() >= 3:
 			var a: Array = rp as Array
 			_hero_pads.append({"xz": Vector2(float(a[0]), float(a[2])), "pad_y": float(a[1]) - HERO_PAD_DROP_M, "r": rad})
+		elif hd.has("x") and hd.has("z"):
+			var py: float = float(hd["y"]) if hd.has("y") else sample_dem_raw_y(float(hd["x"]), float(hd["z"]))
+			_hero_pads.append({"xz": Vector2(float(hd["x"]), float(hd["z"])), "pad_y": py - HERO_PAD_DROP_M, "r": rad})
+
+static func _parse_edge_shoulders(sector_data: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var gsrc: Dictionary = sector_data.get("road_graph", sector_data) as Dictionary
+	var raw_arr: Variant = gsrc.get("edges", sector_data.get("edges", []))
+	if raw_arr is Array:
+		for ev: Variant in (raw_arr as Array):
+			if ev is Dictionary and not str((ev as Dictionary).get("id", "")).is_empty():
+				var ed_d: Dictionary = ev as Dictionary
+				out[str(ed_d["id"])] = {
+					"sh": str(ed_d.get("outer_shoulder", "brick")).strip_edges().to_lower(),
+					"sw": str(ed_d.get("sidewalk_side", "both")).strip_edges().to_lower(),
+				}
+	return out
 
 func _apply_hero_pads(x: float, z: float, y: float) -> float:
 	if _hero_pads.is_empty(): return y

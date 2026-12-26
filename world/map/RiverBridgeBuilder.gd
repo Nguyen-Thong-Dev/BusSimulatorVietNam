@@ -13,7 +13,7 @@ const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 
-const DEFAULT_BRIDGE_GLB: String = "res://assets/world_vn/landmarks/hero_bridge_dong_nai_module.glb"
+const DEFAULT_BRIDGE_GLB: String = ""
 const DEFAULT_WATER_Y_M: float = 1.8
 const ALLUVIAL_TINT: Color = Color(0.24, 0.28, 0.20, 0.0)
 const TURQUOISE_TINT: Color = Color(0.11, 0.36, 0.40, 0.0)
@@ -155,14 +155,19 @@ func _build_bridges(
 		var deck_w: float = float(sp.get("deck_width_m", 20.0))
 		var wy: float = float(sp.get("water_y_m", DEFAULT_WATER_Y_M))
 		var glb_path: String = str(sp.get("glb_path", DEFAULT_BRIDGE_GLB)).strip_edges()
+		var emit_deck: bool = bool(sp.get("emit_procedural_deck", true))
+		var emit_piers: bool = bool(sp.get("emit_procedural_piers", true))
+		var emit_rails: bool = bool(sp.get("emit_procedural_rails", true))
 
 		var bnode: Node3D = Node3D.new()
 		bnode.name = "Bridge_%d" % b_idx
 		bridges_root.add_child(bnode)
 
-		var used_glb: bool = not glb_path.is_empty() and ResourceLoader.exists(glb_path) and _place_bridge_glb_spans(bnode, road_graph, eid, s0, s1, span_cnt, glb_path, stats)
+		var used_glb: bool = false
+		if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
+			used_glb = _place_bridge_glb_spans(bnode, road_graph, eid, s0, s1, span_cnt, glb_path, stats)
 		if not used_glb:
-			_build_procedural_bridge(bnode, road_graph, eid, s0, s1, span_cnt, deck_w, wy, road_mats, stats)
+			_build_procedural_bridge(bnode, road_graph, eid, s0, s1, span_cnt, deck_w, wy, road_mats, stats, emit_deck, emit_piers, emit_rails)
 		_build_bridge_collision(bnode, b_idx, road_graph, eid, s0, s1, deck_w)
 
 		var lstep: float = maxf(36.0, len_m / float(maxi(span_cnt * 2, 2)))
@@ -205,7 +210,7 @@ func _place_bridge_glb_spans(parent: Node3D, rg: _RoadGraph, eid: String, s0: fl
 			continue
 		inst.name = "BridgeSpan_%d" % i
 		var basis: Basis = Basis(rv, rv.cross(fwd).normalized(), -fwd).orthonormalized()
-		inst.transform = Transform3D(basis.scaled(Vector3(1.0, 1.0, clampf(clen / mod_len, 0.5, 2.0))), (pa + pb) * 0.5)
+		inst.transform = Transform3D(basis.scaled_local(Vector3(1.0, 1.0, clampf(clen / mod_len, 0.5, 2.0))), (pa + pb) * 0.5)
 		_set_glb_lod(inst, 780.0)
 		parent.add_child(inst)
 		stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
@@ -214,12 +219,15 @@ func _place_bridge_glb_spans(parent: Node3D, rg: _RoadGraph, eid: String, s0: fl
 
 func _build_procedural_bridge(
 	parent: Node3D, rg: _RoadGraph, eid: String, s0: float, s1: float,
-	span_cnt: int, deck_w: float, wy: float, road_mats: _Mats, stats: Dictionary
+	span_cnt: int, deck_w: float, wy: float, road_mats: _Mats, stats: Dictionary,
+	emit_deck: bool = true, emit_piers: bool = true, emit_rails: bool = true
 ) -> void:
 	var st_c: SurfaceTool = SurfaceTool.new()
 	var st_s: SurfaceTool = SurfaceTool.new()
 	st_c.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st_s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var has_concrete: bool = false
+	var has_steel: bool = false
 	var c_g: Color = Color(0.74, 0.73, 0.70, 1.0)
 	var c_p: Color = Color(0.66, 0.65, 0.62, 1.0)
 	var c_r: Color = Color(0.80, 0.83, 0.86, 1.0)
@@ -227,50 +235,60 @@ func _build_procedural_bridge(
 	var g_depth: float = 2.65
 	var g_hw: float = hw - 0.85
 
-	var sts: Array[Dictionary] = []
-	var s: float = s0
-	while s < s1 - 0.2:
-		sts.append(_sample_bridge(rg, eid, s))
-		s += 6.0
-	sts.append(_sample_bridge(rg, eid, s1))
+	if emit_deck or emit_rails:
+		var sts: Array[Dictionary] = []
+		var s: float = s0
+		while s < s1 - 0.2:
+			sts.append(_sample_bridge(rg, eid, s))
+			s += 6.0
+		sts.append(_sample_bridge(rg, eid, s1))
 
-	for i: int in range(sts.size() - 1):
-		var a: Dictionary = sts[i]; var b: Dictionary = sts[i + 1]
-		var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3
-		var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
-		var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3
-		var r_avg: Vector3 = (ra + rb).normalized()
-		var bl0: Vector3 = pa - ra * g_hw - ua * g_depth; var br0: Vector3 = pa + ra * g_hw - ua * g_depth
-		var bl1: Vector3 = pb - rb * g_hw - ub * g_depth; var br1: Vector3 = pb + rb * g_hw - ub * g_depth
-		var tl0: Vector3 = pa - ra * hw - ua * 0.08; var tr0: Vector3 = pa + ra * hw - ua * 0.08
-		var tl1: Vector3 = pb - rb * hw - ub * 0.08; var tr1: Vector3 = pb + rb * hw - ub * 0.08
-		var z0: Vector2 = Vector2.ZERO
-		_Mesher.add_quad_oriented(st_c, bl0, br0, br1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, Vector3.DOWN)
-		_Mesher.add_quad_oriented(st_c, bl0, tl0, tl1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, -r_avg)
-		_Mesher.add_quad_oriented(st_c, br0, br1, tr1, tr0, z0, z0, z0, z0, c_g, c_g, c_g, c_g, r_avg)
-		for side: float in [-1.0, 1.0]:
-			var rp0: Vector3 = pa + ra * (side * (hw - 0.14))
-			var rp1: Vector3 = pb + rb * (side * (hw - 0.14))
-			var mp: Vector3 = (rp0 + rp1) * 0.5
-			var sl: float = rp0.distance_to(rp1) + 0.04
-			var sf: Vector3 = (rp1 - rp0).normalized()
-			_Guardrails._emit_box_to_st(st_c, mp + ua * 0.18, r_avg, Vector3.UP, sf, Vector3(0.32, 0.36, sl), c_g)
-			_Guardrails._emit_box_to_st(st_s, mp + ua * 0.68, r_avg, Vector3.UP, sf, Vector3(0.10, 0.10, sl), c_r)
-			_Guardrails._emit_box_to_st(st_s, mp + ua * 1.12, r_avg, Vector3.UP, sf, Vector3(0.12, 0.10, sl), c_r)
-			_Guardrails._emit_box_to_st(st_s, rp0 + ua * 0.72, ra, Vector3.UP, a["forward"] as Vector3, Vector3(0.11, 0.86, 0.11), c_r)
+		for i: int in range(sts.size() - 1):
+			var a: Dictionary = sts[i]; var b: Dictionary = sts[i + 1]
+			var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3
+			var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
+			var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3
+			var r_avg: Vector3 = (ra + rb).normalized()
+			if emit_deck:
+				var bl0: Vector3 = pa - ra * g_hw - ua * g_depth; var br0: Vector3 = pa + ra * g_hw - ua * g_depth
+				var bl1: Vector3 = pb - rb * g_hw - ub * g_depth; var br1: Vector3 = pb + rb * g_hw - ub * g_depth
+				var tl0: Vector3 = pa - ra * hw - ua * 0.08; var tr0: Vector3 = pa + ra * hw - ua * 0.08
+				var tl1: Vector3 = pb - rb * hw - ub * 0.08; var tr1: Vector3 = pb + rb * hw - ub * 0.08
+				var z0: Vector2 = Vector2.ZERO
+				_Mesher.add_quad_oriented(st_c, bl0, br0, br1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, Vector3.DOWN)
+				_Mesher.add_quad_oriented(st_c, bl0, tl0, tl1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, -r_avg)
+				_Mesher.add_quad_oriented(st_c, br0, br1, tr1, tr0, z0, z0, z0, z0, c_g, c_g, c_g, c_g, r_avg)
+				has_concrete = true
+			if emit_rails:
+				for side: float in [-1.0, 1.0]:
+					var rp0: Vector3 = pa + ra * (side * (hw - 0.14))
+					var rp1: Vector3 = pb + rb * (side * (hw - 0.14))
+					var mp: Vector3 = (rp0 + rp1) * 0.5
+					var sl: float = rp0.distance_to(rp1) + 0.04
+					var sf: Vector3 = (rp1 - rp0).normalized()
+					_Guardrails._emit_box_to_st(st_c, mp + ua * 0.18, r_avg, Vector3.UP, sf, Vector3(0.32, 0.36, sl), c_g)
+					_Guardrails._emit_box_to_st(st_s, mp + ua * 0.68, r_avg, Vector3.UP, sf, Vector3(0.10, 0.10, sl), c_r)
+					_Guardrails._emit_box_to_st(st_s, mp + ua * 1.12, r_avg, Vector3.UP, sf, Vector3(0.12, 0.10, sl), c_r)
+					_Guardrails._emit_box_to_st(st_s, rp0 + ua * 0.72, ra, Vector3.UP, a["forward"] as Vector3, Vector3(0.11, 0.86, 0.11), c_r)
+				has_concrete = true
+				has_steel = true
 
-	var ds: float = (s1 - s0) / float(span_cnt)
-	for pi: int in range(1, span_cnt):
-		var smp: Dictionary = _sample_bridge(rg, eid, s0 + float(pi) * ds)
-		var p: Vector3 = smp["pos"] as Vector3; var rv: Vector3 = smp["right"] as Vector3; var fv: Vector3 = smp["forward"] as Vector3
-		var top_y: float = p.y - g_depth + 0.15; var bot_y: float = wy - 4.0
-		var ph: float = maxf(3.0, top_y - bot_y)
-		_Guardrails._emit_box_to_st(st_c, Vector3(p.x, top_y - 0.65, p.z), rv, Vector3.UP, fv, Vector3(deck_w - 1.4, 1.3, 3.0), c_p)
-		for px: float in [-hw * 0.48, hw * 0.48]:
-			_Guardrails._emit_box_to_st(st_c, Vector3(p.x, bot_y + ph * 0.5, p.z) + rv * px, rv, Vector3.UP, fv, Vector3(2.2, ph, 2.4), c_p)
+	if emit_piers:
+		var ds: float = (s1 - s0) / float(span_cnt)
+		for pi: int in range(1, span_cnt):
+			var smp: Dictionary = _sample_bridge(rg, eid, s0 + float(pi) * ds)
+			var p: Vector3 = smp["pos"] as Vector3; var rv: Vector3 = smp["right"] as Vector3; var fv: Vector3 = smp["forward"] as Vector3
+			var top_y: float = p.y - g_depth + 0.15; var bot_y: float = wy - 4.0
+			var ph: float = maxf(3.0, top_y - bot_y)
+			_Guardrails._emit_box_to_st(st_c, Vector3(p.x, top_y - 0.65, p.z), rv, Vector3.UP, fv, Vector3(deck_w - 1.4, 1.3, 3.0), c_p)
+			for px: float in [-hw * 0.48, hw * 0.48]:
+				_Guardrails._emit_box_to_st(st_c, Vector3(p.x, bot_y + ph * 0.5, p.z) + rv * px, rv, Vector3.UP, fv, Vector3(2.2, ph, 2.4), c_p)
+			has_concrete = true
 
-	_Mesher.commit_mesh_instance(st_c, road_mats.mat_median, "median", "BridgeConcreteStructure", parent, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, false, stats)
-	_Mesher.commit_mesh_instance(st_s, road_mats.mat_guardrail, "guardrail", "BridgeSteelRailings", parent, _Mats.VIS_RANGE_EDGE_BARRIERS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats)
+	if has_concrete:
+		_Mesher.commit_mesh_instance(st_c, road_mats.mat_median, "median", "BridgeConcreteStructure", parent, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, false, stats)
+	if has_steel:
+		_Mesher.commit_mesh_instance(st_s, road_mats.mat_guardrail, "guardrail", "BridgeSteelRailings", parent, _Mats.VIS_RANGE_EDGE_BARRIERS_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats)
 
 
 func _build_bridge_collision(parent: Node3D, b_idx: int, rg: _RoadGraph, eid: String, s0: float, s1: float, deck_w: float) -> void:
@@ -316,18 +334,23 @@ func _collect_bridge_specs(sector_id: String, sector_data: Dictionary, rg: _Road
 			var s0: float = float(bd.get("s_start_m", bd.get("s_start", 0.0)))
 			var s1: float = float(bd.get("s_end_m", bd.get("s_end", s0 + float(bd.get("length_m", 0.0)))))
 			if s1 > s0 + 5.0:
+				var glb_raw: Variant = bd.get("glb_path", DEFAULT_BRIDGE_GLB)
+				var glb_str: String = "" if glb_raw == null else str(glb_raw)
 				out.append({
 					"s_start_m": s0, "s_end_m": s1, "edge_id": str(bd.get("edge_id", "")),
 					"span_count": int(bd.get("span_count", maxi(1, int(round((s1 - s0) / 75.5))))),
 					"deck_width_m": float(bd.get("deck_width_m", bd.get("width_m", 20.0))),
 					"water_y_m": float(bd.get("water_y_m", sector_data.get("water_y_m", DEFAULT_WATER_Y_M))),
-					"glb_path": str(bd.get("glb_path", DEFAULT_BRIDGE_GLB)),
+					"glb_path": glb_str,
+					"emit_procedural_deck": bool(bd.get("emit_procedural_deck", true)),
+					"emit_procedural_piers": bool(bd.get("emit_procedural_piers", true)),
+					"emit_procedural_rails": bool(bd.get("emit_procedural_rails", true)),
 				})
 		return out
 	for ed: Dictionary in rg.get_sector_edges(sector_id):
 		if bool(ed.get("bridge", false)) and float(ed.get("length_m", 0.0)) > 5.0:
 			var lm: float = float(ed["length_m"])
-			out.append({"s_start_m": 0.0, "s_end_m": lm, "edge_id": str(ed["id"]), "span_count": maxi(1, int(round(lm / 75.5))), "deck_width_m": float(ed.get("width_m", 20.0)), "water_y_m": float(sector_data.get("water_y_m", DEFAULT_WATER_Y_M)), "glb_path": DEFAULT_BRIDGE_GLB})
+			out.append({"s_start_m": 0.0, "s_end_m": lm, "edge_id": str(ed["id"]), "span_count": maxi(1, int(round(lm / 75.5))), "deck_width_m": float(ed.get("width_m", 20.0)), "water_y_m": float(sector_data.get("water_y_m", DEFAULT_WATER_Y_M)), "glb_path": DEFAULT_BRIDGE_GLB, "emit_procedural_deck": true, "emit_procedural_piers": true, "emit_procedural_rails": true})
 	return out
 
 

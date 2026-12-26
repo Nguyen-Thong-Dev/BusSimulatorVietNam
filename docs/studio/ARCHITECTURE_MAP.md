@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `83` shipped domain submodules (`v0.2.0` Rev 3, `ADR-0007` + `ADR-0008 Rev 3`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `85` shipped domain submodules (`v0.2.1` Full `5.20 km` `seg_01`, `ADR-0007` + `ADR-0008 Rev 5.2`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.2.0`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.2.1`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -16,13 +16,13 @@ C:\BusSimulatorVietNam\
 |
 |-- core/                              # Autoloads & platform services (eng-platform-devops)
 |   |-- EventBus.gd                    # Frozen global signal bus
-|   |-- GameConstants.gd               # Frozen layers, enums, budgets & DlcPackStatus
+|   |-- GameConstants.gd (221 L)       # Frozen layers, enums, budgets (incl. Map v2 330k Prims / 230 MB VRAM & Stage 1-5 zones) & DlcPackStatus
 |   |-- DataCatalog.gd (98 L)          # Thin Facade -> core/registry/*
 |   |-- ProfileState.gd (533 L)        # Persistent user save (SAVE_VERSION = 3, per-bus fuel/hp, locked realistic defaults, controls, graphics, day/night, seat/mirror, music BGM & onboarding hints)
 |   |-- ProfileSerializer.gd (291 L)   # [v0.2.0] Extracted ProfileState dictionary serializer, locked-realistic, BGM & dynamic rt01 zone sanitizers
 |   |-- ProfileShaderCache.gd (124 L)  # [v0.1.22] Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (256 L)          # Thin Facade -> core/dlc/*
-|   |-- Localization.gd (547 L)        # Bilingual VI/EN lookup (377 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (622 L)        # Bilingual VI/EN lookup (418 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (245 L)               # Global tactile UI audio (5 WAVs) + 3-horn live preview (0.45s) + Master bus sync (8 dedicated players, 0 leaks)
 |   |-- MenuBgm.gd (345 L)             # [v0.1.26] Global Menu/Garage 3-track electronic BGM autoload (no-repeat shuffle, 1.5s crossfade, 0.8s fade-out, silent BootSplash/Main, 0 leaks)
 |   |-- registry/                      # [SHIPPED v0.1.17] BusRegistry (222), RouteRegistry (233), ContentRegistry (169)
@@ -52,13 +52,14 @@ C:\BusSimulatorVietNam\
 |   |-- env/                           # [v0.1.22 — 2 submodules]: EnvSkyPresets (475), EnvQualityAA (269)
 |   |-- audio/                         # [v0.1.24 — 3 submodules]: AudioBusRig (171), AudioEngineLayer (489), AudioSfxLayer (468)
 |   |-- road/                          # [v0.1.22 — 7 submodules]:
-|   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (481), RoadSurfaceMesher (665),
+|   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (491), RoadSurfaceMesher (665),
 |   |                                  #   RoadCurbsTerrain (611), RoadGuardrailsSigns (545), RoadPropsMultiMesh (454),
 |   |                                  #   RouteCacheRebinder (160)
-|   |-- map/                           # [SHIPPED v0.2.0 Rev 3 — 8 submodules, ADR-0008 Rev 3]:
-|   |                                  #   RoadGraph (486), DemTerrainMesher (473), RiverBridgeBuilder (390),
-|   |                                  #   CityBlockMesher (497), StreetDetailMesher (377), SectorAssetBatcher (492),
-|   |                                  #   SectorBuilder (490), SectorStreamer (487)
+|   |-- map/                           # [v0.2.1 ADR-0008 Rev 5.2 — 9 submodules, ALL <= 500 L]:
+|   |                                  #   RoadGraph (487), DemTerrainMesher (499), RiverBridgeBuilder (413),
+|   |                                  #   CityBlockMesher (497, 0 boxes), StreetDetailMesher (487, 10 fence styles),
+|   |                                  #   SectorAssetCatalog (330, 133 GLBs / 45 aliases / 29 pads / collider+VIS rules),
+|   |                                  #   SectorAssetBatcher (465, 133 GLBs / 100m chunks / scaled_local + pitch_rad), SectorBuilder (496), SectorStreamer (487)
 |   |-- interact/                      # [SHIPPED v0.2.0 Rev 3 — 6 submodules, ADR-0008 Rev 3]:
 |   |                                  #   FieldInteractController (382), FuelPadTrigger (320), RepairBayTrigger (307),
 |   |                                  #   RestBayTrigger (339), BotLaneTrigger (377), TurnaroundZone (230)
@@ -94,10 +95,10 @@ C:\BusSimulatorVietNam\
 |   |-- MainMenu.tscn / .gd (362 L)    # Thin Facade -> ui/menu/* (TopBar DLC Manager, MenuBgm lifecycle & Android Back)
 |   |-- Main.tscn / .gd (754 L)        # Driving world coordinator (dual-mode rt00/rt01, FieldInteractController + RepairBay, Auto-Pause, Photo Mode, Full Map, Trip)
 |   |-- main/                          # [v0.2.0 — 1 submodule]: MainRescueAndTrip (145)
-|   `-- boot/                          # [v0.2.0 Rev 3 — 3 submodules]:
-|                                      #   ShaderPrewarmer (275), ThreadedAssetQueue (402), LoadingSlideshowUI (496)
+|   `-- boot/                          # [v0.2.1 — 3 submodules]:
+|                                      #   ShaderPrewarmer (282), ThreadedAssetQueue (402), LoadingSlideshowUI (496)
 |
-|-- shaders/ | data/ | assets/         # Shaders (+vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown), JSON manifests, assets (39.06 MB GREEN)
+|-- shaders/ | data/ | assets/         # Shaders (+vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown), JSON manifests, assets (51.77 MB GREEN; 133 World VN GLBs + 54 PBRs)
 |-- tests/
 |   |-- smoke/                         # [SHIPPED v0.1.17] test_core_smoke.gd (354 L, ~270 ms)
 |   |-- domains/                       # test_dlc_registry.gd, test_architecture_facades.gd,
@@ -106,12 +107,12 @@ C:\BusSimulatorVietNam\
 |   |                                  # test_v0122_settings_daynight_dlc.gd, test_v0123_onboarding_photo_map.gd,
 |   |                                  # test_v0124_audio_overhaul.gd, test_v0125_ui_streamline.gd,
 |   |                                  # test_v0126_menu_bgm.gd (308 L), test_v0127_cockpit_hud_ergonomics.gd (397 L),
-|   |                                  # test_v020_real_map_seg01.gd (510 L)
+|   |                                  # test_v020_real_map_seg01.gd (561 L)
 |   `-- audit/                         # Historical Wave 0-4 regression gates (preserved 100% passing)
 |-- tools/                             # CI (static_audit, run_godot_guarded), pipeline (build_dlc_packs, verify_bus_asset,
-|                                      # bake_route_cache, generate_ui_skins_and_icons), map_pipeline (v0.2.0 OSM+DEM),
+|                                      # bake_route_cache, generate_ui_skins_and_icons), map_pipeline (build_seg01_km01..05, extend_seg01_geo_to_km52),
 |                                      # blender/{bluesky_45,cockpit_v2,world_vn}, audio, studio workflows
-`-- docs/studio/                       # 2-Tier Living Context + blueprints/ (ADR-0008 Segment Blueprints)
+`-- docs/studio/                       # 2-Tier Living Context + MAP_PRODUCTION_STANDARD.md + blueprints/ (ADR-0008 Rev 5.2)
 ```
 
 ---

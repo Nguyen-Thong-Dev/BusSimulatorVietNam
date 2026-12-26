@@ -10,10 +10,10 @@ extends RefCounted
 
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
 
-const TEX_BUILDINGS_ALBEDO: String = "res://assets/world_vn/textures/vn_buildings_atlas_albedo.jpg"
-const TEX_BUILDINGS_EMISSIVE: String = "res://assets/world_vn/textures/vn_buildings_atlas_emissive.png"
-const TEX_CONCRETE_ARCH: String = "res://assets/world_vn/textures/vn_concrete_arch_albedo.jpg"
-const TEX_TREELINE_CURTAIN: String = "res://assets/world_vn/textures/vn_treeline_curtain_rgba.png"
+const TEX_BUILDINGS_ALBEDO: String = "res://assets/world_vn/textures/vn_facades_res_albedo.jpg"
+const TEX_BUILDINGS_EMISSIVE: String = "res://assets/world_vn/textures/vn_facades_res_emissive.png"
+const TEX_CONCRETE_ARCH: String = "res://assets/world_vn/textures/vn_materials_roof_albedo.jpg"
+const TEX_TREELINE_CURTAIN: String = "res://assets/world_vn/textures/vn_foliage_atlas_rgba.png"
 const TEX_FOLIAGE_FALLBACK: String = "res://assets/world_vn/textures/vn_foliage_atlas_rgba.png"
 
 const RING2_CHUNK_M: float = 220.0; const RING3_CHUNK_M: float = 550.0; const TREELINE_CHUNK_M: float = 400.0
@@ -35,8 +35,8 @@ const UV_ROOF_TERRACOTTA: Rect2 = Rect2(0.265, 0.515, 0.220, 0.220)
 const UV_ROOF_BLUE: Rect2 = Rect2(0.015, 0.515, 0.220, 0.220)
 const UV_ROOF_SILVER: Rect2 = Rect2(0.515, 0.885, 0.220, 0.105)
 const UV_ROOF_CONCRETE: Rect2 = Rect2(0.765, 0.880, 0.220, 0.055)
-const UV_ARCH_CONCRETE: Rect2 = Rect2(0.02, 0.02, 0.46, 0.46)
-const UV_ARCH_BALLAST: Rect2 = Rect2(0.04, 0.54, 0.12, 0.40)
+const UV_ARCH_CONCRETE: Rect2 = Rect2(0.515, 0.515, 0.470, 0.220)
+const UV_ARCH_BALLAST: Rect2 = Rect2(0.02, 0.02, 0.46, 0.46)
 
 const CONTAINER_PALETTE: Array[Color] = [
 	Color(0.68, 0.16, 0.14, 1.0), Color(0.14, 0.36, 0.62, 1.0),
@@ -68,13 +68,7 @@ func build_city_layers(
 
 	var sec_s0: float = float(sector_data.get("s_start_m", 0.0))
 	var acc: Dictionary = {"aabb": AABB(), "has_aabb": false, "blocks": 0, "tris": 0}
-	var bldg_alb: Texture2D = _load_tex(TEX_BUILDINGS_ALBEDO)
-	var bldg_emis: Texture2D = _load_tex(TEX_BUILDINGS_EMISSIVE)
-	var mat_r2: StandardMaterial3D = _make_building_mat(bldg_alb, bldg_emis, 0.85)
-	var mat_r3: StandardMaterial3D = _make_building_mat(bldg_alb, bldg_emis, 1.05)
-	var mat_cont: StandardMaterial3D = _make_flat_mat(null, Color.WHITE, 0.62, 0.28)
-
-	_build_city_and_skyline_blocks(root, sector_data, dem_mesher, sec_s0, mat_r2, mat_r3, mat_cont, acc, stats)
+	_build_city_and_skyline_blocks(root, sector_data, dem_mesher, sec_s0, acc, stats)
 	_build_metro_viaduct(root, sector_data, dem_mesher, acc, stats)
 	_build_treeline_curtains(root, sector_data, dem_mesher, sec_s0, acc, stats)
 
@@ -84,11 +78,16 @@ func build_city_layers(
 
 func _build_city_and_skyline_blocks(
 	root: Node3D, sector_data: Dictionary, dem: RefCounted, sec_s0: float,
-	mat_r2: Material, mat_r3: Material, mat_cont: Material, acc: Dictionary, stats: Dictionary
+	acc: Dictionary, stats: Dictionary
 ) -> void:
 	var raw_blocks: Variant = sector_data.get("city_blocks", [])
 	if not (raw_blocks is Array) or (raw_blocks as Array).is_empty():
 		return
+	var bldg_alb: Texture2D = _load_tex(TEX_BUILDINGS_ALBEDO)
+	var bldg_emis: Texture2D = _load_tex(TEX_BUILDINGS_EMISSIVE)
+	var mat_r2: StandardMaterial3D = _make_building_mat(bldg_alb, bldg_emis, 0.85)
+	var mat_r3: StandardMaterial3D = _make_building_mat(bldg_alb, bldg_emis, 1.05)
+	var mat_cont: StandardMaterial3D = _make_flat_mat(null, Color.WHITE, 0.62, 0.28)
 
 	var r2_chunks: Dictionary = {}; var cont_chunks: Dictionary = {}; var r3_chunks: Dictionary = {}
 	for bv: Variant in (raw_blocks as Array):
@@ -293,8 +292,8 @@ func _build_treeline_curtains(
 	if not (raw_list is Array) or (raw_list as Array).is_empty():
 		return
 	var tex: Texture2D = _load_tex(TEX_TREELINE_CURTAIN)
-	var use_fb: bool = (tex == null)
-	if use_fb:
+	var use_fb: bool = (tex == null or TEX_TREELINE_CURTAIN == TEX_FOLIAGE_FALLBACK)
+	if tex == null:
 		tex = _load_tex(TEX_FOLIAGE_FALLBACK)
 	var mat_tree: StandardMaterial3D = _make_treeline_mat(tex)
 
@@ -493,5 +492,6 @@ static func _make_treeline_mat(tex: Texture2D) -> StandardMaterial3D:
 	return m
 
 static func _load_tex(path: String) -> Texture2D:
-	var r: Resource = ResourceLoader.load(path) if ResourceLoader.exists(path) else null
+	if path.is_empty() or not ResourceLoader.exists(path): return null
+	var r: Resource = ResourceLoader.load(path)
 	return r as Texture2D if r is Texture2D else null

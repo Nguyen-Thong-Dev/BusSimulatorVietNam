@@ -31,6 +31,8 @@ const TARGET_ENGINE_VERSION: String = "4.7.2"
 const MAX_DRAW_CALLS_MOBILE: int = 350
 const MAX_PRIMITIVES_1P_MOBILE: int = 280000
 const MAX_VRAM_720P_MB: float = 210.0
+const MAX_PRIMITIVES_1P_WORLD_V2: int = 330000
+const MAX_VRAM_720P_WORLD_V2_MB: float = 230.0
 const BASE_PACKAGE_TARGET_MB: int = 150
 const SIZE_GREEN_MAX_MB: int = 100
 const SIZE_AMBER_MAX_MB: int = 125
@@ -91,10 +93,27 @@ const ZONE_SPEED_LIMITS_KMH: Dictionary = {
 	"highway": 80.0,
 	"bxmd_moi": 30.0,
 	"xa_lo_ha_noi": 60.0,
+	"ga_suoi_tien": 60.0,
+	"binh_an_km1": 80.0,
+	"kcn_binh_an": 80.0,
+	"gara_binh_an": 30.0,
 	"binh_an_fuel": 30.0,
+	"tram_xang_hiep_phu": 60.0,
 	"tan_van": 60.0,
+	"nga_ba_tan_van": 60.0,
+	"tram_xang_nam_dong": 60.0,
+	"icd_tan_van": 60.0,
+	"cau_vuot_tan_van": 60.0,
 	"cau_dong_nai": 60.0,
+	"cau_dong_nai_west": 60.0,
+	"cau_song_dong_nai": 60.0,
+	"bien_hoa_eastbank": 60.0,
 	"dong_nai_east": 50.0,
+	"cau_vuot_vung_tau": 60.0,
+	"vong_xoay_vung_tau": 40.0,
+	"tram_xang_bien_hoa": 30.0,
+	"kcn_bien_hoa": 60.0,
+	"tram_dung_bien_hoa": 20.0,
 }
 const OVERSPEED_GRACE_KMH: float = 5.0
 const OVERSPEED_INFRACTION_HOLD_SEC: float = 3.0

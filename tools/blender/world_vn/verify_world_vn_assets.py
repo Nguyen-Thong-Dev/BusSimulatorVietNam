@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.0 World Asset Kit (`assets/world_vn/`).
+for Bus Simulator Viet Nam v0.2.1 Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5 Photorealistic World Asset Kit (`assets/world_vn/`).
 
+Authority: ADR-0008 Rev 4 + Rev 5 + Rev 5.1 + Rev 5.2.
+Verifies ALL 54 Square PoT PBR textures (22 Stage 1 + 10 Stage 2 + 10 Stage 3 + 6 Stage 4 + 6 Stage 5, <= 28.00 MB VRAM)
+and ALL 133 GLBs (24 Stage 1 + 28 Stage 2 + 28 Stage 3 + 27 Stage 4 + 26 Stage 5, Stage-5 <= 16,000 tris & <= 3.00 MB disk,
+total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks on all gates,
+petrol pads, coach rest bays, toll canopies, repair bays & gantries.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
 import json
-import math
 import os
 import struct
 import sys
@@ -17,59 +21,226 @@ WORLD_DIR = os.path.join(REPO_ROOT, "assets", "world_vn")
 TEX_DIR = os.path.join(WORLD_DIR, "textures")
 
 EXPECTED_TEX_DIMS = {
-    "vn_buildings_atlas_albedo.jpg":     1024,
-    "vn_buildings_atlas_normal.png":      256,
-    "vn_buildings_atlas_orm.png":         256,
-    "vn_buildings_atlas_emissive.png":    256,
-    "vn_buildings_variety_albedo.jpg":   1024,
-    "vn_buildings_variety_emissive.png":  256,
-    "vn_concrete_arch_albedo.jpg":        512,
-    "vn_concrete_arch_normal.png":        256,
-    "vn_concrete_arch_orm.png":           256,
-    "vn_concrete_arch_emissive.png":      256,
-    "vn_landmarks_signs_albedo.jpg":     1024,
-    "vn_landmarks_signs_emissive.png":    256,
-    "vn_qcvn_gantry_albedo.jpg":          512,
-    "vn_qcvn_gantry_emissive.png":        256,
-    "vn_foliage_atlas_rgba.png":          512,
-    "vn_foliage_bark_albedo.jpg":         256,
-    "vn_street_props_atlas_albedo.jpg":   512,
-    "vn_street_props_atlas_emissive.png": 256,
-    "vn_treeline_curtain_rgba.png":       512,
+    # Stage 1 (22 Square PoT PBR maps)
+    "vn_facades_res_albedo.jpg":      1024,
+    "vn_facades_res_normal.png":       512,
+    "vn_facades_res_orm.png":          256,
+    "vn_facades_res_emissive.png":     256,
+    "vn_facades_com_albedo.jpg":      1024,
+    "vn_facades_com_normal.png":       512,
+    "vn_facades_com_orm.png":          256,
+    "vn_facades_com_emissive.png":     256,
+    "vn_transit_arch_albedo.jpg":     1024,
+    "vn_transit_arch_normal.png":      512,
+    "vn_transit_arch_orm.png":         256,
+    "vn_transit_arch_emissive.png":    256,
+    "vn_materials_roof_albedo.jpg":   1024,
+    "vn_materials_roof_normal.png":    512,
+    "vn_materials_roof_orm.png":       256,
+    "vn_signs_props_albedo.jpg":      1024,
+    "vn_signs_props_emissive.png":     256,
+    "vn_foliage_atlas_rgba.png":      1024,
+    "vn_foliage_bark_albedo.jpg":      512,
+    "vn_foliage_bark_normal.png":      256,
+    "vn_sidewalk_brick_albedo.jpg":    512,
+    "vn_sidewalk_brick_normal.png":    256,
+    # Stage 2 (10 Square PoT PBR maps)
+    "vn_km02_industrial_albedo.jpg":  1024,
+    "vn_km02_industrial_normal.png":   512,
+    "vn_km02_industrial_orm.png":      256,
+    "vn_km02_industrial_emissive.png": 256,
+    "vn_km02_suburban_albedo.jpg":    1024,
+    "vn_km02_suburban_normal.png":     512,
+    "vn_km02_suburban_orm.png":        256,
+    "vn_km02_suburban_emissive.png":   256,
+    "vn_km02_signs_props_albedo.jpg": 1024,
+    "vn_km02_signs_props_emissive.png": 256,
+    # Stage 3 (10 Square PoT PBR maps — 100% Brand-Free & Political-Free)
+    "vn_km03_port_logistics_albedo.jpg":   1024,
+    "vn_km03_port_logistics_normal.png":    512,
+    "vn_km03_port_logistics_orm.png":       256,
+    "vn_km03_port_logistics_emissive.png":  256,
+    "vn_km03_tanvan_urban_albedo.jpg":     1024,
+    "vn_km03_tanvan_urban_normal.png":      512,
+    "vn_km03_tanvan_urban_orm.png":         256,
+    "vn_km03_tanvan_urban_emissive.png":    256,
+    "vn_km03_signs_props_albedo.jpg":      1024,
+    "vn_km03_signs_props_emissive.png":     256,
+    # Stage 4 (6 Square PoT PBR maps — 100% Brand-Free & Political-Free)
+    "vn_km04_bridge_river_albedo.jpg":     1024,
+    "vn_km04_bridge_river_normal.png":      512,
+    "vn_km04_bridge_river_orm.png":         256,
+    "vn_km04_bridge_river_emissive.png":    256,
+    "vn_km04_signs_props_albedo.jpg":      1024,
+    "vn_km04_signs_props_emissive.png":     256,
+    # Stage 5 (6 Square PoT PBR maps — 100% Brand-Free & Political-Free)
+    "vn_km05_vungtau_bienhoa_albedo.jpg":   1024,
+    "vn_km05_vungtau_bienhoa_normal.png":    512,
+    "vn_km05_vungtau_bienhoa_orm.png":       256,
+    "vn_km05_vungtau_bienhoa_emissive.png":  256,
+    "vn_km05_signs_props_albedo.jpg":       1024,
+    "vn_km05_signs_props_emissive.png":      256,
 }
 
 EXPECTED_GLBS = {
-    "buildings/kit_vn_shophouse_a.glb":         {"max_tris": 1399,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_b.glb":         {"max_tris": 1399,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_c.glb":         {"max_tris": 1399,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_d.glb":         {"max_tris": 1399,  "ground_y": (0.0, 0.05), "front": "+Z/+X"},
-    "buildings/kit_vn_warehouse_suburban.glb":  {"max_tris": 1399,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_row_a.glb":     {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_row_b.glb":     {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_shophouse_row_c.glb":     {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_corner_building.glb":     {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z/+X"},
-    "buildings/kit_vn_factory_compound.glb":    {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "buildings/kit_vn_apartment_midrise.glb":   {"max_tris": 1450,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "landmarks/hero_bxmd_moi_terminal.glb":     {"max_tris": 12000, "ground_y": (0.0, 0.05), "front": "+Z"},
-    "landmarks/hero_bxmd_gate.glb":             {"max_tris": 2200,  "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "landmarks/hero_vn_repair_garage.glb":      {"max_tris": 3200,  "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "landmarks/hero_vn_gas_station.glb":        {"max_tris": 4500,  "ground_y": (0.0, 0.05), "front": "+Z (drive X)"},
-    "landmarks/hero_bridge_dong_nai_module.glb":{"max_tris": 5000,  "ground_y": (-16.1, -15.9), "front": "Z-span"},
-    "landmarks/hero_gantry_qcvn.glb":           {"max_tris": 1800,  "ground_y": (0.0, 0.05), "front": "-Z/+Z"},
-    "landmarks/hero_metro_suoi_tien.glb":       {"max_tris": 4200,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "landmarks/hero_pedestrian_overpass.glb":   {"max_tris": 1800,  "ground_y": (0.0, 0.05), "front": "+Z"},
-    "foliage/tree_vn_urban_shade.glb":          {"max_tris": 900,   "ground_y": (0.0, 0.05), "front": "radial", "foliage": True},
-    "foliage/tree_vn_banana_cluster.glb":       {"max_tris": 600,   "ground_y": (0.0, 0.05), "front": "radial", "foliage": True},
-    "foliage/shrub_vn_roadside.glb":            {"max_tris": 300,   "ground_y": (0.0, 0.05), "front": "radial", "foliage": True},
-    "props/prop_vn_utility_pole.glb":           {"max_tris": 550,   "ground_y": (0.0, 0.05), "front": "-Z lamp"},
-    "props/prop_vn_roadwork_barrier.glb":       {"max_tris": 300,   "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "props/prop_vn_traffic_light.glb":          {"max_tris": 450,   "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "props/prop_vn_bus_shelter.glb":            {"max_tris": 350,   "ground_y": (0.0, 0.05), "front": "+Z"},
-    "props/prop_vn_billboard.glb":              {"max_tris": 260,   "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "props/prop_vn_median_lamp.glb":            {"max_tris": 260,   "ground_y": (0.0, 0.05), "front": "+Z/-Z"},
-    "props/prop_vn_parked_coach.glb":           {"max_tris": 650,   "ground_y": (0.0, 0.05), "front": "+Z"},
-    "props/prop_vn_parked_street.glb":          {"max_tris": 580,   "ground_y": (0.0, 0.05), "front": "+Z"},
-    "props/prop_vn_sidewalk_life.glb":          {"max_tris": 450,   "ground_y": (0.0, 0.05), "front": "+Z"},
+    # --- STAGE 1: 24 GLBs (7 Landmarks, 7 Buildings, 4 Foliage, 6 Props) ---
+    "landmarks/hero_bxmd_moi_terminal.glb":   {"max_tris": 8000, "ground_y": (0.0, 0.05), "stage": 1},
+    "landmarks/hero_bxmd_gate.glb":           {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
+    "landmarks/hero_metro_suoi_tien.glb":     {"max_tris": 7000, "ground_y": (0.0, 0.05), "stage": 1},
+    "landmarks/hero_metro_viaduct_span.glb":  {"max_tris": 3200, "ground_y": (-1.55, -1.45), "stage": 1},
+    "landmarks/hero_bv_ung_buou_cs2.glb":     {"max_tris": 3600, "ground_y": (0.0, 0.05), "stage": 1},
+    "landmarks/hero_red_showroom_corner.glb": {"max_tris": 2600, "ground_y": (0.0, 0.05), "stage": 1},
+    "landmarks/hero_gantry_qcvn_km01.glb":    {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_townhouse_a.glb":       {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_townhouse_b.glb":       {"max_tris": 2600, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_townhouse_c.glb":       {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_corner_cafe.glb":       {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_shop_steel_depot.glb":  {"max_tris": 2000, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_machinery_yard.glb":    {"max_tris": 2800, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_highrise_tower.glb":    {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
+    "foliage/tree_vn_oil_shade.glb":          {"max_tris": 850,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
+    "foliage/tree_vn_royal_palm.glb":         {"max_tris": 680,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
+    "foliage/shrub_vn_bougainvillea.glb":     {"max_tris": 420,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
+    "foliage/shrub_vn_conical_bxmd.glb":      {"max_tris": 340,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
+    "props/prop_vn_traffic_light.glb":        {"max_tris": 480,  "ground_y": (0.0, 0.05), "stage": 1},
+    "props/prop_vn_lamp_y_arm.glb":           {"max_tris": 380,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
+    "props/prop_vn_lamp_single_curved.glb":   {"max_tris": 320,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
+    "props/prop_vn_utility_pole.glb":         {"max_tris": 480,  "ground_y": (0.0, 0.05), "stage": 1},
+    "props/prop_vn_parked_coach.glb":         {"max_tris": 520,  "ground_y": (0.0, 0.05), "stage": 1},
+    "props/prop_vn_roadwork_barrier.glb":     {"max_tris": 300,  "ground_y": (0.0, 0.05), "stage": 1},
+
+    # --- STAGE 2: 28 NEW GLBs (8 Landmarks, 12 Buildings, 3 Foliage, 5 Props) ---
+    # 8 Stage-2 Landmarks
+    "landmarks/hero_den_hung_gate.glb":          {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_tram_xang_hiep_phu.glb":     {"max_tris": 2600, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_tram_xang_binh_an.glb":      {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_gara_binh_an.glb":           {"max_tris": 2600, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_nha_may_ngk_saigon.glb":     {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_dai_ly_xe_tai_dongnam.glb":  {"max_tris": 2200, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_tong_kho_dai_an.glb":        {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
+    "landmarks/hero_kcn_factory_blue_white.glb": {"max_tris": 2200, "ground_y": (-0.08, 0.04), "stage": 2},
+    # 12 Stage-2 Buildings / Yards / Belt-3
+    "buildings/kit_vn_truck_showroom_lot.glb":    {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_hydraulic_shop_yellow.glb": {"max_tris": 1600, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_crimson_metal_hall.glb":    {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_excavator_yard_orange.glb": {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_excavator_yard_teal.glb":   {"max_tris": 2600, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_warehouse_rusty_crane.glb": {"max_tris": 2000, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_corner_house_concrete.glb": {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_shophouse_1f_tin.glb":      {"max_tris": 1500, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_house_2f_thai_roof.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_house_3f_shutter.glb":      {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_kcn_warehouse_twin.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_belt3_cluster_urban.glb":   {"max_tris": 220,  "ground_y": (-0.08, 0.04), "stage": 2},
+    # 3 Stage-2 Foliage / Forest
+    "foliage/tree_vn_coconut_palm.glb":           {"max_tris": 260,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
+    "foliage/tree_vn_banyan_dense.glb":           {"max_tris": 340,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
+    "foliage/forest_vn_hill_grove.glb":           {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
+    # 5 Stage-2 Highway Props
+    "props/prop_vn_billboard_truss.glb":          {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 2},
+    "props/prop_vn_tower_crane.glb":              {"max_tris": 320,  "ground_y": (-0.08, 0.04), "stage": 2},
+    "props/prop_vn_gantry_lane_blue.glb":         {"max_tris": 600,  "ground_y": (-0.08, 0.04), "stage": 2},
+    "props/prop_vn_bus_stop_shelter.glb":         {"max_tris": 750,  "ground_y": (-0.08, 0.04), "stage": 2},
+    "props/prop_vn_parked_flatbed_truck.glb":     {"max_tris": 450,  "ground_y": (-0.08, 0.04), "stage": 2},
+
+    # --- STAGE 3: 28 NEW GLBs (8 Landmarks, 12 Buildings, 2 Foliage, 6 Props) ---
+    # 8 Stage-3 Landmarks
+    "landmarks/hero_tan_van_overpass_gantry.glb":   {"max_tris": 950,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_tram_xang_nam_dong.glb":        {"max_tris": 1400, "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_port_gate_tan_phuc.glb":        {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_tan_van_terracotta_villa.glb":  {"max_tris": 1400, "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_port_admin_hiproof.glb":        {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_port_jib_crane_pair.glb":       {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_port_warehouse_dock.glb":       {"max_tris": 1150, "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_river_barge_cargo.glb":         {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
+    # 12 Stage-3 Buildings / Container Stacks / Yards / Belt-3
+    "buildings/kit_vn_container_stack_4h_a.glb":       {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_container_stack_4h_b.glb":       {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_container_stack_3h_lshape.glb":  {"max_tris": 700,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_machinery_yard_accordion.glb":   {"max_tris": 1200, "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_aggregate_yard_fence.glb":       {"max_tris": 800,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_tire_rim_shop_tanvan.glb":       {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_eatery_com_binh_dan.glb":        {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_blue_tin_garage_shop.glb":       {"max_tris": 850,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_tanvan_townhouse_2f_balcony.glb": {"max_tris": 900, "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_tanvan_shophouse_3f_glass.glb":  {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_highrise_bienhoa_grey.glb":      {"max_tris": 520,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_belt3_port_horizon.glb":         {"max_tris": 160,  "ground_y": (-0.08, 0.04), "stage": 3},
+    # 2 Stage-3 Foliage GLBs
+    "foliage/tree_vn_tamarind_overhang.glb":        {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
+    "foliage/shrub_vn_highway_hedge.glb":           {"max_tris": 140,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
+    # 6 Stage-3 Highway & Port Props
+    "props/prop_vn_billboard_frame_bare.glb":       {"max_tris": 360,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_billboard_safety_mono.glb":      {"max_tris": 450,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_telecom_tower_lattice.glb":      {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_sign_urban_zone.glb":            {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_reach_stacker_port.glb":         {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_parked_container_tractor.glb":   {"max_tris": 460,  "ground_y": (-0.08, 0.04), "stage": 3},
+
+    # --- STAGE 4: 27 NEW GLBs (10 Heroes, 10 Buildings, 1 Foliage, 6 Props) ---
+    # 10 Stage-4 Heroes (assets/world_vn/heroes/)
+    "heroes/hero_dong_nai_bridge_pier.glb":         {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_bridge_dongnai_parapet_span.glb":  {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_bridge_abutment_wing.glb":         {"max_tris": 320,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_bridge_entry_gantry.glb":          {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_westbank_twin_towers.glb":         {"max_tris": 680,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_rtg_gantry_crane_orange.glb":      {"max_tris": 650,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_port_jib_crane_yellow.glb":        {"max_tris": 580,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_river_crane_barge.glb":            {"max_tris": 540,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_river_tug_barge.glb":              {"max_tris": 560,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_eastbank_port_colonnade.glb":      {"max_tris": 540,  "ground_y": (-0.05, 0.04), "stage": 4},
+    # 10 Stage-4 Buildings / Yards / Riverbank
+    "buildings/kit_vn_lube_parts_shop.glb":         {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_tire_eatery_row_west.glb":    {"max_tris": 520,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_service_canopy_yellow.glb":   {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_cafe_2f_green.glb":           {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_westbank_yard_office.glb":    {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_port_office_2f_grey.glb":     {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_eastbank_warehouse_teal.glb": {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_eastbank_ochre_compound.glb": {"max_tris": 400,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_eastbank_port_shed.glb":      {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_river_seawall_wharf.glb":     {"max_tris": 220,  "ground_y": (-1.05, -0.95), "stage": 4},
+    # 1 Stage-4 Foliage
+    "foliage/kit_vn_riverbank_treeline_grove.glb":  {"max_tris": 320,  "ground_y": (-0.05, 0.04), "foliage": True, "stage": 4},
+    # 6 Stage-4 Bridge / River / Highway Props
+    "props/prop_vn_highmast_floodlight.glb":        {"max_tris": 260,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
+    "props/prop_vn_bridge_lamp_single.glb":         {"max_tris": 160,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
+    "props/prop_vn_bridge_camera_arm.glb":          {"max_tris": 200,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "props/prop_vn_twin_billboard_eastbank.glb":    {"max_tris": 340,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "props/prop_vn_river_buoy_marker.glb":          {"max_tris": 140,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "props/prop_vn_parked_chassis_flatbed.glb":     {"max_tris": 360,  "ground_y": (-0.05, 0.04), "stage": 4},
+
+    # --- STAGE 5: 26 NEW GLBs (10 Heroes, 10 Buildings, 1 Foliage, 5 Props) ---
+    # 10 Stage-5 Heroes (assets/world_vn/heroes/)
+    "heroes/hero_vungtau_flyover_pier.glb":         {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_vungtau_flyover_xbrace.glb":       {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_vungtau_qcvn_gantry.glb":          {"max_tris": 560,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_bienhoa_wave_glass_tower.glb":     {"max_tris": 980,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_bienhoa_plaza_wing.glb":           {"max_tris": 720,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_tram_xang_bienhoa_dong.glb":       {"max_tris": 920,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_tram_dung_bienhoa.glb":            {"max_tris": 950,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_vungtau_roundabout_park.glb":      {"max_tris": 760,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_vungtau_office_tower_nw.glb":      {"max_tris": 680,  "ground_y": (-0.05, 0.04), "stage": 5},
+    "heroes/hero_kcn_bienhoa_gateway.glb":          {"max_tris": 520,  "ground_y": (-0.05, 0.04), "stage": 5},
+    # 10 Stage-5 Buildings / Commercial / Industrial / Belt-3
+    "buildings/kit_vn_dongnai_toll_canopy.glb":          {"max_tris": 580, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_shophouse_4f_cream.glb":   {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_vungtau_fuel_canopy_nw.glb":       {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_kcn_showroom_white_blue.glb":      {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_kcn_factory_white_tall.glb":       {"max_tris": 540, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_kcn_solar_factory_silos.glb":      {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_shop_striped_awning.glb":  {"max_tris": 480, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_terrace_3f_balcony.glb":   {"max_tris": 580, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_commercial_2f_corner.glb": {"max_tris": 520, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_belt3_kcn_industrial_cluster.glb": {"max_tris": 200, "ground_y": (-0.05, 0.04), "stage": 5},
+    # 1 Stage-5 Foliage
+    "foliage/tree_vn_terminalia_canopy.glb":             {"max_tris": 340, "ground_y": (-0.05, 0.04), "foliage": True, "stage": 5},
+    # 5 Stage-5 Street & Interchange Props
+    "props/prop_vn_orange_white_barrier_row.glb":        {"max_tris": 220, "ground_y": (-0.05, 0.04), "stage": 5},
+    "props/prop_vn_sidewalk_drink_stall.glb":            {"max_tris": 380, "ground_y": (-0.05, 0.04), "stage": 5},
+    "props/prop_vn_sign_pedestrian_vn.glb":              {"max_tris": 160, "ground_y": (-0.05, 0.04), "stage": 5},
+    "props/prop_vn_solar_median_lamp.glb":               {"max_tris": 260, "ground_y": (-0.05, 0.04), "lamp": True, "stage": 5},
+    "props/prop_vn_gantry_ql1_ql51_sign.glb":            {"max_tris": 340, "ground_y": (-0.05, 0.04), "stage": 5},
 }
 
 
@@ -101,11 +272,7 @@ def read_accessor_vec2(gltf, bin_data, acc_idx):
     bv = gltf["bufferViews"][acc["bufferView"]]
     offset = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
     stride = bv.get("byteStride", 8)
-    pts = []
-    for i in range(acc["count"]):
-        u, v = struct.unpack_from("<ff", bin_data, offset + i * stride)
-        pts.append((u, v))
-    return pts
+    return [struct.unpack_from("<ff", bin_data, offset + i * stride) for i in range(acc["count"])]
 
 
 def read_accessor_vec3(gltf, bin_data, acc_idx):
@@ -113,11 +280,7 @@ def read_accessor_vec3(gltf, bin_data, acc_idx):
     bv = gltf["bufferViews"][acc["bufferView"]]
     offset = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
     stride = bv.get("byteStride", 12)
-    pts = []
-    for i in range(acc["count"]):
-        x, y, z = struct.unpack_from("<fff", bin_data, offset + i * stride)
-        pts.append((x, y, z))
-    return pts
+    return [struct.unpack_from("<fff", bin_data, offset + i * stride) for i in range(acc["count"])]
 
 
 def count_tris_and_aabb(gltf, bin_data):
@@ -125,22 +288,16 @@ def count_tris_and_aabb(gltf, bin_data):
     all_pts = []
     for mesh in gltf.get("meshes", []):
         for prim in mesh.get("primitives", []):
-            pos_idx = prim["attributes"]["POSITION"]
-            pts = read_accessor_vec3(gltf, bin_data, pos_idx)
+            pts = read_accessor_vec3(gltf, bin_data, prim["attributes"]["POSITION"])
             all_pts.extend(pts)
             if "indices" in prim:
-                idx_acc = gltf["accessors"][prim["indices"]]
-                tris += idx_acc["count"] // 3
+                tris += gltf["accessors"][prim["indices"]]["count"] // 3
             else:
                 tris += len(pts) // 3
     xs = [p[0] for p in all_pts]
     ys = [p[1] for p in all_pts]
     zs = [p[2] for p in all_pts]
-    aabb = (
-        (min(xs), max(xs)),
-        (min(ys), max(ys)),
-        (min(zs), max(zs)),
-    )
+    aabb = ((min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs)))
     return tris, aabb, all_pts
 
 
@@ -152,7 +309,6 @@ def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
         return
     if b"ICC_PROFILE" in data:
         errors.append(f"[JPG] Embedded ICC profile found in {os.path.basename(jpg_path)}")
-    # Verify baseline SOF0 (0xFFC0) and no progressive SOF2 (0xFFC2)
     i = 2
     found_sof0 = False
     while i < len(data) - 4:
@@ -181,9 +337,8 @@ def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
 
 def main() -> int:
     errors = []
-    warnings = []
 
-    print("=== 1. Verifying VRAM-Optimized Square PoT Textures in assets/world_vn/textures/ ===")
+    print(f"=== 1. Verifying {len(EXPECTED_TEX_DIMS)} Photorealistic Square PoT PBR Textures in assets/world_vn/textures/ ===")
     tex_bytes = 0
     est_vram_mb = 0.0
     found_tex = set()
@@ -199,31 +354,45 @@ def main() -> int:
             found_tex.add(fn)
             sz = os.path.getsize(fp)
             tex_bytes += sz
-            im = Image.open(fp)
-            w, h = im.size
+            with Image.open(fp) as im:
+                w, h = im.size
+                mode = im.mode
             is_pot = (w == h) and (w > 0) and ((w & (w - 1)) == 0)
             if not is_pot:
                 errors.append(f"[TEX] Non-square/non-PoT texture {fn}: {w}x{h}")
             exp_dim = EXPECTED_TEX_DIMS.get(fn)
-            if exp_dim is not None and (w != exp_dim or h != exp_dim):
+            if exp_dim is None:
+                errors.append(f"[TEX] Unexpected extra texture file: {fn}")
+            elif w != exp_dim or h != exp_dim:
                 errors.append(f"[TEX] Dimension mismatch for {fn}: got {w}x{h}, expected {exp_dim}x{exp_dim}")
             if fn.lower().endswith((".jpg", ".jpeg")):
                 check_jpeg_baseline_no_icc(fp, errors)
-            if fn == "vn_treeline_curtain_rgba.png" and im.mode != "RGBA":
-                errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={im.mode}")
-            # Estimate Vulkan BPTC 8bpp + mipmaps (1.333x) VRAM footprint
+            if fn == "vn_foliage_atlas_rgba.png" and mode != "RGBA":
+                errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             vram_mb = (w * h * 1.0 * 1.3333) / (1024.0 * 1024.0)
             est_vram_mb += vram_mb
-            print(f"  OK {fn:36s} | {w:4d}x{h:4d} | {sz/1024:6.1f} KB | ~{vram_mb:.2f} MB VRAM")
+            print(f"  OK {fn:34s} | {w:4d}x{h:<4d} | {sz/1024:6.1f} KB | ~{vram_mb:.2f} MB VRAM")
         for req_fn in sorted(EXPECTED_TEX_DIMS):
             if req_fn not in found_tex:
                 errors.append(f"[TEX] Missing required texture: {req_fn}")
-    print(f"  Estimated World VN Texture VRAM (8bpp BPTC + mips): {est_vram_mb:.2f} MB (cap <= 10.50 MB)")
-    if est_vram_mb > 10.50:
-        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 10.50 MB budget!")
 
-    print(f"\n=== 2. Verifying {len(EXPECTED_GLBS)} Required World VN GLBs ===")
+    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 28.00 MB)")
+    if len(found_tex) != len(EXPECTED_TEX_DIMS):
+        errors.append(f"[TEX] Expected exactly {len(EXPECTED_TEX_DIMS)} textures, found {len(found_tex)}")
+    if est_vram_mb > 28.00:
+        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 28.00 MB budget!")
+
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5) ===")
     glb_bytes = 0
+    total_tris = 0
+    s2_bytes = 0
+    s2_tris = 0
+    s3_bytes = 0
+    s3_tris = 0
+    s4_bytes = 0
+    s4_tris = 0
+    s5_bytes = 0
+    s5_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -237,22 +406,47 @@ def main() -> int:
 
         glb_bytes += fsize
         tris, (ax, ay, az), pts = count_tris_and_aabb(gltf, bin_data)
+        total_tris += tris
+        if spec.get("stage") == 2:
+            s2_bytes += fsize
+            s2_tris += tris
+        elif spec.get("stage") == 3:
+            s3_bytes += fsize
+            s3_tris += tris
+        elif spec.get("stage") == 4:
+            s4_bytes += fsize
+            s4_tris += tris
+        elif spec.get("stage") == 5:
+            s5_bytes += fsize
+            s5_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
             errors.append(f"[POLY] {rel}: {tris} tris > cap {spec['max_tris']}")
-        if not (spec["ground_y"][0] - 0.05 <= ay[0] <= spec["ground_y"][1] + 0.05):
+        lo_y, hi_y = spec["ground_y"]
+        tol = 0.05 if spec.get("stage") == 1 else 0.005
+        if not (lo_y - tol <= ay[0] <= hi_y + tol):
             errors.append(f"[GROUND] {rel}: min Y={ay[0]:.3f} outside {spec['ground_y']}")
 
-        # Check all external texture URIs resolve cleanly
+        # Check for NaN vertices
+        for p in pts:
+            if any(c != c for c in p):
+                errors.append(f"[NAN] {rel} contains NaN vertex coordinates!")
+                break
+
+        # Strictly verify ALL textures are external relative ../textures/<file> URIs (NEVER embedded!)
         for im_ent in gltf.get("images", []):
-            uri = im_ent.get("uri")
-            if uri:
+            if "bufferView" in im_ent:
+                errors.append(f"[URI] Embedded texture binary forbidden in {rel}: {im_ent}")
+            uri = im_ent.get("uri", "")
+            if not uri.startswith("../textures/"):
+                errors.append(f"[URI] Expected relative '../textures/' URI in {rel}, got '{uri}'")
+            else:
                 resolved = os.path.normpath(os.path.join(os.path.dirname(fp), uri))
                 if not os.path.isfile(resolved):
                     errors.append(f"[URI] Missing referenced texture {uri} in {rel}")
 
-        # Foliage strict MASK check (NEVER BLEND!) / Opaque CULL_BACK check (doubleSided=false)
+        # Foliage MASK vs Opaque CULL_BACK checks
         if spec.get("foliage"):
             found_mask = False
             for m in mats:
@@ -262,8 +456,8 @@ def main() -> int:
                 if am == "MASK":
                     found_mask = True
                     co = float(m.get("alphaCutoff", 0.5))
-                    if not (0.25 <= co <= 0.35):
-                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [0.25..0.35]")
+                    if not (0.40 <= co <= 0.50):
+                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [0.40..0.50]")
                     if not m.get("doubleSided", False):
                         errors.append(f"[FOLIAGE] {rel} MASK material missing doubleSided=true")
             if not found_mask:
@@ -271,138 +465,70 @@ def main() -> int:
         else:
             for m in mats:
                 if m.get("doubleSided", False):
-                    errors.append(f"[CULL] Opaque GLB {rel} material '{m.get('name')}' has doubleSided=true (must be false)")
+                    errors.append(f"[CULL] Opaque GLB {rel} material '{m.get('name')}' has doubleSided=true")
 
-        # Hero POI specific geometric & clearance assertions
+        # Lamp emissive check
+        if spec.get("lamp"):
+            has_lamp_em = any(
+                m.get("name") == "mat_lamp_emissive"
+                and (not m.get("pbrMetallicRoughness", {}).get("baseColorTexture"))
+                and any(float(c) > 0.05 for c in m.get("emissiveFactor", [0, 0, 0]))
+                for m in mats
+            )
+            if not has_lamp_em:
+                errors.append(f"[LAMP] {rel} missing untextured emissive 'mat_lamp_emissive' material!")
+
+        # Specific clearance & contract checks (Stage 1 + Stage 2)
+        extra_note = ""
         if rel == "landmarks/hero_bxmd_moi_terminal.glb":
-            # Drive apron Z > 3.2 must stay strictly clear below Y = 5.60m, and outer canopy Z > 4.5 >= 5.80m!
             apron_blockers = [p for p in pts if p[2] > 3.20 and 0.05 < p[1] < 5.60]
             canopy_ys = [p[1] for p in pts if p[2] > 4.5 and p[1] > 1.0]
             min_clear = min(canopy_ys) if canopy_ys else 0.0
             if apron_blockers:
-                errors.append(f"[CLEAR] BXMD Moi drive apron Z>3.2 obstructed below Y=5.60m by {len(apron_blockers)} verts!")
+                errors.append(f"[CLEAR] BXMD Terminal apron Z>3.2 obstructed below Y=5.60m by {len(apron_blockers)} verts!")
             if min_clear < 5.80:
-                errors.append(f"[CLEAR] BXMD Moi canopy outer clearance {min_clear:.2f}m < 5.80m")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.1f} H={ay[1]-ay[0]:.1f} D={az[1]-az[0]:.1f} | canopy_clear={min_clear:.2f}m")
+                errors.append(f"[CLEAR] BXMD Terminal outer canopy clearance {min_clear:.2f}m < 5.80m")
+            extra_note = f" | canopy_clear={min_clear:.2f}m"
         elif rel == "landmarks/hero_bxmd_gate.glb":
-            # Center road opening |X| <= 7.0m (14.0m W) and Y: 0.0..6.35m MUST have ZERO geometry inside!
-            gate_blockers = [p for p in pts if abs(p[0]) <= 7.00 and p[1] < 6.35]
+            gate_blockers = [p for p in pts if abs(p[0]) <= 7.00 and p[1] < 6.40]
             gate_over = [p[1] for p in pts if abs(p[0]) <= 7.00]
             min_clear = min(gate_over) if gate_over else 0.0
             if gate_blockers:
-                errors.append(f"[CLEAR] BXMD Gate opening |X|<=7.0 Y<6.35 obstructed by {len(gate_blockers)} verts!")
-            if min_clear < 6.35:
-                errors.append(f"[CLEAR] BXMD Gate overhead clearance {min_clear:.2f}m < 6.35m")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.1f} H={ay[1]-ay[0]:.1f} D={az[1]-az[0]:.1f} | clear_W>=14.0m clear_H={min_clear:.2f}m")
-        elif rel == "landmarks/hero_vn_repair_garage.glb":
-            # Central drive-through bay |X| <= 4.6m (9.2m W) and Y: 0.0..5.85m MUST have ZERO geometry inside!
-            bay_blockers = [p for p in pts if abs(p[0]) <= 4.60 and p[1] < 5.85]
-            bay_over = [p[1] for p in pts if abs(p[0]) <= 4.60]
-            min_clear = min(bay_over) if bay_over else 0.0
-            if bay_blockers:
-                errors.append(f"[CLEAR] Repair Garage bay |X|<=4.6 Y<5.85 obstructed by {len(bay_blockers)} verts!")
-            if min_clear < 5.85:
-                errors.append(f"[CLEAR] Repair Garage overhead clearance {min_clear:.2f}m < 5.85m")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.1f} H={ay[1]-ay[0]:.1f} D={az[1]-az[0]:.1f} | clear_W>=9.2m clear_H={min_clear:.2f}m")
-        elif rel == "landmarks/hero_vn_gas_station.glb":
-            # Check center drive lane (Z in [-1.2, +5.5], X in [-10, +10]) has NO geometry between Y=0.05 and Y=5.20!
-            lane_blockers = [p for p in pts if (-1.20 < p[2] < 5.50) and (-10.0 < p[0] < 10.0) and (0.05 < p[1] < 5.20)]
-            canopy_ys = [p[1] for p in pts if (-1.20 < p[2] < 5.50) and p[1] > 4.0]
-            min_clear = min(canopy_ys) if canopy_ys else 0.0
-            if lane_blockers:
-                errors.append(f"[CLEAR] Gas station center drive lane obstructed by {len(lane_blockers)} verts!")
-            if min_clear < 5.20:
-                errors.append(f"[CLEAR] Gas station canopy clearance {min_clear:.2f}m < 5.20m")
-            # BUG-V020-P1-03: Verify freestanding VN-OIL price totem sits cleanly OUTSIDE canopy (X:-11.2..+11.2, Z:-3.0..+7.8)
-            # with >= 0.80m air gap from canopy corner (+11.25, +7.82) and ground flush Y = 0.0..5.20m
-            totem_pts = [p for p in pts if p[0] > 11.5 and p[2] > 7.8]
-            if not totem_pts:
-                errors.append("[TOTEM] Missing freestanding price totem outside canopy footprint!")
-                totem_gap_x = 0.0
-                totem_gap_xz = 0.0
-                totem_max_y = 0.0
-            else:
-                tx_min = min(p[0] for p in totem_pts)
-                tz_min = min(p[2] for p in totem_pts)
-                ty_min = min(p[1] for p in totem_pts)
-                totem_max_y = max(p[1] for p in totem_pts)
-                totem_gap_x = tx_min - 11.25
-                totem_gap_xz = math.hypot(max(0.0, tx_min - 11.25), max(0.0, tz_min - 7.82))
-                if totem_gap_x < 0.80 or totem_gap_xz < 0.80:
-                    errors.append(f"[TOTEM] Insufficient canopy corner air gap: dx={totem_gap_x:.2f}m, diag={totem_gap_xz:.2f}m (< 0.80m)")
-                if abs(ty_min) > 0.02 or totem_max_y > 5.25:
-                    errors.append(f"[TOTEM] Price totem Y range [{ty_min:.2f}..{totem_max_y:.2f}] outside [0.0..5.20m]")
-            # Verify canopy corner intersection zone (X>9.5, Z>6.7, Y in 4.0..5.25) is strictly empty!
-            corner_clip = [p for p in pts if (9.5 < p[0] < 11.6) and (6.7 < p[2] < 8.0) and (0.5 < p[1] < 5.25)]
-            if corner_clip:
-                errors.append(f"[TOTEM] Found {len(corner_clip)} verts clipping old canopy corner zone!")
-            # Verify warm-white LED soffit strip material emissiveStrength >= 2.5
-            led_mats = [m for m in mats if m.get("name") == "mat_vnoil_led_soffit"]
-            led_str = 0.0
-            if led_mats:
-                led_str = float(
-                    led_mats[0].get("extensions", {})
-                    .get("KHR_materials_emissive_strength", {})
-                    .get("emissiveStrength", 0.0)
-                )
-            if led_str < 2.5:
-                errors.append(f"[NIGHT] Gas station mat_vnoil_led_soffit missing or emissiveStrength={led_str:.2f} < 2.5")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.1f} H={ay[1]-ay[0]:.1f} D={az[1]-az[0]:.1f} | canopy_clear={min_clear:.2f}m | "
-                  f"totem_gap_x={totem_gap_x:.2f}m diag={totem_gap_xz:.2f}m Y<= {totem_max_y:.2f}m | LED={led_str:.1f}")
-        elif rel == "landmarks/hero_bridge_dong_nai_module.glb":
+                errors.append(f"[CLEAR] BXMD Gate opening |X|<=7.0 Y<6.40 obstructed by {len(gate_blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] BXMD Gate overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note = f" | clear_W>=14.0m clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_metro_viaduct_span.glb":
             span_l = az[1] - az[0]
             span_w = ax[1] - ax[0]
-            if abs(span_l - 75.5) > 0.05 or abs(span_w - 20.4) > 0.05:
-                errors.append(f"[BRIDGE] Bad span dimensions L={span_l:.2f} (expect 75.5), W={span_w:.2f} (expect 20.4)")
-            # Roadway center carriageway (|X| < 9.35) must have zero obstacles in Y = (0.02 .. 5.5)
-            deck_obs = [p for p in pts if abs(p[0]) < 9.35 and 0.02 < p[1] < 5.5]
-            if deck_obs:
-                errors.append(f"[BRIDGE] Road carriageway obstructed by {len(deck_obs)} verts")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"L={span_l:.2f}m W={span_w:.2f}m Y=[{ay[0]:.2f}..{ay[1]:.2f}]")
-        elif rel == "landmarks/hero_gantry_qcvn.glb":
+            if abs(span_l - 32.0) > 0.25:
+                errors.append(f"[VIADUCT] Length {span_l:.2f}m != 32.0m")
+            if abs(span_w - 10.6) > 0.35:
+                errors.append(f"[VIADUCT] Width {span_w:.2f}m != 10.6m")
+            side_over = [p[1] for p in pts if abs(p[0]) >= 2.00 and p[1] > 2.50]
+            min_clear = min(side_over) if side_over else 0.0
+            if min_clear < 6.80:
+                errors.append(f"[VIADUCT] Underside clear_H {min_clear:.2f}m < 6.80m")
+            extra_note = f" | L={span_l:.1f}m W={span_w:.1f}m clear_H={min_clear:.2f}m Y0={ay[0]:.2f}m"
+        elif rel == "landmarks/hero_gantry_qcvn_km01.glb":
             span_w = ax[1] - ax[0]
-            if abs(span_w - 24.0) > 0.25:
-                errors.append(f"[GANTRY] Width {span_w:.2f}m != 24.0m")
-            # Overhead span (|X| < 10.5) must have ZERO vertices below Y = 6.20m!
-            overhead_ys = [p[1] for p in pts if abs(p[0]) < 10.5]
-            min_clear = min(overhead_ys) if overhead_ys else 0.0
-            if min_clear < 6.20:
-                errors.append(f"[GANTRY] Overhead clearance {min_clear:.2f}m < 6.20m")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={span_w:.2f}m | clear_H={min_clear:.2f}m")
-        elif rel == "landmarks/hero_pedestrian_overpass.glb":
-            span_w = ax[1] - ax[0]
-            if abs(span_w - 34.0) > 0.25:
-                errors.append(f"[OVERPASS] Width {span_w:.2f}m != 34.0m")
-            # Clear vehicle underside across X: -14.5..+14.5 must be strictly >= 6.20m!
-            span_ys = [p[1] for p in pts if abs(p[0]) <= 14.5]
-            min_clear = min(span_ys) if span_ys else 0.0
-            if min_clear < 6.20:
-                errors.append(f"[OVERPASS] Underside clearance across |X|<=14.5 is {min_clear:.2f}m < 6.20m")
-            # Staircase towers must stay strictly at |X| >= 15.20m (zero low verts inside |X| < 15.15m!)
-            stair_intruders = [p for p in pts if p[1] < 6.20 and abs(p[0]) < 15.15]
-            if stair_intruders:
-                errors.append(f"[OVERPASS] {len(stair_intruders)} low verts intrude inside |X| < 15.15m!")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={span_w:.2f}m H={ay[1]-ay[0]:.2f}m | clear_H={min_clear:.2f}m")
+            if abs(span_w - 24.5) > 0.30:
+                errors.append(f"[GANTRY] Width {span_w:.2f}m != 24.5m")
+            over_ys = [p[1] for p in pts if abs(p[0]) <= 11.0]
+            min_clear = min(over_ys) if over_ys else 0.0
+            if min_clear < 6.40:
+                errors.append(f"[GANTRY] Overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note = f" | span_W={span_w:.1f}m clear_H={min_clear:.2f}m"
         elif rel == "props/prop_vn_traffic_light.glb":
-            # Rev 3: Cantilever arm extends along -X (X: 0..-5.0m), roadway overhang (X < -1.15) strictly Y >= 5.38m!
             arm_ys = [p[1] for p in pts if p[0] < -1.15]
             min_clear = min(arm_ys) if arm_ys else 0.0
-            if min_clear < 5.38:
-                errors.append(f"[TRAFFIC_LIGHT] Cantilever overhang clearance {min_clear:.2f}m < 5.38m")
-            if ax[0] > -4.95:
-                errors.append(f"[TRAFFIC_LIGHT] Cantilever arm -X reach {ax[0]:.2f}m > -4.95m (must reach -5.0m)")
-            # Exact dual-material contract: Material 0 = mat_street_props, Material 1 = mat_traffic_countdown_live
+            if min_clear < 5.50:
+                errors.append(f"[TRAFFIC_LIGHT] Cantilever overhang clearance {min_clear:.2f}m < 5.50m")
+            if ax[0] > -5.15:
+                errors.append(f"[TRAFFIC_LIGHT] Cantilever arm -X reach {ax[0]:.2f}m > -5.15m (expect ~-5.2m)")
             mat_names = [m.get("name", "") for m in mats]
-            if len(mats) != 2 or mat_names[0] != "mat_street_props" or mat_names[1] != "mat_traffic_countdown_live":
-                errors.append(f"[TRAFFIC_LIGHT] Must have exactly 2 materials ['mat_street_props', 'mat_traffic_countdown_live'], got {mat_names}")
-            # Verify Material 1 display quads exist on BOTH +Z & -Z with V=0 TOP (Red) and V=1 BOTTOM (Green)
+            if mat_names != ["mat_signs_props", "mat_traffic_countdown_live"]:
+                errors.append(f"[TRAFFIC_LIGHT] Expected mats ['mat_signs_props', 'mat_traffic_countdown_live'], got {mat_names}")
             live_pos_uv = []
             for mesh in gltf.get("meshes", []):
                 for prim in mesh.get("primitives", []):
@@ -411,69 +537,248 @@ def main() -> int:
                         uv_arr = read_accessor_vec2(gltf, bin_data, prim["attributes"]["TEXCOORD_0"])
                         live_pos_uv.extend(zip(p_arr, uv_arr))
             if not live_pos_uv:
-                errors.append("[TRAFFIC_LIGHT] No geometry bound to Material 1 (mat_traffic_countdown_live)!")
+                errors.append("[TRAFFIC_LIGHT] No geometry bound to mat_traffic_countdown_live!")
             else:
                 has_pos_z = any(p[2] > 0.05 for p, _ in live_pos_uv)
                 has_neg_z = any(p[2] < -0.05 for p, _ in live_pos_uv)
                 if not (has_pos_z and has_neg_z):
-                    errors.append(f"[TRAFFIC_LIGHT] Live display quads missing dual faces (+Z={has_pos_z}, -Z={has_neg_z})")
-                # Check overhead lens quad (X < -3.0, U <= 0.42): max-Y vertex must have glTF V <= 0.06, min-Y V >= 0.94!
+                    errors.append(f"[TRAFFIC_LIGHT] Live display missing dual faces (+Z={has_pos_z}, -Z={has_neg_z})")
                 ov_lens = [(p, uv) for p, uv in live_pos_uv if p[0] < -3.0 and uv[0] <= 0.42]
-                ov_cnt  = [(p, uv) for p, uv in live_pos_uv if p[0] < -2.5 and uv[0] >= 0.44]
+                ov_cnt = [(p, uv) for p, uv in live_pos_uv if p[0] < -2.5 and uv[0] >= 0.44]
                 if not ov_lens or not ov_cnt:
-                    errors.append("[TRAFFIC_LIGHT] Missing overhead 3-lens or 2-digit countdown UV islands on mat_traffic_countdown_live!")
+                    errors.append("[TRAFFIC_LIGHT] Missing overhead 3-lens or 2-digit countdown UV islands!")
                 else:
                     y_hi = max(p[1] for p, _ in ov_lens)
                     y_lo = min(p[1] for p, _ in ov_lens)
-                    v_at_top = [uv[1] for p, uv in ov_lens if abs(p[1] - y_hi) < 0.02]
-                    v_at_bot = [uv[1] for p, uv in ov_lens if abs(p[1] - y_lo) < 0.02]
-                    if not v_at_top or max(v_at_top) > 0.06:
-                        errors.append(f"[TRAFFIC_LIGHT] 3-lens UV V at TOP is {v_at_top} (must be ~0.02 so Red is TOP!)")
-                    if not v_at_bot or min(v_at_bot) < 0.94:
-                        errors.append(f"[TRAFFIC_LIGHT] 3-lens UV V at BOTTOM is {v_at_bot} (must be ~0.98 so Green is BOTTOM!)")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"reach_X={ax[0]:.2f}m H={ay[1]-ay[0]:.2f}m | arm_clear={min_clear:.2f}m | mats={mat_names}")
-        elif rel == "props/prop_vn_sidewalk_life.glb":
-            if ax[0] < -2.15 or ax[1] > 2.15 or az[0] < -1.05 or az[1] > 1.05 or ay[1] > 2.76:
-                errors.append(f"[SIDEWALK] Bounds X={ax} Y={ay} Z={az} exceed [-2.1..2.1]x[0..2.75]x[-1.0..1.0]")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.2f} H={ay[1]-ay[0]:.2f} D={az[1]-az[0]:.2f}")
-        elif rel == "props/prop_vn_median_lamp.glb":
-            has_lamp_em = any(
-                (not m.get("pbrMetallicRoughness", {}).get("baseColorTexture"))
-                and any(float(c) > 0.05 for c in m.get("emissiveFactor", [0, 0, 0]))
-                for m in mats
-            )
-            if not has_lamp_em:
-                errors.append("[MEDIAN_LAMP] Missing untextured emissive mat_lamp_emissive-compatible head material!")
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.2f} H={ay[1]-ay[0]:.2f} D={az[1]-az[0]:.2f} | mat_lamp_emissive=OK")
-        else:
-            print(f"  OK {rel:42s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:5.1f} KB | "
-                  f"W={ax[1]-ax[0]:.2f} H={ay[1]-ay[0]:.2f} D={az[1]-az[0]:.2f}")
+                    v_top = [uv[1] for p, uv in ov_lens if abs(p[1] - y_hi) < 0.02]
+                    v_bot = [uv[1] for p, uv in ov_lens if abs(p[1] - y_lo) < 0.02]
+                    if not v_top or max(v_top) > 0.06:
+                        errors.append(f"[TRAFFIC_LIGHT] 3-lens top glTF V={v_top} (must be <=0.06 for Red TOP)")
+                    if not v_bot or min(v_bot) < 0.94:
+                        errors.append(f"[TRAFFIC_LIGHT] 3-lens bot glTF V={v_bot} (must be >=0.94 for Green BOTTOM)")
+            extra_note = f" | reach_X={ax[0]:.2f}m clear={min_clear:.2f}m"
+        # --- STAGE 2 STRICT DRIVE-THROUGH & CLEARANCE CHECKS ---
+        elif rel == "landmarks/hero_den_hung_gate.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 5.50 and p[1] < 6.50]
+            over = [p[1] for p in pts if abs(p[0]) <= 5.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Den Hung Gate opening |X|<=5.5 Y<6.5 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.50:
+                errors.append(f"[CLEAR] Den Hung Gate overhead clearance {min_clear:.2f}m < 6.50m")
+            extra_note = f" | clear_W>=11.0m clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_tram_xang_hiep_phu.glb":
+            blockers = [p for p in pts if abs(p[2]) <= 4.50 and p[1] < 5.20]
+            over = [p[1] for p in pts if abs(p[2]) <= 4.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Hiep Phu Fuel Pad lane |Z|<=4.5 Y<5.2 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.20:
+                errors.append(f"[CLEAR] Hiep Phu Fuel Pad overhead clearance {min_clear:.2f}m < 5.20m")
+            extra_note = f" | lane_Z=[-4.5..+4.5] clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_gara_binh_an.glb":
+            # Flush floor pit decal <= 0.05m allowed; strictly zero obstruction 0.05m < Y < 5.50m!
+            blockers = [p for p in pts if abs(p[0]) <= 3.80 and 0.05 < p[1] < 5.50]
+            over = [p[1] for p in pts if abs(p[0]) <= 3.80 and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Gara Binh An repair lane |X|<=3.8 0.05<Y<5.5 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.50:
+                errors.append(f"[CLEAR] Gara Binh An overhead clearance {min_clear:.2f}m < 5.50m")
+            extra_note = f" | bay_X=[-3.8..+3.8] clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_tong_kho_dai_an.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 6.00 and p[1] < 5.40]
+            over = [p[1] for p in pts if abs(p[0]) <= 6.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tong Kho Dai An portal |X|<=6.0 Y<5.4 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.40:
+                errors.append(f"[CLEAR] Tong Kho Dai An overhead clearance {min_clear:.2f}m < 5.40m")
+            extra_note = f" | clear_W>=12.0m clear_H={min_clear:.2f}m"
+        elif rel == "props/prop_vn_gantry_lane_blue.glb":
+            over = [p[1] for p in pts if p[0] < -1.00]
+            min_clear = min(over) if over else 0.0
+            if min_clear < 5.40:
+                errors.append(f"[CLEAR] Blue Lane Gantry arm clearance {min_clear:.2f}m < 5.40m")
+            if ax[0] > -8.00:
+                errors.append(f"[GANTRY] Blue Lane Gantry arm -X reach {ax[0]:.2f}m > -8.00m")
+            extra_note = f" | reach_X={ax[0]:.2f}m clear_H={min_clear:.2f}m"
+        # --- STAGE 3 STRICT DRIVE-THROUGH & CLEARANCE CHECKS ---
+        elif rel == "landmarks/hero_tan_van_overpass_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) < 12.20 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) < 12.20]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tan Van Overpass Gantry span |X|<12.2 Y<6.4 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Tan Van Overpass Gantry overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note = f" | clear_W>=24.4m clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_tram_xang_nam_dong.glb":
+            blockers = [p for p in pts if abs(p[2]) <= 4.50 and p[1] < 5.40]
+            over = [p[1] for p in pts if abs(p[2]) <= 4.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Nam Dong Fuel Pad lane |Z|<=4.5 Y<5.4 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.40:
+                errors.append(f"[CLEAR] Nam Dong Fuel Pad overhead clearance {min_clear:.2f}m < 5.40m")
+            extra_note = f" | lane_Z=[-4.5..+4.5] clear_H={min_clear:.2f}m"
+        elif rel == "landmarks/hero_port_gate_tan_phuc.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 6.50 and p[1] < 5.80]
+            over = [p[1] for p in pts if abs(p[0]) <= 6.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Port Gate Tan Phuc opening |X|<=6.5 Y<5.8 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.80:
+                errors.append(f"[CLEAR] Port Gate Tan Phuc overhead clearance {min_clear:.2f}m < 5.80m")
+            extra_note = f" | clear_W>=13.0m clear_H={min_clear:.2f}m"
+        # --- STAGE 4 STRICT DRIVE-THROUGH & BRIDGE MODULE CHECKS ---
+        elif rel == "heroes/hero_bridge_entry_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 12.60 and p[1] < 6.80]
+            over = [p[1] for p in pts if abs(p[0]) <= 12.60]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Bridge Entry Gantry span |X|<=12.6 Y<6.8 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.80:
+                errors.append(f"[CLEAR] Bridge Entry Gantry overhead clearance {min_clear:.2f}m < 6.80m")
+            extra_note = f" | clear_W>=25.2m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_bridge_dongnai_parapet_span.glb":
+            span_l = az[1] - az[0]
+            if abs(span_l - 30.0) > 0.15:
+                errors.append(f"[BRIDGE] Parapet span length {span_l:.2f}m != 30.0m")
+            if ax[0] < -0.02 or ax[1] > 2.25:
+                errors.append(f"[BRIDGE] Parapet span X={ax} outside [0.0..+2.15m]")
+            extra_note = f" | L={span_l:.1f}m X=[{ax[0]:.2f}..{ax[1]:.2f}] H={ay[1]:.2f}m"
+        # --- STAGE 5 STRICT DRIVE-THROUGH, FLYOVER & INTERCHANGE CHECKS ---
+        elif rel == "heroes/hero_vungtau_flyover_pier.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 4.05 and p[1] < 5.35]
+            if blockers:
+                errors.append(f"[CLEAR] Vung Tau Flyover Pier center gap |X|<=4.05 Y<5.35 obstructed by {len(blockers)} verts!")
+            extra_note = f" | center_gap>=8.2m cap_W={ax[1]-ax[0]:.1f}m H={ay[1]:.2f}m"
+        elif rel == "heroes/hero_vungtau_flyover_xbrace.glb":
+            span_l = az[1] - az[0]
+            span_w = ax[1] - ax[0]
+            if abs(span_l - 30.0) > 0.15 or abs(span_w - 22.2) > 0.25:
+                errors.append(f"[FLYOVER] X-Brace dims W={span_w:.2f} L={span_l:.2f} != 22.2x30.0m")
+            extra_note = f" | W={span_w:.1f}m L={span_l:.1f}m H={ay[1]:.2f}m"
+        elif rel == "heroes/hero_vungtau_qcvn_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 12.50 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) <= 12.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Vung Tau QCVN Gantry |X|<=12.5 Y<6.4 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Vung Tau QCVN Gantry overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note = f" | span_W={ax[1]-ax[0]:.1f}m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tram_xang_bienhoa_dong.glb":
+            blockers = [p for p in pts if (-7.50 <= p[2] <= -1.50) and p[1] < 5.55]
+            over = [p[1] for p in pts if (-7.50 <= p[2] <= -1.50)]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Bien Hoa Dong Fuel Pad lane Z in [-7.5..-1.5] Y<5.55 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.55:
+                errors.append(f"[CLEAR] Bien Hoa Dong Fuel Pad overhead clearance {min_clear:.2f}m < 5.55m")
+            extra_note = f" | lane_Z=[-7.5..-1.5] clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tram_dung_bienhoa.glb":
+            blockers = [p for p in pts if (-7.50 <= p[2] <= -1.00) and p[1] < 5.50]
+            over = [p[1] for p in pts if (-7.50 <= p[2] <= -1.00)]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Bien Hoa Rest Bay lane Z in [-7.5..-1.0] Y<5.50 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.50:
+                errors.append(f"[CLEAR] Bien Hoa Rest Bay overhead clearance {min_clear:.2f}m < 5.50m")
+            extra_note = f" | bay_Z=[-7.5..-1.0] clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_kcn_bienhoa_gateway.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 7.00 and p[1] < 5.60]
+            over = [p[1] for p in pts if abs(p[0]) <= 7.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] KCN Bien Hoa Gateway |X|<=7.0 Y<5.6 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.60:
+                errors.append(f"[CLEAR] KCN Bien Hoa Gateway overhead clearance {min_clear:.2f}m < 5.60m")
+            extra_note = f" | clear_W>=14.0m clear_H={min_clear:.2f}m"
+        elif rel == "buildings/kit_vn_dongnai_toll_canopy.glb":
+            blockers = [p for p in pts if (1.15 <= abs(p[0]) <= 10.20) and p[1] < 5.50]
+            over = [p[1] for p in pts if (1.15 <= abs(p[0]) <= 10.20)]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Dong Nai Toll Canopy lanes obstructed below Y=5.50m by {len(blockers)} verts!")
+            if min_clear < 5.50:
+                errors.append(f"[CLEAR] Dong Nai Toll Canopy overhead clearance {min_clear:.2f}m < 5.50m")
+            extra_note = f" | dual_lanes_9.0m clear_H={min_clear:.2f}m"
+        elif rel == "props/prop_vn_gantry_ql1_ql51_sign.glb":
+            over = [p[1] for p in pts if p[0] < -1.00]
+            min_clear = min(over) if over else 0.0
+            if min_clear < 5.40:
+                errors.append(f"[CLEAR] QL1/QL51 Cantilever Sign clearance {min_clear:.2f}m < 5.40m")
+            if ax[0] > -8.50:
+                errors.append(f"[GANTRY] QL1/QL51 Cantilever -X reach {ax[0]:.2f}m > -8.50m")
+            extra_note = f" | reach_X={ax[0]:.2f}m clear_H={min_clear:.2f}m"
 
-    # Check total payload of assets/world_vn/ strictly <= 14.0 MB
+        print(
+            f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
+            f"W={ax[1]-ax[0]:4.1f} H={ay[1]-ay[0]:4.1f} D={az[1]-az[0]:4.1f}{extra_note}"
+        )
+
+    # Check total disk payload (excluding .import)
     total_all = 0
+    extra_glbs = []
     for root, _, files in os.walk(WORLD_DIR):
         for fn in files:
             if fn.endswith(".import"):
                 continue
-            total_all += os.path.getsize(os.path.join(root, fn))
+            fp = os.path.join(root, fn)
+            total_all += os.path.getsize(fp)
+            if fn.endswith(".glb"):
+                rel_p = os.path.relpath(fp, WORLD_DIR).replace("\\", "/")
+                if rel_p not in EXPECTED_GLBS:
+                    extra_glbs.append(rel_p)
+    if extra_glbs:
+        errors.append(f"[GLB] Unexpected extra GLBs in assets/world_vn/: {extra_glbs}")
+
     total_mb = total_all / (1024.0 * 1024.0)
     glb_mb = glb_bytes / (1024.0 * 1024.0)
-    print(f"\n=== 3. Total Payload Summary ===")
-    print(f"  Textures: {tex_bytes / (1024.0*1024.0):.2f} MB | GLBs: {glb_mb:.2f} MB (cap <= 5.50 MB) | TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 14.00 MB)")
-    if glb_mb > 5.50:
-        errors.append(f"[SIZE] Total World VN GLBs disk size {glb_mb:.2f} MB exceeds 5.50 MB cap!")
-    if total_mb > 14.0:
-        errors.append(f"[SIZE] Total assets/world_vn/ payload {total_mb:.2f} MB exceeds 14.0 MB cap!")
+    s2_mb = s2_bytes / (1024.0 * 1024.0)
+    s3_mb = s3_bytes / (1024.0 * 1024.0)
+    s4_mb = s4_bytes / (1024.0 * 1024.0)
+    s5_mb = s5_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 Photorealistic World Kit Payload Summary ===")
+    print(
+        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 28.00 MB) | "
+        f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
+        f"S2 28 GLBs: {s2_mb:.2f} MB ({s2_tris:,d} tris) | "
+        f"S3 28 GLBs: {s3_mb:.2f} MB ({s3_tris:,d} tris) | "
+        f"S4 27 GLBs: {s4_mb:.2f} MB ({s4_tris:,d} tris) | "
+        f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
+        f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
+    )
+    if s2_tris > 18000:
+        errors.append(f"[POLY] Stage-2 28 GLBs total {s2_tris:,d} tris exceeds 18,000 cap!")
+    if s2_mb > 3.00:
+        errors.append(f"[SIZE] Stage-2 28 GLBs disk {s2_mb:.2f} MB exceeds 3.00 MB cap!")
+    if s3_tris > 16000:
+        errors.append(f"[POLY] Stage-3 28 GLBs total {s3_tris:,d} tris exceeds 16,000 cap!")
+    if s3_mb > 3.00:
+        errors.append(f"[SIZE] Stage-3 28 GLBs disk {s3_mb:.2f} MB exceeds 3.00 MB cap!")
+    if s4_tris > 16000:
+        errors.append(f"[POLY] Stage-4 27 GLBs total {s4_tris:,d} tris exceeds 16,000 cap!")
+    if s4_mb > 3.00:
+        errors.append(f"[SIZE] Stage-4 27 GLBs disk {s4_mb:.2f} MB exceeds 3.00 MB cap!")
+    if s5_tris > 16000:
+        errors.append(f"[POLY] Stage-5 26 GLBs total {s5_tris:,d} tris exceeds 16,000 cap!")
+    if s5_mb > 3.00:
+        errors.append(f"[SIZE] Stage-5 26 GLBs disk {s5_mb:.2f} MB exceeds 3.00 MB cap!")
+    if glb_mb > 16.00:
+        errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
+    if total_mb > 30.00:
+        errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds 30.00 MB cap!")
 
     if errors:
         print("\n[FAIL] Verification Errors:")
         for e in errors:
             print("  -", e)
         return 1
-    print(f"\n[PASS] ALL {len(EXPECTED_GLBS)} GLBs + {len(EXPECTED_TEX_DIMS)} SQUARE POT TEXTURES PASSED 100% OF CHECKS!")
+
+    print(f"\n[PASS] ALL {len(EXPECTED_GLBS)} GLBs + {len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF CHECKS!")
     return 0
 
 

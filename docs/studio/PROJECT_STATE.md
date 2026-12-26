@@ -5,16 +5,16 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.2.0` (iOS Build `25` / Android `versionCode 25` — **REV 3 HYPER-REAL STREET-VIEW LIVING CITY & CONNECTED LOOPS — PROVISIONAL GATE 2 APPROVED & RELEASED TO SIDESTORE FOR REAL-DEVICE TEST**: Real-World Vietnam Map Engine v2 (`ADR-0008 Rev 3`), Real Street-View + Esri Satellite + Full OSM + 30m DEM Pipeline, Animated 7-Segment LED Countdown Traffic Lights (`0` SubViewports), Open-Median Crosswalks & QCVN Box Junctions, Connected Interlinked Side-Road Loops + Live `Gara O To Binh An` (`RepairBayTrigger`), Street-View-Accurate `Ben xe Mien Dong Moi` (`hero_bxmd_gate` + `bxmd_fence`), Sagging VN Utility Poles & `150` Overhead Power/Telecom Wire Spans, Shared-Atlas VN Kit (`31` GLBs + `19` PoT textures, `3.58 MB` / `6.58 MB` VRAM), `180 m` 2D Spatial Road Tiling, & `rt01_saigon_dalat` `seg_01_tphcm_bxmd` `4.55 km` 1:1; Unanimous Round 2 3-Pillar Read-Only QA Sign-Off **`PASS_WITH_P2` / `PASS` / `PASS`** — `0` P0, `0` P1; Founder approved provisional SideStore release to field-test on iPhone and tune from real-device feedback)
+- **Active Version:** `0.2.1` (Published SideStore iOS Build `26` / Android `versionCode 26` — **UNANIMOUS ROUND 2 3-PILLAR QA SIGN-OFF: `PASS` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1**; Complete **`5.20 km` `seg_01_tphcm_bxmd`** Clean-Slate Per-Km Photorealistic Street-View Rebuild per `ADR-0008 Rev 5.2`: Stages 1-5 `BXMD Moi -> Ga Metro Suoi Tien -> KCN Binh An -> Gara Binh An -> Nga Ba Tan Van -> ICD Tan Van -> Full 453 m Cau Song Dong Nai -> East Bank TP. Bien Hoa -> Multi-Level Cau Vuot & Vong Xoay Nga Tu Vung Tau -> QL.1A / KCN Bien Hoa + LIVE FuelPad + LIVE RestBay + Final Turnaround`, **`133` bespoke GLBs + `54` Square PoT PBRs**, `50` verified real `survey_evidence` SHA-256 digests, `0` `city_blocks`, `0` `treeline_curtains`, 100% Stage 3-5 Brand-Free & Political-Free! See `docs/studio/MAP_PRODUCTION_STANDARD.md` for exact `connector_out s=5,200.0 m`.)
 - **Engine & Renderer:** Godot `4.7.2` — Forward Mobile (`driver.ios="metal"`, `driver.android="vulkan"`, `msaa_3d=1` default `MSAA 2x`, `AgX` Filmic Tonemap, `SSAO/SSIL/SDFGI/Volumetric Fog` strictly OFF)
 - **Distribution Phase:** Stage A — Market Test (Unsigned iOS `.ipa` via SideStore `apps.json` + Android `arm64-v8a` `.apk` on GitHub Releases). Commercial App Store / Google Play (`StoreService`) deferred to Stage B `v1.0.0+` (`ADR-0006`).
-- **Studio Governance:** `ADR-0001` through `ADR-0008` active (9 permanent plugin agents, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto, 2-Gate Modular Segment-by-Segment Real-World Map SOP per `ADR-0008`).
+- **Studio Governance:** `ADR-0001` through `ADR-0008 Rev 5.2` active (9 permanent plugin agents, 5 SOP skills incl. `vietnam-map-production`, Sharded 3-Phase Waves up to 12 workers, Single Blender MCP lock, 3-Pillar Read-Only QA veto, CI-enforced Real-World Map Standard + Stage A dual-direction `survey_evidence` SHA-256 + Stage 3+ Political & Brand Neutrality).
 
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.1.27` in `apps.json`, build `24`):** `47.35 MB`
-- **Exported Mobile `assets/` Payload (excluding `packs/`):** `39.06 MB` (`est_base = 64.06 MB`, incl. `3.58 MB` Rev 3 Shared VN World Kit + `4.04 MB` baked `seg_01_tphcm_bxmd.scn`)
+- **Last Shipped Base `.ipa` (`v0.2.0` in `apps.json`, build `25`):** `52.97 MB`
+- **Exported Mobile `assets/` Payload (excluding `packs/`):** `51.77 MB` (`est_base = 76.77 MB`, incl. `14.73 MB` `133`-GLB + `54`-PBR Photorealistic World VN Kit + `5.60 MB` baked `seg_01_tphcm_bxmd.scn` `5.20 km` `1,128/1,128` MultiMeshes)
 - **Current DLC Traffic Light Status:** **GREEN (`< 100 MB`)**
   - `GREEN`: `< 100 MB` | `AMBER`: `100 - 124 MB` | `RED`: `125 - 149 MB` (mandatory `.pck` offload) | `HARD FAIL`: `>= 150 MB`
 - **DLC Infrastructure Status (SHIPPED in `v0.1.17`):** Real Asset-Only `.pck` `DLCManager` (`core/dlc/*`: `64 KiB` streaming download, `1 MiB` chunked `SHA-256`, `<= 1.8 GiB` cap, `1.25x` free-space check, rollback-safe atomic install, `load_resource_pack(..., false)`) + `tools/pipeline/build_dlc_packs.py` (deterministic PCK v2 packer & Asset-Only gate). Verified live on Vulkan mounting a real `.pck` that dynamically adds a new bus into `MainMenu` 3D Garage.
@@ -85,15 +85,16 @@
 
 ---
 
-## 6. Next Priority Milestones (`ROADMAP.md` & `ADR-0008`)
-1. **ACTIVE (`v0.2.0` — `BSVN-020`):** Real-World Vietnam Map Engine v2 (`world/map/`: Hybrid Road Graph, Async 3-Sector Streaming + Origin Safety, OSM+DEM Pipeline `tools/map_pipeline/`, Forward Mobile Water & 4-Layer Terrain Shaders, Foundational Shared-Atlas VN Kit, `world/interact/` Field POI Triggers) + 100% completion of **`seg_01` (`rt01_saigon_dalat`: `Ben xe Mien Dong Moi` -> `Xa Lo Ha Noi` & Urban Fuel -> `Cau Song Dong Nai`, `4.55 km` 1:1)**. Base-included while GREEN (`< 100 MB`), 1-click `.pck`-ready.
-2. **SEQUENTIAL (`v0.2.1` -> `v0.2.8`):** Complete `rt01_saigon_dalat` segment-by-segment (`seg_02` CT01/BOT/Dau Giay -> `seg_03` QL20/La Nga/Da Ba Chong -> `seg_04` Madagui/Deo Chuoi -> `seg_05` Deo Bao Loc -> `seg_06` TP. Bao Loc -> `seg_07` Di Linh/Duc Trong -> `seg_08` Deo Prenn -> `seg_09` TP. Da Lat/BX Lien Tinh, `~32.8 km` total; auto-offload to Asset-Only `.pck` at Amber/Red `100-125 MB`).
+## 6. Next Priority Milestones (`ROADMAP.md` & `ADR-0008 Rev 5.2`)
+1. **SHIPPED (`v0.2.1` Build `26` — Complete `5.20 km` `seg_01` Photorealistic Street-View Corridor, `ADR-0008 Rev 5.2`):** All 5 stages (`Km 0.00 - 5.20`, `133` bespoke GLBs + `54` Square PoT PBRs `14.73 MB` / `~27.50 MB` est VRAM, `50` verified `survey_evidence` SHA-256 digests, `0` `city_blocks`, `0` `treeline_curtains`, `16/16` BEFORE-intersection countdown lights, `7` live `interact_zones` incl. `FuelPad` Dong Nai Dong & `RestBay` Bien Hoa, full `453 m` `Cau Song Dong Nai` + `300.1 m` multi-level `Cau Vuot & Vong Xoay Nga Tu Vung Tau`, unanimous Round 2 3-Pillar Read-Only QA **`PASS` / `PASS_WITH_P2` / `PASS_WITH_P2`** `0` P0 / `0` P1, Live Vulkan `MainMenu 70 DC`, `Main 241-271 < 350 DC`, `1P Prims <= 318.8k <= 330k`, `VRAM=207.29-209.37 MB (720p) / 211.78 MB (1560x720) <= 230 MB`, `3x` loop `0.00 MB` drift, `0/289` self-culling, `0` leaks, `5/5` Python `33/33` guards, `19/19` Headless CI, `51.77 MB` assets **`GREEN`**). Released to SideStore Build `26` (`_staging/` preserved until Founder iPhone test).
+2. **SEQUENTIAL (`v0.2.2` -> `v0.2.9`):** Complete `rt01_saigon_dalat` segment-by-segment (`seg_02` CT01/BOT/Dau Giay -> `seg_09` TP. Da Lat/BX Lien Tinh, `~32.8 km` total; auto-offload to Asset-Only `.pck` at Amber/Red `100-125 MB`).
 3. **UPCOMING (`v0.3.0` -> `v0.4.0`):** Vietnamese Mixed Traffic AI (`world/traffic/`) & Full Passenger Boarding / VND Economy (`world/economy/`) consuming `v0.2.x` `RoadGraph`; then 3D Garage & Fleet Expansion (`vn_limousine_24`), Community PNG Livery Manager, Dynamic Weather & Public Market Test (`SideStore .ipa` + Android `.apk`).
 4. **STAGE B (`v1.0.0+`):** Commercial `StoreService` (StoreKit 2 + Play Billing), Privacy/ATT compliance, and modular Vietnam `.pck` route expansions (`rt02..rt04`).
 
 ---
 
 ## 7. Quick Pointer Index
-- Exact folder & 83-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
+- Real-World Map Standard & Per-Km `connector_out` table -> `docs/studio/MAP_PRODUCTION_STANDARD.md` & `.agents/plugins/bsvn-studio/skills/vietnam-map-production/SKILL.md`
+- Exact folder & 85-submodule map -> `docs/studio/ARCHITECTURE_MAP.md`
 - Sharded contracts -> `docs/studio/TECH_CONTRACTS.md` & `docs/studio/contracts/*.md`
 - Active Kanban -> `docs/studio/SPRINT_BOARD.md` | Roadmap -> `ROADMAP.md` | Bugs -> `docs/studio/BUG_LEDGER.md`

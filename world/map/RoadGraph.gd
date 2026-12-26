@@ -208,7 +208,8 @@ func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 		if bool(ns.get("found", false)) and _edges.has(neid) and float(ns["dist_m"]) <= float(ns["half_w"]) + 6.0:
 			var ed: Dictionary = _edges[neid] as Dictionary
 			if not bool(ed["is_mainline"]):
-				zone_id = str(ed["zone_id"]) if not str(ed["zone_id"]).is_empty() else zone_id
+				if str(ed.get("profile", "")) != "frontage_2lane":
+					zone_id = str(ed["zone_id"]) if not str(ed["zone_id"]).is_empty() else zone_id
 				speed_lim = float(ed["speed_limit_kmh"]); is_br = bool(ed["bridge"])
 	var lvi: String = str((_zones[zone_id] as Dictionary).get("label_vi", zone_id)) if _zones.has(zone_id) else zone_id
 	return {

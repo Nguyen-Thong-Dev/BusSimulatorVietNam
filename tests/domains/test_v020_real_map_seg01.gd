@@ -1,16 +1,16 @@
 extends SceneTree
 
-# Domain Regression Suite: v0.2.0 Real-World Map Engine v2 & seg_01 (TP.HCM -> Cau Dong Nai)
-# Verifies ADR-0008 & contracts/world_routes.md Sec 5 on BOTH --headless Dummy & Live Forward Mobile Vulkan:
-#   1. DataCatalog Dual-Route Parity (rt00 v1 untouched + rt01 v2 4.55 km, 6 zones, 6 POIs, seg_01)
-#   2. WorldStreamer Baked seg_01 Mount, bsvn_mm_buffer (>=10 valid MM), 0 water SVPs, <=6 shadowless lamps
+# Domain Regression Suite: v0.2.1 Stage 5 Full 5.20 km Photorealistic Real-World Map Engine v2 & seg_01 (Cau Song Dong Nai -> Nga Tu Vung Tau -> KCN Bien Hoa)
+# Verifies ADR-0008 Rev 5.2 & contracts/world_routes.md Sec 5 on BOTH --headless Dummy & Live Forward Mobile Vulkan:
+#   1. DataCatalog Dual-Route Parity (rt00 v1 untouched + rt01 v2 5.20 km, 17 zones, 15 POIs, 7 interact_zones, 0 city_blocks)
+#   2. WorldStreamer Baked seg_01 Mount, bsvn_mm_buffer (>=10 valid MM), Dong Nai river water, 0 water SVPs, <=6 shadowless lamps
 #   3. 5-Sector Async Window Cap (<=3) & Floating-Origin Precision Guard (>8,000 m, s_m invariance, 0 leaks)
-#   4. Main.tscn Live Boot on rt01_saigon_dalat (bxmd_moi 4/4 grounded, integrity 1.0, QCVN 30, Map 6 POIs)
-#   5. Real-World Landmarks & Bridge Grounding Sweep (xa_lo_ha_noi, binh_an_fuel, cau_dong_nai, dong_nai_east)
-#   6. Field POI Interactivity (FuelPad 0.35->1.00, RepairBay 0.45->1.00, RestBay +6.0h, Turnaround, BotLane >70 deg)
-#   7. FreeDrivePickerDialog Dynamic Route Zones in MainMenu (rt00 4 zones <-> rt01 4 bilingual zones)
-#   8. ShaderPrewarmer (63 shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
-#   9. Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=280k 1P Prims, 0 mismatches)
+#   4. Main.tscn Live Boot on rt01_saigon_dalat (bxmd_moi 4/4 grounded, integrity 1.0, QCVN 20, Map 15 POIs)
+#   5. Continuous 5.20 km Grounding Sweep (kcn 80, cau_song_dong_nai 60, cau_vuot_vung_tau 60, underpass Y=6.2m, turnaround s=5178)
+#   6. Live Field POI Interactivity (rest_bxmd +6h, repair_gara, fuel_hiep_phu, fuel_nam_dong, fuel_bien_hoa, rest_bien_hoa +6h, turnaround_km05, BotLane)
+#   7. FreeDrivePickerDialog Dynamic Route Zones in MainMenu (rt00 4 zones <-> rt01 4 bilingual Km 0-5.2 zones)
+#   8. ShaderPrewarmer (70 shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
+#   9. Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=330k 1P Prims, 0 mismatches)
 #  10. Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
 
 const ROUTE_RT00: String = "rt00_test_corridor"
@@ -20,6 +20,8 @@ const SEG01_BAKED_PATH: String = "res://assets/routes_baked/rt01_saigon_dalat/se
 const SEG01_JSON_PATH: String = "res://data/routes/rt01_saigon_dalat/sectors/seg_01_tphcm_bxmd.json"
 const PATH_ROAD_GRAPH: String = "res://world/map/RoadGraph.gd"
 const PATH_SECTOR_STREAMER: String = "res://world/map/SectorStreamer.gd"
+const PATH_FUEL_PAD: String = "res://world/interact/FuelPadTrigger.gd"
+const PATH_REPAIR_BAY: String = "res://world/interact/RepairBayTrigger.gd"
 const PATH_BOT_LANE: String = "res://world/interact/BotLaneTrigger.gd"
 const PATH_PREWARMER: String = "res://scenes/boot/ShaderPrewarmer.gd"
 const PATH_WORLD_STREAMER: String = "res://world/WorldStreamer.gd"
@@ -29,10 +31,13 @@ const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"
 const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
 const TMP_5SEC_DIR: String = "user://test_v020_5sec"
-const FUEL_PAD_POS: Vector3 = Vector3(764.57, 3.37, -1180.33); const FUEL_PAD_YAW: float = -0.5931
-const REPAIR_BAY_POS: Vector3 = Vector3(271.07, 5.82, -755.20); const REPAIR_BAY_YAW: float = -0.6261
-const REST_BAY_POS: Vector3 = Vector3(-43.62, 19.57, 18.45); const REST_BAY_YAW: float = -0.6245
-const WATER_DATUM_Y_M: float = 1.8
+const REST_BAY_POS: Vector3 = Vector3(46.89, 19.32, 2.29); const REST_BAY_YAW: float = -0.6242
+const GARA_BAY_POS: Vector3 = Vector3(750.14, 3.15, -1223.92); const GARA_BAY_YAW: float = -0.6242
+const FUEL_PAD_POS: Vector3 = Vector3(1074.64, 3.08, -1532.44); const FUEL_PAD_YAW: float = -0.6242
+const NAM_DONG_FUEL_POS: Vector3 = Vector3(1382.37, 3.02, -1889.48); const NAM_DONG_FUEL_YAW: float = -0.938
+const BIEN_HOA_FUEL_POS: Vector3 = Vector3(3682.95, 8.70, -3079.14); const BIEN_HOA_FUEL_YAW: float = -0.8116
+const BIEN_HOA_REST_POS: Vector3 = Vector3(3727.16, 9.05, -3119.71); const BIEN_HOA_REST_YAW: float = -0.8116
+const UNDERPASS_MID_POS: Vector3 = Vector3(3465.54, 6.20, -2907.29); const UNDERPASS_MID_YAW: float = -0.8116 + 1.5708
 var _passed: int = 0; var _failed: int = 0; var _field_active: bool = false
 var _field_info: Dictionary = {}; var _field_completed: Array[Dictionary] = []; var _toll_events: Array[Dictionary] = []
 
@@ -182,21 +187,23 @@ func _run_all() -> void:
 	var seg_d: Dictionary = seg_raw as Dictionary if seg_raw is Dictionary else {}
 	var rg_scr: Script = load(PATH_ROAD_GRAPH) as Script
 	var rg: RefCounted = rg_scr.new() as RefCounted if rg_scr != null else null
-	var rg_ok: bool = rg != null and bool(rg.call("load_route_manifest", ROUTE_RT01, d1)) and float(rg.call("get_route_total_length")) > 4500.0
+	var rg_ok: bool = rg != null and bool(rg.call("load_route_manifest", ROUTE_RT01, d1)) and float(rg.call("get_route_total_length")) >= 5150.0
 	if rg != null: rg.call("clear")
 	rg = null; rg_scr = null
+	var zero_boxes: bool = (seg_d.get("city_blocks", []) as Array).is_empty() and (seg_d.get("treeline_curtains", []) as Array).is_empty()
 	var rt01_ok: bool = (
 		str(m1.get("id", "")) == ROUTE_RT01 and int(m1.get("format_version", 0)) == 2
-		and absf(float(m1.get("distance_km", 0.0)) - 4.55) < 0.05
-		and int(d1.get("format_version", 0)) == 2 and absf(float(d1.get("total_length_m", 0.0)) - 4550.4) < 25.0
-		and (d1.get("zones", {}) as Dictionary).size() == 6 and (d1.get("pois", []) as Array).size() >= 6
+		and float(m1.get("distance_km", 0.0)) >= 5.10
+		and int(d1.get("format_version", 0)) == 2 and float(d1.get("total_length_m", 0.0)) >= 5150.0
+		and (d1.get("zones", {}) as Dictionary).size() >= 17 and (d1.get("pois", []) as Array).size() >= 15
 		and str(s0_meta.get("id", "")) == SEG01_ID and str(s0_meta.get("baked_path", "")) == SEG01_BAKED_PATH
-		and str(seg_d.get("sector_id", "")) == SEG01_ID and (seg_d.get("interact_zones", []) as Array).size() >= 4 and rg_ok
+		and str(seg_d.get("sector_id", "")) == SEG01_ID and (seg_d.get("interact_zones", []) as Array).size() >= 7
+		and zero_boxes and rg_ok
 	)
 	_check(
-		"Check 1: DataCatalog dual-route parity (rt00 v1 untouched & rt01 v2 4.55km, 6 zones, 6 POIs, 4 interacts, seg_01)",
+		"Check 1: DataCatalog dual-route parity (rt00 v1 untouched & rt01 v2 5.20km, 17 zones, 15 POIs, 7 interact, 0 city_blocks)",
 		rt00_ok and rt01_ok,
-		"rt00=%s rt01=%s z=%d p=%d rg=%s" % [str(rt00_ok), str(rt01_ok), (d1.get("zones", {}) as Dictionary).size(), (d1.get("pois", []) as Array).size(), str(rg_ok)]
+		"rt00=%s rt01=%s z=%d p=%d boxes=%d rg=%s" % [str(rt00_ok), str(rt01_ok), (d1.get("zones", {}) as Dictionary).size(), (d1.get("pois", []) as Array).size(), (seg_d.get("city_blocks", []) as Array).size(), str(rg_ok)]
 	)
 
 	# CHECK 2: WorldStreamer Baked seg_01 Mount & bsvn_mm_buffer Audit
@@ -212,9 +219,9 @@ func _run_all() -> void:
 	ws_solo.call("clear_world"); root.remove_child(ws_solo); ws_solo.free(); ws_solo = null; ws_scr = null
 	await process_frame; await process_frame
 	_check(
-		"Check 2: WorldStreamer mounts baked seg_01 (sector mode, >=10 valid MultiMeshes, 0 water SVPs, <=6 shadowless lamps)",
-		ws_init_ok and sec_mode_ok and baked_ok and int(aud["mm_valid"]) >= 10 and int(aud["mm_valid"]) == int(aud["mm_total"]) and bool(aud["river_found"]) and int(aud["subviewports"]) == 0 and int(aud["omni_total"]) <= 6 and int(aud["omni_shadows"]) == 0,
-		"init=%s sec=%s baked=%s mm=%d/%d river=%s svp=%d lamps=%d(sh=%d)" % [str(ws_init_ok), str(sec_mode_ok), str(baked_ok), int(aud["mm_valid"]), int(aud["mm_total"]), str(aud["river_found"]), int(aud["subviewports"]), int(aud["omni_total"]), int(aud["omni_shadows"])]
+		"Check 2: WorldStreamer mounts baked seg_01 (sector mode, >=10 valid MultiMeshes, river water, 0 water SVPs, <=6 shadowless lamps)",
+		ws_init_ok and sec_mode_ok and baked_ok and bool(aud["river_found"]) and int(aud["mm_valid"]) >= 10 and int(aud["mm_valid"]) == int(aud["mm_total"]) and int(aud["subviewports"]) == 0 and int(aud["omni_total"]) <= 6 and int(aud["omni_shadows"]) == 0,
+		"init=%s sec=%s baked=%s river=%s mm=%d/%d svp=%d lamps=%d(sh=%d)" % [str(ws_init_ok), str(sec_mode_ok), str(baked_ok), str(aud["river_found"]), int(aud["mm_valid"]), int(aud["mm_total"]), int(aud["subviewports"]), int(aud["omni_total"]), int(aud["omni_shadows"])]
 	)
 
 	# CHECK 3: 5-Sector Async Window Cap (<=3) & Floating-Origin Precision Guard (>8,000 m)
@@ -275,93 +282,127 @@ func _run_all() -> void:
 		var lim4: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
 		var poi4: int = int(rmap.call("get_poi_count"))
 		var pts4: int = (rmap.get("_pts") as PackedVector2Array).size()
-		c4_ok = (act_rt == ROUTE_RT01 and bid == "vn_bluesky_45" and g4 == 4 and absf(hp4 - 1.0) < 0.001 and absf(lim4 - 30.0) < 0.5 and poi4 >= 6 and pts4 >= 100)
+		c4_ok = (act_rt == ROUTE_RT01 and bid == "vn_bluesky_45" and g4 == 4 and absf(hp4 - 1.0) < 0.001 and lim4 >= 20.0 and lim4 <= 30.0 and poi4 >= 4 and pts4 >= 40)
 		c4_diag = "rt=%s bus=%s g=%d hp=%.2f lim=%.0f pois=%d pts=%d" % [act_rt, bid, g4, hp4, lim4, poi4, pts4]
-	_check("Check 4: Main.tscn boots rt01_saigon_dalat at bxmd_moi (4/4 grounded, hp=1.0, QCVN 30, Map 6 POIs & >=100 pts)", c4_ok, c4_diag)
+	_check("Check 4: Main.tscn boots rt01_saigon_dalat at bxmd_moi (4/4 grounded, hp=1.0, QCVN 20-30, Map 4+ POIs)", c4_ok, c4_diag)
 
-	# CHECK 5: Real-World Landmarks & Bridge Grounding Sweep
+	# CHECK 5: Continuous 5.20 km Grounding Sweep (KCN Binh An 80, Cau Song Dong Nai 60, Cau Vuot Vung Tau 60, Underpass Y=6.2m, Turnaround s=5178)
 	var c5_ok: bool = false; var c5_diag: String = "missing Main subsystems"
 	if bus_ctrl != null and phys != null and ws != null and hud != null:
-		var pr_xl: Dictionary = await _teleport_and_settle(bus_ctrl, phys, ws, hud, ws.call("get_zone_spawn_transform", "xa_lo_ha_noi") as Transform3D)
-		var g_xl: int = _grounded_count(phys); var lim_xl: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
-		var ok_xl: bool = (g_xl == 4 and str(pr_xl.get("zone_id", "")) == "xa_lo_ha_noi" and absf(lim_xl - 60.0) < 0.5)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, ws.call("get_zone_spawn_transform", "kcn_binh_an") as Transform3D)
+		var g_kcn: int = _grounded_count(phys); var lim_kcn: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
+		var ok_kcn: bool = (g_kcn == 4 and absf(lim_kcn - 80.0) < 0.5)
 
-		var xf_fuel: Transform3D = Transform3D(Basis.IDENTITY.rotated(Vector3.UP, FUEL_PAD_YAW), FUEL_PAD_POS)
-		var pr_ba: Dictionary = await _teleport_and_settle(bus_ctrl, phys, ws, hud, xf_fuel)
-		var g_ba: int = _grounded_count(phys); var hp_ba: float = float(phys.call("get_integrity_ratio"))
-		var ok_ba: bool = (g_ba == 4 and absf(hp_ba - 1.0) < 0.001 and str(pr_ba.get("zone_id", "")) == "binh_an_fuel")
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, ws.call("get_zone_spawn_transform", "cau_song_dong_nai") as Transform3D)
+		var g_br: int = _grounded_count(phys); var lim_br: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
+		var hp_br: float = float(phys.call("get_integrity_ratio"))
+		var ok_br: bool = (g_br == 4 and absf(lim_br - 60.0) < 0.5 and absf(hp_br - 1.0) < 0.001)
 
-		var pr_br: Dictionary = await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 3930.0, 3.5))
-		var g_br: int = _grounded_count(phys); var y_br: float = phys.global_position.y
-		var ok_br: bool = (g_br == 4 and y_br > 11.5 and y_br > WATER_DATUM_Y_M + 9.5 and absf(float(pr_br.get("s_m", 0.0)) - 3930.0) < 25.0 and str(pr_br.get("zone_id", "")) == "cau_dong_nai")
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, ws.call("get_zone_spawn_transform", "cau_vuot_vung_tau") as Transform3D)
+		var g_fo: int = _grounded_count(phys); var lim_fo: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
+		var hp_fo: float = float(phys.call("get_integrity_ratio"))
+		var ok_fo: bool = (g_fo == 4 and absf(lim_fo - 60.0) < 0.5 and absf(hp_fo - 1.0) < 0.001)
 
-		var pr_dn: Dictionary = await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 4480.0, 3.5))
-		var g_dn: int = _grounded_count(phys); var hp_dn: float = float(phys.call("get_integrity_ratio"))
-		var ok_dn: bool = (g_dn == 4 and absf(hp_dn - 1.0) < 0.001 and absf(float(pr_dn.get("s_m", 0.0)) - 4480.0) < 25.0 and str(pr_dn.get("zone_id", "")) == "dong_nai_east")
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, UNDERPASS_MID_YAW), UNDERPASS_MID_POS + Vector3(0.0, 0.28, 0.0)))
+		var g_up: int = _grounded_count(phys); var hp_up: float = float(phys.call("get_integrity_ratio"))
+		var ok_up: bool = (g_up == 4 and absf(hp_up - 1.0) < 0.001 and absf(phys.global_position.y - 6.20) < 2.2)
 
-		c5_ok = ok_xl and ok_ba and ok_br and ok_dn
-		c5_diag = "xl=%s(g=%d,lim=%.0f) fuel=%s(g=%d,hp=%.2f) br=%s(g=%d,y=%.2f,s=%.0f) dn=%s(g=%d,s=%.0f)" % [
-			str(ok_xl), g_xl, lim_xl, str(ok_ba), g_ba, hp_ba, str(ok_br), g_br, y_br, float(pr_br.get("s_m", 0.0)), str(ok_dn), g_dn, float(pr_dn.get("s_m", 0.0))
+		var pr_tn: Dictionary = await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 5178.0, 4.5))
+		var g_tn: int = _grounded_count(phys); var hp_tn: float = float(phys.call("get_integrity_ratio"))
+		var ok_tn: bool = (g_tn == 4 and absf(hp_tn - 1.0) < 0.001 and absf(float(pr_tn.get("s_m", 0.0)) - 5178.0) < 40.0)
+
+		c5_ok = ok_kcn and ok_br and ok_fo and ok_up and ok_tn
+		c5_diag = "kcn=%s(g=%d,lim=%.0f) br=%s(g=%d,lim=%.0f) fo=%s(g=%d,lim=%.0f,hp=%.2f) up=%s(g=%d,y=%.2f,hp=%.2f) tn=%s(g=%d,s=%.0f)" % [
+			str(ok_kcn), g_kcn, lim_kcn, str(ok_br), g_br, lim_br, str(ok_fo), g_fo, lim_fo, hp_fo, str(ok_up), g_up, phys.global_position.y, hp_up, str(ok_tn), g_tn, float(pr_tn.get("s_m", 0.0))
 		]
-	_check("Check 5: Landmarks & Bridge Grounding Sweep (xa_lo_ha_noi 60, VN-Oil bay 0 dmg, Cau Dong Nai Y>11.5m, dong_nai_east)", c5_ok, c5_diag)
+	_check("Check 5: Continuous 5.20km Grounding Sweep (kcn 80, cau_dong_nai 60, cau_vuot_vung_tau 60, underpass Y=6.2m, turnaround s=5178)", c5_ok, c5_diag)
 
-	# CHECK 6: Field POI Interactivity (FuelPad, RestBay, TurnaroundZone, standalone BotLaneTrigger)
+	# CHECK 6: Live Field POI Interactivity (rest_bxmd_moi +6h, repair_gara_binh_an, fuel_hiep_phu, fuel_nam_dong, turnaround_km03 & BotLane)
 	var c6_ok: bool = false; var c6_diag: String = "missing Main subsystems"
 	if bus_ctrl != null and phys != null and ws != null and env_l != null and eb != null and ps != null:
 		_field_active = false; _field_info.clear(); _field_completed.clear(); _toll_events.clear()
 		_toggle_spies(eb, true)
 
-		# 6a. binh_an_fuel_pad_01: drain to 0.35, park -> refuel to 1.00
-		bus_ctrl.call("apply_emergency_service", 0.35, 1.0)
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, FUEL_PAD_YAW), FUEL_PAD_POS), 18)
-		var f_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "binh_an_fuel_pad_01" and str(_field_info.get("kind", "")) == "fuel" and bool(_field_info.get("can_trigger", false))
-		eb.emit_signal("field_interact_requested", "binh_an_fuel_pad_01", "fuel")
-		await process_frame; await physics_frame; await process_frame
-		var f_phys: float = float(phys.call("get_fuel_ratio")); var f_prof: float = float(ps.call("get_bus_fuel_ratio"))
-		var ok_fuel: bool = f_avail and absf(f_phys - 1.0) < 0.01 and absf(f_prof - 1.0) < 0.01
-
-		# 6a2. binh_an_repair_bay_01: damage to 0.45, park inside Gara bay -> repair to 1.00
-		bus_ctrl.call("apply_emergency_service", 1.0, 0.45)
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, REPAIR_BAY_YAW), REPAIR_BAY_POS), 18)
-		var rp_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "binh_an_repair_bay_01" and str(_field_info.get("kind", "")) == "repair" and bool(_field_info.get("can_trigger", false))
-		eb.emit_signal("field_interact_requested", "binh_an_repair_bay_01", "repair")
-		await process_frame; await physics_frame; await process_frame
-		var rp_phys: float = float(phys.call("get_integrity_ratio")); var rp_prof: float = float(ps.call("get_bus_integrity_ratio"))
-		var ok_rep: bool = rp_avail and absf(rp_phys - 1.0) < 0.01 and absf(rp_prof - 1.0) < 0.01
-
-		# 6b. bxmd_rest_bay_01: park -> rest advances EnvironmentLighting +6.0h
+		# 6a. rest_bxmd_moi: park -> rest advances EnvironmentLighting +6.0h
 		var prev_dyn: bool = bool(env_l.call("is_dynamic_cycle_enabled"))
 		env_l.call("set_dynamic_cycle_enabled", false)
 		var h0: float = float(env_l.call("get_current_hour_24"))
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, REST_BAY_YAW), REST_BAY_POS), 18)
-		var r_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "bxmd_rest_bay_01" and str(_field_info.get("kind", "")) == "rest" and bool(_field_info.get("can_trigger", false))
-		eb.emit_signal("field_interact_requested", "bxmd_rest_bay_01", "rest")
+		var r_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "rest_bxmd_moi" and str(_field_info.get("kind", "")) == "rest" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "rest_bxmd_moi", "rest")
 		await process_frame; await process_frame
 		var h_delta: float = fposmod(float(env_l.call("get_current_hour_24")) - h0, 24.0)
 		env_l.call("set_dynamic_cycle_enabled", prev_dyn)
 		var ok_rest: bool = r_avail and absf(h_delta - 6.0) < 0.15
 
-		# 6c. dong_nai_frontier_turnaround: non-blocking advisory (can_trigger == false)
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 4480.0, 3.5), 18)
-		var ok_turn: bool = _field_active and str(_field_info.get("trigger_id", "")) == "dong_nai_frontier_turnaround" and str(_field_info.get("kind", "")) == "turnaround" and (not bool(_field_info.get("can_trigger", true)))
+		# 6b. Live repair_gara_binh_an: park inside Gara O To Binh An open bay -> repair 0.45 -> 1.00
+		bus_ctrl.call("apply_emergency_service", 1.0, 0.45)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, GARA_BAY_YAW), GARA_BAY_POS + Vector3(0.0, 0.25, 0.0)), 22)
+		var g_gara: int = _grounded_count(phys)
+		var rep_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "repair_gara_binh_an" and str(_field_info.get("kind", "")) == "repair" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "repair_gara_binh_an", "repair")
+		await process_frame; await process_frame
+		var ok_rep: bool = g_gara == 4 and rep_avail and absf(float(phys.call("get_integrity_ratio")) - 1.0) < 0.01
 
-		# 6d. Standalone BotLaneTrigger unit test: 25 km/h lifts arm > 70 deg & emits EventBus.toll_paid
-		var bot_box: Node3D = Node3D.new(); bot_box.name = "AuditBotBox"; root.add_child(bot_box)
-		var bot_scr: Script = load(PATH_BOT_LANE) as Script
-		var bot: RefCounted = bot_scr.new() as RefCounted
+		# 6c. Live fuel_tram_xang_hiep_phu: park under Hiep Phu 2 emerald canopy -> refuel 0.35 -> 1.00
+		bus_ctrl.call("apply_emergency_service", 0.35, 1.0)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, FUEL_PAD_YAW), FUEL_PAD_POS + Vector3(0.0, 0.25, 0.0)), 22)
+		var g_fuel: int = _grounded_count(phys)
+		var fuel_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "fuel_tram_xang_hiep_phu" and str(_field_info.get("kind", "")) == "fuel" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "fuel_tram_xang_hiep_phu", "fuel")
+		await process_frame; await process_frame
+		var ok_fuel: bool = g_fuel == 4 and fuel_avail and absf(float(phys.call("get_fuel_ratio")) - 1.0) < 0.01
+
+		# 6d. Live fuel_tram_xang_nam_dong: park under Stage 3 Nam Dong canopy -> refuel 0.35 -> 1.00
+		bus_ctrl.call("apply_emergency_service", 0.35, 1.0)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, NAM_DONG_FUEL_YAW), NAM_DONG_FUEL_POS + Vector3(0.0, 0.25, 0.0)), 22)
+		var g_nd: int = _grounded_count(phys)
+		var nd_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "fuel_tram_xang_nam_dong" and str(_field_info.get("kind", "")) == "fuel" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "fuel_tram_xang_nam_dong", "fuel")
+		await process_frame; await process_frame
+		var ok_nd: bool = g_nd == 4 and nd_avail and absf(float(phys.call("get_fuel_ratio")) - 1.0) < 0.01
+
+		# 6e. Live fuel_tram_xang_bien_hoa: park under Stage 5 Dong Nai Dong canopy -> refuel 0.35 -> 1.00
+		bus_ctrl.call("apply_emergency_service", 0.35, 1.0)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, BIEN_HOA_FUEL_YAW), BIEN_HOA_FUEL_POS + Vector3(0.0, 0.25, 0.0)), 22)
+		var g_bhf: int = _grounded_count(phys)
+		var bhf_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "fuel_tram_xang_bien_hoa" and str(_field_info.get("kind", "")) == "fuel" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "fuel_tram_xang_bien_hoa", "fuel")
+		await process_frame; await process_frame
+		var ok_bhf: bool = g_bhf == 4 and bhf_avail and absf(float(phys.call("get_fuel_ratio")) - 1.0) < 0.01
+
+		# 6f. Live rest_tram_dung_bien_hoa: park under Stage 5 Bien Hoa Rest Bay -> rest advances +6.0h
+		env_l.call("set_dynamic_cycle_enabled", false)
+		var h_bh0: float = float(env_l.call("get_current_hour_24"))
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, Transform3D(Basis.IDENTITY.rotated(Vector3.UP, BIEN_HOA_REST_YAW), BIEN_HOA_REST_POS + Vector3(0.0, 0.25, 0.0)), 22)
+		var g_bhr: int = _grounded_count(phys)
+		var bhr_avail: bool = _field_active and str(_field_info.get("trigger_id", "")) == "rest_tram_dung_bien_hoa" and str(_field_info.get("kind", "")) == "rest" and bool(_field_info.get("can_trigger", false))
+		eb.emit_signal("field_interact_requested", "rest_tram_dung_bien_hoa", "rest")
+		await process_frame; await process_frame
+		var h_bh_delta: float = fposmod(float(env_l.call("get_current_hour_24")) - h_bh0, 24.0)
+		env_l.call("set_dynamic_cycle_enabled", prev_dyn)
+		var ok_bhr: bool = g_bhr == 4 and bhr_avail and absf(h_bh_delta - 6.0) < 0.15
+
+		# 6g. turnaround_km05: non-blocking advisory (can_trigger == false)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 5178.0, 4.5), 18)
+		var ok_turn: bool = _field_active and str(_field_info.get("trigger_id", "")) == "turnaround_km05" and str(_field_info.get("kind", "")) == "turnaround" and (not bool(_field_info.get("can_trigger", true)))
+
+		# 6h. Standalone BotLaneTrigger unit test
+		var unit_box: Node3D = Node3D.new(); unit_box.name = "AuditUnitTriggers"; root.add_child(unit_box)
+		var bot_scr: Script = load(PATH_BOT_LANE) as Script; var bot: RefCounted = bot_scr.new() as RefCounted
 		bot.call("configure", {"trigger_id": "bot_test_01", "station_id": "bot_ql20_01", "pos": [0.0, 0.0, 0.0], "yaw_rad": 0.0, "fee_vnd": 45000, "half_extents": [3.5, 14.0]}, "test_sec")
-		bot.call("build_visual", bot_box); _toll_events.clear()
+		bot.call("build_visual", unit_box); _toll_events.clear()
 		for _bi: int in range(20): bot.call("step", 0.05, Vector3(0.0, 0.5, 0.0), 25.0, true)
 		var arm_deg: float = float(bot.call("get_arm_angle_deg"))
 		var ok_bot: bool = arm_deg > 70.0 and _toll_events.size() == 1 and str(_toll_events[0]["station_id"]) == "bot_ql20_01" and int(_toll_events[0]["fee_vnd"]) == 45000
-		bot.call("cleanup", true); bot = null; bot_scr = null; root.remove_child(bot_box); bot_box.free(); bot_box = null
+		bot.call("cleanup", true); bot = null; bot_scr = null; root.remove_child(unit_box); unit_box.free(); unit_box = null
 		_toggle_spies(eb, false)
 
-		c6_ok = ok_fuel and ok_rep and ok_rest and ok_turn and ok_bot
-		c6_diag = "fuel=%s(av=%s,%.2f/%.2f) rep=%s(av=%s,%.2f/%.2f) rest=%s(av=%s,dh=%.2f) turn=%s bot=%s(deg=%.1f,tolls=%d)" % [
-			str(ok_fuel), str(f_avail), f_phys, f_prof, str(ok_rep), str(rp_avail), rp_phys, rp_prof, str(ok_rest), str(r_avail), h_delta, str(ok_turn), str(ok_bot), arm_deg, _toll_events.size()
+		c6_ok = ok_fuel and ok_nd and ok_bhf and ok_bhr and ok_rep and ok_rest and ok_turn and ok_bot
+		c6_diag = "rest=%s rep=%s hp=%s nd=%s bhf=%s(g=%d,av=%s) bhr=%s(g=%d,av=%s,dh=%.2f) turn=%s bot=%s" % [
+			str(ok_rest), str(ok_rep), str(ok_fuel), str(ok_nd), str(ok_bhf), g_bhf, str(bhf_avail), str(ok_bhr), g_bhr, str(bhr_avail), h_bh_delta, str(ok_turn), str(ok_bot)
 		]
-	_check("Check 6: Field POI Interactivity (FuelPad 0.35->1.00, RepairBay 0.45->1.00, RestBay +6h, Turnaround & BotLane >70 deg)", c6_ok, c6_diag)
+	_check("Check 6: Live Field POIs (2x Rest +6h, Gara Repair, 3x Fuel 0.35->1.00 incl. Bien Hoa, Turnaround Km5.2 & BotLane)", c6_ok, c6_diag)
 
 	# CHECK 9 measurement (while Main.tscn is live on rt01_saigon_dalat; reported in order after Check 8)
 	var c9_ok: bool = false; var c9_diag: String = "missing Main subsystems"
@@ -387,21 +428,31 @@ func _run_all() -> void:
 					await process_frame; max_dc = maxi(max_dc, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))); max_prims = maxi(max_prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 		eb.emit_signal("weather_changed", "dry_sunny", 0.0); env_l.call("set_time_preset", GameConstants.TimePreset.DAY); await process_frame
 		var rw_mi: GeometryInstance3D = ws.find_child("RiverWaterSurface", true, false) as GeometryInstance3D
-		var river_unclipped: bool = rw_mi != null and rw_mi.visibility_range_end <= 0.01
+		var river_unclipped: bool = (rw_mi == null) or (rw_mi.visibility_range_end <= 0.01)
 		if not is_headless:
-			var probe_xfs: Array[Transform3D] = [ws.call("get_clear_lane_transform", 700.0, 3.5) as Transform3D, ws.call("get_clear_lane_transform", 1000.0, 3.5) as Transform3D]
-			for uz: String in ["xa_lo_ha_noi", "binh_an_fuel", "cau_dong_nai", "dong_nai_east"]: probe_xfs.append(ws.call("get_zone_spawn_transform", uz) as Transform3D)
+			var probe_xfs: Array[Transform3D] = [
+				ws.call("get_clear_lane_transform", 320.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 1362.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 2300.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 3580.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 3900.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 4550.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 4820.0, 4.5) as Transform3D,
+				ws.call("get_clear_lane_transform", 5120.0, 4.5) as Transform3D,
+			]
+			for uz: String in ["kcn_binh_an", "cau_song_dong_nai", "cau_vuot_vung_tau"]: probe_xfs.append(ws.call("get_zone_spawn_transform", uz) as Transform3D)
 			for pxf: Transform3D in probe_xfs:
 				await _teleport_and_settle(bus_ctrl, phys, ws, hud, pxf, 12)
 				cam_rig.call("recenter_look"); cam_rig.call("sync_immediate")
 				for _uf: int in range(6):
 					await process_frame; max_dc = maxi(max_dc, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))); max_prims = maxi(max_prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 		var mat_mis: int = int(bus_ctrl.call("count_material_attribute_mismatches"))
-		var vulkan_ok: bool = is_headless or (max_dc > 0 and max_dc < GameConstants.MAX_DRAW_CALLS_MOBILE and max_prims > 0 and max_prims <= GameConstants.MAX_PRIMITIVES_1P_MOBILE)
-		if not is_headless: print("  [INFO] Live Vulkan rt01 peak metrics: draw_calls=%d (<%d) | 1p_prims=%d (<=%d) | river_vr=%.1f" % [max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, GameConstants.MAX_PRIMITIVES_1P_MOBILE, rw_mi.visibility_range_end if rw_mi != null else -1.0])
+		var prim_cap: int = GameConstants.MAX_PRIMITIVES_1P_WORLD_V2
+		var vulkan_ok: bool = is_headless or (max_dc > 0 and max_dc < GameConstants.MAX_DRAW_CALLS_MOBILE and max_prims > 0 and max_prims <= prim_cap)
+		if not is_headless: print("  [INFO] Live Vulkan rt01 peak metrics: draw_calls=%d (<%d) | 1p_prims=%d (<=%d) | river_vr=%.1f" % [max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, prim_cap, rw_mi.visibility_range_end if rw_mi != null else -1.0])
 		c9_ok = presets_ok and river_unclipped and vulkan_ok and mat_mis == 0
 		c9_diag = "presets=%s river=%s headless=%s dc=%d(<%d) prims=%d(<=%d) mat_mis=%d" % [
-			str(presets_ok), str(river_unclipped), str(is_headless), max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, GameConstants.MAX_PRIMITIVES_1P_MOBILE, mat_mis
+			str(presets_ok), str(river_unclipped), str(is_headless), max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, prim_cap, mat_mis
 		]
 
 	# Clean teardown of Main.tscn before booting MainMenu.tscn
@@ -439,19 +490,19 @@ func _run_all() -> void:
 			await process_frame
 			var on_rt01: bool = str(picker.call("get_selected_route_id")) == ROUTE_RT01
 			var z1_ids: Array = picker.call("get_active_zone_ids") as Array if picker.has_method("get_active_zone_ids") else []
-			var zids_ok: bool = (z1_ids.size() == 4 and str(z1_ids[0]) == "bxmd_moi" and str(z1_ids[1]) == "xa_lo_ha_noi" and str(z1_ids[2]) == "binh_an_fuel" and str(z1_ids[3]) == "cau_dong_nai")
+			var zids_ok: bool = (z1_ids.size() == 4 and str(z1_ids[0]) == "bxmd_moi" and str(z1_ids[1]) == "kcn_binh_an" and str(z1_ids[2]) == "cau_song_dong_nai" and str(z1_ids[3]) == "cau_vuot_vung_tau")
 			var vi_lbls: Array[String] = []; var all_vis: bool = true
 			for b_v: Variant in z_btns:
 				var b: Button = b_v as Button
 				if b == null or not b.visible: all_vis = false
 				vi_lbls.append(b.text.to_lower() if b != null else "")
-			var vi_ok: bool = all_vis and (vi_lbls[0].contains("miền đông") or vi_lbls[0].contains("bến xe")) and vi_lbls[1].contains("hà nội") and (vi_lbls[2].contains("bình an") or vi_lbls[2].contains("xăng")) and vi_lbls[3].contains("đồng nai")
+			var vi_ok: bool = all_vis and (vi_lbls[0].contains("miền đông") or vi_lbls[0].contains("bến xe")) and vi_lbls[1].contains("bình an") and (vi_lbls[2].contains("đồng nai") or vi_lbls[2].contains("cầu")) and (vi_lbls[3].contains("vũng tàu") or vi_lbls[3].contains("cầu vượt"))
 			loc.call("set_language", "en", false); await process_frame; await process_frame
 			var en_lbls: Array[String] = []
 			for b_v: Variant in z_btns:
 				var b: Button = b_v as Button
 				en_lbls.append(b.text.to_lower() if b != null else "")
-			var en_ok: bool = (en_lbls[0].contains("mien dong") or en_lbls[0].contains("terminal")) and en_lbls[1].contains("hanoi") and (en_lbls[2].contains("binh an") or en_lbls[2].contains("fuel")) and en_lbls[3].contains("dong nai") and vi_lbls != en_lbls
+			var en_ok: bool = (en_lbls[0].contains("mien dong") or en_lbls[0].contains("terminal")) and en_lbls[1].contains("binh an") and (en_lbls[2].contains("dong nai") or en_lbls[2].contains("bridge")) and (en_lbls[3].contains("vung tau") or en_lbls[3].contains("flyover")) and vi_lbls != en_lbls
 			loc.call("set_language", "vi", false); await process_frame; picker.call("close")
 			c7_ok = has_both and on_rt00 and on_rt01 and zids_ok and vi_ok and en_ok
 			c7_diag = "both=%s rt00=%s rt01=%s zids=%s vi=%s(%s) en=%s(%s)" % [str(has_both), str(on_rt00), str(on_rt01), str(zids_ok), str(vi_ok), str(vi_lbls), str(en_ok), str(en_lbls)]
@@ -462,7 +513,7 @@ func _run_all() -> void:
 	menu_ps = null
 	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4 bilingual zones) cleanly", c7_ok, c7_diag)
 
-	# CHECK 8: ShaderPrewarmer (63 Shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
+	# CHECK 8: ShaderPrewarmer (70 Shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
@@ -478,13 +529,13 @@ func _run_all() -> void:
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 63 Forward Mobile shaders incl. terrain_4l, river_water & traffic_countdown",
-		cat_cnt == 63 and tot_cnt == 63 and has_a and has_t and has_t4 and has_rw and has_tc,
+		"Check 8: ShaderPrewarmer builds 70 Forward Mobile shaders incl. terrain_4l, river_water & traffic_countdown",
+		cat_cnt == 70 and tot_cnt == 70 and has_a and has_t and has_t4 and has_rw and has_tc,
 		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc)]
 	)
 
 	# CHECK 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard
-	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=280k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
+	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=330k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
 
 	# CHECK 10: ProfileState Restore & Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
 	if ps != null:

@@ -22,6 +22,8 @@ const TEX_DIRT_ALBEDO: String = "res://assets/textures/world/dirt_laterite_albed
 const TEX_ROCK_ALBEDO: String = "res://assets/textures/world/rock_cliff_albedo.jpg"
 const TEX_ROCK_NORMAL: String = "res://assets/textures/world/rock_cliff_normal.png"
 const TEX_TERRAIN_DETAIL_NORMAL: String = "res://assets/textures/world/terrain_detail_normal.png"
+const TEX_VN_BRICK_SW_ALBEDO: String = "res://assets/world_vn/textures/vn_sidewalk_brick_albedo.jpg"
+const TEX_VN_BRICK_SW_NORMAL: String = "res://assets/world_vn/textures/vn_sidewalk_brick_normal.png"
 
 const VIS_RANGE_FINE_DETAILS_M: float = 210.0
 const VIS_RANGE_EDGE_BARRIERS_M: float = 280.0
@@ -43,6 +45,8 @@ var mat_median: StandardMaterial3D = null
 var mat_terrain: Material = null
 var mat_curb: StandardMaterial3D = null
 var mat_sidewalk: StandardMaterial3D = null
+var mat_vn_brick_sidewalk: StandardMaterial3D = null
+var mat_gravel_shoulder: StandardMaterial3D = null
 var mat_gutter: StandardMaterial3D = null
 var mat_guardrail: StandardMaterial3D = null
 var mat_delineator: StandardMaterial3D = null
@@ -65,6 +69,8 @@ func clear_materials() -> void:
 	mat_terrain = null
 	mat_curb = null
 	mat_sidewalk = null
+	mat_vn_brick_sidewalk = null
+	mat_gravel_shoulder = null
 	mat_gutter = null
 	mat_guardrail = null
 	mat_delineator = null
@@ -108,6 +114,8 @@ func init_shared_materials() -> void:
 	mat_sidewalk = _build_textured_std_mat(
 		sidewalk_alb, sidewalk_nrm, 0.79, 0.52, Color(0.98, 0.98, 0.96, 1.0), Color(0.62, 0.60, 0.56, 1.0)
 	)
+	mat_vn_brick_sidewalk = make_vn_brick_sidewalk_material()
+	mat_gravel_shoulder = make_gravel_shoulder_material()
 	mat_gutter = _build_textured_std_mat(
 		yard_alb, yard_nrm, 0.84, 0.52, Color(0.84, 0.81, 0.75, 1.0), Color(0.46, 0.44, 0.40, 1.0)
 	)
@@ -156,32 +164,47 @@ func init_shared_materials() -> void:
 	mat_lamp_emissive.emission_energy_multiplier = 1.2
 
 
+func make_vn_brick_sidewalk_material() -> StandardMaterial3D:
+	var alb: Texture2D = _load_texture_safe(TEX_VN_BRICK_SW_ALBEDO)
+	var nrm: Texture2D = _load_texture_safe(TEX_VN_BRICK_SW_NORMAL)
+	if alb == null:
+		alb = _load_texture_safe(TEX_SIDEWALK_ALBEDO)
+		nrm = _load_texture_safe(TEX_SIDEWALK_NORMAL)
+	var m: StandardMaterial3D = _build_textured_std_mat(
+		alb, nrm, 0.86, 0.60, Color(1.0, 1.0, 1.0, 1.0), Color(0.76, 0.50, 0.45, 1.0)
+	)
+	m.uv1_scale = Vector3(0.45, 0.45, 1.0)
+	return m
+
+
+func make_gravel_shoulder_material() -> StandardMaterial3D:
+	var alb: Texture2D = _load_texture_safe(TEX_ROCK_ALBEDO)
+	if alb == null:
+		alb = _load_texture_safe(TEX_YARD_CONCRETE_ALBEDO)
+	var nrm: Texture2D = _load_texture_safe(TEX_TERRAIN_DETAIL_NORMAL)
+	var m: StandardMaterial3D = _build_textured_std_mat(
+		alb, nrm, 0.92, 0.65, Color(0.86, 0.84, 0.79, 1.0), Color(0.58, 0.56, 0.52, 1.0)
+	)
+	m.uv1_scale = Vector3(1.10, 1.10, 1.0)
+	return m
+
+
 func get_material_by_key(mat_key: String) -> Material:
 	match mat_key:
-		"asphalt":
-			return mat_asphalt
-		"yard_concrete":
-			return mat_yard_concrete
-		"markings":
-			return mat_markings
-		"speed_bump":
-			return mat_speed_bump
-		"median":
-			return mat_median
-		"terrain":
-			return mat_terrain
-		"curb":
-			return mat_curb
-		"sidewalk":
-			return mat_sidewalk
-		"gutter":
-			return mat_gutter
-		"guardrail":
-			return mat_guardrail
-		"delineator":
-			return mat_delineator
-		_:
-			return null
+		"asphalt": return mat_asphalt
+		"yard_concrete": return mat_yard_concrete
+		"markings": return mat_markings
+		"speed_bump": return mat_speed_bump
+		"median": return mat_median
+		"terrain": return mat_terrain
+		"curb": return mat_curb
+		"sidewalk": return mat_sidewalk
+		"vn_brick_sidewalk": return mat_vn_brick_sidewalk
+		"gravel_shoulder": return mat_gravel_shoulder
+		"gutter": return mat_gutter
+		"guardrail": return mat_guardrail
+		"delineator": return mat_delineator
+		_: return null
 
 
 func set_wetness(wet: float) -> void:
@@ -200,16 +223,13 @@ func set_wetness(wet: float) -> void:
 		(mat_terrain as ShaderMaterial).set_shader_parameter("wetness", wetness)
 	elif mat_terrain is StandardMaterial3D:
 		(mat_terrain as StandardMaterial3D).roughness = lerpf(0.85, 0.50, wetness)
-	if mat_markings != null:
-		mat_markings.roughness = lerpf(0.72, 0.36, wetness)
-	if mat_curb != null:
-		mat_curb.roughness = lerpf(0.82, 0.42, wetness)
-	if mat_sidewalk != null:
-		mat_sidewalk.roughness = lerpf(0.79, 0.34, wetness)
-	if mat_gutter != null:
-		mat_gutter.roughness = lerpf(0.84, 0.38, wetness)
-	if mat_median != null:
-		mat_median.roughness = lerpf(0.84, 0.52, wetness)
+	if mat_markings != null: mat_markings.roughness = lerpf(0.72, 0.36, wetness)
+	if mat_curb != null: mat_curb.roughness = lerpf(0.82, 0.42, wetness)
+	if mat_sidewalk != null: mat_sidewalk.roughness = lerpf(0.79, 0.34, wetness)
+	if mat_vn_brick_sidewalk != null: mat_vn_brick_sidewalk.roughness = lerpf(0.86, 0.42, wetness)
+	if mat_gravel_shoulder != null: mat_gravel_shoulder.roughness = lerpf(0.92, 0.56, wetness)
+	if mat_gutter != null: mat_gutter.roughness = lerpf(0.84, 0.38, wetness)
+	if mat_median != null: mat_median.roughness = lerpf(0.84, 0.52, wetness)
 
 
 func get_wetness() -> float:
@@ -217,28 +237,18 @@ func get_wetness() -> float:
 
 
 func set_graphics_quality(quality: String) -> void:
-	var q: String = quality.strip_edges().to_lower()
-	match q:
-		"low":
-			graphics_quality = "low"
-			quality_tier = 0
-		"medium":
-			graphics_quality = "medium"
-			quality_tier = 1
-		_:
-			graphics_quality = "high"
-			quality_tier = 2
+	match quality.strip_edges().to_lower():
+		"low": graphics_quality = "low"; quality_tier = 0
+		"medium": graphics_quality = "medium"; quality_tier = 1
+		_: graphics_quality = "high"; quality_tier = 2
 	apply_shader_quality_uniforms()
 
 
 static func resolve_draw_distance_scale(mode: String) -> float:
 	match mode.strip_edges().to_lower():
-		"near":
-			return DRAW_DIST_SCALE_NEAR
-		"far":
-			return DRAW_DIST_SCALE_FAR
-		_:
-			return DRAW_DIST_SCALE_MEDIUM
+		"near": return DRAW_DIST_SCALE_NEAR
+		"far": return DRAW_DIST_SCALE_FAR
+		_: return DRAW_DIST_SCALE_MEDIUM
 
 
 func set_draw_distance_mode(mode: String, world_root: Node = null) -> void:
@@ -280,7 +290,7 @@ func apply_shader_quality_uniforms() -> void:
 			var fb: StandardMaterial3D = mat_v as StandardMaterial3D
 			fb.normal_enabled = use_normals and (fb.normal_texture != null)
 			fb.detail_enabled = use_normals and (fb.detail_albedo != null)
-	for std_m: StandardMaterial3D in [mat_curb, mat_sidewalk, mat_gutter, mat_median]:
+	for std_m: StandardMaterial3D in [mat_curb, mat_sidewalk, mat_vn_brick_sidewalk, mat_gravel_shoulder, mat_gutter, mat_median]:
 		if std_m != null:
 			std_m.normal_enabled = use_normals and (std_m.normal_texture != null)
 

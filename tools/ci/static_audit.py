@@ -4,6 +4,7 @@
 & VI/EN Localization Parity Audit for Bus Simulator Viet Nam (ADR-0007).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -238,12 +239,14 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
         "ROADMAP.md",
         "docs/studio/PROJECT_STATE.md",
         "docs/studio/ARCHITECTURE_MAP.md",
+        "docs/studio/MAP_PRODUCTION_STANDARD.md",
         "docs/studio/TECH_CONTRACTS.md",
         "docs/studio/SPRINT_BOARD.md",
         "docs/studio/BUG_LEDGER.md",
         "docs/studio/STUDIO_CHARTER.md",
         "docs/studio/GDD.md",
         "docs/studio/ART_BIBLE.md",
+        ".agents/plugins/bsvn-studio/skills/vietnam-map-production/SKILL.md",
     ]
     contracts_dir = os.path.join(REPO_ROOT, "docs", "studio", "contracts")
     if os.path.isdir(contracts_dir):
@@ -303,6 +306,375 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
                 errors.append(f"[CONTEXT_SYNC] Failed parsing dlc_manifest.json: {exc}")
 
     return checked_docs
+
+
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+MAP_GPS_LAT_RE = re.compile(r"\b(?:[89]|1\d|2[0-4])\.\d{3,6}\b")
+MAP_GPS_LON_RE = re.compile(r"\b10[2-9]\.\d{3,6}\b")
+MAP_STOP_RE = re.compile(r"(?i)\bstop\s*\d+\b")
+MAP_FLANK_L_RE = re.compile(r"(?i)(?:\bleft\b|\bnw\b|bên trái|\btrái\b|tây bắc|lề trái)")
+MAP_FLANK_R_RE = re.compile(r"(?i)(?:\bright\b|\bse\b|bên phải|\bphải\b|đông nam|lề phải)")
+
+
+def _sha256_file(abs_path: str) -> str:
+    h = hashlib.sha256()
+    with open(abs_path, "rb") as f:
+        while True:
+            chunk = f.read(1048576)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> None:
+    """Enforce ADR-0008 Rev 5.2 real-world field survey evidence & SHA-256 anti-spoofing gate."""
+    se = sd.get("survey_evidence")
+    if not isinstance(se, dict) or not se:
+        errors.append(
+            f"[MAP_SURVEY] Sector {rel} missing required 'survey_evidence' dict (ADR-0008 Rev 5.2)."
+        )
+        return
+
+    sector_id = str(sd.get("sector_id") or "").strip().lower()
+    stage_str = str(sd.get("stage") or "").strip().lower()
+    m_km = re.search(r"km(\d+)", stage_str)
+    if m_km:
+        max_km = int(m_km.group(1))
+        for k_idx in range(1, max_km + 1):
+            req_k = f"km{k_idx:02d}"
+            if req_k not in se:
+                errors.append(
+                    f"[MAP_SURVEY] Sector {rel} (stage={stage_str}) missing survey_evidence entry '{req_k}'."
+                )
+
+    has_local_staging = os.path.isdir(os.path.join(repo_root, "_staging", "geo"))
+    sat_dir = os.path.join(repo_root, "_staging", "geo", "satellite")
+
+    for skey, ev in sorted(se.items()):
+        tag = f"{rel}[survey_evidence.{skey}]"
+        if not isinstance(ev, dict):
+            errors.append(f"[MAP_SURVEY] {tag} must be a JSON object.")
+            continue
+
+        # 1. Blueprint file in git (>= 3 KB, GPS coords, Stop table, dual Left/Right flanks)
+        bp_rel = str(ev.get("blueprint_path") or "").replace("\\", "/").strip()
+        if not bp_rel.startswith("docs/studio/blueprints/") or not bp_rel.endswith(".md") or ".." in bp_rel:
+            errors.append(f"[MAP_SURVEY] {tag} invalid blueprint_path '{bp_rel}'.")
+        else:
+            bp_abs = os.path.join(repo_root, bp_rel)
+            if not os.path.isfile(bp_abs):
+                errors.append(f"[MAP_SURVEY] {tag} blueprint_path not found in repo: {bp_rel}")
+            else:
+                bp_bytes = os.path.getsize(bp_abs)
+                if bp_bytes < 3072:
+                    errors.append(f"[MAP_SURVEY] {tag} blueprint '{bp_rel}' too small ({bp_bytes} B < 3072 B).")
+                try:
+                    bp_txt = open(bp_abs, "r", encoding="utf-8").read()
+                    if "|" not in bp_txt or not MAP_STOP_RE.search(bp_txt):
+                        errors.append(f"[MAP_SURVEY] {tag} blueprint '{bp_rel}' missing Stop table.")
+                    if not (MAP_GPS_LAT_RE.search(bp_txt) and MAP_GPS_LON_RE.search(bp_txt)):
+                        errors.append(f"[MAP_SURVEY] {tag} blueprint '{bp_rel}' missing real decimal GPS coords.")
+                    if not (MAP_FLANK_L_RE.search(bp_txt) and MAP_FLANK_R_RE.search(bp_txt)):
+                        errors.append(f"[MAP_SURVEY] {tag} blueprint '{bp_rel}' missing dual-flank Left/Right coverage.")
+                except OSError as exc:
+                    errors.append(f"[MAP_SURVEY] {tag} failed reading blueprint '{bp_rel}': {exc}")
+
+        # 2. Numeric survey minimums & dual-flank / dual-direction enforcement
+        def _req_int(field: str, min_v: int):
+            val = ev.get(field)
+            if not isinstance(val, int) or isinstance(val, bool) or val < min_v:
+                errors.append(f"[MAP_SURVEY] {tag} requires {field} >= {min_v} (got {val!r}).")
+
+        _req_int("streetview_stops", 8)
+        _req_int("streetview_captures", 25)
+        if ev.get("dual_flank_verified") is not True:
+            errors.append(f"[MAP_SURVEY] {tag} requires dual_flank_verified == true.")
+        _req_int("flank_left_captures", 8)
+        _req_int("flank_right_captures", 8)
+        _req_int("opposite_dir_captures", 4)
+
+        # 3. SHA-256 sample integrity (>= 8 unique files & unique 64-hex digests covering both flanks)
+        samples = ev.get("streetview_sha256_samples")
+        valid_samples = []
+        if not isinstance(samples, list) or len(samples) < 8:
+            errors.append(
+                f"[MAP_SURVEY] {tag} requires >= 8 entries in streetview_sha256_samples "
+                f"(got {len(samples) if isinstance(samples, list) else type(samples).__name__})."
+            )
+        else:
+            seen_files = set()
+            seen_hashes = set()
+            seen_flanks = set()
+            for idx, item in enumerate(samples):
+                if not isinstance(item, dict):
+                    errors.append(f"[MAP_SURVEY] {tag} streetview_sha256_samples[{idx}] must be an object.")
+                    continue
+                fname = str(item.get("file") or "").strip()
+                digest = str(item.get("sha256") or "").strip().lower()
+                flank = str(item.get("flank") or "").strip().lower()
+                if not fname or "/" in fname or "\\" in fname or ".." in fname:
+                    errors.append(f"[MAP_SURVEY] {tag} sample[{idx}] invalid filename '{fname}'.")
+                    continue
+                if not SHA256_HEX_RE.match(digest):
+                    errors.append(f"[MAP_SURVEY] {tag} sample[{idx}] ('{fname}') invalid 64-hex sha256.")
+                    continue
+                seen_files.add(fname)
+                seen_hashes.add(digest)
+                if flank:
+                    seen_flanks.add(flank)
+                valid_samples.append((fname, digest))
+            if len(seen_files) < 8:
+                errors.append(f"[MAP_SURVEY] {tag} needs >= 8 distinct files in streetview_sha256_samples (got {len(seen_files)}).")
+            if len(seen_hashes) < 8:
+                errors.append(f"[MAP_SURVEY] {tag} needs >= 8 distinct sha256 digests in streetview_sha256_samples (got {len(seen_hashes)}).")
+            if seen_flanks and not (("left" in seen_flanks) and ("right" in seen_flanks)):
+                errors.append(f"[MAP_SURVEY] {tag} streetview_sha256_samples flanks must cover both left & right (got {sorted(seen_flanks)}).")
+
+        # 4. Satellite z17 refs & DEM source
+        sat_refs = ev.get("satellite_refs")
+        if not isinstance(sat_refs, list) or not sat_refs or not any("z17" in str(x).lower() for x in sat_refs):
+            errors.append(f"[MAP_SURVEY] {tag} requires satellite_refs with >= 1 z17 satellite image reference.")
+
+        dem_src = ev.get("dem_source")
+        dem_ok = False
+        if isinstance(dem_src, dict):
+            prov = str(dem_src.get("provider") or "").strip()
+            emin = dem_src.get("elev_min_m")
+            emax = dem_src.get("elev_max_m")
+            dem_ok = (
+                bool(prov)
+                and isinstance(emin, (int, float)) and not isinstance(emin, bool)
+                and isinstance(emax, (int, float)) and not isinstance(emax, bool)
+                and float(emax) > float(emin)
+            )
+        elif isinstance(dem_src, str) and "dem" in dem_src.lower() and re.search(r"-?\d+(?:\.\d+)?", dem_src):
+            dem_ok = True
+        if not dem_ok:
+            errors.append(f"[MAP_SURVEY] {tag} requires valid dem_source (provider + elev_min_m < elev_max_m).")
+
+        # 5. staging_archived flag + local anti-spoofing disk verification
+        archived = ev.get("staging_archived")
+        if not isinstance(archived, bool):
+            errors.append(f"[MAP_SURVEY] {tag} requires boolean staging_archived.")
+            continue
+
+        sv_dir_rel = str(ev.get("streetview_dir") or "").replace("\\", "/").strip()
+        if not sv_dir_rel.startswith("_staging/geo/streetview") or ".." in sv_dir_rel:
+            errors.append(f"[MAP_SURVEY] {tag} invalid streetview_dir '{sv_dir_rel}'.")
+            continue
+
+        if has_local_staging and not archived:
+            sv_abs = os.path.join(repo_root, sv_dir_rel)
+            if not os.path.isdir(sv_abs):
+                errors.append(
+                    f"[MAP_SURVEY] {tag} staging_archived=false on local machine but streetview_dir missing: {sv_dir_rel}"
+                )
+            else:
+                is_legacy_seg01_km01 = (sector_id == "seg_01_tphcm_bxmd") and (skey.lower() == "km01")
+                valid_img_cnt = 0
+                for img_fn in os.listdir(sv_abs):
+                    if not img_fn.lower().endswith((".png", ".jpg", ".jpeg")):
+                        continue
+                    dims = None
+                    try:
+                        dims = _read_image_dims(os.path.join(sv_abs, img_fn))
+                    except OSError:
+                        dims = None
+                    if dims is None:
+                        continue
+                    w, h = dims
+                    if (w >= 800 and h >= 500) or (is_legacy_seg01_km01 and w >= 720 and h >= 720):
+                        valid_img_cnt += 1
+                if valid_img_cnt < 25:
+                    errors.append(
+                        f"[MAP_SURVEY] {tag} local disk has only {valid_img_cnt} valid Street View images "
+                        f"(>=800x500) in {sv_dir_rel}; need >= 25."
+                    )
+                for fname, expected_hex in valid_samples:
+                    fp = os.path.join(sv_abs, fname)
+                    if not os.path.isfile(fp):
+                        errors.append(f"[MAP_SURVEY] {tag} SHA-256 sample missing on disk: {sv_dir_rel}/{fname}")
+                        continue
+                    try:
+                        actual_hex = _sha256_file(fp)
+                    except OSError as exc:
+                        errors.append(f"[MAP_SURVEY] {tag} failed hashing {sv_dir_rel}/{fname}: {exc}")
+                        continue
+                    if actual_hex != expected_hex:
+                        errors.append(
+                            f"[MAP_SURVEY] {tag} SHA-256 MISMATCH for {sv_dir_rel}/{fname} "
+                            f"(expected {expected_hex[:12]}..., disk {actual_hex[:12]}...)."
+                        )
+
+            if os.path.isdir(sat_dir) and isinstance(sat_refs, list):
+                for sref in sat_refs:
+                    sname = os.path.basename(str(sref).replace("\\", "/").strip())
+                    if not sname:
+                        continue
+                    spath = os.path.join(sat_dir, sname)
+                    if not os.path.isfile(spath) or os.path.getsize(spath) < 4096:
+                        errors.append(f"[MAP_SURVEY] {tag} satellite_ref missing/empty on disk: _staging/geo/satellite/{sname}")
+
+
+def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
+    """Enforce ADR-0008 Rev 5.2 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
+    checked_sectors = 0
+    routes_dir = os.path.join(repo_root, "data", "routes")
+    if os.path.isdir(routes_dir):
+        for rname in sorted(os.listdir(routes_dir)):
+            sdir = os.path.join(routes_dir, rname, "sectors")
+            if not os.path.isdir(sdir):
+                continue
+            for fn in sorted(os.listdir(sdir)):
+                if not fn.endswith(".json"):
+                    continue
+                sp = os.path.join(sdir, fn)
+                rel = os.path.relpath(sp, repo_root).replace("\\", "/")
+                checked_sectors += 1
+                try:
+                    with open(sp, "r", encoding="utf-8") as f:
+                        sd = json.load(f)
+                except Exception as exc:
+                    errors.append(f"[MAP_STD] Failed parsing sector JSON {rel}: {exc}")
+                    continue
+                if len(sd.get("city_blocks") or []) > 0:
+                    errors.append(
+                        f"[MAP_STD] Retro flat city_blocks forbidden by ADR-0008 Rev 5 in {rel} "
+                        f"(found {len(sd.get('city_blocks') or [])}; must be [])."
+                    )
+                if len(sd.get("treeline_curtains") or []) > 0:
+                    errors.append(
+                        f"[MAP_STD] Flat cardboard treeline_curtains forbidden by ADR-0008 Rev 5 in {rel} "
+                        f"(found {len(sd.get('treeline_curtains') or [])}; must be [])."
+                    )
+                _check_survey_evidence(sd, rel, repo_root, errors)
+                for p in sd.get("props") or []:
+                    if not isinstance(p, dict):
+                        continue
+                    atype = str(p.get("asset_type") or p.get("asset") or "")
+                    if "traffic_light" not in atype:
+                        continue
+                    adir = str(p.get("approach_dir") or "").strip().lower()
+                    s_val = p.get("s_m")
+                    j_val = p.get("junction_s_m")
+                    if adir not in ("nb", "sb") or s_val is None or j_val is None:
+                        errors.append(
+                            f"[MAP_STD] Traffic light in {rel} missing BEFORE-intersection audit metadata "
+                            f"(approach_dir/s_m/junction_s_m): {p}"
+                        )
+                    elif adir == "nb" and float(s_val) >= float(j_val):
+                        errors.append(
+                            f"[MAP_STD] Northbound traffic light placed AFTER intersection in {rel}: "
+                            f"s_m={s_val} >= junction_s_m={j_val} (ADR-0008 Rev 5 requires BEFORE stop line)."
+                        )
+                    elif adir == "sb" and float(s_val) <= float(j_val):
+                        errors.append(
+                            f"[MAP_STD] Southbound traffic light placed AFTER intersection in {rel}: "
+                            f"s_m={s_val} <= junction_s_m={j_val} (ADR-0008 Rev 5 requires BEFORE stop line)."
+                        )
+
+    # Verify all assets/world_vn/textures/*.import use compress/mode=2 (VRAM compressed)
+    wtex_dir = os.path.join(repo_root, "assets", "world_vn", "textures")
+    if os.path.isdir(wtex_dir):
+        for fn in sorted(os.listdir(wtex_dir)):
+            if not fn.endswith(".import"):
+                continue
+            imp_p = os.path.join(wtex_dir, fn)
+            rel = os.path.relpath(imp_p, repo_root).replace("\\", "/")
+            try:
+                txt = open(imp_p, "r", encoding="utf-8").read()
+                if not COMPRESS_MODE2_RE.search(txt):
+                    errors.append(f"[MAP_STD] World VN texture missing compress/mode=2 (VRAM compressed): {rel}")
+            except OSError as exc:
+                errors.append(f"[MAP_STD] Failed reading {rel}: {exc}")
+
+    # Verify all assets/world_vn/foliage/*.glb.import disable auto-LOD mesh decimation
+    wfol_dir = os.path.join(repo_root, "assets", "world_vn", "foliage")
+    if os.path.isdir(wfol_dir):
+        for fn in sorted(os.listdir(wfol_dir)):
+            if not fn.endswith(".glb.import"):
+                continue
+            imp_p = os.path.join(wfol_dir, fn)
+            rel = os.path.relpath(imp_p, repo_root).replace("\\", "/")
+            try:
+                txt = open(imp_p, "r", encoding="utf-8").read()
+                if "meshes/generate_lods=false" not in txt:
+                    errors.append(f"[MAP_STD] World VN foliage GLB must set meshes/generate_lods=false: {rel}")
+            except OSError as exc:
+                errors.append(f"[MAP_STD] Failed reading {rel}: {exc}")
+
+    # ADR-0008 Rev 5.1: Automated Stage 3+ Political & Real-Brand Neutrality Check
+    neutrality_re = re.compile(
+        r"\b("
+        r"petrolimex|pvoil|saigon\s+petro|comeco|castrol|red\s*bull|gemadept|maersk|"
+        r"thaco|hyundai|maxxis|viet[\-\s]tiep|j&t\s+express|hs\s+global|bcons|"
+        r"ud\s+trucks|faw|shell\s+station|mobil\s+1|totalenergies|vinamilk|fpt\s+shop|"
+        r"the\s+gioi\s+di\s+dong|bach\s+hoa\s+xanh|coca[\-\s]cola|pepsi|heineken|sabeco|"
+        r"ubnd|uy\s+ban\s+nhan\s+dan|dang\s+cong\s+san|cong\s+an\s+phuong|don\s+cong\s+an|"
+        r"ban\s+chi\s+huy\s+quan\s+su|doanh\s+trai\s+quan\s+doi|co\s+to\s+quoc|co\s+dang|"
+        r"khau\s+hieu\s+chinh\s+tri|national\s+flag|communist\s+party|government\s+headquarters"
+        r")\b",
+        re.IGNORECASE,
+    )
+    # (a) Scan non-comment lines of Stage 3+ PBR signage compilers (compile_km03+, compile_seg02+, compile_km10+)
+    wvn_tools = os.path.join(repo_root, "tools", "blender", "world_vn")
+    stage3_comp_re = re.compile(r"^compile_(?:km0[3-9]|km[1-9]\d|seg0[2-9]|seg[1-9]\d).*\.py$", re.IGNORECASE)
+    if os.path.isdir(wvn_tools):
+        for fn in sorted(os.listdir(wvn_tools)):
+            if not stage3_comp_re.match(fn):
+                continue
+            fp = os.path.join(wvn_tools, fn)
+            rel = os.path.relpath(fp, repo_root).replace("\\", "/")
+            try:
+                for lno, line in enumerate(open(fp, "r", encoding="utf-8"), 1):
+                    code_part = line.split("#", 1)[0]
+                    m = neutrality_re.search(code_part)
+                    if m:
+                        errors.append(
+                            f"[MAP_NEUTRALITY] Forbidden political/real-brand term '{m.group(0)}' "
+                            f"in Stage 3+ PBR compiler {rel}:{lno} (ADR-0008 Rev 5.1)."
+                        )
+            except OSError as exc:
+                errors.append(f"[MAP_NEUTRALITY] Failed reading {rel}: {exc}")
+
+    # (b) Scan Stage 3+ route_manifest.json zones/POIs (s_m >= 2100 on seg_01, or any future route/sector)
+    if os.path.isdir(routes_dir):
+        for rname in sorted(os.listdir(routes_dir)):
+            mfp = os.path.join(routes_dir, rname, "route_manifest.json")
+            if not os.path.isfile(mfp):
+                continue
+            rel = os.path.relpath(mfp, repo_root).replace("\\", "/")
+            try:
+                mdata = json.load(open(mfp, "r", encoding="utf-8"))
+            except Exception:
+                continue
+            for zid, zobj in (mdata.get("zones") or {}).items():
+                if not isinstance(zobj, dict):
+                    continue
+                if rname == "rt01_saigon_dalat" and float(zobj.get("s_m", 0.0)) < 2100.0:
+                    continue
+                blob = f"{zid} {zobj.get('label_vi', '')} {zobj.get('label_en', '')}"
+                m = neutrality_re.search(blob)
+                if m:
+                    errors.append(
+                        f"[MAP_NEUTRALITY] Forbidden political/real-brand term '{m.group(0)}' "
+                        f"in Stage 3+ zone '{zid}' of {rel} (ADR-0008 Rev 5.1)."
+                    )
+            for poi in mdata.get("pois") or []:
+                if not isinstance(poi, dict):
+                    continue
+                if rname == "rt01_saigon_dalat" and float(poi.get("s_m", 0.0)) < 2100.0:
+                    continue
+                blob = f"{poi.get('id', '')} {poi.get('label_vi', '')} {poi.get('label_en', '')}"
+                m = neutrality_re.search(blob)
+                if m:
+                    errors.append(
+                        f"[MAP_NEUTRALITY] Forbidden political/real-brand term '{m.group(0)}' "
+                        f"in Stage 3+ POI '{poi.get('id', '')}' of {rel} (ADR-0008 Rev 5.1)."
+                    )
+
+    return checked_sectors
 
 
 def main() -> int:
@@ -495,6 +867,7 @@ def main() -> int:
         "tests/domains/test_v0120_cockpit_realism.gd",
         "docs/studio/PROJECT_STATE.md",
         "docs/studio/ARCHITECTURE_MAP.md",
+        "docs/studio/MAP_PRODUCTION_STANDARD.md",
         "docs/studio/STUDIO_CHARTER.md",
         "docs/studio/TECH_CONTRACTS.md",
         "docs/studio/contracts/core_events.md",
@@ -506,7 +879,9 @@ def main() -> int:
         "docs/studio/BUG_LEDGER.md",
         "docs/studio/ARCHIVE/CHANGELOG_v0.1.md",
         "docs/studio/DECISIONS/0007-modular-architecture-sharded-waves-living-context.md",
+        "docs/studio/DECISIONS/0008-real-world-vietnam-map-architecture.md",
         ".agents/plugins/bsvn-studio/plugin.json",
+        ".agents/plugins/bsvn-studio/skills/vietnam-map-production/SKILL.md",
         ".agents/plugins/bsvn-studio/hooks/pre_tool_guard.py",
         ".agents/plugins/bsvn-studio/hooks/session_start.py",
         "tools/ci/run_godot_guarded.ps1",
@@ -620,9 +995,10 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
 
-    # Run ADR-0007 mechanical gates
+    # Run ADR-0007 + ADR-0008 Rev 5 mechanical gates
     size_stats = _check_mobile_size_budget(errors, warnings)
     ssot_checked = _check_context_freshness(project_version, errors)
+    map_sectors_checked = _check_real_map_standard(errors)
     i18n_keys, i18n_tips = _check_localization_parity(
         os.path.join(REPO_ROOT, "core", "Localization.gd"), errors
     )
@@ -632,7 +1008,8 @@ def main() -> int:
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
-        f"{ssot_checked} SSOT docs <40KB, {i18n_keys} VI/EN keys + {i18n_tips} tips)."
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 5, "
+        f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
     print(
         f"[SIZE] Exported mobile assets={size_stats['exported_mb']:.2f} MB | "

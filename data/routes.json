@@ -15,9 +15,9 @@
     {
       "id": "rt01_saigon_dalat",
       "format_version": 2,
-      "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Đồng Nai (Seg 01 / QL20 Đà Lạt)",
+      "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Sông Đồng Nai - Ngã Tư Vũng Tàu - KCN Biên Hòa",
       "region": "Dong Nam Bo - Tay Nguyen",
-      "distance_km": 4.55,
+      "distance_km": 5.2,
       "difficulty": "standard",
       "has_mountain_pass": false,
       "is_closed_loop": false,

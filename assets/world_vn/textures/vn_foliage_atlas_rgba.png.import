@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5s33ph2kc03m"
+uid="uid://rdbnqoxlib7f"
 path.s3tc="res://.godot/imported/vn_foliage_atlas_rgba.png-942930b65090ca46de132240a3cd0b92.s3tc.ctex"
 path.etc2="res://.godot/imported/vn_foliage_atlas_rgba.png-942930b65090ca46de132240a3cd0b92.etc2.ctex"
 metadata={
@@ -39,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

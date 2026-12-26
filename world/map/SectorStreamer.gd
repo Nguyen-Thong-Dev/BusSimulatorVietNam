@@ -338,7 +338,7 @@ func _rebind_sector_tree(node: Node) -> void:
 		if mmi.multimesh != null:
 			_restore_multimesh_meta(mmi)
 			var pt: String = str(mmi.get_meta("bsvn_prop_type", ""))
-			if (pt == "street_lamp" or pt.contains("utility_pole") or pt.contains("median_lamp")) and mmi.multimesh.mesh != null:
+			if (pt == "street_lamp" or pt.contains("utility_pole") or pt.contains("median_lamp") or pt.contains("lamp_") or pt.contains("highmast_floodlight")) and mmi.multimesh.mesh != null:
 				_road_mats.bind_lamp_emissive_to_prop_mesh(mmi.multimesh.mesh)
 			_rebind_countdown_on_node(mmi)
 	for ch: Node in node.get_children():

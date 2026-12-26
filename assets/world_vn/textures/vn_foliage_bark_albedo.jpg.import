@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5jucgpydtttp"
+uid="uid://bd23pnwdgq31"
 path.s3tc="res://.godot/imported/vn_foliage_bark_albedo.jpg-b0c4b17b178d0a89b1f7f8b68ed6c5bb.s3tc.ctex"
 path.etc2="res://.godot/imported/vn_foliage_bark_albedo.jpg-b0c4b17b178d0a89b1f7f8b68ed6c5bb.etc2.ctex"
 metadata={
@@ -39,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
