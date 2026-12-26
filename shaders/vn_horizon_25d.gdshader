@@ -1,0 +1,134 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+
+// 2.5D Layered Horizon & Panoramic Skyline Shader (v0.2.2 — Forward Mobile Metal/Vulkan safe).
+// Dual-band alpha-scissor backdrop (0 transparent overdraw, 0 extra textures for night glow):
+//   COLOR.r = band selector (0.0 = top urban/KCN skyline v[0.02..0.48], 1.0 = bottom riverbank/forest v[0.52..0.98])
+//   COLOR.g = atmospheric haze depth factor (0.38 Mid-Far Ribbon ~380m, 0.68 Far 360 Ring ~1350m+)
+//   COLOR.b = night window glow strength (1.0 urban skyline, 0.15 riverbank/forest)
+
+uniform sampler2D horizon_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform float has_texture = 0.0;
+uniform float night_factor = 0.0;
+uniform float sunset_factor = 0.0;
+uniform float wetness = 0.0;
+uniform vec3 world_origin_offset = vec3(0.0);
+
+varying vec3 v_world_pos;
+
+float hash11(float p) {
+	return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
+}
+
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+// Seamless periodic Saigon/Bien Hoa skyline + tropical treeline fallback when texture is absent
+vec4 eval_procedural_horizon(float u_in, float h_up, float is_forest) {
+	float uw = fract(u_in);
+	float tau = 6.2831853;
+	if (is_forest < 0.5) {
+		float c_tall = floor(uw * 24.0);
+		float f_tall = fract(uw * 24.0);
+		float r_tall = hash11(c_tall + 11.0);
+		float in_tall = step(0.60, r_tall) * step(0.10, f_tall) * step(f_tall, 0.90);
+		float h_tall = in_tall * (0.44 + 0.40 * hash11(c_tall + 37.0));
+
+		float c_mid = floor(uw * 44.0);
+		float f_mid = fract(uw * 44.0);
+		float in_mid = step(0.06, f_mid) * step(f_mid, 0.94);
+		float h_mid = in_mid * (0.24 + 0.28 * hash11(c_mid + 73.0));
+
+		float h_base = 0.18 + 0.05 * sin(uw * tau * 5.0) + 0.035 * cos(uw * tau * 13.0);
+		float sil_h = max(h_base, max(h_mid, h_tall));
+
+		vec3 tower_col = mix(vec3(0.36, 0.41, 0.48), vec3(0.54, 0.51, 0.46), hash11(c_mid + 5.0));
+		vec3 tree_col = vec3(0.15, 0.26, 0.14);
+		float tree_mix = 1.0 - smoothstep(0.14, 0.28, h_up);
+		vec3 rgb = mix(tower_col * mix(0.76, 1.08, smoothstep(0.0, 0.72, h_up)), tree_col, tree_mix);
+		float alpha = 1.0 - smoothstep(sil_h - 0.014, sil_h + 0.014, h_up);
+		return vec4(rgb, alpha);
+	}
+
+	float hill_h = 0.27 + 0.14 * sin(uw * tau * 2.0 + 0.7) + 0.08 * sin(uw * tau * 5.0 + 2.1);
+	float canopy_h = 0.19 + 0.12 * abs(sin(uw * tau * 19.0 + 0.4)) + 0.05 * sin(uw * tau * 41.0);
+	float sil_f = max(hill_h, canopy_h);
+	float is_canopy = step(h_up, canopy_h);
+	vec3 ridge_col = mix(vec3(0.18, 0.29, 0.22), vec3(0.24, 0.35, 0.28), smoothstep(0.10, 0.55, h_up));
+	vec3 foliage_col = mix(vec3(0.11, 0.22, 0.10), vec3(0.18, 0.31, 0.15), smoothstep(0.0, 0.34, h_up));
+	vec3 rgb_f = mix(ridge_col, foliage_col, is_canopy);
+	float alpha_f = 1.0 - smoothstep(sil_f - 0.014, sil_f + 0.014, h_up);
+	return vec4(rgb_f, alpha_f);
+}
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin_offset;
+}
+
+void fragment() {
+	float nf = clamp(night_factor, 0.0, 1.0);
+	float sf = clamp(sunset_factor, 0.0, 1.0);
+	float w = clamp(wetness, 0.0, 1.0);
+
+	float is_forest = step(0.5, COLOR.r);
+	float haze_depth = clamp(COLOR.g, 0.0, 0.95);
+	float win_strength = clamp(COLOR.b, 0.0, 1.0);
+	float v_local = clamp(UV.y, 0.0, 1.0);
+	float h_up = 1.0 - v_local;
+
+	vec4 base_s;
+	if (has_texture > 0.5) {
+		float v_min = mix(0.02, 0.52, is_forest);
+		float v_max = mix(0.48, 0.98, is_forest);
+		base_s = texture(horizon_albedo, vec2(UV.x, mix(v_min, v_max, v_local)));
+	} else {
+		base_s = eval_procedural_horizon(UV.x, h_up, is_forest);
+	}
+
+	// Floating-origin-safe world-space tonal modulation
+	float w_mod = 0.96 + 0.04 * sin(v_world_pos.x * 0.0017 + v_world_pos.z * 0.0013);
+
+	// Time-of-day surface lighting (zero crushed blacks under AgX)
+	vec3 day_lit = base_s.rgb * vec3(0.96, 0.97, 0.99) * w_mod;
+	vec3 sunset_lit = base_s.rgb * vec3(0.92, 0.64, 0.44) * w_mod;
+	vec3 night_lit = base_s.rgb * vec3(0.075, 0.105, 0.165) + vec3(0.016, 0.024, 0.038);
+	vec3 lit_col = mix(day_lit, night_lit, nf);
+	lit_col = mix(lit_col, sunset_lit, sf * (1.0 - nf * 0.45));
+	lit_col *= mix(1.0, 0.76, w);
+
+	// Distance-calibrated Day / Sunset / Night atmospheric perspective haze
+	vec3 haze_day = mix(vec3(0.72, 0.82, 0.92), vec3(0.54, 0.61, 0.68), w * 0.55);
+	vec3 haze_sunset = mix(vec3(0.86, 0.56, 0.36), vec3(0.58, 0.42, 0.34), w * 0.45);
+	vec3 haze_night = vec3(0.04, 0.06, 0.11) * mix(1.0, 0.82, w);
+	vec3 haze_col = mix(haze_day, haze_night, nf);
+	haze_col = mix(haze_col, haze_sunset, sf * (1.0 - nf * 0.35));
+
+	float low_mist = 0.10 * (1.0 - smoothstep(0.0, 0.45, h_up));
+	float haze_amt = clamp(haze_depth + low_mist + w * 0.10, 0.0, 0.90);
+	vec3 col = mix(lit_col, haze_col, haze_amt);
+
+	// Subtle procedural distant Saigon/Bien Hoa city window micro-lights at night
+	if (nf > 0.15 && win_strength > 0.01) {
+		float win_night = smoothstep(0.15, 0.65, nf) * win_strength;
+		float h_band = smoothstep(0.06, 0.18, h_up) * (1.0 - smoothstep(0.52, 0.80, h_up));
+		float edge_guard = smoothstep(0.45, 0.85, base_s.a);
+
+		vec2 win_uv = vec2(UV.x * 180.0, v_local * 64.0);
+		vec2 cid = floor(win_uv);
+		vec2 f = fract(win_uv);
+		float pane = step(0.24, f.x) * step(f.x, 0.76) * step(0.28, f.y) * step(f.y, 0.72);
+		float bldg_lit = step(0.32, hash11(floor(UV.x * 30.0) + 19.0));
+		float thresh = mix(0.93, 0.75, win_strength);
+		float is_lit = step(thresh, hash21(cid)) * bldg_lit * pane;
+
+		float tint_rnd = hash21(cid + vec2(17.3, 41.9));
+		vec3 win_col = mix(vec3(1.15, 0.78, 0.34), vec3(0.84, 0.93, 1.16), step(0.62, tint_rnd));
+		float dist_glow = mix(0.88, 0.48, haze_depth) * mix(1.0, 0.78, w);
+		col += win_col * is_lit * win_night * h_band * edge_guard * dist_glow;
+	}
+
+	ALBEDO = clamp(col, vec3(0.015), vec3(2.2));
+	ALPHA = base_s.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+}

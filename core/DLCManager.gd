@@ -23,6 +23,7 @@ func _ready() -> void:
 	set_process(false)
 	_ensure_initialized()
 	fetch_manifest()
+	_auto_mount_installed_packs()
 
 func _process(_delta: float) -> void:
 	if _downloader == null:
@@ -229,16 +230,41 @@ func _on_remote_manifest_fetched(ok: bool, raw_text: String) -> void:
 		return
 	_manifest_loader.call("save_cached_manifest", remote)
 	_manifest = _manifest_loader.call("merge_manifests", _manifest_loader.call("load_bundled_manifest"), remote) as Dictionary
-	_refresh_pack_statuses()
+	_refresh_pack_statuses(true)
 
-func _refresh_pack_statuses() -> void:
+func _auto_mount_installed_packs() -> void:
+	if _mounter == null:
+		return
+	var installed_raw: Variant = _mounter.call("load_installed_registry")
+	if not (installed_raw is Dictionary):
+		return
+	var installed: Dictionary = installed_raw as Dictionary
+	if installed.is_empty():
+		return
+	var pack_ids: Array = installed.keys()
+	pack_ids.sort()
+	for raw_pid: Variant in pack_ids:
+		var pid: String = str(raw_pid).strip_edges()
+		if pid.is_empty() or not DlcManifestLoaderScript.is_valid_pack_id(pid):
+			continue
+		if not bool(_mounter.call("is_installed_on_disk", pid)):
+			continue
+		if is_pack_mounted(pid):
+			continue
+		mount_pack(pid)
+
+func _refresh_pack_statuses(emit_changes: bool = false) -> void:
 	var raw_packs: Variant = _manifest.get("packs", [])
 	if raw_packs is Array:
 		for item: Variant in (raw_packs as Array):
 			if item is Dictionary:
 				var pid: String = str((item as Dictionary).get("id", ""))
 				if not pid.is_empty() and not bool(_downloader.call("is_downloading", pid)):
-					_pack_statuses[pid] = _compute_idle_status(pid)
+					var st: int = _compute_idle_status(pid)
+					if emit_changes:
+						_set_pack_status(pid, st)
+					else:
+						_pack_statuses[pid] = st
 
 func _compute_idle_status(pack_id: String) -> int:
 	var entry: Dictionary = DlcManifestLoaderScript.find_pack_entry(_manifest, pack_id)

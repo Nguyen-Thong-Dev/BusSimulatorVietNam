@@ -93,6 +93,8 @@ func _ensure_registry() -> void:
 		_registry = _ContentRegistryScript.new()
 
 
-func _on_dlc_pack_status_changed(_pack_id: String, status: int) -> void:
+func _on_dlc_pack_status_changed(pack_id: String, status: int) -> void:
 	if status == GameConstants.DlcPackStatus.MOUNTED:
+		refresh_from_mounted_dlc()
+	elif status == GameConstants.DlcPackStatus.UPDATE_AVAILABLE and DLCManager != null and DLCManager.is_pack_mounted(pack_id):
 		refresh_from_mounted_dlc()

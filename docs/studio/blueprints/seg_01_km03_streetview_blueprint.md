@@ -59,3 +59,25 @@
 | **Stop 24** | `2910 m` | `10.89838` | `106.83060` | `8.53 m` | Left (NW), Right (SE) & Opposite (`Tuong Chan MSE & Den s=2944`) |
 | **Stop 25** | `3050 m` | `10.89883` | `106.83180` | `9.84 m` | Left (NW), Right (SE) & Opposite (`Mam Vo Hoa Binh & Com Binh Dan`) |
 | **Stop 26** | `3182 m` | `10.89925` | `106.83292` | `10.66 m` | Left (NW), Right (SE) & Opposite (`Thap Vien Thong & Dau Cau Dong Nai`) |
+
+---
+
+## 4. v0.2.2 Living River Port & Urban Depth Blueprint
+
+- **Scope (`Km 2.10 - Km 3.20`, `s = 2,100..3,200 m`):** Upgrades Km 03 from sparse riverfront yards and abrupt side-road closures into a dense, Esri z17 satellite-verified (`seg_01_esri_z17_z3_tanvan_icd.jpg`, `seg_01_esri_z17_z4_caudongnai_bienhoa.jpg`) river port and urban boulevard corridor powered by `UrbanGroundLotMesher.gd` (`180 m` 2D tiles, `0` colliders, `SHADOW_CASTING_SETTING_OFF`), `Horizon25DBackdrop.gd` (`2` DC total), and `6` new v0.2.2 Living Port & Under-Bridge GLBs (`SectorAssetCatalog.gd`, `147` total assets). Strictly `0` real brands, `0` political symbols, `DC < 350`, `1P Prims <= 360,000`, and `Direct VRAM <= 230 MB`.
+
+### 4.1 Full Living ICD Tan Van River Port (`s = 2,480..3,080 m` SE Waterfront)
+- **Continuous Concrete Quay Deck (`paved_lots`, `kind = "port_quay"`, `marking = "container_lanes"`, `VIS = 420 m`):** Continuous reinforced concrete deck with a `skirt_m = 3.6 m` seawall fascia and yellow container-lane markings sitting flush against the Dong Nai River waterfront, replacing bare riverbank terrain across the entire SE terminal footprint.
+- **Quay Wall Edge & Container Canyons:** Riverside edge lined with zero-collider `prop_vn_port_quay_bollard_fender` (`VIS = 340 m`); `10-14` dense 5-high `kit_vn_port_container_canyon_5h` blocks (`VIS = 480 m`, solid building colliders) forming authentic Esri z17 container canyons alongside `kit_vn_container_stack_4h_a/b` and `kit_vn_container_stack_3h_lshape`.
+- **Active Crane-Over-Barge Operations:** Quay jib cranes (`hero_port_jib_crane_pair`, `hero_port_jib_crane_yellow`) and orange RTG gantry cranes (`hero_rtg_gantry_crane_orange`) positioned directly over `4-5` moored river cargo and container barges (`hero_river_barge_cargo`, `hero_river_crane_barge`, `hero_river_tug_barge`) along the quay fascia.
+- **Living Port Yard Operations:** Drive-over `kit_vn_port_weighbridge_booth` (`VIS = 300 m`, `0` collider) at the `BAI CONTAINER TAN PHUC` port gate (`hero_port_gate_tan_phuc`), `prop_vn_port_cargo_stack` (`VIS = 240 m`, `0` collider) staged outside `hero_port_warehouse_dock` (`CANG HANG HOA BEN SONG`), `prop_vn_port_trailer_convoy` (`VIS = 320 m`, `0` collider) queued in marked container yard lanes, and `prop_vn_highmast_floodlight` towers illuminating the quay apron at night.
+
+### 4.2 Deep `250 m` Scenic `DT.743` Boulevard (`Nga Ba Tan Van`, `s = 2,360 m`)
+- **Visual-Only 4-Lane Urban Boulevard (`scenic_roads`, `VIS = 440 m`, `0` collision):** Extends `250 m` NW directly behind the `sr_dt743_tan_van_w` roadwork barriers with `13 cm` curbs, `2.2 m` brick sidewalks, downward `-0.45 m` apron skirts, and QCVN lane markings so drivers view an unbroken city arterial receding toward Di An.
+- **Dense Boulevard Framing:** Flanked along both sides by `kit_vn_alley_shophouse_row_a`, `kit_vn_alley_shophouse_row_b`, and zero-collider `kit_vn_belt2_neighborhood_block` (`VIS = 480 m`), accented with streetlamps, concrete utility poles, and mature shade trees.
+
+### 4.3 Continuous Urban Forecourts, Belt-2 Grid, Micro-Props & Km 03 2.5D Horizon (`s = 2,100..3,200 m`)
+- **Roadside Service & Yard Forecourts (`paved_lots`, `min_road_clear >= 0.50 m`):** Continuous paved concrete aprons with anti-float skirts under LIVE `Tram Xang Dau Nam Dong` (`FuelPadTrigger`), `Co Gioi Thanh Dat`, `Gara Co Khi Minh Tam`, `Mam Vo Hoa Binh`, and `Com Binh Dan Dong Que` (`0` floating buildings on grass).
+- **NW Tan Van Residential Forecourts & Belt-2 Grid (`scenic_roads`):** Continuous paved concrete residential aprons along NW frontage linked via perpendicular `hẻm` alleys into a parallel Belt-2 internal collector street framed by `kit_vn_alley_shophouse_row_a/b` and `kit_vn_belt2_neighborhood_block`.
+- **VN Sidewalk Micro-Props & Under-Bridge Clearance:** Co-located zero-collider `prop_vn_motorbike_row`, `prop_vn_sidewalk_cafe_set`, `prop_vn_tree_planter_curb`, `prop_vn_utility_cabinet`, plus `prop_vn_parking_car_sedan` in forecourt bays, and overhead-open `prop_vn_underbridge_clearance_sign` (`VIS = 260 m`, `5.0 m` clear portal with side-leg box colliders at `X = -5.5 m / +5.5 m`) for safe `4.0 m` coach passage under bridge approaches.
+- **Km 03 2.5D Horizon Ribbons (`Horizon25DBackdrop.gd`):** Layered `band = "urban"` mid-ribbon closing the NW Di An / Tan Van urban skyline paired with `band = "river_forest"` SE across the Dong Nai River, merging cleanly into the 360-degree far panoramic ring.

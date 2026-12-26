@@ -1,10 +1,10 @@
 extends RefCounted
 
-# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.1 Stage 5, ADR-0008 Rev 5.2).
-# Holds all 133 photorealistic World VN GLBs (24 Stg1 + 28 Stg2 + 28 Stg3 + 27 Stg4 + 26 Stg5),
+# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.2 Realism Overhaul, ADR-0008 Rev 5.2).
+# Holds all 147 photorealistic World VN GLBs (24 Stg1 + 28 Stg2 + 28 Stg3 + 27 Stg4 + 26 Stg5 + 14 v0.2.2 urban/port),
 # hero shorthand aliases, legacy batch fallbacks, DEM hero pad radii, static collider/lamp/VIS rules.
 
-# Complete 133-asset Photorealistic World VN GLB Catalog
+# Complete 147-asset Photorealistic World VN GLB Catalog
 const ASSET_CATALOG: Dictionary = {
 	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) = 43 ---
 	"hero_bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
@@ -50,7 +50,7 @@ const ASSET_CATALOG: Dictionary = {
 	"hero_vungtau_roundabout_park": "res://assets/world_vn/heroes/hero_vungtau_roundabout_park.glb",
 	"hero_vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
 	"hero_kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
-	# --- Buildings: Stage 1 (7) + Stage 2 (12) + Stage 3 (12) + Stage 4 (10) + Stage 5 (10) = 51 ---
+	# --- Buildings: Stage 1 (7) + Stage 2 (12) + Stage 3 (12) + Stage 4 (10) + Stage 5 (10) + v0.2.2 (5) = 56 ---
 	"kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
 	"kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
 	"kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -102,6 +102,11 @@ const ASSET_CATALOG: Dictionary = {
 	"kit_vn_bienhoa_terrace_3f_balcony": "res://assets/world_vn/buildings/kit_vn_bienhoa_terrace_3f_balcony.glb",
 	"kit_vn_bienhoa_commercial_2f_corner": "res://assets/world_vn/buildings/kit_vn_bienhoa_commercial_2f_corner.glb",
 	"kit_vn_belt3_kcn_industrial_cluster": "res://assets/world_vn/buildings/kit_vn_belt3_kcn_industrial_cluster.glb",
+	"kit_vn_alley_shophouse_row_a": "res://assets/world_vn/buildings/kit_vn_alley_shophouse_row_a.glb",
+	"kit_vn_alley_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_alley_shophouse_row_b.glb",
+	"kit_vn_belt2_neighborhood_block": "res://assets/world_vn/buildings/kit_vn_belt2_neighborhood_block.glb",
+	"kit_vn_port_container_canyon_5h": "res://assets/world_vn/buildings/kit_vn_port_container_canyon_5h.glb",
+	"kit_vn_port_weighbridge_booth": "res://assets/world_vn/buildings/kit_vn_port_weighbridge_booth.glb",
 	# --- Foliage: Stage 1 (4) + Stage 2 (3) + Stage 3 (2) + Stage 4 (1) + Stage 5 (1) = 11 ---
 	"tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
 	"tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
@@ -114,7 +119,7 @@ const ASSET_CATALOG: Dictionary = {
 	"shrub_vn_highway_hedge": "res://assets/world_vn/foliage/shrub_vn_highway_hedge.glb",
 	"kit_vn_riverbank_treeline_grove": "res://assets/world_vn/foliage/kit_vn_riverbank_treeline_grove.glb",
 	"tree_vn_terminalia_canopy": "res://assets/world_vn/foliage/tree_vn_terminalia_canopy.glb",
-	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) = 28 ---
+	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) = 37 ---
 	"prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
 	"prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
 	"prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -143,6 +148,15 @@ const ASSET_CATALOG: Dictionary = {
 	"prop_vn_sign_pedestrian_vn": "res://assets/world_vn/props/prop_vn_sign_pedestrian_vn.glb",
 	"prop_vn_solar_median_lamp": "res://assets/world_vn/props/prop_vn_solar_median_lamp.glb",
 	"prop_vn_gantry_ql1_ql51_sign": "res://assets/world_vn/props/prop_vn_gantry_ql1_ql51_sign.glb",
+	"prop_vn_motorbike_row": "res://assets/world_vn/props/prop_vn_motorbike_row.glb",
+	"prop_vn_sidewalk_cafe_set": "res://assets/world_vn/props/prop_vn_sidewalk_cafe_set.glb",
+	"prop_vn_tree_planter_curb": "res://assets/world_vn/props/prop_vn_tree_planter_curb.glb",
+	"prop_vn_utility_cabinet": "res://assets/world_vn/props/prop_vn_utility_cabinet.glb",
+	"prop_vn_parking_car_sedan": "res://assets/world_vn/props/prop_vn_parking_car_sedan.glb",
+	"prop_vn_port_quay_bollard_fender": "res://assets/world_vn/props/prop_vn_port_quay_bollard_fender.glb",
+	"prop_vn_port_cargo_stack": "res://assets/world_vn/props/prop_vn_port_cargo_stack.glb",
+	"prop_vn_port_trailer_convoy": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb",
+	"prop_vn_underbridge_clearance_sign": "res://assets/world_vn/props/prop_vn_underbridge_clearance_sign.glb",
 }
 
 # Hero Shorthand Aliases (Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5)
@@ -225,7 +239,7 @@ const BUILDING_KEYWORDS: PackedStringArray = [
 	"house", "shop", "yard", "warehouse", "factory", "showroom", "hall", "belt3",
 	"gara", "tram_xang", "ngk", "cafe", "canopy", "compound", "highrise", "terrace",
 	"commercial", "corner_building", "apartment_midrise", "container", "eatery", "villa",
-	"port_", "dock", "barge",
+	"port_", "dock", "barge", "neighborhood_block", "shophouse_row",
 ]
 const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"bridge_pier", "parapet_span", "abutment_wing", "westbank_twin_towers",
@@ -233,7 +247,10 @@ const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"river_barge", "seawall_wharf", "riverbank_treeline", "river_buoy",
 	"vungtau_flyover_xbrace", "dongnai_toll_canopy", "kcn_bienhoa_gateway",
 	"belt3_kcn_industrial_cluster", "gantry_ql1_ql51_sign", "solar_median_lamp",
-	"sign_pedestrian_vn",
+	"sign_pedestrian_vn", "belt2_neighborhood_block", "motorbike_row",
+	"sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet",
+	"port_quay_bollard_fender", "port_cargo_stack", "port_trailer_convoy",
+	"port_weighbridge_booth",
 ]
 const BATCH_SKIP_COLLIDER_KEYWORDS: PackedStringArray = [
 	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane",
@@ -245,7 +262,7 @@ const BRIDGE_RIVER_VIS_KEYWORDS: PackedStringArray = [
 	"bridge_lamp_single", "twin_billboard_eastbank",
 ]
 
-# Explicit Stage 5 VIS Overrides [substring_match, vis_range_m] (checked before generic rules)
+# Explicit Stage 5 & v0.2.2 VIS Overrides [substring_match, vis_range_m] (checked before generic rules)
 const VIS_RANGE_OVERRIDES: Array = [
 	["bienhoa_wave_glass_tower", 720.0], ["vungtau_office_tower_nw", 720.0],
 	["bienhoa_plaza_wing", 720.0], ["kcn_factory_white_tall", 720.0],
@@ -254,6 +271,13 @@ const VIS_RANGE_OVERRIDES: Array = [
 	["vungtau_qcvn_gantry", 520.0], ["vungtau_roundabout_park", 520.0],
 	["tram_xang_bienhoa_dong", 520.0], ["tram_dung_bienhoa", 520.0],
 	["kcn_bienhoa_gateway", 520.0], ["dongnai_toll_canopy", 520.0],
+	["alley_shophouse_row", 340.0], ["belt2_neighborhood_block", 480.0],
+	["motorbike_row", 190.0], ["sidewalk_cafe_set", 190.0],
+	["tree_planter_curb", 180.0], ["utility_cabinet", 190.0],
+	["parking_car_sedan", 240.0], ["port_container_canyon_5h", 480.0],
+	["port_weighbridge_booth", 300.0], ["port_quay_bollard_fender", 340.0],
+	["port_cargo_stack", 240.0], ["port_trailer_convoy", 320.0],
+	["underbridge_clearance_sign", 260.0],
 ]
 const VIS_RANGE_HERO_RULES: Array = [
 	["westbank_twin_towers", 900.0], ["metro_suoi_tien", 720.0],
@@ -291,6 +315,7 @@ const CUSTOM_BOX_COLLIDERS: Array = [
 	["gas_station", [["gas_island", Vector3(11.0, 2.2, 1.0), Vector3(0.0, 1.1, -1.95)], ["gas_island", Vector3(11.0, 2.2, 1.0), Vector3(0.0, 1.1, 6.25)], ["gas_kiosk", Vector3(14.0, 3.6, 3.1), Vector3(0.0, 1.8, -6.4)]]],
 	["pedestrian_overpass", [["ovp_stair", Vector3(2.2, 7.0, 3.6), Vector3(-16.0, 3.5, 0.0)], ["ovp_stair", Vector3(2.2, 7.0, 3.6), Vector3(16.0, 3.5, 0.0)]]],
 	["repair_garage", [["garage_wall", Vector3(6.8, 6.2, 18.6), Vector3(-8.4, 3.1, 0.0)], ["garage_wall", Vector3(6.8, 6.2, 18.6), Vector3(8.4, 3.1, 0.0)]]],
+	["underbridge_clearance_sign", [["underbridge_sign_leg", Vector3(0.5, 5.2, 0.5), Vector3(-5.5, 2.6, 0.0)], ["underbridge_sign_leg", Vector3(0.5, 5.2, 0.5), Vector3(5.5, 2.6, 0.0)]]],
 ]
 
 # Solid Cylinder Hero Colliders: [substring, shape_key, radius_m, height_m, y_center_m]

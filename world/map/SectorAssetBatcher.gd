@@ -11,9 +11,14 @@ const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 
 const MAX_POOLED_NIGHT_LAMPS: int = 6; const SUBCHUNK_SPAN_M: float = 100.0
-const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 460.0
-const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 380.0
-const VIS_RANGE_BUILDINGS_M: float = 215.0; const VIS_RANGE_TALL_ASSET_M: float = 195.0; const VIS_RANGE_FINE_ASSET_M: float = 165.0
+const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 540.0
+const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 440.0
+const VIS_RANGE_BUILDINGS_M: float = 325.0; const VIS_RANGE_TALL_ASSET_M: float = 290.0; const VIS_RANGE_FINE_ASSET_M: float = 175.0
+const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = [
+	"belt3", "motorbike_row", "sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet",
+	"port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil",
+	"shrub_", "flower_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole",
+]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
 
 # Re-exported catalog constants for backwards compatibility with callers/tests
@@ -126,8 +131,8 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		for i: int in range(items.size()):
 			var item_d: Dictionary = items[i] as Dictionary
 			var xf: Transform3D = _resolve_transform(item_d, rg, dem)
-			if atype.contains("palm") or atype.contains("tree"): xf.origin.y -= 0.18
-			elif atype.contains("shrub"): xf.origin.y -= 0.05
+			if atype.contains("palm") or atype.begins_with("tree_") or atype.contains("treeline"): xf.origin.y -= 0.18
+			elif atype.begins_with("shrub_"): xf.origin.y -= 0.05
 			var ck: String = "t%d_%d" % [int(floor(xf.origin.x / SUBCHUNK_SPAN_M)), int(floor(xf.origin.z / SUBCHUNK_SPAN_M))]
 			if not chunks.has(ck): chunks[ck] = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": false}
 			var ch: Dictionary = chunks[ck] as Dictionary
@@ -179,6 +184,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 			else: mm.buffer = buf
 			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 			mmi.name = "MM_%s_%s" % [atype, ck_s]; mmi.multimesh = mm; _Mats.configure_geometry_lod(mmi, vis_r, sh_m)
+			if _is_mirror_culled_batch(atype, vis_r): mmi.layers = _GC.VISUAL_LAYER_COCKPIT
 			mmi.set_meta("bsvn_prop_type", atype); mmi.set_meta("bsvn_mm_buffer", buf); mmi.set_meta("bsvn_mm_aabb", waabb)
 			if use_cols: mmi.set_meta("bsvn_mm_colors", cols)
 			if is_tlight: mmi.set_meta("bsvn_mm_custom", customs); mmi.set_meta("bsvn_countdown_mat", true)
@@ -280,15 +286,15 @@ func _add_batch_collider(col_body: StaticBody3D, atype: String, xf: Transform3D,
 	elif atype.contains("highmast_floodlight"): _add_col(col_body, _get_cyl("cyl_highmast", 0.28, 8.0), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 4.0, 0.0)))
 	elif atype.contains("bridge_camera_arm"): _add_col(col_body, _get_cyl("cyl_cam_arm", 0.18, 6.0), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 3.0, 0.0)))
 	elif atype.contains("traffic_light"): _add_col(col_body, _get_cyl("cyl_tlight_mast", 0.20, 5.6), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 2.8, 0.0)))
-	elif atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("utility_pole") or atype == "street_lamp" or atype.contains("tree") or atype.contains("palm"):
-		var rad: float = 0.24 if (atype.contains("tree") or atype.contains("palm")) else 0.16
+	elif atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("utility_pole") or atype == "street_lamp" or atype.begins_with("tree_") or atype.contains("palm"):
+		var rad: float = 0.24 if (atype.begins_with("tree_") or atype.contains("palm")) else 0.16
 		_add_col(col_body, _get_cyl("cyl_%s" % atype, rad, 5.5), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 2.75, 0.0)))
 
 func _get_or_load_batch_mesh(atype: String, hint_path: String, road_mats: _Mats) -> Mesh:
 	if _mesh_cache.has(atype): return _mesh_cache[atype] as Mesh
 	var raw_path: String = hint_path if not hint_path.is_empty() else str(ASSET_CATALOG.get(atype, BATCH_GLB_MAP.get(atype, "")))
 	var glb_path: String = _resolve_existing_glb_path(raw_path)
-	var is_fol: bool = atype.contains("tree") or atype.contains("palm") or atype.contains("shrub") or atype.contains("forest")
+	var is_fol: bool = atype.begins_with("tree_") or atype.contains("treeline") or atype.contains("palm") or atype.begins_with("shrub_") or atype.begins_with("forest_")
 	var mesh: Mesh = _extract_glb_mesh(glb_path, is_fol) if not glb_path.is_empty() else null
 	if mesh == null: mesh = _build_fallback_batch_mesh(atype, road_mats)
 	_mesh_cache[atype] = mesh; return mesh
@@ -433,6 +439,8 @@ static func _is_building_type(atype: String) -> bool:
 	if atype.contains("parked_") or atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_") or atype.begins_with("prop_") or atype.contains("treeline"): return false
 	return _matches_any(atype, _Catalog.BUILDING_KEYWORDS)
 static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.NO_COLLIDER_KEYWORDS)
+static func _is_mirror_culled_batch(atype: String, vis_r: float) -> bool:
+	return is_equal_approx(vis_r, VIS_RANGE_BELT3_M) or _matches_any(atype, MIRROR_CULLED_BATCH_KEYWORDS)
 static func _is_bridge_river_vis(n: String) -> bool: return _matches_any(n, _Catalog.BRIDGE_RIVER_VIS_KEYWORDS)
 static func _resolve_hero_lod(kind: String) -> float:
 	var ov: float = _match_rule_float(kind, _Catalog.VIS_RANGE_OVERRIDES)
@@ -454,6 +462,8 @@ static func _resolve_vis_range(atype: String) -> float:
 	if ov > 0.0: return ov
 	if atype.contains("highrise") or atype.contains("westbank_twin_towers"): return VIS_RANGE_HIGHRISE_M
 	if _is_bridge_river_vis(atype): return VIS_RANGE_BRIDGE_RIVER_M
+	if atype.contains("belt3") or atype.contains("tower_crane") or atype.contains("jib_crane") or atype.contains("telecom_tower") or atype.contains("river_barge") or atype.contains("billboard_frame_bare"): return VIS_RANGE_BELT3_M
+	if atype.contains("forest"): return VIS_RANGE_FOREST_M
 	var br: float = _match_rule_float(atype, _Catalog.VIS_RANGE_BATCH_RULES)
 	if br > 0.0: return br
 	if _is_building_type(atype): return VIS_RANGE_BUILDINGS_M

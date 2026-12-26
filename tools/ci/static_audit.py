@@ -4,6 +4,7 @@
 & VI/EN Localization Parity Audit for Bus Simulator Viet Nam (ADR-0007).
 """
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -47,6 +48,7 @@ SIZE_GREEN_MAX_MB = 100.0
 SIZE_AMBER_MAX_MB = 125.0
 SIZE_HARD_FAIL_MB = 150.0
 EXPORTED_ASSETS_HARD_FAIL_MB = 115.0
+DLC_OFFLOADED_HARD_FAIL_MB = 1800.0
 RUNTIME_OVERHEAD_EST_MB = 25.0
 
 
@@ -146,9 +148,39 @@ def _check_localization_parity(loc_path: str, errors: list) -> tuple:
     return key_count, tips_vi
 
 
+def _read_export_exclude_filters(export_presets_path: str) -> list:
+    """Read comma-separated exclude_filter glob lists from every preset in export_presets.cfg."""
+    preset_filters = []
+    if not os.path.isfile(export_presets_path):
+        return preset_filters
+    try:
+        with open(export_presets_path, "r", encoding="utf-8") as epf:
+            for raw_ln in epf:
+                m = re.match(r'^exclude_filter="([^"]*)"$', raw_ln.strip())
+                if not m:
+                    continue
+                pats = [p.strip().replace("\\", "/").lower() for p in m.group(1).split(",") if p.strip()]
+                preset_filters.append(pats)
+    except OSError:
+        return []
+    return preset_filters
+
+
+def _is_dlc_offloaded_asset(rel_fp_lower: str, preset_filters: list) -> bool:
+    """Return True if an asset path is excluded from Base export across all mobile presets."""
+    if not preset_filters:
+        return False
+    return all(
+        any(fnmatch.fnmatchcase(rel_fp_lower, pat) for pat in pats)
+        for pats in preset_filters
+    )
+
+
 def _check_mobile_size_budget(errors: list, warnings: list) -> dict:
     assets_dir = os.path.join(REPO_ROOT, "assets")
+    preset_filters = _read_export_exclude_filters(os.path.join(REPO_ROOT, "export_presets.cfg"))
     exported_bytes = 0
+    dlc_offloaded_bytes = 0
     staging_bytes = 0
     if os.path.isdir(assets_dir):
         for root, dirs, files in os.walk(assets_dir):
@@ -178,11 +210,22 @@ def _check_mobile_size_budget(errors: list, warnings: list) -> dict:
                     continue
                 if is_staging:
                     staging_bytes += sz
+                    continue
+                rel_fp_lower = f"{rel_root}/{fn.lower()}"
+                if _is_dlc_offloaded_asset(rel_fp_lower, preset_filters):
+                    dlc_offloaded_bytes += sz
                 else:
                     exported_bytes += sz
 
     exported_mb = exported_bytes / (1024.0 * 1024.0)
+    dlc_offloaded_mb = dlc_offloaded_bytes / (1024.0 * 1024.0)
     staging_mb = staging_bytes / (1024.0 * 1024.0)
+
+    if dlc_offloaded_mb >= DLC_OFFLOADED_HARD_FAIL_MB:
+        errors.append(
+            f"[SIZE_BUDGET] DLC-offloaded assets {dlc_offloaded_mb:.2f} MB >= "
+            f"{DLC_OFFLOADED_HARD_FAIL_MB:.0f} MB hard cap (ADR-0002). Split into multiple <1.8 GiB .pck packs."
+        )
 
     last_ipa_mb = None
     apps_path = os.path.join(REPO_ROOT, "apps.json")
@@ -225,6 +268,7 @@ def _check_mobile_size_budget(errors: list, warnings: list) -> dict:
 
     return {
         "exported_mb": exported_mb,
+        "dlc_offloaded_mb": dlc_offloaded_mb,
         "staging_mb": staging_mb,
         "last_ipa_mb": last_ipa_mb,
         "est_base_mb": est_base_mb,
@@ -1012,7 +1056,8 @@ def main() -> int:
         f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
     print(
-        f"[SIZE] Exported mobile assets={size_stats['exported_mb']:.2f} MB | "
+        f"[SIZE] Exported Base mobile assets={size_stats['exported_mb']:.2f} MB | "
+        f"DLC offloaded={size_stats['dlc_offloaded_mb']:.2f} MB (<1800 MB) | "
         f"last_ipa={ipa_str} | est_base={size_stats['est_base_mb']:.2f} MB | "
         f"DLC_TIER={size_stats['tier']} (Green<100 / Amber 100-124 / Red>=125 / HardFail>=150 MB)."
     )

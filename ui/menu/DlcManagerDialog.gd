@@ -227,7 +227,7 @@ func _build_pack_card(pack: Dictionary) -> void:
 	var kind_pill: PanelContainer = _add_panel(title_row, "", _local_styles[str(k_meta["style"])] as StyleBox, _row_panels)
 	_add_label(kind_pill, _loc(str(k_meta["key"])), 11, k_meta["col"] as Color, true, true)
 
-	var meta_row: HBoxContainer = _add_box(info_v, HBoxContainer.new(), 12, true) as HBoxContainer
+	var meta_row: HBoxContainer = _add_box(info_v, HBoxContainer.new(), 12, false) as HBoxContainer
 	_add_label(meta_row, "v%s  |  %s" % [ver, format_pack_size(int(pack.get("bytes", 0)))], 13, GameTheme.COL_TEXT_MUTED, false, false)
 
 	var st_vis: Dictionary = _get_status_visual(status_code)
@@ -282,7 +282,7 @@ func _add_pack_btn(parent: HBoxContainer, btn_name: String, loc_key: String, var
 func _on_refresh_pressed() -> void:
 	GameTheme.emit_ui_sfx("ui_click")
 	if DLCManager != null:
-		DLCManager.fetch_manifest()
+		DLCManager.fetch_manifest(GameConstants.DLC_REMOTE_MANIFEST_URL)
 	refresh_packs()
 	_show_toast(_loc("dlc_toast_refreshed"), 2.0)
 

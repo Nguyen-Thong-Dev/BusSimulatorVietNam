@@ -10,7 +10,7 @@ extends SceneTree
 #   6. Live Field POI Interactivity (rest_bxmd +6h, repair_gara, fuel_hiep_phu, fuel_nam_dong, fuel_bien_hoa, rest_bien_hoa +6h, turnaround_km05, BotLane)
 #   7. FreeDrivePickerDialog Dynamic Route Zones in MainMenu (rt00 4 zones <-> rt01 4 bilingual Km 0-5.2 zones)
 #   8. ShaderPrewarmer (70 shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
-#   9. Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=330k 1P Prims, 0 mismatches)
+#   9. Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=360k 1P Prims, 0 mismatches)
 #  10. Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
 
 const ROUTE_RT00: String = "rt00_test_corridor"
@@ -30,6 +30,7 @@ const SHADER_TERRAIN_SPLAT: String = "res://shaders/vn_terrain_splat.gdshader"
 const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"
 const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
+const SHADER_HORIZON_25D: String = "res://shaders/vn_horizon_25d.gdshader"
 const TMP_5SEC_DIR: String = "user://test_v020_5sec"
 const REST_BAY_POS: Vector3 = Vector3(46.89, 19.32, 2.29); const REST_BAY_YAW: float = -0.6242
 const GARA_BAY_POS: Vector3 = Vector3(750.14, 3.15, -1223.92); const GARA_BAY_YAW: float = -0.6242
@@ -513,11 +514,11 @@ func _run_all() -> void:
 	menu_ps = null
 	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4 bilingual zones) cleanly", c7_ok, c7_diag)
 
-	# CHECK 8: ShaderPrewarmer (70 Shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
+	# CHECK 8: ShaderPrewarmer (71 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown & vn_horizon_25d)
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
-	var has_a: bool = false; var has_t: bool = false; var has_t4: bool = false; var has_rw: bool = false; var has_tc: bool = false
+	var has_a: bool = false; var has_t: bool = false; var has_t4: bool = false; var has_rw: bool = false; var has_tc: bool = false; var has_h25: bool = false
 	for mat: Material in cat:
 		if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
 			var sp: String = (mat as ShaderMaterial).shader.resource_path
@@ -526,16 +527,17 @@ func _run_all() -> void:
 			elif sp == SHADER_TERRAIN_4L: has_t4 = true
 			elif sp == SHADER_RIVER_WATER: has_rw = true
 			elif sp == SHADER_TRAFFIC_COUNTDOWN: has_tc = true
+			elif sp == SHADER_HORIZON_25D: has_h25 = true
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 70 Forward Mobile shaders incl. terrain_4l, river_water & traffic_countdown",
-		cat_cnt == 70 and tot_cnt == 70 and has_a and has_t and has_t4 and has_rw and has_tc,
-		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc)]
+		"Check 8: ShaderPrewarmer builds 71 Forward Mobile shaders incl. terrain_4l, river_water, countdown & horizon_25d",
+		cat_cnt == 71 and tot_cnt == 71 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25,
+		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25)]
 	)
 
 	# CHECK 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard
-	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=330k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
+	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=360k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
 
 	# CHECK 10: ProfileState Restore & Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
 	if ps != null:

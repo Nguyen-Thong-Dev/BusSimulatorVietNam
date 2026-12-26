@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.1 Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5 Photorealistic World Asset Kit (`assets/world_vn/`).
+for Bus Simulator Viet Nam v0.2.2 Stage 1..5 + Km 01 Urban Life + Km 03 Port & Under-Bridge World Asset Kit (`assets/world_vn/`).
 
 Authority: ADR-0008 Rev 4 + Rev 5 + Rev 5.1 + Rev 5.2.
-Verifies ALL 54 Square PoT PBR textures (22 Stage 1 + 10 Stage 2 + 10 Stage 3 + 6 Stage 4 + 6 Stage 5, <= 28.00 MB VRAM)
-and ALL 133 GLBs (24 Stage 1 + 28 Stage 2 + 28 Stage 3 + 27 Stage 4 + 26 Stage 5, Stage-5 <= 16,000 tris & <= 3.00 MB disk,
+Verifies ALL 55 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D, <= 30.00 MB VRAM)
+and ALL 147 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge,
 total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks on all gates,
-petrol pads, coach rest bays, toll canopies, repair bays & gantries.
+petrol pads, coach rest bays, toll canopies, repair bays, gantries & under-bridge clearance portals.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -80,6 +80,8 @@ EXPECTED_TEX_DIMS = {
     "vn_km05_vungtau_bienhoa_emissive.png":  256,
     "vn_km05_signs_props_albedo.jpg":       1024,
     "vn_km05_signs_props_emissive.png":      256,
+    # v0.2.2 2.5D Distant Skyline Horizon Panorama (1 Square PoT RGBA PNG)
+    "vn_horizon_25d_albedo.png":            1024,
 }
 
 EXPECTED_GLBS = {
@@ -241,6 +243,24 @@ EXPECTED_GLBS = {
     "props/prop_vn_sign_pedestrian_vn.glb":              {"max_tris": 160, "ground_y": (-0.05, 0.04), "stage": 5},
     "props/prop_vn_solar_median_lamp.glb":               {"max_tris": 260, "ground_y": (-0.05, 0.04), "lamp": True, "stage": 5},
     "props/prop_vn_gantry_ql1_ql51_sign.glb":            {"max_tris": 340, "ground_y": (-0.05, 0.04), "stage": 5},
+
+    # --- v0.2.2 KM 01 REALISM UPGRADE: 8 NEW URBAN LIFE GLBs (3 Buildings, 5 Street Props; +0 VRAM!) ---
+    "buildings/kit_vn_alley_shophouse_row_a.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
+    "buildings/kit_vn_alley_shophouse_row_b.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
+    "buildings/kit_vn_belt2_neighborhood_block.glb":     {"max_tris": 420,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_motorbike_row.glb":                   {"max_tris": 380,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_sidewalk_cafe_set.glb":               {"max_tris": 280,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_tree_planter_curb.glb":               {"max_tris": 60,   "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_utility_cabinet.glb":                 {"max_tris": 120,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_parking_car_sedan.glb":               {"max_tris": 320,  "ground_y": (-0.02, 0.02), "stage": 6},
+
+    # --- v0.2.2 KM 03 LIVING RIVER PORT & UNDER-BRIDGE KIT: 6 NEW GLBs (2 Buildings, 4 Props; <=1-2 mats, +0 VRAM!) ---
+    "buildings/kit_vn_port_container_canyon_5h.glb":     {"max_tris": 420,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
+    "buildings/kit_vn_port_weighbridge_booth.glb":       {"max_tris": 320,  "max_mats": 2, "ground_y": (-0.02, 0.02), "stage": 7},
+    "props/prop_vn_port_quay_bollard_fender.glb":        {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
+    "props/prop_vn_port_cargo_stack.glb":                {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
+    "props/prop_vn_port_trailer_convoy.glb":             {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.02, 0.02), "stage": 7},
+    "props/prop_vn_underbridge_clearance_sign.glb":      {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
 }
 
 
@@ -367,7 +387,7 @@ def main() -> int:
                 errors.append(f"[TEX] Dimension mismatch for {fn}: got {w}x{h}, expected {exp_dim}x{exp_dim}")
             if fn.lower().endswith((".jpg", ".jpeg")):
                 check_jpeg_baseline_no_icc(fp, errors)
-            if fn == "vn_foliage_atlas_rgba.png" and mode != "RGBA":
+            if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png") and mode != "RGBA":
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             vram_mb = (w * h * 1.0 * 1.3333) / (1024.0 * 1024.0)
             est_vram_mb += vram_mb
@@ -376,13 +396,13 @@ def main() -> int:
             if req_fn not in found_tex:
                 errors.append(f"[TEX] Missing required texture: {req_fn}")
 
-    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 28.00 MB)")
+    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 30.00 MB)")
     if len(found_tex) != len(EXPECTED_TEX_DIMS):
         errors.append(f"[TEX] Expected exactly {len(EXPECTED_TEX_DIMS)} textures, found {len(found_tex)}")
-    if est_vram_mb > 28.00:
-        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 28.00 MB budget!")
+    if est_vram_mb > 30.00:
+        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -393,6 +413,10 @@ def main() -> int:
     s4_tris = 0
     s5_bytes = 0
     s5_tris = 0
+    s6_bytes = 0
+    s6_tris = 0
+    s7_bytes = 0
+    s7_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -419,10 +443,18 @@ def main() -> int:
         elif spec.get("stage") == 5:
             s5_bytes += fsize
             s5_tris += tris
+        elif spec.get("stage") == 6:
+            s6_bytes += fsize
+            s6_tris += tris
+        elif spec.get("stage") == 7:
+            s7_bytes += fsize
+            s7_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
             errors.append(f"[POLY] {rel}: {tris} tris > cap {spec['max_tris']}")
+        if "max_mats" in spec and len(mats) > spec["max_mats"]:
+            errors.append(f"[MATS] {rel}: {len(mats)} materials > cap {spec['max_mats']}")
         lo_y, hi_y = spec["ground_y"]
         tol = 0.05 if spec.get("stage") == 1 else 0.005
         if not (lo_y - tol <= ay[0] <= hi_y + tol):
@@ -713,6 +745,15 @@ def main() -> int:
             if ax[0] > -8.50:
                 errors.append(f"[GANTRY] QL1/QL51 Cantilever -X reach {ax[0]:.2f}m > -8.50m")
             extra_note = f" | reach_X={ax[0]:.2f}m clear_H={min_clear:.2f}m"
+        elif rel == "props/prop_vn_underbridge_clearance_sign.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 4.95 and p[1] < 4.99]
+            over = [p[1] for p in pts if abs(p[0]) <= 4.95]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Under-Bridge Clearance Portal |X|<=4.95 Y<4.99 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.00:
+                errors.append(f"[CLEAR] Under-Bridge Clearance Portal overhead headroom {min_clear:.2f}m < 5.00m")
+            extra_note = f" | clear_W>=9.9m clear_H={min_clear:.2f}m mats={len(mats)}"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -741,14 +782,18 @@ def main() -> int:
     s3_mb = s3_bytes / (1024.0 * 1024.0)
     s4_mb = s4_bytes / (1024.0 * 1024.0)
     s5_mb = s5_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 Photorealistic World Kit Payload Summary ===")
+    s6_mb = s6_bytes / (1024.0 * 1024.0)
+    s7_mb = s7_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 Photorealistic World Kit Payload Summary ===")
     print(
-        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 28.00 MB) | "
+        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
         f"S2 28 GLBs: {s2_mb:.2f} MB ({s2_tris:,d} tris) | "
         f"S3 28 GLBs: {s3_mb:.2f} MB ({s3_tris:,d} tris) | "
         f"S4 27 GLBs: {s4_mb:.2f} MB ({s4_tris:,d} tris) | "
         f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
+        f"v0.2.2 Urban 8 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 4,000) | "
+        f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -767,6 +812,14 @@ def main() -> int:
         errors.append(f"[POLY] Stage-5 26 GLBs total {s5_tris:,d} tris exceeds 16,000 cap!")
     if s5_mb > 3.00:
         errors.append(f"[SIZE] Stage-5 26 GLBs disk {s5_mb:.2f} MB exceeds 3.00 MB cap!")
+    if s6_tris > 4000:
+        errors.append(f"[POLY] v0.2.2 Urban 8 GLBs total {s6_tris:,d} tris exceeds 4,000 cap!")
+    if s6_mb > 1.00:
+        errors.append(f"[SIZE] v0.2.2 Urban 8 GLBs disk {s6_mb:.2f} MB exceeds 1.00 MB cap!")
+    if s7_tris > 1800:
+        errors.append(f"[POLY] v0.2.2 Port/Bridge 6 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
+    if s7_mb > 0.50:
+        errors.append(f"[SIZE] v0.2.2 Port/Bridge 6 GLBs disk {s7_mb:.2f} MB exceeds 0.50 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

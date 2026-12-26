@@ -8,7 +8,7 @@ const DlcManifestLoaderScript = preload("res://core/dlc/DlcManifestLoader.gd")
 
 const MANIFEST_BODY_LIMIT_BYTES: int = 1048576 # 1 MiB cap for remote manifest JSON
 const MANIFEST_TIMEOUT_SEC: float = 15.0
-const PACK_TIMEOUT_SEC: float = 60.0
+const PACK_TIMEOUT_SEC: float = 600.0
 const MAX_REDIRECTS: int = 5
 
 var _owner: Node = null

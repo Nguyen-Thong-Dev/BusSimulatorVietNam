@@ -12,6 +12,7 @@ const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _SectorBuilder := preload("res://world/map/SectorBuilder.gd")
 const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
+const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
 
 const FOCUS_MIN_DIST_SQ: float = 36.0
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
@@ -77,6 +78,8 @@ func initialize_route(route_id: String, route_dict: Dictionary = {}, force_proce
 	_map_mats = _SectorBuilder.create_map_materials(_road_mats)
 	if not _map_mats.has("traffic_countdown"):
 		_map_mats["traffic_countdown"] = _build_countdown_material(_road_mats.night_factor)
+	if not _map_mats.has("horizon_25d"):
+		_map_mats["horizon_25d"] = _Horizon25D.create_horizon_material(_road_mats.night_factor, _road_mats.wetness)
 	_apply_all_material_uniforms()
 	var sids: PackedStringArray = _road_graph.get_sector_ids()
 	if sids.is_empty(): clear_world(); return false
@@ -109,7 +112,7 @@ func update_focus_position(world_pos: Vector3, force: bool = false) -> void:
 		_unload_out_of_window_sectors()
 		if not _loaded_sectors.has(target_sid): _mount_sector_sync(target_sid)
 		_request_window_neighbors(target_idx); _enforce_window_limit(); _rebuild_combined_lamps(); _emit_sector_changed()
-	_refresh_pooled_lamps()
+	_refresh_pooled_lamps(); _sync_far_horizon_rings()
 
 func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
 	if focus_pos.length() <= _GC.ORIGIN_REBASE_THRESHOLD_M: return Vector3.ZERO
@@ -380,7 +383,12 @@ func _restore_multimesh_meta(mmi: MultiMeshInstance3D) -> void:
 		mm.custom_aabb = mmi.get_meta("bsvn_mm_aabb") as AABB
 
 func _rebind_countdown_subtree(node: Node) -> void:
-	if node is MeshInstance3D or node is MultiMeshInstance3D: _rebind_countdown_on_node(node)
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if str(mi.get_meta("bsvn_mat_key", "")) == "horizon_25d" and _map_mats.has("horizon_25d") and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			mi.mesh.surface_set_material(0, _map_mats["horizon_25d"] as Material)
+		_rebind_countdown_on_node(mi)
+	elif node is MultiMeshInstance3D: _rebind_countdown_on_node(node)
 	for ch: Node in node.get_children(): _rebind_countdown_subtree(ch)
 
 func _rebind_countdown_on_node(node: Node) -> void:
@@ -419,25 +427,24 @@ static func _build_countdown_material(night_val: float) -> Material:
 func _apply_all_material_uniforms() -> void:
 	var t4l: Material = _map_mats.get("terrain_4l", null) as Material
 	if t4l is ShaderMaterial:
-		(t4l as ShaderMaterial).set_shader_parameter("wetness", _road_mats.wetness)
-		(t4l as ShaderMaterial).set_shader_parameter("quality_tier", _road_mats.quality_tier)
+		(t4l as ShaderMaterial).set_shader_parameter("wetness", _road_mats.wetness); (t4l as ShaderMaterial).set_shader_parameter("quality_tier", _road_mats.quality_tier)
 	var rw: Material = _map_mats.get("river_water", null) as Material
 	if rw is ShaderMaterial:
-		(rw as ShaderMaterial).set_shader_parameter("wetness", _road_mats.wetness)
-		(rw as ShaderMaterial).set_shader_parameter("night_factor", _road_mats.night_factor)
-		(rw as ShaderMaterial).set_shader_parameter("quality_tier", _road_mats.quality_tier)
+		(rw as ShaderMaterial).set_shader_parameter("wetness", _road_mats.wetness); (rw as ShaderMaterial).set_shader_parameter("night_factor", _road_mats.night_factor); (rw as ShaderMaterial).set_shader_parameter("quality_tier", _road_mats.quality_tier)
 	var cd: Material = _map_mats.get("traffic_countdown", null) as Material
-	if cd is ShaderMaterial:
-		(cd as ShaderMaterial).set_shader_parameter("night_factor", _road_mats.night_factor)
+	if cd is ShaderMaterial: (cd as ShaderMaterial).set_shader_parameter("night_factor", _road_mats.night_factor)
+	var hz: Material = _map_mats.get("horizon_25d", null) as Material
+	if hz is ShaderMaterial:
+		var hsm: ShaderMaterial = hz as ShaderMaterial; var nf: float = _road_mats.night_factor
+		var sf: float = clampf(1.0 - absf(nf - 0.35) / 0.35, 0.0, 1.0) if (nf > 0.05 and nf < 0.72) else 0.0
+		hsm.set_shader_parameter("night_factor", nf); hsm.set_shader_parameter("sunset_factor", sf); hsm.set_shader_parameter("wetness", _road_mats.wetness)
 	_apply_origin_offset_uniforms()
 
-
 func _apply_origin_offset_uniforms() -> void:
-	for k: String in ["terrain_4l", "river_water"]:
+	for k: String in ["terrain_4l", "river_water", "horizon_25d"]:
 		var m: Material = _map_mats.get(k, null) as Material
 		if m is ShaderMaterial:
 			(m as ShaderMaterial).set_shader_parameter("world_origin_offset", route_world_offset)
-
 
 func _rebuild_combined_lamps() -> void:
 	_combined_lamps = PackedVector3Array()
@@ -445,17 +452,22 @@ func _rebuild_combined_lamps() -> void:
 		for p: Vector3 in (_sector_lamps.get(sid, PackedVector3Array()) as PackedVector3Array):
 			_combined_lamps.append(p)
 
+func _sync_far_horizon_rings() -> void:
+	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO
+	for sid: String in _loaded_order:
+		var sn: Node3D = _loaded_sectors.get(sid, null) as Node3D
+		if sn != null and is_instance_valid(sn):
+			var ring: Node3D = sn.get_node_or_null("Horizon25DBackdrop/HorizonFarRing360") as Node3D
+			if ring != null: ring.position = Vector3(fp.x, 0.0, fp.z)
 
 func _refresh_pooled_lamps() -> void:
 	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO
 	_AssetBatcher.update_pooled_lamps(_pooled_lamps, _combined_lamps, fp, _road_mats.night_factor)
 
-
 func _emit_sector_changed() -> void:
 	var eb: Node = get_node_or_null("/root/EventBus")
 	if eb != null and eb.has_signal("world_sector_changed"):
 		eb.emit_signal("world_sector_changed", _route_id, _active_sector_id, get_loaded_sector_ids())
-
 
 func _ensure_containers() -> void:
 	if _sectors_container == null or not is_instance_valid(_sectors_container):
@@ -467,7 +479,6 @@ func _ensure_containers() -> void:
 		_lamp_rig.process_mode = Node.PROCESS_MODE_PAUSABLE
 		_sectors_container.add_child(_lamp_rig)
 		_pooled_lamps = _AssetBatcher.create_pooled_lamps(_lamp_rig, _AssetBatcher.MAX_POOLED_NIGHT_LAMPS)
-
 
 func _clear_state(free_nodes: bool) -> void:
 	if free_nodes:

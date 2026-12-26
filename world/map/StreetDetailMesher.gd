@@ -79,7 +79,7 @@ func _build_overhead_wires(root: Node3D, sector_data: Dictionary, dem: RefCounte
 					var off: Vector3 = perp * lat + Vector3(0.0, 2.30, 0.0)
 					_emit_catenary(st, p0 + off, p1 + off, up_sag, 0.052, COL_POWER, perp, acc)
 	var mat_wire: StandardMaterial3D = _Mats.make_simple_mat(Color.WHITE, 0.76, 0.18, true)
-	_commit_chunks(chunks, mat_wire, "street_wires", "OverheadWires", root, VIS_WIRES_M, false, stats)
+	_commit_chunks(chunks, mat_wire, "street_wires", "OverheadWires", root, VIS_WIRES_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
 
 func _emit_catenary(st: SurfaceTool, a: Vector3, b: Vector3, sag: float, width_m: float, col: Color, perp: Vector3, acc: Dictionary) -> void:
 	var hw: float = width_m * 0.5; var up_v: Vector3 = Vector3.UP * hw; var side_v: Vector3 = perp * hw; var prev: Vector3 = a
@@ -299,7 +299,7 @@ func _build_road_details(root: Node3D, sector_data: Dictionary, dem: RefCounted,
 				"bay_markings": _emit_bay_marking(st, pos, rx, fz, clampf(float(d.get("w", 4.5)), 2.5, 80.0), clampf(float(d.get("l", 14.0)), 4.0, 40.0), acc)
 				"storm_grates": _emit_storm_grate(st, pos, rx, fz, acc)
 	var mat_det: StandardMaterial3D = _Mats.make_simple_mat(Color.WHITE, 0.68, 0.08, false)
-	_commit_chunks(chunks, mat_det, "street_road_details", "StreetRoadDetails", root, VIS_ROAD_DETAILS_M, false, stats)
+	_commit_chunks(chunks, mat_det, "street_road_details", "StreetRoadDetails", root, VIS_ROAD_DETAILS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
 
 func _emit_lane_arrow(st: SurfaceTool, c: Vector3, rx: Vector3, fz: Vector3, kind: String, acc: Dictionary) -> void:
 	if kind == "right" or kind == "left":
@@ -477,11 +477,12 @@ static func _get_st(chunks: Dictionary, key: String) -> SurfaceTool:
 		var st: SurfaceTool = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); chunks[key] = st
 	return chunks[key] as SurfaceTool
 
-static func _commit_chunks(chunks: Dictionary, mat: Material, mat_key: String, prefix: String, parent: Node3D, vis_range: float, with_tangents: bool, stats: Dictionary) -> void:
+static func _commit_chunks(chunks: Dictionary, mat: Material, mat_key: String, prefix: String, parent: Node3D, vis_range: float, with_tangents: bool, stats: Dictionary, layer_mask: int = _GC.VISUAL_LAYER_WORLD) -> void:
 	var keys: Array = chunks.keys(); keys.sort()
 	for kv: Variant in keys:
 		var tk: String = str(kv)
-		_Mesher.commit_mesh_instance(chunks[tk] as SurfaceTool, mat, mat_key, "%s_%s" % [prefix, tk], parent, vis_range, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, with_tangents, stats)
+		var mi: MeshInstance3D = _Mesher.commit_mesh_instance(chunks[tk] as SurfaceTool, mat, mat_key, "%s_%s" % [prefix, tk], parent, vis_range, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, with_tangents, stats)
+		if mi != null and layer_mask != _GC.VISUAL_LAYER_WORLD: mi.layers = layer_mask
 
 static func _sample_ground_y(dem: RefCounted, x: float, z: float) -> float:
 	return float(dem.call("sample_ground_y", x, z)) if (dem != null and dem.has_method("sample_ground_y")) else 0.0

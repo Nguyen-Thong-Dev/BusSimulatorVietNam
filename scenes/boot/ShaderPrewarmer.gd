@@ -3,8 +3,8 @@ extends RefCounted
 # Forward Mobile Shader Pre-Warmer (v0.2.1 Rev 4 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
-#   up to 5 custom spatial .gdshader materials (asphalt, 3L splat, 4L splat, river water,
-#   and traffic countdown LED via ResourceLoader.exists guard)
+#   up to 6 custom spatial .gdshader materials (asphalt, 3L splat, 4L splat, river water,
+#   traffic countdown LED, and 2.5D layered horizon via ResourceLoader.exists guard)
 #   + 65 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
 #   rt01 Rev 4 photoreal GLBs, PBR fences/MSE walls & tinted MultiMeshes -> 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
@@ -15,10 +15,11 @@ const SHADER_TERRAIN_SPLAT_PATH: String = "res://shaders/vn_terrain_splat.gdshad
 const SHADER_TERRAIN_SPLAT_4L_PATH: String = "res://shaders/vn_terrain_splat_4l.gdshader"
 const SHADER_RIVER_WATER_PATH: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN_PATH: String = "res://shaders/vn_traffic_countdown.gdshader"
+const SHADER_HORIZON_25D_PATH: String = "res://shaders/vn_horizon_25d.gdshader"
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 65 StandardMaterial3D MaterialKey permutations (+ 5 custom spatial shaders = 70 entries)
+# 65 StandardMaterial3D MaterialKey permutations (+ 6 custom spatial shaders = 71 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -122,6 +123,7 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 		SHADER_TERRAIN_SPLAT_4L_PATH,
 		SHADER_RIVER_WATER_PATH,
 		SHADER_TRAFFIC_COUNTDOWN_PATH,
+		SHADER_HORIZON_25D_PATH,
 	]:
 		if ResourceLoader.exists(shader_path):
 			var sh: Shader = ResourceLoader.load(shader_path, "Shader") as Shader

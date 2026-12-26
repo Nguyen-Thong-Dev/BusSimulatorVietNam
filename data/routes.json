@@ -11,20 +11,6 @@
       "has_toll_bot": false,
       "detail_path": "res://data/routes/rt00_test_corridor.json",
       "base_fare_vnd": 180000
-    },
-    {
-      "id": "rt01_saigon_dalat",
-      "format_version": 2,
-      "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Sông Đồng Nai - Ngã Tư Vũng Tàu - KCN Biên Hòa",
-      "region": "Dong Nam Bo - Tay Nguyen",
-      "distance_km": 5.2,
-      "difficulty": "standard",
-      "has_mountain_pass": false,
-      "is_closed_loop": false,
-      "has_toll_bot": false,
-      "detail_path": "res://data/routes/rt01_saigon_dalat/route_manifest.json",
-      "baked_cache_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_01_tphcm_bxmd.scn",
-      "base_fare_vnd": 320000
     }
   ]
 }

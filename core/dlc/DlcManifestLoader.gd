@@ -261,7 +261,9 @@ func merge_manifests(bundled: Dictionary, remote: Dictionary) -> Dictionary:
 	var max_b: int = mini(int(r_man.get("max_pack_bytes", GameConstants.DLC_MAX_PACK_BYTES)), GameConstants.DLC_MAX_PACK_BYTES)
 	merged["stage"] = str(r_man.get("stage", merged.get("stage", DEFAULT_STAGE)))
 	merged["engine_version"] = str(r_man.get("engine_version", merged.get("engine_version", GameConstants.TARGET_ENGINE_VERSION)))
-	merged["base_version"] = str(r_man.get("base_version", merged.get("base_version", get_project_version())))
+	var b_ver: String = str(b_man.get("base_version", get_project_version()))
+	var r_ver: String = str(r_man.get("base_version", ""))
+	merged["base_version"] = r_ver if (not r_ver.is_empty() and compare_semver(r_ver, b_ver) >= 0) else b_ver
 	merged["asset_only"] = true
 	merged["max_pack_bytes"] = max_b
 	merged["stream_chunk_bytes"] = int(r_man.get("stream_chunk_bytes", GameConstants.DLC_STREAM_CHUNK_BYTES))
@@ -279,7 +281,9 @@ func merge_manifests(bundled: Dictionary, remote: Dictionary) -> Dictionary:
 					if not pid.is_empty() and int(p.get("bytes", 0)) <= max_b:
 						if not by_id.has(pid):
 							ordered_ids.append(pid)
-						by_id[pid] = p
+							by_id[pid] = p
+						elif compare_semver(str(p.get("version", "0.0.0")), str((by_id[pid] as Dictionary).get("version", "0.0.0"))) >= 0:
+							by_id[pid] = p
 	var merged_packs: Array[Dictionary] = []
 	for pid: String in ordered_ids:
 		merged_packs.append(by_id[pid] as Dictionary)

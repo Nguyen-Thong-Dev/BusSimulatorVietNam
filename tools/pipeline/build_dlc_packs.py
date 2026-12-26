@@ -30,6 +30,9 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 PCK_MAGIC = b"GDPC"
 PCK_FORMAT_VERSION = 2
+SUPPORTED_PCK_VERSIONS = (2, 3, 4)
+PCK_FLAG_DIR_ENCRYPTED = 1 << 0
+PCK_FLAG_REL_FILEBASE = 1 << 1
 ENGINE_MAJOR = 4
 ENGINE_MINOR = 7
 ENGINE_PATCH = 2
@@ -388,7 +391,7 @@ def build_pck_via_godot(entries: list, out_path: str, timeout_sec: int = 120) ->
 
 
 def verify_pck_file(pck_path: str) -> tuple:
-    """Verify an existing Godot .pck v2 archive (magic, entries, MD5, asset-only, size)."""
+    """Verify an existing Godot .pck v2/v3/v4 archive (magic, entries, MD5, asset-only, size)."""
     errors = []
     abs_pck = os.path.abspath(pck_path)
     if not os.path.isfile(abs_pck):
@@ -407,17 +410,36 @@ def verify_pck_file(pck_path: str) -> tuple:
             return False, [f"[VERIFY] Invalid PCK magic {magic!r}, expected b'GDPC'"], info
 
         ver, maj, minor, patch, flags, file_base = struct.unpack("<IIIIIQ", f.read(28))
-        f.read(64)  # reserved
+        if ver not in SUPPORTED_PCK_VERSIONS:
+            return False, [
+                f"[VERIFY] Unsupported PCK format_version={ver} (supported: {SUPPORTED_PCK_VERSIONS})"
+            ], info
+        if flags & PCK_FLAG_DIR_ENCRYPTED:
+            return False, ["[VERIFY] Encrypted PCK directory is not supported for Asset-Only DLC packs"], info
+
+        if ver == 2:
+            f.read(64)  # reserved
+            dir_base = f.tell()
+        else:
+            if total_size < 108:
+                return False, [f"[VERIFY] File too small for PCK v{ver} header ({total_size} B)"], info
+            (dir_base,) = struct.unpack("<Q", f.read(8))
+            f.read(64)  # reserved
+            if dir_base < 104 or dir_base + 4 > total_size:
+                return False, [
+                    f"[VERIFY] Invalid PCK v{ver} dir_base={dir_base} (total_size={total_size})"
+                ], info
+            f.seek(dir_base)
+
         (file_count,) = struct.unpack("<I", f.read(4))
         info.update({
             "format_version": ver,
             "engine_version": f"{maj}.{minor}.{patch}",
             "pack_flags": flags,
             "file_base": file_base,
+            "dir_base": dir_base,
             "file_count": file_count,
         })
-        if ver != PCK_FORMAT_VERSION:
-            errors.append(f"[VERIFY] Expected PCK format_version={PCK_FORMAT_VERSION}, got {ver}")
 
         parsed_entries = []
         for idx in range(file_count):
@@ -438,10 +460,16 @@ def verify_pck_file(pck_path: str) -> tuple:
             parsed_entries.append((vpath, ofs, sz, md5_expected, eflags))
             info["entries"].append({"path": vpath, "ofs": ofs, "bytes": sz})
 
-        for vpath, ofs, sz, md5_expected, _ in parsed_entries:
+        rel_filebase = (ver == 2) or bool(flags & PCK_FLAG_REL_FILEBASE)
+        for vpath, ofs, sz, md5_expected, eflags in parsed_entries:
             if is_forbidden_asset_path(vpath):
                 errors.append(f"[VERIFY] Asset-Only violation inside .pck: {vpath}")
-            abs_ofs = file_base + ofs
+            if eflags & 1:
+                errors.append(f"[VERIFY] Encrypted entry not allowed in Asset-Only DLC: {vpath}")
+                continue
+            if eflags & 2:
+                continue  # removal marker
+            abs_ofs = (file_base + ofs) if rel_filebase else ofs
             if abs_ofs + sz > total_size:
                 errors.append(
                     f"[VERIFY] Entry '{vpath}' payload [{abs_ofs}..{abs_ofs + sz}] exceeds file size {total_size}"
@@ -627,7 +655,7 @@ def parse_args(argv: list) -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="Validate and report projected sizes without writing files")
     parser.add_argument("--use-godot", action="store_true", help="Pack using guarded Godot PCKPacker instead of Python v2 writer")
     parser.add_argument("--update-manifest", action="store_true", help="Atomically update dlc_manifest.json after building")
-    parser.add_argument("--verify-pck", default="", help="Verify an existing .pck archive and print SHA-256 + stats")
+    parser.add_argument("--verify-pck", "--verify-pck-file", dest="verify_pck", default="", help="Verify an existing .pck archive (v2/v3/v4) and print SHA-256 + stats")
     parser.add_argument("--json", action="store_true", help="Print JSON summary to stdout")
     return parser.parse_args(argv)
 

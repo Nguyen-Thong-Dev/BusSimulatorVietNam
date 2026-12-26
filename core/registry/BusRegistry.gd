@@ -176,6 +176,8 @@ func _list_json_files(dir_path: String) -> PackedStringArray:
 
 	var seen: Dictionary = {}
 	var collected: Array[String] = []
+	if clean_dir.begins_with("res://"):
+		_collect_json_from_res_loader(clean_dir, seen, collected)
 	_collect_json_from_dir(clean_dir, clean_dir, seen, collected)
 
 	if clean_dir.begins_with("res://"):
@@ -187,13 +189,28 @@ func _list_json_files(dir_path: String) -> PackedStringArray:
 	return PackedStringArray(collected)
 
 
+func _collect_json_from_res_loader(
+	res_dir: String,
+	seen: Dictionary,
+	out: Array[String]
+) -> void:
+	for entry: String in ResourceLoader.list_directory(res_dir):
+		if entry.is_empty() or entry.ends_with("/"):
+			continue
+		if entry.to_lower().ends_with(".json"):
+			var logical_path: String = "%s/%s" % [res_dir, entry]
+			if not seen.has(logical_path):
+				seen[logical_path] = true
+				out.append(logical_path)
+
+
 func _collect_json_from_dir(
 	scan_dir: String,
 	logical_prefix: String,
 	seen: Dictionary,
 	out: Array[String]
 ) -> void:
-	if not DirAccess.dir_exists_absolute(scan_dir):
+	if not scan_dir.begins_with("res://") and not DirAccess.dir_exists_absolute(scan_dir):
 		return
 	var da: DirAccess = DirAccess.open(scan_dir)
 	if da == null:

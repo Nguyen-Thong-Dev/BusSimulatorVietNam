@@ -11,6 +11,7 @@ const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher :=
 const _RiverBridge := preload("res://world/map/RiverBridgeBuilder.gd"); const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
 const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"; const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const PATH_CITY_MESHER: String = "res://world/map/CityBlockMesher.gd"; const PATH_STREET_MESHER: String = "res://world/map/StreetDetailMesher.gd"
+const PATH_URBAN_MESHER: String = "res://world/map/UrbanGroundLotMesher.gd"; const PATH_HORIZON_MESHER: String = "res://world/map/Horizon25DBackdrop.gd"
 const SUBCHUNK_SPAN_M: float = 180.0; const MEDIAN_MESH_H_M: float = 0.85
 const VIS_RANGE_MARKINGS_M: float = 285.0; const VIS_RANGE_EDGE_CHUNK_M: float = 280.0
 const VIS_RANGE_DELINEATOR_M: float = 245.0; const VIS_RANGE_PLANTERS_M: float = 305.0
@@ -31,11 +32,13 @@ func build_sector(road_graph: _RoadGraph, sector_id: String, sector_data: Dictio
 	var rb_builder: _RiverBridge = _RiverBridge.new(); var lamps: PackedVector3Array = rb_builder.build_rivers_and_bridges(sector_root, sector_id, sector_data, road_graph, road_mats, map_mats.get("river_water", null) as Material, PackedVector3Array(), stats)
 	var city_aabb: AABB = _run_optional_mesher(PATH_CITY_MESHER, "build_city_layers", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var street_aabb: AABB = _run_optional_mesher(PATH_STREET_MESHER, "build_street_details", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
+	var urban_aabb: AABB = _run_optional_mesher(PATH_URBAN_MESHER, "build_urban_ground_layers", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
+	var horizon_aabb: AABB = _run_optional_mesher(PATH_HORIZON_MESHER, "build_horizon_backdrop", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var batcher: _AssetBatcher = _AssetBatcher.new(); lamps = batcher.build_sector_assets(sector_root, sector_data, road_graph, dem_mesher, road_mats, lamps, stats)
 	dem_mesher.clear(); batcher.clear()
 	var sec_aabb: AABB = road_aabb.merge(terrain_aabb) if road_aabb.size.length_squared() > 0.1 else terrain_aabb
-	if city_aabb.size.length_squared() > 0.1: sec_aabb = sec_aabb.merge(city_aabb)
-	if street_aabb.size.length_squared() > 0.1: sec_aabb = sec_aabb.merge(street_aabb)
+	for opt_aabb: AABB in [city_aabb, street_aabb, urban_aabb, horizon_aabb]:
+		if opt_aabb.size.length_squared() > 0.1: sec_aabb = sec_aabb.merge(opt_aabb)
 	sector_root.set_meta("bsvn_sector_id", sector_id); sector_root.set_meta("bsvn_sector_aabb", sec_aabb)
 	sector_root.set_meta("bsvn_lamp_positions", lamps); sector_root.set_meta("bsvn_build_stats", stats.duplicate(true))
 	return sector_root

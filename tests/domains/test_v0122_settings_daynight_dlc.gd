@@ -81,10 +81,10 @@ func _run_all() -> void:
 	var man_parsed: Variant = JSON.parse_string(man_raw)
 	var man_ver: String = str((man_parsed as Dictionary).get("base_version", "")) if man_parsed is Dictionary else ""
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var exp_ok: bool = (exp_txt.contains("short_version=\"0.2.1\"") and exp_txt.contains("version/name=\"0.2.1\"")) or (exp_txt.contains("short_version=\"0.2.0\"") and exp_txt.contains("version/name=\"0.2.0\"")) or (exp_txt.contains("short_version=\"0.1.27\"") and exp_txt.contains("version/name=\"0.1.27\"")) or (exp_txt.contains("short_version=\"0.1.26\"") and exp_txt.contains("version/name=\"0.1.26\"")) or (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version/name=\"0.1.25\"")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
+	var exp_ok: bool = (exp_txt.contains("short_version=\"0.2.2\"") and exp_txt.contains("version/name=\"0.2.2\"")) or (exp_txt.contains("short_version=\"0.2.1\"") and exp_txt.contains("version/name=\"0.2.1\"")) or (exp_txt.contains("short_version=\"0.2.0\"") and exp_txt.contains("version/name=\"0.2.0\"")) or (exp_txt.contains("short_version=\"0.1.27\"") and exp_txt.contains("version/name=\"0.1.27\"")) or (exp_txt.contains("short_version=\"0.1.26\"") and exp_txt.contains("version/name=\"0.1.26\"")) or (exp_txt.contains("short_version=\"0.1.25\"") and exp_txt.contains("version/name=\"0.1.25\"")) or (exp_txt.contains("short_version=\"0.1.24\"") and exp_txt.contains("version/name=\"0.1.24\"")) or (exp_txt.contains("short_version=\"0.1.23\"") and exp_txt.contains("version/name=\"0.1.23\"")) or (exp_txt.contains("short_version=\"0.1.22\"") and exp_txt.contains("version/name=\"0.1.22\""))
 	_check(
 		"Check 1: Version >= 0.1.22 parity across project.godot, Localization, dlc_manifest & export_presets",
-		(cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27" or man_ver == "0.1.26" or man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
+		(cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22") and sub_vi == "Xe Khách 45 Chỗ - v0.1.22" and sub_en.contains("0.1.22") and (man_ver == "0.2.2" or man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27" or man_ver == "0.1.26" or man_ver == "0.1.25" or man_ver == "0.1.24" or man_ver == "0.1.23" or man_ver == "0.1.22") and exp_ok,
 		"ver=%s sub='%s' man=%s exp=%s" % [cfg_ver, sub_vi, man_ver, str(exp_ok)]
 	)
 
@@ -188,9 +188,22 @@ func _run_all() -> void:
 		if side_btn_ok:
 			dlc_btn.pressed.emit(); await process_frame
 			open_side_ok = bool(dlc_dlg.call("is_open"))
-			var empty_card: Control = m_inst.find_child("DlcEmptyStateCard", true, false) as Control
-			empty_ok = (empty_card != null and empty_card.visible)
-			empty_card = null
+			var live_packs: Array = dlc.call("list_packs") as Array if dlc != null else []
+			if live_packs.is_empty():
+				var empty_card: Control = m_inst.find_child("DlcEmptyStateCard", true, false) as Control
+				empty_ok = (empty_card != null and empty_card.visible)
+				empty_card = null
+			else:
+				var rt01_card: Control = m_inst.find_child("DlcPackCard_pack_rt01_saigon_dalat", true, false) as Control
+				var has_live_card: bool = (rt01_card != null and rt01_card.visible)
+				rt01_card = null
+				var saved_m: Dictionary = (dlc.get("_manifest") as Dictionary).duplicate(true) if dlc.get("_manifest") is Dictionary else {}
+				var empty_m: Dictionary = saved_m.duplicate(true); empty_m["packs"] = []
+				dlc.set("_manifest", empty_m); dlc_dlg.call("refresh_packs"); await process_frame
+				var empty_card2: Control = m_inst.find_child("DlcEmptyStateCard", true, false) as Control
+				empty_ok = has_live_card and (empty_card2 != null and empty_card2.visible)
+				empty_card2 = null
+				dlc.set("_manifest", saved_m); dlc_dlg.call("refresh_packs"); await process_frame
 			var esc_ev: InputEventKey = InputEventKey.new(); esc_ev.pressed = true; esc_ev.keycode = KEY_ESCAPE
 			m_inst.call("_unhandled_input", esc_ev); await process_frame
 			back_close_ok = not bool(dlc_dlg.call("is_open"))

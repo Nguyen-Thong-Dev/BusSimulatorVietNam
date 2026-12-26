@@ -54,3 +54,29 @@
 | **Stop 4** | `520 m` | `10.88285` | `106.81617` | `10.94 m` | Left (NW) & Right (SE) + skybridge (`Ga Metro Suoi Tien`) |
 | **Stop 5** | `780 m` | `10.88475` | `106.81756` | `4.63 m` | Left (NW) & Right (SE) + opposite SW (`Nga Ba Thong Nhat`) |
 | **Stop 6** | `980 m` | `10.88621` | `106.81863` | `3.09 m` | Left (NW) & Right (SE) + opposite SW (`Bai Co Gioi 68 / Binh An`) |
+
+---
+
+## 5. v0.2.2 Realism Overhaul Blueprint (Urban Ground Lots, Hem/Belt-2 Grid, Deep Scenic Stubs & 2.5D Horizon)
+
+- **Scope:** Eliminates bare-grass building float, sparse NW Belt-2/3 gaps, abrupt side-road cutoffs, and empty far-horizon seams across Km 01 using Esri z17 satellite geometry (`seg_01_esri_z17_z1_bxmd_metro.jpg`), `UrbanGroundLotMesher.gd` (`180 m` 2D tiles, `0` colliders, `SHADOW_CASTING_SETTING_OFF`), `Horizon25DBackdrop.gd` (`2` DC total), and `8` new v0.2.2 GLBs (`SectorAssetCatalog.gd`, `141` total assets).
+
+### 5.1 Continuous Paved Forecourts & Aprons (`paved_lots`, `VIS = 420 m`)
+Every roadside landmark, shophouse row, and yard sits on a curbed paved lot with downward anti-float skirts (`skirt_m >= 0.55 m`) joined directly to sidewalk edges (`0` buildings floating on bare grass):
+- **BXMD Moi Bus Yard (`s = 0..150 m`):** `asphalt_yard` / `concrete_forecourt` (`marking = "parking_bays"`) + `brick_apron` drop-off walkway joined to `bxmd_moi_apron` curbs.
+- **Duong So 13 & BV Ung Buou CS2 (`s = 120..300 m`):** `concrete_forecourt` (`marking = "curb_border"`) + `brick_apron` connecting `Duong So 13` sidewalks seamlessly to hospital campus perimeter & corner shopfronts.
+- **Ga Metro Suoi Tien Forecourt (`s = 420..650 m`, SE):** `commercial_plaza` + `brick_apron` linking SE frontage sidewalk directly to station plinth & pedestrian bays.
+- **NW Residential Shopfronts (`s = 350..850 m`, NW):** Continuous `concrete_forecourt` + `brick_apron` strips bridging pink hex-brick frontage sidewalk to Dong Hoa / Binh Thang shophouses & corner cafes.
+- **Binh An Machinery Yards (`s = 850..1,050 m`, NW & SE):** Weathered `concrete_forecourt` / `asphalt_yard` aprons joining precast concrete gutters & outer gravel shoulders (`Bai Co Gioi 68`).
+
+### 5.2 Satellite-Verified NW Urban Street Grid (`scenic_roads`, `VIS = 440 m`)
+- **7 Perpendicular `5 m` Concrete `hẻm` Alleys:** Branching NW off `Xa Lo Ha Noi` frontage at **`s = 390, 465, 550, 635, 720, 845, 925 m`**.
+- **Parallel Belt-2 Collector (`lat = -62 m`, `8 m` wide) & Belt-3 Inner Lane (`lat = -115 m`):** Visual-only urban lanes (`13 cm` curbs, `2.2 m` brick sidewalks, `-0.45 m` skirts, `0` collision) linking all `7` alleys into a continuous neighborhood grid.
+- **Shoulder-to-Shoulder Frontage:** Lined with `kit_vn_alley_shophouse_row_a` & `kit_vn_alley_shophouse_row_b` (`VIS = 340 m`, collidable AABB) along alleys/Belt-2, backed by zero-collider `kit_vn_belt2_neighborhood_block` (`VIS = 480 m`) across Belt-2/Belt-3 blocks.
+
+### 5.3 Deep `250 m` Visual-Only Continuations Behind Blocked Side Roads (`scenic_roads`)
+- **`Duong So 13` South Extension (`250 m`) & `Nga Ba Thong Nhat` NW Boulevard Extension (`250 m`, at `s = 780 m`):** Visual-only urban boulevards extending `250 m` beyond the 3-barrier roadwork closures, lined with `kit_vn_alley_shophouse_row_a/b`, `kit_vn_belt2_neighborhood_block`, streetlamps, tropical trees, and concrete utility poles.
+
+### 5.4 Sidewalk Street Life & 2.5D Thu Duc Urban Horizon
+- **Sidewalk Micro-Props (`100 m` `MultiMesh` tiles):** `prop_vn_motorbike_row` (`VIS = 190 m`), `prop_vn_sidewalk_cafe_set` (`VIS = 190 m`), `prop_vn_tree_planter_curb` (`VIS = 180 m`), `prop_vn_utility_cabinet` (`VIS = 190 m`) — all `0` collider to prevent wheel snags — plus `prop_vn_parking_car_sedan` (`VIS = 240 m`, lightweight/collidable) in forecourt bays.
+- **2.5D Horizon (`Horizon25DBackdrop.gd`, `2` DC, `0` physics, `VIS = Infinite`, `vn_horizon_25d.gdshader`):** Layered Thu Duc / Di An urban skyline mid-ribbons (`HorizonMidRibbon`, haze `0.38`, night window glow) paired with a 48-segment seamless 360-deg panoramic ring (`HorizonFarRing360`, `R >= 1,350 m`, haze `0.68`).

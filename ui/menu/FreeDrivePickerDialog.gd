@@ -158,6 +158,8 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	_btn_go.pressed.connect(_on_confirm_pressed)
 	ftr.add_child(_btn_go)
 
+	if EventBus != null and not EventBus.content_registry_reloaded.is_connected(_on_content_registry_reloaded):
+		EventBus.content_registry_reloaded.connect(_on_content_registry_reloaded)
 	refresh_routes_from_catalog()
 	apply_localized_texts()
 
@@ -187,10 +189,8 @@ func refresh_routes_from_catalog() -> void:
 			break
 
 	var multi: bool = _routes.size() > 1
-	if _btn_route_prev != null:
-		_btn_route_prev.visible = multi
-	if _btn_route_next != null:
-		_btn_route_next.visible = multi
+	if _btn_route_prev != null: _btn_route_prev.visible = multi
+	if _btn_route_next != null: _btn_route_next.visible = multi
 	_rebuild_zones_for_selected_route()
 	_refresh_route_label()
 
@@ -283,6 +283,8 @@ func launch_quick_drive() -> void:
 
 
 func cleanup() -> void:
+	if EventBus != null and EventBus.content_registry_reloaded.is_connected(_on_content_registry_reloaded):
+		EventBus.content_registry_reloaded.disconnect(_on_content_registry_reloaded)
 	_TopBarScript.clear_tracked_panels(_panels)
 	_TopBarScript.clear_tracked_buttons(_buttons)
 	_TopBarScript.clear_tracked_atlases(_atlas_textures)
@@ -316,6 +318,11 @@ func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
 		btns.append(b)
 	return [lbl, btns]
 
+
+func _on_content_registry_reloaded() -> void:
+	if _host == null or _modal == null or not is_instance_valid(_modal): return
+	refresh_routes_from_catalog()
+	apply_localized_texts()
 
 func _on_cycle_route(step: int) -> void:
 	if _routes.size() <= 1:

@@ -1,0 +1,346 @@
+extends RefCounted
+
+# 2.5D Layered Horizon & Panoramic Skyline Backdrop Builder (v0.2.2 — ADR-0008).
+# Builds 2 ultra-light unshaded alpha-scissor meshes under "Horizon25DBackdrop"
+# (strictly 2 Draw Calls total, 0 physics cost, SHADOW_CASTING_SETTING_OFF, VIS_RANGE_INFINITE_M):
+#   (A) HorizonMidRibbon : Optional sector_data.horizon_25d_ribbons polylines, or auto-generated
+#                          rounded outer perimeter ~380 m beyond bbox_metric_xz (COLOR.g = 0.38).
+#   (B) HorizonFarRing360: Seamless 48-segment 360-deg panoramic horizon ring centered on
+#                          sector bbox (radius max(1450m, half_diag + 420m), COLOR.g = 0.68).
+
+const _GC := preload("res://core/GameConstants.gd")
+const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
+const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
+
+const SHADER_HORIZON_25D: String = "res://shaders/vn_horizon_25d.gdshader"
+const TEX_HORIZON_ALBEDO: String = "res://assets/world_vn/textures/vn_horizon_25d_albedo.png"
+const MAT_KEY_HORIZON: String = "horizon_25d"
+const MAT_HORIZON_NAME: String = "mat_horizon_25d_live"
+
+const HAZE_MID_RIBBON: float = 0.38
+const HAZE_FAR_RING: float = 0.68
+const GLOW_URBAN: float = 1.0
+const GLOW_RIVER_FOREST: float = 0.15
+
+const AUTO_RIBBON_MARGIN_M: float = 380.0
+const AUTO_RIBBON_Y_BASE: float = -18.0
+const AUTO_RIBBON_HEIGHT_M: float = 72.0
+const AUTO_RIBBON_TILE_M: float = 260.0
+const AUTO_RIBBON_SEG_MAX_M: float = 320.0
+const AUTO_RIBBON_CORNER_SEGS: int = 5
+
+const FAR_RING_SEGMENTS: int = 48
+const FAR_RING_RADIUS_M: float = 1350.0
+const FAR_RING_Y_BASE: float = -42.0
+const FAR_RING_HEIGHT_M: float = 205.0
+const FAR_RING_TILE_REPEAT: float = 8.0
+
+
+func clear() -> void:
+	pass
+
+
+static func compute_sunset_factor(night_val: float) -> float:
+	var nf: float = clampf(night_val, 0.0, 1.0)
+	return clampf(1.0 - absf(nf - 0.35) / 0.35, 0.0, 1.0) if (nf > 0.05 and nf < 0.72) else 0.0
+
+
+static func create_horizon_material(night_val: float, wet: float) -> Material:
+	var sh: Shader = _load_shader(SHADER_HORIZON_25D)
+	if sh != null:
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		sm.shader = sh
+		sm.resource_name = MAT_HORIZON_NAME
+		var tex: Texture2D = _load_tex(TEX_HORIZON_ALBEDO)
+		if tex != null:
+			sm.set_shader_parameter("horizon_albedo", tex)
+			sm.set_shader_parameter("has_texture", 1.0)
+		else:
+			sm.set_shader_parameter("has_texture", 0.0)
+		var nf: float = clampf(night_val, 0.0, 1.0)
+		sm.set_shader_parameter("night_factor", nf)
+		sm.set_shader_parameter("sunset_factor", compute_sunset_factor(nf))
+		sm.set_shader_parameter("wetness", clampf(wet, 0.0, 1.0))
+		sm.set_shader_parameter("world_origin_offset", Vector3.ZERO)
+		return sm
+	var fb: StandardMaterial3D = _Mats.make_simple_mat(Color(0.56, 0.66, 0.76, 1.0), 0.95, 0.0, true)
+	fb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fb.resource_name = MAT_HORIZON_NAME
+	return fb
+
+
+func build_horizon_backdrop(
+	parent: Node3D, _sector_id: String, sector_data: Dictionary,
+	_dem_mesher: RefCounted, _road_mats: RefCounted, stats: Dictionary
+) -> AABB:
+	var root: Node3D = Node3D.new()
+	root.name = "Horizon25DBackdrop"
+	parent.add_child(root)
+	if not stats.has("estimated_world_draw_calls"):
+		stats["estimated_world_draw_calls"] = 0
+
+	var night_val: float = float(_road_mats.get("night_factor")) if _road_mats != null else 0.0
+	var wet_val: float = float(_road_mats.get("wetness")) if _road_mats != null else 0.0
+	var mat: Material = create_horizon_material(night_val, wet_val)
+
+	var bbox: Dictionary = _resolve_sector_bbox_xz(sector_data)
+	var center_xz: Vector2 = Vector2(
+		0.5 * (float(bbox["x_min"]) + float(bbox["x_max"])),
+		0.5 * (float(bbox["z_min"]) + float(bbox["z_max"]))
+	)
+	var acc: Dictionary = {"aabb": AABB(), "has_aabb": false, "tris": 0}
+
+	_build_mid_ribbon(root, sector_data, bbox, center_xz, mat, acc, stats)
+	_build_far_ring_360(root, bbox, center_xz, mat, acc, stats)
+
+	stats["horizon_triangles"] = int(stats.get("horizon_triangles", 0)) + int(acc["tris"])
+	return (acc["aabb"] as AABB) if bool(acc["has_aabb"]) else AABB()
+
+
+func _build_mid_ribbon(
+	root: Node3D, sector_data: Dictionary, bbox: Dictionary,
+	center_xz: Vector2, mat: Material, acc: Dictionary, stats: Dictionary
+) -> void:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quads_emitted: int = 0
+
+	var raw_ribbons: Variant = sector_data.get("horizon_25d_ribbons", [])
+	if raw_ribbons is Array and not (raw_ribbons as Array).is_empty():
+		for rv: Variant in (raw_ribbons as Array):
+			if not (rv is Dictionary):
+				continue
+			var d: Dictionary = rv as Dictionary
+			var pts: PackedVector2Array = _parse_points_xz(d.get("points_xz", []))
+			if pts.size() < 2:
+				continue
+			var y_base: float = float(d.get("y_base", -16.0))
+			var height_m: float = clampf(float(d.get("height_m", 78.0)), 8.0, 420.0)
+			var tile_m: float = maxf(20.0, float(d.get("tile_m", 260.0)))
+			var is_forest: bool = _is_river_forest_band(str(d.get("band", "urban")))
+			var haze_f: float = clampf(float(d.get("haze_factor", HAZE_MID_RIBBON)), 0.0, 0.95)
+			var vcol: Color = _make_band_color(is_forest, haze_f)
+			quads_emitted += _emit_ribbon_polyline(st, pts, y_base, height_m, tile_m, vcol, center_xz, acc)
+
+	if quads_emitted == 0:
+		var loop_sides: Array[Dictionary] = _generate_auto_outer_perimeter(bbox, AUTO_RIBBON_MARGIN_M)
+		var total_len: float = 0.0
+		for side_d: Dictionary in loop_sides:
+			total_len += _polyline_length(side_d["pts"] as PackedVector2Array)
+		var tile_count: int = maxi(4, int(round(total_len / AUTO_RIBBON_TILE_M)))
+		var eff_tile_m: float = maxf(40.0, total_len / float(tile_count))
+		var dist_acc: float = 0.0
+		for side_d: Dictionary in loop_sides:
+			var pts: PackedVector2Array = side_d["pts"] as PackedVector2Array
+			var vcol: Color = _make_band_color(bool(side_d["is_forest"]), HAZE_MID_RIBBON)
+			quads_emitted += _emit_ribbon_polyline(
+				st, pts, AUTO_RIBBON_Y_BASE, AUTO_RIBBON_HEIGHT_M, eff_tile_m, vcol, center_xz, acc, dist_acc
+			)
+			dist_acc += _polyline_length(pts)
+
+	if quads_emitted > 0:
+		var mid_mi: MeshInstance3D = _Mesher.commit_mesh_instance(
+			st, mat, MAT_KEY_HORIZON, "HorizonMidRibbon",
+			root, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats
+		)
+		if mid_mi != null:
+			mid_mi.layers = _GC.VISUAL_LAYER_COCKPIT
+
+
+func _build_far_ring_360(
+	root: Node3D, _bbox: Dictionary, center_xz: Vector2,
+	mat: Material, acc: Dictionary, stats: Dictionary
+) -> void:
+	# Local-centered 1,350 m ring (safely inside CameraRig.MAIN_FAR_M = 1,800 m!) tracked
+	# to player XZ by SectorStreamer so the 360-deg horizon never far-clips on any route length.
+	var radius: float = FAR_RING_RADIUS_M
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs_per_tile: float = float(FAR_RING_SEGMENTS) / maxf(1.0, FAR_RING_TILE_REPEAT)
+
+	for i: int in range(FAR_RING_SEGMENTS):
+		var a0: float = TAU * float(i) / float(FAR_RING_SEGMENTS)
+		var a1: float = 0.0 if (i == FAR_RING_SEGMENTS - 1) else (TAU * float(i + 1) / float(FAR_RING_SEGMENTS))
+		var c0: float = cos(a0); var s0: float = sin(a0)
+		var c1: float = 1.0 if (i == FAR_RING_SEGMENTS - 1) else cos(a1)
+		var s1: float = 0.0 if (i == FAR_RING_SEGMENTS - 1) else sin(a1)
+
+		var b0: Vector3 = Vector3(c0 * radius, FAR_RING_Y_BASE, s0 * radius)
+		var b1: Vector3 = Vector3(c1 * radius, FAR_RING_Y_BASE, s1 * radius)
+		var t0: Vector3 = b0 + Vector3(0.0, FAR_RING_HEIGHT_M, 0.0)
+		var t1: Vector3 = b1 + Vector3(0.0, FAR_RING_HEIGHT_M, 0.0)
+
+		var u0: float = FAR_RING_TILE_REPEAT * float(i) / float(FAR_RING_SEGMENTS)
+		var u1: float = FAR_RING_TILE_REPEAT * float(i + 1) / float(FAR_RING_SEGMENTS)
+		var is_forest: bool = (int(floor(float(i) / segs_per_tile)) % 2) == 1
+		var vcol: Color = _make_band_color(is_forest, HAZE_FAR_RING)
+
+		var mid_a: float = TAU * (float(i) + 0.5) / float(FAR_RING_SEGMENTS)
+		var n_in: Vector3 = Vector3(-cos(mid_a), 0.0, -sin(mid_a)).normalized()
+		_Mesher.add_quad_oriented(
+			st, b0, b1, t1, t0,
+			Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, 0.0), Vector2(u0, 0.0),
+			vcol, vcol, vcol, vcol, n_in
+		)
+		var woff: Vector3 = Vector3(center_xz.x, 0.0, center_xz.y)
+		_expand_quad_acc(acc, b0 + woff, b1 + woff, t1 + woff, t0 + woff)
+
+	var ring_mi: MeshInstance3D = _Mesher.commit_mesh_instance(
+		st, mat, MAT_KEY_HORIZON, "HorizonFarRing360",
+		root, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats
+	)
+	if ring_mi != null:
+		ring_mi.position = Vector3(center_xz.x, 0.0, center_xz.y)
+		ring_mi.layers = _GC.VISUAL_LAYER_COCKPIT
+
+
+static func _emit_ribbon_polyline(
+	st: SurfaceTool, pts: PackedVector2Array, y_base: float, height_m: float,
+	tile_m: float, vcol: Color, center_xz: Vector2, acc: Dictionary, dist_start: float = 0.0
+) -> int:
+	var quads: int = 0
+	var dist_acc: float = dist_start
+	for i: int in range(pts.size() - 1):
+		var p0: Vector2 = pts[i]; var p1: Vector2 = pts[i + 1]
+		var seg_len: float = p0.distance_to(p1)
+		if seg_len < 0.25:
+			continue
+		var u0: float = dist_acc / tile_m
+		var u1: float = (dist_acc + seg_len) / tile_m
+		dist_acc += seg_len
+
+		var b0: Vector3 = Vector3(p0.x, y_base, p0.y); var b1: Vector3 = Vector3(p1.x, y_base, p1.y)
+		var t0: Vector3 = b0 + Vector3(0.0, height_m, 0.0); var t1: Vector3 = b1 + Vector3(0.0, height_m, 0.0)
+
+		var seg_dir: Vector2 = (p1 - p0) / seg_len
+		var perp: Vector2 = Vector2(-seg_dir.y, seg_dir.x)
+		if perp.dot(center_xz - 0.5 * (p0 + p1)) < 0.0:
+			perp = -perp
+		var n_in: Vector3 = Vector3(perp.x, 0.0, perp.y).normalized()
+		if n_in.length_squared() < 0.01:
+			n_in = Vector3.FORWARD
+
+		_Mesher.add_quad_oriented(
+			st, b0, b1, t1, t0,
+			Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, 0.0), Vector2(u0, 0.0),
+			vcol, vcol, vcol, vcol, n_in
+		)
+		_expand_quad_acc(acc, b0, b1, t1, t0)
+		quads += 1
+	return quads
+
+
+static func _generate_auto_outer_perimeter(bbox: Dictionary, margin_m: float) -> Array[Dictionary]:
+	var x0: float = float(bbox["x_min"]) - margin_m; var x1: float = float(bbox["x_max"]) + margin_m
+	var z0: float = float(bbox["z_min"]) - margin_m; var z1: float = float(bbox["z_max"]) + margin_m
+	var rad: float = clampf(minf(x1 - x0, z1 - z0) * 0.22, 120.0, 320.0)
+	var ix0: float = x0 + rad; var ix1: float = x1 - rad; var iz0: float = z0 + rad; var iz1: float = z1 - rad
+
+	var specs: Array[Dictionary] = [
+		{"a": Vector2(ix0, z1), "b": Vector2(ix1, z1), "c": Vector2(ix1, iz1), "a0": PI * 0.5, "a1": 0.0, "is_forest": false},
+		{"a": Vector2(x1, iz1), "b": Vector2(x1, iz0), "c": Vector2(ix1, iz0), "a0": 0.0, "a1": -PI * 0.5, "is_forest": true},
+		{"a": Vector2(ix1, z0), "b": Vector2(ix0, z0), "c": Vector2(ix0, iz0), "a0": -PI * 0.5, "a1": -PI, "is_forest": false},
+		{"a": Vector2(x0, iz0), "b": Vector2(x0, iz1), "c": Vector2(ix0, iz1), "a0": PI, "a1": PI * 0.5, "is_forest": true},
+	]
+	var out: Array[Dictionary] = []
+	for sp: Dictionary in specs:
+		var pts: PackedVector2Array = PackedVector2Array()
+		var pa: Vector2 = sp["a"] as Vector2; var pb: Vector2 = sp["b"] as Vector2
+		var n_str: int = maxi(1, int(ceil(pa.distance_to(pb) / AUTO_RIBBON_SEG_MAX_M)))
+		for k: int in range(n_str + 1):
+			pts.append(pa.lerp(pb, float(k) / float(n_str)))
+		var cc: Vector2 = sp["c"] as Vector2
+		var ang0: float = float(sp["a0"]); var ang1: float = float(sp["a1"])
+		for k: int in range(1, AUTO_RIBBON_CORNER_SEGS + 1):
+			var ang: float = lerpf(ang0, ang1, float(k) / float(AUTO_RIBBON_CORNER_SEGS))
+			pts.append(cc + Vector2(cos(ang) * rad, sin(ang) * rad))
+		out.append({"pts": pts, "is_forest": bool(sp["is_forest"])})
+	return out
+
+
+static func _resolve_sector_bbox_xz(sector_data: Dictionary) -> Dictionary:
+	var raw_bb: Variant = sector_data.get("bbox_metric_xz", null)
+	if raw_bb is Dictionary:
+		var bb: Dictionary = raw_bb as Dictionary
+		if bb.has("x_min") and bb.has("x_max") and bb.has("z_min") and bb.has("z_max"):
+			var x0: float = float(bb["x_min"]); var x1: float = float(bb["x_max"])
+			var z0: float = float(bb["z_min"]); var z1: float = float(bb["z_max"])
+			if is_finite(x0) and is_finite(x1) and is_finite(z0) and is_finite(z1) and x1 > x0 and z1 > z0:
+				return {"x_min": x0, "x_max": x1, "z_min": z0, "z_max": z1}
+
+	var found: bool = false
+	var min_x: float = INF; var max_x: float = -INF; var min_z: float = INF; var max_z: float = -INF
+	var rg_d: Dictionary = sector_data.get("road_graph", sector_data) as Dictionary if sector_data.get("road_graph", null) is Dictionary else sector_data
+	var edges: Variant = rg_d.get("edges", [])
+	if edges is Array:
+		for ev: Variant in (edges as Array):
+			if not (ev is Dictionary):
+				continue
+			var cps: Variant = (ev as Dictionary).get("control_points", [])
+			if not (cps is Array):
+				continue
+			for cpv: Variant in (cps as Array):
+				if cpv is Array and (cpv as Array).size() >= 3:
+					var px: float = float((cpv as Array)[0]); var pz: float = float((cpv as Array)[2])
+					if is_finite(px) and is_finite(pz):
+						min_x = minf(min_x, px); max_x = maxf(max_x, px)
+						min_z = minf(min_z, pz); max_z = maxf(max_z, pz)
+						found = true
+	if found:
+		return {"x_min": min_x - 250.0, "x_max": max_x + 250.0, "z_min": min_z - 250.0, "z_max": max_z + 250.0}
+	return {"x_min": -600.0, "x_max": 600.0, "z_min": -600.0, "z_max": 600.0}
+
+
+static func _parse_points_xz(raw: Variant) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	if not (raw is Array):
+		return out
+	for pv: Variant in (raw as Array):
+		if pv is Array and (pv as Array).size() >= 2:
+			var x: float = float((pv as Array)[0]); var z: float = float((pv as Array)[1])
+			if is_finite(x) and is_finite(z):
+				out.append(Vector2(x, z))
+		elif pv is Vector2 and (pv as Vector2).is_finite():
+			out.append(pv as Vector2)
+		elif pv is Dictionary and (pv as Dictionary).has("x") and (pv as Dictionary).has("z"):
+			var x: float = float((pv as Dictionary)["x"]); var z: float = float((pv as Dictionary)["z"])
+			if is_finite(x) and is_finite(z):
+				out.append(Vector2(x, z))
+	return out
+
+
+static func _polyline_length(pts: PackedVector2Array) -> float:
+	var total: float = 0.0
+	for i: int in range(pts.size() - 1):
+		total += pts[i].distance_to(pts[i + 1])
+	return total
+
+
+static func _is_river_forest_band(band: String) -> bool:
+	var b: String = band.strip_edges().to_lower()
+	return b == "river_forest" or b == "forest" or b == "river" or b == "hills"
+
+
+static func _make_band_color(is_forest: bool, haze_factor: float) -> Color:
+	return Color(1.0 if is_forest else 0.0, clampf(haze_factor, 0.0, 0.95), GLOW_RIVER_FOREST if is_forest else GLOW_URBAN, 1.0)
+
+
+static func _expand_quad_acc(acc: Dictionary, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	for p: Vector3 in [a, b, c, d]:
+		acc["aabb"] = AABB(p, Vector3.ZERO) if not bool(acc["has_aabb"]) else (acc["aabb"] as AABB).expand(p)
+		acc["has_aabb"] = true
+	acc["tris"] = int(acc["tris"]) + 2
+
+
+static func _load_tex(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var r: Resource = ResourceLoader.load(path)
+	return r as Texture2D if r is Texture2D else null
+
+
+static func _load_shader(path: String) -> Shader:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var r: Resource = ResourceLoader.load(path)
+	return r as Shader if r is Shader else null

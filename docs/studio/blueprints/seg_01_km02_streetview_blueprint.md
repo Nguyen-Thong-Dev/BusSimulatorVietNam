@@ -66,3 +66,23 @@
 | **Stop 14** | `1820 m` | `10.89233` | `106.82312` | `3.01 m` | Left (NW), Right (SE) & Opposite (`Tong Kho Dai An`) |
 | **Stop 15** | `1960 m` | `10.89335` | `106.82387` | `3.08 m` | Left (NW), Right (SE) & Opposite (`Tram Xang Hiep Phu 2 / NGK Sai Gon`) |
 | **Stop 16** | `2085 m` | `10.89426` | `106.82454` | `3.15 m` | Left (NW), Right (SE) & Opposite (`Co Gioi Vinh Hung / Km 2.1`) |
+
+---
+
+## 4. v0.2.2 Realism Overhaul Blueprint (KCN Binh An Paved Yards, Scenic Street Grid, Doi Den Hung Forest & 2.5D Horizon)
+
+- **Scope (`Km 1.05 - Km 2.10`, `s = 1,050..2,100 m`):** Upgrades Km 02 from bare-grass lots and abrupt side-road elbows into a continuous paved industrial-and-forest corridor verified against Esri z17 satellite (`seg_01_esri_z17_z2_xalohanoi_binhan.jpg`), preserving 100% of Km 01 v0.2.2 and Stages 3-5, with `0` real brands/political additions, `DC < 350`, `1P Prims <= 360,000`, and `Direct VRAM <= 230 MB`.
+
+### 4.1 Continuous Paved Industrial, Garage & Fuel Forecourts (`paved_lots`, `min_road_clear >= 0.50 m`)
+- **NW KCN Binh An Concrete Aprons (`s = 1,055..2,095 m`, `lat = -22.4..-74.2 m`):** Continuous concrete compound yards split cleanly around `sr_duong_thong_nhat_w` (`1,385 m`), `sr_gara_binh_an_loop` (`lat = -48.0 m`), `sr_duong_so_4_w` (`1,605 m`), and the perpendicular KCN alleys — seating `kit_vn_truck_showroom_lot`, `kit_vn_crimson_metal_hall`, `hero_kcn_factory_blue_white`, `kit_vn_hydraulic_shop_yellow`, `hero_gara_binh_an` (dedicated `parking_bays` service apron behind the live repair bay), `hero_tong_kho_dai_an`, and `hero_nha_may_ngk_saigon` flush on concrete with dynamic downward skirts.
+- **SE Ceremonial Plaza, Machinery Yards & Fuel Aprons (`s = 1,055..2,095 m`, `lat = +22.4..+66.0 m`):** Wide `commercial_plaza` courtyards framing `Quang Truong & Cong Den Hung` (`s = 1,145..1,260 m`, clear of `plaza_den_hung_e`), continuous heavy-machinery concrete aprons under `kit_vn_excavator_yard_orange/teal`, `hero_tram_xang_binh_an`, `kit_vn_warehouse_rusty_crane`, LIVE `hero_tram_xang_hiep_phu` (flush concrete service & `parking_bays` pad clear of `apron_hiep_phu_fuel_e`), `hero_dai_ly_xe_tai_dongnam`, and `Co Gioi Vinh Hung`.
+
+### 4.2 KCN Binh An Internal Street Grid & Deep `250 m` Scenic Continuations (`scenic_roads`)
+- **Deep `250 m` NW KCN Continuations:** `collector_asphalt` (`width_m = 10.5 m`, curbs + sidewalks + center dash) extending `250 m` NW past the elbows of `sr_duong_thong_nhat_w` (`s = 1,385 m`) and `sr_duong_so_4_w` (`s = 1,605 m`), lined both sides with KCN warehouses, tile-parity `kit_vn_alley_shophouse_row_a/b`, `kit_vn_belt2_neighborhood_block`, streetlamps, utility poles, and shade trees.
+- **Parallel NW Belt-2 KCN Spine (`lat = -82 m`, `width_m = 9.5 m`, `s = 1,060..2,080 m`):** Split cleanly around the two NW continuations and connected to Belt-1 yards by `5` perpendicular `5.5 m` concrete KCN access alleys (`s = 1,146, 1,290, 1,755, 1,825, 1,894 m`).
+- **Curved `220 m` SE Doi Den Hung Park Boulevard (`width_m = 10.0 m`, `collector_asphalt`):** Sweeps SE behind `plaza_den_hung_e` & `hero_den_hung_gate` smoothly up the forested hillside into dense unbroken emerald canopy.
+
+### 4.3 Belt 2-3 Urban/Forest Backfill, Micro-Props & 2.5D Horizon
+- **NW Belt 2-3 Urban/KCN Density:** Tile-parity (`(tx+tz)%2`) `kit_vn_alley_shophouse_row_a/b`, `kit_vn_belt2_neighborhood_block`, `kit_vn_kcn_warehouse_twin`, and `kit_vn_belt3_cluster_urban` across `lat = -85..-165 m`.
+- **SE Doi Den Hung Continuous Emerald Forest:** Dense `forest_vn_hill_grove` + `tree_vn_banyan_dense` across `s = 1,080..1,880 m, lat = +65..+195 m` merging seamlessly into the SE `band = "river_forest"` 2.5D horizon ribbon (`lat = +275..+325 m`), paired with the NW `band = "urban"` KCN/Di An skyline ribbon (`lat = -290..-355 m`).
+- **Industrial & Sidewalk Micro-Props (`>= 1.8 m` clear of all drivable lanes):** Co-located `prop_vn_motorbike_row`, `prop_vn_sidewalk_cafe_set`, `prop_vn_parking_car_sedan`, `prop_vn_utility_cabinet`, and `prop_vn_parked_flatbed_truck` clusters around `Gara Binh An`, `Nga Ba Duong Thong Nhat`, `CHXD Binh An`, `Tram Xang Hiep Phu 2`, and truck dealerships.

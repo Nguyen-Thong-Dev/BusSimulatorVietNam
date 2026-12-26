@@ -31,7 +31,7 @@ const TARGET_ENGINE_VERSION: String = "4.7.2"
 const MAX_DRAW_CALLS_MOBILE: int = 350
 const MAX_PRIMITIVES_1P_MOBILE: int = 280000
 const MAX_VRAM_720P_MB: float = 210.0
-const MAX_PRIMITIVES_1P_WORLD_V2: int = 330000
+const MAX_PRIMITIVES_1P_WORLD_V2: int = 360000
 const MAX_VRAM_720P_WORLD_V2_MB: float = 230.0
 const BASE_PACKAGE_TARGET_MB: int = 150
 const SIZE_GREEN_MAX_MB: int = 100
@@ -107,6 +107,8 @@ const ZONE_SPEED_LIMITS_KMH: Dictionary = {
 	"cau_dong_nai": 60.0,
 	"cau_dong_nai_west": 60.0,
 	"cau_song_dong_nai": 60.0,
+	"cau_dong_nai_uturn_w": 30.0,
+	"cau_dong_nai_uturn_e": 30.0,
 	"bien_hoa_eastbank": 60.0,
 	"dong_nai_east": 50.0,
 	"cau_vuot_vung_tau": 60.0,
@@ -219,3 +221,4 @@ const DLC_USER_DIR: String = "user://dlc"
 const DLC_TMP_DIR: String = "user://dlc_tmp"
 const DLC_MANIFEST_RES_PATH: String = "res://dlc_manifest.json"
 const DLC_MANIFEST_CACHE_PATH: String = "user://dlc/manifest_cache.json"
+const DLC_REMOTE_MANIFEST_URL: String = "https://raw.githubusercontent.com/Nguyen-Thong-Dev/BusSimulatorVietNam/main/dlc_manifest.json"

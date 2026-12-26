@@ -23,6 +23,10 @@ const TMP_BAD_MAGIC_PATH: String = "user://dlc_tmp/test_corrupt_magic.pck.part"
 const TMP_EMPTY_PATH: String = "user://dlc_tmp/test_empty.pck.part"
 const INSTALLED_PCK_PATH: String = "user://dlc/pack_test_dlc_bus.pck"
 const INSTALLED_REG_PATH: String = "user://dlc/installed_packs.json"
+const RT01_PACK_ID: String = "pack_rt01_saigon_dalat"
+const RT01_DIST_PCK_RES: String = "res://dist/dlc/pack_rt01_saigon_dalat.pck"
+const RT01_TMP_PART_PATH: String = "user://dlc_tmp/pack_rt01_saigon_dalat.pck.part"
+const RT01_INSTALLED_PCK_PATH: String = "user://dlc/pack_rt01_saigon_dalat.pck"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -137,6 +141,20 @@ func _flip_first_hex_nibble(sha_hex: String) -> String:
 	var first_ch: String = sha_hex.substr(0, 1)
 	var flipped: String = "0" if first_ch != "0" else "1"
 	return flipped + sha_hex.substr(1)
+
+
+func _copy_file_chunked(src_abs: String, dst_path: String) -> bool:
+	var sf: FileAccess = FileAccess.open(src_abs, FileAccess.READ)
+	if sf == null: return false
+	var df: FileAccess = FileAccess.open(dst_path, FileAccess.WRITE)
+	if df == null: sf.close(); return false
+	var rem: int = sf.get_length()
+	while rem > 0:
+		var buf: PackedByteArray = sf.get_buffer(mini(1048576, rem))
+		if buf.is_empty(): df.close(); sf.close(); return false
+		df.store_buffer(buf); rem -= buf.size()
+	df.flush(); df.close(); sf.close()
+	return true
 
 
 func _initialize() -> void:
@@ -309,7 +327,70 @@ func _run_all() -> void:
 		"reloads=%d bus=%s" % [_registry_reload_count, str(mounted_bus)]
 	)
 
-	# 6. Delete pack & spotless user:// cleanup
+	# 6. Verify dlc_manifest.json publishes valid pack_rt01_saigon_dalat entry (v0.2.2)
+	var rt01_entry: Dictionary = {}
+	if dlc != null:
+		for p_item: Dictionary in (dlc.call("list_packs") as Array):
+			if str(p_item.get("id", "")) == RT01_PACK_ID:
+				rt01_entry = p_item; break
+	var rt01_sha: String = str(rt01_entry.get("sha256", ""))
+	var rt01_bytes: int = int(rt01_entry.get("bytes", 0))
+	var rt01_url: String = str(rt01_entry.get("url_stage_a", ""))
+	var rt01_meta_ok: bool = (
+		not rt01_entry.is_empty()
+		and str(rt01_entry.get("kind", "")) == "route"
+		and str(rt01_entry.get("version", "")) == "0.2.2"
+		and loader_scr != null and bool(loader_scr.call("is_valid_sha256", rt01_sha))
+		and rt01_bytes > 0 and rt01_bytes < DLC_MAX_PACK_BYTES
+		and rt01_url.begins_with("https://github.com/") and rt01_url.ends_with("/pack_rt01_saigon_dalat.pck")
+	)
+	_check(
+		"dlc_manifest.json contains valid pack_rt01_saigon_dalat (route, v0.2.2, 64-hex SHA-256, <1.8 GiB, GitHub HTTPS)",
+		rt01_meta_ok,
+		"entry=%s" % str(rt01_entry)
+	)
+
+	# 7. Base data/routes.json has ONLY rt00_test_corridor; RouteRegistry discovers rt01 from data/route_manifests/
+	var base_routes_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/routes.json"))
+	var base_list: Array = (base_routes_v as Dictionary).get("routes", []) as Array if base_routes_v is Dictionary else []
+	var base_only_rt00: bool = (base_list.size() == 1 and str((base_list[0] as Dictionary).get("id", "")) == "rt00_test_corridor")
+	var rr_scr: Script = load("res://core/registry/RouteRegistry.gd") as Script
+	var rr_reg: RefCounted = rr_scr.new() as RefCounted if rr_scr != null else null
+	var rr_rt01: Dictionary = {}
+	if rr_reg != null:
+		rr_reg.call("reload")
+		rr_rt01 = rr_reg.call("get_by_id", "rt01_saigon_dalat") as Dictionary
+	rr_reg = null; rr_scr = null
+	_check(
+		"Base data/routes.json contains ONLY rt00_test_corridor & RouteRegistry discovers rt01_saigon_dalat drop-in manifest",
+		base_only_rt00 and FileAccess.file_exists("res://data/route_manifests/rt01_saigon_dalat.json")
+		and str(rr_rt01.get("id", "")) == "rt01_saigon_dalat" and int(rr_rt01.get("format_version", 0)) == 2,
+		"base_cnt=%d rt01=%s" % [base_list.size(), str(rr_rt01)]
+	)
+
+	# 8. Local dist/dlc/pack_rt01_saigon_dalat.pck integrity + install/mount + installed_packs persistence + delete
+	var abs_rt01_dist: String = ProjectSettings.globalize_path(RT01_DIST_PCK_RES)
+	if FileAccess.file_exists(abs_rt01_dist) and rt01_meta_ok and dlc != null and verifier != null:
+		var v_dist: Dictionary = verifier.call("verify_pack_file", abs_rt01_dist, rt01_sha, rt01_bytes) as Dictionary
+		var copied_ok: bool = _copy_file_chunked(abs_rt01_dist, RT01_TMP_PART_PATH)
+		var inst_rt01: Dictionary = dlc.call("install_and_mount_local_pack", RT01_PACK_ID, RT01_TMP_PART_PATH, rt01_sha, rt01_bytes) as Dictionary if copied_ok else {}
+		var reg_raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(INSTALLED_REG_PATH)) if FileAccess.file_exists(INSTALLED_REG_PATH) else null
+		var reg_packs: Dictionary = (reg_raw as Dictionary).get("packs", {}) as Dictionary if reg_raw is Dictionary else {}
+		var persisted_ok: bool = reg_packs.has(RT01_PACK_ID) and str((reg_packs[RT01_PACK_ID] as Dictionary).get("sha256", "")) == rt01_sha
+		dlc.call("_auto_mount_installed_packs")
+		var still_mounted: bool = bool(dlc.call("is_pack_mounted", RT01_PACK_ID))
+		var del_rt01: bool = bool(dlc.call("delete_pack", RT01_PACK_ID))
+		var gone_rt01: bool = not FileAccess.file_exists(RT01_INSTALLED_PCK_PATH) and not bool(dlc.call("is_pack_mounted", RT01_PACK_ID))
+		_check(
+			"Local dist/dlc/pack_rt01_saigon_dalat.pck matches manifest SHA-256/bytes, mounts, persists & deletes cleanly",
+			bool(v_dist.get("ok", false)) and copied_ok and bool(inst_rt01.get("ok", false)) and persisted_ok and still_mounted and del_rt01 and gone_rt01,
+			"v=%s copy=%s inst=%s pers=%s still=%s del=%s gone=%s" % [str(v_dist), str(copied_ok), str(inst_rt01), str(persisted_ok), str(still_mounted), str(del_rt01), str(gone_rt01)]
+		)
+	else:
+		print("  [INFO] Local dist/dlc/pack_rt01_saigon_dalat.pck absent (CI mode); skipping local binary mount check.")
+		_check("Local dist/dlc/pack_rt01_saigon_dalat.pck check gracefully skipped when dist/ absent", true)
+
+	# 9. Delete synthetic pack & spotless user:// cleanup
 	var deleted_ok: bool = bool(dlc.call("delete_pack", TEST_PACK_ID)) if dlc != null else false
 	var unmounted_now: bool = not bool(dlc.call("is_pack_mounted", TEST_PACK_ID)) if dlc != null else false
 	var post_del_status: String = str(dlc.call("get_pack_status", TEST_PACK_ID)) if dlc != null else ""
@@ -323,11 +404,13 @@ func _run_all() -> void:
 	)
 
 	_remove_file_if_exists(INSTALLED_PCK_PATH)
+	_remove_file_if_exists(RT01_INSTALLED_PCK_PATH)
 	_remove_file_if_exists(INSTALLED_REG_PATH)
 	_remove_dir_recursive_abs(abs_tmp_dir)
 	_remove_dir_if_empty(DLC_USER_DIR)
 	var cleanup_spotless: bool = (
 		not FileAccess.file_exists(INSTALLED_PCK_PATH)
+		and not FileAccess.file_exists(RT01_INSTALLED_PCK_PATH)
 		and not FileAccess.file_exists(INSTALLED_REG_PATH)
 		and not DirAccess.dir_exists_absolute(abs_tmp_dir)
 	)

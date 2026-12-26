@@ -1,10 +1,31 @@
-# Archive Changelog — `v0.0.0` through `v0.1.20` (Bus Simulator Viet Nam)
+# Archive Changelog — `v0.0.0` through `v0.1.27` (Bus Simulator Viet Nam)
 
 > **Historical Archive (`ADR-0007`):** Preserves detailed milestone completion logs retired from `docs/studio/SPRINT_BOARD.md` to keep active Tier-1/Tier-2 studio docs strictly under `40 KB`. For current state see `docs/studio/PROJECT_STATE.md` and `docs/studio/SPRINT_BOARD.md`.
 
 ---
 
-## Completed Milestones (`v0.0.0` -> `v0.1.20`)
+## Completed Milestones (`v0.0.0` -> `v0.1.27`)
+
+- **`BSVN-0127` (`v0.1.27`, Build `24` — 2026-12-25) — Cockpit & HUD Ergonomics, 2D+3D Wheel Horn, DrivingTab Horn Selector w/ Live Preview, `LED / L1 / L2` Cabin Lights + 3D Ceiling LED, `~1.29 m` Crossed-X Wipers & No-Haptic Collision:**
+  - Swapped `CC <-> R0`, added 2D/3D steering hub horn, moved Horn selector to `DrivingTab` (`UISfx` 3 fixed preview players), upgraded `LED/L1/L2` + real 3D ceiling LED strips, rebuilt Crossed-X `~1.29 m` pantograph wipers (`60,848` tris, `9.64 MB`), removed collision haptic (`18/18` CI `259/259`, unanimous 3-Pillar QA `PASS_WITH_P2`/`PASS`/`PASS`, `0` leaks).
+
+- **`BSVN-0126` (`v0.1.26`, Build `23` — 2026-12-25) — Original Electronic Menu BGM Trio, `MenuBgm` 8th Autoload & `SettingsTabSound` Music Controls:**
+  - Added 3 original zero-guitar Python+NumPy DSP electronic tracks (`bgm_menu_{empire,pulse,terminal}.ogg`, `3.02 MB`), 8th Autoload `core/MenuBgm.gd` (`3` fixed players, Menu/Garage only, `0` leak), `SettingsTabSound` Music Volume & selector (`17/17` CI `250/250`, unanimous R2 QA `PASS`/`PASS`/`PASS`).
+
+- **`BSVN-0125` (`v0.1.25`, Build `22` — 2026-12-25) — UI/UX Streamline: 4-Tab Settings w/ Locked Realistic Defaults, Streamlined Garage, TopBar Cobalt DLC, Symmetric Left HUD, Shifter Cruise `<>`, Silent Driving HUD SFX & Clear Full-Bleed Loading Screen:**
+  - Retired `SpecsLoadTab`, locked Realistic defaults, moved cobalt `DLC` button to `MenuTopBar` (`MainMenu 70 DC`), unified Left/Right HUD button diameter (`192/192` configs `0.00%` overlap), anchored Cruise `<>` above `D/R`, silenced live HUD `ui_sfx`, made `BootSplash` full-bleed transparent (`16/16` CI `241/241`, unanimous QA `PASS_WITH_P2` x3).
+
+- **`BSVN-0124` (`v0.1.24`, Build `21` — 2026-12-25) — Real-Sample Heavy Coach Audio Overhaul (`32` Streams, Multi-RPM Engine v4, 3 Real Horns, Denoised Wipers, 1P/3P Rain, `AudioBusRig` DSP & `UISfx` Master Sync):**
+  - Mastered `23` real-sample OGGs (`739.6 KB`), Engine v4 (`<= 4` simultaneous decoders across `600..2250 RPM`), ultra-soft airflow turbo (`<= 0.14`), 3 real horns, Wiener-denoised wipers, 1P/3P rain, `AudioBusRig` DSP & global `UISfx` Master sync (`15/15` CI `232/232`, unanimous R2 QA `PASS`/`PASS`/`PASS`).
+
+- **`BSVN-0123` (`v0.1.23` — 2026-12-25) — Wave 3: Contextual Onboarding Hints, `PauseMenu` Pro & Photo Mode, Interactive Full-Screen Route Map & QCVN Speed Sign + Odometer:**
+  - Shipped 5-hint progressive onboarding, `PauseMenu` Pro (`552x536`, 4-metric Trip Summary, full-reset `Restart Trip`, Photo Mode `+0` SubViewports), Interactive `HudFullRouteMap` (5 POIs + DLC fallback + tap-to-pin), QCVN P.127 speed sign & odometer (`14/14` CI `223/223`, unanimous R2 QA `PASS`/`PASS`/`PASS`).
+
+- **`BSVN-0122` (`v0.1.22` — 2026-12-25) — Wave 2: Scrollable 5-Tab `SettingsModal`, 4 Sub-Modals, Dynamic Day/Night Cycle, Granular Graphics & `MainMenu` DLC Pack Manager UI:**
+  - Scrollable settings + `SettingsSubModals` (`AboutPrivacy 79 DC`), `24h = 24m` Dynamic Day/Night, Shadows/Draw-Distance/Resolution-Scale/FPS counter, `km/h <-> mph`, `DlcManagerDialog` (`13/13` CI `209/209`, unanimous R2 QA `PASS`/`PASS`/`PASS_WITH_P2`).
+
+- **`BSVN-0121` (`v0.1.21` — 2026-12-25) — Wave 1: Tech Debt Cleanup, Modular AV/HUD Thin Facades, Mobile OS Lifecycle & Core Driving Realism:**
+  - Closed 5 legacy debt items, split `EnvironmentLighting`/`AudioManager`/`BusController`/`HudActionClusters`, added Mobile Auto-Pause, Android Back, per-bus `fuel_ratio`/`integrity_ratio`, Cold-Start Ignition, Cruise Control, 3-step Cabin Lights, filtered RigidBody3D collision damage, Auto-Cancel Blinker, Hold-to-Flash High Beam & Auto Reverse Cam PiP (`12/12` CI `196/196`, unanimous R2 QA `PASS_WITH_P2`/`PASS`/`PASS`).
 
 - **`BSVN-0120` (`v0.1.20` — 2026-12-25) — Cockpit v2 "Realism" Upgrade: Stitched Leather Steering Wheel, Two-Tone Grained OEM Dash with 2.5mm Shut-Lines & Baked AO, A-Pillar Trim, Black Quilted Leather Seat & `mat_cpv2_*` Calibrator Pass-Through:**
   - Upgraded `vn_bluesky_45.glb` (`60.6k` tris, `19` mats, `17` square PoT VRAM textures, `9.63 MB`), added `mat_cpv2_*` pass-through in `BusMaterialCalibrator.gd` & calibrated Sunset ambient (`BUG-V0120-P1-01` CLOSED `1.39-3.95% << 5%` crushed, `0.00%` clipped), locked in `test_v0120_cockpit_realism.gd` (`11/11` CI = `180/180 PASS`, unanimous 3-Pillar QA `PASS` / `PASS_WITH_P2` / `PASS`, `0` leaks).
