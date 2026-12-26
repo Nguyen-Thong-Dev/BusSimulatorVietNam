@@ -38,6 +38,12 @@ const SIZE_HARD_FAIL_MB: int = 150
 const ROUTE_SUBCHUNKS_PER_ZONE: int = 4
 const ROUTE_TOTAL_SUBCHUNKS: int = 16
 const BAKED_ROUTE_CACHE_DIR: String = "res://assets/routes_baked"
+const MAP_FORMAT_LEGACY_LOOP: int = 1
+const MAP_FORMAT_SECTOR_GRAPH: int = 2
+const SECTOR_MAX_LOADED_WINDOW: int = 3
+const ORIGIN_REBASE_THRESHOLD_M: float = 8000.0
+const FIELD_INTERACT_MAX_SPEED_KMH: float = 2.5
+const FIELD_BOT_TRIGGER_SPEED_KMH: float = 35.0
 const DLC_MAX_PACK_BYTES: int = 1932735283
 const DLC_STREAM_CHUNK_BYTES: int = 65536
 const DLC_HASH_CHUNK_BYTES: int = 1048576
@@ -83,6 +89,12 @@ const ZONE_SPEED_LIMITS_KMH: Dictionary = {
 	"bumps": 50.0,
 	"mountain": 50.0,
 	"highway": 80.0,
+	"bxmd_moi": 30.0,
+	"xa_lo_ha_noi": 60.0,
+	"binh_an_fuel": 30.0,
+	"tan_van": 60.0,
+	"cau_dong_nai": 60.0,
+	"dong_nai_east": 50.0,
 }
 const OVERSPEED_GRACE_KMH: float = 5.0
 const OVERSPEED_INFRACTION_HOLD_SEC: float = 3.0

@@ -14,12 +14,16 @@
     },
     {
       "id": "rt01_saigon_dalat",
-      "display_name": "TP.HCM - Deo Bao Loc - Da Lat (QL20)",
+      "format_version": 2,
+      "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Đồng Nai (Seg 01 / QL20 Đà Lạt)",
       "region": "Dong Nam Bo - Tay Nguyen",
-      "distance_km": 42.0,
-      "difficulty": "mountain_pass",
-      "has_mountain_pass": true,
-      "has_toll_bot": true,
+      "distance_km": 4.55,
+      "difficulty": "standard",
+      "has_mountain_pass": false,
+      "is_closed_loop": false,
+      "has_toll_bot": false,
+      "detail_path": "res://data/routes/rt01_saigon_dalat/route_manifest.json",
+      "baked_cache_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_01_tphcm_bxmd.scn",
       "base_fare_vnd": 320000
     }
   ]

@@ -266,7 +266,7 @@ static func apply_draw_distance_to_tree(node: Node, scale_mult: float) -> void:
 		else:
 			gi.set_meta(META_BASE_VIS_RANGE_END, base_range)
 		if base_range > 0.0:
-			gi.visibility_range_end = clampf(base_range * scale_mult, 60.0, 1200.0)
+			gi.visibility_range_end = clampf(base_range * scale_mult, 60.0, 1600.0)
 	for child: Node in node.get_children():
 		apply_draw_distance_to_tree(child, scale_mult)
 

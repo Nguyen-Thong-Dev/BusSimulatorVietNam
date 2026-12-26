@@ -47,6 +47,13 @@ func _run_all() -> void:
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
 		(
+			exp_txt.contains("short_version=\"0.2.0\"")
+			and exp_txt.contains("version=\"25\"")
+			and exp_txt.contains("version/name=\"0.2.0\"")
+			and exp_txt.contains("version/code=25")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.0-arm64.apk")
+		)
+		or (
 			exp_txt.contains("short_version=\"0.1.27\"")
 			and exp_txt.contains("version=\"24\"")
 			and exp_txt.contains("version/name=\"0.1.27\"")
@@ -91,7 +98,7 @@ func _run_all() -> void:
 		loc_keys_ok = vi_ok and en_ok and sub_vi.contains("0.1.26") and sub_en.contains("0.1.26")
 	_check(
 		"Check 1: Version >= 0.1.26 parity across project.godot, export_presets, dlc_manifest & VI/EN Music keys",
-		(cfg_ver == "0.1.27" or cfg_ver == "0.1.26") and exp_ok and (man_ver == "0.1.27" or man_ver == "0.1.26") and loc_keys_ok,
+		(cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26") and exp_ok and (man_ver == "0.2.0" or man_ver == "0.1.27" or man_ver == "0.1.26") and loc_keys_ok,
 		"ver=%s exp=%s man=%s loc=%s sub=[%s|%s]" % [cfg_ver, str(exp_ok), man_ver, str(loc_keys_ok), sub_vi, sub_en]
 	)
 

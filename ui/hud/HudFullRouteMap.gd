@@ -15,7 +15,13 @@ const MAX_ZOOM: float = 4.5
 const MOUSE_FINGER_ID: int = -100
 const DRAG_THRESHOLD_PX: float = 10.0
 const ZONE_ORDER: PackedStringArray = ["yard", "bumps", "mountain", "highway"]
-const ZONE_COLORS: Dictionary = {"yard": Color(0.24, 0.84, 0.48, 1.0), "bumps": Color(0.96, 0.68, 0.18, 1.0), "mountain": Color(0.95, 0.34, 0.18, 1.0), "highway": Color(0.26, 0.62, 0.98, 1.0)}
+const ZONE_COLORS: Dictionary = {
+	"yard": Color(0.24, 0.84, 0.48, 1.0), "bumps": Color(0.96, 0.68, 0.18, 1.0),
+	"mountain": Color(0.95, 0.34, 0.18, 1.0), "highway": Color(0.26, 0.62, 0.98, 1.0),
+	"bxmd_moi": Color(0.22, 0.86, 0.52, 1.0), "xa_lo_ha_noi": Color(0.28, 0.66, 0.98, 1.0),
+	"binh_an_fuel": Color(0.98, 0.78, 0.20, 1.0), "tan_van": Color(0.96, 0.48, 0.20, 1.0),
+	"cau_dong_nai": Color(0.20, 0.86, 0.92, 1.0), "dong_nai_east": Color(0.68, 0.54, 0.98, 1.0),
+}
 const POI_COLORS: Dictionary = {"terminal": Color(0.22, 0.86, 0.46, 1.0), "fuel": Color(0.98, 0.80, 0.22, 1.0), "bot": Color(0.28, 0.64, 0.98, 1.0), "pass": Color(0.96, 0.40, 0.20, 1.0), "hazard": Color(0.96, 0.64, 0.16, 1.0)}
 
 var _bus: Node = null
@@ -249,7 +255,11 @@ func _resolve_route_dict(cid: String) -> Dictionary:
 		var rm: Variant = DataCatalog.call("get_route_by_id", cid)
 		if rm is Dictionary: path = str((rm as Dictionary).get("detail_path", "")).strip_edges()
 	if path.is_empty() or not FileAccess.file_exists(path):
-		path = ("res://data/routes/%s.json" % cid) if (not cid.is_empty() and FileAccess.file_exists("res://data/routes/%s.json" % cid)) else DEFAULT_ROUTE_JSON_PATH
+		var p_man: String = "res://data/routes/%s/route_manifest.json" % cid
+		var p_flat: String = "res://data/routes/%s.json" % cid
+		if not cid.is_empty() and FileAccess.file_exists(p_man): path = p_man
+		elif not cid.is_empty() and FileAccess.file_exists(p_flat): path = p_flat
+		else: path = DEFAULT_ROUTE_JSON_PATH
 	var f: FileAccess = FileAccess.open(path, FileAccess.READ) if FileAccess.file_exists(path) else null
 	if f == null: return {}
 	var parsed: Variant = JSON.parse_string(f.get_as_text()); f.close()
@@ -277,12 +287,16 @@ func _ordered_zone_ids() -> Array[String]:
 		if _zones.has(k): out.append(k)
 	for kv: Variant in _zones.keys():
 		if not (str(kv) in out): extra.append(str(kv))
-	extra.sort(); out.append_array(extra); return out
+	extra.sort_custom(func(a: String, b: String) -> bool:
+		var da: Dictionary = _zones.get(a, {}) as Dictionary; var db: Dictionary = _zones.get(b, {}) as Dictionary
+		return float(da.get("s_start", da.get("s_m", 0.0))) < float(db.get("s_start", db.get("s_m", 0.0))))
+	out.append_array(extra); return out
 func _deduce_zone_for_s(s_m: float) -> String:
-	for zid: String in _ordered_zone_ids():
+	var ordered: Array[String] = _ordered_zone_ids()
+	for zid: String in ordered:
 		var zd: Dictionary = _zones[zid] as Dictionary
 		if s_m >= float(zd.get("s_start", 0.0)) and s_m <= float(zd.get("s_end", 0.0)): return zid
-	return "yard"
+	return ordered[0] if not ordered.is_empty() else "yard"
 func _sample_world_at_s(target_s: float) -> Vector2:
 	var n: int = _pts.size(); var tot: float = float(_st["len_m"]); var cl: bool = bool(_st["closed"])
 	if n <= 1: return _pts[0] if n == 1 else Vector2.ZERO
@@ -347,18 +361,25 @@ func _on_map_canvas_draw() -> void:
 		var sc: Vector2 = _world_to_canvas(sd["world_xz"] as Vector2) + (sd["normal"] as Vector2) * 20.0
 		b.push_disc(sc + Vector2(0.0, 1.5), 15.0, 16, Color(0.0, 0.0, 0.0, 0.42)); b.push_disc(sc, 14.2, 16, Color(0.98, 0.98, 0.99, 1.0)); b.push_disc(sc, 13.0, 16, Color(0.84, 0.12, 0.14, 1.0)); b.push_disc(sc, 9.8, 16, Color(0.98, 0.98, 0.99, 1.0))
 		sign_draws.append({"pos": sc, "txt": str(_display_speed_limit(float(sd["limit_kmh"])))})
+	var max_lbl_w: float = minf(248.0, maxf(120.0, cs.x - 12.0))
 	for pd: Dictionary in _pois:
 		var pc: Vector2 = _world_to_canvas(Vector2(float(pd["x"]), float(pd["z"]))); var pcol: Color = POI_COLORS.get(str(pd["kind"]), GameTheme.COL_AMBER_BRIGHT) as Color
 		b.push_disc(pc, 11.0, 12, Color(pcol.r, pcol.g, pcol.b, 0.28)); b.push_disc(pc, 7.2, 12, Color(0.98, 0.99, 1.0, 1.0)); b.push_disc(pc, 5.2, 12, pcol)
-		var ltxt: String = _poi_label(pd); var tw: float = clampf(f_body.get_string_size(ltxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0, 44.0, 178.0); var box: Rect2 = Rect2(pc.x - tw * 0.5, pc.y - 28.0, tw, 18.0)
-		b.push_quad(box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), Color(0.06, 0.075, 0.10, 0.86)); label_draws.append({"box": box, "txt": ltxt, "col": Color(0.96, 0.97, 0.99, 1.0)})
+		var ltxt: String = _poi_label(pd); var lsw: float = f_body.get_string_size(ltxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var tw: float = clampf(lsw + 14.0, 44.0, max_lbl_w)
+		var bx: float = clampf(pc.x - tw * 0.5, 6.0, maxf(6.0, cs.x - tw - 6.0)); var by: float = clampf(pc.y - 28.0, 6.0, maxf(6.0, cs.y - 24.0))
+		var box: Rect2 = Rect2(bx, by, tw, 18.0)
+		b.push_quad(box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), Color(0.06, 0.075, 0.10, 0.86)); label_draws.append({"box": box, "txt": ltxt, "col": Color(0.96, 0.97, 0.99, 1.0), "sw": lsw})
 	if bool(_wp["active"]):
 		var wc: Vector2 = _world_to_canvas(_wp["world_xz"] as Vector2)
 		b.push_disc(wc, 18.0, 18, Color(0.18, 0.94, 0.72, 0.24)); b.push_arc(wc, 14.5, 0.0, TAU, 18, 2.0, Color(0.32, 0.96, 0.80, 0.90))
 		for dm: Array in [[10.2, Color(0.98, 0.99, 1.0, 1.0)], [7.8, GameTheme.COL_AMBER_BRIGHT], [4.0, Color(0.18, 0.92, 0.68, 1.0)]]:
 			var dr: float = float(dm[0]); b.push_quad(wc + Vector2(0.0, -dr), wc + Vector2(dr, 0.0), wc + Vector2(0.0, dr), wc + Vector2(-dr, 0.0), dm[1] as Color)
-		var wtxt: String = str(_wp["label"]); var wtw: float = clampf(f_body.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0, 56.0, 196.0); var wbox: Rect2 = Rect2(wc.x - wtw * 0.5, wc.y + 15.0, wtw, 19.0)
-		b.push_quad(wbox.position, Vector2(wbox.end.x, wbox.position.y), wbox.end, Vector2(wbox.position.x, wbox.end.y), Color(0.06, 0.14, 0.13, 0.92)); label_draws.append({"box": wbox, "txt": wtxt, "col": Color(0.68, 1.0, 0.88, 1.0)})
+		var wtxt: String = str(_wp["label"]); var wsw: float = f_body.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var wtw: float = clampf(wsw + 14.0, 56.0, max_lbl_w)
+		var wx: float = clampf(wc.x - wtw * 0.5, 6.0, maxf(6.0, cs.x - wtw - 6.0)); var wy: float = clampf(wc.y + 15.0, 6.0, maxf(6.0, cs.y - 25.0))
+		var wbox: Rect2 = Rect2(wx, wy, wtw, 19.0)
+		b.push_quad(wbox.position, Vector2(wbox.end.x, wbox.position.y), wbox.end, Vector2(wbox.position.x, wbox.end.y), Color(0.06, 0.14, 0.13, 0.92)); label_draws.append({"box": wbox, "txt": wtxt, "col": Color(0.68, 1.0, 0.88, 1.0), "sw": wsw})
 	var bc: Vector2 = _world_to_canvas(_get_bus_world_xz()); var fwd: Vector2 = _get_bus_heading_xz(); var rgt: Vector2 = Vector2(-fwd.y, fwd.x); b.push_disc(bc, 16.5, 16, Color(1.0, 0.50, 0.12, 0.28))
 	var tip: Vector2 = bc + fwd * 14.0; var wl: Vector2 = bc - fwd * 9.5 - rgt * 9.5; var wr: Vector2 = bc - fwd * 9.5 + rgt * 9.5; var notch: Vector2 = bc - fwd * 3.8
 	b.push_tri(tip + fwd * 2.2, wr + rgt * 2.0 - fwd * 1.4, notch - fwd * 1.6, Color(0.98, 0.99, 1.0, 1.0)); b.push_tri(tip + fwd * 2.2, notch - fwd * 1.6, wl - rgt * 2.0 - fwd * 1.4, Color(0.98, 0.99, 1.0, 1.0))
@@ -367,7 +388,8 @@ func _on_map_canvas_draw() -> void:
 	for sd_d: Dictionary in sign_draws: _map_canvas.draw_string(f_disp, (sd_d["pos"] as Vector2) + Vector2(-16.0, 4.5), str(sd_d["txt"]), HORIZONTAL_ALIGNMENT_CENTER, 32.0, 12, Color(0.06, 0.07, 0.09, 1.0))
 	for ld: Dictionary in label_draws:
 		var r: Rect2 = ld["box"] as Rect2
-		_map_canvas.draw_string(f_body, Vector2(r.position.x + 4.0, r.position.y + 13.5), str(ld["txt"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0, 12, ld["col"] as Color)
+		var tx_off: float = clampf((r.size.x - float(ld.get("sw", r.size.x))) * 0.5, 6.0, r.size.x * 0.5)
+		_map_canvas.draw_string(f_body, Vector2(r.position.x + tx_off, r.position.y + 13.0), str(ld["txt"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10.0, 11, ld["col"] as Color)
 
 # --- Touch & Mouse Input (DEVICE_ID_EMULATION Guarded) ---
 func _on_map_canvas_gui_input(event: InputEvent) -> void:

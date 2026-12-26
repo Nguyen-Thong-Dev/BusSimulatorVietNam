@@ -20,6 +20,7 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0125": {"vi": "Xe Khách 45 Chỗ - v0.1.25", "en": "45-Seat Touring Coach - v0.1.25"},
 	"app_subtitle_v0126": {"vi": "Xe Khách 45 Chỗ - v0.1.26", "en": "45-Seat Touring Coach - v0.1.26"},
 	"app_subtitle_v0127": {"vi": "Xe Khách 45 Chỗ - v0.1.27", "en": "45-Seat Touring Coach - v0.1.27"},
+	"app_subtitle_v020": {"vi": "Xe Khách 45 Chỗ - v0.2.0", "en": "45-Seat Touring Coach - v0.2.0"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
@@ -68,8 +69,8 @@ const STRINGS: Dictionary = {
 
 	# --- Coming Soon Roadmap Descriptions ---
 	"soon_career_desc": {
-		"vi": "Chế độ Sự Nghiệp (v0.2.0): Nhận hợp đồng chở khách liên tỉnh, đi qua trạm thu phí BOT, đón trả khách đúng bến, tích lũy VND mua thêm xe khách giường nằm.",
-		"en": "Career Mode (v0.2.0): Run intercity passenger routes, clear BOT toll plazas, board passengers at terminals, and earn VND to grow your coach fleet."
+		"vi": "Chế độ Sự Nghiệp (v0.3.0): Nhận hợp đồng chở khách liên tỉnh, đi qua trạm thu phí BOT, đón trả khách đúng bến, tích lũy VND mua thêm xe khách giường nằm.",
+		"en": "Career Mode (v0.3.0): Run intercity passenger routes, clear BOT toll plazas, board passengers at terminals, and earn VND to grow your coach fleet."
 	},
 	"soon_tour_desc": {
 		"vi": "Tuyến Du Lịch (v0.4.0): Chinh phục cung đường TP.HCM - Đèo Bảo Lộc - Đà Lạt và các tuyến Bắc - Nam qua gói mở rộng bản đồ.",
@@ -84,12 +85,12 @@ const STRINGS: Dictionary = {
 		"en": "Vehicle Shop (v0.3.0+): Purchase 24-room VIP Limousine sleeper coaches, custom LED accessories, and alloy wheels."
 	},
 	"soon_driver_desc": {
-		"vi": "Hồ Sơ Tài Xế (v0.2.0+): Theo dõi quãng đường lái an toàn, bằng lái hạng E và lịch sử chuyến đi.",
-		"en": "Driver Profile (v0.2.0+): Track safe kilometers driven, Class-E commercial license rank, and trip logs."
+		"vi": "Hồ Sơ Tài Xế (v0.3.0+): Theo dõi quãng đường lái an toàn, bằng lái hạng E và lịch sử chuyến đi.",
+		"en": "Driver Profile (v0.3.0+): Track safe kilometers driven, Class-E commercial license rank, and trip logs."
 	},
 	"soon_events_desc": {
-		"vi": "Thử thách & Quà tặng nhà xe sẽ mở cùng hệ thống Sự Nghiệp & Kinh tế VND ở bản v0.2.0.",
-		"en": "Fleet challenges and daily rewards arrive alongside the Career & VND Economy update in v0.2.0."
+		"vi": "Thử thách & Quà tặng nhà xe sẽ mở cùng hệ thống Sự Nghiệp & Kinh tế VND ở bản v0.3.0.",
+		"en": "Fleet challenges and daily rewards arrive alongside the Career & VND Economy update in v0.3.0."
 	},
 
 	# --- Free Mode Launch Picker ---
@@ -121,6 +122,12 @@ const STRINGS: Dictionary = {
 	"zone_bumps": {"vi": "Đường Lồi Lõm", "en": "Rough Road"},
 	"zone_mountain": {"vi": "Dốc Đèo 10%", "en": "10% Mountain Pass"},
 	"zone_highway": {"vi": "Quốc Lộ 4 Làn", "en": "4-Lane Highway"},
+	"zone_bxmd_moi": {"vi": "BX Miền Đông Mới", "en": "Mien Dong Terminal"},
+	"zone_xa_lo_ha_noi": {"vi": "Xa Lộ Hà Nội", "en": "Hanoi Highway"},
+	"zone_binh_an_fuel": {"vi": "Cây Xăng Bình An", "en": "Binh An Fuel Stop"},
+	"zone_tan_van": {"vi": "Ngã Ba Tân Vạn", "en": "Tan Van Curve"},
+	"zone_cau_dong_nai": {"vi": "Cầu Sông Đồng Nai", "en": "Dong Nai Bridge"},
+	"zone_dong_nai_east": {"vi": "Bờ Đông Đồng Nai", "en": "Dong Nai East Bank"},
 	"time_day": {"vi": "Ban Ngày", "en": "Day"},
 	"time_sunset": {"vi": "Hoàng Hôn", "en": "Sunset"},
 	"time_night": {"vi": "Ban Đêm", "en": "Night"},
@@ -417,6 +424,16 @@ const STRINGS: Dictionary = {
 	"hud_heavy_damage_warn": {"vi": "XE HƯ HỎNG NẶNG (<40%)! Công suất động cơ bị giảm", "en": "HEAVY DAMAGE (<40%)! Engine power reduced"},
 	"hud_trip_km_fmt": {"vi": "%.1f km", "en": "%.1f km"},
 	"hud_trip_mi_fmt": {"vi": "%.1f mi", "en": "%.1f mi"},
+
+	# --- v0.2.0 Real-World Field POI Interactivity ---
+	"field_fuel_done": {"vi": "Đã đổ đầy %.0f L dầu diesel (-%s đ)", "en": "Refueled %.0f L diesel (-%s VND)"},
+	"field_fuel_done_free": {"vi": "Đã đổ đầy dầu diesel tại trạm!", "en": "Tank refueled at station!"},
+	"field_repair_done_paid": {"vi": "Đã sửa xe +%d%% độ bền (-%s đ)", "en": "Coach repaired +%d%% (-%s VND)"},
+	"field_repair_done_free": {"vi": "Đã sửa chữa toàn diện xe khách về 100% tại Gara!", "en": "Coach fully repaired to 100% at Garage!"},
+	"field_rest_done": {"vi": "Đã nghỉ ngơi +6 giờ (%.0f:00)", "en": "Rested +6 hours (%.0f:00)"},
+	"field_bot_paid": {"vi": "ETC tự động: Trạm BOT (-%s đ)", "en": "ETC Auto-Pass: BOT Toll (-%s VND)"},
+	"poi_binh_an_repair_garage": {"vi": "Gara Sửa Chữa Xe Khách Bình An", "en": "Binh An Coach Repair Garage"},
+	"poi_bxmd_gate": {"vi": "Cổng Bến Xe Miền Đông Mới", "en": "New Mien Dong Terminal Gate"},
 }
 
 const LOADING_TIPS_VI: Array[String] = [
@@ -482,14 +499,30 @@ func tf(key: String, args: Array) -> String:
 
 
 func get_zone_label(zone_id: String) -> String:
-	match zone_id.strip_edges().to_lower():
+	var clean: String = zone_id.strip_edges().to_lower()
+	match clean:
 		"bumps":
 			return t("zone_bumps")
 		"mountain":
 			return t("zone_mountain")
 		"highway":
 			return t("zone_highway")
+		"bxmd_moi":
+			return t("zone_bxmd_moi")
+		"xa_lo_ha_noi":
+			return t("zone_xa_lo_ha_noi")
+		"binh_an_fuel":
+			return t("zone_binh_an_fuel")
+		"tan_van":
+			return t("zone_tan_van")
+		"cau_dong_nai":
+			return t("zone_cau_dong_nai")
+		"dong_nai_east":
+			return t("zone_dong_nai_east")
 		_:
+			var dyn_key: String = "zone_" + clean
+			if not clean.is_empty() and STRINGS.has(dyn_key):
+				return t(dyn_key)
 			return t("zone_yard")
 
 

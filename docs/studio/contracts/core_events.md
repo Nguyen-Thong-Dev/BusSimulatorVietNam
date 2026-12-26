@@ -1,6 +1,6 @@
 # Contract 1 — Core Autoloads, Layers, EventBus, ProfileState & Content Registry
 
-> **Active Version:** `0.1.26` | **Owner:** `eng-platform-devops`
+> **Active Version:** `0.2.0` | **Owner:** `eng-platform-devops`
 
 ---
 
@@ -65,7 +65,8 @@
 - `EngineState` (`v0.1.21`): `OFF = 0`, `CRANKING = 1`, `RUNNING = 2` (`ENGINE_CRANK_DURATION_SEC = 1.0`)
 - `CabinLightMode` (`v0.1.21`): `OFF = 0`, `DRIVER_DOME = 1`, `FULL_CABIN = 2`
 - Cruise, Damage & Smart Rescue (`v0.1.21`): `CRUISE_MIN_SPEED_KMH = 25.0`, `CRUISE_MAX_SPEED_KMH = 100.0`, `CRUISE_DISENGAGE_SPEED_KMH = 20.0`, `CRUISE_STEP_KMH = 5.0`, `DAMAGE_POWER_LOSS_THRESHOLD = 0.40`, `DAMAGE_MAX_POWER_PENALTY = 0.30`, `STUCK_OFFROAD_DIST_M = 16.0`, `STUCK_THROTTLE_HOLD_SEC = 4.0`, `STUCK_MAX_SPEED_KMH = 1.5`, `EMERGENCY_REFUEL_FEE_VND = 180000`, `EMERGENCY_REPAIR_FEE_VND = 350000`
-- QCVN Speed Limits, Warnings, Onboarding & Photo Mode (`v0.1.23`): `ZONE_SPEED_LIMITS_KMH = {"yard": 30, "bumps": 50, "mountain": 50, "highway": 80}`, `OVERSPEED_GRACE_KMH = 5.0`, `OVERSPEED_INFRACTION_HOLD_SEC = 3.0`, `OVERSPEED_INFRACTION_COOLDOWN_SEC = 12.0`, `LOW_FUEL_WARN_RATIO = 0.15`, `HEAVY_DAMAGE_WARN_RATIO = 0.40`, `KM_TO_MILES = 0.621371`, `SCREENSHOTS_USER_DIR = "user://screenshots"`, `ONBOARDING_HINT_IDS = ["engine_start", "release_park_shift_d", "cockpit_3d_switches", "recenter_tap", "mountain_retarder"]`
+- QCVN Speed Limits, Warnings, Onboarding & Photo Mode (`v0.1.23` + `v0.2.0` `rt01`): `ZONE_SPEED_LIMITS_KMH = {"yard": 30, "bumps": 50, "mountain": 50, "highway": 80, "bxmd_moi": 30, "xa_lo_ha_noi": 60, "binh_an_fuel": 30, "tan_van": 60, "cau_dong_nai": 60, "dong_nai_east": 50}`, `OVERSPEED_GRACE_KMH = 5.0`, `OVERSPEED_INFRACTION_HOLD_SEC = 3.0`, `OVERSPEED_INFRACTION_COOLDOWN_SEC = 12.0`, `LOW_FUEL_WARN_RATIO = 0.15`, `HEAVY_DAMAGE_WARN_RATIO = 0.40`, `KM_TO_MILES = 0.621371`, `SCREENSHOTS_USER_DIR = "user://screenshots"`, `ONBOARDING_HINT_IDS = ["engine_start", "release_park_shift_d", "cockpit_3d_switches", "recenter_tap", "mountain_retarder"]`
+- Real-World Map Engine v2 & Field Interactivity (`v0.2.0` — `ADR-0008`): `MAP_FORMAT_LEGACY_LOOP = 1`, `MAP_FORMAT_SECTOR_GRAPH = 2`, `SECTOR_MAX_LOADED_WINDOW = 3`, `ORIGIN_REBASE_THRESHOLD_M = 8000.0`, `FIELD_INTERACT_MAX_SPEED_KMH = 2.5`, `FIELD_BOT_TRIGGER_SPEED_KMH = 35.0`
 
 ---
 
@@ -101,6 +102,8 @@
 - **Route / Economy / World / DLC / Registry / Store:**
   - `route_started`, `terminal_arrived`, `passengers_boarded`, `toll_paid`, `traffic_violation`, `route_completed`
   - `weather_changed`, `time_of_day_changed`, `request_pause_toggle`, `request_seat_mirror_adjuster`, `request_return_to_garage`, `request_restart_trip`, `photo_mode_changed`, `full_route_map_toggled`, `route_waypoint_changed`, `onboarding_hint_completed`, `overspeed_warning_triggered`
+  - `world_sector_changed(route_id: String, sector_id: String, loaded_sectors: PackedStringArray)` (`v0.2.0`)
+  - `field_interact_available(active: bool, info: Dictionary)`, `field_interact_requested(trigger_id: String, kind: String)`, `field_interact_completed(trigger_id: String, kind: String, summary: Dictionary)` (`v0.2.0`)
   - `dlc_pack_status_changed(pack_id: String, status: int)`, `dlc_pack_progress(pack_id: String, downloaded_bytes: int, total_bytes: int)`
   - `content_registry_reloaded()`, `store_entitlement_updated(product_id: String, owned: bool)`
 

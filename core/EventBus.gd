@@ -46,6 +46,12 @@ signal toll_paid(station_id: String, fee_vnd: int)
 signal traffic_violation(code: String, fine_vnd: int, label_vi: String)
 signal route_completed(route_id: String, summary: Dictionary)
 
+# --- Real-World Map Streaming & Field POI Interactivity (v0.2.0 — ADR-0008) ---
+signal world_sector_changed(route_id: String, sector_id: String, loaded_sectors: PackedStringArray)
+signal field_interact_available(active: bool, info: Dictionary)
+signal field_interact_requested(trigger_id: String, kind: String)
+signal field_interact_completed(trigger_id: String, kind: String, summary: Dictionary)
+
 # --- World, Weather & UI Flow ---
 signal weather_changed(weather_id: String, rain_intensity: float)
 signal time_of_day_changed(hour_24: float)

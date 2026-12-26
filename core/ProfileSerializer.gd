@@ -116,7 +116,7 @@ static func apply_from_dictionary(ps: Node, d: Dictionary) -> void:
 	ps.departure_time_preset = clampi(safe_int(d, "departure_time_preset", ps.DEFAULT_DEPARTURE_TIME_PRESET), GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
 	ps.departure_weather_wet = safe_bool(d, "departure_weather_wet", ps.DEFAULT_DEPARTURE_WEATHER_WET)
 	var loaded_zone: String = safe_string(d, "departure_zone_id", ps.DEFAULT_DEPARTURE_ZONE_ID).strip_edges().to_lower()
-	ps.departure_zone_id = loaded_zone if loaded_zone in ["yard", "bumps", "mountain", "highway"] else ps.DEFAULT_DEPARTURE_ZONE_ID
+	ps.departure_zone_id = loaded_zone if _is_valid_zone_id(loaded_zone) else ps.DEFAULT_DEPARTURE_ZONE_ID
 	ps.seat_offset_x_m = clampf(safe_float(d, "seat_offset_x_m", ps.DEFAULT_SEAT_OFFSET_X_M), -GameConstants.SEAT_OFFSET_X_MAX_M, GameConstants.SEAT_OFFSET_X_MAX_M)
 	ps.seat_offset_y_m = clampf(safe_float(d, "seat_offset_y_m", ps.DEFAULT_SEAT_OFFSET_Y_M), -GameConstants.SEAT_OFFSET_Y_MAX_M, GameConstants.SEAT_OFFSET_Y_MAX_M)
 	ps.seat_offset_z_m = clampf(safe_float(d, "seat_offset_z_m", ps.DEFAULT_SEAT_OFFSET_Z_M), -GameConstants.SEAT_OFFSET_Z_MAX_M, GameConstants.SEAT_OFFSET_Z_MAX_M)
@@ -278,3 +278,14 @@ static func safe_string(d: Dictionary, key: String, default_val: String) -> Stri
 		return default_val
 	var v: Variant = d[key]
 	return (v as String) if typeof(v) == TYPE_STRING else default_val
+
+
+static func _is_valid_zone_id(zid: String) -> bool:
+	var n: int = zid.length()
+	if n == 0 or n > 32:
+		return false
+	for i: int in range(n):
+		var c: int = zid.unicode_at(i)
+		if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95):
+			return false
+	return true

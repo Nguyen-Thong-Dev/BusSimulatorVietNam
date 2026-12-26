@@ -51,7 +51,7 @@ const FACADE_SPECS: Array[Dictionary] = [
 		"name": "DrivingHUD",
 		"path": "res://ui/DrivingHUD.gd",
 		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects", "open_seat_mirror_panel", "close_seat_mirror_panel", "get_onboarding_hints", "set_trip_distance_m", "reset_trip_hud", "get_speed_sign_state"],
-		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudActionInput.gd", "res://ui/hud/HudSeatMirrorPanel.gd", "res://ui/hud/HudReverseCamOverlay.gd", "res://ui/hud/HudOnboardingHints.gd", "res://ui/hud/HudFullRouteMap.gd", "res://ui/hud/HudSpeedSignOdometer.gd"],
+		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudActionInput.gd", "res://ui/hud/HudSeatMirrorPanel.gd", "res://ui/hud/HudReverseCamOverlay.gd", "res://ui/hud/HudOnboardingHints.gd", "res://ui/hud/HudFullRouteMap.gd", "res://ui/hud/HudSpeedSignOdometer.gd", "res://ui/hud/HudFieldInteractPill.gd"],
 	},
 	{
 		"name": "PauseMenu",
@@ -112,6 +112,18 @@ const FACADE_SPECS: Array[Dictionary] = [
 		"path": "res://scenes/Main.gd",
 		"methods": ["get_active_route_id", "get_photo_mode", "get_full_route_map", "get_trip_summary", "restart_trip", "open_photo_mode", "open_full_route_map"],
 		"submodules": ["res://scenes/main/MainRescueAndTrip.gd"],
+	},
+	{
+		"name": "WorldStreamer",
+		"path": "res://world/WorldStreamer.gd",
+		"methods": ["initialize_route", "clear_world", "is_sector_mode", "get_zone_spawn_transform", "get_zones_info", "get_nearest_route_progress", "get_route_total_length", "get_spline_sample_at_s", "get_road_builder", "set_graphics_quality", "set_draw_distance_mode", "get_draw_distance_mode", "get_wetness", "get_world_stats", "update_focus_position"],
+		"submodules": ["res://world/map/RoadGraph.gd", "res://world/map/DemTerrainMesher.gd", "res://world/map/RiverBridgeBuilder.gd", "res://world/map/CityBlockMesher.gd", "res://world/map/StreetDetailMesher.gd", "res://world/map/SectorAssetBatcher.gd", "res://world/map/SectorBuilder.gd", "res://world/map/SectorStreamer.gd"],
+	},
+	{
+		"name": "FieldInteractController",
+		"path": "res://world/interact/FieldInteractController.gd",
+		"methods": ["bind_context", "load_sector_triggers", "unload_sector_triggers", "clear_all_triggers", "get_active_trigger_info", "get_trigger_count", "execute_active_interact", "step_interaction"],
+		"submodules": ["res://world/interact/FuelPadTrigger.gd", "res://world/interact/RepairBayTrigger.gd", "res://world/interact/RestBayTrigger.gd", "res://world/interact/BotLaneTrigger.gd", "res://world/interact/TurnaroundZone.gd"],
 	},
 ]
 
@@ -195,7 +207,7 @@ func _run_all() -> void:
 		)
 	_check(
 		"All %d refactored domain submodules verified loadable" % total_submodules,
-		missing_submodules.is_empty() and total_submodules >= 70,
+		missing_submodules.is_empty() and total_submodules >= 80,
 		"total=%d missing=%s" % [total_submodules, str(missing_submodules)]
 	)
 
@@ -205,7 +217,8 @@ func _run_all() -> void:
 		"res://gameplay/CameraRig.gd", "res://gameplay/BusController.gd",
 		"res://gameplay/VehiclePhysics.gd", "res://ui/DrivingHUD.gd",
 		"res://ui/PauseMenu.gd", "res://ui/SettingsModal.gd", "res://scenes/MainMenu.gd",
-		"res://world/EnvironmentLighting.gd", "res://world/RoadBuilder.gd", "res://world/AudioManager.gd",
+		"res://world/EnvironmentLighting.gd", "res://world/RoadBuilder.gd",
+		"res://world/WorldStreamer.gd", "res://world/AudioManager.gd",
 	]:
 		var lf: FileAccess = FileAccess.open(fp, FileAccess.READ)
 		var lcnt: int = lf.get_as_text().split("\n", false).size() if lf != null else -1
@@ -361,6 +374,7 @@ func _run_all() -> void:
 		missing_live.append_array(_missing_instance_methods(telemetry, FACADE_SPECS[8]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(smodal, FACADE_SPECS[9]["methods"] as Array))
 		missing_live.append_array(_missing_instance_methods(cam_rig, FACADE_SPECS[12]["methods"] as Array))
+		missing_live.append_array(_missing_instance_methods(ws, FACADE_SPECS[17]["methods"] as Array))
 		live_methods_ok = missing_live.is_empty()
 
 		if bus_ctrl != null and bus_ctrl.has_method("count_material_attribute_mismatches"):

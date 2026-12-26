@@ -7,10 +7,12 @@ config_version=5
 
 config/name="Bus Simulator Viet Nam"
 config/description="Authentic Vietnamese Sleeper Bus Simulator (iOS SideStore/App Store & Android APK/Google Play)"
-config/version="0.1.27"
+config/version="0.2.0"
 run/main_scene="res://scenes/BootSplash.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/textures/icon_bsvn_1024.png"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.06, 0.08, 0.11, 1)
 
 [autoload]
 
@@ -43,16 +45,16 @@ worker_pool/max_threads=32
 
 [layer_names]
 
-3d_physics/layer_1="ROAD_TERRAIN"
-3d_physics/layer_2="STATIC_PROPS"
-3d_physics/layer_3="PLAYER_BUS"
-3d_physics/layer_4="TRAFFIC_VEHICLE"
-3d_physics/layer_5="MOTORBIKE_AI"
-3d_physics/layer_6="PEDESTRIAN"
-3d_physics/layer_7="INTERACT_TRIGGER"
-3d_physics/layer_8="TOLL_AND_GATE"
-3d_physics/layer_9="CAMERA_OCCLUDER"
-3d_physics/layer_10="COCKPIT_INTERACT"
+3d_physics/layer_1="RoadTerrain"
+3d_physics/layer_2="StaticProps"
+3d_physics/layer_3="PlayerBus"
+3d_physics/layer_4="TrafficVehicle"
+3d_physics/layer_5="MotorbikeAI"
+3d_physics/layer_6="Pedestrian"
+3d_physics/layer_7="InteractTrigger"
+3d_physics/layer_8="TollAndGate"
+3d_physics/layer_9="CameraOccluder"
+3d_physics/layer_10="CockpitInteract"
 
 [rendering]
 

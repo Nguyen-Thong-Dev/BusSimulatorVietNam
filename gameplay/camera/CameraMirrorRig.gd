@@ -5,7 +5,7 @@ extends RefCounted
 
 const MIRROR_VP_SIZE: Vector2i = Vector2i(256, 384)
 const MIRROR_VP_SIZE_MOBILE_OPT: Vector2i = Vector2i(192, 384)
-const MIRROR_FAR_M: float = 210.0
+const MIRROR_FAR_M: float = 130.0
 const MIRROR_NEAR_M: float = 0.25
 
 var _mirror_l_local_pos: Vector3 = Vector3(-1.42, 2.32, -5.54)

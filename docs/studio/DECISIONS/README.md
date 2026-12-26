@@ -11,3 +11,4 @@ Record **why** major architectural, visual, commercial, or process choices were 
 | [0005](./0005-three-pillar-independent-qa.md) | 2026-12-20 | Accepted | 3-Pillar Independent Read-Only QA Gate (Code, Live Visual & Scenario Playtester) |
 | [0006](./0006-market-test-to-commercial-store-pipeline.md) | 2026-12-20 | Accepted | Two-Phase Distribution: SideStore/APK Market Test to App Store & Google Play |
 | [0007](./0007-modular-architecture-sharded-waves-living-context.md) | 2026-12-24 | Accepted | Domain-Modular Architecture, Sharded Multi-Subagent Waves, 3-Tier DLC Triggers & Living 2-Tier Context |
+| [0008](./0008-real-world-vietnam-map-architecture.md) | 2026-12-25 | Accepted | Real-World Vietnam Map Architecture, 5-Layer Mobile Landscape & Modular Segment-by-Segment SOP (`v0.2.0` - `v0.2.xx`) |

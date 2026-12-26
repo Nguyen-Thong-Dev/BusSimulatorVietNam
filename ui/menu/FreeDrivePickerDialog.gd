@@ -30,6 +30,8 @@ var _btn_cancel: Button = null
 var _btn_go: Button = null
 
 var _routes: Array[Dictionary] = []
+var _active_zone_ids: Array[String] = ["yard", "bumps", "mountain", "highway"]
+var _active_zone_meta: Dictionary = {}
 var _sel_route_idx: int = 0
 var _sel_zone_idx: int = 0
 var _sel_time_idx: int = GameConstants.TimePreset.DAY
@@ -189,13 +191,14 @@ func refresh_routes_from_catalog() -> void:
 		_btn_route_prev.visible = multi
 	if _btn_route_next != null:
 		_btn_route_next.visible = multi
+	_rebuild_zones_for_selected_route()
 	_refresh_route_label()
 
 
 func sync_from_profile() -> void:
 	if ProfileState == null:
 		return
-	var z_idx: int = ZONE_IDS.find(ProfileState.departure_zone_id)
+	var z_idx: int = _active_zone_ids.find(ProfileState.departure_zone_id)
 	_sel_zone_idx = z_idx if z_idx >= 0 else 0
 	_sel_time_idx = clampi(ProfileState.departure_time_preset, GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
 	_sel_wet = ProfileState.departure_weather_wet
@@ -241,6 +244,11 @@ func get_available_route_ids() -> Array[String]:
 	return ids
 
 
+func get_active_zone_ids() -> Array[String]: return _active_zone_ids.duplicate()
+func get_selected_zone_id() -> String:
+	return _active_zone_ids[clampi(_sel_zone_idx, 0, _active_zone_ids.size() - 1)] if not _active_zone_ids.is_empty() else ZONE_IDS[0]
+
+
 func apply_localized_texts() -> void:
 	if _lbl_title != null:
 		_lbl_title.text = _loc("launch_title")
@@ -253,11 +261,7 @@ func apply_localized_texts() -> void:
 		_lbl_time.text = _loc("launch_time_label")
 	if _lbl_weather != null:
 		_lbl_weather.text = _loc("launch_weather_label")
-	if _zone_btns.size() == 4:
-		_zone_btns[0].text = _loc("zone_yard")
-		_zone_btns[1].text = _loc("zone_bumps")
-		_zone_btns[2].text = _loc("zone_mountain")
-		_zone_btns[3].text = _loc("zone_highway")
+	_apply_zone_chip_texts_and_visibility()
 	if _time_btns.size() == 3:
 		_time_btns[0].text = _loc("time_day")
 		_time_btns[1].text = _loc("time_sunset")
@@ -274,6 +278,7 @@ func apply_localized_texts() -> void:
 func launch_quick_drive() -> void:
 	sync_from_profile()
 	_sel_route_idx = _find_route_idx(DEFAULT_ROUTE_ID)
+	_rebuild_zones_for_selected_route()
 	_launch_driving_scene()
 
 
@@ -281,25 +286,14 @@ func cleanup() -> void:
 	_TopBarScript.clear_tracked_panels(_panels)
 	_TopBarScript.clear_tracked_buttons(_buttons)
 	_TopBarScript.clear_tracked_atlases(_atlas_textures)
-	_zone_btns.clear()
-	_time_btns.clear()
-	_weather_btns.clear()
-	_routes.clear()
-	_styles = {}
-	_callbacks.clear()
-	_host = null
-	_modal = null
-	_card = null
-	_lbl_title = null
-	_lbl_route_k = null
-	_lbl_route_v = null
-	_btn_route_prev = null
-	_btn_route_next = null
-	_lbl_zone = null
-	_lbl_time = null
-	_lbl_weather = null
-	_btn_cancel = null
-	_btn_go = null
+	_zone_btns.clear(); _time_btns.clear(); _weather_btns.clear()
+	_routes.clear(); _active_zone_ids.clear(); _active_zone_meta.clear()
+	_styles = {}; _callbacks.clear()
+	_host = null; _modal = null; _card = null
+	_lbl_title = null; _lbl_route_k = null; _lbl_route_v = null
+	_btn_route_prev = null; _btn_route_next = null
+	_lbl_zone = null; _lbl_time = null; _lbl_weather = null
+	_btn_cancel = null; _btn_go = null
 
 
 func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
@@ -328,12 +322,13 @@ func _on_cycle_route(step: int) -> void:
 		return
 	GameTheme.emit_ui_sfx("ui_click")
 	_sel_route_idx = posmod(_sel_route_idx + step, _routes.size())
+	_rebuild_zones_for_selected_route()
 	_refresh_route_label()
 
 
 func _on_zone_selected(idx: int) -> void:
 	GameTheme.emit_ui_sfx("ui_click")
-	_sel_zone_idx = clampi(idx, 0, ZONE_IDS.size() - 1)
+	_sel_zone_idx = clampi(idx, 0, maxi(_active_zone_ids.size() - 1, 0))
 	_refresh_selection()
 
 
@@ -367,7 +362,7 @@ func _launch_driving_scene() -> void:
 	_launching_scene = true
 
 	var route_id: String = get_selected_route_id()
-	var zone_id: String = ZONE_IDS[clampi(_sel_zone_idx, 0, ZONE_IDS.size() - 1)]
+	var zone_id: String = get_selected_zone_id()
 	var launch_cfg: Dictionary = {
 		"route_id": route_id,
 		"zone_id": zone_id,
@@ -388,6 +383,65 @@ func _launch_driving_scene() -> void:
 		_launching_scene = false
 		return
 	BootSplash.launch_scene_transition(tree, MAIN_SCENE_PATH, "boot_open_map")
+
+
+func _rebuild_zones_for_selected_route() -> void:
+	var prev_zone: String = get_selected_zone_id() if not _active_zone_ids.is_empty() else ""
+	var rid: String = get_selected_route_id()
+	_active_zone_meta.clear()
+	var picked_ids: Array[String] = []
+	var def_spawn: String = ""
+	if rid != DEFAULT_ROUTE_ID and DataCatalog != null and DataCatalog.has_method("load_route_detail"):
+		var detail: Dictionary = DataCatalog.load_route_detail(rid)
+		def_spawn = str(detail.get("default_spawn_zone", "")).strip_edges().to_lower()
+		var raw_zones: Variant = detail.get("zones", null)
+		if raw_zones is Dictionary:
+			var sortable: Array[Dictionary] = []
+			for zk: Variant in (raw_zones as Dictionary).keys():
+				var zv: Variant = (raw_zones as Dictionary)[zk]
+				if zv is Dictionary and bool((zv as Dictionary).get("selectable", false)):
+					var zd: Dictionary = zv as Dictionary
+					var zid: String = str(zk).strip_edges().to_lower()
+					sortable.append({"id": zid, "s": float(zd.get("s_start", zd.get("s_m", 0.0))), "meta": zd})
+			sortable.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
+			var cap: int = mini(sortable.size(), maxi(_zone_btns.size(), 4))
+			for i: int in range(cap):
+				var entry: Dictionary = sortable[i]
+				var zid: String = str(entry["id"])
+				picked_ids.append(zid)
+				_active_zone_meta[zid] = entry["meta"] as Dictionary
+	if picked_ids.is_empty():
+		_active_zone_ids = ZONE_IDS.duplicate()
+	else:
+		_active_zone_ids = picked_ids
+	var new_idx: int = _active_zone_ids.find(prev_zone) if not prev_zone.is_empty() else -1
+	if new_idx < 0 and ProfileState != null:
+		new_idx = _active_zone_ids.find(ProfileState.departure_zone_id)
+	if new_idx < 0 and not def_spawn.is_empty():
+		new_idx = _active_zone_ids.find(def_spawn)
+	_sel_zone_idx = new_idx if new_idx >= 0 else 0
+	_apply_zone_chip_texts_and_visibility()
+	_refresh_selection()
+
+
+func _apply_zone_chip_texts_and_visibility() -> void:
+	var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+	for i: int in range(_zone_btns.size()):
+		var btn: Button = _zone_btns[i]
+		if btn == null or not is_instance_valid(btn):
+			continue
+		if i < _active_zone_ids.size():
+			btn.visible = true
+			var zid: String = _active_zone_ids[i]
+			if _active_zone_meta.has(zid):
+				var meta: Dictionary = _active_zone_meta[zid] as Dictionary
+				var prim: String = str(meta.get("label_en" if is_en else "label_vi", "")).strip_edges()
+				var sec: String = str(meta.get("label_vi" if is_en else "label_en", "")).strip_edges()
+				btn.text = prim if not prim.is_empty() else (sec if not sec.is_empty() else (Localization.get_zone_label(zid) if Localization != null else zid))
+			else:
+				btn.text = _loc("zone_" + zid)
+		else:
+			btn.visible = false
 
 
 func _refresh_selection() -> void:

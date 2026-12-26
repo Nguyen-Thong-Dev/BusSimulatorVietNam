@@ -71,6 +71,10 @@ func load_route_for_id(route_id: String) -> void:
 			return
 		root = parsed as Dictionary
 	route_closed = bool(root.get("is_closed_loop", true))
+	var def_z: String = str(root.get("default_spawn_zone", "")).strip_edges().to_lower()
+	if not def_z.is_empty():
+		zone_id = def_z
+		refresh_zone_label()
 	var cps: Variant = root.get("control_points", null)
 	if not (cps is Array):
 		return
@@ -86,6 +90,11 @@ func load_route_for_id(route_id: String) -> void:
 			var d: Dictionary = pt_v as Dictionary
 			route_pts.append(Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))))
 		idx += step
+	if (not route_closed) and ((n - 1) % step != 0):
+		var last_v: Variant = cp_arr[n - 1]
+		if last_v is Dictionary:
+			var ld: Dictionary = last_v as Dictionary
+			route_pts.append(Vector2(float(ld.get("x", 0.0)), float(ld.get("z", 0.0))))
 
 
 func _resolve_route_json_path(route_id: String) -> String:
@@ -100,6 +109,9 @@ func _resolve_route_json_path(route_id: String) -> String:
 		var direct: String = "res://data/routes/%s.json" % route_id
 		if FileAccess.file_exists(direct):
 			return direct
+		var manifest: String = "res://data/routes/%s/route_manifest.json" % route_id
+		if FileAccess.file_exists(manifest):
+			return manifest
 	return DEFAULT_ROUTE_JSON_PATH
 
 
@@ -114,6 +126,18 @@ func refresh_zone_label() -> void:
 				zone_label = "Dốc Đèo 10%"
 			"highway":
 				zone_label = "Quốc Lộ 4 Làn"
+			"bxmd_moi":
+				zone_label = "BX Miền Đông Mới"
+			"xa_lo_ha_noi":
+				zone_label = "Xa Lộ Hà Nội"
+			"binh_an_fuel":
+				zone_label = "Cây Xăng Bình An"
+			"tan_van":
+				zone_label = "Ngã Ba Tân Vạn"
+			"cau_dong_nai":
+				zone_label = "Cầu Sông Đồng Nai"
+			"dong_nai_east":
+				zone_label = "Bờ Đông Đồng Nai"
 			_:
 				zone_label = "Sân Bến Xe"
 

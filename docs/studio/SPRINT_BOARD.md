@@ -1,17 +1,18 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.1.27` (`BSVN-0127`, iOS Build `24` / Android `versionCode 24` — Cockpit & HUD Ergonomics: `CC <-> R0` swap, 2D+3D Steering Wheel Center-Hub Horn, Horn Style moved to `DrivingTab` w/ `~0.45s` `UISfx` preview, `LED / L1 / L2` Cabin Lights w/ `cabin_led` Icon & Real 3D Ceiling LED Toggle, `~1.29 m` Crossed-X Full-Reach Wipers `~85%` Height, No-Haptic Collision Shake) **DONE** (Unanimous Round 1 3-Pillar Read-Only QA Sign-Off: **`PASS_WITH_P2` / `PASS` / `PASS`**; `AUDIT-V0127-P2-01` closed at wrap-up; `18/18` CI = `259/259 PASS`).
-> **Next Up:** **`BSVN-020` (`v0.2.0` — Traffic AI & VND Economy)**.
+> **Current State:** `v0.1.27` (`BSVN-0127`) **DONE** (paused `v0.1.x` track per Founder `ADR-0008`).
+> **Active Milestone (`PROVISIONAL GATE 2 — SIDESTORE FIELD TEST`):** **`BSVN-020` (`v0.2.0` Rev 3 Hyper-Real Street-View Living City & Connected Side-Road Loops, iOS Build `25` / Android `versionCode 25` — `ADR-0008 Rev 3`, Real Street-View + Esri Satellite + Full OSM + DEM Pipeline, Live 7-Seg LED Countdown Traffic Lights, Open-Median Crosswalks & Box Junctions, 3 Connected Side-Road Loops + Live `Gara O To Binh An` Repair Bay, Street-View BXMD Gate & Fence, `177` VN Utility Poles + `150` Sagging Overhead Wires, Shared VN Kit `31` GLBs `3.58 MB` / `6.58 MB` VRAM, `180 m` 2D Spatial Road Tiling, & `seg_01` `4.55 km` 1:1)** — Unanimous Round 2 3-Pillar Independent QA Sign-Off **`PASS_WITH_P2` / `PASS` / `PASS`** (`0` P0, `0` P1, `19/19` CI `271/271 PASS`); provisionally approved by Founder and published to SideStore for real-device field testing.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
 
-## Backlog — Stage A: Core Gameplay & Market Test (ACTIVE PRIORITY)
+## Backlog — Stage A: Real-World Vietnam Map (`v0.2.x`), Traffic/Economy (`v0.3.x`) & Market Test
 | ID | Milestone | Summary | Lead Dept | Supporting Depts |
 | :--- | :---: | :--- | :--- | :--- |
-| `BSVN-020` | `v0.2.0` | Vietnamese Mixed Traffic AI (`world/traffic/`: motorbikes/cars/trucks), Traffic Lights, BOT Toll Gates, Terminal Passenger Boarding/Alighting (`45` seat anchors) & VND Economy (`world/economy/`) | `eng-world-traffic` | `ld-route-designer`, `art-blender-lead`, `eng-ux-av` |
-| `BSVN-030` | `v0.3.0` | Full 3D Garage & Fleet Expansion (`vn_limousine_24` VIP Sleeper via Content Registry), Community PNG Livery Manager UI, Multi-Tone VN Air Horns & Dynamic Rain/Fog Weather | `eng-ux-av` | `art-blender-lead`, `eng-vehicle-physics`, `eng-platform-devops` |
-| `BSVN-040` | `v0.4.0` | Signature Route `rt01_saigon_dalat` (QL20 Bao Loc Pass - Da Lat, Asset-Only `.pck` DLC) + Public Market Test Release on iOS SideStore `.ipa` & Android `.apk` | `ld-route-designer` | All Depts + 3-Pillar Read-Only QA |
+| `BSVN-020` | `v0.2.0` | **Real-World Map Engine v2 + `seg_01` (`rt01_saigon_dalat`, `ADR-0008`):** Hybrid Road Graph, Async 3-Sector Streaming + Origin Safety, OSM+DEM Python Pipeline, Forward Mobile Water & 4-Layer Terrain Shaders, Foundational Shared-Atlas VN Kit, Field POI Triggers & `seg_01` (`Ben xe Mien Dong Moi` -> `Xa Lo Ha Noi` & Urban Fuel -> `Cau Song Dong Nai`, `4.55 km` 1:1) | `eng-world-traffic` | `ld-route-designer`, `art-blender-lead`, `eng-ux-av`, `eng-platform-devops` |
+| `BSVN-021..028` | `v0.2.1 - v0.2.8` | **Sequential Modular `rt01_saigon_dalat` Sectors (`seg_02` -> `seg_09`, `~32.8 km` total):** `seg_02` CT01+BOT+Dau Giay, `seg_03` QL20+Cau La Nga+Da Ba Chong, `seg_04` Tan Phu+Madagui+Deo Chuoi, `seg_05` Deo Bao Loc (1:1/1:2 DEM), `seg_06` TP. Bao Loc+Tea Hills, `seg_07` Di Linh+Duc Trong, `seg_08` Deo Prenn, `seg_09` TP. Da Lat+BX Lien Tinh (100% 2-Gate Founder SOP per segment; auto-offload to Asset-Only `.pck` at Amber/Red `100-125 MB`) | `ld-route-designer` | `art-blender-lead`, `eng-world-traffic`, `eng-ux-av` |
+| `BSVN-030` | `v0.3.0` | Vietnamese Mixed Traffic AI (`world/traffic/`: motorbikes/cars/trucks + traffic lights consuming `v0.2.x` `RoadGraph`), Terminal Passenger Boarding/Alighting (`45` seat anchors) & Full VND Economy (`world/economy/`) | `eng-world-traffic` | `ld-route-designer`, `art-blender-lead`, `eng-ux-av` |
+| `BSVN-040` | `v0.4.0` | Full 3D Garage & Fleet Expansion (`vn_limousine_24` VIP Sleeper via Content Registry), Community PNG Livery Manager UI, Dynamic Rain/Fog Weather & Public Market Test Release on iOS SideStore `.ipa` & Android `.apk` | `eng-ux-av` | All Depts + 3-Pillar Read-Only QA |
 
 ---
 
@@ -24,17 +25,17 @@
 ---
 
 ## Ready
-- **`BSVN-020` (`v0.2.0`):** Vietnamese Mixed Traffic AI, BOT Toll Gates, Terminal Boarding (`45` seats) & VND Economy.
+- **`BSVN-021` (`v0.2.1`):** `seg_02_ct01_daugay` (blocked until `BSVN-020` passes 3-Pillar QA & Founder Gate 2).
 
 ---
 
 ## In Progress
-*(Empty — `BSVN-0127` unanimously signed off Round 1 **`PASS_WITH_P2` / `PASS` / `PASS`** and shipped.)*
+*(Empty — `BSVN-020` Rev 3 Hyper-Real Street-View Living City (`ADR-0008 Rev 3`) Round 2 QA remediation complete and re-baked to `seg_01_tphcm_bxmd.scn` (`4.04 MB`); unanimously signed off by all 3 Read-Only QA Pillars.)*
 
 ---
 
 ## In QA
-*(Empty — `BSVN-0127` unanimously signed off Round 1 **`PASS_WITH_P2` / `PASS` / `PASS`**.)*
+- **`BSVN-020` (`v0.2.0` Rev 3 Hyper-Real Street-View Living City & Connected Side-Road Loops — PROVISIONAL GATE 2 APPROVED & RELEASED TO SIDESTORE FOR REAL-DEVICE TEST):** Unanimous Round 2 3-Pillar Read-Only QA Sign-Off achieved (`Pillar 1 PASS_WITH_P2`, `Pillar 2 PASS`, `Pillar 3 PASS`; `0` P0, `0` P1; `19/19` CI `271/271 PASS`; `MainMenu 70 < 80` DC, `Main 154-250 << 350` DC, Peak `1P Prims 261,308 <= 280k` with `0/6,298` live-drive breaches across `~5,200+ m`, Direct 720p VRAM `191.42-199.06 <= 210 MB`, Direct `1560x720` Peak `203.34 <= 210 MB`, `39.06 MB` mobile assets `GREEN`, `0/202` `RoadNetwork` self-culling failures across `Near 0.72x / Medium 1.0x / Far 1.35x`, `5/5` open-median crosswalks `hp=1.0`, `hp=1.000` loop rejoins across `36 m` median breaks, `9/9` outer-stub 3-barrier stops, live `Gara O To Binh An` `RepairBayTrigger` `0.55->1.00`, `0` leaks, `28+` Rev 3 Live Vulkan PNGs + 12 real Street-View refs inspected via `read_file` by QA + Producer). Released on SideStore (`v0.2.0` build `25`) for real-iPhone test; awaits Founder field-test feedback for polish or final closure before `BSVN-021`.
 
 ---
 

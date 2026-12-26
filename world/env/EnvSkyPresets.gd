@@ -56,7 +56,7 @@ func ensure_resources(world_env: WorldEnvironment) -> void:
 		_env.volumetric_fog_enabled = false
 		_env.fog_enabled = true
 		_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		_env.fog_aerial_perspective = 0.65
+		_env.fog_aerial_perspective = 0.72
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		_env.glow_hdr_threshold = 1.0
 		_env.glow_bloom = 0.05
@@ -422,8 +422,8 @@ func _build_day_state(wet: float, w_sun: float, w_sh: float, w_fog: float) -> Di
 		"tonemap_exposure": lerpf(1.02, 0.96, wet), "adjustment_saturation": lerpf(1.06, 1.01, wet),
 		"ambient_light_color": Color(0.88, 0.86, 0.82, 1.0),
 		"ambient_light_sky_contribution": 0.55, "ambient_light_energy": lerpf(0.44, 0.46, wet),
-		"fog_aerial_perspective": 0.65, "fog_light_energy": 0.86,
-		"fog_density": 0.00052 * w_fog, "fog_sky_affect": 0.16,
+		"fog_aerial_perspective": 0.72, "fog_light_energy": 0.86,
+		"fog_density": 0.00064 * w_fog, "fog_sky_affect": 0.16,
 		"glow_intensity": 0.35, "hour_of_day": 9.75,
 	}
 

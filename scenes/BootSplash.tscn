@@ -191,7 +191,7 @@ theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 2
 theme_override_constants/shadow_outline_size = 4
 theme_override_font_sizes/font_size = 15
-text = "Xe Khách 45 Chỗ - v0.1.27"
+text = "Xe Khách 45 Chỗ - v0.2.0"
 horizontal_alignment = 2
 
 [node name="TipPanel" type="PanelContainer" parent="BottomStrip/StripMargin/StripVBox"]

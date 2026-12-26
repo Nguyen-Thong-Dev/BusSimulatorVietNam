@@ -28,6 +28,9 @@ var _btn_about: Button = null
 var _current_wet_enabled: bool = false
 var _current_time_preset: int = GameConstants.TimePreset.DAY
 var _current_zone_idx: int = 0
+var _active_zone_ids: Array[String] = ["yard", "bumps", "mountain", "highway"]
+var _active_zone_meta: Dictionary = {}
+var _loaded_route_id: String = ""
 
 
 func build(modal: Node, parent: Control) -> Control:
@@ -78,9 +81,12 @@ func build(modal: Node, parent: Control) -> Control:
 	_weather_btns = r4["buttons"] as Array[Button]
 
 	# Row 5: Quick Teleport / Default Spawn Zone
-	var r5: Dictionary = _modal.call("add_segmented_row", box, 4, _on_zone_selected, 48.0, 186.0, 14, true)
+	var r5: Dictionary = _modal.call("add_segmented_row", box, 4, _on_zone_selected, 48.0, 186.0, 13, true)
 	_lbl_zone_row = r5["label"] as Label
 	_zone_btns = r5["buttons"] as Array[Button]
+	for zb: Button in _zone_btns:
+		zb.clip_text = true
+		zb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	# Row 6 (in-game only): Tow / Rescue
 	_rescue_row = _make_labeled_row(box)
@@ -115,6 +121,7 @@ func build(modal: Node, parent: Control) -> Control:
 
 
 func init_from_profile() -> void:
+	_refresh_route_zones()
 	if ProfileState == null:
 		return
 	_current_time_preset = clampi(
@@ -123,18 +130,24 @@ func init_from_profile() -> void:
 		GameConstants.TimePreset.NIGHT
 	)
 	_current_wet_enabled = ProfileState.departure_weather_wet
-	var init_z: int = ZONE_IDS.find(ProfileState.departure_zone_id)
+	var init_z: int = _active_zone_ids.find(ProfileState.departure_zone_id)
 	_current_zone_idx = init_z if init_z >= 0 else 0
+
+
+func get_active_zone_ids() -> Array[String]:
+	return _active_zone_ids.duplicate()
 
 
 func set_in_game_mode(in_game: bool) -> void:
 	if _rescue_row != null and is_instance_valid(_rescue_row):
 		_rescue_row.visible = in_game
+	_refresh_route_zones()
 
 
 func apply_translations() -> void:
 	if _modal == null:
 		return
+	_refresh_route_zones()
 	var in_game: bool = bool(_modal.get("_in_game_mode"))
 	for pair: Array in [
 		[_lbl_language, "set_language"], [_lbl_day_night, "set_day_night_cycle"],
@@ -154,11 +167,23 @@ func apply_translations() -> void:
 	if _weather_btns.size() == 2:
 		_weather_btns[0].text = _loc("weather_dry")
 		_weather_btns[1].text = _loc("weather_wet")
-	if _zone_btns.size() == 4:
-		_zone_btns[0].text = _loc("zone_yard")
-		_zone_btns[1].text = _loc("zone_bumps")
-		_zone_btns[2].text = _loc("zone_mountain")
-		_zone_btns[3].text = _loc("zone_highway")
+	var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+	for zi: int in range(_zone_btns.size()):
+		var zb: Button = _zone_btns[zi]
+		if zi >= _active_zone_ids.size():
+			zb.visible = false
+			continue
+		zb.visible = true
+		var zid: String = _active_zone_ids[zi]
+		if Localization != null and Localization.STRINGS.has("zone_" + zid):
+			zb.text = Localization.get_zone_label(zid)
+		elif _active_zone_meta.has(zid):
+			var zm: Dictionary = _active_zone_meta[zid] as Dictionary
+			var prim: String = str(zm.get("label_en" if is_en else "label_vi", "")).strip_edges()
+			var sec: String = str(zm.get("label_vi" if is_en else "label_en", "")).strip_edges()
+			zb.text = prim if not prim.is_empty() else (sec if not sec.is_empty() else zid)
+		else:
+			zb.text = Localization.get_zone_label(zid) if Localization != null else zid
 	if _btn_rescue != null:
 		_btn_rescue.text = _loc("pause_rescue")
 	if _btn_reset_settings != null:
@@ -172,6 +197,7 @@ func apply_translations() -> void:
 func sync_from_profile() -> void:
 	if _modal == null:
 		return
+	_refresh_route_zones()
 	var in_game: bool = bool(_modal.get("_in_game_mode"))
 	if ProfileState != null:
 		_modal.call("set_active_index", _lang_btns, 1 if ProfileState.language == "en" else 0)
@@ -184,9 +210,10 @@ func sync_from_profile() -> void:
 				GameConstants.TimePreset.NIGHT
 			)
 			_current_wet_enabled = ProfileState.departure_weather_wet
-			var z_idx: int = ZONE_IDS.find(ProfileState.departure_zone_id)
+			var z_idx: int = _active_zone_ids.find(ProfileState.departure_zone_id)
 			_current_zone_idx = z_idx if z_idx >= 0 else 0
 
+	_current_zone_idx = clampi(_current_zone_idx, 0, maxi(_active_zone_ids.size() - 1, 0))
 	_modal.call("set_active_index", _time_preset_btns, _current_time_preset)
 	_modal.call("set_active_index", _weather_btns, 1 if _current_wet_enabled else 0)
 	_modal.call("set_active_index", _zone_btns, _current_zone_idx, true)
@@ -216,12 +243,56 @@ func on_event_time_of_day_changed(hour_24: float) -> void:
 func cleanup() -> void:
 	for arr: Array in [_lang_btns, _time_preset_btns, _weather_btns, _zone_btns]:
 		arr.clear()
+	_active_zone_ids.clear(); _active_zone_meta.clear(); _loaded_route_id = ""
 	_sw_day_night = null; _btn_rescue = null; _btn_reset_settings = null
 	_btn_reset_save = null; _btn_about = null; _rescue_row = null
 	_lbl_language = null; _lbl_day_night = null; _lbl_time_row = null
 	_lbl_weather_row = null; _lbl_zone_row = null; _lbl_rescue_row = null
 	_lbl_data_mgmt = null; _lbl_about_row = null
 	_modal = null
+
+
+func _resolve_active_route_id() -> String:
+	if _modal == null or not is_instance_valid(_modal):
+		return ""
+	var cur: Node = _modal.get_parent()
+	while cur != null:
+		if cur.has_method("get_active_route_id"):
+			return str(cur.call("get_active_route_id")).strip_edges()
+		cur = cur.get_parent()
+	return ""
+
+
+func _refresh_route_zones() -> void:
+	var rid: String = _resolve_active_route_id() if (_modal != null and bool(_modal.get("_in_game_mode"))) else ""
+	if rid == _loaded_route_id and not _active_zone_ids.is_empty():
+		return
+	_loaded_route_id = rid
+	_active_zone_meta.clear()
+	var picked: Array[String] = []
+	if not rid.is_empty() and rid != "rt00_test_corridor" and DataCatalog != null and DataCatalog.has_method("load_route_detail"):
+		var detail: Dictionary = DataCatalog.load_route_detail(rid) as Dictionary
+		var raw_z: Variant = detail.get("zones", null)
+		if raw_z is Dictionary:
+			var sel: Array[Dictionary] = []; var all_z: Array[Dictionary] = []
+			for zk: Variant in (raw_z as Dictionary).keys():
+				var zv: Variant = (raw_z as Dictionary)[zk]
+				if not (zv is Dictionary): continue
+				var zd: Dictionary = zv as Dictionary
+				var entry: Dictionary = {"id": str(zk).strip_edges().to_lower(), "s": float(zd.get("s_start", zd.get("s_m", 0.0))), "meta": zd}
+				all_z.append(entry)
+				if bool(zd.get("selectable", false)): sel.append(entry)
+			var src: Array[Dictionary] = sel if not sel.is_empty() else all_z
+			src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
+			for i: int in range(mini(src.size(), maxi(_zone_btns.size(), 4))):
+				var zid: String = str(src[i]["id"])
+				picked.append(zid); _active_zone_meta[zid] = src[i]["meta"] as Dictionary
+	_active_zone_ids = picked if not picked.is_empty() else ZONE_IDS.duplicate()
+	if ProfileState != null:
+		var z_idx: int = _active_zone_ids.find(ProfileState.departure_zone_id)
+		_current_zone_idx = z_idx if z_idx >= 0 else 0
+	else:
+		_current_zone_idx = 0
 
 
 func _make_labeled_row(parent: Control) -> HBoxContainer:
@@ -312,10 +383,10 @@ func _on_weather_selected(idx: int) -> void:
 
 
 func _on_zone_selected(idx: int) -> void:
-	if _is_updating():
+	if _is_updating() or _active_zone_ids.is_empty():
 		return
-	_current_zone_idx = clampi(idx, 0, ZONE_IDS.size() - 1)
-	var zid: String = ZONE_IDS[_current_zone_idx]
+	_current_zone_idx = clampi(idx, 0, _active_zone_ids.size() - 1)
+	var zid: String = _active_zone_ids[_current_zone_idx]
 	if ProfileState != null:
 		ProfileState.departure_zone_id = zid
 	_modal.call("set_active_index", _zone_btns, _current_zone_idx, true)

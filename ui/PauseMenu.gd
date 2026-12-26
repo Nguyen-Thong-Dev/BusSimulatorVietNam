@@ -35,6 +35,9 @@ var _btn_restart: Button = null
 var _btn_garage: Button = null
 
 var _trip_summary: _PauseTripSummaryScript = null
+var _active_route_id: String = "rt00_test_corridor"
+var _active_zone_ids: Array[String] = ["yard", "bumps", "mountain", "highway"]
+var _active_zone_meta: Dictionary = {}
 var _all_styled_buttons: Array[Button] = []
 var _styles: Dictionary = {}
 
@@ -65,7 +68,7 @@ func _exit_tree() -> void:
 			for conn: Dictionary in b.pressed.get_connections(): b.pressed.disconnect(conn["callable"])
 			b.icon = null
 			for k: String in ["normal", "hover", "pressed", "disabled"]: b.remove_theme_stylebox_override(k)
-	_all_styled_buttons.clear(); _zone_btns.clear(); _styles.clear()
+	_all_styled_buttons.clear(); _zone_btns.clear(); _styles.clear(); _active_zone_ids.clear(); _active_zone_meta.clear()
 	_backdrop = null; _center = null; _card = null; _lbl_title = null; _lbl_teleport = null
 	_btn_close_x = null; _btn_resume = null; _btn_photo_mode = null; _btn_seat_mirror = null
 	_btn_settings = null; _btn_rescue = null; _btn_restart = null; _btn_garage = null
@@ -105,6 +108,29 @@ func toggle_pause() -> void:
 
 func set_trip_summary(summary: Dictionary) -> void:
 	if _trip_summary != null: _trip_summary.update_summary(summary)
+
+func get_active_zone_ids() -> Array[String]: return _active_zone_ids.duplicate()
+
+func set_route_zones(route_id: String, zones_dict: Dictionary) -> void:
+	_active_route_id = route_id.strip_edges()
+	_active_zone_meta.clear()
+	var picked: Array[String] = []
+	if _active_route_id != "rt00_test_corridor" and not zones_dict.is_empty():
+		var sel: Array[Dictionary] = []; var all_z: Array[Dictionary] = []
+		for zk: Variant in zones_dict.keys():
+			var zv: Variant = zones_dict[zk]
+			if not (zv is Dictionary): continue
+			var zd: Dictionary = zv as Dictionary
+			var entry: Dictionary = {"id": str(zk).strip_edges().to_lower(), "s": float(zd.get("s_start", zd.get("s_m", 0.0))), "meta": zd}
+			all_z.append(entry)
+			if bool(zd.get("selectable", false)): sel.append(entry)
+		var src: Array[Dictionary] = sel if not sel.is_empty() else all_z
+		src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
+		for i: int in range(mini(src.size(), maxi(_zone_btns.size(), 4))):
+			var zid: String = str(src[i]["id"])
+			picked.append(zid); _active_zone_meta[zid] = src[i]["meta"] as Dictionary
+	_active_zone_ids = picked if not picked.is_empty() else ZONE_IDS.duplicate()
+	_apply_translations()
 
 func open_return_confirm() -> void:
 	if _trip_summary == null: confirm_return_to_garage(); return
@@ -247,7 +273,7 @@ func _build_ui() -> void:
 	tp_row.add_theme_constant_override("separation", 6)
 	tp_wrap.add_child(tp_row)
 	for zi: int in range(ZONE_IDS.size()):
-		var zb: Button = _create_button("", "zone", "zone_hl", 64.0, 46.0, 14, false, "", 20, _on_zone_pressed.bind(ZONE_IDS[zi]))
+		var zb: Button = _create_button("", "zone", "zone_hl", 64.0, 46.0, 13, false, "", 20, _on_zone_idx_pressed.bind(zi))
 		tp_row.add_child(zb)
 		_zone_btns.append(zb)
 	_add_rule(root_vbox)
@@ -311,10 +337,20 @@ func _apply_translations() -> void:
 	if _lbl_teleport != null: _lbl_teleport.text = _loc("pause_teleport_lbl")
 	if _btn_restart != null: _btn_restart.text = _loc("pause_restart")
 	if _btn_garage != null: _btn_garage.text = _loc("pause_garage")
-	if _zone_btns.size() == 4:
-		var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
-		var zlabels: Array[String] = ZONE_LABELS_EN if is_en else ZONE_LABELS_VI
-		for i: int in range(4): _zone_btns[i].text = zlabels[i]
+	var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+	var zlabels: Array[String] = ZONE_LABELS_EN if is_en else ZONE_LABELS_VI
+	for i: int in range(_zone_btns.size()):
+		var zb: Button = _zone_btns[i]
+		if i >= _active_zone_ids.size(): zb.visible = false; continue
+		zb.visible = true
+		var zid: String = _active_zone_ids[i]
+		if _active_zone_meta.has(zid):
+			var zm: Dictionary = _active_zone_meta[zid] as Dictionary
+			var prim: String = str(zm.get("label_en" if is_en else "label_vi", "")).strip_edges()
+			var sec: String = str(zm.get("label_vi" if is_en else "label_en", "")).strip_edges()
+			zb.text = prim if not prim.is_empty() else (sec if not sec.is_empty() else (Localization.get_zone_label(zid) if Localization != null else zid))
+		elif i < zlabels.size() and zid == ZONE_IDS[i]: zb.text = zlabels[i]
+		else: zb.text = Localization.get_zone_label(zid) if Localization != null else zid
 	if _trip_summary != null: _trip_summary.apply_translations()
 
 func _on_close_x_pressed() -> void: GameTheme.emit_ui_sfx("ui_back"); close_pause()
@@ -340,6 +376,10 @@ func _on_rescue_pressed() -> void:
 	GameTheme.emit_ui_sfx("ui_confirm")
 	if EventBus != null: EventBus.sandbox_rescue_requested.emit()
 	close_pause()
+
+func _on_zone_idx_pressed(idx: int) -> void:
+	if idx < 0 or idx >= _active_zone_ids.size(): return
+	_on_zone_pressed(_active_zone_ids[idx])
 
 func _on_zone_pressed(zone_id: String) -> void:
 	GameTheme.emit_ui_sfx("ui_click")

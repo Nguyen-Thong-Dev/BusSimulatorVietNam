@@ -18,6 +18,7 @@ const _SeatPanelScript := preload("res://ui/hud/HudSeatMirrorPanel.gd")
 const _ReverseCamScript := preload("res://ui/hud/HudReverseCamOverlay.gd")
 const _SpeedSignScript := preload("res://ui/hud/HudSpeedSignOdometer.gd")
 const _OnboardingScript := preload("res://ui/hud/HudOnboardingHints.gd")
+const _FieldPillScript := preload("res://ui/hud/HudFieldInteractPill.gd")
 
 var _bus: Node = null
 var _bus_phys: Node3D = null
@@ -29,6 +30,7 @@ var _font_body: Font = null
 var _dyn_canvas: Control = null
 var _seat_panel: Control = null
 var _onboarding: Control = null
+var _field_pill: Control = null
 var _hud_hidden_for_modal: bool = false
 var _blink_time: float = 0.0
 var _was_paused: bool = false
@@ -69,6 +71,7 @@ func _ready() -> void:
 	_seat_panel = _SeatPanelScript.new() as Control; _seat_panel.name = "HudSeatMirrorPanel"
 	_seat_panel.connect("panel_visibility_changed", _on_seat_panel_visibility_changed); add_child(_seat_panel)
 	_onboarding = _OnboardingScript.new() as Control; _onboarding.name = "HudOnboardingHints"; add_child(_onboarding)
+	_field_pill = _FieldPillScript.new() as Control; _field_pill.name = "HudFieldInteractPill"; add_child(_field_pill)
 	_wire_signals(true); resized.connect(_update_layout); _sync_from_profile()
 	_top.sync_clock_from_environment(_env_lighting); _minimap.refresh_zone_label(); _update_layout()
 
@@ -82,10 +85,11 @@ func _exit_tree() -> void:
 			_seat_panel.disconnect("panel_visibility_changed", _on_seat_panel_visibility_changed)
 		_seat_panel.call("cleanup")
 	if _onboarding != null and is_instance_valid(_onboarding): _onboarding.call("cleanup")
+	if _field_pill != null and is_instance_valid(_field_pill): _field_pill.call("cleanup")
 	for mod: RefCounted in [_actions, _top, _batcher, _layout, _minimap, _steering, _pedals, _reverse_cam, _speed_sign]:
 		if mod != null: mod.call("cleanup")
 	_actions = null; _top = null; _batcher = null; _layout = null; _minimap = null; _steering = null; _pedals = null; _reverse_cam = null; _speed_sign = null
-	_dyn_canvas = null; _seat_panel = null; _onboarding = null; _tex_steering_wheel = null; _tex_pedal_brake = null; _tex_pedal_gas = null
+	_dyn_canvas = null; _seat_panel = null; _onboarding = null; _field_pill = null; _tex_steering_wheel = null; _tex_pedal_brake = null; _tex_pedal_gas = null
 	_font_display = null; _font_body = null; _bus = null; _bus_phys = null; _world_streamer = null; _env_lighting = null; _minimap_route_pts.clear()
 
 func bind_bus(bus_ctrl: Node) -> void:
@@ -129,6 +133,7 @@ func set_hud_visible_for_modal(is_visible: bool) -> void:
 		_clear_active_touches()
 		if _bus != null and is_instance_valid(_bus) and _bus.has_method("set_control_inputs"):
 			_bus.call("set_control_inputs", 0.0, 0.0, 0.0)
+	_sync_field_pill_visibility()
 	_refresh_pip_mirror()
 	if is_visible:
 		_mark_both_dirty()
@@ -156,6 +161,19 @@ func toggle_seat_mirror_panel() -> void:
 
 func get_onboarding_hints() -> Control: return _onboarding
 func is_point_in_onboarding_hint(pos: Vector2) -> bool: return _onboarding != null and is_instance_valid(_onboarding) and bool(_onboarding.call("is_point_inside", pos))
+func get_field_interact_pill() -> Control: return _field_pill
+func is_point_in_field_interact_pill(pos: Vector2) -> bool: return _field_pill != null and is_instance_valid(_field_pill) and bool(_field_pill.call("is_point_inside", pos))
+func _sync_field_pill_visibility() -> void:
+	if _field_pill == null or not is_instance_valid(_field_pill): return
+	_field_pill.call("set_reverse_suppressed", _top != null and _top.gear_label == "R")
+	_field_pill.call("set_suppressed", _hud_hidden_for_modal or _hud_clean_mode or not visible)
+func _is_press_in_field_pill(event: InputEvent) -> bool:
+	if _field_pill == null or not is_instance_valid(_field_pill): return false
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed: return bool(_field_pill.call("is_point_inside", (event as InputEventScreenTouch).position))
+	if event is InputEventMouseButton:
+		var mev: InputEventMouseButton = event as InputEventMouseButton
+		if mev.device != InputEvent.DEVICE_ID_EMULATION and mev.button_index == MOUSE_BUTTON_LEFT and mev.pressed: return bool(_field_pill.call("is_point_inside", mev.position))
+	return false
 func notify_gas_while_immobile() -> void:
 	if _onboarding != null and is_instance_valid(_onboarding): _onboarding.call("notify_gas_while_immobile", _top, self)
 func notify_view_recentered() -> void:
@@ -204,6 +222,7 @@ func _refresh_pip_mirror() -> void:
 	if _top != null: _top.refresh_pip_mirror(visible, _hud_hidden_for_modal, rig, _last_rev_gear)
 	if _reverse_cam != null and _top != null:
 		_reverse_cam.refresh(visible, _hud_hidden_for_modal, _last_rev_gear, rig)
+	_sync_field_pill_visibility()
 
 func _update_layout() -> void:
 	if _layout == null or _top == null or _actions == null: return
@@ -216,6 +235,8 @@ func _update_layout() -> void:
 	if _reverse_cam != null: _reverse_cam.update_layout(_layout.rect_reverse_cam)
 	if _seat_panel != null and is_instance_valid(_seat_panel): _seat_panel.call("update_panel_layout", vp)
 	if _onboarding != null and is_instance_valid(_onboarding): _onboarding.call("update_hint_layout", vp, _layout)
+	if _field_pill != null and is_instance_valid(_field_pill): _field_pill.call("set_reverse_suppressed", is_rev); _field_pill.call("update_pill_layout", vp, _layout)
+	_sync_field_pill_visibility()
 	_refresh_pip_mirror()
 	_mark_both_dirty()
 
@@ -265,7 +286,9 @@ func _wire_signals(do_connect: bool) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_SIZE_CHANGED: _update_layout()
-	elif what == NOTIFICATION_VISIBILITY_CHANGED and visible: _refresh_pip_mirror(); _mark_both_dirty()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED:
+		_sync_field_pill_visibility()
+		if visible: _refresh_pip_mirror(); _mark_both_dirty()
 
 func _process(delta: float) -> void:
 	var paused_now: bool = get_tree().paused or _hud_hidden_for_modal
@@ -318,6 +341,8 @@ func _input(event: InputEvent) -> void:
 			return
 	if get_tree().paused or not visible or _hud_hidden_for_modal:
 		return
+	if _is_press_in_field_pill(event):
+		return
 	_actions.handle_input_event(event, get_viewport(), _bus, _bus_phys, _get_camera_rig(), _hud_clean_mode)
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -347,7 +372,9 @@ func _on_bus_camera_mode_changed(mode_id: String) -> void:
 	if _top.apply_camera_mode(mode_id): _on_cockpit_mode_changed()
 	else: _refresh_pip_mirror(); _mark_static_dirty()
 func _on_bus_telemetry_updated(telemetry: Dictionary) -> void:
+	var prev_rev: bool = (_top.gear_label == "R")
 	if _top.apply_telemetry_dict(telemetry): _on_cockpit_mode_changed()
+	elif (_top.gear_label == "R") != prev_rev: _refresh_pip_mirror()
 func _on_settings_changed() -> void:
 	_sync_from_profile(); _minimap.refresh_zone_label(); _mark_both_dirty()
 

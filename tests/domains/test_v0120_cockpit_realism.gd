@@ -141,7 +141,7 @@ func _run_all() -> void:
 	boot_ps = null
 	_check(
 		"Check 1: Version >= 0.1.20 parity (project.godot, BootSplash.tscn subtitle, Localization app_subtitle_v0120)",
-		(cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20") and boot_sub_ok and sub_vi == "Xe Khách 45 Chỗ - v0.1.20",
+		(cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20") and boot_sub_ok and sub_vi == "Xe Khách 45 Chỗ - v0.1.20",
 		"ver=%s boot_sub=%s loc_vi='%s'" % [cfg_ver, str(boot_sub_ok), sub_vi]
 	)
 

@@ -3,7 +3,8 @@ extends RefCounted
 # Driving Scene Rescue, Emergency Refuel/Repair Service, Smart Anti-Stuck Detector
 # & Restart-Trip Submodule for scenes/Main.gd (v0.1.23 — ADR-0007)
 
-const HIGHWAY_RESCUE_LANE_OFFSET_M: float = 3.2
+const HIGHWAY_RESCUE_LANE_OFFSET_M: float = 3.5
+const DIVIDED_CORRIDOR_MIN_WIDTH_M: float = 16.0
 const RESCUE_CLEARANCE_Y_M: float = 0.25
 const EMERGENCY_REFUEL_TARGET_RATIO: float = 0.35
 const EMERGENCY_REPAIR_TARGET_RATIO: float = 0.45
@@ -86,8 +87,13 @@ func perform_rescue(main_node: Node, ws: Node, bus: Node, hud: Node, trip_tracke
 	if up.length_squared() < 0.0001: up = Vector3.UP
 	forward = forward.normalized(); right = right.normalized(); up = up.normalized()
 
-	# Clear concrete highway median on divided 4-lane highway (BUG-V010-009)
-	var lane_offset_m: float = HIGHWAY_RESCUE_LANE_OFFSET_M if zone_id == "highway" else 0.0
+	# Clear concrete Jersey median on legacy 4-lane highway (BUG-V010-009) & sector-mode divided corridors (SCEN-v0.2.0-P0-01)
+	var is_sector_divided: bool = (
+		ws.has_method("is_sector_mode")
+		and bool(ws.call("is_sector_mode"))
+		and float(sample.get("width_m", 20.0)) >= DIVIDED_CORRIDOR_MIN_WIDTH_M
+	)
+	var lane_offset_m: float = HIGHWAY_RESCUE_LANE_OFFSET_M if (zone_id == "highway" or is_sector_divided) else 0.0
 	var safe_pos: Vector3 = pos + right * lane_offset_m + up * RESCUE_CLEARANCE_Y_M
 	var safe_xf: Transform3D = Transform3D(Basis(right, up, -forward).orthonormalized(), safe_pos)
 

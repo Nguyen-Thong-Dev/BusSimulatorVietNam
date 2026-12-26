@@ -1,19 +1,24 @@
 extends RefCounted
 
-# Forward Mobile 57-Shader Pre-Warmer (v0.1.17 — ADR-0007 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.2.0 Rev 3 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
-# - Builds the exact 57-entry SceneForwardMobileShaderRD catalog:
-#   2 custom spatial .gdshader materials + 55 StandardMaterial3D MaterialKey permutations
-#   (including tr=4 CULL_BACK permutations per BUG-V0113-P1-01 -> 0 cold misses in Main.tscn).
+# - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
+#   up to 5 custom spatial .gdshader materials (asphalt, 3L splat, 4L splat, river water,
+#   and traffic countdown LED via ResourceLoader.exists guard)
+#   + 57 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01
+#   and rt01 trigger/GLB keys per AUDIT-V020-R3-P2-01 -> 0 cold misses across rt00 & rt01).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
 const SHADER_ROAD_ASPHALT_PATH: String = "res://shaders/vn_road_asphalt.gdshader"
 const SHADER_TERRAIN_SPLAT_PATH: String = "res://shaders/vn_terrain_splat.gdshader"
+const SHADER_TERRAIN_SPLAT_4L_PATH: String = "res://shaders/vn_terrain_splat_4l.gdshader"
+const SHADER_RIVER_WATER_PATH: String = "res://shaders/vn_river_water.gdshader"
+const SHADER_TRAFFIC_COUNTDOWN_PATH: String = "res://shaders/vn_traffic_countdown.gdshader"
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 55 StandardMaterial3D MaterialKey permutations (+ 2 custom spatial shaders = 57 entries)
+# 57 StandardMaterial3D MaterialKey permutations (+ 4..5 custom spatial shaders = 61..62 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -70,6 +75,9 @@ const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{"tr": 4, "cm": 2, "vcol": true},
 	{"tr": 4, "cc": true, "cm": 2},
 	{"tr": 4, "cc": true, "cm": 2, "vcol": true},
+	{"tr": 1, "sh": 0, "cm": 2},
+	{"albT": true, "norm": true, "ao": true, "uv2": false, "emis": true, "emisT": true, "eo": 1},
+	{"albT": true, "norm": true, "ao": true, "uv2": false, "emis": true, "emisT": true, "eo": 1, "vcol": true},
 ]
 
 var _dummy_tex: ImageTexture = null
@@ -101,7 +109,13 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 	img.fill(Color(0.8, 0.8, 0.8, 1.0))
 	_dummy_tex = ImageTexture.create_from_image(img)
 
-	for shader_path: String in [SHADER_ROAD_ASPHALT_PATH, SHADER_TERRAIN_SPLAT_PATH]:
+	for shader_path: String in [
+		SHADER_ROAD_ASPHALT_PATH,
+		SHADER_TERRAIN_SPLAT_PATH,
+		SHADER_TERRAIN_SPLAT_4L_PATH,
+		SHADER_RIVER_WATER_PATH,
+		SHADER_TRAFFIC_COUNTDOWN_PATH,
+	]:
 		if ResourceLoader.exists(shader_path):
 			var sh: Shader = ResourceLoader.load(shader_path, "Shader") as Shader
 			if sh != null:

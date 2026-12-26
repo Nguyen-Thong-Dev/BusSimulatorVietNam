@@ -17,6 +17,7 @@ const _TripTrackerScript := preload("res://ui/pause/TripSessionTracker.gd")
 const _PhotoModeScript := preload("res://ui/pause/PhotoModeController.gd")
 const _FullRouteMapScript := preload("res://ui/hud/HudFullRouteMap.gd")
 const _RescueHelperScript := preload("res://scenes/main/MainRescueAndTrip.gd")
+const _FieldInteractScript := preload("res://world/interact/FieldInteractController.gd")
 
 const DEFAULT_ROUTE_ID: String = "rt00_test_corridor"
 const DEFAULT_SPAWN_ZONE: String = "yard"
@@ -44,6 +45,8 @@ var _trip_tracker: _TripTrackerScript = _TripTrackerScript.new()
 var _rescue_helper: _RescueHelperScript = _RescueHelperScript.new()
 var _photo_mode: _PhotoModeScript = null
 var _full_route_map: _FullRouteMapScript = null
+var _field_interact: _FieldInteractScript = null
+var _loaded_interact_sectors: PackedStringArray = PackedStringArray()
 var _route_progress_accum: float = 0.0
 var _state_save_accum: float = 0.0
 var _last_probe_update_pos: Vector3 = Vector3.ZERO
@@ -76,8 +79,9 @@ func _exit_tree() -> void:
 		_photo_mode.cleanup()
 	if _full_route_map != null and is_instance_valid(_full_route_map):
 		_full_route_map.cleanup()
-	_photo_mode = null
-	_full_route_map = null
+	if _field_interact != null and is_instance_valid(_field_interact):
+		_field_interact.clear_all_triggers()
+	_photo_mode = null; _full_route_map = null; _field_interact = null; _loaded_interact_sectors = PackedStringArray()
 	_last_road_zone_id = ""
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
@@ -90,48 +94,18 @@ func _notification(what: int) -> void:
 		_on_android_back_pressed()
 
 
-func get_active_route_id() -> String:
-	return _active_route_id
-
-
-func get_bus_controller() -> _BusControllerScript:
-	return _bus_controller
-
-
-func get_world_streamer() -> WorldStreamer:
-	return _world_streamer
-
-
-func get_env_lighting() -> EnvironmentLighting:
-	return _env_lighting
-
-
-func get_driving_hud() -> _DrivingHUDScript:
-	return _driving_hud
-
-
-func get_telemetry_overlay() -> _TelemetryOverlayScript:
-	return _telemetry_overlay
-
-
-func get_settings_modal() -> SettingsModal:
-	return _settings_modal
-
-
-func get_pause_menu() -> _PauseMenuScript:
-	return _pause_menu
-
-
-func get_photo_mode() -> _PhotoModeScript:
-	return _photo_mode
-
-
-func get_full_route_map() -> _FullRouteMapScript:
-	return _full_route_map
-
-
-func get_trip_summary() -> Dictionary:
-	return _trip_tracker.get_summary() if _trip_tracker != null else {}
+func get_active_route_id() -> String: return _active_route_id
+func get_bus_controller() -> _BusControllerScript: return _bus_controller
+func get_world_streamer() -> WorldStreamer: return _world_streamer
+func get_env_lighting() -> EnvironmentLighting: return _env_lighting
+func get_driving_hud() -> _DrivingHUDScript: return _driving_hud
+func get_telemetry_overlay() -> _TelemetryOverlayScript: return _telemetry_overlay
+func get_settings_modal() -> SettingsModal: return _settings_modal
+func get_pause_menu() -> _PauseMenuScript: return _pause_menu
+func get_photo_mode() -> _PhotoModeScript: return _photo_mode
+func get_full_route_map() -> _FullRouteMapScript: return _full_route_map
+func get_field_interact_controller() -> _FieldInteractScript: return _field_interact
+func get_trip_summary() -> Dictionary: return _trip_tracker.get_summary() if _trip_tracker != null else {}
 
 
 func _ensure_v0123_overlays() -> void:
@@ -169,7 +143,7 @@ func _enforce_pause_modes() -> void:
 
 func _initialize_world() -> void:
 	# Consume optional Free Mode departure launch config from MainMenu (empty => preserve exact default Yard/Day/Dry)
-	var spawn_zone: String = DEFAULT_SPAWN_ZONE
+	var req_zone: String = DEFAULT_SPAWN_ZONE
 	var req_route_id: String = DEFAULT_ROUTE_ID
 	var has_launch_cfg: bool = false
 	var launch_time_preset: int = -1
@@ -185,19 +159,20 @@ func _initialize_world() -> void:
 				var rmeta: Dictionary = DataCatalog.call("get_route_by_id", cand_route) as Dictionary
 				if not rmeta.is_empty():
 					req_route_id = cand_route
-		var req_zone: String = str(cfg.get("zone_id", DEFAULT_SPAWN_ZONE)).strip_edges().to_lower()
-		if req_zone in VALID_ZONES:
-			spawn_zone = req_zone
+		req_zone = str(cfg.get("zone_id", DEFAULT_SPAWN_ZONE)).strip_edges().to_lower()
 		if cfg.has("time_preset"):
 			launch_time_preset = clampi(int(cfg["time_preset"]), GameConstants.TimePreset.DAY, GameConstants.TimePreset.NIGHT)
 		if cfg.has("wet"):
 			launch_has_wet = true
 			launch_wet = bool(cfg["wet"])
 	_active_route_id = req_route_id
-	_initial_spawn_zone = spawn_zone
 
 	if _world_streamer != null:
 		_world_streamer.initialize_route(_active_route_id)
+		if _pause_menu != null:
+			_pause_menu.set_route_zones(_active_route_id, _world_streamer.get_zones_info())
+	var spawn_zone: String = _resolve_spawn_zone(req_zone)
+	_initial_spawn_zone = spawn_zone
 
 	if _env_lighting != null:
 		if has_launch_cfg and launch_time_preset >= 0:
@@ -247,6 +222,7 @@ func _initialize_world() -> void:
 		_photo_mode.bind_context(_bus_controller, _env_lighting, _world_streamer)
 	if _full_route_map != null:
 		_full_route_map.bind_context(_bus_controller, _active_route_id)
+	_init_field_interact_controller()
 
 	var bus_pos: Vector3 = _get_bus_world_position()
 	_reset_trip_tracker(bus_pos)
@@ -260,84 +236,49 @@ func _initialize_world() -> void:
 
 
 func _connect_signals() -> void:
-	if _settings_modal != null and not _settings_modal.modal_visibility_changed.is_connected(_on_settings_modal_visibility_changed):
-		_settings_modal.modal_visibility_changed.connect(_on_settings_modal_visibility_changed)
-	if _pause_menu != null:
-		if not _pause_menu.pause_visibility_changed.is_connected(_on_pause_visibility_changed):
-			_pause_menu.pause_visibility_changed.connect(_on_pause_visibility_changed)
-		if not _pause_menu.open_settings_requested.is_connected(_on_pause_open_settings):
-			_pause_menu.open_settings_requested.connect(_on_pause_open_settings)
-		if not _pause_menu.return_to_garage_requested.is_connected(_on_return_to_garage):
-			_pause_menu.return_to_garage_requested.connect(_on_return_to_garage)
-		if not _pause_menu.restart_trip_requested.is_connected(restart_trip):
-			_pause_menu.restart_trip_requested.connect(restart_trip)
-		if not _pause_menu.photo_mode_requested.is_connected(open_photo_mode):
-			_pause_menu.photo_mode_requested.connect(open_photo_mode)
-	if _photo_mode != null and not _photo_mode.photo_mode_closed.is_connected(_on_photo_mode_closed):
-		_photo_mode.photo_mode_closed.connect(_on_photo_mode_closed)
-	if _full_route_map != null and not _full_route_map.map_visibility_changed.is_connected(_on_full_map_visibility_changed):
-		_full_route_map.map_visibility_changed.connect(_on_full_map_visibility_changed)
-	if EventBus == null:
-		return
-	if not EventBus.sandbox_teleport_requested.is_connected(_on_sandbox_teleport_requested):
-		EventBus.sandbox_teleport_requested.connect(_on_sandbox_teleport_requested)
-	if not EventBus.sandbox_rescue_requested.is_connected(_on_sandbox_rescue_requested):
-		EventBus.sandbox_rescue_requested.connect(_on_sandbox_rescue_requested)
-	if not EventBus.bus_emergency_service_requested.is_connected(_on_emergency_service_requested):
-		EventBus.bus_emergency_service_requested.connect(_on_emergency_service_requested)
-	if not EventBus.weather_changed.is_connected(_on_weather_changed):
-		EventBus.weather_changed.connect(_on_weather_changed)
-	if not EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
-		EventBus.request_pause_toggle.connect(_on_request_pause_toggle)
-	if not EventBus.request_return_to_garage.is_connected(_on_return_to_garage):
-		EventBus.request_return_to_garage.connect(_on_return_to_garage)
-	if EventBus.has_signal("request_restart_trip") and not EventBus.request_restart_trip.is_connected(restart_trip):
-		EventBus.request_restart_trip.connect(restart_trip)
-	if EventBus.has_signal("full_route_map_toggled") and not EventBus.full_route_map_toggled.is_connected(_on_event_full_route_map_toggled):
-		EventBus.full_route_map_toggled.connect(_on_event_full_route_map_toggled)
-	if EventBus.has_signal("traffic_violation") and not EventBus.traffic_violation.is_connected(_on_traffic_violation):
-		EventBus.traffic_violation.connect(_on_traffic_violation)
+	_wire_signals(true)
 
 
 func _disconnect_signals() -> void:
-	if _settings_modal != null and is_instance_valid(_settings_modal):
-		if _settings_modal.modal_visibility_changed.is_connected(_on_settings_modal_visibility_changed):
-			_settings_modal.modal_visibility_changed.disconnect(_on_settings_modal_visibility_changed)
-	if _pause_menu != null and is_instance_valid(_pause_menu):
-		if _pause_menu.pause_visibility_changed.is_connected(_on_pause_visibility_changed):
-			_pause_menu.pause_visibility_changed.disconnect(_on_pause_visibility_changed)
-		if _pause_menu.open_settings_requested.is_connected(_on_pause_open_settings):
-			_pause_menu.open_settings_requested.disconnect(_on_pause_open_settings)
-		if _pause_menu.return_to_garage_requested.is_connected(_on_return_to_garage):
-			_pause_menu.return_to_garage_requested.disconnect(_on_return_to_garage)
-		if _pause_menu.restart_trip_requested.is_connected(restart_trip):
-			_pause_menu.restart_trip_requested.disconnect(restart_trip)
-		if _pause_menu.photo_mode_requested.is_connected(open_photo_mode):
-			_pause_menu.photo_mode_requested.disconnect(open_photo_mode)
-	if _photo_mode != null and is_instance_valid(_photo_mode) and _photo_mode.photo_mode_closed.is_connected(_on_photo_mode_closed):
-		_photo_mode.photo_mode_closed.disconnect(_on_photo_mode_closed)
-	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.map_visibility_changed.is_connected(_on_full_map_visibility_changed):
-		_full_route_map.map_visibility_changed.disconnect(_on_full_map_visibility_changed)
-	if EventBus == null:
-		return
-	if EventBus.sandbox_teleport_requested.is_connected(_on_sandbox_teleport_requested):
-		EventBus.sandbox_teleport_requested.disconnect(_on_sandbox_teleport_requested)
-	if EventBus.sandbox_rescue_requested.is_connected(_on_sandbox_rescue_requested):
-		EventBus.sandbox_rescue_requested.disconnect(_on_sandbox_rescue_requested)
-	if EventBus.bus_emergency_service_requested.is_connected(_on_emergency_service_requested):
-		EventBus.bus_emergency_service_requested.disconnect(_on_emergency_service_requested)
-	if EventBus.weather_changed.is_connected(_on_weather_changed):
-		EventBus.weather_changed.disconnect(_on_weather_changed)
-	if EventBus.request_pause_toggle.is_connected(_on_request_pause_toggle):
-		EventBus.request_pause_toggle.disconnect(_on_request_pause_toggle)
-	if EventBus.request_return_to_garage.is_connected(_on_return_to_garage):
-		EventBus.request_return_to_garage.disconnect(_on_return_to_garage)
-	if EventBus.has_signal("request_restart_trip") and EventBus.request_restart_trip.is_connected(restart_trip):
-		EventBus.request_restart_trip.disconnect(restart_trip)
-	if EventBus.has_signal("full_route_map_toggled") and EventBus.full_route_map_toggled.is_connected(_on_event_full_route_map_toggled):
-		EventBus.full_route_map_toggled.disconnect(_on_event_full_route_map_toggled)
-	if EventBus.has_signal("traffic_violation") and EventBus.traffic_violation.is_connected(_on_traffic_violation):
-		EventBus.traffic_violation.disconnect(_on_traffic_violation)
+	_wire_signals(false)
+
+
+func _wire_signals(do_connect: bool) -> void:
+	var node_pairs: Array = [
+		[_settings_modal, "modal_visibility_changed", _on_settings_modal_visibility_changed],
+		[_pause_menu, "pause_visibility_changed", _on_pause_visibility_changed],
+		[_pause_menu, "open_settings_requested", _on_pause_open_settings],
+		[_pause_menu, "return_to_garage_requested", _on_return_to_garage],
+		[_pause_menu, "restart_trip_requested", restart_trip],
+		[_pause_menu, "photo_mode_requested", open_photo_mode],
+		[_photo_mode, "photo_mode_closed", _on_photo_mode_closed],
+		[_full_route_map, "map_visibility_changed", _on_full_map_visibility_changed],
+	]
+	for item: Array in node_pairs:
+		var obj: Object = item[0] as Object
+		var sig: String = str(item[1]); var cb: Callable = item[2] as Callable
+		if obj == null or not is_instance_valid(obj) or not obj.has_signal(sig): continue
+		if do_connect and not obj.is_connected(sig, cb): obj.connect(sig, cb)
+		elif (not do_connect) and obj.is_connected(sig, cb): obj.disconnect(sig, cb)
+	if EventBus == null: return
+	var bus_pairs: Array = [
+		["sandbox_teleport_requested", _on_sandbox_teleport_requested],
+		["sandbox_rescue_requested", _on_sandbox_rescue_requested],
+		["bus_emergency_service_requested", _on_emergency_service_requested],
+		["weather_changed", _on_weather_changed],
+		["request_pause_toggle", _on_request_pause_toggle],
+		["request_return_to_garage", _on_return_to_garage],
+		["request_restart_trip", restart_trip],
+		["full_route_map_toggled", _on_event_full_route_map_toggled],
+		["traffic_violation", _on_traffic_violation],
+		["world_sector_changed", _on_world_sector_changed],
+		["field_interact_completed", _on_field_interact_completed],
+	]
+	for pair: Array in bus_pairs:
+		var sig: String = str(pair[0]); var cb: Callable = pair[1] as Callable
+		if not EventBus.has_signal(sig): continue
+		if do_connect and not EventBus.is_connected(sig, cb): EventBus.connect(sig, cb)
+		elif (not do_connect) and EventBus.is_connected(sig, cb): EventBus.disconnect(sig, cb)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -372,8 +313,8 @@ func _process(delta: float) -> void:
 		if _route_progress_accum >= ROUTE_PROGRESS_INTERVAL_SEC:
 			_route_progress_accum = 0.0
 			var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
-			offroad_dist_m = absf(float(progress.get("lateral_m", progress.get("dist_m", 0.0))))
-			_sync_bus_road_zone(str(progress.get("zone_id", DEFAULT_SPAWN_ZONE)))
+			offroad_dist_m = _compute_offroad_dist_m(bus_pos, progress)
+			_sync_bus_road_zone(str(progress.get("zone_id", _initial_spawn_zone)))
 			if _driving_hud != null and is_instance_valid(_driving_hud):
 				_driving_hud.update_route_progress(progress)
 			_update_smart_stuck_detector(phys, offroad_dist_m, ROUTE_PROGRESS_INTERVAL_SEC)
@@ -418,7 +359,7 @@ func _sync_bus_wetness() -> void:
 func _sync_bus_road_zone(zone_id: String) -> void:
 	var clean_zone: String = zone_id.strip_edges().to_lower()
 	if clean_zone.is_empty():
-		clean_zone = DEFAULT_SPAWN_ZONE
+		clean_zone = _initial_spawn_zone
 	if clean_zone == _last_road_zone_id:
 		return
 	if _bus_controller == null or not is_instance_valid(_bus_controller):
@@ -466,12 +407,12 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 
 func _on_sandbox_rescue_requested() -> void:
 	if _rescue_helper != null:
-		_rescue_helper.perform_rescue(self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, DEFAULT_SPAWN_ZONE)
+		_rescue_helper.perform_rescue(self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
 
 
 func _on_emergency_service_requested(service_kind: String) -> void:
 	if _rescue_helper != null:
-		_rescue_helper.perform_emergency_service(service_kind, self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, DEFAULT_SPAWN_ZONE)
+		_rescue_helper.perform_emergency_service(service_kind, self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
 
 
 func _update_smart_stuck_detector(phys: _VehiclePhysicsScript, offroad_dist_m: float, step_dt: float) -> void:
@@ -699,6 +640,99 @@ func _on_settings_modal_visibility_changed(is_open: bool) -> void:
 	if is_open and _bus_controller != null and is_instance_valid(_bus_controller):
 		_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
 	_sync_hud_visibility_for_modals()
+
+
+func _compute_offroad_dist_m(bus_pos: Vector3, progress: Dictionary) -> float:
+	var dist_m: float = absf(float(progress.get("lateral_m", progress.get("dist_m", 0.0))))
+	if dist_m <= GameConstants.STUCK_OFFROAD_DIST_M or _world_streamer == null or not is_instance_valid(_world_streamer):
+		return dist_m
+	if not _world_streamer.has_method("get_sector_streamer"):
+		return dist_m
+	var ss: Node = _world_streamer.call("get_sector_streamer") as Node
+	if ss == null or not is_instance_valid(ss) or not ss.has_method("get_road_graph"):
+		return dist_m
+	var rg: RefCounted = ss.call("get_road_graph") as RefCounted
+	var roff: Vector3 = ss.call("get_route_world_offset") as Vector3 if ss.has_method("get_route_world_offset") else Vector3.ZERO
+	if rg != null and rg.has_method("query_nearest_drivable_surface"):
+		var ns: Dictionary = rg.call("query_nearest_drivable_surface", Vector2(bus_pos.x + roff.x, bus_pos.z + roff.z)) as Dictionary
+		if bool(ns.get("found", false)):
+			return maxf(0.0, float(ns.get("dist_m", dist_m)) - float(ns.get("half_w", 0.0)))
+	return dist_m
+
+
+func _resolve_spawn_zone(req_zone: String) -> String:
+	var clean: String = req_zone.strip_edges().to_lower()
+	var zinfo: Dictionary = _world_streamer.get_zones_info() if (_world_streamer != null and is_instance_valid(_world_streamer)) else {}
+	if not zinfo.is_empty():
+		if not clean.is_empty() and zinfo.has(clean): return clean
+		var detail: Dictionary = DataCatalog.load_route_detail(_active_route_id) if (DataCatalog != null and DataCatalog.has_method("load_route_detail")) else {}
+		var def_z: String = str(detail.get("default_spawn_zone", "")).strip_edges().to_lower()
+		if not def_z.is_empty() and zinfo.has(def_z): return def_z
+		return str(zinfo.keys()[0]).strip_edges().to_lower()
+	return clean if (clean in VALID_ZONES) else DEFAULT_SPAWN_ZONE
+
+
+func _init_field_interact_controller() -> void:
+	if _world_container == null or not is_instance_valid(_world_container): return
+	if _field_interact == null or not is_instance_valid(_field_interact):
+		_field_interact = _FieldInteractScript.new()
+		_field_interact.name = "FieldInteractController"
+		_field_interact.process_mode = Node.PROCESS_MODE_PAUSABLE
+		_world_container.add_child(_field_interact)
+	_field_interact.bind_context(_bus_controller, _env_lighting)
+	_field_interact.clear_all_triggers()
+	_loaded_interact_sectors = PackedStringArray()
+	_sync_field_interact_zones("")
+
+
+func _sync_field_interact_zones(_sector_id: String = "") -> void:
+	if _field_interact == null or not is_instance_valid(_field_interact): return
+	if _world_streamer == null or not is_instance_valid(_world_streamer): return
+	var next_sectors: PackedStringArray = _world_streamer.call("get_loaded_sector_ids") as PackedStringArray if _world_streamer.has_method("get_loaded_sector_ids") else PackedStringArray()
+	for old_id: String in _loaded_interact_sectors:
+		if not next_sectors.has(old_id):
+			_field_interact.unload_sector_triggers(old_id)
+	var ss: Node = _world_streamer.call("get_sector_streamer") as Node if _world_streamer.has_method("get_sector_streamer") else null
+	var rg: RefCounted = ss.call("get_road_graph") as RefCounted if (ss != null and is_instance_valid(ss) and ss.has_method("get_road_graph")) else null
+	for new_id: String in next_sectors:
+		if _loaded_interact_sectors.has(new_id): continue
+		var sec_zones: Array = []
+		if rg != null and rg.has_method("get_sector_interact_zones"):
+			sec_zones = rg.call("get_sector_interact_zones", new_id) as Array
+		elif _world_streamer.has_method("get_active_interact_zones") and next_sectors.size() == 1:
+			sec_zones = _world_streamer.call("get_active_interact_zones") as Array
+		_field_interact.load_sector_triggers(new_id, sec_zones)
+	_loaded_interact_sectors = next_sectors.duplicate()
+
+
+func _on_world_sector_changed(route_id: String, sector_id: String, _loaded_sectors: PackedStringArray) -> void:
+	if not route_id.is_empty() and route_id != _active_route_id: return
+	_sync_field_interact_zones(sector_id)
+
+
+func _on_field_interact_completed(_trigger_id: String, kind: String, summary: Dictionary) -> void:
+	var msg: String = ""
+	var k: String = kind.strip_edges().to_lower()
+	if k == "fuel":
+		var liters: float = float(summary.get("liters_added", 0.0))
+		var cost_vnd: int = int(summary.get("cost_vnd", 0))
+		if cost_vnd > 0 and Localization != null: msg = Localization.tf("field_fuel_done", [liters, Localization.format_vnd(cost_vnd, false)])
+		elif Localization != null: msg = Localization.t("field_fuel_done_free")
+	elif k == "repair":
+		var repaired_pct: int = int(summary.get("repaired_pct", 0))
+		var cost_vnd: int = int(summary.get("cost_vnd", 0))
+		if cost_vnd > 0 and Localization != null: msg = Localization.tf("field_repair_done_paid", [repaired_pct, Localization.format_vnd(cost_vnd, false)])
+		elif Localization != null: msg = Localization.t("field_repair_done_free")
+		if UISfx != null: UISfx.play("ui_confirm")
+	elif k == "rest" and Localization != null:
+		msg = Localization.tf("field_rest_done", [floor(fposmod(float(summary.get("new_hour_24", 12.0)), 24.0))])
+	elif k == "bot" and Localization != null:
+		var fee: int = int(summary.get("charged_vnd", summary.get("fee_vnd", 0)))
+		msg = Localization.tf("field_bot_paid", [Localization.format_vnd(fee, false)])
+	if not msg.is_empty() and _driving_hud != null and is_instance_valid(_driving_hud):
+		_driving_hud.show_toast(msg, 2.4)
+	if _bus_controller != null and is_instance_valid(_bus_controller): _persist_bus_state(true)
+	elif ProfileState != null: ProfileState.save_profile()
 
 
 func _on_return_to_garage() -> void:

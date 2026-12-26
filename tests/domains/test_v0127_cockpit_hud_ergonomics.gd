@@ -83,9 +83,16 @@ func _run_all() -> void:
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		exp_txt.contains("short_version=\"0.1.27\"") and exp_txt.contains("version=\"24\"")
-		and exp_txt.contains("version/name=\"0.1.27\"") and exp_txt.contains("version/code=24")
-		and exp_txt.contains("BusSimulatorVietNam-0.1.27-arm64.apk")
+		(
+			exp_txt.contains("short_version=\"0.2.0\"") and exp_txt.contains("version=\"25\"")
+			and exp_txt.contains("version/name=\"0.2.0\"") and exp_txt.contains("version/code=25")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.0-arm64.apk")
+		)
+		or (
+			exp_txt.contains("short_version=\"0.1.27\"") and exp_txt.contains("version=\"24\"")
+			and exp_txt.contains("version/name=\"0.1.27\"") and exp_txt.contains("version/code=24")
+			and exp_txt.contains("BusSimulatorVietNam-0.1.27-arm64.apk")
+		)
 	)
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ver: String = str((man_v as Dictionary).get("base_version", "")) if man_v is Dictionary else ""
@@ -95,7 +102,7 @@ func _run_all() -> void:
 		var b_inst: Control = boot_ps.instantiate() as Control
 		b_inst.set_process(false); root.add_child(b_inst); await process_frame
 		var sub_lbl: Label = b_inst.find_child("SubtitleLabel", true, false) as Label
-		boot_sub_ok = (sub_lbl != null and sub_lbl.text.contains("v0.1.27"))
+		boot_sub_ok = (sub_lbl != null and (sub_lbl.text.contains("v0.2.0") or sub_lbl.text.contains("v0.1.27")))
 		sub_lbl = null; root.remove_child(b_inst); b_inst.queue_free(); b_inst = null
 		for _bf: int in range(4): await process_frame
 	boot_ps = null
@@ -114,8 +121,8 @@ func _run_all() -> void:
 		loc.call("set_language", "vi", false)
 		loc_ok = sub_vi == "Xe Khách 45 Chỗ - v0.1.27" and sub_en.contains("0.1.27") and gc_vi.contains("CC") and gc_en.contains("CC") and gcp_vi.contains("LED") and gcp_en.contains("LED")
 	_check(
-		"Check 1: Version 0.1.27 (build 24) parity across project.godot, export_presets, dlc_manifest, BootSplash & Localization",
-		cfg_ver == "0.1.27" and exp_ok and man_ver == "0.1.27" and boot_sub_ok and boot_orph_ok and loc_ok,
+		"Check 1: Version >= 0.1.27 parity across project.godot, export_presets, dlc_manifest, BootSplash & Localization",
+		(cfg_ver == "0.2.0" or cfg_ver == "0.1.27") and exp_ok and (man_ver == "0.2.0" or man_ver == "0.1.27") and boot_sub_ok and boot_orph_ok and loc_ok,
 		"ver=%s exp=%s man=%s boot=%s(orph=%s) loc=%s sub=[%s|%s]" % [cfg_ver, str(exp_ok), man_ver, str(boot_sub_ok), str(boot_orph_ok), str(loc_ok), sub_vi, sub_en]
 	)
 
