@@ -9,6 +9,7 @@ extends RefCounted
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
+const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd")
 
 const MAX_POOLED_NIGHT_LAMPS: int = 6; const SUBCHUNK_SPAN_M: float = 100.0
 const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 540.0
@@ -45,11 +46,11 @@ func clear() -> void:
 func build_sector_assets(parent: Node3D, sector_data: Dictionary, road_graph: _RoadGraph, dem_mesher: _DemMesher, road_mats: _Mats, seed_lamps: PackedVector3Array, stats: Dictionary) -> PackedVector3Array:
 	clear(); lamp_positions = seed_lamps.duplicate()
 	var assets_root: Node3D = Node3D.new(); assets_root.name = "SectorAssets"; parent.add_child(assets_root)
-	var col_body: StaticBody3D = StaticBody3D.new(); col_body.name = "SectorPropsCollision"
-	col_body.collision_layer = _GC.LAYER_STATIC_PROPS; col_body.collision_mask = 0
-	assets_root.add_child(col_body)
-	_build_hero_pois(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, stats)
-	_build_batched_multimeshes(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, stats)
+	var col_body: StaticBody3D = StaticBody3D.new(); col_body.name = "SectorPropsCollision"; col_body.collision_layer = _GC.LAYER_STATIC_PROPS; col_body.collision_mask = 0; assets_root.add_child(col_body)
+	var plinths: _Plinths = _Plinths.new()
+	_build_hero_pois(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, plinths, stats)
+	_build_batched_multimeshes(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, plinths, stats)
+	plinths.commit_plinths(assets_root, road_mats, stats); plinths.clear()
 	return lamp_positions.duplicate()
 
 static func create_pooled_lamps(parent: Node3D, max_lights: int = MAX_POOLED_NIGHT_LAMPS) -> Array[OmniLight3D]:
@@ -86,7 +87,7 @@ static func update_pooled_lamps(lights: Array[OmniLight3D], all_lamps: PackedVec
 		if li < best_idx.size(): lamp.position = all_lamps[best_idx[li]]; lamp.light_energy = energy; lamp.visible = true
 		else: lamp.visible = false
 
-func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, stats: Dictionary) -> void:
+func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, plinths: _Plinths, stats: Dictionary) -> void:
 	var raw_heroes: Variant = sector_data.get("hero_placements", sector_data.get("hero_pois", sector_data.get("landmarks", [])))
 	if not (raw_heroes is Array) or (raw_heroes as Array).is_empty(): return
 	var hero_root: Node3D = Node3D.new(); hero_root.name = "HeroPOIs"; parent.add_child(hero_root)
@@ -108,9 +109,10 @@ func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dicti
 		poi.name = "HeroPOI_%d_%s" % [i, kind if not kind.is_empty() else "landmark"]; poi.transform = xf
 		_set_node_lod(poi, _resolve_hero_lod(kind)); hero_root.add_child(poi)
 		stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
-		_add_hero_colliders(col_body, kind, xf, hd, _compute_node_aabb(poi)); _append_hero_lamps(kind, xf)
+		var haabb: AABB = _compute_node_aabb(poi); plinths.add_footprint(xf, haabb, dem, kind)
+		_add_hero_colliders(col_body, kind, xf, hd, haabb); _append_hero_lamps(kind, xf)
 
-func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, stats: Dictionary) -> void:
+func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, plinths: _Plinths, stats: Dictionary) -> void:
 	var grouped: Dictionary = {}; var path_hints: Dictionary = {}
 	for list_key: String in ["buildings", "foliage", "props", "signs", "batched_props", "instances"]:
 		var raw_arr: Variant = sector_data.get(list_key, [])
@@ -131,8 +133,8 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		var atype: String = str(atype_v); var items: Array = grouped[atype] as Array
 		var mesh: Mesh = _get_or_load_batch_mesh(atype, str(path_hints.get(atype, "")), road_mats)
 		if mesh == null: continue
-		var is_tlight: bool = atype.contains("traffic_light")
-		var is_tint_bldg: bool = _is_building_type(atype) and _batch_has_tints(items)
+		var is_tlight: bool = atype.contains("traffic_light"); var is_bldg: bool = _is_building_type(atype)
+		var is_tint_bldg: bool = is_bldg and _batch_has_tints(items); var needs_plinth: bool = is_bldg and not atype.contains("highrise") and not atype.contains("belt3")
 		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"):
 			road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
 		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
@@ -161,6 +163,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 				var cu: PackedFloat32Array = ch["customs"] as PackedFloat32Array
 				cu.append(pn); cu.append(0.0); cu.append(0.0); cu.append(0.0); ch["customs"] = cu
 			_add_batch_collider(col_body, atype, xf, maabb)
+			if needs_plinth: plinths.add_footprint(xf, maabb, dem, atype)
 			if atype.contains("lamp_y_arm") and (i % 2) == 0: lamp_positions.append(xf.origin + Vector3(0.0, 8.6, 0.0))
 			elif atype.contains("lamp_single_curved") and (i % 2) == 0: lamp_positions.append(xf.origin + Vector3(0.0, 8.2, 0.0))
 			elif atype == "street_lamp" or (atype.contains("utility_pole") and (i % 2) == 0): lamp_positions.append(xf.origin + Vector3(0.0, 7.6, 0.0))

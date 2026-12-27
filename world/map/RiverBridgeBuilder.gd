@@ -1,11 +1,11 @@
 extends RefCounted
 
-# River Water Surface & Modular Bridge Span Builder for Map Engine v2 (v0.2.2 — ADR-0008).
+# River Water Surface & Modular Bridge Span Builder for Map Engine v2 (v0.2.4 — ADR-0008).
 # - River Water: Triangulated/subdivided OSM river polygons with vn_river_water.gdshader,
 #   alluvial/turquoise vertex tint + bank foam (COLOR.a), 0 SubViewports.
 # - Bridges (Cau Dong Nai, Cau Vuot Nga Tu Vung Tau): Modular GLB or procedural concrete
 #   box-girder (optional smooth_curved_box_girder every 4 m, emit_curved_parapets w/ 2-rail
-#   steel railing & center divider, emit_abutment_walls w/ 35-deg flared wing-walls) + exact
+#   steel railing & center divider, emit_abutment_walls w/ 32-deg flared wing-walls) + exact
 #   1:1 StaticBody3D collision (LAYER_ROAD_TERRAIN deck + LAYER_STATIC_PROPS guard railings).
 
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
@@ -16,8 +16,8 @@ const DEFAULT_BRIDGE_GLB: String = ""; const DEFAULT_WATER_Y_M: float = 1.8
 const ALLUVIAL_TINT: Color = Color(0.24, 0.28, 0.20, 0.0); const TURQUOISE_TINT: Color = Color(0.11, 0.36, 0.40, 0.0)
 const FOAM_BAND_M: float = 14.0; const WATER_SUBDIV_EDGE_M: float = 58.0
 const BRIDGE_COL_STEP_M: float = 4.0; const BRIDGE_RAIL_H_M: float = 1.30
-const SMOOTH_BRIDGE_STEP_M: float = 4.0; const ABUTMENT_WING_LEN_M: float = 6.5
-const ABUTMENT_FLARE_RAD: float = 0.61086524 # 35 deg
+const SMOOTH_BRIDGE_STEP_M: float = 4.0; const ABUTMENT_WING_LEN_M: float = 10.5
+const ABUTMENT_FLARE_RAD: float = 0.55850536 # 32 deg
 
 
 func build_rivers_and_bridges(
@@ -189,8 +189,9 @@ func _build_procedural_bridge(
 			var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
 			var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3
 			var r_avg: Vector3 = (ra + rb).normalized()
+			var f_avg: Vector3 = (pb - pa).normalized() if pa.distance_squared_to(pb) > 1e-6 else (a["forward"] as Vector3)
 			if smooth_girder:
-				_emit_smooth_box_girder_seg(st_c, pa, pb, ra, rb, ua, ub, hw, g_depth, s_vals[i], s_vals[i + 1]); has_concrete = true
+				_emit_smooth_box_girder_seg(st_c, pa, pb, ra, rb, ua, ub, hw, g_depth, s_vals[i], s_vals[i + 1], i, last_seg); has_concrete = true
 			elif emit_deck:
 				var bl0: Vector3 = pa - ra * g_hw - ua * g_depth; var br0: Vector3 = pa + ra * g_hw - ua * g_depth
 				var bl1: Vector3 = pb - rb * g_hw - ub * g_depth; var br1: Vector3 = pb + rb * g_hw - ub * g_depth
@@ -200,6 +201,8 @@ func _build_procedural_bridge(
 				_Mesher.add_quad_oriented(st_c, bl0, br0, br1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, Vector3.DOWN)
 				_Mesher.add_quad_oriented(st_c, bl0, tl0, tl1, bl1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, -r_avg)
 				_Mesher.add_quad_oriented(st_c, br0, br1, tr1, tr0, z0, z0, z0, z0, c_g, c_g, c_g, c_g, r_avg)
+				if i == 0: _Mesher.add_quad_oriented(st_c, tl0, tr0, br0, bl0, z0, z0, z0, z0, c_g, c_g, c_g, c_g, -f_avg)
+				if i == last_seg: _Mesher.add_quad_oriented(st_c, tl1, bl1, br1, tr1, z0, z0, z0, z0, c_g, c_g, c_g, c_g, f_avg)
 				has_concrete = true
 			if curved_parapets:
 				_emit_curved_parapet_seg(st_c, st_s, a, b, i, last_seg, hw, s_vals[i], s_vals[i + 1], center_div)
@@ -235,13 +238,15 @@ func _build_procedural_bridge(
 
 static func _emit_smooth_box_girder_seg(
 	st_c: SurfaceTool, pa: Vector3, pb: Vector3, ra: Vector3, rb: Vector3,
-	ua: Vector3, ub: Vector3, hw: float, g_depth: float, sa: float, sb: float
+	ua: Vector3, ub: Vector3, hw: float, g_depth: float, sa: float, sb: float,
+	idx: int = -1, last_seg: int = -1
 ) -> void:
 	var r_avg: Vector3 = (ra + rb).normalized(); var u_avg: Vector3 = (ua + ub).normalized()
+	var f_avg: Vector3 = (pb - pa).normalized() if pa.distance_squared_to(pb) > 1e-6 else ua.cross(ra).normalized()
 	var cant_w: float = minf(2.1, hw * 0.24); var haunch_hw: float = hw - cant_w
 	var bot_hw: float = maxf(1.6, haunch_hw - g_depth * 0.36)
 	var c_lip: Color = Color(0.78, 0.77, 0.74); var c_h: Color = Color(0.68, 0.67, 0.64)
-	var c_w: Color = Color(0.72, 0.71, 0.68); var c_s: Color = Color(0.58, 0.57, 0.54)
+	var c_w: Color = Color(0.72, 0.71, 0.68); var c_s: Color = Color(0.68, 0.67, 0.64)
 	var ua_s: float = sa * 0.16; var ub_s: float = sb * 0.16
 	for side: float in [-1.0, 1.0]:
 		var t0: Vector3 = pa + ra * (side * hw) - ua * 0.05; var t1: Vector3 = pb + rb * (side * hw) - ub * 0.05
@@ -254,6 +259,24 @@ static func _emit_smooth_box_girder_seg(
 	var bl0: Vector3 = pa - ra * bot_hw - ua * g_depth; var br0: Vector3 = pa + ra * bot_hw - ua * g_depth
 	var bl1: Vector3 = pb - rb * bot_hw - ub * g_depth; var br1: Vector3 = pb + rb * bot_hw - ub * g_depth
 	_Mesher.add_quad_oriented(st_c, bl0, br0, br1, bl1, Vector2(ua_s, 0.0), Vector2(ua_s, 1.0), Vector2(ub_s, 1.0), Vector2(ub_s, 0.0), c_s, c_s, c_s, c_s, -u_avg)
+	if idx == 0:
+		_emit_box_girder_endcap(st_c, pa, ra, ua, hw, haunch_hw, bot_hw, g_depth, -f_avg)
+	if idx == last_seg:
+		_emit_box_girder_endcap(st_c, pb, rb, ub, hw, haunch_hw, bot_hw, g_depth, f_avg)
+
+
+static func _emit_box_girder_endcap(
+	st_c: SurfaceTool, p: Vector3, r: Vector3, u: Vector3,
+	hw: float, haunch_hw: float, bot_hw: float, g_depth: float, n_out: Vector3
+) -> void:
+	var c_top: Color = Color(0.74, 0.73, 0.70); var c_mid: Color = Color(0.68, 0.67, 0.64); var c_bot: Color = Color(0.60, 0.59, 0.56)
+	var tl: Vector3 = p - r * hw - u * 0.05; var tr: Vector3 = p + r * hw - u * 0.05
+	var fl: Vector3 = p - r * hw - u * 0.28; var fr: Vector3 = p + r * hw - u * 0.28
+	var hl: Vector3 = p - r * haunch_hw - u * 0.46; var hr: Vector3 = p + r * haunch_hw - u * 0.46
+	var bl: Vector3 = p - r * bot_hw - u * g_depth; var br: Vector3 = p + r * bot_hw - u * g_depth
+	_Mesher.add_quad_oriented(st_c, tl, tr, fr, fl, Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 0.15), Vector2(0.0, 0.15), c_top, c_top, c_top, c_top, n_out)
+	_Mesher.add_quad_oriented(st_c, fl, fr, hr, hl, Vector2(0.0, 0.15), Vector2(1.0, 0.15), Vector2(0.9, 0.30), Vector2(0.1, 0.30), c_top, c_top, c_mid, c_mid, n_out)
+	_Mesher.add_quad_oriented(st_c, hl, hr, br, bl, Vector2(0.1, 0.30), Vector2(0.9, 0.30), Vector2(0.8, 1.0), Vector2(0.2, 1.0), c_mid, c_mid, c_bot, c_bot, n_out)
 
 
 static func _emit_curved_parapet_seg(
@@ -304,27 +327,56 @@ static func _emit_curved_parapet_seg(
 
 static func _emit_abutment_walls(st_c: SurfaceTool, rg: _RoadGraph, eid: String, s0: float, s1: float, deck_w: float, wy: float) -> void:
 	var c_ab: Color = Color(0.68, 0.67, 0.64); var c_wg: Color = Color(0.64, 0.63, 0.60); var z0: Vector2 = Vector2.ZERO
-	var hw: float = deck_w * 0.5; var cos_f: float = cos(ABUTMENT_FLARE_RAD); var sin_f: float = sin(ABUTMENT_FLARE_RAD)
+	var hw: float = deck_w * 0.5; var ab_hw: float = hw + 0.70; var cos_f: float = cos(ABUTMENT_FLARE_RAD); var sin_f: float = sin(ABUTMENT_FLARE_RAD)
 	for end_cfg: Vector2 in [Vector2(s0, -1.0), Vector2(s1, 1.0)]:
 		var smp: Dictionary = _sample_bridge(rg, eid, end_cfg.x); var p: Vector3 = smp["pos"] as Vector3
 		var fv: Vector3 = smp["forward"] as Vector3; var rv: Vector3 = smp["right"] as Vector3
 		var fh: Vector3 = Vector3(fv.x, 0.0, fv.z); fh = fh.normalized() if fh.length_squared() > 1e-6 else Vector3.FORWARD
 		var rh: Vector3 = Vector3(rv.x, 0.0, rv.z); rh = rh.normalized() if rh.length_squared() > 1e-6 else Vector3.RIGHT
-		var out_d: Vector3 = fh * end_cfg.y; var top_y: float = p.y - 0.10; var bot_y: float = minf(wy - 4.0, p.y - 12.0)
-		var wh: float = maxf(2.0, top_y - bot_y); var top_y1: float = maxf(bot_y + 1.2, top_y - 3.6)
-		_Guardrails._emit_box_to_st(st_c, Vector3(p.x, bot_y + wh * 0.5, p.z) + out_d * 0.6, rh, Vector3.UP, fh, Vector3(deck_w + 1.2, wh, 2.4), c_ab)
+		var out_d: Vector3 = fh * end_cfg.y; var bot_y: float = minf(wy - 4.5, p.y - 14.0)
+		var deck_y_in: float = (_sample_bridge(rg, eid, clampf(end_cfg.x - end_cfg.y * 2.5, s0, s1))["pos"] as Vector3).y
+		var top_y_f: float = minf(p.y - 0.06, deck_y_in - 0.08); var top_y_b: float = p.y - 0.06
+		var pb_xz: Vector3 = p + out_d * 6.0
+		var bq: Dictionary = rg.query_nearest_drivable_surface(Vector2(pb_xz.x, pb_xz.z), eid)
+		if bool(bq.get("found", false)) and not bool(bq.get("bridge", false)) and float(bq.get("dist_m", INF)) <= hw + 2.5 and absf(float(bq["road_y"]) - p.y) < 2.5:
+			top_y_b = minf(top_y_b, float(bq["road_y"]) - 0.12)
+		var p_f: Vector3 = Vector3(p.x, 0.0, p.z) - out_d * 2.5; var p_b: Vector3 = Vector3(p.x, 0.0, p.z) + out_d * 6.0
+		var fl0: Vector3 = p_f - rh * ab_hw + Vector3(0.0, bot_y, 0.0); var fl1: Vector3 = p_f - rh * ab_hw + Vector3(0.0, top_y_f, 0.0)
+		var fr0: Vector3 = p_f + rh * ab_hw + Vector3(0.0, bot_y, 0.0); var fr1: Vector3 = p_f + rh * ab_hw + Vector3(0.0, top_y_f, 0.0)
+		var bl0: Vector3 = p_b - rh * ab_hw + Vector3(0.0, bot_y, 0.0); var bl1: Vector3 = p_b - rh * ab_hw + Vector3(0.0, top_y_b, 0.0)
+		var br0: Vector3 = p_b + rh * ab_hw + Vector3(0.0, bot_y, 0.0); var br1: Vector3 = p_b + rh * ab_hw + Vector3(0.0, top_y_b, 0.0)
+		var uw_a: float = ab_hw * 0.44; var ul_a: float = 8.5 * 0.22; var vhf: float = maxf(0.5, top_y_f - bot_y) * 0.22; var vhb: float = maxf(0.5, top_y_b - bot_y) * 0.22
+		_Mesher.add_quad_oriented(st_c, fl1, fr1, br1, bl1, z0, Vector2(uw_a, 0.0), Vector2(uw_a, ul_a), Vector2(0.0, ul_a), c_ab, c_ab, c_ab, c_ab, Vector3.UP)
+		_Mesher.add_quad_oriented(st_c, fl0, bl0, br0, fr0, z0, Vector2(0.0, ul_a), Vector2(uw_a, ul_a), Vector2(uw_a, 0.0), c_wg, c_wg, c_wg, c_wg, Vector3.DOWN)
+		_Mesher.add_quad_oriented(st_c, fl0, fl1, bl1, bl0, Vector2(0.0, vhf), z0, Vector2(ul_a, 0.0), Vector2(ul_a, vhb), c_ab, c_ab, c_ab, c_ab, -rh)
+		_Mesher.add_quad_oriented(st_c, fr0, br0, br1, fr1, Vector2(0.0, vhf), Vector2(ul_a, vhb), Vector2(ul_a, 0.0), z0, c_ab, c_ab, c_ab, c_ab, rh)
+		_Mesher.add_quad_oriented(st_c, fl0, fr0, fr1, fl1, Vector2(0.0, vhf), Vector2(uw_a, vhf), Vector2(uw_a, 0.0), z0, c_ab, c_ab, c_ab, c_ab, -out_d)
+		_Mesher.add_quad_oriented(st_c, bl0, bl1, br1, br0, Vector2(0.0, vhb), z0, Vector2(uw_a, 0.0), Vector2(uw_a, vhb), c_ab, c_ab, c_ab, c_ab, out_d)
+		var wing_top0: float = lerpf(top_y_f, top_y_b, 7.7 / 8.5); var top_y1: float = maxf(bot_y + 1.5, wing_top0 - 4.0)
 		for side: float in [-1.0, 1.0]:
 			var w_dir: Vector3 = (out_d * cos_f + rh * (side * sin_f)).normalized()
-			var w_perp: Vector3 = w_dir.cross(Vector3.UP).normalized() * 0.28
-			var w0: Vector3 = Vector3(p.x, 0.0, p.z) + rh * (side * (hw + 0.32)) + out_d * 1.4; var w1: Vector3 = w0 + w_dir * ABUTMENT_WING_LEN_M
-			var a0: Vector3 = w0 - w_perp + Vector3(0.0, bot_y, 0.0); var a1: Vector3 = w0 - w_perp + Vector3(0.0, top_y, 0.0)
+			var w0: Vector3 = Vector3(p.x, 0.0, p.z) + rh * (side * (hw + 0.35)) + out_d * 5.2
+			var flared_clear: bool = true
+			for tf: float in [0.5, 0.75, 1.0]:
+				var tp: Vector3 = w0 + w_dir * (ABUTMENT_WING_LEN_M * tf)
+				var nq: Dictionary = rg.query_nearest_drivable_surface(Vector2(tp.x, tp.z), eid)
+				if bool(nq.get("found", false)):
+					var ometa: Dictionary = rg.get_edge_meta(str(nq.get("edge_id", "")))
+					if not bool(ometa.get("bridge", false)) and not bool(ometa.get("is_mainline", false)) and float(nq.get("dist_m", INF)) <= float(nq.get("half_w", 4.0)) + 1.0:
+						flared_clear = false; break
+			if not flared_clear: w_dir = out_d
+			var w_perp: Vector3 = w_dir.cross(Vector3.UP).normalized() * 0.32; var w1: Vector3 = w0 + w_dir * ABUTMENT_WING_LEN_M
+			var a0: Vector3 = w0 - w_perp + Vector3(0.0, bot_y, 0.0); var a1: Vector3 = w0 - w_perp + Vector3(0.0, wing_top0, 0.0)
 			var b0: Vector3 = w1 - w_perp + Vector3(0.0, bot_y, 0.0); var b1: Vector3 = w1 - w_perp + Vector3(0.0, top_y1, 0.0)
-			var c0: Vector3 = w0 + w_perp + Vector3(0.0, bot_y, 0.0); var c1: Vector3 = w0 + w_perp + Vector3(0.0, top_y, 0.0)
+			var c0: Vector3 = w0 + w_perp + Vector3(0.0, bot_y, 0.0); var c1: Vector3 = w0 + w_perp + Vector3(0.0, wing_top0, 0.0)
 			var d0: Vector3 = w1 + w_perp + Vector3(0.0, bot_y, 0.0); var d1: Vector3 = w1 + w_perp + Vector3(0.0, top_y1, 0.0)
-			_Mesher.add_quad_oriented(st_c, a0, b0, b1, a1, z0, z0, z0, z0, c_wg, c_wg, c_wg, c_wg, -w_perp.normalized())
-			_Mesher.add_quad_oriented(st_c, c0, c1, d1, d0, z0, z0, z0, z0, c_wg, c_wg, c_wg, c_wg, w_perp.normalized())
-			_Mesher.add_quad_oriented(st_c, a1, b1, d1, c1, z0, z0, z0, z0, c_ab, c_ab, c_ab, c_ab, Vector3.UP)
-			_Mesher.add_quad_oriented(st_c, b0, d0, d1, b1, z0, z0, z0, z0, c_wg, c_wg, c_wg, c_wg, w_dir)
+			var ul_w: float = ABUTMENT_WING_LEN_M * 0.22; var vh0: float = maxf(0.5, wing_top0 - bot_y) * 0.22; var vh1: float = maxf(0.5, top_y1 - bot_y) * 0.22
+			_Mesher.add_quad_oriented(st_c, a0, b0, b1, a1, Vector2(0.0, vh0), Vector2(ul_w, vh1), Vector2(ul_w, 0.0), z0, c_wg, c_wg, c_wg, c_wg, -w_perp.normalized())
+			_Mesher.add_quad_oriented(st_c, c0, c1, d1, d0, Vector2(0.0, vh0), z0, Vector2(ul_w, 0.0), Vector2(ul_w, vh1), c_wg, c_wg, c_wg, c_wg, w_perp.normalized())
+			_Mesher.add_quad_oriented(st_c, a1, b1, d1, c1, z0, Vector2(ul_w, 0.0), Vector2(ul_w, 0.15), Vector2(0.0, 0.15), c_ab, c_ab, c_ab, c_ab, Vector3.UP)
+			_Mesher.add_quad_oriented(st_c, a0, c0, d0, b0, z0, Vector2(0.0, 0.15), Vector2(ul_w, 0.15), Vector2(ul_w, 0.0), c_wg, c_wg, c_wg, c_wg, Vector3.DOWN)
+			_Mesher.add_quad_oriented(st_c, a0, a1, c1, c0, Vector2(0.0, vh0), z0, Vector2(0.15, 0.0), Vector2(0.15, vh0), c_wg, c_wg, c_wg, c_wg, -w_dir)
+			_Mesher.add_quad_oriented(st_c, b0, d0, d1, b1, Vector2(0.0, vh1), Vector2(0.15, vh1), Vector2(0.15, 0.0), z0, c_wg, c_wg, c_wg, c_wg, w_dir)
 
 
 func _build_bridge_collision(parent: Node3D, b_idx: int, rg: _RoadGraph, eid: String, s0: float, s1: float, deck_w: float, center_div: bool = false) -> void:

@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.2.3` Build `29` (`BSVN-023-GFX` Graphics Update) **DONE — RELEASED TO SIDESTORE + ANDROID APK + `pack_rt01_saigon_dalat.pck` `v0.2.3`**!
-> **Active Milestone (`DONE — RELEASED v0.2.3 BUILD 29 ON SIDESTORE + pack_rt01_saigon_dalat.pck v0.2.3`):** **`BSVN-023-GFX` (`v0.2.3` TOE3 Graphics Update, iOS Build `29` / Android `versionCode 29` + repacked `pack_rt01_saigon_dalat.pck` `v0.2.3` `61.23 MB`)** — Preserves 100% of `v0.2.2` `5.20 km` `seg_01` + `147` GLBs while eliminating silvery-grey washout across Day/Sunset/Night skies & lighting, dark basalt asphalt + weathered `vn_road_markings.gdshader`, 2-tier selective roadside shadows (`106 m` PSSM, 10-station `1560x720` sweep `med 321 < 350 DC` / `high 330 <= 400 DC`, `1P Prims <= 350.8k <= 360k`, `VRAM 211.2-219.6 MB <= 230 MB`), fixed `10/10` `world_vn/*_orm.png` + glossy Fresnel river water, 1P `CockpitDayFillLight` + curved `WindshieldFxOverlay` wiped by Crossed-X wipers, Studio Hangar Sky IBL in `Garage3DTurntable` (`70 DC`), `73/73` prewarmed shaders, `3x` loop `0.00 MB` drift, `20/20` Headless CI + `6/6` Python gates PASS (`Base assets = 31.72 MB GREEN`), `0` leaks.
+> **Current State:** `v0.2.4` Build `30` (`BSVN-024-SEAMLESS` Seamless Unified Terrain, Zero-Overlap Curved Junctions, Sealed MSE Approaches & Bridge Abutments, and Building Plinths Overhaul + `pack_rt01_saigon_dalat.pck` `v0.2.4` `61.72 MB`) **DONE — SHIPPED** (Unanimous 3-Pillar Read-Only QA **`PASS` / `PASS_WITH_P2` / `PASS`**, `0` P0 / `0` P1)!
+> **Active Milestone (`NEXT — v0.2.5`):** **`BSVN-025` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200`)** — queued after Founder field-tests `v0.2.4` Build `30` + `pack_rt01_saigon_dalat.pck` `v0.2.4` on iPhone!
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,21 +25,27 @@
 ---
 
 ## Ready
-- **`BSVN-024` (`v0.2.4`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` after `v0.2.3` Build `29` + `pack_rt01_saigon_dalat.pck` Founder iPhone field test).
+- **`BSVN-025` (`v0.2.5`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` after `v0.2.4` Build `30` + `pack_rt01_saigon_dalat.pck` Founder iPhone field test).
 
 ---
 
 ## In Progress
-- *(Empty — `BSVN-0128-TOE3-GRAPHICS` `v0.1.28` Build `28` achieved unanimous Round 1 3-Pillar Read-Only QA Sign-Off! Ready for Founder release approval.)*
+- *(Empty — `v0.2.4` Build `30` shipped cleanly; awaiting Founder iPhone field test before launching `BSVN-025` `seg_02`.)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-0128-TOE3-GRAPHICS` `v0.1.28` Build `28` achieved unanimous Round 1 3-Pillar Read-Only QA Sign-Off **`PASS_WITH_P2` / `PASS` / `PASS`**!)*
+- *(Empty — `BSVN-024-SEAMLESS` cleared unanimous 3-Pillar Read-Only QA `PASS` / `PASS_WITH_P2` / `PASS`.)*
 
 ---
 
 ## Done (Recent `v0.1.28` & `v0.2.x` Releases — Full `v0.0.0`..`v0.1.27` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-024-SEAMLESS` (`v0.2.4`, iOS Build `30` / Android `versionCode 30` + `pack_rt01_saigon_dalat.pck` `v0.2.4` — 2026-12-27) — Seamless Unified Terrain, Zero-Overlap Curved Junctions, Sealed MSE Approaches & Bridge Abutments, and Building Plinths Overhaul across all `5.20 km` of `seg_01` (Preserving 100% of `v0.2.3` TOE3 Graphics & `147` GLBs; Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS_WITH_P2` / `PASS`):**
+  - **Map Engine v2 Seamless Architecture (`world/map/{DemTerrainMesher,UrbanGroundLotMesher,RoadJunctionMesher,RiverBridgeBuilder,SectorBuilder,BuildingPlinthMesher,SectorAssetBatcher}.gd`, ALL `13/13` `<= 500` L):** Unified `8m/16m` adaptive DEM (`0` collision holes, waterfront road/quay priority over river carve, non-bridge ramp ceiling clamp eliminating all DEM pokes); default slope-conforming `paved_lots` (`103` slope-conforming + `36` `flat_terrace` with `1:1` `UrbanFlatTerraceCollision` & deep seawalls, closing `BUG-V022-P2-03`); `RoadJunctionMesher.gd` (`46` curved `junction_aprons`, `0` same-grade road overlaps down from `894`, `max_step = 10.5 mm`, unified 360-deg `sr_vungtau_roundabout_ring` with `zone_id` & `40 km/h`, automatic precast MSE walls + soffits + `1.30 m` deck-edge containment colliders); sealed `8.5 m` metric-UV solid concrete bridge abutments + `10.5 m` wing-walls (`0%` reverse-angle skybox void, `36/36` parapet-seated lamps); `BuildingPlinthMesher.gd` (`704/704` buildings reseated, `+0` VRAM, `0` physics); permanent `[MAP_SEAM]` CI gate (`static_audit.py` + `test_studio_guards.py` `37/37`) & `test_v024_seamless_terrain_junctions.gd` (`21/21` Headless CI); repacked `pack_rt01_saigon_dalat.pck` (`64,719,564 B` / `61.72 MB`, SHA-256 `94cfe8f6...`, Base `assets = 31.72 MB GREEN`).
+  - **Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; closed `AUDIT-V024-P1-01` & `AUDIT-V024-P2-01..03`; `static_audit.py` `0` errors, `test_studio_guards.py` `37/37`, exact byte/SHA-256 PCK parity).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1, `1` minor cosmetic P2 `BUG-V024-P2-01`; closed `BUG-V024-P1-01/02`; `1280x720` `med 335 / high 338 DC`, `1560x720` `med 343 < 350 / high 346 <= 400 DC`, `1P Prims <= 357.6k <= 360k`, `VRAM <= 217.97 MB <= 230 MB`, `0/2,268` self-culling on Near/Med, `17/17` PNGs inspected via `read_file` by QA + Producer).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new P2; closed `SCEN-v0.2.4-P1-01/02` & `SCEN-v0.2.4-P2-01`; `0/32` edge DEM pokes `max_dy = +0.000 m`, elevated West approach `max_lat = 9.74 m <= 11.2 m` `min_y = 12.69 m` `min_up = 0.999`, `5.20 km` main drive + West/East U-turns + `478.8 deg` Vung Tau roundabout `HP = 1.000`, `3x` loop `0.00 MB` drift, real `64,719,564 B` `.pck` lifecycle, `14/14` R1+R2 PNGs inspected via `read_file` by QA + Producer, `0` leaks).
 - **`BSVN-023-GFX` (`v0.2.3`, iOS Build `29` / Android `versionCode 29` + `pack_rt01_saigon_dalat.pck` `v0.2.3` — 2026-12-27) — TOE3-Grade Graphics, Lighting, Road Surface, Selective Roadside Shadows, World PBR, 1P Windshield Rain/Wiper FX & Studio Garage IBL Update atop 100% of `v0.2.2` `seg_01` (re-tagged from `v0.1.28` -> `v0.2.3` for SideStore semver update visibility; Unanimous Round 1 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS` / `PASS`):**
   - **5-Shard Parallel Wave (`render_v017_skyboxes.py`, `build_v017_world_textures.py`, `calibrate_v0128_world_vn_pbr.py`, `world/env/*`, `world/road/*`, `world/map/*`, `shaders/vn_{tropical_sky,road_asphalt,road_markings,river_water,terrain_splat*,horizon_25d,windshield_fx}.gdshader`, `gameplay/{vehicle/BusMaterialCalibrator,CockpitAnimator,BusController}.gd`, `ui/menu/Garage3DTurntable.gd`, `scenes/boot/ShaderPrewarmer.gd`):** Eliminated silvery-grey haze across Day/Sunset/Night skies & lighting (`sun 2.15`, `amb 0.28`, `AP 0.42`, `PSSM 106 m`); dark basalt asphalt (`luma 0.234`) + wheel-track rutting + tangent-free `vn_road_markings.gdshader` + high-contrast mirror puddles; 2-tier selective roadside shadows (`medium` trees/palms `< 350 DC` / `high` trees + Belt-1 shophouses/canopies/gantries/containers `<= 400 DC`, `<= 360k` 1P prims); fixed `10/10` `world_vn/*_orm.png` (`Metallic=0` on walls/concrete/glass) + cohesive terracotta brick pavers + glossy Fresnel river water; untouched `mat_cpv2_*` + shadowless 1P `CockpitDayFillLight` + 1P curved `60`-tri `WindshieldFxOverlay` wiped by Crossed-X wipers (`0` DC in 3P/Mirrors/PhotoMode); procedural Studio Hangar Sky IBL in `Garage3DTurntable` (`70 DC`, `1.12%` clip); `73/73` prewarmed shaders; re-baked `rt00` + `rt01` & repacked `pack_rt01_saigon_dalat.pck` (`v0.2.3`, `64,199,244 B` / `61.23 MB`, `Base assets = 31.72 MB GREEN`).
   - **Unanimous Round 1 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**

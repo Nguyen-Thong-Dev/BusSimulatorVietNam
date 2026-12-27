@@ -251,12 +251,13 @@ def main() -> int:
             {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "build_seg01_km99.py"), "Content": "# km99\n"}}},
             "deny",
         ),
-        (
+    ]
+    if os.path.isdir(os.path.join(REPO_ROOT, "_staging", "geo")):
+        cases.append((
             "Stage A Live Repo: ALLOW surveyed Stage 3 (build_seg01_km03.py)",
             {"toolCall": {"name": "edit_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "build_seg01_km03.py"), "Target": "a", "Replacement": "b"}}},
             "allow",
-        ),
-    ]
+        ))
     for label, payload, expected in cases:
         res = run_hook(payload)
         check(label, res.get("decision") == expected, f"got={res}")
@@ -383,14 +384,100 @@ def main() -> int:
         sa._check_real_map_standard(errs, repo_root=sb)
         check("Static Audit: PASS cleanly on GitHub Actions CI (no _staging/ directory)", len(errs) == 0, str(errs))
 
-    # 5. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s)
-    p_fail = subprocess.run(
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", WRAPPER_PS1, "-TimeoutSec", "15"],
-        capture_output=True,
-        text=True,
-        timeout=15,
+    # 5. static_audit.py v0.2.4 Seamless Map Geometry Gate Unit Tests ([MAP_SEAM])
+    def _make_seamless_sector(branch_start_x: float = 8.0, apron_edge_y: float = 10.0, lots=None) -> dict:
+        return {
+            "sector_id": "seg_test_seamless",
+            "seam_audit_version": 2,
+            "road_graph": {
+                "edges": [
+                    {
+                        "id": "e_main",
+                        "width_m": 12.0,
+                        "bridge": False,
+                        "control_points": [[0.0, 10.0, 0.0, 0.0], [0.0, 10.0, -30.0, 0.0], [0.0, 10.0, -60.0, 0.0]],
+                    },
+                    {
+                        "id": "e_branch",
+                        "width_m": 8.0,
+                        "bridge": False,
+                        "control_points": [[branch_start_x, 10.0, -30.0, 0.0], [23.0, 10.0, -30.0, 0.0], [38.0, 10.0, -30.0, 0.0]],
+                    },
+                ],
+            },
+            "junction_aprons": [
+                {
+                    "id": "apron_branch_01",
+                    "material": "asphalt",
+                    "polygon_xyz": [
+                        [6.0, apron_edge_y, -24.0],
+                        [6.0, apron_edge_y, -36.0],
+                        [8.0, 10.0, -34.0],
+                        [8.0, 10.0, -26.0],
+                    ],
+                },
+            ],
+            "paved_lots": (
+                lots
+                if lots is not None
+                else [
+                    {"id": "lot_terrace", "flat_terrace": True, "skirt_m": 1.2},
+                    {"id": "lot_draped", "flat_terrace": False},
+                ]
+            ),
+        }
+
+    # 5a. Negative 1: Two overlapping same-grade road edges -> FAIL with [MAP_SEAM]
+    seam_errs = []
+    sa._check_seamless_v2_geometry(_make_seamless_sector(branch_start_x=0.0), "test_overlap.json", seam_errs)
+    check(
+        "Static Audit Seamless: FAIL on overlapping same-grade road edges ([MAP_SEAM])",
+        any("[MAP_SEAM]" in e and "overlap" in e.lower() for e in seam_errs),
+        str(seam_errs),
     )
-    check("run_godot_guarded.ps1 missing -GodotArgs exits 2 immediately", p_fail.returncode == 2, f"rc={p_fail.returncode}")
+
+    # 5b. Negative 2: junction_apron with 0.15 m vertical step cliff -> FAIL with [MAP_SEAM]
+    seam_errs = []
+    sa._check_seamless_v2_geometry(_make_seamless_sector(apron_edge_y=10.15), "test_cliff.json", seam_errs)
+    check(
+        "Static Audit Seamless: FAIL on junction_apron 0.15m vertical step cliff ([MAP_SEAM])",
+        any("[MAP_SEAM]" in e and "vertical" in e.lower() for e in seam_errs),
+        str(seam_errs),
+    )
+
+    # 5c. Negative 3: paved_lot missing explicit boolean flat_terrace -> FAIL with [MAP_SEAM]
+    seam_errs = []
+    sa._check_seamless_v2_geometry(
+        _make_seamless_sector(lots=[{"id": "lot_untagged", "skirt_m": 1.0}]),
+        "test_lot.json",
+        seam_errs,
+    )
+    check(
+        "Static Audit Seamless: FAIL when paved_lot lacks explicit boolean flat_terrace ([MAP_SEAM])",
+        any("[MAP_SEAM]" in e and "flat_terrace" in e for e in seam_errs),
+        str(seam_errs),
+    )
+
+    # 5d. Positive 4: Valid trimmed seam_audit_version=2 sector -> PASS 0 errors
+    seam_errs = []
+    sa._check_seamless_v2_geometry(_make_seamless_sector(), "test_valid.json", seam_errs)
+    check(
+        "Static Audit Seamless: PASS valid trimmed seam_audit_version=2 sector (0 errors)",
+        len(seam_errs) == 0,
+        str(seam_errs),
+    )
+
+    # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
+    if shutil.which("powershell"):
+        p_fail = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", WRAPPER_PS1, "-TimeoutSec", "15"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        check("run_godot_guarded.ps1 missing -GodotArgs exits 2 immediately", p_fail.returncode == 2, f"rc={p_fail.returncode}")
+    else:
+        check("run_godot_guarded.ps1 PowerShell check skipped cleanly on non-Windows host", True)
 
     print(f"=== STUDIO GUARD SUMMARY: PASSED={passed} FAILED={failed} ===")
     return 0 if failed == 0 else 1

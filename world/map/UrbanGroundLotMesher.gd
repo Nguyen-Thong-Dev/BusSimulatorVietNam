@@ -1,17 +1,24 @@
 extends RefCounted
 
-# Urban Ground Lots & Scenic Visual Roads Mesher for Real-World Map Engine v2 (v0.2.2).
-# Builds unified 260 m 2D-tiled visual-only layers under "UrbanGroundLayers"
-# (SHADOW_CASTING_SETTING_OFF, 0 physics collision, 0 orphan leaks, bsvn_mat_key rebindable):
-#   (A) paved_lots   : Concrete forecourts, brick aprons, asphalt yards, port quays & plazas
-#                      with downward anti-float skirts & crisp safety/parking/container markings.
-#   (B) scenic_roads : Visual-only hem alleys, Belt-2 collectors & 220-280 m deep continuations
-#                      with optional 13 cm curbs, 2.2 m brick sidewalks, -0.45 m apron skirts
-#                      & QCVN lane markings.
+# Urban Ground Lots & Scenic Visual Roads Mesher for Real-World Map Engine v2 (v0.2.4).
+# Builds unified 260 m 2D-tiled layers under "UrbanGroundLayers"
+# (SHADOW_CASTING_SETTING_OFF, 0 orphan leaks, bsvn_mat_key rebindable):
+#   (A) paved_lots   :
+#       - Slope-Conforming Mode (DEFAULT): subdivides tris <= 12 m (depth < 8), samples
+#         y = sample_ground_y + 0.085 m, 0.38 m ground-tucked perimeter skirt, and <= 8 m
+#         subdivided markings at sample_ground_y + 0.110 m (0 hovering cliffs, 0 grass bleed).
+#       - Flat Terrace Mode (flat_terrace == true or port_quay): exact level top_y, deep
+#         concrete retaining/seawall skirt (>= 3.5 m below riverbed/water), and ONE unified
+#         StaticBody3D ("UrbanFlatTerraceCollision", LAYER_ROAD_TERRAIN) for zero wheel sink.
+#   (B) scenic_roads : Visual-only hem alleys, Belt-2 collectors & deep urban continuations
+#                      lifted cleanly +0.080 m above the stamped Unified Surface Field with
+#                      13 cm curbs, 2.2 m brick sidewalks, -0.45 m aprons & QCVN markings.
 
 const _GC := preload("res://core/GameConstants.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const TILE_SIZE_M: float = 260.0; const VIS_LOTS_M: float = 380.0; const VIS_MARKINGS_M: float = 300.0
-const MARK_LIFT_M: float = 0.025; const CURB_H_M: float = 0.13; const CURB_BEVEL_M: float = 0.12; const CURB_TOP_M: float = 0.14
+const MARK_LIFT_M: float = 0.025; const LOT_CONFORM_SUBDIV_M: float = 12.0; const LOT_CONFORM_LIFT_M: float = 0.085
+const LOT_CONFORM_MARK_LIFT_M: float = 0.110; const LOT_CONFORM_SKIRT_DROP_M: float = 0.38; const MARK_SUBDIV_M: float = 8.0
+const SCENIC_LIFT_M: float = 0.080; const CURB_H_M: float = 0.13; const CURB_BEVEL_M: float = 0.12; const CURB_TOP_M: float = 0.14
 const SIDEWALK_W_M: float = 2.20; const APRON_W_M: float = 1.35; const APRON_DROP_M: float = 0.45
 const SCENIC_STEP_M: float = 8.0; const SKIRT_EDGE_SUBDIV_M: float = 24.0; const LOT_TRI_SUBDIV_M: float = 56.0
 const COL_WHITE: Color = Color(0.95, 0.95, 0.92, 1.0); const COL_YELLOW: Color = Color(0.98, 0.78, 0.12, 1.0)
@@ -24,19 +31,22 @@ func build_urban_ground_layers(parent: Node3D, _sector_id: String, sector_data: 
 	if not stats.has("estimated_world_draw_calls"): stats["estimated_world_draw_calls"] = 0
 	var mats: Dictionary = _resolve_materials(road_mats)
 	var buckets: Dictionary = {"conc": {}, "brick": {}, "asph": {}, "curb": {}, "mark": {}}
+	var flat_col_faces: PackedVector3Array = PackedVector3Array()
 	var acc: Dictionary = {"aabb": AABB(), "has_aabb": false, "tris": 0}
-	_build_paved_lots(sector_data, dem_mesher, buckets, acc)
+	_build_paved_lots(sector_data, dem_mesher, buckets, flat_col_faces, acc)
 	_build_scenic_roads(sector_data, dem_mesher, buckets, acc)
-	_commit_chunks(buckets["conc"] as Dictionary, mats["yard_concrete"] as Material, "yard_concrete", "UrbanGround_Concrete", root, VIS_LOTS_M, true, stats)
-	_commit_chunks(buckets["brick"] as Dictionary, mats["vn_brick_sidewalk"] as Material, "vn_brick_sidewalk", "UrbanGround_Brick", root, VIS_LOTS_M, true, stats)
-	_commit_chunks(buckets["asph"] as Dictionary, mats["asphalt"] as Material, "asphalt", "UrbanGround_Asphalt", root, VIS_LOTS_M, true, stats)
+	_commit_chunks(buckets["conc"] as Dictionary, mats["yard_concrete"] as Material, "yard_concrete", "UrbanGround_Concrete", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(buckets["brick"] as Dictionary, mats["vn_brick_sidewalk"] as Material, "vn_brick_sidewalk", "UrbanGround_Brick", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(buckets["asph"] as Dictionary, mats["asphalt"] as Material, "asphalt", "UrbanGround_Asphalt", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
 	_commit_chunks(buckets["curb"] as Dictionary, mats["curb"] as Material, "curb", "UrbanGround_Curb", root, VIS_LOTS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
 	_commit_chunks(buckets["mark"] as Dictionary, mats["markings"] as Material, "markings", "UrbanGround_Markings", root, VIS_MARKINGS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	if flat_col_faces.size() >= 3:
+		_Mesher.add_concave_collision_body(root, "UrbanFlatTerraceCollision", flat_col_faces, _GC.LAYER_ROAD_TERRAIN)
 	stats["urban_ground_triangles"] = int(stats.get("urban_ground_triangles", 0)) + int(acc["tris"])
 	return (acc["aabb"] as AABB) if bool(acc["has_aabb"]) else AABB()
 
-# (A) Paved Lots (Forecourts, Brick Aprons, Asphalt Yards, Port Quays, Commercial Plazas)
-func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictionary, acc: Dictionary) -> void:
+# (A) Paved Lots (Slope-Conforming Default + Flat Terrace Mode w/ StaticBody3D Collision)
+func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictionary, flat_col_faces: PackedVector3Array, acc: Dictionary) -> void:
 	var raw_lots: Variant = sector_data.get("paved_lots", [])
 	if not (raw_lots is Array) or (raw_lots as Array).is_empty(): return
 	var conc_c: Dictionary = buckets["conc"] as Dictionary; var brick_c: Dictionary = buckets["brick"] as Dictionary
@@ -49,8 +59,9 @@ func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictio
 		if poly.size() < 3: continue
 		var kind: String = str(d.get("kind", "concrete_forecourt")).strip_edges().to_lower()
 		var marking: String = str(d.get("marking", "none")).strip_edges().to_lower()
-		var skirt_m: float = maxf(0.15, float(d.get("skirt_m", 3.5 if kind == "port_quay" else 0.55)))
-		var top_y: float = float(d["y"]) if d.has("y") else _resolve_lot_top_y(poly, dem)
+		var is_flat: bool = bool(d.get("flat_terrace", kind == "port_quay"))
+		var skirt_m: float = maxf(3.5, float(d.get("skirt_m", 3.5))) if is_flat else LOT_CONFORM_SKIRT_DROP_M
+		var top_y: float = (float(d["y"]) if d.has("y") else _resolve_lot_top_y(poly, dem)) if is_flat else 0.0
 		var surf_c: Dictionary = conc_c; var uv_sc: float = 1.0 / 5.5; var top_col: Color = Color(0.96, 0.96, 0.95, 1.0)
 		if kind == "brick_apron": surf_c = brick_c; uv_sc = 1.0; top_col = Color(0.98, 0.96, 0.95, 1.0)
 		elif kind == "commercial_plaza": surf_c = brick_c; uv_sc = 1.0; top_col = Color(0.96, 0.95, 0.92, 1.0)
@@ -58,82 +69,107 @@ func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictio
 		elif kind == "port_quay": surf_c = conc_c; uv_sc = 1.0 / 5.5; top_col = Color(0.86, 0.85, 0.82, 1.0)
 		var tris_idx: PackedInt32Array = Geometry2D.triangulate_polygon(poly)
 		if tris_idx.size() < 3: continue
-		var ti: int = 0
+		var y_cache: Dictionary = {}; var ti: int = 0
 		while ti + 2 < tris_idx.size():
-			_emit_lot_top_tri(surf_c, poly[tris_idx[ti]], poly[tris_idx[ti + 1]], poly[tris_idx[ti + 2]], top_y, uv_sc, top_col, acc, 0)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly[tris_idx[ti]], poly[tris_idx[ti + 1]], poly[tris_idx[ti + 2]], is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, 0)
 			ti += 3
 		var out_sign: float = 1.0 if _poly_signed_area2(poly) >= 0.0 else -1.0
-		_emit_lot_skirt(surf_c, poly, top_y, skirt_m, uv_sc, top_col, out_sign, dem, acc)
-		if kind == "port_quay" or marking == "container_lanes": _emit_quay_container_markings(mark_c, poly, top_y + MARK_LIFT_M, out_sign, acc)
-		elif marking == "parking_bays": _emit_parking_bay_markings(mark_c, poly, top_y + MARK_LIFT_M, out_sign, acc)
-		elif marking == "curb_border": _emit_lot_curb_border(curb_c, mark_c, poly, top_y, out_sign, acc)
+		_emit_lot_skirt(surf_c, poly, is_flat, kind == "port_quay", top_y, skirt_m, uv_sc, top_col, out_sign, dem, y_cache, acc)
+		if kind == "port_quay" or marking == "container_lanes": _emit_quay_container_markings(mark_c, poly, is_flat, top_y + MARK_LIFT_M, out_sign, dem, acc)
+		elif marking == "parking_bays": _emit_parking_bay_markings(mark_c, poly, is_flat, top_y + MARK_LIFT_M, out_sign, dem, acc)
+		elif marking == "curb_border": _emit_lot_curb_border(curb_c, mark_c, poly, is_flat, top_y, out_sign, dem, acc)
 
-func _emit_lot_top_tri(surf_c: Dictionary, a2: Vector2, b2: Vector2, c2: Vector2, top_y: float, uv_sc: float, top_col: Color, acc: Dictionary, depth: int) -> void:
-	if depth < 2 and maxf(a2.distance_to(b2), maxf(b2.distance_to(c2), c2.distance_to(a2))) > LOT_TRI_SUBDIV_M:
-		var mab: Vector2 = (a2 + b2) * 0.5; var mbc: Vector2 = (b2 + c2) * 0.5; var mca: Vector2 = (c2 + a2) * 0.5
-		_emit_lot_top_tri(surf_c, a2, mab, mca, top_y, uv_sc, top_col, acc, depth + 1)
-		_emit_lot_top_tri(surf_c, mab, b2, mbc, top_y, uv_sc, top_col, acc, depth + 1)
-		_emit_lot_top_tri(surf_c, mca, mbc, c2, top_y, uv_sc, top_col, acc, depth + 1)
-		_emit_lot_top_tri(surf_c, mab, mbc, mca, top_y, uv_sc, top_col, acc, depth + 1)
+func _emit_lot_top_tri(surf_c: Dictionary, flat_col_faces: PackedVector3Array, a2: Vector2, b2: Vector2, c2: Vector2, is_flat: bool, top_y: float, dem: RefCounted, y_cache: Dictionary, uv_sc: float, top_col: Color, acc: Dictionary, depth: int) -> void:
+	var lab: float = a2.distance_to(b2); var lbc: float = b2.distance_to(c2); var lca: float = c2.distance_to(a2)
+	var max_edge: float = maxf(lab, maxf(lbc, lca))
+	if depth < (4 if is_flat else 8) and max_edge > (LOT_TRI_SUBDIV_M if is_flat else LOT_CONFORM_SUBDIV_M):
+		if lab >= lbc and lab >= lca:
+			var m: Vector2 = (a2 + b2) * 0.5
+			_emit_lot_top_tri(surf_c, flat_col_faces, a2, m, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, m, b2, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+		elif lbc >= lca:
+			var m: Vector2 = (b2 + c2) * 0.5
+			_emit_lot_top_tri(surf_c, flat_col_faces, a2, b2, m, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, a2, m, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+		else:
+			var m: Vector2 = (c2 + a2) * 0.5
+			_emit_lot_top_tri(surf_c, flat_col_faces, a2, b2, m, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, m, b2, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
 		return
 	var st: SurfaceTool = _get_st(surf_c, _tile_key((a2.x + b2.x + c2.x) / 3.0, (a2.y + b2.y + c2.y) / 3.0))
-	var va: Vector3 = Vector3(a2.x, top_y, a2.y); var vb: Vector3 = Vector3(b2.x, top_y, b2.y); var vc: Vector3 = Vector3(c2.x, top_y, c2.y)
+	var ya: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, a2.x, a2.y) + LOT_CONFORM_LIFT_M)
+	var yb: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, b2.x, b2.y) + LOT_CONFORM_LIFT_M)
+	var yc: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, c2.x, c2.y) + LOT_CONFORM_LIFT_M)
+	var va: Vector3 = Vector3(a2.x, ya, a2.y); var vb: Vector3 = Vector3(b2.x, yb, b2.y); var vc: Vector3 = Vector3(c2.x, yc, c2.y)
 	if (va - vc).cross(va - vb).dot(Vector3.UP) >= 0.0:
 		_Mesher.push_tri_st(st, va, vb, vc, a2 * uv_sc, b2 * uv_sc, c2 * uv_sc, top_col, top_col, top_col)
+		if is_flat: flat_col_faces.append(va); flat_col_faces.append(vb); flat_col_faces.append(vc)
 	else:
 		_Mesher.push_tri_st(st, va, vc, vb, a2 * uv_sc, c2 * uv_sc, b2 * uv_sc, top_col, top_col, top_col)
+		if is_flat: flat_col_faces.append(va); flat_col_faces.append(vc); flat_col_faces.append(vb)
 	_expand_pt(acc, va); _expand_pt(acc, vb); _expand_pt(acc, vc); acc["tris"] = int(acc["tris"]) + 1
 
-func _emit_lot_skirt(surf_c: Dictionary, poly: PackedVector2Array, top_y: float, skirt_m: float, uv_sc: float, top_col: Color, out_sign: float, dem: RefCounted, acc: Dictionary) -> void:
+func _emit_lot_skirt(surf_c: Dictionary, poly: PackedVector2Array, is_flat: bool, is_quay: bool, top_y: float, skirt_m: float, uv_sc: float, top_col: Color, out_sign: float, dem: RefCounted, y_cache: Dictionary, acc: Dictionary) -> void:
 	var n: int = poly.size(); var c_top: Color = _shade(top_col, 0.82); var c_bot: Color = _shade(top_col, 0.62)
-	var max_drop: float = maxf(skirt_m, 4.5); var u_acc: float = 0.0
+	var max_drop: float = maxf(skirt_m, 7.5); var u_acc: float = 0.0
+	var edge_step: float = SKIRT_EDGE_SUBDIV_M if is_flat else LOT_CONFORM_SUBDIV_M
+	var water_floor: float = (_get_water_y(dem) - 2.6) if is_quay else INF
 	for i: int in range(n):
 		var p0: Vector2 = poly[i]; var p1: Vector2 = poly[(i + 1) % n]; var seg: Vector2 = p1 - p0; var slen: float = seg.length()
 		if slen < 0.15: continue
 		var dir: Vector2 = seg / slen; var out_n: Vector3 = Vector3(dir.y * out_sign, 0.0, -dir.x * out_sign).normalized()
-		var n_sub: int = maxi(1, int(ceil(slen / SKIRT_EDGE_SUBDIV_M)))
+		var n_sub: int = maxi(1, int(ceil(slen / edge_step)))
 		for k: int in range(n_sub):
 			var a2: Vector2 = p0.lerp(p1, float(k) / float(n_sub)); var b2: Vector2 = p0.lerp(p1, float(k + 1) / float(n_sub))
-			var sub_l: float = a2.distance_to(b2); var gy_min: float = minf(_sample_ground_y(dem, a2.x, a2.y), _sample_ground_y(dem, b2.x, b2.y))
-			var drop: float = clampf(maxf(skirt_m, top_y - gy_min + 0.30), skirt_m, max_drop); var bot_y: float = top_y - drop
+			var sub_l: float = a2.distance_to(b2)
+			var gya: float = _sample_ground_cached(dem, y_cache, a2.x, a2.y); var gyb: float = _sample_ground_cached(dem, y_cache, b2.x, b2.y)
+			var ta_y: float; var tb_y: float; var ba_y: float; var bb_y: float; var drop_v: float
+			if is_flat:
+				var ref_bot: float = minf(minf(gya, gyb) - 0.35, water_floor)
+				drop_v = clampf(maxf(skirt_m, top_y - ref_bot), skirt_m, max_drop)
+				ta_y = top_y; tb_y = top_y; ba_y = top_y - drop_v; bb_y = top_y - drop_v
+			else:
+				ta_y = gya + LOT_CONFORM_LIFT_M; tb_y = gyb + LOT_CONFORM_LIFT_M
+				ba_y = gya - LOT_CONFORM_SKIRT_DROP_M; bb_y = gyb - LOT_CONFORM_SKIRT_DROP_M
+				drop_v = LOT_CONFORM_LIFT_M + LOT_CONFORM_SKIRT_DROP_M
 			var st: SurfaceTool = _get_st(surf_c, _tile_key(0.5 * (a2.x + b2.x), 0.5 * (a2.y + b2.y)))
-			var v0: Vector3 = Vector3(a2.x, top_y, a2.y); var v1: Vector3 = Vector3(b2.x, top_y, b2.y)
-			var v2: Vector3 = Vector3(b2.x, bot_y, b2.y); var v3: Vector3 = Vector3(a2.x, bot_y, a2.y)
-			_Mesher.add_quad_oriented(st, v0, v1, v2, v3, Vector2(u_acc * uv_sc, 0.0), Vector2((u_acc + sub_l) * uv_sc, 0.0), Vector2((u_acc + sub_l) * uv_sc, drop * uv_sc), Vector2(u_acc * uv_sc, drop * uv_sc), c_top, c_top, c_bot, c_bot, out_n)
+			var v0: Vector3 = Vector3(a2.x, ta_y, a2.y); var v1: Vector3 = Vector3(b2.x, tb_y, b2.y)
+			var v2: Vector3 = Vector3(b2.x, bb_y, b2.y); var v3: Vector3 = Vector3(a2.x, ba_y, a2.y)
+			_Mesher.add_quad_oriented(st, v0, v1, v2, v3, Vector2(u_acc * uv_sc, 0.0), Vector2((u_acc + sub_l) * uv_sc, 0.0), Vector2((u_acc + sub_l) * uv_sc, drop_v * uv_sc), Vector2(u_acc * uv_sc, drop_v * uv_sc), c_top, c_top, c_bot, c_bot, out_n)
 			_expand_quad(acc, v0, v1, v2, v3); u_acc += sub_l
 
-func _emit_quay_container_markings(mark_c: Dictionary, poly: PackedVector2Array, y_m: float, out_sign: float, acc: Dictionary) -> void:
-	_emit_inset_perimeter_stripe(mark_c, poly, y_m, out_sign, 0.55, 0.28, COL_YELLOW, acc)
+func _emit_quay_container_markings(mark_c: Dictionary, poly: PackedVector2Array, is_flat: bool, y_m: float, out_sign: float, dem: RefCounted, acc: Dictionary) -> void:
+	_emit_inset_perimeter_stripe(mark_c, poly, is_flat, y_m, out_sign, 0.55, 0.28, COL_YELLOW, dem, acc)
 	var axes: Array = _poly_major_axes(poly); var orig: Vector2 = axes[0] as Vector2; var e_u: Vector2 = axes[1] as Vector2; var e_v: Vector2 = axes[2] as Vector2
 	var u0: float = float(axes[3]) + 2.2; var u1: float = float(axes[4]) - 2.2; var v0: float = float(axes[5]) + 2.2; var v1: float = float(axes[6]) - 2.2
 	if u1 - u0 < 6.0 or v1 - v0 < 4.0: return
 	var u_cur: float = u0
 	while u_cur <= u1 + 0.1:
-		_emit_clipped_stripe(mark_c, poly, orig + e_u * u_cur + e_v * v0, orig + e_u * u_cur + e_v * v1, y_m, 0.18, COL_YELLOW, acc)
+		_emit_clipped_stripe(mark_c, poly, orig + e_u * u_cur + e_v * v0, orig + e_u * u_cur + e_v * v1, is_flat, y_m, 0.18, COL_YELLOW, dem, acc)
 		u_cur += 13.5
 	var v_cur: float = v0
 	while v_cur <= v1 + 0.1:
-		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * v_cur, orig + e_u * u1 + e_v * v_cur, y_m, 0.16, COL_WHITE, acc)
+		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * v_cur, orig + e_u * u1 + e_v * v_cur, is_flat, y_m, 0.16, COL_WHITE, dem, acc)
 		v_cur += 6.4
 
-func _emit_parking_bay_markings(mark_c: Dictionary, poly: PackedVector2Array, y_m: float, out_sign: float, acc: Dictionary) -> void:
-	_emit_inset_perimeter_stripe(mark_c, poly, y_m, out_sign, 0.45, 0.16, COL_WHITE, acc)
+func _emit_parking_bay_markings(mark_c: Dictionary, poly: PackedVector2Array, is_flat: bool, y_m: float, out_sign: float, dem: RefCounted, acc: Dictionary) -> void:
+	_emit_inset_perimeter_stripe(mark_c, poly, is_flat, y_m, out_sign, 0.45, 0.16, COL_WHITE, dem, acc)
 	var axes: Array = _poly_major_axes(poly); var orig: Vector2 = axes[0] as Vector2; var e_u: Vector2 = axes[1] as Vector2; var e_v: Vector2 = axes[2] as Vector2
 	var u0: float = float(axes[3]) + 1.6; var u1: float = float(axes[4]) - 1.6; var v0: float = float(axes[5]) + 1.4; var v1: float = float(axes[6]) - 1.4
 	if u1 - u0 < 5.0 or v1 - v0 < 5.5: return
 	var bay_d: float = minf(7.2, (v1 - v0) * 0.42); var v_rows: Array[Vector2] = [Vector2(v0, v0 + bay_d)]
 	if v1 - v0 >= bay_d * 2.0 + 5.5: v_rows.append(Vector2(v1 - bay_d, v1))
 	for vr: Vector2 in v_rows:
-		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * vr.x, orig + e_u * u1 + e_v * vr.x, y_m, 0.15, COL_YELLOW, acc)
-		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * vr.y, orig + e_u * u1 + e_v * vr.y, y_m, 0.15, COL_YELLOW, acc)
+		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * vr.x, orig + e_u * u1 + e_v * vr.x, is_flat, y_m, 0.15, COL_YELLOW, dem, acc)
+		_emit_clipped_stripe(mark_c, poly, orig + e_u * u0 + e_v * vr.y, orig + e_u * u1 + e_v * vr.y, is_flat, y_m, 0.15, COL_YELLOW, dem, acc)
 		var u_cur: float = u0
 		while u_cur <= u1 + 0.1:
-			_emit_clipped_stripe(mark_c, poly, orig + e_u * u_cur + e_v * vr.x, orig + e_u * u_cur + e_v * vr.y, y_m, 0.14, COL_WHITE, acc)
+			_emit_clipped_stripe(mark_c, poly, orig + e_u * u_cur + e_v * vr.x, orig + e_u * u_cur + e_v * vr.y, is_flat, y_m, 0.14, COL_WHITE, dem, acc)
 			u_cur += 3.5
 
-func _emit_lot_curb_border(curb_c: Dictionary, mark_c: Dictionary, poly: PackedVector2Array, top_y: float, out_sign: float, acc: Dictionary) -> void:
-	_emit_inset_perimeter_stripe(mark_c, poly, top_y + MARK_LIFT_M, out_sign, 0.34, 0.14, COL_WHITE, acc)
-	var n: int = poly.size()
+func _emit_lot_curb_border(curb_c: Dictionary, mark_c: Dictionary, poly: PackedVector2Array, is_flat: bool, top_y: float, out_sign: float, dem: RefCounted, acc: Dictionary) -> void:
+	_emit_inset_perimeter_stripe(mark_c, poly, is_flat, top_y + MARK_LIFT_M, out_sign, 0.34, 0.14, COL_WHITE, dem, acc)
+	var n: int = poly.size(); var dy: Vector3 = Vector3(0.0, CURB_H_M, 0.0)
 	for i: int in range(n):
 		var p0: Vector2 = poly[i]; var p1: Vector2 = poly[(i + 1) % n]; var seg: Vector2 = p1 - p0; var slen: float = seg.length()
 		if slen < 0.25: continue
@@ -141,11 +177,15 @@ func _emit_lot_curb_border(curb_c: Dictionary, mark_c: Dictionary, poly: PackedV
 		var out_n: Vector3 = Vector3(-in_2.x, 0.0, -in_2.y).normalized(); var n_sub: int = maxi(1, int(ceil(slen / 4.0)))
 		for k: int in range(n_sub):
 			var a2: Vector2 = p0.lerp(p1, float(k) / float(n_sub)); var b2: Vector2 = p0.lerp(p1, float(k + 1) / float(n_sub))
+			var ai2: Vector2 = a2 + in_2 * 0.22; var bi2: Vector2 = b2 + in_2 * 0.22
+			var yao: float = top_y if is_flat else (_sample_ground_y(dem, a2.x, a2.y) + LOT_CONFORM_LIFT_M)
+			var ybo: float = top_y if is_flat else (_sample_ground_y(dem, b2.x, b2.y) + LOT_CONFORM_LIFT_M)
+			var yai: float = top_y if is_flat else (_sample_ground_y(dem, ai2.x, ai2.y) + LOT_CONFORM_LIFT_M)
+			var ybi: float = top_y if is_flat else (_sample_ground_y(dem, bi2.x, bi2.y) + LOT_CONFORM_LIFT_M)
 			var st: SurfaceTool = _get_st(curb_c, _tile_key(0.5 * (a2.x + b2.x), 0.5 * (a2.y + b2.y)))
-			var col: Color = COL_CURB_W if (k % 2 == 0) else COL_CURB_B; var dy: Vector3 = Vector3(0.0, CURB_H_M, 0.0)
-			var ao: Vector3 = Vector3(a2.x, top_y + CURB_H_M, a2.y); var bo: Vector3 = Vector3(b2.x, top_y + CURB_H_M, b2.y)
-			var ai: Vector3 = Vector3(a2.x + in_2.x * 0.22, top_y + CURB_H_M, a2.y + in_2.y * 0.22)
-			var bi: Vector3 = Vector3(b2.x + in_2.x * 0.22, top_y + CURB_H_M, b2.y + in_2.y * 0.22)
+			var col: Color = COL_CURB_W if (k % 2 == 0) else COL_CURB_B
+			var ao: Vector3 = Vector3(a2.x, yao + CURB_H_M, a2.y); var bo: Vector3 = Vector3(b2.x, ybo + CURB_H_M, b2.y)
+			var ai: Vector3 = Vector3(ai2.x, yai + CURB_H_M, ai2.y); var bi: Vector3 = Vector3(bi2.x, ybi + CURB_H_M, bi2.y)
 			_Mesher.add_quad_oriented(st, ao, bo, bi, ai, Vector2.ZERO, Vector2(1.0, 0.0), Vector2(1.0, 0.5), Vector2(0.0, 0.5), col, col, col, col, Vector3.UP)
 			_Mesher.add_quad_oriented(st, ai - dy, bi - dy, bi, ai, Vector2.ZERO, Vector2(1.0, 0.0), Vector2(1.0, 0.5), Vector2(0.0, 0.5), col, col, col, col, -out_n)
 			_Mesher.add_quad_oriented(st, ao - dy, bo - dy, bo, ao, Vector2.ZERO, Vector2(1.0, 0.0), Vector2(1.0, 0.5), Vector2(0.0, 0.5), col, col, col, col, out_n)
@@ -233,17 +273,17 @@ static func _add_dashed_stripe(st: SurfaceTool, pa: Vector3, pb: Vector3, ra: Ve
 		_add_road_stripe(st, pa.lerp(pb, t0), pa.lerp(pb, t1), ra.lerp(rb, t0), ra.lerp(rb, t1), lat, w_m, col, acc)
 
 # Geometry, Polygon & Material Helpers
-func _emit_inset_perimeter_stripe(mark_c: Dictionary, poly: PackedVector2Array, y_m: float, out_sign: float, inset_m: float, width_m: float, col: Color, acc: Dictionary) -> void:
-	var n: int = poly.size()
+func _emit_inset_perimeter_stripe(mark_c: Dictionary, poly: PackedVector2Array, is_flat: bool, y_m: float, out_sign: float, inset_m: float, width_m: float, col: Color, dem: RefCounted, acc: Dictionary) -> void:
+	var n: int = poly.size(); var step_m: float = SKIRT_EDGE_SUBDIV_M if is_flat else MARK_SUBDIV_M
 	for i: int in range(n):
 		var p0: Vector2 = poly[i]; var p1: Vector2 = poly[(i + 1) % n]; var seg: Vector2 = p1 - p0; var slen: float = seg.length()
 		if slen < inset_m * 2.0 + 0.4: continue
 		var dir: Vector2 = seg / slen; var in_2: Vector2 = Vector2(-dir.y * out_sign, dir.x * out_sign)
 		var ea: Vector2 = p0 + dir * inset_m + in_2 * inset_m; var eb: Vector2 = p1 - dir * inset_m + in_2 * inset_m
-		var n_sub: int = maxi(1, int(ceil(ea.distance_to(eb) / SKIRT_EDGE_SUBDIV_M)))
-		for k: int in range(n_sub): _emit_stripe_2d(mark_c, ea.lerp(eb, float(k) / float(n_sub)), ea.lerp(eb, float(k + 1) / float(n_sub)), y_m, width_m, col, acc)
+		var n_sub: int = maxi(1, int(ceil(ea.distance_to(eb) / step_m)))
+		for k: int in range(n_sub): _emit_stripe_2d(mark_c, ea.lerp(eb, float(k) / float(n_sub)), ea.lerp(eb, float(k + 1) / float(n_sub)), is_flat, y_m, width_m, col, dem, acc)
 
-func _emit_clipped_stripe(mark_c: Dictionary, poly: PackedVector2Array, a2: Vector2, b2: Vector2, y_m: float, width_m: float, col: Color, acc: Dictionary) -> void:
+func _emit_clipped_stripe(mark_c: Dictionary, poly: PackedVector2Array, a2: Vector2, b2: Vector2, is_flat: bool, y_m: float, width_m: float, col: Color, dem: RefCounted, acc: Dictionary) -> void:
 	var slen: float = a2.distance_to(b2)
 	if slen < 0.4: return
 	var steps: int = clampi(int(ceil(slen / 4.0)), 2, 32); var in_run: bool = false; var run_a: Vector2 = a2; var prev_p: Vector2 = a2
@@ -251,20 +291,29 @@ func _emit_clipped_stripe(mark_c: Dictionary, poly: PackedVector2Array, a2: Vect
 		var p: Vector2 = a2.lerp(b2, float(k) / float(steps)); var inside: bool = Geometry2D.is_point_in_polygon(p, poly)
 		if inside and not in_run: run_a = p; in_run = true
 		elif (not inside) and in_run:
-			if run_a.distance_to(prev_p) >= 0.6: _emit_stripe_2d(mark_c, run_a, prev_p, y_m, width_m, col, acc)
+			if run_a.distance_to(prev_p) >= 0.6: _emit_stripe_2d(mark_c, run_a, prev_p, is_flat, y_m, width_m, col, dem, acc)
 			in_run = false
 		prev_p = p
-	if in_run and run_a.distance_to(b2) >= 0.6: _emit_stripe_2d(mark_c, run_a, b2, y_m, width_m, col, acc)
+	if in_run and run_a.distance_to(b2) >= 0.6: _emit_stripe_2d(mark_c, run_a, b2, is_flat, y_m, width_m, col, dem, acc)
 
-func _emit_stripe_2d(mark_c: Dictionary, a2: Vector2, b2: Vector2, y_m: float, width_m: float, col: Color, acc: Dictionary) -> void:
+func _emit_stripe_2d(mark_c: Dictionary, a2: Vector2, b2: Vector2, is_flat: bool, y_m: float, width_m: float, col: Color, dem: RefCounted, acc: Dictionary) -> void:
 	var seg: Vector2 = b2 - a2; var slen: float = seg.length()
 	if slen < 0.15: return
 	var perp: Vector2 = Vector2(-seg.y, seg.x) * (width_m * 0.5 / slen)
-	var st: SurfaceTool = _get_st(mark_c, _tile_key(0.5 * (a2.x + b2.x), 0.5 * (a2.y + b2.y)))
-	var v0: Vector3 = Vector3(a2.x - perp.x, y_m, a2.y - perp.y); var v1: Vector3 = Vector3(b2.x - perp.x, y_m, b2.y - perp.y)
-	var v2: Vector3 = Vector3(b2.x + perp.x, y_m, b2.y + perp.y); var v3: Vector3 = Vector3(a2.x + perp.x, y_m, a2.y + perp.y)
-	_Mesher.add_quad_oriented(st, v0, v1, v2, v3, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, Vector3.UP)
-	_expand_quad(acc, v0, v1, v2, v3)
+	var n_sub: int = 1 if is_flat else maxi(1, int(ceil(slen / MARK_SUBDIV_M)))
+	for k: int in range(n_sub):
+		var sa2: Vector2 = a2 if n_sub == 1 else a2.lerp(b2, float(k) / float(n_sub))
+		var sb2: Vector2 = b2 if n_sub == 1 else a2.lerp(b2, float(k + 1) / float(n_sub))
+		var p0: Vector2 = sa2 - perp; var p1: Vector2 = sb2 - perp; var p2: Vector2 = sb2 + perp; var p3: Vector2 = sa2 + perp
+		var y0: float = y_m if is_flat else (_sample_ground_y(dem, p0.x, p0.y) + LOT_CONFORM_MARK_LIFT_M)
+		var y1: float = y_m if is_flat else (_sample_ground_y(dem, p1.x, p1.y) + LOT_CONFORM_MARK_LIFT_M)
+		var y2: float = y_m if is_flat else (_sample_ground_y(dem, p2.x, p2.y) + LOT_CONFORM_MARK_LIFT_M)
+		var y3: float = y_m if is_flat else (_sample_ground_y(dem, p3.x, p3.y) + LOT_CONFORM_MARK_LIFT_M)
+		var st: SurfaceTool = _get_st(mark_c, _tile_key(0.5 * (sa2.x + sb2.x), 0.5 * (sa2.y + sb2.y)))
+		var v0: Vector3 = Vector3(p0.x, y0, p0.y); var v1: Vector3 = Vector3(p1.x, y1, p1.y)
+		var v2: Vector3 = Vector3(p2.x, y2, p2.y); var v3: Vector3 = Vector3(p3.x, y3, p3.y)
+		_Mesher.add_quad_oriented(st, v0, v1, v2, v3, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, Vector3.UP)
+		_expand_quad(acc, v0, v1, v2, v3)
 
 static func _add_road_stripe(st: SurfaceTool, pa: Vector3, pb: Vector3, ra: Vector3, rb: Vector3, lat: float, w_m: float, col: Color, acc: Dictionary) -> void:
 	var hw: float = w_m * 0.5; var dy: Vector3 = Vector3(0.0, MARK_LIFT_M, 0.0)
@@ -289,7 +338,8 @@ static func _parse_scenic_polyline(raw: Variant, dem: RefCounted) -> PackedVecto
 		if pv is Array and (pv as Array).size() >= 2:
 			var a: Array = pv as Array; var has_y: bool = a.size() >= 3
 			var x: float = float(a[0]); var z: float = float(a[2]) if has_y else float(a[1])
-			var p3: Vector3 = Vector3(x, float(a[1]) if has_y else (_sample_ground_y(dem, x, z) + 0.08), z)
+			var gy: float = _sample_ground_y(dem, x, z) + SCENIC_LIFT_M
+			var p3: Vector3 = Vector3(x, maxf(float(a[1]), gy) if has_y else gy, z)
 			if ctrl.is_empty() or (ctrl[ctrl.size() - 1]["p"] as Vector3).distance_squared_to(p3) > 0.09: ctrl.append({"p": p3, "has_y": has_y})
 	if ctrl.size() < 2: return out
 	for i: int in range(ctrl.size() - 1):
@@ -298,7 +348,9 @@ static func _parse_scenic_polyline(raw: Variant, dem: RefCounted) -> PackedVecto
 		var n_sub: int = maxi(1, int(ceil(a3.distance_to(b3) / SCENIC_STEP_M)))
 		for k: int in range(n_sub + 1 if i == ctrl.size() - 2 else n_sub):
 			var p: Vector3 = a3.lerp(b3, float(k) / float(n_sub))
-			if not both_y and k > 0 and k < n_sub: p.y = _sample_ground_y(dem, p.x, p.z) + 0.08
+			if k > 0 and k < n_sub:
+				var gy: float = _sample_ground_y(dem, p.x, p.z) + SCENIC_LIFT_M
+				p.y = maxf(p.y, gy) if both_y else gy
 			out.append(p)
 	return out
 
@@ -377,3 +429,9 @@ static func _expand_pt(acc: Dictionary, p: Vector3) -> void:
 static func _shade(c: Color, mult: float) -> Color: return Color(clampf(c.r * mult, 0.0, 1.0), clampf(c.g * mult, 0.0, 1.0), clampf(c.b * mult, 0.0, 1.0), 1.0)
 static func _sample_ground_y(dem: RefCounted, x: float, z: float) -> float:
 	return float(dem.call("sample_ground_y", x, z)) if (dem != null and dem.has_method("sample_ground_y")) else 0.0
+static func _sample_ground_cached(dem: RefCounted, cache: Dictionary, x: float, z: float) -> float:
+	var k: Vector2i = Vector2i(int(round(x * 10.0)), int(round(z * 10.0)))
+	if not cache.has(k): cache[k] = _sample_ground_y(dem, x, z)
+	return float(cache[k])
+static func _get_water_y(dem: RefCounted) -> float:
+	return float(dem.call("get_water_y_m")) if (dem != null and dem.has_method("get_water_y_m")) else 1.8

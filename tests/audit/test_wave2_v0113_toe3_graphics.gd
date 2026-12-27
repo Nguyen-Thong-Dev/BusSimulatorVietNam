@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		(cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
+		(cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"

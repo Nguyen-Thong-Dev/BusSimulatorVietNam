@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.1` | **Owners:** `eng-world-traffic`, `ld-route-designer`
+> **Active Version:** `0.2.4` | **Owners:** `eng-world-traffic`, `ld-route-designer`
 
 ---
 
@@ -86,3 +86,15 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - `overhead_wires` (`world/map/StreetDetailMesher.gd`): Array of `{ "p0": [x,y,z], "p1": [x,y,z], "sag_m": float, "bundle": bool }` connecting consecutive utility poles with 3 medium-voltage wires + 1 thick sagging black VN telecom cable bundle (`160 m` 2D tiles, `4`-seg catenary, `VIS = 225 m`, `SHADOW_CASTING_SETTING_OFF`).
   - `fences` (`world/map/StreetDetailMesher.gd`): Array of `{ "kind": "bxmd_fence"|"industrial_wall"|"residential_wall", "points_xz": [[x,z], ...], "height_m": float, "collidable": bool }` framing terminal compounds, factories, repair garages, and residential yards logically instead of bare houses on open ground.
   - `road_details` (`world/map/StreetDetailMesher.gd`): Optional `{ "lane_arrows": [...], "box_junctions": [...], "bay_markings": [...], "storm_grates": [...] }` baking painted directional arrows, yellow hatched box junctions, herringbone terminal bus bays, and roadside storm grates (`SHADOW_CASTING_SETTING_OFF`, `0` extra colliders).
+
+---
+
+## 6. `v0.2.4` Seamless Unified Terrain, Zero-Overlap Junctions, Sealed Bridges & Plinths Contract (`seam_audit_version = 2`)
+- **Unified Surface Field (`world/map/DemTerrainMesher.gd` `500` L):** `prepare()` runs once before `_build_road_network`; exposes `sample_base_terrain_y(x, z)` and `get_water_y_m()`. Applies `_apply_river_carve` FIRST so roads, flat port quays, hero pads, scenic roads (`-0.08 m`), and `junction_aprons` (`-0.14 m`, `6 m` taper) override riverbank depressions (preventing waterfront sink). Uses adaptive `8 m` near-road / `16 m` outer DEM with `0` collision holes (`DemNearTerrainCollision`) and no competing shoulder aprons.
+- **Conforming Paved Lots vs Flat Terraces (`world/map/UrbanGroundLotMesher.gd` `437` L):** Every `paved_lots` entry carries an explicit boolean `"flat_terrace"` (`static_audit.py` `[MAP_SEAM]` enforced). Default `false` subdivides triangles (`<= 12 m` longest-edge bisection) conforming cleanly `+0.085 m` above the Unified Surface Field; `true` builds level slabs (plazas, port quays, fuel/repair bays) with deep vertical skirts (`skirt_m >= 5.0 m` on river quays) and `1:1` `UrbanFlatTerraceCollision` (`LAYER_ROAD_TERRAIN`).
+- **Zero-Overlap Curved Junctions & Automatic MSE Approaches (`world/map/RoadJunctionMesher.gd` `360` L + `world/map/SectorBuilder.gd` `492` L):**
+  - `junction_aprons`: Array of `{ "id": String, "material": "asphalt"|"concrete"|"yard_concrete", "polygon_xyz": [[x,y,z], ...], "curb_arcs": [...], "markings": [...] }` baked into `480 m` chunks + `1:1` `RoadJunctionCollision` (`LAYER_ROAD_TERRAIN`); `SectorBuilder.gd` suppresses outer white stripes & straight curbs/barriers cleanly across same-grade branch openings & aprons (`absf(oth["road_y"] - mp.y) < 1.20`).
+  - `ElevatedApproachMSE`: Automatically encloses every non-bridge road segment where `road_y - sample_base_terrain_y > 0.45 m` with precast concrete retaining walls (`-3.5 m` embed), solid bottom soffits, end diaphragms, and `ElevatedApproachMSECollision` (`LAYER_STATIC_PROPS`, incl. `1.30 m` vertical deck-edge containment wall).
+- **Zero-Void Sealed Bridge Abutments (`world/map/RiverBridgeBuilder.gd` `491` L):** Emits closed trapezoidal box-girder start/end diaphragm caps, massive `8.5 m`-long 6-face solid concrete abutments with world-scaled metric UVs (`0.22/m`), and `10.5 m` 6-face wing-walls (auto `0 deg` U-return beside urban frontage roads, `32 deg` flare on riverbanks) overlapping MSE walls (`0%` reverse-angle skybox void).
+- **Batched Concrete Building Foundation Plinths (`world/map/BuildingPlinthMesher.gd` `168` L + `SectorAssetBatcher.gd` `498` L):** Automatically generates `480 m` tiled concrete foundation skirts (`-1.20 m` below uphill/downhill floor, `VISUAL_LAYER_COCKPIT`, `bsvn_mat_key = "median"`, `+0` VRAM, `0` physics cost, skipping drive-through canopies/gantries) sealing all sloped buildings.
+- **Permanent CI & Runtime Regression Gates:** `tools/ci/static_audit.py` (`_check_seamless_v2_geometry` `[MAP_SEAM]` — `0` same-grade road overlaps, `<= 25 mm` apron step, explicit `flat_terrace` booleans, unit-tested in `tools/studio/test_studio_guards.py` `37/37`) + `tests/domains/test_v024_seamless_terrain_junctions.gd` (`6/6` checks, `[21/21]` in `.github/workflows/qa-headless.yml`).

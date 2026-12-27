@@ -337,7 +337,7 @@ func _run_all() -> void:
 
 	_check(
 		"Check 1a: project.godot version >= 0.1.28/0.2.x & BootSplash.tscn pure-2D subtitle parity",
-		(cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and splash_pure_2d and splash_sub_ok,
+		(cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
