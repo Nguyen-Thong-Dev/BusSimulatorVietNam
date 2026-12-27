@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.2.4` Build `30` (`BSVN-024-SEAMLESS` Seamless Unified Terrain, Zero-Overlap Curved Junctions, Sealed MSE Approaches & Bridge Abutments, and Building Plinths Overhaul + `pack_rt01_saigon_dalat.pck` `v0.2.4` `61.72 MB`) **DONE — SHIPPED** (Unanimous 3-Pillar Read-Only QA **`PASS` / `PASS_WITH_P2` / `PASS`**, `0` P0 / `0` P1)!
-> **Active Milestone (`NEXT — v0.2.5`):** **`BSVN-025` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200`)** — queued after Founder field-tests `v0.2.4` Build `30` + `pack_rt01_saigon_dalat.pck` `v0.2.4` on iPhone!
+> **Current State:** `v0.2.5` Build `31` (`BSVN-025-MOBILE-PERF` Deep Mobile FPS, Night Lighting, Mirror Isolation & `seg_01` Batching Optimization + `pack_rt01_saigon_dalat.pck` `v0.2.5` `61.66 MB`) **DONE — SHIPPED (SideStore iOS `.ipa` + Android `.apk` + Route DLC `.pck`)**!
+> **Next Milestone (`v0.2.6`):** **`BSVN-026` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200`)** — queued after Founder approves `v0.2.5` Build `31`!
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,21 +25,28 @@
 ---
 
 ## Ready
-- **`BSVN-025` (`v0.2.5`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` after `v0.2.4` Build `30` + `pack_rt01_saigon_dalat.pck` Founder iPhone field test).
+- **`BSVN-026` (`v0.2.6`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` after `v0.2.5` Build `31` Founder approval).
 
 ---
 
 ## In Progress
-- *(Empty — `v0.2.4` Build `30` shipped cleanly; awaiting Founder iPhone field test before launching `BSVN-025` `seg_02`.)*
+- *(Empty — `BSVN-025-MOBILE-PERF` implementation, baking, DLC repack & Before/After Vulkan benchmarks complete; handed off to 3-Pillar Read-Only QA.)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-024-SEAMLESS` cleared unanimous 3-Pillar Read-Only QA `PASS` / `PASS_WITH_P2` / `PASS`.)*
+- *(Empty — `BSVN-025-MOBILE-PERF` / `v0.2.5` Build `31` shipped with unanimous 3-Pillar QA sign-off `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`.)*
 
 ---
 
 ## Done (Recent `v0.1.28` & `v0.2.x` Releases — Full `v0.0.0`..`v0.1.27` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-025-MOBILE-PERF` (`v0.2.5`, iOS Build `31` / Android `versionCode 31` + `pack_rt01_saigon_dalat.pck` `v0.2.5` — 2026-12-27) — Deep Mobile FPS, 4-Pillar Night Lighting Optimization, 5-Layer Mirror/Cabin Isolation, Volumetric Fresnel Headlight Beams & `seg_01` Mesh/MultiMesh Batching (Preserving 100% of `v0.2.3` TOE3 Graphics & `v0.2.4` Seamless Terrain; Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`):**
+  - **4-Pillar Night Lighting & 5-Layer Isolation (`core/GameConstants.gd`, `world/env/{EnvQualityAA,EnvSkyPresets}.gd`, `world/EnvironmentLighting.gd`, `gameplay/vehicle/{BusMaterialCalibrator,BusCabinOptimizer}.gd`, `shaders/vn_headlight_beam.gdshader`, `world/map/{SectorAssetBatcher,SectorLampPoolBuilder}.gd`, `world/road/{RoadGuardrailsSigns,RoadMaterialsFactory,RouteCacheRebinder}.gd`):** Smooth `SunMoonLight` night shadow fade (`nf 0.55..0.85 -> shadow_enabled=false`, `ContactShadowAO` intact, night-change immune, auto-restores Day/Sunset); single central Bi-LED `HeadlightSpot_Center` (`Cos 72m/12.5`, `Pha 125m/21.0`, `light_projector=null` for Forward Mobile) + lightweight volumetric Fresnel `HeadlightBeamsMesh` (`shaders/vn_headlight_beam.gdshader`, `cull_back`, 16-seg non-overlapping twin cones, `+1` DC in 3P/Photo Mode, `0` DC in 1P/OFF); tiered dynamic streetlamps (`Low 1/20m`, `Med 2/22m`, `High 3/24m`, mirror-excluded) + `336` road-aligned mipmapped unlit golden glow pools (`SectorLampPoolBuilder.gd`, `0 m` bridge parapet overhang, `0` DC by day); clean 5-layer isolation (`VISUAL_LAYER_WORLD_DETAIL`, `VISUAL_LAYER_CABIN`, `VISUAL_MASK_MIRROR_CAM=1` -> **`0` dynamic lights in mirrors across all 5 states**), `CockpitDayFillLight` OFF (`0.0`) at night, `CabinLight_Driver`/`Passenger` strictly interior-only (`0` outdoor spill).
+  - **Mobile `Medium` Shaders, Glow, Mirrors, ResScale & `seg_01` Batching (`shaders/vn_{road_asphalt,terrain_splat_4l,windshield_fx}.gdshader`, `gameplay/camera/CameraMirrorRig.gd`, `world/map/SectorStaticMerger.gd`, `scenes/boot/ShaderPrewarmer.gd`):** Fast `quality_tier==1` road/terrain shaders + `atan` radius guard (`AUDIT-V0128-P2-01`), Smart `Glow` (OFF day / ON night `nf>=0.45` on `med`), mobile `med` `0.70` res scale + `160x320/100m/20Hz` mirrors + `80 m` PSSM (`high` keeps `106 m`), `SectorStaticMerger.gd` (`-211` static DC), adaptive VIS-matched MultiMesh chunks (`1,419 -> 1,140`, tight `100 m` shadow casters, `0` Near self-culling), `ShaderPrewarmer` `75/75`; re-baked `rt00` + `seg_01` & repacked `pack_rt01_saigon_dalat.pck` (`64,656,972 B` / `61.66 MB`, SHA-256 `a4db99ad...`, Base `assets = 31.73 MB GREEN`); permanent `qa-gameplay-tester` 5-state FPS & Night-Lighting Gate (`ADR-0004 Rev 2`) & 22nd CI suite `test_v025_mobile_perf_lighting.gd`.
+  - **Unanimous 3-Pillar Independent Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS_WITH_P2`** (`0` P0, `0` P1, residual doc/comment P2 `AUDIT-V025-P2-01`; closed `AUDIT-V0128-P2-01..03` & `AUDIT-V025-P2-02`; `6/6` Python gates, `100/100` delta headless assertions, byte-exact PCK `64,656,972 B` SHA-256 parity).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1, `1` minor P2 `BUG-V025-P2-01`; closed `BUG-V025-P1-01..03` & `SCEN-v0.2.5-P2-01`; `test_v025` explicit `1280x720` **`8/8 PASS`** `peak_dc=232 <= 270`, `peak_1p_prims=287,033 <= 290k`, `peak_vram=204.2 MB <= 230 MB`; `1280x720 med` peak `246 DC`, `1560x720 med` peak `259 DC`, `mirror_lights==0` `60/60`, `96/96` bridge glow verts `<=10.45m`, `25/25` R1+R2 PNGs inspected via `read_file` by QA + Producer).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1, `1` remaining transient P2 `SCEN-v0.2.5-P2-02`; `6/6` no-cheat suites PASS: `2,950.5 m` real driving, `0/30` non-bridge edge DEM pokes, `1.30 m` MSE containment, `0/1,827` Near/Med self-culling, `3x MainMenu<->Main` `0.00 MB` VRAM drift, 4-profile save/2K livery `0` exterior cabin bleed/real `.pck` lifecycle, `11/11` PNGs inspected via `read_file` by QA + Producer, `0` leaks).
 - **`BSVN-024-SEAMLESS` (`v0.2.4`, iOS Build `30` / Android `versionCode 30` + `pack_rt01_saigon_dalat.pck` `v0.2.4` — 2026-12-27) — Seamless Unified Terrain, Zero-Overlap Curved Junctions, Sealed MSE Approaches & Bridge Abutments, and Building Plinths Overhaul across all `5.20 km` of `seg_01` (Preserving 100% of `v0.2.3` TOE3 Graphics & `147` GLBs; Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS_WITH_P2` / `PASS`):**
   - **Map Engine v2 Seamless Architecture (`world/map/{DemTerrainMesher,UrbanGroundLotMesher,RoadJunctionMesher,RiverBridgeBuilder,SectorBuilder,BuildingPlinthMesher,SectorAssetBatcher}.gd`, ALL `13/13` `<= 500` L):** Unified `8m/16m` adaptive DEM (`0` collision holes, waterfront road/quay priority over river carve, non-bridge ramp ceiling clamp eliminating all DEM pokes); default slope-conforming `paved_lots` (`103` slope-conforming + `36` `flat_terrace` with `1:1` `UrbanFlatTerraceCollision` & deep seawalls, closing `BUG-V022-P2-03`); `RoadJunctionMesher.gd` (`46` curved `junction_aprons`, `0` same-grade road overlaps down from `894`, `max_step = 10.5 mm`, unified 360-deg `sr_vungtau_roundabout_ring` with `zone_id` & `40 km/h`, automatic precast MSE walls + soffits + `1.30 m` deck-edge containment colliders); sealed `8.5 m` metric-UV solid concrete bridge abutments + `10.5 m` wing-walls (`0%` reverse-angle skybox void, `36/36` parapet-seated lamps); `BuildingPlinthMesher.gd` (`704/704` buildings reseated, `+0` VRAM, `0` physics); permanent `[MAP_SEAM]` CI gate (`static_audit.py` + `test_studio_guards.py` `37/37`) & `test_v024_seamless_terrain_junctions.gd` (`21/21` Headless CI); repacked `pack_rt01_saigon_dalat.pck` (`64,719,564 B` / `61.72 MB`, SHA-256 `94cfe8f6...`, Base `assets = 31.72 MB GREEN`).
   - **Unanimous 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**

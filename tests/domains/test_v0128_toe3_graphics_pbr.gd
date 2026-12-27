@@ -96,6 +96,13 @@ func _run_suite() -> void:
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
 		(
+			exp_txt.contains("short_version=\"0.2.5\"")
+			and exp_txt.contains("version=\"31\"")
+			and exp_txt.contains("version/name=\"0.2.5\"")
+			and exp_txt.contains("version/code=31")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.5-arm64.apk")
+		)
+		or (
 			exp_txt.contains("short_version=\"0.2.4\"")
 			and exp_txt.contains("version=\"30\"")
 			and exp_txt.contains("version/name=\"0.2.4\"")
@@ -131,9 +138,9 @@ func _run_suite() -> void:
 		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		var rver: String = str(rt01_p.get("version", ""))
 		man_ok = (
-			(mbv == "0.2.4" or mbv == "0.2.3" or mbv == "0.1.28")
-			and (rver == "0.2.4" or rver == "0.2.3")
-			and (rmin == "0.2.4" or rmin == "0.2.3" or rmin == "0.1.28")
+			(mbv == "0.2.5" or mbv == "0.2.4" or mbv == "0.2.3" or mbv == "0.1.28")
+			and (rver == "0.2.5" or rver == "0.2.4" or rver == "0.2.3")
+			and (rmin == "0.2.5" or rmin == "0.2.4" or rmin == "0.2.3" or rmin == "0.1.28")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -150,11 +157,11 @@ func _run_suite() -> void:
 	)
 	_check(
 		"Check 1: Version 0.2.3 (Build 29) parity across project.godot, export_presets, dlc_manifest (rt01 v0.2.3), Localization & GameConstants",
-		(cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28") and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
+		(cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28") and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 
-	# CHECK 2: ShaderPrewarmer 73/73 shaders incl. vn_road_markings & vn_windshield_fx
+	# CHECK 2: ShaderPrewarmer 75/75 shaders incl. vn_road_markings, vn_windshield_fx & v0.2.5 additive unlit
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
@@ -177,12 +184,12 @@ func _run_suite() -> void:
 	pw_scr = null
 	cat = []
 	_check(
-		"Check 2: ShaderPrewarmer builds exact 73 Forward Mobile shaders incl. vn_road_markings & vn_windshield_fx",
-		cat_cnt == 73 and tot_cnt == 73 and has_rm and has_wf and has_rw,
+		"Check 2: ShaderPrewarmer builds exact 75 Forward Mobile shaders incl. vn_road_markings & vn_windshield_fx",
+		cat_cnt == 75 and tot_cnt == 75 and has_rm and has_wf and has_rw,
 		"cnt=%d/%d rm=%s wf=%s rw=%s" % [cat_cnt, tot_cnt, str(has_rm), str(has_wf), str(has_rw)]
 	)
 
-	# CHECK 4 (Standalone): RoadMaterialsFactory weathered markings shader & matte PBR
+	# CHECK 3 (Standalone): RoadMaterialsFactory weathered markings shader & matte PBR
 	var rm_scr: Script = load(PATH_ROAD_MATS) as Script
 	var rm: RefCounted = rm_scr.new() as RefCounted
 	rm.call("init_shared_materials")
@@ -243,7 +250,7 @@ func _run_suite() -> void:
 	var env: Environment = world_env.environment if world_env != null else null
 	var sun: DirectionalLight3D = env_l.get_node_or_null("SunMoonLight") as DirectionalLight3D if env_l != null else null
 
-	# CHECK 4: EnvironmentLighting v0.1.28 Crisp Sunlit TOE3 Presets & 118 m PSSM
+	# CHECK 4: EnvironmentLighting v0.1.28 Crisp Sunlit TOE3 Presets & 106 m PSSM
 	var light_ok: bool = false
 	var light_diag: String = "missing env/sun"
 	if env_l != null and env != null and sun != null:
@@ -320,7 +327,7 @@ func _run_suite() -> void:
 		env_l.call("apply_graphics_quality", "high")
 		env_l.call("apply_shadow_quality", "high")
 
-		var tiers_ok: bool = (c_high[0] >= 500 and c_high[1] > c_med[1] and c_med[1] >= 150 and c_med[1] <= 350 and c_low[1] == 0 and c_off[1] == 0)
+		var tiers_ok: bool = (c_high[0] >= 500 and c_high[1] > c_med[1] and c_med[1] >= 100 and c_med[1] <= 350 and c_low[1] == 0 and c_off[1] == 0)
 		var dc_ok: bool = is_headless or (
 			m_med.x > 0 and m_med.x < GameConstants.MAX_DRAW_CALLS_MOBILE
 			and m_high.x > 0 and m_high.x <= GameConstants.MAX_DRAW_CALLS_HIGH_MOBILE
@@ -352,13 +359,15 @@ func _run_suite() -> void:
 			env_l.call("set_time_preset", GameConstants.TimePreset.NIGHT)
 			await process_frame; await process_frame
 			var e_night: float = day_fill.light_energy
+			var vis_night: bool = day_fill.visible
 			env_l.call("set_time_preset", GameConstants.TimePreset.DAY)
 			await process_frame
 			fill_ok = (
 				not day_fill.shadow_enabled
 				and day_fill.light_cull_mask == GameConstants.VISUAL_LAYER_COCKPIT
+				and day_fill.layers == GameConstants.VISUAL_LAYER_COCKPIT
 				and e_day >= 0.22 and e_day <= 0.34
-				and e_night >= 0.02 and e_night <= 0.08
+				and e_night <= 0.001 and (not vis_night)
 				and drv_off <= 0.01
 			)
 		var fx_ok: bool = false

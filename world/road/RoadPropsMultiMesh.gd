@@ -9,6 +9,7 @@ const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
 const _CurbsTerrain := preload("res://world/road/RoadCurbsTerrain.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
+const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 
 var _shared_prop_shapes: Dictionary = {}
 
@@ -166,6 +167,11 @@ func build_instanced_props(
 			stats["estimated_world_draw_calls"] = int(stats["estimated_world_draw_calls"]) + surf_cnt
 
 	guardrails_signs.build_pooled_street_lights(props_root, lamp_transforms, lamp_s_list)
+	var all_lamp_bulbs: PackedVector3Array = PackedVector3Array()
+	all_lamp_bulbs.resize(lamp_transforms.size())
+	for li: int in range(lamp_transforms.size()):
+		all_lamp_bulbs[li] = lamp_transforms[li] * Vector3(0.0, 8.05, -2.20)
+	_LampPools.build_route_lamp_pools(world_root, all_lamp_bulbs, spline, mats, stats)
 	stats["prop_instances"] = total_instances
 	stats["prop_multimeshes"] = total_multimeshes
 

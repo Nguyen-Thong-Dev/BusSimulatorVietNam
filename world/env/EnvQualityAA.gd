@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Graphics Quality Hardware Controller, Live 4-Mode Anti-Aliasing, Granular Shadows,
-# Resolution Scale & Sole BusReflectionProbe UPDATE_ONCE Gating (v0.1.22, ADR-0007).
+# Night Directional Shadow Suppression, Resolution Scale & BusReflectionProbe Gating (v0.2.5, ADR-0007).
 
 const WET_ACTIVE_THRESHOLD: float = 0.15
 const VALID_QUALITIES: Array[String] = ["low", "medium", "high"]
@@ -11,6 +11,7 @@ const VALID_SHADOW_QUALITIES: Array[String] = ["off", "low", "high"]
 var _graphics_quality: String = "high"
 var _anti_aliasing_mode: String = "msaa_2x_fxaa"
 var _shadow_quality: String = "high"
+var _night_shadow_suppressed: bool = false
 var _reflection_probe: ReflectionProbe = null
 
 # Optional granular override hooks (< 0 keeps exact quality-tier auto parity)
@@ -112,6 +113,19 @@ func set_shadow_quality(mode: String) -> String:
 	return _shadow_quality
 
 
+func set_night_shadow_suppressed(suppressed: bool, sun_light: DirectionalLight3D = null) -> void:
+	var changed: bool = (_night_shadow_suppressed != suppressed)
+	_night_shadow_suppressed = suppressed
+	if sun_light != null:
+		var want_enabled: bool = (_shadow_quality != "off") and (not _night_shadow_suppressed)
+		if changed or sun_light.shadow_enabled != want_enabled:
+			apply_shadow_hardware(sun_light, _shadow_quality)
+
+
+func is_night_shadow_suppressed() -> bool:
+	return _night_shadow_suppressed
+
+
 func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
 	if _resolution_scale_override > 0.0:
 		return clampf(_resolution_scale_override, 0.70, 1.0)
@@ -119,7 +133,7 @@ func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("
 		"low":
 			return 0.55 if is_mobile else 0.75
 		"medium":
-			return 0.68 if is_mobile else 1.0
+			return 0.70 if is_mobile else 1.0
 		_:
 			return 0.80 if is_mobile else 1.0
 
@@ -145,7 +159,7 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 	sun_light.shadow_bias = 0.035
 	sun_light.shadow_normal_bias = 1.25
 	sun_light.directional_shadow_fade_start = 0.84
-	if target_sh == "off":
+	if target_sh == "off" or _night_shadow_suppressed:
 		sun_light.shadow_enabled = false
 		return
 	sun_light.shadow_enabled = true
@@ -158,11 +172,14 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else 62.0
 		sun_light.shadow_blur = 0.75
 	else:
-		# Both "medium" (mobile default) and "high" run PSSM 2-splits across all platforms
-		# Split 1 (~28 m) stays razor-sharp around the bus; Split 2 extends to 118 m for selective roadside shadows
+		# Both "medium" (mobile default) and "high" run PSSM 2-splits across all platforms.
+		# "medium" caps Split 2 at 80 m (Split 1 ~22.4 m) to keep seg_01 <= 270 DC / <= 290k 1P Prims;
+		# "high" extends Split 2 to full 106 m (GameConstants.SHADOW_CASTER_NEAR_RANGE_M).
+		var is_medium_tier: bool = (_graphics_quality == "medium")
+		var default_max_d: float = 80.0 if is_medium_tier else GameConstants.SHADOW_CASTER_NEAR_RANGE_M
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun_light.directional_shadow_split_1 = 0.24
-		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else GameConstants.SHADOW_CASTER_NEAR_RANGE_M
+		sun_light.directional_shadow_split_1 = 0.28 if is_medium_tier else 0.24
+		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else default_max_d
 		sun_light.directional_shadow_blend_splits = true
 		sun_light.shadow_blur = 0.95
 
@@ -171,9 +188,9 @@ func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
 	if sun_light == null:
 		return
 	# Exclude directional shadow cascade rendering from MirrorCam_L/R (cull_mask = 1)
-	# while keeping full sun + shadows in MainCamera (cull_mask = 7 = 1 | 2 | 4).
+	# while keeping full sun + shadows in MainCamera (cull_mask = 31).
 	sun_light.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
-	sun_light.shadow_enabled = true
+	sun_light.shadow_enabled = (not _night_shadow_suppressed) and (_shadow_quality != "off")
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun_light.directional_shadow_split_1 = 0.24
 	sun_light.directional_shadow_max_distance = GameConstants.SHADOW_CASTER_NEAR_RANGE_M
@@ -265,6 +282,7 @@ func cleanup() -> void:
 		_reflection_probe.visible = false
 	_reflection_probe = null
 	_shadow_quality = "high"
+	_night_shadow_suppressed = false
 	_resolution_scale_override = -1.0
 	_shadow_distance_override = -1.0
 	_shadow_mode_override = -1

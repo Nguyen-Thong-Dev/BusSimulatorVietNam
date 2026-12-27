@@ -271,9 +271,9 @@ const VIS_RANGE_OVERRIDES: Array = [
 	["vungtau_qcvn_gantry", 520.0], ["vungtau_roundabout_park", 520.0],
 	["tram_xang_bienhoa_dong", 520.0], ["tram_dung_bienhoa", 520.0],
 	["kcn_bienhoa_gateway", 520.0], ["dongnai_toll_canopy", 520.0],
-	["alley_shophouse_row", 340.0], ["belt2_neighborhood_block", 480.0],
-	["motorbike_row", 190.0], ["sidewalk_cafe_set", 190.0],
-	["tree_planter_curb", 180.0], ["utility_cabinet", 190.0],
+	["alley_shophouse_row", 260.0], ["belt2_neighborhood_block", 380.0],
+	["utility_pole", 225.0], ["motorbike_row", 150.0], ["sidewalk_cafe_set", 150.0],
+	["tree_planter_curb", 150.0], ["utility_cabinet", 150.0],
 	["parking_car_sedan", 240.0], ["port_container_canyon_5h", 480.0],
 	["port_weighbridge_booth", 300.0], ["port_quay_bollard_fender", 340.0],
 	["port_cargo_stack", 240.0], ["port_trailer_convoy", 320.0],
@@ -291,7 +291,7 @@ const VIS_RANGE_BATCH_RULES: Array = [
 	["belt3", 460.0], ["tower_crane", 460.0], ["jib_crane", 460.0],
 	["telecom_tower", 460.0], ["river_barge", 460.0], ["billboard_frame_bare", 460.0],
 	["viaduct", 440.0], ["overpass_gantry", 440.0], ["bridge_entry_gantry", 440.0],
-	["forest", 380.0],
+	["forest", 360.0],
 ]
 
 # Drive-Through / Overhead-Open Multi-Box Collider Specs: [substring, [[shape_key, size, local_pos], ...]]

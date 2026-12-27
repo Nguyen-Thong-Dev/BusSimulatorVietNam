@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.1.28 TOE3 Overhaul — ADR-0008 Rev 2)
+// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.2.5 Forward Mobile Tiered — ADR-0008 Rev 5.2)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM; reuses res://assets/textures/world/*):
 //   COLOR.r = red laterite dirt (dat do bazan)
 //   COLOR.g = lush sunlit Vietnamese grass (calibrated to rich grass albedo, zero neon shift)
 //   COLOR.b = highland granite rock cliff
 //   COLOR.a = clean urban concrete/asphalt lots & road shoulders (12 m slab lot grid)
-// World-space dual-scale rotated anti-tiling active on medium (quality_tier >= 1) & high (2),
-// matte grazing-free dry specular (0.18), dry roughness [0.82..0.92], rain wetness & origin safety.
+// World-space dual-scale rotated anti-tiling active on High (quality_tier >= 2);
+// fast 1-tap-per-layer + procedural macro break-up + single detail normal on Medium (quality_tier == 1, saves 6 taps).
 
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -48,8 +48,9 @@ void fragment() {
 
 	float view_dist = length(VERTEX);
 
-	// Dual-scale rotated anti-tiling active on medium (tier 1) & high (tier 2)
-	if (quality_tier >= 1) {
+	// Dual-scale rotated anti-tiling active on High (tier >= 2);
+	// Fast procedural macro break-up on Medium (tier == 1, saves 5 secondary texture taps)
+	if (quality_tier >= 2) {
 		float far_blend = smoothstep(26.0, 155.0, view_dist);
 		mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
 		mat2 rot_b = mat2(vec2(0.544639, 0.838671), vec2(-0.838671, 0.544639));
@@ -72,6 +73,17 @@ void fragment() {
 		vec2 sh_uv_m = rot_b * uv_shoulder * 0.29 + vec2(0.53, 0.37);
 		vec3 sh_macro = texture(shoulder_albedo, sh_uv_m, 2.0).rgb * vec3(0.86, 0.87, 0.88);
 		shoulder_col = mix(shoulder_col, sh_macro, mix(0.28, 0.55, far_blend));
+	} else if (quality_tier == 1) {
+		float far_blend = smoothstep(32.0, 165.0, view_dist);
+		float p_a = sin(v_world_pos.x * 0.083 + v_world_pos.z * 0.061) * cos(v_world_pos.x * 0.041 - v_world_pos.z * 0.097);
+		float p_b = sin(v_world_pos.x * 0.17 - v_world_pos.z * 0.13 + p_a * 1.6);
+		float brk = clamp(0.5 + 0.30 * p_a + 0.20 * p_b, 0.0, 1.0);
+		float mod_g = mix(0.93, 1.07, brk);
+		float mod_d = mix(0.94, 1.06, 1.0 - brk);
+		grass_col *= mix(1.0, mod_g, mix(0.35, 0.72, far_blend));
+		dirt_col *= mix(1.0, mod_d, mix(0.30, 0.62, far_blend));
+		rock_col *= mix(1.0, mod_g, mix(0.28, 0.58, far_blend));
+		shoulder_col *= mix(1.0, mix(0.96, 1.04, brk), mix(0.25, 0.50, far_blend));
 	}
 
 	// Organic multi-frequency world-space tonal & roughness modulation (30m..400m landscape swells)
@@ -118,14 +130,19 @@ void fragment() {
 	// Matte dry specular (0.18) prevents silvery grazing washout on grass and earth
 	SPECULAR = mix(0.18, 0.48, w_clamped * (0.65 + 0.35 * w.a));
 
-	// Micro-relief normals (relaxed beyond 45..165m on ground to prevent horizon grazing shimmer)
-	if (quality_tier >= 1) {
+	// Micro-relief normals (High: detail + rock; Medium: single crisp detail tap, saves 1 tap)
+	if (quality_tier >= 2) {
 		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
 		float detail_far_fade = smoothstep(45.0, 165.0, view_dist);
 		n_detail = mix(n_detail, vec3(0.5, 0.5, 1.0), detail_far_fade * 0.74);
 		vec3 n_rock = texture(rock_normal, uv_rock).rgb;
 		NORMAL_MAP = mix(n_detail, n_rock, w.b);
 		NORMAL_MAP_DEPTH = clamp(mix(0.50, 0.85, w.b), 0.50, 0.85);
+	} else if (quality_tier == 1) {
+		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
+		float detail_far_fade = smoothstep(38.0, 135.0, view_dist);
+		NORMAL_MAP = mix(n_detail, vec3(0.5, 0.5, 1.0), detail_far_fade * 0.82);
+		NORMAL_MAP_DEPTH = clamp(mix(0.48, 0.72, w.b), 0.48, 0.72);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;

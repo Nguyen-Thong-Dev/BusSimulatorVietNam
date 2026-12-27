@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Vietnamese Tropical AgX Lighting Presets, Continuous Dynamic Day/Night Blending,
-# Sky Shader, Custom HDRI Panorama & Stripped Mirror Environment Sync (v0.1.22, ADR-0007).
+# Night Shadow Smooth Fade, Smart HDR Glow, Sky Shader & Mirror Sync (v0.2.5, ADR-0007).
 
 const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
@@ -74,15 +74,12 @@ func ensure_resources(world_env: WorldEnvironment) -> void:
 func has_environment() -> bool:
 	return _env != null and _sky != null
 
-
 func get_environment() -> Environment:
 	return _env
-
 
 func get_mirror_environment() -> Environment:
 	sync_mirror_environment()
 	return _mirror_env
-
 
 func set_custom_hdri_panorama(tex: Texture2D) -> void:
 	_custom_hdri_tex = tex
@@ -90,11 +87,9 @@ func set_custom_hdri_panorama(tex: Texture2D) -> void:
 	if _custom_hdri_tex == null:
 		_active_sky_preset = -1
 
-
 func set_sky_realtime_refresh(enabled: bool) -> void:
 	if _sky != null:
 		_sky.process_mode = Sky.PROCESS_MODE_REALTIME if enabled else Sky.PROCESS_MODE_QUALITY
-
 
 func get_active_sky_preset() -> int:
 	return _active_sky_preset
@@ -117,6 +112,16 @@ static func get_sky_preset_for_hour(hour_24: float) -> int:
 	if h < 6.5 or h >= 16.5:
 		return GameConstants.TimePreset.SUNSET
 	return GameConstants.TimePreset.DAY
+
+static func compute_night_factor(hour_24: float) -> float:
+	var h: float = fposmod(hour_24, 24.0)
+	if h < 5.0 or h >= 20.0:
+		return 1.0
+	if h < 7.0:
+		return clampf(1.0 - (h - 5.0) * 0.5, 0.0, 1.0)
+	if h < 17.0:
+		return 0.0
+	return clampf((h - 17.0) / 3.0, 0.0, 1.0)
 
 
 static func _eval_day_sun_rot(hour_24: float) -> Vector3:
@@ -263,10 +268,15 @@ func apply_lighting_state(
 	_env.sdfgi_enabled = false
 	_env.volumetric_fog_enabled = false
 
+	var hour_val: float = float(state.get("hour_of_day", PRESET_HOUR_DAY))
+	var nf: float = compute_night_factor(hour_val)
+	var sh_fade: float = 0.0 if nf >= GameConstants.NIGHT_SHADOW_OFF_THRESHOLD else (
+		1.0 - smoothstep(GameConstants.NIGHT_SHADOW_FADE_START, GameConstants.NIGHT_SHADOW_OFF_THRESHOLD, nf)
+	)
 	sun_light.rotation_degrees = state["sun_rot"] as Vector3
 	sun_light.light_color = state["sun_color"] as Color
 	sun_light.light_energy = float(state["sun_energy"])
-	sun_light.shadow_opacity = float(state["shadow_opacity"])
+	sun_light.shadow_opacity = float(state["shadow_opacity"]) * sh_fade
 
 	var sky_tex: Texture2D = _get_or_load_sky_texture(sky_preset)
 	if not _configure_sky_shader(sky_tex, state, wetness):
@@ -292,7 +302,13 @@ func apply_lighting_state(
 	_env.fog_density = float(state["fog_density"])
 	_env.fog_sky_affect = float(state["fog_sky_affect"])
 
-	_env.glow_enabled = (graphics_quality != "low")
+	var clean_q: String = graphics_quality.strip_edges().to_lower()
+	if clean_q == "low":
+		_env.glow_enabled = false
+	elif clean_q == "medium":
+		_env.glow_enabled = (nf >= 0.45)
+	else:
+		_env.glow_enabled = true
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.glow_intensity = float(state["glow_intensity"])
 	_env.glow_bloom = 0.05
@@ -300,7 +316,7 @@ func apply_lighting_state(
 	_env.glow_strength = 0.68
 
 	sync_mirror_environment()
-	return float(state.get("hour_of_day", 9.75))
+	return hour_val
 
 
 func cleanup(world_env: WorldEnvironment) -> void:

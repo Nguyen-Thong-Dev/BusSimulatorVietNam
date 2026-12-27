@@ -25,6 +25,7 @@ const TEX_ROCK_NORMAL: String = "res://assets/textures/world/rock_cliff_normal.p
 const TEX_TERRAIN_DETAIL_NORMAL: String = "res://assets/textures/world/terrain_detail_normal.png"
 const TEX_VN_BRICK_SW_ALBEDO: String = "res://assets/world_vn/textures/vn_sidewalk_brick_albedo.jpg"
 const TEX_VN_BRICK_SW_NORMAL: String = "res://assets/world_vn/textures/vn_sidewalk_brick_normal.png"
+const TEX_LAMP_ROAD_GLOW: String = "res://assets/textures/world/lamp_road_glow.png"
 
 const VIS_RANGE_FINE_DETAILS_M: float = 210.0
 const VIS_RANGE_EDGE_BARRIERS_M: float = 280.0
@@ -52,6 +53,7 @@ var mat_gutter: StandardMaterial3D = null
 var mat_guardrail: StandardMaterial3D = null
 var mat_delineator: StandardMaterial3D = null
 var mat_lamp_emissive: StandardMaterial3D = null
+var mat_lamp_road_glow: StandardMaterial3D = null
 
 var night_factor: float = 0.0
 var wetness: float = 0.0
@@ -66,7 +68,7 @@ func clear_materials() -> void:
 	mat_asphalt = null; mat_yard_concrete = null; mat_markings = null; mat_speed_bump = null
 	mat_median = null; mat_terrain = null; mat_curb = null; mat_sidewalk = null
 	mat_vn_brick_sidewalk = null; mat_gravel_shoulder = null; mat_gutter = null
-	mat_guardrail = null; mat_delineator = null; mat_lamp_emissive = null
+	mat_guardrail = null; mat_delineator = null; mat_lamp_emissive = null; mat_lamp_road_glow = null
 	world_origin_offset = Vector3.ZERO
 
 
@@ -120,35 +122,33 @@ func init_shared_materials() -> void:
 	mat_markings = _build_markings_material(markings_shader, asphalt_nrm, asphalt_rp)
 
 	mat_speed_bump = StandardMaterial3D.new()
-	mat_speed_bump.vertex_color_use_as_albedo = true
-	mat_speed_bump.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	mat_speed_bump.metallic = 0.04
-	mat_speed_bump.roughness = 0.54
-	mat_speed_bump.emission_enabled = true
-	mat_speed_bump.emission = Color(0.42, 0.34, 0.04, 1.0)
-	mat_speed_bump.emission_energy_multiplier = 0.14
+	mat_speed_bump.vertex_color_use_as_albedo = true; mat_speed_bump.albedo_color = Color.WHITE
+	mat_speed_bump.metallic = 0.04; mat_speed_bump.roughness = 0.54; mat_speed_bump.emission_enabled = true
+	mat_speed_bump.emission = Color(0.42, 0.34, 0.04, 1.0); mat_speed_bump.emission_energy_multiplier = 0.14
 
 	mat_guardrail = StandardMaterial3D.new()
-	mat_guardrail.vertex_color_use_as_albedo = true
-	mat_guardrail.albedo_color = Color(0.74, 0.76, 0.78, 1.0)
-	mat_guardrail.metallic = 0.68
-	mat_guardrail.roughness = 0.42
+	mat_guardrail.vertex_color_use_as_albedo = true; mat_guardrail.albedo_color = Color(0.74, 0.76, 0.78, 1.0)
+	mat_guardrail.metallic = 0.68; mat_guardrail.roughness = 0.42
 
 	mat_delineator = StandardMaterial3D.new()
-	mat_delineator.vertex_color_use_as_albedo = true
-	mat_delineator.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	mat_delineator.metallic = 0.05
-	mat_delineator.roughness = 0.25
-	mat_delineator.emission_enabled = true
-	mat_delineator.emission = Color(0.95, 0.30, 0.18, 1.0)
-	mat_delineator.emission_energy_multiplier = 0.10
+	mat_delineator.vertex_color_use_as_albedo = true; mat_delineator.albedo_color = Color.WHITE
+	mat_delineator.metallic = 0.05; mat_delineator.roughness = 0.25; mat_delineator.emission_enabled = true
+	mat_delineator.emission = Color(0.95, 0.30, 0.18, 1.0); mat_delineator.emission_energy_multiplier = 0.10
 
 	mat_lamp_emissive = StandardMaterial3D.new()
-	mat_lamp_emissive.albedo_color = Color(1.0, 0.94, 0.78, 1.0)
-	mat_lamp_emissive.roughness = 0.20
-	mat_lamp_emissive.emission_enabled = true
-	mat_lamp_emissive.emission = Color(1.0, 0.86, 0.56, 1.0)
+	mat_lamp_emissive.albedo_color = Color(1.0, 0.94, 0.78, 1.0); mat_lamp_emissive.roughness = 0.20
+	mat_lamp_emissive.emission_enabled = true; mat_lamp_emissive.emission = Color(1.0, 0.86, 0.56, 1.0)
 	mat_lamp_emissive.emission_energy_multiplier = 1.2
+
+	mat_lamp_road_glow = StandardMaterial3D.new()
+	mat_lamp_road_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_lamp_road_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_lamp_road_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat_lamp_road_glow.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat_lamp_road_glow.cull_mode = BaseMaterial3D.CULL_BACK
+	mat_lamp_road_glow.render_priority = 1
+	mat_lamp_road_glow.albedo_texture = _load_texture_safe(TEX_LAMP_ROAD_GLOW)
+	mat_lamp_road_glow.albedo_color = Color(1.0, 0.85, 0.56, 0.0)
 
 
 func make_vn_brick_sidewalk_material() -> StandardMaterial3D:
@@ -191,6 +191,7 @@ func get_material_by_key(mat_key: String) -> Material:
 		"gutter": return mat_gutter
 		"guardrail": return mat_guardrail
 		"delineator": return mat_delineator
+		"lamp_road_glow": return mat_lamp_road_glow
 		_: return null
 
 
@@ -300,14 +301,17 @@ func set_time_lighting_factor(night_val: float, pooled_lamp_lights: Array[OmniLi
 		mat_lamp_emissive.emission_energy_multiplier = lerpf(0.35, 3.2, night_factor)
 	if mat_delineator != null:
 		mat_delineator.emission_energy_multiplier = lerpf(0.05, 0.95, night_factor)
+	if mat_lamp_road_glow != null:
+		mat_lamp_road_glow.albedo_color.a = lerpf(0.0, 0.30, clampf((night_factor - 0.22) / 0.65, 0.0, 1.0))
 	if mat_markings is ShaderMaterial:
 		(mat_markings as ShaderMaterial).set_shader_parameter("night_factor", night_factor)
 	elif mat_markings is StandardMaterial3D:
 		(mat_markings as StandardMaterial3D).emission_energy_multiplier = lerpf(0.0, 0.14, night_factor)
+	var lamp_e: float = lerpf(0.0, 2.8, clampf((night_factor - 0.30) / 0.70, 0.0, 1.0))
 	for lamp: OmniLight3D in pooled_lamp_lights:
-		if is_instance_valid(lamp):
-			lamp.visible = night_factor > 0.18
-			lamp.light_energy = lerpf(0.0, 2.2, night_factor)
+		if not is_instance_valid(lamp): continue
+		if night_factor <= 0.30: lamp.visible = false; lamp.light_energy = 0.0
+		elif lamp.visible: lamp.light_energy = lamp_e
 
 
 func bind_lamp_emissive_to_prop_mesh(mesh: Mesh) -> void:

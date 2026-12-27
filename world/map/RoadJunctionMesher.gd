@@ -112,10 +112,10 @@ func _build_junction_aprons(root: Node3D, sector_data: Dictionary, dem_mesher: _
 	var gravel_m: Material = road_mats.mat_gravel_shoulder if road_mats.mat_gravel_shoulder != null else road_mats.make_gravel_shoulder_material()
 	_commit_chunks(asph_c, road_mats.mat_asphalt, "asphalt", "RoadJunctionAsphalt", root, _Mats.VIS_RANGE_INFINITE_M, true, stats)
 	_commit_chunks(conc_c, road_mats.mat_yard_concrete, "yard_concrete", "RoadJunctionConcrete", root, _Mats.VIS_RANGE_INFINITE_M, true, stats)
-	_commit_chunks(curb_c, road_mats.mat_curb, "curb", "RoadJunctionCurbs", root, VIS_CURB_SW_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(sw_c, brick_m, "vn_brick_sidewalk", "RoadJunctionSidewalks", root, VIS_CURB_SW_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(gravel_c, gravel_m, "gravel_shoulder", "RoadJunctionGravel", root, VIS_CURB_SW_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(mark_c, road_mats.mat_markings, "markings", "RoadJunctionMarkings", root, VIS_MARKINGS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(curb_c, road_mats.mat_curb, "curb", "RoadJunctionCurbs", root, VIS_CURB_SW_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(sw_c, brick_m, "vn_brick_sidewalk", "RoadJunctionSidewalks", root, VIS_CURB_SW_M, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(gravel_c, gravel_m, "gravel_shoulder", "RoadJunctionGravel", root, VIS_CURB_SW_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(mark_c, road_mats.mat_markings, "markings", "RoadJunctionMarkings", root, VIS_MARKINGS_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	_Mesher.add_concave_collision_body(root, "RoadJunctionCollision", col_road, _GC.LAYER_ROAD_TERRAIN)
 
 func _emit_apron_tri(surf_c: Dictionary, col_road: PackedVector3Array, va: Vector3, vb: Vector3, vc: Vector3, uv_sc: float, col: Color, acc: Dictionary, depth: int) -> void:
@@ -271,7 +271,7 @@ func _build_elevated_approach_mse(
 			_expand_quad(acc, sl0, sr0, sr1, sl1, "mse_tris")
 			if i == 0 or seg_elev[i - 1] == 0: _emit_end_diaphragm(st, pa, ra, hwa + MSE_WALL_OFFSET_M, pa.y - 0.03, bot_a_min, -f_avg, acc)
 			if i == n - 2 or seg_elev[i + 1] == 0: _emit_end_diaphragm(st, pb, rb, hwb + MSE_WALL_OFFSET_M, pb.y - 0.03, bot_b_min, f_avg, acc)
-	_commit_chunks(mse_c, road_mats.mat_median, "median", "ElevatedApproachMSE", root, _Mats.VIS_RANGE_INFINITE_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(mse_c, road_mats.mat_median, "median", "ElevatedApproachMSE", root, _Mats.VIS_RANGE_INFINITE_M, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	_Mesher.add_concave_collision_body(root, "ElevatedApproachMSECollision", col_mse, _GC.LAYER_STATIC_PROPS)
 
 static func _emit_end_diaphragm(st: SurfaceTool, p: Vector3, r: Vector3, hw: float, top_y: float, bot_y: float, n_out: Vector3, acc: Dictionary) -> void:

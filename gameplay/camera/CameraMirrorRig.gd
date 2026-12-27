@@ -1,11 +1,12 @@
 extends RefCounted
 
-# Dual Side-Mirror SubViewport Rig, Smart Right-Mirror Gating, 30Hz Alternating
-# Update Parity & Custom Left/Right Mirror Angle Offsets (v0.1.19)
+# Dual Side-Mirror SubViewport Rig, Smart Right-Mirror Gating, Adaptive 20Hz/30Hz
+# Update Parity & Custom Left/Right Mirror Angle Offsets (v0.2.5)
 
 const MIRROR_VP_SIZE: Vector2i = Vector2i(256, 384)
-const MIRROR_VP_SIZE_MOBILE_OPT: Vector2i = Vector2i(192, 384)
+const MIRROR_VP_SIZE_MOBILE_OPT: Vector2i = Vector2i(160, 320)
 const MIRROR_FAR_M: float = 130.0
+const MIRROR_FAR_MOBILE_OPT_M: float = 100.0
 const MIRROR_NEAR_M: float = 0.25
 
 var _mirror_l_local_pos: Vector3 = Vector3(-1.42, 2.32, -5.54)
@@ -24,6 +25,8 @@ var _mirrors_enabled: bool = true
 var _right_pip_enabled: bool = false
 var _force_right_preview: bool = false
 var _mirror_vp_size: Vector2i = MIRROR_VP_SIZE
+var _mirror_cadence_divisor: int = 2
+var _mirror_far_m: float = MIRROR_FAR_M
 var _mirror_env: Environment = null
 var _mirror_vp_l: SubViewport = null
 var _mirror_vp_r: SubViewport = null
@@ -135,14 +138,17 @@ func set_mirror_environment(env: Environment) -> void:
 		_mirror_cam_r.environment = _mirror_env
 
 
-func apply_graphics_quality(quality: String) -> void:
+func apply_graphics_quality(quality: String, mobile_override: int = -1) -> void:
 	var clean_q: String = quality.strip_edges().to_lower()
-	var target_size: Vector2i = (
-		MIRROR_VP_SIZE_MOBILE_OPT
-		if (OS.has_feature("mobile") and clean_q in ["low", "medium"])
-		else MIRROR_VP_SIZE
-	)
+	var is_mob: bool = OS.has_feature("mobile") if mobile_override < 0 else (mobile_override > 0)
+	var use_opt: bool = is_mob and (clean_q in ["low", "medium"])
+	var target_size: Vector2i = MIRROR_VP_SIZE_MOBILE_OPT if use_opt else MIRROR_VP_SIZE
+	var target_far: float = MIRROR_FAR_MOBILE_OPT_M if use_opt else MIRROR_FAR_M
+	_mirror_cadence_divisor = 3 if use_opt else 2
+	_mirror_far_m = target_far
 	_mirror_vp_size = target_size
+	if _mirror_frame_parity >= _mirror_cadence_divisor:
+		_mirror_frame_parity = 0
 	if _mirror_vp_l != null and is_instance_valid(_mirror_vp_l):
 		if _mirror_vp_l.size != target_size:
 			_mirror_vp_l.size = target_size
@@ -155,12 +161,26 @@ func apply_graphics_quality(quality: String) -> void:
 			_right_mirror_was_active = false
 		_mirror_vp_r.positional_shadow_atlas_size = 0
 		_mirror_vp_r.msaa_3d = Viewport.MSAA_DISABLED
+	if _mirror_cam_l != null and is_instance_valid(_mirror_cam_l):
+		_mirror_cam_l.far = target_far
+	if _mirror_cam_r != null and is_instance_valid(_mirror_cam_r):
+		_mirror_cam_r.far = target_far
 
 
 func get_mirror_viewport_size() -> Vector2i:
 	if _mirror_vp_l != null and is_instance_valid(_mirror_vp_l):
 		return _mirror_vp_l.size
 	return _mirror_vp_size
+
+
+func get_mirror_cadence_divisor() -> int:
+	return _mirror_cadence_divisor
+
+
+func get_mirror_far_m() -> float:
+	if _mirror_cam_l != null and is_instance_valid(_mirror_cam_l):
+		return _mirror_cam_l.far
+	return _mirror_far_m
 
 
 func get_right_mirror_texture() -> Texture2D:
@@ -192,7 +212,7 @@ func update_mirrors(
 	_right_mirror_rendering = right_active
 
 	var bus_basis: Basis = bus_xf.basis
-	_mirror_frame_parity = (_mirror_frame_parity + 1) & 1
+	_mirror_frame_parity = (_mirror_frame_parity + 1) % maxi(_mirror_cadence_divisor, 1)
 
 	if _mirror_vp_l != null and _mirror_cam_l != null:
 		if left_active:
@@ -236,6 +256,7 @@ func cleanup() -> void:
 	_mirror_cam_r = null
 	_mirror_vp_l = null
 	_mirror_vp_r = null
+	_mirror_frame_parity = 0
 	_force_right_preview = false
 	_right_mirror_rendering = false
 	_left_mirror_was_active = false
@@ -298,7 +319,7 @@ func _create_mirror_viewport(owner_node: Node, vp_name: String, cam_name: String
 	cam.cull_mask = GameConstants.VISUAL_MASK_MIRROR_CAM
 	cam.fov = _mirror_fov_deg
 	cam.near = MIRROR_NEAR_M
-	cam.far = MIRROR_FAR_M
+	cam.far = _mirror_far_m
 	cam.current = true
 	vp.add_child(cam)
 	return vp

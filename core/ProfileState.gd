@@ -169,38 +169,26 @@ var _shader_cache_cold_this_boot: bool = true
 static func get_platform_default_graphics_quality() -> String:
 	return "medium" if OS.has_feature("mobile") else DEFAULT_GRAPHICS_QUALITY
 
-
 static func get_recommended_aa_for_quality(quality: String) -> String:
 	match quality.strip_edges().to_lower():
-		"low":
-			return AA_MODE_OFF
-		"medium":
-			return AA_MODE_MSAA_2X
-		_:
-			return AA_MODE_MSAA_2X_FXAA
-
+		"low": return AA_MODE_OFF
+		"medium": return AA_MODE_MSAA_2X
+		_: return AA_MODE_MSAA_2X_FXAA
 
 static func get_platform_default_anti_aliasing_mode() -> String:
 	return get_recommended_aa_for_quality(get_platform_default_graphics_quality())
 
-
 static func get_recommended_resolution_scale_for_quality(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
 	match quality.strip_edges().to_lower():
-		"low":
-			return 0.70 if is_mobile else 0.75
-		"medium":
-			return 0.75 if is_mobile else 1.00
-		_:
-			return 0.85 if is_mobile else 1.00
-
+		"low": return 0.70 if is_mobile else 0.75
+		"medium": return 0.70 if is_mobile else 1.00
+		_: return 0.80 if is_mobile else 1.00
 
 static func get_platform_default_resolution_scale() -> float:
 	return get_recommended_resolution_scale_for_quality(get_platform_default_graphics_quality())
 
-
 static func get_recommended_shadow_for_quality(quality: String) -> String:
 	return "low" if quality.strip_edges().to_lower() == "low" else "high"
-
 
 static func sanitize_anti_aliasing_mode(mode: String, fallback_quality: String = "") -> String:
 	var clean: String = mode.strip_edges().to_lower()
@@ -211,11 +199,9 @@ static func sanitize_anti_aliasing_mode(mode: String, fallback_quality: String =
 		fb_q = get_platform_default_graphics_quality()
 	return get_recommended_aa_for_quality(fb_q)
 
-
 static func sanitize_music_track_mode(raw: String) -> String:
 	var clean: String = raw.strip_edges().to_lower()
 	return clean if clean in VALID_MUSIC_TRACK_MODES else DEFAULT_MUSIC_TRACK_MODE
-
 
 func _ready() -> void:
 	var pre_existing_cache_files: int = count_persisted_shader_cache_files()
@@ -223,20 +209,13 @@ func _ready() -> void:
 	_shader_cache_cold_this_boot = purged or (pre_existing_cache_files < 30)
 	load_profile()
 
-
 func was_shader_cache_cold_on_boot() -> bool:
 	return _shader_cache_cold_this_boot
-
 
 func count_persisted_shader_cache_files(cache_dir_override: String = "") -> int:
 	return _ShaderCacheScript.count_persisted_shader_cache_files(cache_dir_override)
 
-
-func ensure_shader_cache_version_currency(
-	target_version: String = "",
-	cache_dir_override: String = "",
-	stamp_file_override: String = ""
-) -> bool:
+func ensure_shader_cache_version_currency(target_version: String = "", cache_dir_override: String = "", stamp_file_override: String = "") -> bool:
 	return _ShaderCacheScript.ensure_shader_cache_version_currency(target_version, cache_dir_override, stamp_file_override)
 
 
@@ -385,7 +364,6 @@ func apply_realism_preset(_preset: String) -> void:
 	realism_air_brake_overheat = true
 	realism_traffic_fines = true
 
-
 func sync_realism_preset_from_flags() -> String:
 	simulation_realism = "realistic"
 	realism_fuel_burn = true
@@ -393,14 +371,12 @@ func sync_realism_preset_from_flags() -> String:
 	realism_traffic_fines = true
 	return "realistic"
 
-
 func reset_seat_view_defaults() -> void:
 	seat_offset_x_m = DEFAULT_SEAT_OFFSET_X_M
 	seat_offset_y_m = DEFAULT_SEAT_OFFSET_Y_M
 	seat_offset_z_m = DEFAULT_SEAT_OFFSET_Z_M
 	seat_pitch_offset_deg = DEFAULT_SEAT_PITCH_OFFSET_DEG
 	seat_fov_deg = DEFAULT_SEAT_FOV_DEG
-
 
 func reset_mirror_angles_defaults(side: String = "all") -> void:
 	var clean: String = side.strip_edges().to_lower()
@@ -411,7 +387,6 @@ func reset_mirror_angles_defaults(side: String = "all") -> void:
 		mirror_r_yaw_offset_deg = DEFAULT_MIRROR_YAW_OFFSET_DEG
 		mirror_r_pitch_offset_deg = DEFAULT_MIRROR_PITCH_OFFSET_DEG
 
-
 func _ensure_bus_state_entry(bus_id: String = "") -> Dictionary:
 	var bid: String = bus_id.strip_edges()
 	if bid.is_empty():
@@ -421,11 +396,9 @@ func _ensure_bus_state_entry(bus_id: String = "") -> Dictionary:
 		bus_states[bid] = {"fuel_ratio": init_fuel, "integrity_ratio": DEFAULT_INTEGRITY_RATIO}
 	return bus_states[bid] as Dictionary
 
-
 func get_bus_fuel_ratio(bus_id: String = "") -> float:
 	var entry: Dictionary = _ensure_bus_state_entry(bus_id)
 	return clampf(float(entry.get("fuel_ratio", _fuel_fill_ratio_backing)), 0.0, 1.0)
-
 
 func set_bus_fuel_ratio(ratio: float, bus_id: String = "") -> void:
 	var clean_r: float = clampf(ratio, 0.0, 1.0)
@@ -438,11 +411,9 @@ func set_bus_fuel_ratio(ratio: float, bus_id: String = "") -> void:
 	if bid == active_bus_id:
 		_fuel_fill_ratio_backing = clean_r
 
-
 func get_bus_integrity_ratio(bus_id: String = "") -> float:
 	var entry: Dictionary = _ensure_bus_state_entry(bus_id)
 	return clampf(float(entry.get("integrity_ratio", DEFAULT_INTEGRITY_RATIO)), 0.0, 1.0)
-
 
 func set_bus_integrity_ratio(ratio: float, bus_id: String = "") -> void:
 	var clean_r: float = clampf(ratio, 0.0, 1.0)
@@ -453,15 +424,12 @@ func set_bus_integrity_ratio(ratio: float, bus_id: String = "") -> void:
 	entry["integrity_ratio"] = clean_r
 	bus_states[bid] = entry
 
-
 func is_realism_economy_active() -> bool:
 	return true
-
 
 func is_onboarding_hint_done(hint_id: String) -> bool:
 	var clean: String = hint_id.strip_edges()
 	return (not clean.is_empty()) and bool(onboarding_hints_done.get(clean, false))
-
 
 func mark_onboarding_hint_done(hint_id: String, save_now: bool = true) -> void:
 	var clean: String = hint_id.strip_edges()
@@ -476,18 +444,14 @@ func mark_onboarding_hint_done(hint_id: String, save_now: bool = true) -> void:
 		if eb != null and eb.has_signal("onboarding_hint_completed"):
 			eb.emit_signal("onboarding_hint_completed", clean)
 
-
 func reset_onboarding_hints() -> void:
 	onboarding_hints_done.clear()
-
 
 func load_profile() -> bool:
 	return load_profile_from(GameConstants.SAVE_FILE_PATH)
 
-
 func save_profile() -> bool:
 	return save_profile_to(GameConstants.SAVE_FILE_PATH)
-
 
 func load_profile_from(path: String) -> bool:
 	var clean_path: String = path.strip_edges()
@@ -507,7 +471,6 @@ func load_profile_from(path: String) -> bool:
 	apply_from_dictionary(parsed as Dictionary)
 	return true
 
-
 func save_profile_to(path: String) -> bool:
 	var clean_path: String = path.strip_edges()
 	if clean_path.is_empty():
@@ -524,10 +487,8 @@ func save_profile_to(path: String) -> bool:
 	f.close()
 	return true
 
-
 func to_dictionary() -> Dictionary:
 	return _SerializerScript.to_dictionary(self)
-
 
 func apply_from_dictionary(d: Dictionary) -> void:
 	_SerializerScript.apply_from_dictionary(self, d)

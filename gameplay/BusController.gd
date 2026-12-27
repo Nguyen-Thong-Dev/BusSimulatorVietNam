@@ -89,6 +89,7 @@ func initialize_bus(bus_id: String = "") -> bool:
 	_calibrator.setup_reflection_probe(_physics)
 	_calibrator.setup_contact_shadow_ao(_physics, _bus_data)
 	_calibrator.setup_headlight_spotlights(_physics, _bus_data)
+	if ProfileState != null: _calibrator.set_graphics_quality(ProfileState.graphics_quality)
 	_calibrator.setup_cabin_lights(_physics)
 	_calibrator.setup_windshield_fx(_physics, _bus_visual)
 	var env_l: Node = get_parent().get_node_or_null("EnvironmentLighting") if get_parent() != null else null
@@ -145,6 +146,8 @@ func get_cabin_led_emissive_material() -> StandardMaterial3D: return _calibrator
 func get_reflection_probe() -> ReflectionProbe: return _calibrator.get_reflection_probe() if _calibrator != null else null
 func get_windshield_fx_node() -> MeshInstance3D: return _calibrator.get_windshield_fx_node() if _calibrator != null else null
 func get_cockpit_day_fill_light() -> OmniLight3D: return _calibrator.get_cockpit_day_fill_light() if _calibrator != null else null
+func get_headlight_center() -> SpotLight3D: return _calibrator.get_headlight_center() if _calibrator != null else null
+func get_headlight_beams_mesh() -> MeshInstance3D: return _calibrator.get_headlight_beams_mesh() if _calibrator != null else null
 func get_specs_summary() -> Dictionary: return _physics.get_specs_summary() if _physics != null else {}
 func get_passenger_seat_anchors() -> Array[Transform3D]: return _cabin_optimizer.get_passenger_seat_anchors() if _cabin_optimizer != null else []
 func get_cabin_multimesh_stats() -> Dictionary: return _cabin_optimizer.get_cabin_multimesh_stats() if _cabin_optimizer != null else {}
@@ -274,6 +277,8 @@ func apply_profile_settings() -> void:
 		if not is_equal_approx(_last_profile_integrity_ratio, prof_hp):
 			_last_profile_integrity_ratio = prof_hp
 			_physics.set_integrity_ratio(prof_hp)
+	if _calibrator != null:
+		_calibrator.set_graphics_quality(ProfileState.graphics_quality)
 	if _camera_rig != null:
 		_camera_rig.set_mirrors_enabled(ProfileState.mirrors_enabled)
 		_camera_rig.set_right_pip_enabled(ProfileState.right_pip_mirror_enabled)
@@ -325,7 +330,9 @@ func set_photo_mode_active(active: bool) -> void:
 	if active:
 		if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(true)
 		if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(true)
-		if _calibrator != null: _calibrator.set_windshield_fx_visible(false)
+		if _calibrator != null:
+			_calibrator.set_windshield_fx_visible(false)
+			_calibrator.set_headlight_beams_1p_mode(false)
 	elif _camera_rig != null:
 		_update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
 func step_photo_mode_animation(dt: float) -> void:
@@ -337,7 +344,9 @@ func _update_cabin_visibility_for_camera(cam_mode: int) -> void:
 	var is_1p: bool = (cam_mode == GameConstants.CameraMode.COCKPIT_1P)
 	if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(not is_1p)
 	if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(is_1p)
-	if _calibrator != null: _calibrator.set_windshield_fx_visible(is_1p)
+	if _calibrator != null:
+		_calibrator.set_windshield_fx_visible(is_1p)
+		_calibrator.set_headlight_beams_1p_mode(is_1p)
 func _compute_night_factor(hour_24: float) -> float:
 	var h: float = fposmod(hour_24, 24.0)
 	if h < 5.0 or h >= 20.0: return 1.0

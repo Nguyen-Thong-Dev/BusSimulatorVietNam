@@ -12,6 +12,7 @@ const _CurbsTerrainScript := preload("res://world/road/RoadCurbsTerrain.gd")
 const _GuardrailsSignsScript := preload("res://world/road/RoadGuardrailsSigns.gd")
 const _PropsMultiMeshScript := preload("res://world/road/RoadPropsMultiMesh.gd")
 const _CacheRebinderScript := preload("res://world/road/RouteCacheRebinder.gd")
+const _LampPoolsScript := preload("res://world/map/SectorLampPoolBuilder.gd")
 
 const ROAD_LATERAL_FRACS: Array = _SurfaceMesherScript.ROAD_LATERAL_FRACS
 const TERRAIN_RING_DISTS: Array = _CurbsTerrainScript.TERRAIN_RING_DISTS
@@ -31,6 +32,7 @@ var _subchunk_has_aabb: Array[bool] = []
 var _build_stats: Dictionary = {}
 var _shadow_mode: String = "high"
 var _shadow_tier: String = "high"
+var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
 
 var _spline: _SplineMathScript = _SplineMathScript.new()
 var _materials: _MaterialsFactoryScript = _MaterialsFactoryScript.new()
@@ -209,6 +211,7 @@ func _clear_internal_state(free_nodes: bool) -> void:
 	_props_data.clear()
 	_build_stats.clear()
 	_route_id = ""
+	_last_focus_pos = Vector3(INF, INF, INF)
 
 	_spline.clear()
 	_materials.clear_materials()
@@ -292,6 +295,8 @@ func get_wetness() -> float:
 func set_graphics_quality(quality: String) -> void:
 	_materials.set_graphics_quality(quality)
 	_apply_selective_shadows()
+	if _last_focus_pos.is_finite():
+		update_pooled_lights_for_focus(_last_focus_pos)
 
 
 func set_shadow_quality(mode: String) -> void:
@@ -324,10 +329,14 @@ func get_draw_distance_mode() -> String:
 
 func set_time_lighting_factor(night_factor: float) -> void:
 	_materials.set_time_lighting_factor(night_factor, _guardrails_signs.pooled_lamp_lights)
+	_LampPoolsScript.set_lamp_pools_visible(_world_root, _materials.night_factor > _LampPoolsScript.LAMP_POOL_NIGHT_THRESHOLD)
+	if _last_focus_pos.is_finite():
+		update_pooled_lights_for_focus(_last_focus_pos)
 
 
-func update_pooled_lights_for_focus(world_pos: Vector3, max_active_dist: float = 220.0) -> void:
-	_guardrails_signs.update_pooled_lights_for_focus(world_pos, _materials.night_factor, max_active_dist)
+func update_pooled_lights_for_focus(world_pos: Vector3, max_active_dist: float = 135.0) -> void:
+	_last_focus_pos = world_pos
+	_guardrails_signs.update_pooled_lights_for_focus(world_pos, _materials.night_factor, max_active_dist, _materials.graphics_quality)
 
 
 func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:

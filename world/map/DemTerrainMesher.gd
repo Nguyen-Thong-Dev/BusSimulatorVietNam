@@ -3,7 +3,7 @@ extends RefCounted
 # Near 0..200m (adaptive 8m near-road/river, 16m outer, 550m chunks, 0 collision holes):
 # river carve FIRST -> hero pads -> flat terrace/quay pads -> scenic roads -> ground roads
 # (road_y - dem_raw <= 1.35m via smooth per-edge IDW, -0.08m, hw+3.4m, 16m taper).
-# Far Vista Skirt +/-2,300m (1,200m chunks on VISUAL_LAYER_COCKPIT, 4x4 river subdiv).
+# Far Vista Skirt +/-2,300m (1,200m chunks on VISUAL_LAYER_WORLD_DETAIL, 4x4 river subdiv).
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; const NEAR_SUBDIV_DIST_M: float = 44.0; const NEAR_CHUNK_TILE_M: float = 550.0
@@ -190,7 +190,7 @@ func _build_far_vista_skirt(parent: Node3D, bounds: Dictionary, mat_t4l: Materia
 	var fkeys: Array = far_tiles.keys(); fkeys.sort()
 	for fi: int in range(fkeys.size()):
 		var fmi: MeshInstance3D = _Mesher.commit_mesh_instance(far_tiles[fkeys[fi]] as SurfaceTool, mat_t4l, "terrain_4l", "DemFarVistaSkirt_c%d" % fi, parent, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats)
-		if fmi != null: fmi.layers = _GC.VISUAL_LAYER_COCKPIT
+		if fmi != null: fmi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
 	return tris
 static func _emit_far_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> int:
 	_Mesher.add_quad_oriented(st, a, b, c, d, Vector2(a.x * 0.02, a.z * 0.02), Vector2(b.x * 0.02, b.z * 0.02), Vector2(c.x * 0.02, c.z * 0.02), Vector2(d.x * 0.02, d.z * 0.02), ca, cb, cc, cd, Vector3.UP); return 2

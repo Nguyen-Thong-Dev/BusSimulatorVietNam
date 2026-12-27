@@ -9,7 +9,7 @@ const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher := preload("res://world/map/DemTerrainMesher.gd")
 const _RiverBridge := preload("res://world/map/RiverBridgeBuilder.gd"); const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
-const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd")
+const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd"); const _StaticMerger := preload("res://world/map/SectorStaticMerger.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"; const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const PATH_CITY_MESHER: String = "res://world/map/CityBlockMesher.gd"; const PATH_STREET_MESHER: String = "res://world/map/StreetDetailMesher.gd"
 const PATH_URBAN_MESHER: String = "res://world/map/UrbanGroundLotMesher.gd"; const PATH_HORIZON_MESHER: String = "res://world/map/Horizon25DBackdrop.gd"
@@ -38,7 +38,8 @@ func build_sector(road_graph: _RoadGraph, sector_id: String, sector_data: Dictio
 	var urban_aabb: AABB = _run_optional_mesher(PATH_URBAN_MESHER, "build_urban_ground_layers", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var horizon_aabb: AABB = _run_optional_mesher(PATH_HORIZON_MESHER, "build_horizon_backdrop", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var batcher: _AssetBatcher = _AssetBatcher.new(); lamps = batcher.build_sector_assets(sector_root, sector_data, road_graph, dem_mesher, road_mats, lamps, stats)
-	dem_mesher.clear(); batcher.clear()
+	_LampPools.build_sector_lamp_pools(sector_root, lamps, road_graph, dem_mesher, road_mats, stats)
+	dem_mesher.clear(); batcher.clear(); _StaticMerger.merge_sector_static_meshes(sector_root, stats)
 	var sec_aabb: AABB = road_aabb.merge(terrain_aabb) if road_aabb.size.length_squared() > 0.1 else terrain_aabb
 	for opt_aabb: AABB in [junc_aabb, city_aabb, street_aabb, urban_aabb, horizon_aabb]:
 		if opt_aabb.size.length_squared() > 0.1: sec_aabb = sec_aabb.merge(opt_aabb)
@@ -111,15 +112,15 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 	if int(cnt["asphalt"]) > 0: _commit_chunked_layer(asph_c, mats.mat_asphalt, "asphalt", "RoadSurface_Asphalt", road_root, _Mats.VIS_RANGE_INFINITE_M, sc_off, true, stats)
 	if int(cnt["plaza"]) > 0: _commit_chunked_layer(plaza_c, mats.mat_yard_concrete, "yard_concrete", "RoadSurface_Plaza", road_root, _Mats.VIS_RANGE_INFINITE_M, sc_off, true, stats)
 	_commit_chunked_layer(mk_c, mats.mat_markings, "markings", "RoadMarkings_QCVN", road_root, VIS_RANGE_MARKINGS_M, sc_off, false, stats)
-	_commit_chunked_layer(cb_c, mats.mat_curb, "curb", "RoadCurbs_13cm", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunked_layer(sw_c, brick_m, "vn_brick_sidewalk", "RoadSidewalks_Brick", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, true, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunked_layer(gr_c, gravel_m, "gravel_shoulder", "RoadShoulders_Gravel", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunked_layer(cb_c, mats.mat_curb, "curb", "RoadCurbs_13cm", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunked_layer(sw_c, brick_m, "vn_brick_sidewalk", "RoadSidewalks_Brick", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunked_layer(gr_c, gravel_m, "gravel_shoulder", "RoadShoulders_Gravel", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	_commit_chunked_layer(md_c, mats.mat_median, "median", "RoadJerseyMedian", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, true, stats)
 	if int(cnt["planter"]) > 0:
 		var mp_mat: StandardMaterial3D = _Mats.make_simple_mat(Color.WHITE, 0.96, 0.0, false); mp_mat.metallic_specular = 0.08
-		_commit_chunked_layer(pl_c, mp_mat, "median_planter", "MedianPlanters", road_root, VIS_RANGE_PLANTERS_M, sc_off, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunked_layer(rl_c, mats.mat_guardrail, "guardrail", "RoadGuardrails_WBeam", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunked_layer(dl_c, mats.mat_delineator, "delineator", "RoadDelineators", road_root, VIS_RANGE_DELINEATOR_M, sc_off, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+		_commit_chunked_layer(pl_c, mp_mat, "median_planter", "MedianPlanters", road_root, VIS_RANGE_PLANTERS_M, sc_off, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunked_layer(rl_c, mats.mat_guardrail, "guardrail", "RoadGuardrails_WBeam", road_root, VIS_RANGE_EDGE_CHUNK_M, sc_off, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunked_layer(dl_c, mats.mat_delineator, "delineator", "RoadDelineators", road_root, VIS_RANGE_DELINEATOR_M, sc_off, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	_Mesher.add_concave_collision_body(road_root, "RoadSurfaceCollision", col_road, _GC.LAYER_ROAD_TERRAIN)
 	_Mesher.add_concave_collision_body(road_root, "RoadBarrierCollision", col_bar, _GC.LAYER_STATIC_PROPS)
 	stats["road_triangles"] = int(cnt["asphalt"]) + int(cnt["plaza"]); stats["curb_sidewalk_triangles"] = int(cnt["curb"]) + int(cnt["sw"]) + int(cnt["gravel"]); stats["guardrail_triangles"] = int(cnt["rail"]) + int(cnt["delin"])

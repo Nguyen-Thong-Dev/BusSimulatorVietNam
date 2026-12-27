@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.28` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`
+> **Active Version:** `0.2.5` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`, `eng-vehicle-physics`
 
 ---
 
@@ -56,128 +56,12 @@
 
 ---
 
-## 5. Frozen `v0.1.18` Commercial Mobile UI/UX Pro Redesign, 9-Slice Sculpted Skins, Banana-3 Pedals & Thumb Ergonomics Contract
-- **Version & Build Bump:** `application/config/version = "0.1.18"`, iOS `short_version = "0.1.18"` / `version = "15"`, Android `version/name = "0.1.18"` / `version/code = 15` / `export_path = "dist/BusSimulatorVietNam-0.1.18-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.18"`.
-- **New Persistent `ProfileState.hud_scale`:** `float` in `[0.80..1.30]`, default `1.00`, saved in `bsvn_profile_save.json` (`SAVE_VERSION = 3`, backward-compatible default `1.00` for older saves).
-- **Sculpted 9-Slice Skin System & 40-Icon HD Atlas (`ui/GameTheme.gd`, `ui/ToggleSwitch.gd`, `assets/textures/ui/`):**
-  - `assets/textures/ui/skins/*.png` (26 4x-supersampled 9-slice satin-metal panels, buttons, tabs, soft borderless HUD glass discs, frosted pedal pads & toggle switch track/knob, all `compress/mode=0`).
-  - `assets/textures/ui/hud_icons_atlas.png` (`1024x640`, 40 solid-fill HD Retina icons in `8x5` grid, `1` Draw Call).
-  - Banana-3 brushed-aluminum coach pedals: `assets/textures/ui/hud_pedal_brake.png` & `assets/textures/ui/hud_pedal_gas.png` (`256x256` RGBA, zero crude `"PHANH"`/`"GA"` text clutter).
-- **Mobile-First Ergonomics (`19.5:9` iPhone/Android + `16:9` Responsive):**
-  - **Main Menu (`ui/menu/*`):** `64px` sculpted TopBar, full-height `~84%` viewport height left sidebar (`264px` wide, `52px` tall buttons with HD left icons + right-aligned `"SẮP RA MẮT"` pill, zero harsh orange border), larger `300px` bottom-right Vehicle Status Card with condition bar, centered 3D coach showcase framing.
-  - **Modals (`ui/SettingsModal.gd` + `ui/settings/*`, `ui/PauseMenu.gd`, `ui/menu/FreeDrivePickerDialog.gd`):** Roomy responsive mobile sizing (`860x596` on `19.5:9`, `792x576` on `16:9` `1280x720`, `44-50px` tall touch rows, `15-17px` crisp fonts, sculpted `ToggleSwitch` toggles & sliders, zero `ScrollContainer` inside `SpecsLoadTab`, `SettingsCard` cleanly inside viewport).
-  - **DrivingHUD (`ui/hud/*`):** Mobile thumb scale multiplied by `ProfileState.hud_scale` (`0.80..1.30`): Steering wheel `~224-248px` on `19.5:9` (`~192-210px` on `16:9`), Banana-3 brushed-aluminum Brake & Gas pedals on frosted translucent pads (`~124x148` & `~118x168` on `19.5:9`), horizontal `D / R` (or `M+ / M-` in Manual) `58x48px` tiles directly above Gas pedal, large borderless translucent circular HUD discs with solid HD icons from `hud_icons_atlas.png`, primary 6 driving buttons always visible + `"More (...)"` utility drawer, enlarged `~248x124px` 2D Mini-Map & bold `40px` 7-segment LCD `km/h`. Strictly preserves `0.00%` Left Mirror overlap & `0/8` 1P 3D switch overlap on BOTH `1280x720` and `1560x720` (`ADR-0004` + `ADR-0007` `<= 800` L/file).
+## 5. Archived UI/UX, Audio & Feature Contracts (`v0.1.18` - `v0.1.26`)
+- Historical frozen contracts for `v0.1.18` (9-slice skins, HD icon atlas, Banana-3 pedals), `v0.1.19` (4-mode camera, 1P seat & mirror adjuster), `v0.1.21` (modular AV/HUD splits, Engine/Passing/Cruise/LED/Rescue/Reverse PiP), `v0.1.22` (Dynamic Day/Night cycle, DLC Manager UI), `v0.1.23` (Onboarding Hints, PauseMenu Pro & Photo Mode, Full-Screen Route Map, QCVN Speed Sign), `v0.1.25` (4-tab Settings, symmetric HUD, TopBar DLC, silent driving SFX, full-bleed loading), and `v0.1.26` (original electronic Menu BGM trio) are archived verbatim in `docs/studio/ARCHIVE/CONTRACT_ui_av_v0.1.18_v0.1.26.md`. All runtime invariants remain active unless superseded by Sections 6-8 below.
 
 ---
 
-## 6. Frozen `v0.1.19` 4-Mode Camera, Live 1P Seat & Dual Mirror Adjuster, Thumb-Sized Controls & Larger Toast Contract
-- **Version & Build Bump:** `application/config/version = "0.1.19"`, iOS `short_version = "0.1.19"` / `version = "16"`, Android `version/name = "0.1.19"` / `version/code = 16` / `export_path = "dist/BusSimulatorVietNam-0.1.19-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.19"`.
-- **Uniform Thumb-Sized Buttons Matching D/R Reference (Wheel, Pedals & D/R Shifter Unchanged):**
-  - **DrivingHUD (`ui/hud/*`):** Primary circular discs `~60-62px` on `19.5:9` (`~52-56px` on `16:9`), Top-Left `Pause`/`Eye` `~58-60px` (`19.5:9`) / `~52-54px` (`16:9`, strictly `end.x <= 80px` -> `0.00%` Left Mirror overlap across `hud_scale 0.80..1.30`), `More (...)` discs `~56-58px` (`50-52px` on `16:9`), `Zoom +/-` & `Horn >` `~40-44px`, `Turn L/R` `~82x52` / `72x46`. Keeps `0.00%` Left Mirror overlap & `0/8` 1P 3D switch overlap!
-  - **Removed Right-Mirror Quick-Look HUD Button (`rect_quick_look`):** Replaced in `More (...)` drawer slot 4 by **`rect_seat_adjust` (`Seat & Mirror Adjuster`)**, plus shortcut in `PauseMenu`.
-  - **Live 1P Seat & Dual Mirror Floating Panel (`ui/hud/HudSeatMirrorPanel.gd`):** Translucent bottom-center cockpit overlay (`0` obstruction of windshield or mirrors) with 3 tabs (`Ghế 1P`: X/Y/Z/Pitch/FOV; `Gương Trái`: Yaw/Pitch; `Gương Phải`: auto right-mirror glance + Yaw/Pitch), Reset & Done buttons, auto-saving to `ProfileState`, `0` orphan leaks.
-  - **Larger In-Game Toast (`HudTopCluster.gd` + `HudLayout.gd`):** Height `48-52px`, `16-17px` bold auto-fit font (min `12px`), `max_w = 520px`, staying strictly clear above `TelemetryOverlay` (`Y = 126px`).
-  - **MainMenu, Garage, PauseMenu & SettingsModal (`ui/menu/*`, `ui/PauseMenu.gd`, `ui/SettingsModal.gd`, `ui/settings/*`):** `MenuTopBar` `72px` tall (`54-56px` buttons), `MenuSidebar` `286px` wide (`54-60px` tall buttons), `GarageCustomizeDrawer` (`46-54px` buttons/toggles), `PauseMenu` (`552x536`, `50-56px` buttons + `"Chỉnh Ghế & Gương 1P"`), `SettingsModal` (`900x640` on `19.5:9` / `840x624` on `16:9`, `50x50` close `X`, `52px` tabs, `48-52px` controls, `54px` CTA, strictly zero `ScrollContainer` inside all 5 tabs & fitting cleanly inside `1280x720` & `1560x720`).
-  - **Touch Interactions:** 1P 1-tap recenter when rotated (`> 2 deg`, zero accidental 3D switch hits; centered tap still clicks 8 3D switches); 3P 360-deg drag + 2-finger pinch / mouse-wheel zoom + 1-tap recenter behind bus.
-
----
-
-## 7. Frozen `v0.1.21` Modular AV/HUD Splits, New Driving Controls & Maintenance UI Contract
-- **Version & Build Bump:** `application/config/version = "0.1.21"`, iOS `short_version = "0.1.21"` / `version = "18"`, Android `version/name = "0.1.21"` / `version/code = 18` / `export_path = "dist/BusSimulatorVietNam-0.1.21-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.21"`.
-- **Mandatory Near-800L Modular Splits (`ADR-0007`):**
-  - `world/EnvironmentLighting.gd` (`< 400` L Thin Facade) -> `world/env/{EnvSkyPresets,EnvQualityAA}.gd` (100% API & AgX Day/Wet/Sunset/Night luminance parity).
-  - `world/AudioManager.gd` (`< 400` L Thin Facade) -> `world/audio/{AudioEngineLayer,AudioSfxLayer}.gd` (`14` streams incl. `engine_starter.wav` + `collision_impact.wav`, zero `.stream` hot-swaps, `0` WASAPI/Dummy leaks, silent engine when `EngineState.OFF`).
-  - `ui/hud/HudActionClusters.gd` (`<= 480` L) + `ui/hud/HudActionInput.gd` (`<= 500` L, `WeakRef` back-ref) + `ui/hud/HudReverseCamOverlay.gd` (`<= 220` L).
-- **HUD New Driving Controls (`0.00%` Left Mirror & `0/8` 1P 3D Switch Overlap, `<= 32` HUD DC):**
-  - **Engine Start/Stop:** Auto-surfacing pulsing amber disc when `EngineState.OFF` (flashes urgently + contextual toast if gas pressed while OFF) AND permanent Engine toggle in `More (...)` drawer (keyboard `I`).
-  - **Flash High Beam (Passing):** Hold-to-flash compact disc immediately right of Left `Lights` disc (keyboard `J`).
-  - **Cruise Control:** Toggle inside `More (...)` drawer (keyboard `Y`, `-`/`=`); when active, expands sleek `[- | XX | +]` pill directly below `rect_cluster_pill`.
-  - **Interior Cabin Lights:** 3-step (`OFF / 1 / 2`) disc inside `More (...)` drawer (keyboard `F4`).
-  - **Smart Anti-Stuck Rescue:** Auto-surfaces pulsing crimson Rescue disc when tipped, off-road `> 16m`, throttle held `> 4s` stuck, or out-of-fuel / `0%` integrity (triggers Emergency Tow & Refuel/Repair).
-  - **Auto Reverse Camera PiP (`HudReverseCamOverlay.gd`):** Docked top-center below `rect_cluster_pill` with procedural Green/Amber/Red reversing guidelines; visible & rendering ONLY while gear == `R` (`0` DC while driving forward).
-  - **Dynamic `route_id` (`AUDIT-V0117-P2-03`):** `HudMiniMap2D.load_route_for_id(route_id)` receives active route from `Main.gd` via `DataCatalog`.
-- **MainMenu Garage Maintenance & VRAM Hygiene (`ui/menu/*`):**
-  - `MenuSidebar` Vehicle Info Card shows live persisted per-bus integrity `%` + color-coded condition bar + live persisted fuel liters.
-  - `GarageCustomizeDrawer` adds thumb-sized **Refuel Full** and **Repair 100%** maintenance buttons (VND cost in Realism mode, free in Basic mode).
-  - `Garage3DTurntable` explicitly clears 2.5D backdrop & emblem textures on cleanup (`SCEN-v0.1.18-P2-03`).
-
----
-
-## 8. Frozen `v0.1.22` Scrollable 5-Tab SettingsModal, Dynamic Day/Night Cycle & DLC Manager UI Contract
-- **Version & Build Bump:** `application/config/version = "0.1.22"`, iOS `short_version = "0.1.22"` / `version = "19"`, Android `version/name = "0.1.22"` / `version/code = 19` / `export_path = "dist/BusSimulatorVietNam-0.1.22-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.22"`.
-- **Scrollable 5-Tab `SettingsModal` (`ui/SettingsModal.gd` `< 400` L + `ui/settings/SettingsSubModals.gd`):**
-  - Each tab wraps its thumb-sized `46-50px` rows in a smooth touch-scrollable vertical `ScrollContainer` (`horizontal_scroll_mode = SCROLL_MODE_DISABLED`) cleanly fitting inside `SettingsCard` (`<= 900x640` / `840x624`).
-  - **Tab 0 (`SettingsTabSteer`):** Auto-Center Speed (`30-200%`), Pedal Sensitivity (`40-160%`), Invert Gyro, Calibrate 0° Gyro, Auto-Cancel Blinker toggle, **Controls Guide sub-modal**.
-  - **Tab 1 (`SettingsTabVehicle`):** `Realism / Basic / Custom` preset bidirectionally linked to Fuel Burn, Air Brake & Overheat, Traffic Fines switches; Speed Unit (`km/h` vs `mph`); 100% data-driven bus dimensions, tire spec, gearbox, seat capacity & luggage capacity (zero hardcoded `45` or `12.18m`).
-  - **Tab 2 (`SettingsTabVisual`):** Keeps `HUD Scale` (`80-130%`) as first slider + adds `HUD Opacity` (`35-100%`), `Traffic Density` (`Off/Low/Med/High`), `3D Shadows` (`Off/Low/High`), `Draw Distance` (`Near/Med/Far`), `Resolution Scale` (`70-100%`), `FPS Counter` toggle.
-  - **Tab 4 (`SettingsTabOther`):** `Dynamic Day/Night Cycle` toggle (ON by default), `Reset Settings` (confirmed), `2-Step Reset Save`, and **Credits & Privacy Policy bilingual sub-modal**.
-- **Dynamic Day/Night Cycle (`world/EnvironmentLighting.gd` `< 400` L + `world/env/*` + `world/WorldStreamer.gd`):**
-  - Default ON (`24h = 24 real min`, `1 game-min = 1 real-sec`): smoothly interpolates sun angle, color/energy, ambient fill, fog & mirror env across Dawn/Day/Sunset/Dusk/Night via `EnvSkyPresets.blend_lighting_states()`.
-  - Swaps 2K sky panorama textures ONLY on threshold crossing (`Day/Sunset/Night`) with a single-frame `Sky.PROCESS_MODE_REALTIME` pulse (zero per-frame sky cubemap baking); manual Day/Sunset/Night presets snap to exact calibrated luminance (`ADR-0004` parity).
-  - Applies granular `shadow_quality` (`off/low/high`), `resolution_scale` (`0.70-1.00`), and `draw_distance_mode` (`260m/420m/620m` + material visibility scale).
-- **HUD Live Settings Wiring & `AUDIT-V0121-P2-05` Polish (`ui/hud/*`, `CockpitLcdRenderer.gd`):**
-  - Wires `steer_auto_center_speed`, `gyro_invert`, persisted `gyro_zero_offset`, `pedal_sensitivity`, `hud_opacity`, `speed_unit` (`km/h`/`mph`), and corner `FPS` counter (`0` extra DC, `0.00%` Left Mirror overlap).
-  - Passes `is_reverse_gear` into `HudLayout.update_layout()` and clamps `More (...)` below active `RightPipMirrorPanel` (`0 px²` overlap across all 12 configs even when `right_pip_mirror_enabled == true`).
-- **MainMenu DLC Manager UI (`ui/menu/DlcManagerDialog.gd`, `MenuSidebar.gd`, `FreeDrivePickerDialog.gd`):**
-  - Dedicated `Gói Mở Rộng / DLC` button under `QUẢN LÝ` in `MenuSidebar` (`< 80` DC) + `Quản Lý DLC` shortcut in `FreeDrivePickerDialog`, wired live to `DLCManager` (`list_packs`, `fetch_manifest`, `download_pack`, `cancel_download`, `mount_pack`, `delete_pack`, progress/status signals, graceful offline empty state, `0` leaks).
-
----
-
-## 9. Frozen `v0.1.23` Onboarding Hints, PauseMenu Pro (Photo Mode), Full-Screen Route Map & QCVN Speed Sign Contract
-- **Version & Build Bump:** `application/config/version = "0.1.23"`, iOS `short_version = "0.1.23"` / `version = "20"`, Android `version/name = "0.1.23"` / `version/code = 20` / `export_path = "dist/BusSimulatorVietNam-0.1.23-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.23"`.
-- **Contextual Onboarding Hints (`ui/hud/HudOnboardingHints.gd`):** Compact non-blocking bottom-center frosted pill (`0.00%` Left Mirror & `0/8` 1P 3D switch overlap) covering 5 progressive hints (`engine_start`, `release_park_shift_d`, `cockpit_3d_switches`, `recenter_tap`, `mountain_retarder`) auto-completed on action & persisted in `ProfileState.onboarding_hints_done`, plus reactive contextual toast whenever gas is pressed while `parking_brake` ON or gear in `P`/`N`.
-- **PauseMenu Pro & Photo Mode (`ui/PauseMenu.gd` `< 400` L, `ui/pause/{TripSessionTracker,PauseTripSummary,PhotoModeController}.gd`):**
-  - Preserves exact `552x536` `PauseCard`, adds live 4-metric **Trip Summary** strip (`Trip km/mi`, `Fuel Used L`, `Coach Health %`, `Infractions`), **Photo Mode**, **Restart Trip**, and direct-viewport-centered **Return-to-Garage Confirmation Dialog** (no `CenterContainer` autowrap trap, hides parent `PauseCard`, mobile press-through protected).
-  - **Photo Mode (`PhotoModeController.gd`):** Pauses physics (`get_tree().paused = true`) freezing live motion/lean, reuses `MainCamera` (`+0 MB` VRAM, `0` extra `SubViewport`s) with 360-deg drag orbit + pinch/wheel/slider zoom (`5.5..28 m` anti-clip hull & ground floor clamp), Height (`0.6..6.5 m`), FOV (`24..78 deg`), continuous Time of Day (`0..24 h` w/ `EnvironmentLighting.flush_pending_sky_refresh()`), Dry/Wet, Lights, Cabin Lights, Front Door (animated while paused via `BusController.step_photo_mode_animation()`), Hide UI (tap anywhere to restore), and Save PNG to `user://screenshots/`.
-- **Interactive Full-Screen Route Map (`ui/hud/HudFullRouteMap.gd`, `ui/hud/HudMiniMap2D.gd`):** Tapping HUD Mini-Map opens paused interactive map overlay with pan/pinch/zoom, zone-colored spline, QCVN speed limit badges (`30/50/50/80` or `mph`), route POIs (`terminal`, `fuel`, `hazard`, `pass`, `bot`), live bus arrow, and tap-to-pin waypoint (no teleport) mirrored onto live 2D Mini-Map.
-- **QCVN Speed Limit Sign, Overspeed Alert, Low-Fuel/Heavy-Damage Warnings & Trip Odometer (`ui/hud/HudSpeedSignOdometer.gd`, `HudTopCluster.gd`, `HudLayout.gd`):** Circular QCVN P.127 sign (`30/50/50/80` or `mph`) + compact `Trip X.X km/mi` badge docked immediately left of `rect_cluster_pill` (`0` extra DC, `0.00%` Left Mirror & `0/8` 3D switch overlap); overspeed alert (`> limit + 5 km/h`, infraction logged when `realism_traffic_fines == true`), visual `< 15%` Low-Fuel & `< 40%` Heavy-Damage pulsing indicators.
-
----
-
-## 10. Frozen `v0.1.25` UI/UX Streamline, 4-Tab Settings, Symmetric HUD, Shifter Cruise Pill, TopBar DLC, Silent Driving SFX & Full-Bleed Clear Loading Contract
-- **Version & Build Bump:** `application/config/version = "0.1.25"`, iOS `short_version = "0.1.25"` / `version = "22"`, Android `version/name = "0.1.25"` / `version/code = 22` / `export_path = "dist/BusSimulatorVietNam-0.1.25-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.25"`, `Localization` `app_subtitle_v0125` + `menu_dlc_short`.
-- **Locked Realistic Simulation Defaults (`core/ProfileState.gd`, `core/ProfileSerializer.gd`):** `simulation_realism = "realistic"`, `realism_fuel_burn = true`, `realism_air_brake_overheat = true`, `realism_traffic_fines = true` are always-on game defaults; legacy `"basic"` / `"custom"` saved profiles migrate cleanly to `"realistic"` (`true/true/true`) on load, and `apply_realism_preset()` / `sync_realism_preset_from_flags()` keep realistic rules locked active.
-- **Streamlined 4-Tab `SettingsModal` (`ui/SettingsModal.gd` `< 400` L + `ui/settings/SettingsTabSteer.gd` `<= 500` L):**
-  - Removes `SpecsLoadTab` (`SettingsTabVehicle.gd` & `LiveryPngValidator.gd` retired — removes coach intro card, simulation difficulty/rules, passenger/luggage/fuel quick presets, and duplicate livery selector from Settings).
-  - Merges the 2 surviving vehicle rows (**Speed Unit `km/h`/`mph`** and **Driver Assists `ABS/TCS/ESC/Hill-Assist/Auto-Kneel`**, preserving `SettingsModal._btn_esc`) into Tab 0 (`DrivingTab` / `Lái Xe`).
-  - Final 4 tabs: `TAB_DRIVING = 0` (`DrivingTab`), `TAB_GRAPHICS = 1` (`GraphicsEnvTab`), `TAB_SOUND = 2` (`SoundTab`), `TAB_OTHER = 3` (`OtherMapsTab`).
-- **Streamlined `MainMenu` TopBar DLC & `Gara Xe` (`ui/menu/{MenuTopBar,MenuSidebar,GarageCustomizeDrawer,FreeDrivePickerDialog}.gd`, `scenes/MainMenu.gd`):**
-  - Moves `DlcPacksButton` (`98x54` cobalt sculpted button with `"tour_route"` left icon + `"DLC"` text) onto `MenuTopBar` next to `LanguageToggleButton` (`0` extra DC via `SkinBatchLayer`, `MainMenu < 80` DC).
-  - Removes `DlcPacksButton` from `MenuSidebar` AND removes `LaunchDlcButton` from `FreeDrivePickerDialog`.
-  - Removes passenger/luggage/fuel preset button rows from `GarageCustomizeDrawer` while preserving custom PNG livery, 3D inspection toggles, live status summary, `GarageRefuelButton` (`Đổ Đầy Dầu`), `GarageRepairButton` (`Sửa Xe 100%`), and `Lái Thử Ngay`.
-- **Symmetric Left/Right `DrivingHUD`, Shifter-Anchored Cruise `<>` Pill & Silent Driving HUD SFX (`ui/DrivingHUD.gd` + `ui/hud/*`):**
-  - **2-Row Symmetric Left Cluster:** Row 1 (`rect_lights`, `rect_flash_beam`, `rect_hazard`), Row 2 (`rect_horn` / `rect_horn_btns[0..2]` + compact `rect_horn_toggle` `>`/`<`, plus auto-surfacing `rect_rescue_auto` clear of horns). Every primary left disc (`Lights`, `Flash`, `Hazard`, `Horn 1/2/3`, `Rescue`) uses **100% exact diameter `r_circ`** equal to right-side primary discs (`Camera`, `Parking Brake`, `Wiper`, `Retarder`, `Door`, `More`) with zero vertical squishing across `1280x720`, `1560x720`, mobile safe-area & `hud_scale 0.80..1.30`, preserving `0.00%` Left Mirror overlap & `0/8` 3D switch overlap.
-  - **Cruise Control `[ < | CC XX | > ]` Above Gear Shifter:** Docked directly above `D/R + A/M` (or `M-/M/M+ + A/M`), automatically mirroring with `steer_position` (`left`/`right`); `<` steps `-5`, `>` steps `+5`, center `CC XX` toggles Cruise OFF; `More (...)` drawer & left stack clamp cleanly clear of active Cruise pill (`0 px²` overlap).
-  - **Zero UI Click SFX on Live Driving HUD:** Removes all `GameTheme.emit_ui_sfx(...)` calls from `DrivingHUD.gd` and live driving `ui/hud/*` submodules (`HudActionClusters`, `HudActionInput`, `HudPedalsGearbox`, `HudSteeringControls`, `HudMiniMap2D`, `HudTopCluster`, `HudOnboardingHints`, `HudSeatMirrorPanel`) so driving audio is 100% real coach mechanical/pneumatic SFX; keeps tactile UI SFX in `MainMenu`, `Garage`, `PauseMenu`, `SettingsModal`, `HudFullRouteMap`, and `PhotoModeController` (respecting `ProfileState.ui_sfx_enabled`).
-- **Full-Bleed Clear Loading Screen (`scenes/boot/LoadingSlideshowUI.gd`, `scenes/BootSplash.tscn`):**
-  - Eliminates the opaque `180px` dark `BottomStrip` slab and dark `TipPanel` box (transparent `StyleBoxEmpty` containers), replacing the heavy `BottomFade` with a single gentle bottom-edge feather gradient (`0.0 -> 0.16 -> 0.46` max alpha over bottom `196px`) and slim `12px` translucent progress bar (`BOTTOM_STRIP_HEIGHT = 128.0`).
-  - Renders `LocationLabel`, `SubtitleLabel`, `TipPrefixLabel`, `TipBodyLabel`, `StatusLabel`, and `PctLabel` floating directly over the full-bleed artwork with crisp `4px` dark outline (`rgba(0.03,0.04,0.06,0.94)`) + soft drop shadow (`33 DC` pure-2D `0 Node3D`/`0 SubViewport`, `0` leaks; `BUG-V0125-P2-01` tracks future label outline batching back to `<= 18 DC`).
-
----
-
-## 11. Frozen `v0.1.26` Original Electronic Menu BGM Trio (`MenuBgm` Autoload & SoundTab Controls) Contract
-- **Version & Build Bump:** `application/config/version = "0.1.26"`, iOS `short_version = "0.1.26"` / `version = "23"`, Android `version/name = "0.1.26"` / `version/code = 23` / `export_path = "dist/BusSimulatorVietNam-0.1.26-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.26"`, `Localization` `app_subtitle_v0126`.
-- **100% Original Zero-Guitar Electronic BGM Assets (`assets/audio/`, `ADR-0006` Commercial-Safe, `~3.02 MB` total OGG):**
-  - `assets/audio/bgm_menu_empire.ogg` — Track 1: **Đế Chế Nhà Xe / Fleet Empire** (`120 BPM` Melodic Deep House, `81.8s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `0.96 MB`).
-  - `assets/audio/bgm_menu_pulse.ogg` — Track 2: **Nhịp Cao Tốc / Highway Pulse** (`124 BPM` Progressive Synth, `83.0s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `1.05 MB`).
-  - `assets/audio/bgm_menu_terminal.ogg` — Track 3: **Bến Xe Hiện Đại / Neon Terminal** (`112 BPM` Modern Future-Pop / Chill-House, `83.2s`, Stereo 44.1 kHz, 112 kbps Ogg Vorbis, `1.00 MB`).
-  - Reproducible pure Python/NumPy synthesis source archived in `tools/audio/menu_bgm_synth.py` & `tools/audio/generate_menu_bgm.py` (0 external samples, 0 copyrighted melodies, 0 emojis).
-- **Leak-Free `MenuBgm` Autoload (`core/MenuBgm.gd`, `< 350` L, 8th Autoload in `project.godot`):**
-  - Strictly `PROCESS_MODE_ALWAYS`, `3` fixed `AudioStreamPlayer` children (`Player_bgm_0..2`, bus `"Master"`), each bound ONCE on `_ready()` (`0` runtime `.stream` swaps per `BUG-V0112-WASAPI-LEAK`).
-  - **Silent on `BootSplash` cold start** (`_in_menu == false`).
-  - **`MainMenu` / `Gara Xe` Scope Only:** `MainMenu._ready()` calls `MenuBgm.enter_menu()` (smooth `0.65s` fade-in); exiting `MainMenu` into `BootSplash` -> `Main.tscn` calls `MenuBgm.leave_menu(0.80)` (smooth `0.80s` fade-out across transition & full stop so `Main.tscn` driving has `0` BGM playing, plus safety guard in `Main._ready()`).
-  - **No-Repeat Shuffle & Smooth Crossfade:** In `"shuffle"` mode (default), picks a random track `!= _last_track_idx` on every menu entry and crossfades smoothly (`1.5s`) to a different random track when `remaining <= 1.5s`. In locked mode (`"track_1"`, `"track_2"`, `"track_3"`), plays and cleanly repeats that exact track.
-  - **Live Settings Preview & Realtime Volume:** Reacts to `EventBus.settings_changed` (`music_volume` `0.0..1.0`, default `0.55`; `0.0` cleanly silences/pauses players) and exposes `preview_track_mode(mode: String)` to crossfade (`0.45s`) immediately when toggling tracks in `SettingsTabSound` while in `MainMenu`.
-  - **Mobile OS Lifecycle & Teardown:** Pauses on `NOTIFICATION_APPLICATION_PAUSED` / `FOCUS_OUT`, resumes on `RESUMED` / `FOCUS_IN` (only if `_in_menu`), and drains/clears all players & signals on `NOTIFICATION_WM_CLOSE_REQUEST` & `_exit_tree()` (`0` WASAPI/Dummy/ObjectDB/Resource/Orphan leaks).
-- **Minimal Clean UI (`MainMenu` Unchanged + `SettingsTabSound` 2 New Rows):**
-  - Zero new buttons added to `MainMenu` (`MainMenu < 80` DC preserved).
-  - `ui/settings/SettingsTabSound.gd` adds inside its existing vertical `ScrollContainer`:
-    1. Thumb-sized `48px` slider **`Âm lượng Nhạc nền / Music Volume`** (`0-100%`, step `5%`, default `55%`).
-    2. Thumb-sized `52px` 4-button segmented selector **`Nhạc nền Menu / Menu Music`** (`Ngẫu nhiên / Shuffle`, `Bản 1 / Track 1`, `Bản 2 / Track 2`, `Bản 3 / Track 3`).
-
----
-
-## 12. Frozen `v0.1.27` Cockpit/HUD Ergonomics, Steering Wheel Horn, DrivingTab Horn Selector w/ Preview, `LED` Cabin Lights, Crossed-X Wipers & No-Haptic Collision Contract
+## 6. Frozen `v0.1.27` Cockpit/HUD Ergonomics, Steering Wheel Horn, DrivingTab Horn Selector w/ Preview, `LED` Cabin Lights, Crossed-X Wipers & No-Haptic Collision Contract
 - **Version & Build Bump:** `application/config/version = "0.1.27"`, iOS `short_version = "0.1.27"` / `version = "24"`, Android `version/name = "0.1.27"` / `version/code = 24` / `export_path = "dist/BusSimulatorVietNam-0.1.27-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.27"`, `Localization` `app_subtitle_v0127`.
 - **Swap `CC` <-> `R0` on `DrivingHUD` (`ui/hud/{HudLayout,HudActionClusters,HudActionInput}.gd`):**
   - **Right Primary Stack Row 2, Col 0** now holds **`rect_cruise_btn`** (`CC` disc, always visible on primary HUD, exact `r_circ`, amber active glow, pops `[ < | CC XX | > ]` speed pill above gear shifter when engaged).
@@ -197,7 +81,7 @@
 
 ---
 
-## 13. Frozen `v0.1.28` TOE3-Grade Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX Contract
+## 7. Frozen `v0.1.28` TOE3-Grade Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX Contract
 - **Version & Build Bump:** `application/config/version = "0.1.28"` on top of full `v0.2.2` `5.20 km` real-world map & DLC codebase; iOS `short_version = "0.1.28"` / `version = "28"`, Android `version/name = "0.1.28"` / `version/code = 28` / `export_path = "dist/BusSimulatorVietNam-0.1.28-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.28"` with `pack_rt01_saigon_dalat` repacked (`version = "0.2.3"`, `min_base_version = "0.1.28"` so semver non-downgrade upgrades cleanly from `0.2.2`), `Localization` `app_subtitle_v0128`.
 - **Two-Tier Mobile Draw Call Budget (`core/GameConstants.gd`):**
   - `medium` (mobile default): strictly `< 350` DC (`MAX_DRAW_CALLS_MOBILE`), `<= 230 MB` VRAM, `<= 360k` 1P prims, `Base < 100 MB GREEN`.
@@ -215,3 +99,24 @@
   - Glossy Fresnel-reflective `vn_river_water.gdshader` (`ROUGHNESS 0.06-0.14`), crisp sunlit terrain/grass (`dry SPECULAR ~ 0.18`), and blue-sky-matched `vn_horizon_25d.gdshader`.
 - **Vehicle PBR, 1P Windshield FX, Cockpit Anti-Crush Fill & Studio Garage IBL (`shaders/vn_windshield_fx.gdshader`, `gameplay/vehicle/BusMaterialCalibrator.gd`, `gameplay/CockpitAnimator.gd`, `gameplay/BusController.gd`, `ui/menu/Garage3DTurntable.gd`, `scenes/boot/ShaderPrewarmer.gd`):**
   - Gleaming clearcoat `livery_body` & `BusReflectionProbe` (`intensity 1.10` Day), untouched `mat_cpv2_*` + shadowless `CockpitDayFillLight` (`VISUAL_LAYER_COCKPIT` only) preventing 1P dark crush, 1P-only curved `WindshieldFxOverlay` (`VISUAL_LAYER_COCKPIT`, `shaders/vn_windshield_fx.gdshader`, subtle dry Fresnel + rain droplets/trails wiped by Crossed-X wipers, `0` DC in 3P/Mirrors), procedural Studio Hangar Sky reflection in `Garage3DTurntable` (`< 80 DC`), and `ShaderPrewarmer` expanded to `73` shaders (`0` cold misses).
+
+---
+
+## 8. Frozen `v0.2.5` Mobile FPS, Night Lighting, Mirror Light Isolation & `seg_01` Batching Contract
+- **Version & Build Bump:** `application/config/version = "0.2.5"`, iOS `short_version = "0.2.5"` / `version = "31"`, Android `version/name = "0.2.5"` / `version/code = 31` / `export_path = "dist/BusSimulatorVietNam-0.2.5-arm64.apk"`, `dlc_manifest.json` `base_version = "0.2.5"` with `pack_rt01_saigon_dalat` repacked (`version = "0.2.5"`, `min_base_version = "0.2.5"`), `Localization` `app_subtitle_v025`.
+- **Clean 5-Layer Visual Mask Separation (`core/GameConstants.gd`):**
+  - `VISUAL_LAYER_WORLD = 1 << 0` (main geometry visible in MainCamera + Mirrors), `VISUAL_LAYER_COCKPIT = 1 << 1` (pure 1P cockpit + driver dome light), `VISUAL_LAYER_MIRROR_SURFACE = 1 << 2` (mirror panes + SunMoonLight), `VISUAL_LAYER_WORLD_DETAIL = 1 << 3` (mirror-culled world details, Belt-2/alley/forest/pole/lamp clutter, Bi-LED headlight + beam cones, pooled streetlamps + road glow pools), `VISUAL_LAYER_CABIN = 1 << 4` (passenger cabin interior + `CabinLight_Passenger`).
+  - `VISUAL_MASK_MAIN_CAM = 31` (all 5 layers); `VISUAL_MASK_MIRROR_CAM = VISUAL_LAYER_WORLD` (`1` — **strictly 0 dynamic lights in `MirrorCam_L/R` at night**).
+- **4-Pillar Night Lighting & Forward Mobile Fragment Optimization:**
+  1. **Night Directional Shadow Off (`world/env/{EnvQualityAA,EnvSkyPresets}.gd`, `world/EnvironmentLighting.gd`):** Fade `SunMoonLight.shadow_opacity -> 0.0` across `night_factor 0.55..0.85` and disable `sun_light.shadow_enabled = false` when `night_factor >= 0.85` (keeping `ContactShadowAO` intact); auto-restore smoothly on Sunset/Day unless `shadow_quality == "off"`.
+  2. **Single Central Bi-LED Headlight + Twin Beam Mesh (`gameplay/vehicle/BusMaterialCalibrator.gd`, `shaders/vn_headlight_beam.gdshader`):** Replace dual overlapping `SpotLight3D`s with 1 central `HeadlightSpot_Center` (`Cos: 72 m / 44 deg / energy 12.5`, `Pha: 125 m / 48 deg / energy 21.0`, `light_projector = null` on Forward Mobile, `layers = VISUAL_LAYER_WORLD_DETAIL`, `light_cull_mask = VISUAL_LAYER_WORLD | VISUAL_LAYER_WORLD_DETAIL`) + lightweight volumetric Fresnel-faded unlit-additive `HeadlightBeamsMesh` (`+1` DC only when headlights ON in 3P/Photo Mode, `0` DC in 1P/OFF, twin non-overlapping cones from `headlight_l`/`headlight_r`, `75/75` warmed shaders).
+  3. **Tiered Streetlamps + Unlit Road Glow Pools (`world/map/SectorAssetBatcher.gd`, `world/road/{RoadGuardrailsSigns,RoadMaterialsFactory,RouteCacheRebinder}.gd`, `world/RoadBuilder.gd`):** Cap active `PooledSectorLamp` / `PooledLampLight` `OmniLight3D`s by quality (`Low: 1 @ 20 m`, `Medium: 2 @ 22 m`, `High: 3 @ 24 m`, `layers = VISUAL_LAYER_WORLD_DETAIL`, `light_cull_mask = VISUAL_LAYER_WORLD | VISUAL_LAYER_WORLD_DETAIL`), paired with batched slope-conforming unlit-additive warm road glow pools (`assets/textures/world/lamp_road_glow.png`, `0` dynamic lights, `0` DC by day, `~1-2` DC at night).
+  4. **Cockpit & Cabin Light Isolation (`BusMaterialCalibrator.gd`, `BusCabinOptimizer.gd`):** `CockpitDayFillLight` strictly `visible = false`, `light_energy = 0.0` at night (`night_factor >= 0.85`); `CabinLight_Driver` scoped strictly to `VISUAL_LAYER_COCKPIT`; `CabinLight_Passenger` scoped strictly to `VISUAL_LAYER_CABIN` (`0` outdoor road/mirror spill).
+- **Mobile `Medium` Shader, Glow, Resolution Scale & Mirror Balance:**
+  - `EnvSkyPresets.gd`: Smart `Glow` HDR (`low`: OFF, `high`: ON, `medium`: OFF during day/early sunset and soft ON at night `night_factor >= 0.45`).
+  - `EnvQualityAA.gd` & `ProfileState.gd`: Sync mobile `medium` default `Resolution Scale = 0.70` (`EnvQualityAA` auto `low 0.55 / medium 0.70 / high 0.80`; `ProfileState` recommended slider `low 0.70 / medium 0.70 / high 0.80`), preserving `MSAA 2x`.
+  - `shaders/vn_road_asphalt.gdshader` & `shaders/vn_terrain_splat_4l.gdshader`: Fast `quality_tier == 1` (`medium`) branch saving 4-5 redundant texture taps/pixel while preserving 100% TOE3 basalt/rutting/puddle & terrain fidelity; `shaders/vn_windshield_fx.gdshader` guards `atan(dl.y, dl.x)` when `rl <= 1e-4` (`AUDIT-V0128-P2-01`).
+  - `gameplay/camera/CameraMirrorRig.gd`: On mobile `low`/`medium`, use `160x320` mirrors, `100 m` far plane, and `20 Hz` (every 3rd frame); keep `256x384`, `130 m`, `30 Hz` on `high`/desktop.
+- **`seg_01` Draw Call (`<= 270 DC`) & 1P Prims (`<= 290k`) Reduction (`world/map/*`):**
+  - Static mesh merging (`world/map/SectorStaticMerger.gd`) by `(bsvn_mat_key, layers, cast_shadow, vis_bucket)`, adaptive VIS-matched MultiMesh tile spans (`120 m / 200 m / 320 m`, `0` self-culling on Near `0.72x`), Belt-2/alley/forest/pole/lamp mirror exclusion via `VISUAL_LAYER_WORLD_DETAIL`, conservative Belt 2-3 `VIS_RANGE` trim, and re-baked `rt00_test_corridor.scn` + `seg_01_tphcm_bxmd.scn` + repacked `pack_rt01_saigon_dalat.pck` `v0.2.5`.
+  - Permanent CI suite `tests/domains/test_v025_mobile_perf_lighting.gd` + mandatory 5-state × 4-hotspot Live Vulkan FPS & Night-Lighting Gate in `qa-gameplay-tester` (`ADR-0004 Rev 2`).

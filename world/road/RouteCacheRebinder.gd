@@ -155,6 +155,11 @@ func _rebind_baked_world_tree(node: Node, mats: _Mats, guardrails_signs: _Guardr
 	elif node is OmniLight3D:
 		var omni: OmniLight3D = node as OmniLight3D
 		if omni.name.begins_with("PooledLampLight_"):
+			omni.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
+			omni.light_cull_mask = _GC.VISUAL_LAYER_WORLD | _GC.VISUAL_LAYER_WORLD_DETAIL
+			omni.shadow_enabled = false
+			omni.visible = false
+			omni.light_energy = 0.0
 			guardrails_signs.pooled_lamp_lights.append(omni)
 			guardrails_signs.lamp_light_positions.append(omni.position)
 

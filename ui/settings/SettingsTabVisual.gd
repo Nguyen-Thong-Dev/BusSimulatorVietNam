@@ -304,8 +304,8 @@ func _recommended_res_scale_for_quality(quality: String) -> float:
 	var is_mobile: bool = OS.has_feature("mobile")
 	match quality.strip_edges().to_lower():
 		"low": return 0.70 if is_mobile else 0.75
-		"medium": return 0.75 if is_mobile else 1.00
-		_: return 0.85 if is_mobile else 1.00
+		"medium": return 0.70 if is_mobile else 1.00
+		_: return 0.80 if is_mobile else 1.00
 
 
 func _on_fps_selected(idx: int) -> void:

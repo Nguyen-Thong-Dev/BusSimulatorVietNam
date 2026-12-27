@@ -1,9 +1,9 @@
 extends RefCounted
 
-# Cabin MultiMesh Batcher & Standardized Socket Registry (v0.1.17)
+# Cabin MultiMesh Batcher & Standardized Socket Registry (v0.2.5)
 # Extracts and caches all 45 passenger seat anchors (40 individual + 5 rear bench),
 # merges 40 seats + 14 curtains under Socket_CabinInterior into 3 MultiMeshInstance3D
-# nodes (134 -> 5 DC, cast_shadow = OFF, layers = VISUAL_LAYER_WORLD),
+# nodes (134 -> 5 DC, cast_shadow = OFF, layers = VISUAL_LAYER_CABIN),
 # and discovers/caches all 10 Socket_* attachment markers.
 
 const REQUIRED_SOCKETS: Array[String] = [
@@ -239,7 +239,7 @@ func _build_multimesh_from_nodes(parent_root: Node3D, mm_name: String, nodes: Ar
 	mmi.name = mm_name
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.layers = GameConstants.VISUAL_LAYER_WORLD
+	mmi.layers = GameConstants.VISUAL_LAYER_CABIN
 	if has_aabb:
 		mmi.custom_aabb = combined_aabb
 	parent_root.add_child(mmi)

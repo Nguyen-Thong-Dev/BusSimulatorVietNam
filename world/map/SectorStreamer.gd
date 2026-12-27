@@ -13,6 +13,7 @@ const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _SectorBuilder := preload("res://world/map/SectorBuilder.gd")
 const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
 const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
+const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 
 const FOCUS_MIN_DIST_SQ: float = 36.0
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
@@ -147,7 +148,7 @@ func set_wetness(wet: float) -> void:
 	_road_mats.set_wetness(wet); _apply_all_material_uniforms()
 
 func set_graphics_quality(quality: String) -> void:
-	_road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows()
+	_road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows(); _refresh_pooled_lamps()
 
 func set_shadow_quality(shadow_mode: String) -> void:
 	var clean: String = shadow_mode.strip_edges().to_lower()
@@ -172,6 +173,7 @@ func set_draw_distance_mode(mode: String) -> void:
 
 func set_time_lighting_factor(night_val: float) -> void:
 	_road_mats.set_time_lighting_factor(night_val, _pooled_lamps)
+	_LampPools.set_lamp_pools_visible(_sectors_container, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	_apply_all_material_uniforms(); _refresh_pooled_lamps()
 
 func get_zone_spawn_transform(zone_id: String) -> Transform3D:
@@ -235,6 +237,7 @@ func _mount_baked_sector_scene(sector_id: String, packed: PackedScene) -> bool:
 	snode.name = "Sector_%s" % sector_id; snode.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_sectors_container.add_child(snode); _rebind_sector_tree(snode)
 	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
+	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var raw_st: Variant = snode.get_meta("bsvn_build_stats", {})
 	var st: Dictionary = (raw_st as Dictionary).duplicate(true) if raw_st is Dictionary else {}
 	st["loaded_from_baked_cache"] = true; _register_sector(sector_id, snode, st); return true
@@ -247,6 +250,7 @@ func _mount_procedural_sector(sector_id: String) -> bool:
 	if snode == null: return false
 	_sectors_container.add_child(snode); _rebind_countdown_subtree(snode)
 	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
+	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var st: Dictionary = (snode.get_meta("bsvn_build_stats", {}) as Dictionary).duplicate(true)
 	st["loaded_from_baked_cache"] = false; _register_sector(sector_id, snode, st); return true
 
@@ -442,7 +446,7 @@ func _sync_far_horizon_rings() -> void:
 
 func _refresh_pooled_lamps() -> void:
 	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO
-	_AssetBatcher.update_pooled_lamps(_pooled_lamps, _combined_lamps, fp, _road_mats.night_factor)
+	_AssetBatcher.update_pooled_lamps(_pooled_lamps, _combined_lamps, fp, _road_mats.night_factor, -1.0, _road_mats.graphics_quality)
 
 func _emit_sector_changed() -> void:
 	var eb: Node = get_node_or_null("/root/EventBus")

@@ -518,7 +518,7 @@ func _run_all() -> void:
 	menu_ps = null
 	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4 bilingual zones) cleanly", c7_ok, c7_diag)
 
-	# CHECK 8: ShaderPrewarmer (73 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown, vn_horizon_25d, vn_road_markings & vn_windshield_fx)
+	# CHECK 8: ShaderPrewarmer (75 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown, vn_horizon_25d, vn_road_markings, vn_windshield_fx & v0.2.5 additive unlit)
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
@@ -537,8 +537,8 @@ func _run_all() -> void:
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 73 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings & windshield_fx",
-		cat_cnt == 73 and tot_cnt == 73 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
+		"Check 8: ShaderPrewarmer builds 75 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings & windshield_fx",
+		cat_cnt == 75 and tot_cnt == 75 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
 		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s markings=%s windshield=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25), str(has_rm), str(has_wf)]
 	)
 

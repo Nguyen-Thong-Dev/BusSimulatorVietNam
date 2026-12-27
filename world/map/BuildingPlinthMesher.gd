@@ -145,7 +145,7 @@ func commit_plinths(parent: Node3D, road_mats: _Mats, stats: Dictionary) -> void
 			plinth_root, VIS_RANGE_PLINTH_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats
 		)
 		if mi != null:
-			mi.layers = _GC.VISUAL_LAYER_COCKPIT
+			mi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
 	stats["building_plinths"] = int(stats.get("building_plinths", 0)) + _plinth_count
 	stats["building_plinth_triangles"] = int(stats.get("building_plinth_triangles", 0)) + _tri_count
 

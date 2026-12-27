@@ -279,8 +279,8 @@ func query_nearest_drivable_surface(world_xz: Vector2, ignore_edge_id: String = 
 				if d_sq < best_sq:
 					best_sq = d_sq; best_i = idx
 	if best_i < 0:
-		return {"found": false, "dist_m": INF, "road_y": 0.0, "half_w": 0.0, "bridge": false, "edge_id": ""}
-	return {"found": true, "dist_m": sqrt(best_sq), "road_y": _surf_pos[best_i].y, "half_w": _surf_half_w[best_i], "bridge": _surf_bridge[best_i] != 0, "edge_id": _edge_order[_surf_edge_idx[best_i]]}
+		return {"found": false, "dist_m": INF, "road_y": 0.0, "half_w": 0.0, "bridge": false, "edge_id": "", "center_xz": Vector2.ZERO}
+	return {"found": true, "dist_m": sqrt(best_sq), "road_y": _surf_pos[best_i].y, "half_w": _surf_half_w[best_i], "bridge": _surf_bridge[best_i] != 0, "edge_id": _edge_order[_surf_edge_idx[best_i]], "center_xz": Vector2(_surf_pos[best_i].x, _surf_pos[best_i].z)}
 
 func _find_nearest_main_idx(wp: Vector3) -> int:
 	var n: int = _main_pos.size(); var best_i: int = 0; var best_sq: float = INF; var local_ok: bool = false

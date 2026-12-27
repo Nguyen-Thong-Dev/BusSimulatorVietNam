@@ -79,7 +79,7 @@ func _build_overhead_wires(root: Node3D, sector_data: Dictionary, dem: RefCounte
 					var off: Vector3 = perp * lat + Vector3(0.0, 2.30, 0.0)
 					_emit_catenary(st, p0 + off, p1 + off, up_sag, 0.052, COL_POWER, perp, acc)
 	var mat_wire: StandardMaterial3D = _Mats.make_simple_mat(Color.WHITE, 0.76, 0.18, true)
-	_commit_chunks(chunks, mat_wire, "street_wires", "OverheadWires", root, VIS_WIRES_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(chunks, mat_wire, "street_wires", "OverheadWires", root, VIS_WIRES_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 
 func _emit_catenary(st: SurfaceTool, a: Vector3, b: Vector3, sag: float, width_m: float, col: Color, perp: Vector3, acc: Dictionary) -> void:
 	var hw: float = width_m * 0.5; var up_v: Vector3 = Vector3.UP * hw; var side_v: Vector3 = perp * hw; var prev: Vector3 = a
@@ -299,7 +299,7 @@ func _build_road_details(root: Node3D, sector_data: Dictionary, dem: RefCounted,
 				"bay_markings": _emit_bay_marking(st, pos, rx, fz, clampf(float(d.get("w", 4.5)), 2.5, 80.0), clampf(float(d.get("l", 14.0)), 4.0, 40.0), acc)
 				"storm_grates": _emit_storm_grate(st, pos, rx, fz, acc)
 	var mat_det: StandardMaterial3D = _Mats.make_simple_mat(Color.WHITE, 0.68, 0.08, false)
-	_commit_chunks(chunks, mat_det, "street_road_details", "StreetRoadDetails", root, VIS_ROAD_DETAILS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(chunks, mat_det, "street_road_details", "StreetRoadDetails", root, VIS_ROAD_DETAILS_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 
 func _emit_lane_arrow(st: SurfaceTool, c: Vector3, rx: Vector3, fz: Vector3, kind: String, acc: Dictionary) -> void:
 	if kind == "right" or kind == "left":

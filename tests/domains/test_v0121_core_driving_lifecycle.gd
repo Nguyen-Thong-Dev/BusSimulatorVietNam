@@ -64,7 +64,7 @@ func _run_all() -> void:
 		if p.contains("template"): has_tpl = true
 	_check(
 		"Check 1: Version >= 0.1.21 parity & BusRegistry excludes unused template_livery_path (SCEN-v0.1.17-P2-02)",
-		(cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
+		(cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21") and sub_vi == "Xe Khách 45 Chỗ - v0.1.21" and (not has_tpl) and preloads.size() >= 2,
 		"ver=%s sub='%s' has_tpl=%s preloads=%d" % [cfg_ver, sub_vi, str(has_tpl), preloads.size()]
 	)
 
@@ -246,10 +246,10 @@ func _run_all() -> void:
 	var c2: int = int(bus_ctrl.call("cycle_cabin_lights"))
 	var both_on: bool = (drv_l != null and drv_l.visible and pax_l != null and pax_l.visible and (not pax_l.shadow_enabled))
 	var c3: int = int(bus_ctrl.call("cycle_cabin_lights"))
-	var hl_spot: SpotLight3D = phys.get_node_or_null("HeadlightSpot_L") as SpotLight3D
+	var hl_spot: SpotLight3D = phys.get_node_or_null("HeadlightSpot_Center") as SpotLight3D
 	bus_ctrl.call("set_headlights", false)
 	bus_ctrl.call("set_flash_high_beam", true)
-	var flash_on_ok: bool = (hl_spot != null and hl_spot.visible and hl_spot.light_energy >= 18.0)
+	var flash_on_ok: bool = (hl_spot != null and hl_spot.visible and hl_spot.light_energy >= 19.5)
 	bus_ctrl.call("set_flash_high_beam", false)
 	var flash_off_ok: bool = (hl_spot != null and not hl_spot.visible)
 	drv_l = null; pax_l = null; hl_spot = null

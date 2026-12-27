@@ -379,7 +379,8 @@ func _on_time_of_day_changed(hour_24: float) -> void:
 	_apply_time_lighting(nf)
 
 func _on_time_preset_requested(preset: int) -> void:
-	_apply_time_lighting(0.55 if preset == GameConstants.TimePreset.SUNSET else (1.0 if preset == GameConstants.TimePreset.NIGHT else 0.0))
+	var preset_hour: float = 17.33 if preset == GameConstants.TimePreset.SUNSET else (21.50 if preset == GameConstants.TimePreset.NIGHT else 9.75)
+	_on_time_of_day_changed(preset_hour)
 
 func _apply_time_lighting(night_factor: float) -> void:
 	if _is_active_sector():

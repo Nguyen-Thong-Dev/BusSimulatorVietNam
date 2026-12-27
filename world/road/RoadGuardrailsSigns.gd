@@ -7,6 +7,7 @@ const _GC := preload("res://core/GameConstants.gd")
 const _SplineMath := preload("res://world/road/RoadSplineMath.gd")
 const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
+const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 
 var pooled_lamp_lights: Array[OmniLight3D] = []
 var lamp_light_positions: PackedVector3Array = PackedVector3Array()
@@ -17,22 +18,38 @@ func clear() -> void:
 	lamp_light_positions = PackedVector3Array()
 
 
-func update_pooled_lights_for_focus(world_pos: Vector3, night_factor: float, max_active_dist: float = 220.0) -> void:
-	if pooled_lamp_lights.is_empty():
+func update_pooled_lights_for_focus(world_pos: Vector3, night_factor: float, max_active_dist: float = 135.0, graphics_quality: String = "medium") -> void:
+	if pooled_lamp_lights.is_empty(): return
+	if night_factor <= 0.30:
+		for lamp: OmniLight3D in pooled_lamp_lights:
+			if is_instance_valid(lamp): lamp.light_energy = 0.0; lamp.visible = false
 		return
-	var max_dist_sq: float = max_active_dist * max_active_dist
-	var allow_lights: bool = night_factor > 0.18
+	var budget: Dictionary = _LampPools.resolve_lamp_budget(graphics_quality)
+	var cap: int = mini(pooled_lamp_lights.size(), int(budget["max_lights"]))
+	var eff_range: float = float(budget["range"])
+	var eff_dist: float = float(budget["max_dist"]) if max_active_dist <= 0.0 else minf(max_active_dist, float(budget["max_dist"]))
+	var max_dist_sq: float = eff_dist * eff_dist
+	var best_idx: PackedInt32Array = PackedInt32Array(); var best_dsq: PackedFloat32Array = PackedFloat32Array()
+	var cnt: int = mini(pooled_lamp_lights.size(), lamp_light_positions.size())
+	for i: int in range(cnt):
+		if not is_instance_valid(pooled_lamp_lights[i]): continue
+		var d_sq: float = world_pos.distance_squared_to(lamp_light_positions[i])
+		if d_sq > max_dist_sq: continue
+		var ins: int = best_idx.size()
+		for j: int in range(best_idx.size()):
+			if d_sq < best_dsq[j]: ins = j; break
+		if ins < cap:
+			best_idx.insert(ins, i); best_dsq.insert(ins, d_sq)
+			if best_idx.size() > cap: best_idx.resize(cap); best_dsq.resize(cap)
+	var energy: float = lerpf(0.0, 2.8, clampf((night_factor - 0.30) / 0.70, 0.0, 1.0))
+	var cull_m: int = _GC.VISUAL_LAYER_WORLD | _GC.VISUAL_LAYER_WORLD_DETAIL
 	for i: int in range(pooled_lamp_lights.size()):
 		var lamp: OmniLight3D = pooled_lamp_lights[i]
-		if not is_instance_valid(lamp):
-			continue
-		if not allow_lights:
-			lamp.visible = false
-			continue
-		var d_sq: float = world_pos.distance_squared_to(lamp_light_positions[i])
-		lamp.visible = d_sq <= max_dist_sq
-		if lamp.visible:
-			lamp.light_energy = lerpf(0.0, 2.2, night_factor)
+		if not is_instance_valid(lamp): continue
+		if best_idx.has(i):
+			lamp.omni_range = eff_range; lamp.light_energy = energy; lamp.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
+			lamp.light_cull_mask = cull_m; lamp.shadow_enabled = false; lamp.visible = true
+		else: lamp.light_energy = 0.0; lamp.visible = false
 
 
 func build_highway_jersey_median(spline: _SplineMath, mats: _Mats, ctx: Dictionary) -> void:
@@ -339,9 +356,11 @@ func build_pooled_street_lights(
 		omni.position = bulb_pos
 		omni.light_color = Color(1.0, 0.87, 0.64, 1.0)
 		omni.light_energy = 0.0
-		omni.omni_range = 32.0
-		omni.omni_attenuation = 1.4
+		omni.omni_range = 22.0
+		omni.omni_attenuation = 1.35
 		omni.shadow_enabled = false
+		omni.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
+		omni.light_cull_mask = _GC.VISUAL_LAYER_WORLD | _GC.VISUAL_LAYER_WORLD_DETAIL
 		omni.visible = false
 		parent.add_child(omni)
 		pooled_lamp_lights.append(omni)

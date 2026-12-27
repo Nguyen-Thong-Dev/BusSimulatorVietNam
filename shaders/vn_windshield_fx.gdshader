@@ -126,8 +126,8 @@ void fragment() {
 		vec2 dr = vec2(piv_r.x - UV.x, UV.y - piv_r.y) * aspect_scale;
 		float rl = length(dl);
 		float rr = length(dr);
-		float angl = atan(dl.y, dl.x + 0.0001);
-		float angr = atan(dr.y, dr.x + 0.0001);
+		float angl = (rl > 1e-4) ? atan(dl.y, dl.x) : 0.0;
+		float angr = (rr > 1e-4) ? atan(dr.y, dr.x) : 0.0;
 
 		float rad_l = smoothstep(0.09, 0.13, rl) * (1.0 - smoothstep(0.66, 0.70, rl));
 		float rad_r = smoothstep(0.09, 0.13, rr) * (1.0 - smoothstep(0.66, 0.70, rr));

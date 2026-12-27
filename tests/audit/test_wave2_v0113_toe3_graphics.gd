@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		(cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
+		(cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -576,16 +576,21 @@ func _run_all() -> void:
 		]
 	)
 
-	# Glow & SunMoonLight quality tier parity: medium ON (+ PSSM 2 Splits), low OFF, high ON
+	# Glow & SunMoonLight quality tier parity (v0.2.5 Smart Glow):
+	# medium = OFF by day / ON at night (+ PSSM 2 Splits by day), low = OFF always, high = ON always
 	env_l.call("set_time_preset", time_day)
 	env_l.call("apply_graphics_quality", "medium")
 	await process_frame
-	var med_glow_ok: bool = _env_glow_in_toe3_band(env)
+	var med_day_glow_off: bool = (not env.glow_enabled)
 	var med_sun_ok: bool = (
 		sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		and sun.directional_shadow_max_distance >= 105.0
+		and sun.directional_shadow_max_distance >= 80.0
 		and sun.directional_shadow_max_distance <= 125.0
 	)
+	env_l.call("set_time_preset", time_night)
+	await process_frame
+	var med_night_glow_on: bool = _env_glow_in_toe3_band(env)
+	env_l.call("set_time_preset", time_day)
 	env_l.call("apply_graphics_quality", "low")
 	await process_frame
 	var low_glow_off: bool = (not env.glow_enabled)
@@ -595,10 +600,10 @@ func _run_all() -> void:
 	var high_glow_ok: bool = _env_glow_in_toe3_band(env)
 
 	_check(
-		"Check 2e: Quality tier Glow parity (med=ON, high=ON, low=OFF) & medium SunMoonLight PSSM 2 Splits",
-		med_glow_ok and med_sun_ok and low_glow_off and high_glow_ok,
-		"med_glow=%s med_sun=%s low_glow_off=%s high_glow=%s" % [
-			str(med_glow_ok), str(med_sun_ok), str(low_glow_off), str(high_glow_ok)
+		"Check 2e: Quality tier Smart Glow parity (med=OFF day/ON night, high=ON, low=OFF) & medium SunMoonLight PSSM 2 Splits",
+		med_day_glow_off and med_night_glow_on and med_sun_ok and low_glow_off and high_glow_ok,
+		"med_day_off=%s med_night_on=%s med_sun=%s low_glow_off=%s high_glow=%s" % [
+			str(med_day_glow_off), str(med_night_glow_on), str(med_sun_ok), str(low_glow_off), str(high_glow_ok)
 		]
 	)
 
@@ -1099,7 +1104,7 @@ func _run_all() -> void:
 		and env_match_ok
 		and mirror_amb_sync_ok
 	)
-	var valid_sizes: Array[Vector2i] = [Vector2i(192, 384), Vector2i(256, 384)]
+	var valid_sizes: Array[Vector2i] = [Vector2i(160, 320), Vector2i(192, 384), Vector2i(256, 384)]
 	var adaptive_ok: bool = (
 		vp_l != null
 		and vp_r != null
@@ -1173,7 +1178,7 @@ func _run_all() -> void:
 	var road_code: String = sm_asphalt.shader.code if (sm_asphalt != null and sm_asphalt.shader != null) else ""
 	var terr_code: String = sm_terrain.shader.code if (sm_terrain != null and sm_terrain.shader != null) else ""
 	var road_code_ok: bool = (
-		road_code.contains("quality_tier >= 1")
+		(road_code.contains("quality_tier >= 1") or road_code.contains("quality_tier == 1"))
 		and road_code.contains("macro")
 		and road_code.contains("puddle")
 		and road_code.contains("ROUGHNESS")

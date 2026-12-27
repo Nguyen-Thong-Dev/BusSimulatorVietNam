@@ -168,7 +168,7 @@ func _run_all() -> void:
 		and GameConstants.CameraMode.COCKPIT_1P == 0 and GameConstants.CameraMode.CHASE_3P == 1
 		and GameConstants.CameraMode.WHEEL_FRONT == 2 and GameConstants.CameraMode.CINEMATIC == 3
 	)
-	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
+	_check("Check 1a: Version >= 0.1.19 & GameConstants.CameraMode exact 4 modes (0..3)", (cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25" or cfg_ver == "0.1.24" or cfg_ver == "0.1.23" or cfg_ver == "0.1.22" or cfg_ver == "0.1.21" or cfg_ver == "0.1.20" or cfg_ver == "0.1.19") and cm_ok, "ver=%s modes=%s" % [cfg_ver, str(cm_keys)])
 
 	var ps9_ok: bool = false; var ps9_diag: String = "no ProfileState"
 	if ps != null:
@@ -490,16 +490,16 @@ func _run_all() -> void:
 	var s60: float = _sample_steer_inner_deg(bdata, 60.0)
 	var s100: float = _sample_steer_inner_deg(bdata, 100.0)
 	var steer_ok: bool = s40 >= 24.0 and s60 >= 16.0 and s100 <= 12.0
-	var hl_l: SpotLight3D = phys.get_node_or_null("HeadlightSpot_L") as SpotLight3D
-	var hl_r: SpotLight3D = phys.get_node_or_null("HeadlightSpot_R") as SpotLight3D
+	var hl_c: SpotLight3D = phys.get_node_or_null("HeadlightSpot_Center") as SpotLight3D
+	var hl_beams: MeshInstance3D = phys.get_node_or_null("HeadlightBeamsMesh") as MeshInstance3D
 	bus_ctrl.call("set_headlights", true); bus_ctrl.call("set_high_beam", false)
-	var low_ok: bool = (hl_l != null and hl_r != null and hl_l.visible and hl_r.visible and not hl_l.shadow_enabled and not hl_r.shadow_enabled and hl_l.light_energy >= 9.5 and hl_l.spot_range >= 80.0 and hl_l.rotation_degrees.x <= -3.5)
+	var low_ok: bool = (hl_c != null and hl_c.visible and not hl_c.shadow_enabled and hl_c.light_energy >= 11.5 and hl_c.spot_range >= 65.0 and hl_c.spot_range <= 80.0 and hl_c.rotation_degrees.x <= -4.0 and hl_c.layers == GameConstants.VISUAL_LAYER_WORLD_DETAIL and hl_c.light_projector == null and phys.get_node_or_null("HeadlightSpot_L") == null and phys.get_node_or_null("HeadlightSpot_R") == null)
 	bus_ctrl.call("set_high_beam", true)
-	var high_ok: bool = (hl_l != null and hl_r != null and hl_l.visible and hl_r.visible and not hl_l.shadow_enabled and not hl_r.shadow_enabled and hl_l.light_energy >= 20.0 and hl_l.spot_range >= 175.0 and hl_l.rotation_degrees.x >= -2.5)
+	var high_ok: bool = (hl_c != null and hl_c.visible and not hl_c.shadow_enabled and hl_c.light_energy >= 19.5 and hl_c.spot_range >= 115.0 and hl_c.spot_range <= 135.0 and hl_c.rotation_degrees.x >= -2.5 and hl_c.light_projector == null and hl_beams != null)
 	bus_ctrl.call("set_headlights", false)
-	var hl_diag: String = "low=%s high=%s(e=%.1f r=%.0f p=%.1f sh=%s)" % [str(low_ok), str(high_ok), hl_l.light_energy if hl_l != null else -1.0, hl_l.spot_range if hl_l != null else -1.0, hl_l.rotation_degrees.x if hl_l != null else 0.0, str(hl_l.shadow_enabled) if hl_l != null else "null"]
-	hl_l = null; hl_r = null
-	_check("Check 7b: Speed steering (40>=24, 60>=16, 100<=12 deg) & Bi-LED Low/High beams (shadow OFF)", steer_ok and low_ok and high_ok, "steer=%.1f/%.1f/%.1f deg | %s" % [s40, s60, s100, hl_diag])
+	var hl_diag: String = "low=%s high=%s(e=%.1f r=%.0f p=%.1f sh=%s layers=%d beams=%s)" % [str(low_ok), str(high_ok), hl_c.light_energy if hl_c != null else -1.0, hl_c.spot_range if hl_c != null else -1.0, hl_c.rotation_degrees.x if hl_c != null else 0.0, str(hl_c.shadow_enabled) if hl_c != null else "null", hl_c.layers if hl_c != null else -1, str(hl_beams != null)]
+	hl_c = null; hl_beams = null
+	_check("Check 7b: Speed steering (40>=24, 60>=16, 100<=12 deg) & Single Central Bi-LED Low/High beams (shadow OFF, mirror-excluded)", steer_ok and low_ok and high_ok, "steer=%.1f/%.1f/%.1f deg | %s" % [s40, s60, s100, hl_diag])
 
 	# CHECK 16 (BUG-V0119-P1-01 Permanent Guard): Right & Left Mirror Adjuster Framing & 0.00% Overlap (1280x720 & 1560x720, default & shifted seat)
 	var c16_ok: bool = true; var c16_errs: Array[String] = []

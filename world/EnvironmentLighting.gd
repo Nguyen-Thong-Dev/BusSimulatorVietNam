@@ -1,8 +1,8 @@
 class_name EnvironmentLighting
 extends Node3D
 
-# Vietnamese Tropical AgX Lighting, Dynamic Day/Night Cycle, Sky Shader, Bus ReflectionProbe,
-# Mirror Environment & Configurable Mobile Quality/AA/Shadows Thin Facade (v0.1.22, ADR-0007).
+# Vietnamese Tropical AgX Lighting, Dynamic Day/Night Cycle, Night Shadow Suppression,
+# Sky Shader, Bus ReflectionProbe, Mirror Env & Quality/AA/Shadows Thin Facade (v0.2.5, ADR-0007).
 # Delegates sky/preset/blend calibration to world/env/EnvSkyPresets.gd and hardware
 # quality/AA/shadow/resolution/probe gating to world/env/EnvQualityAA.gd.
 
@@ -170,39 +170,31 @@ func apply_anti_aliasing_mode(mode: String) -> void:
 func get_anti_aliasing_mode() -> String:
 	return _quality_aa.get_anti_aliasing_mode() if _quality_aa != null else "msaa_2x_fxaa"
 
-
 func set_custom_hdri_panorama(tex: Texture2D) -> void:
 	_ensure_ready_nodes()
 	_sky_presets.set_custom_hdri_panorama(tex)
 	_apply_lighting_for_current_hour(false, true)
 
-
 func get_mirror_environment() -> Environment:
 	_ensure_ready_nodes()
 	return _sky_presets.get_mirror_environment()
-
 
 func register_bus_reflection_probe(probe: ReflectionProbe) -> void:
 	_ensure_submodules()
 	_quality_aa.register_bus_reflection_probe(probe, _current_preset, _wetness, _initial_boot_frames_settled)
 	_sync_process_state()
 
-
 func get_reflection_probe() -> ReflectionProbe:
 	return _quality_aa.get_reflection_probe() if _quality_aa != null else null
-
 
 func get_time_preset() -> int:
 	return _current_preset
 
-
 func get_current_hour_24() -> float:
 	return _current_hour_24
 
-
 func is_dynamic_cycle_enabled() -> bool:
 	return _dynamic_cycle_enabled
-
 
 func set_dynamic_cycle_enabled(enabled: bool) -> void:
 	_dynamic_cycle_enabled = enabled
@@ -244,15 +236,21 @@ func set_time_preset(preset: int) -> void:
 	_current_hour_24 = _sky_presets.apply_preset(
 		_current_preset, _wetness, _quality_aa.get_graphics_quality(), _sun_light
 	)
+	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
 	_schedule_sky_radiance_refresh()
 	if EventBus != null:
 		EventBus.time_of_day_changed.emit(_current_hour_24)
 
 
+func is_night_shadow_suppressed() -> bool:
+	return _quality_aa.is_night_shadow_suppressed() if _quality_aa != null else false
+
+
 func apply_shadow_quality(mode: String) -> void:
 	_ensure_ready_nodes()
 	var applied_sh: String = _quality_aa.set_shadow_quality(mode)
+	_sync_night_shadow_suppression()
 	_quality_aa.apply_shadow_hardware(_sun_light, applied_sh)
 
 
@@ -265,6 +263,7 @@ func apply_graphics_quality(quality: String) -> void:
 	var clean_q: String = _quality_aa.set_graphics_quality(quality)
 	if _quality_aa.get_shadow_quality() != "off":
 		_quality_aa.set_shadow_quality(_quality_aa.recommended_shadow_for_quality(clean_q))
+	_sync_night_shadow_suppression()
 	_apply_quality_hardware_settings(clean_q)
 	_apply_lighting_for_current_hour(false, false)
 
@@ -321,6 +320,13 @@ func _apply_quality_hardware_settings(quality: String) -> void:
 	_sync_process_state()
 
 
+func _sync_night_shadow_suppression() -> void:
+	if _quality_aa == null:
+		return
+	var nf: float = _EnvSkyPresetsScript.compute_night_factor(_current_hour_24)
+	_quality_aa.set_night_shadow_suppressed(nf >= GameConstants.NIGHT_SHADOW_OFF_THRESHOLD, _sun_light)
+
+
 func _apply_lighting_for_current_hour(emit_time_signal: bool, force_sky_refresh: bool) -> void:
 	_ensure_ready_nodes()
 	var state: Dictionary = _sky_presets.evaluate_state_for_hour(_current_hour_24, _wetness)
@@ -331,6 +337,7 @@ func _apply_lighting_for_current_hour(emit_time_signal: bool, force_sky_refresh:
 	_sky_presets.apply_lighting_state(
 		state, _sun_light, _wetness, _quality_aa.get_graphics_quality(), next_sky_preset
 	)
+	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
 	if force_sky_refresh or sky_preset_changed:
 		_schedule_sky_radiance_refresh()

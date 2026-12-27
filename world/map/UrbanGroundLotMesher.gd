@@ -35,11 +35,11 @@ func build_urban_ground_layers(parent: Node3D, _sector_id: String, sector_data: 
 	var acc: Dictionary = {"aabb": AABB(), "has_aabb": false, "tris": 0}
 	_build_paved_lots(sector_data, dem_mesher, buckets, flat_col_faces, acc)
 	_build_scenic_roads(sector_data, dem_mesher, buckets, acc)
-	_commit_chunks(buckets["conc"] as Dictionary, mats["yard_concrete"] as Material, "yard_concrete", "UrbanGround_Concrete", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(buckets["brick"] as Dictionary, mats["vn_brick_sidewalk"] as Material, "vn_brick_sidewalk", "UrbanGround_Brick", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(buckets["asph"] as Dictionary, mats["asphalt"] as Material, "asphalt", "UrbanGround_Asphalt", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(buckets["curb"] as Dictionary, mats["curb"] as Material, "curb", "UrbanGround_Curb", root, VIS_LOTS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
-	_commit_chunks(buckets["mark"] as Dictionary, mats["markings"] as Material, "markings", "UrbanGround_Markings", root, VIS_MARKINGS_M, false, stats, _GC.VISUAL_LAYER_COCKPIT)
+	_commit_chunks(buckets["conc"] as Dictionary, mats["yard_concrete"] as Material, "yard_concrete", "UrbanGround_Concrete", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(buckets["brick"] as Dictionary, mats["vn_brick_sidewalk"] as Material, "vn_brick_sidewalk", "UrbanGround_Brick", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(buckets["asph"] as Dictionary, mats["asphalt"] as Material, "asphalt", "UrbanGround_Asphalt", root, VIS_LOTS_M, true, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(buckets["curb"] as Dictionary, mats["curb"] as Material, "curb", "UrbanGround_Curb", root, VIS_LOTS_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
+	_commit_chunks(buckets["mark"] as Dictionary, mats["markings"] as Material, "markings", "UrbanGround_Markings", root, VIS_MARKINGS_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	if flat_col_faces.size() >= 3:
 		_Mesher.add_concave_collision_body(root, "UrbanFlatTerraceCollision", flat_col_faces, _GC.LAYER_ROAD_TERRAIN)
 	stats["urban_ground_triangles"] = int(stats.get("urban_ground_triangles", 0)) + int(acc["tris"])

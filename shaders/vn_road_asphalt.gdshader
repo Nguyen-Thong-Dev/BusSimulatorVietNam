@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.1.28 TOE3 Overhaul)
+// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.5 Forward Mobile Tiered)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 // - Physical low grazing specular (dry_spec 0.26/0.24) eliminating silvery washout
 // - Procedural lane wheel-track rutting, polished bitumen sheen & warm curb-gutter dust
-// - Multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal tooth
+// - quality_tier >= 2 (High): multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal
+// - quality_tier == 1 (Medium): 3-tap fast path (albedo + rough_puddle + normal) + procedural hash macro variation
 // - High-contrast porous wet darkening & crisp mirror puddles collecting in ruts
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
@@ -21,6 +22,17 @@ float hash_slab(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash_slab(i);
+	float b = hash_slab(i + vec2(1.0, 0.0));
+	float c = hash_slab(i + vec2(0.0, 1.0));
+	float d = hash_slab(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 void fragment() {
@@ -39,8 +51,9 @@ void fragment() {
 
 	if (is_concrete_yard < 0.5) {
 		float track_wear_src = clamp((rp.b - 0.76) * 4.16, 0.0, 1.0);
-		// Highway & mountain-pass asphalt: dual-scale rotated macro anti-tiling + broad wear
-		if (quality_tier >= 1) {
+		// Highway & mountain-pass asphalt: dual-scale rotated macro anti-tiling on High (tier >= 2),
+		// lightweight procedural hash macro break-up on Medium (tier == 1, saves 4 texture taps)
+		if (quality_tier >= 2) {
 			float far_blend = smoothstep(25.0, 110.0, view_dist);
 			vec2 macro_uv_a = rot_a * UV * macro_scale + vec2(0.37, 0.71);
 			vec2 macro_uv_b = rot_b * UV * (macro_scale * 0.37) + vec2(0.19, 0.83);
@@ -60,6 +73,18 @@ void fragment() {
 			// Subtle warm/cool mineral weather variation across broad highway stretches
 			alb *= vec3(1.0 + 0.018 * (wear_b - 0.5), 1.0, 1.0 - 0.018 * (wear_b - 0.5));
 			macro_rough_delta = (wear_a - 0.5) * 0.070 + (wear_b - 0.5) * 0.048 + (rp_macro_a.g - 0.5) * 0.024;
+		} else if (quality_tier == 1) {
+			vec2 macro_uv_a = rot_a * UV * (macro_scale * 2.4) + vec2(0.37, 0.71);
+			vec2 macro_uv_b = rot_b * UV * (macro_scale * 0.9) + vec2(0.19, 0.83);
+			float wear_a = value_noise(macro_uv_a);
+			float wear_b = value_noise(macro_uv_b);
+			float wear_blend = mix(wear_a, wear_b, 0.42);
+			track_wear_src = mix(track_wear_src, wear_blend, 0.65);
+			float wear_mod = mix(0.91, 1.08, wear_blend);
+
+			alb = alb_primary * wear_mod;
+			alb *= vec3(1.0 + 0.018 * (wear_b - 0.5), 1.0, 1.0 - 0.018 * (wear_b - 0.5));
+			macro_rough_delta = (wear_a - 0.5) * 0.065 + (wear_b - 0.5) * 0.045 + (rp.g - 0.5) * 0.020;
 		}
 
 		// Procedural lane-periodic wheel-track rutting & warm curb-gutter dust (UV.x = lat_m * 0.25)
@@ -84,9 +109,9 @@ void fragment() {
 		edge_dust = clamp((outer_edge + lane_seam) * (0.75 + 0.25 * (1.0 - track_wear_src)), 0.0, 1.0) * track_lod;
 		alb *= mix(vec3(1.0), vec3(1.04, 1.02, 0.97), edge_dust);
 	} else {
-		// Terminal concrete apron: multi-scale rotated macro anti-tiling + per-slab concrete variation
-		// while preserving crisp orthogonal 2x2 slab expansion joints
-		if (quality_tier >= 1) {
+		// Terminal concrete apron: multi-scale rotated macro anti-tiling on High (tier >= 2),
+		// procedural slab + patina variation on Medium (tier == 1, saves 4 texture taps)
+		if (quality_tier >= 2) {
 			float far_blend = smoothstep(22.0, 95.0, view_dist);
 			vec2 slab_uv = UV * 2.0;
 			vec2 slab_f = fract(slab_uv);
@@ -119,6 +144,22 @@ void fragment() {
 			float warm_shift = (slab_h - 0.5) * 0.028 + (wear_b - 0.5) * 0.020;
 			alb *= vec3(1.0 + warm_shift, 1.0 + warm_shift * 0.35, 1.0 - warm_shift * 0.85);
 			macro_rough_delta = (wear_a - 0.5) * 0.070 + (wear_b - 0.5) * 0.050 + (slab_h - 0.5) * 0.035;
+		} else if (quality_tier == 1) {
+			vec2 slab_uv = UV * 2.0;
+			vec2 slab_fw = fwidth(slab_uv);
+			float slab_lod_fade = 1.0 - smoothstep(0.15, 0.55, max(slab_fw.x, slab_fw.y));
+			float slab_h = mix(0.5, hash_slab(floor(slab_uv)), slab_lod_fade);
+			vec2 yard_uv_a = rot_a * UV * 0.32 + vec2(0.23, 0.61);
+			vec2 yard_uv_b = rot_b * UV * 0.14 + vec2(0.67, 0.19);
+			float wear_a = value_noise(yard_uv_a);
+			float wear_b = value_noise(yard_uv_b);
+			float patina = mix(wear_a, wear_b, 0.45);
+
+			float tone_mod = mix(0.90, 1.09, patina) * mix(0.955, 1.045, slab_h);
+			alb = alb_primary * tone_mod;
+			float warm_shift = (slab_h - 0.5) * 0.028 + (wear_b - 0.5) * 0.020;
+			alb *= vec3(1.0 + warm_shift, 1.0 + warm_shift * 0.35, 1.0 - warm_shift * 0.85);
+			macro_rough_delta = (wear_a - 0.5) * 0.065 + (wear_b - 0.5) * 0.045 + (slab_h - 0.5) * 0.035;
 		}
 	}
 
@@ -129,11 +170,15 @@ void fragment() {
 	float w_clamped = clamp(wetness, 0.0, 1.0);
 	float puddle_w = 0.0;
 	if (w_clamped > 0.001) {
-		if (quality_tier >= 1) {
+		if (quality_tier >= 2) {
 			vec2 puddle_uv = rot_a * UV * 0.27 + vec2(0.19, 0.41);
 			float puddle_raw = texture(rough_puddle_tex, puddle_uv).g;
 			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.08) : 0.0;
 			puddle_w = smoothstep(0.46, 0.68, mix(rp.g, puddle_raw, 0.58) + rut_basin) * w_clamped;
+		} else if (quality_tier == 1) {
+			float puddle_n = value_noise(rot_a * UV * 0.65 + vec2(0.19, 0.41));
+			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.08) : 0.0;
+			puddle_w = smoothstep(0.46, 0.68, mix(rp.g, puddle_n, 0.50) + rut_basin) * w_clamped;
 		} else {
 			puddle_w = smoothstep(0.46, 0.68, rp.g) * w_clamped;
 		}
@@ -165,8 +210,8 @@ void fragment() {
 	float damp_spec = mix(dry_spec, 0.56, w_clamped);
 	SPECULAR = mix(damp_spec, 0.88, puddle_w);
 
-	// Multi-scale aggregate normal map (boosted close-range micro-stone tooth <28m, flat mirror on puddles)
-	if (quality_tier >= 1) {
+	// Multi-scale aggregate normal map (High: dual-tap micro-stone tooth <28m; Medium: single crisp tap; flat mirror on puddles)
+	if (quality_tier >= 2) {
 		vec3 n_primary = texture(normal_tex, UV).rgb;
 		float near_micro = 1.0 - smoothstep(10.0, 28.0, view_dist);
 		float far_nrm = smoothstep(28.0, 110.0, view_dist);
@@ -180,6 +225,11 @@ void fragment() {
 		vec3 n_map = mix(blended_n * 0.5 + 0.5, vec3(0.5, 0.5, 1.0), puddle_w * 0.94);
 		NORMAL_MAP = n_map;
 		NORMAL_MAP_DEPTH = normal_strength * mix(1.28, 0.95, far_nrm);
+	} else if (quality_tier == 1) {
+		vec3 n_primary = texture(normal_tex, UV).rgb;
+		float far_nrm = smoothstep(28.0, 110.0, view_dist);
+		NORMAL_MAP = mix(n_primary, vec3(0.5, 0.5, 1.0), puddle_w * 0.94);
+		NORMAL_MAP_DEPTH = normal_strength * mix(1.18, 0.95, far_nrm);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;

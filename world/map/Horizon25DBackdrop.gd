@@ -144,7 +144,7 @@ func _build_mid_ribbon(
 			root, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats
 		)
 		if mid_mi != null:
-			mid_mi.layers = _GC.VISUAL_LAYER_COCKPIT
+			mid_mi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
 
 
 func _build_far_ring_360(
@@ -191,7 +191,7 @@ func _build_far_ring_360(
 	)
 	if ring_mi != null:
 		ring_mi.position = Vector3(center_xz.x, 0.0, center_xz.y)
-		ring_mi.layers = _GC.VISUAL_LAYER_COCKPIT
+		ring_mi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
 
 
 static func _emit_ribbon_polyline(
