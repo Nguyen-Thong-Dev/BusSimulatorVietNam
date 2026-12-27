@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.2.6` Build `32` (`BSVN-026-PIPELINE-TOE3-DLC` — `ADR-0008 Rev 6.0` Stage A Geo Scouting Pipeline, TOE3 Modular/Spherical-Normal Foliage Standard & Mobile-Only `pack_rt01_saigon_dalat.pck` `27.64 MB` `-55.2%`) **DONE — RELEASED** (Unanimous 3-Pillar Read-Only QA `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0 / `0` P1)!
-> **Next Milestone (`v0.2.7`):** **`BSVN-027` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200` atop pre-warmed `seg_02_km01` Geo Pilot)** — Ready to start!
+> **Current State:** **`v0.2.7` Build `33` (`BSVN-027-REV61-SEG02-KM01`: `ADR-0008 Rev 6.1` 3D Architecture, Roadside Grass & Edge Weathering + `seg_02_bienhoa_daugay` Km 01 `6.20 km` total, `29.99 MB` Mobile-Only `.pck`) — DONE — QA VERIFIED, READY TO PUBLISH** (Unanimous Round 2 3-Pillar Read-Only QA: **`PASS` / `PASS` / `PASS`**, `0` P0, `0` P1, `0` new P2; holding `git push` / tag `v0.2.7` strictly for Founder 1-click release confirmation).
+> **Next Step:** **`seg_02_bienhoa_daugay` Km 02** (`s = 6,200 -> 7,200 m`, QL.1A -> `Nga Tu Bon Nuoc` / `Tam Hiep`, stitching flush to `connector_out n_ml_6200` `[4488.34, 12.6, -3877.91]`, `yaw_rad: -0.8116`) under locked `ADR-0008 Rev 6.1`.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,12 +25,12 @@
 ---
 
 ## Ready
-- **`BSVN-027` (`v0.2.7`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` using pre-warmed `seg_02_km01` `z18`/`z19` Orthophoto + `194` footprints + `ADR-0008 Rev 6.0` Fishbone & TOE3 standard after `v0.2.6` Build `32` Founder approval).
+- **`BSVN-028` (`seg_02_bienhoa_daugay` Km 02..05):** Continue `seg_02_bienhoa_daugay` sequentially from `n_ml_6200` (`s = 6,200 m`, `[4488.34, 12.6, -3877.91]`, `yaw_rad: -0.8116`) along QL.1A (`Nga Tu Bon Nuoc` -> `Tam Hiep` -> `Amata` -> `Trang Bom` -> `Dau Giay`) under locked `ADR-0008 Rev 6.1` (Bevel/AO/Recessed Glass + Hybrid Organic + `verge_clutter` + Fishbone + Mobile-Only `.pck`).
 
 ---
 
 ## In Progress
-- *(Empty — `v0.2.6` Build `32` shipped; ready to kick off `BSVN-027` `seg_02_ct01_daugay`.)*
+- *(Empty — `v0.2.7` Build `33` is `DONE — QA VERIFIED` and awaiting Founder's 1-click SideStore/APK/.pck release approval.)*
 
 ---
 
@@ -40,6 +40,14 @@
 ---
 
 ## Done (Recent `v0.1.28` & `v0.2.x` Releases — Full `v0.0.0`..`v0.1.27` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-027-REV61-SEG02-KM01` (`v0.2.7`, iOS Build `33` / Android `versionCode 33` + Mobile-Only `pack_rt01_saigon_dalat.pck` `29.99 MB` — 2026-12-28) — DONE — QA VERIFIED (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS` / `PASS`, `0` P0, `0` P1, `0` new P2):**
+  - **`ADR-0008 Rev 6.1` Blender 5.3 Architectural Realism & Hybrid Organic Pipeline (`tools/blender/world_vn/{toe3_kit_utils,build_v026_toe3_sample_kit,seg_02/build_seg02_km01_toe3_kit,seg_02/build_v027_verge_grass_kit,verify_world_vn_assets}.py`, `blender-asset-pipeline/SKILL.md`):** Upgraded all `10` `stage >= 8` GLBs (`4` modular `kit_toe3_*` + `6` `seg_02` Km 01 GLBs) with Baked Vertex AO + `0.0-0.8 m` Ground Dirt (`COLOR_0`, `span 0.48..0.65`, `min 0.35..0.52`), 1-seg Bevels + Weighted Normals, 3D Recessed Windows (`12-18 cm`) + un-tinted sky-reflective glass (`roughness 0.09`), and metric Trim-Sheet UVs; added `1` `512x512` Nano Banana `vn_verge_grass_atlas_rgba.png` (`0` magenta bleed) + `3` TOE3 Verge Grass/Weed Tuft GLBs (`100%` Spherical Normals, `meshes/generate_lods=false`) -> **`161` GLBs + `57` PBRs (`17.41 MB`, `~29.25 <= 30.00 MB` VRAM)** (`vn_bluesky_45` & `147` legacy `seg_01` GLBs 100% untouched).
+  - **Roadside Scenery, Dual-Mode Road-Edge Weathering & Ground Contact Depth (`world/map/{RoadsideVergeScatter,BuildingPlinthMesher,SectorBuilder,SectorAssetBatcher,SectorAssetCatalog}.gd`, `shaders/vn_road_asphalt.gdshader`):** Added `RoadsideVergeScatter.gd` (`431` L, exact signed-lateral `both`/`left`/`right` brick-sidewalk + `0.80 m` pad, `0` colliders, `SHADOW_OFF`, `WORLD_DETAIL`, `0` Near self-cull, `360` `seg_01` + `860` `seg_02` tufts); inverted `COLOR.a` road-edge weathering (`1.00` clean/legacy `rt00`, `0.55` curbed gutter, `0.05` open shoulder, Medium+High, `+0` DC); Ground Contact AO Collars + W-beam guardrail contact strips (`+0` extra DC); organic 3-tier foliage; un-tinted glass skip on tinted batches (`AUDIT-V027-P2-01`).
+  - **`seg_02_bienhoa_daugay` Km 01 (`s = 5.20 -> 6.20 km`, `6.20 km` Multi-Sector `rt01`) & Hard-Locked CI Gates:** Flush at `n_ml_5200` (`76` Fishbone captures, `z18`+`3x z19`, `103` footprints, `dy=0.000 m`), half-plane DEM clip (`0/1,115` pokes), `5th` bilingual zone `KCN Bien Hoa 1 & 2`, `test_studio_guards.py` `66/66`, `static_audit.py` `0` errors (`verge_clutter` mandatory on `seg_02+`), `24/24` Godot CI suites PASS, Mobile-Only `pack_rt01_saigon_dalat.pck` **`29.99 MB`** (`31,451,156 B`, SHA-256 `f2ab37fd...`, Base `31.73 MB GREEN`).
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; closed `AUDIT-V027-P2-01..03`, `66/66` guards, `57/57` PBR + `161/161` GLB, `27/27` `vn_bluesky_45`, `[MOBILE-ONLY CLEAN]` exact SHA-256 parity).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new P2; closed `BUG-V027-P2-01` & `SCEN-v0.2.7-P2-04`; `seg_02 med 259 <= 290 DC`, `273.9k <= 310k` Prims, `225.6 MB` VRAM, `60.0 FPS` 5-state; `seg_01 med 234 <= 270 DC`, `288.0k <= 290k` Prims, `216.2 MB` VRAM; `mirror_lights==0`; `4/4` Rev 6.1 visual rubric **`A/A/A/A`** across `14` AFTER + `9` BEFORE PNGs inspected via `read_file` by QA + Producer; `0` orphans).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` P2; closed `SCEN-v0.2.7-P1-02` & `SCEN-v0.2.7-P2-04`; `1,414.7 m` + `310.1 m` no-cheat drive `HP=1.000`, **`0` sidewalk centers & `0` brick overlaps** across all `1,220` tufts `min_brick_margin +0.20 m / +0.11 m`, `0/1,115` DEM pokes, `rt00` `18,683/18,683` `COLOR.a=1.000`, real `29.99 MB` `.pck` full lifecycle, `8` PNGs inspected via `read_file`, `0` leaks).
 - **`BSVN-026-PIPELINE-TOE3-DLC` (`v0.2.6`, iOS Build `32` / Android `versionCode 32` + Mobile-Only `pack_rt01_saigon_dalat.pck` `27.64 MB` — 2026-12-27) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1):**
   - **Deliverables:** `ADR-0008 Rev 6.0` Stage A Geo Scouting Pipeline (`fetch_real_geo.py`, `fetch_city_satellite_osm.py`, `scouting_v6/*`, `seg_02_km01` pilot: `190` side roads, `194` Overture/OSM footprints, `max_join_dy_m=0.000m`, `z18`+`3x z19`, `76` `paved_lots`, `87` `terrain_zones`), TOE3 Modular Kit & Spherical-Normal Foliage (`toe3_kit_utils.py`, `vn_detail_micro_normal.png`, `5` GLBs `85.1 KB` `mean_dot=0.980`, foliage `tint_rgb` + shared detail normal in `SectorAssetBatcher.gd`, `test_v026_toe3_dlc_pipeline.gd`), Mobile-Only DLC `.pck` (`61.66 -> 27.64 MB` `-55.2%` + `--desktop-qa` + empirical Godot 4.7.2 ASTC/ETC2 benchmark), `seg_02+` Guard/Audit enforcement (`52/52`), and Living Context doc archival (`PROJECT_STATE 9.51 KB`, `ARCHITECTURE_MAP 14.45 KB`, `BUG_LEDGER 9.46 KB`, `ui_av 22.48 KB`, `ADR-0008 11.97 KB`).
   - **Unanimous 3-Pillar Independent Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**

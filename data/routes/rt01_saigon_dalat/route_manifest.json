@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Sông Đồng Nai - Ngã Tư Vũng Tàu - KCN Biên Hòa 5.2 km",
+  "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Sông Đồng Nai - KCN Biên Hòa 1 & 2 (6.2 km)",
   "is_closed_loop": false,
-  "total_length_m": 5200.0,
+  "total_length_m": 6200.0,
   "default_spawn_zone": "bxmd_moi",
   "origin_gps": {
     "lat": 10.8794,
@@ -250,7 +250,7 @@
       "label_en": "QL.1A - Bien Hoa IP",
       "s_m": 5095.0,
       "s_start": 5090.0,
-      "s_end": 5155.0,
+      "s_end": 5200.0,
       "lateral_offset_m": 4.5,
       "speed_limit_kmh": 60,
       "selectable": false
@@ -259,8 +259,8 @@
       "label_vi": "Trạm Dừng Nghỉ Biên Hòa",
       "label_en": "Bien Hoa Coach Rest Stop",
       "s_m": 5126.0,
-      "s_start": 5155.0,
-      "s_end": 5200.0,
+      "s_start": 5126.0,
+      "s_end": 5126.0,
       "lateral_offset_m": 0.0,
       "speed_limit_kmh": 20,
       "selectable": false,
@@ -278,6 +278,28 @@
         0.0,
         -0.6881
       ]
+    },
+    "kcn_bien_hoa_seg02": {
+      "label_vi": "KCN Biên Hòa 1 & 2",
+      "label_en": "Bien Hoa IP 1 & 2",
+      "sector_id": "seg_02_bienhoa_daugay",
+      "s_m": 5260.0,
+      "s_start": 5200.0,
+      "s_end": 5700.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 70,
+      "selectable": true
+    },
+    "ql1a_bien_hoa_km6": {
+      "label_vi": "QL.1A - Hành Lang Biên Hòa (Km 6)",
+      "label_en": "QL.1A - Bien Hoa Corridor (Km 6)",
+      "sector_id": "seg_02_bienhoa_daugay",
+      "s_m": 5950.0,
+      "s_start": 5700.0,
+      "s_end": 6260.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 70,
+      "selectable": false
     }
   },
   "pois": [
@@ -430,6 +452,46 @@
       "x": 3746.99,
       "z": -3174.37,
       "zone_id": "kcn_bien_hoa"
+    },
+    {
+      "id": "poi_kcn_bh2_arch",
+      "kind": "pass",
+      "label_vi": "Cổng KCN Biên Hòa 2 (Đường 3A)",
+      "label_en": "Bien Hoa IP 2 Gateway (Road 3A)",
+      "s_m": 5258.0,
+      "x": 3825.66,
+      "z": -3207.68,
+      "zone_id": "kcn_bien_hoa_seg02"
+    },
+    {
+      "id": "poi_duong2a_bh2",
+      "kind": "pass",
+      "label_vi": "Tuyến Song Hành Đường 2A (KCN Biên Hòa 2)",
+      "label_en": "Road 2A Frontage Loop (Bien Hoa IP 2)",
+      "s_m": 5450.0,
+      "x": 3980.09,
+      "z": -3323.89,
+      "zone_id": "kcn_bien_hoa_seg02"
+    },
+    {
+      "id": "poi_silo_plant_bh2",
+      "kind": "pass",
+      "label_vi": "Tổ Hợp Nhà Máy & Silo Biên Hòa",
+      "label_en": "Bien Hoa Solar Mega-Plant & Silos",
+      "s_m": 5580.0,
+      "x": 4099.17,
+      "z": -3387.27,
+      "zone_id": "kcn_bien_hoa_seg02"
+    },
+    {
+      "id": "poi_seg02_km01_turnaround",
+      "kind": "terminal",
+      "label_vi": "QL.1A KCN Biên Hòa (Quay Đầu Km 6.2)",
+      "label_en": "QL.1A Bien Hoa IP (Km 6.2 Turnaround)",
+      "s_m": 6185.0,
+      "x": 4477.46,
+      "z": -3867.58,
+      "zone_id": "ql1a_bien_hoa_km6"
     }
   ],
   "control_points": [
@@ -2520,6 +2582,406 @@
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "tram_dung_bien_hoa"
+    },
+    {
+      "x": 3777.45,
+      "y": 9.27,
+      "z": -3203.28,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3791.96,
+      "y": 9.34,
+      "z": -3217.05,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3806.46,
+      "y": 9.41,
+      "z": -3230.81,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3820.97,
+      "y": 9.47,
+      "z": -3244.58,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3835.48,
+      "y": 9.54,
+      "z": -3258.35,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3849.99,
+      "y": 9.61,
+      "z": -3272.12,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3864.5,
+      "y": 9.68,
+      "z": -3285.89,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3879.0,
+      "y": 9.75,
+      "z": -3299.65,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3893.51,
+      "y": 9.82,
+      "z": -3313.42,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3908.02,
+      "y": 9.89,
+      "z": -3327.19,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3922.53,
+      "y": 9.95,
+      "z": -3340.96,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3937.04,
+      "y": 10.02,
+      "z": -3354.73,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3951.54,
+      "y": 10.09,
+      "z": -3368.49,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3966.05,
+      "y": 10.16,
+      "z": -3382.26,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3980.56,
+      "y": 10.23,
+      "z": -3396.03,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 3995.07,
+      "y": 10.3,
+      "z": -3409.8,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4009.58,
+      "y": 10.37,
+      "z": -3423.57,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4024.08,
+      "y": 10.43,
+      "z": -3437.33,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4038.59,
+      "y": 10.5,
+      "z": -3451.1,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4053.1,
+      "y": 10.57,
+      "z": -3464.87,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4067.61,
+      "y": 10.64,
+      "z": -3478.64,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4082.12,
+      "y": 10.71,
+      "z": -3492.41,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4096.62,
+      "y": 10.78,
+      "z": -3506.17,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4111.13,
+      "y": 10.85,
+      "z": -3519.94,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4125.64,
+      "y": 10.91,
+      "z": -3533.71,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "kcn_bien_hoa_seg02"
+    },
+    {
+      "x": 4140.15,
+      "y": 10.98,
+      "z": -3547.48,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4154.66,
+      "y": 11.05,
+      "z": -3561.25,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4169.16,
+      "y": 11.12,
+      "z": -3575.01,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4183.67,
+      "y": 11.19,
+      "z": -3588.78,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4198.18,
+      "y": 11.26,
+      "z": -3602.55,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4212.69,
+      "y": 11.33,
+      "z": -3616.32,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4227.2,
+      "y": 11.39,
+      "z": -3630.09,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4241.7,
+      "y": 11.46,
+      "z": -3643.85,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4256.21,
+      "y": 11.53,
+      "z": -3657.62,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4270.72,
+      "y": 11.6,
+      "z": -3671.39,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4285.23,
+      "y": 11.67,
+      "z": -3685.16,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4299.74,
+      "y": 11.73,
+      "z": -3698.93,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4314.24,
+      "y": 11.8,
+      "z": -3712.69,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4328.75,
+      "y": 11.87,
+      "z": -3726.46,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4343.26,
+      "y": 11.93,
+      "z": -3740.23,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4357.77,
+      "y": 12.0,
+      "z": -3754.0,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4372.28,
+      "y": 12.07,
+      "z": -3767.77,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4386.78,
+      "y": 12.13,
+      "z": -3781.53,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4401.29,
+      "y": 12.2,
+      "z": -3795.3,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4415.8,
+      "y": 12.27,
+      "z": -3809.07,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4430.31,
+      "y": 12.33,
+      "z": -3822.84,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4444.82,
+      "y": 12.4,
+      "z": -3836.61,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4459.32,
+      "y": 12.47,
+      "z": -3850.37,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4473.83,
+      "y": 12.53,
+      "z": -3864.14,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4488.34,
+      "y": 12.6,
+      "z": -3877.91,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
     }
   ],
   "sectors": [
@@ -2539,6 +3001,53 @@
           3762.94,
           9.2,
           -3189.51
+        ],
+        "tangent": [
+          0.7254,
+          0.0,
+          -0.6884
+        ],
+        "yaw_rad": -0.8116,
+        "yaw_deg": -46.5,
+        "profile": "express_6lane",
+        "width_m": 22.6
+      }
+    },
+    {
+      "id": "seg_02_bienhoa_daugay",
+      "index": 1,
+      "s_start_m": 5200.0,
+      "s_end_m": 6200.0,
+      "data_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02_bienhoa_daugay.json",
+      "json_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02_bienhoa_daugay.json",
+      "baked_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_02_bienhoa_daugay.scn",
+      "connector_in": {
+        "node_id": "n_ml_5200",
+        "edge_id": "ml_ql1a_bh_km01",
+        "s_m": 5200.0,
+        "pos": [
+          3762.94,
+          9.2,
+          -3189.51
+        ],
+        "tangent": [
+          0.7254,
+          0.0,
+          -0.6884
+        ],
+        "yaw_rad": -0.8116,
+        "yaw_deg": -46.5,
+        "profile": "express_6lane",
+        "width_m": 22.6
+      },
+      "connector_out": {
+        "node_id": "n_ml_6200",
+        "edge_id": "ml_ql1a_bh_km01",
+        "s_m": 6200.0,
+        "pos": [
+          4488.34,
+          12.6,
+          -3877.91
         ],
         "tangent": [
           0.7254,

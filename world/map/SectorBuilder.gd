@@ -9,10 +9,10 @@ const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher := preload("res://world/map/DemTerrainMesher.gd")
 const _RiverBridge := preload("res://world/map/RiverBridgeBuilder.gd"); const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
-const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd"); const _StaticMerger := preload("res://world/map/SectorStaticMerger.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
+const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd"); const _StaticMerger := preload("res://world/map/SectorStaticMerger.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd"); const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd")
 const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"; const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const PATH_CITY_MESHER: String = "res://world/map/CityBlockMesher.gd"; const PATH_STREET_MESHER: String = "res://world/map/StreetDetailMesher.gd"
-const PATH_URBAN_MESHER: String = "res://world/map/UrbanGroundLotMesher.gd"; const PATH_HORIZON_MESHER: String = "res://world/map/Horizon25DBackdrop.gd"
+const PATH_URBAN_MESHER: String = "res://world/map/UrbanGroundLotMesher.gd"; const PATH_HORIZON_MESHER: String = "res://world/map/Horizon25DBackdrop.gd"; const PATH_VERGE_SCATTER: String = "res://world/map/RoadsideVergeScatter.gd"
 const SUBCHUNK_SPAN_M: float = 180.0; const MEDIAN_MESH_H_M: float = 0.85
 const VIS_RANGE_MARKINGS_M: float = 285.0; const VIS_RANGE_EDGE_CHUNK_M: float = 280.0
 const VIS_RANGE_DELINEATOR_M: float = 245.0; const VIS_RANGE_PLANTERS_M: float = 305.0
@@ -28,8 +28,8 @@ func build_sector(road_graph: _RoadGraph, sector_id: String, sector_data: Dictio
 	var sector_root: Node3D = Node3D.new(); sector_root.name = "Sector_%s" % sector_id; sector_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var stats: Dictionary = {"sector_id": sector_id, "road_edges": 0, "road_triangles": 0, "curb_sidewalk_triangles": 0, "guardrail_triangles": 0, "terrain_triangles": 0, "water_triangles": 0, "prop_instances": 0, "prop_multimeshes": 0, "estimated_world_draw_calls": 0, "loaded_from_baked_cache": false}
 	var edges: Array[Dictionary] = road_graph.get_sector_edges(sector_id); stats["road_edges"] = edges.size()
-	var dem_mesher: _DemMesher = _DemMesher.new(); dem_mesher.prepare(sector_data, road_graph)
-	var road_aabb: AABB = _build_road_network(sector_root, road_graph, edges, sector_data, road_mats, stats)
+	var dem_mesher: _DemMesher = _DemMesher.new(); dem_mesher.prepare(sector_data, road_graph); var plinths: _Plinths = _Plinths.new()
+	var road_aabb: AABB = _build_road_network(sector_root, road_graph, edges, sector_data, road_mats, plinths, stats)
 	var junc_mesher: _JunctionMesher = _JunctionMesher.new(); var junc_aabb: AABB = junc_mesher.build_junctions_and_approaches(sector_root, sector_id, sector_data, road_graph, dem_mesher, road_mats, stats); junc_mesher.clear()
 	var terrain_aabb: AABB = dem_mesher.build_sector_terrain(sector_root, sector_id, sector_data, road_graph, map_mats.get("terrain_4l", road_mats.mat_terrain) as Material, stats)
 	var rb_builder: _RiverBridge = _RiverBridge.new(); var lamps: PackedVector3Array = rb_builder.build_rivers_and_bridges(sector_root, sector_id, sector_data, road_graph, road_mats, map_mats.get("river_water", null) as Material, PackedVector3Array(), stats)
@@ -37,27 +37,28 @@ func build_sector(road_graph: _RoadGraph, sector_id: String, sector_data: Dictio
 	var street_aabb: AABB = _run_optional_mesher(PATH_STREET_MESHER, "build_street_details", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var urban_aabb: AABB = _run_optional_mesher(PATH_URBAN_MESHER, "build_urban_ground_layers", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var horizon_aabb: AABB = _run_optional_mesher(PATH_HORIZON_MESHER, "build_horizon_backdrop", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
-	var batcher: _AssetBatcher = _AssetBatcher.new(); lamps = batcher.build_sector_assets(sector_root, sector_data, road_graph, dem_mesher, road_mats, lamps, stats)
+	var batcher: _AssetBatcher = _AssetBatcher.new(); lamps = batcher.build_sector_assets(sector_root, sector_data, road_graph, dem_mesher, road_mats, lamps, stats, plinths)
+	var verge_aabb: AABB = _run_optional_mesher(PATH_VERGE_SCATTER, "build_verge_clutter", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats, road_graph)
 	_LampPools.build_sector_lamp_pools(sector_root, lamps, road_graph, dem_mesher, road_mats, stats)
 	dem_mesher.clear(); batcher.clear(); _StaticMerger.merge_sector_static_meshes(sector_root, stats)
 	var sec_aabb: AABB = road_aabb.merge(terrain_aabb) if road_aabb.size.length_squared() > 0.1 else terrain_aabb
-	for opt_aabb: AABB in [junc_aabb, city_aabb, street_aabb, urban_aabb, horizon_aabb]:
+	for opt_aabb: AABB in [junc_aabb, city_aabb, street_aabb, urban_aabb, horizon_aabb, verge_aabb]:
 		if opt_aabb.size.length_squared() > 0.1: sec_aabb = sec_aabb.merge(opt_aabb)
 	sector_root.set_meta("bsvn_sector_id", sector_id); sector_root.set_meta("bsvn_sector_aabb", sec_aabb)
 	sector_root.set_meta("bsvn_lamp_positions", lamps); sector_root.set_meta("bsvn_build_stats", stats.duplicate(true))
 	return sector_root
-func _run_optional_mesher(path: String, method_name: String, sector_root: Node3D, sector_id: String, sector_data: Dictionary, dem_mesher: _DemMesher, road_mats: _Mats, stats: Dictionary) -> AABB:
+func _run_optional_mesher(path: String, method_name: String, sector_root: Node3D, sector_id: String, sector_data: Dictionary, dem_mesher: _DemMesher, road_mats: _Mats, stats: Dictionary, road_graph: _RoadGraph = null) -> AABB:
 	if not ResourceLoader.exists(path): return AABB()
 	var scr: Script = ResourceLoader.load(path) as Script
 	if scr == null or not scr.can_instantiate(): return AABB()
 	var mod: RefCounted = scr.new() as RefCounted; var out: AABB = AABB()
 	if mod != null and mod.has_method(method_name):
-		var res: Variant = mod.call(method_name, sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
+		var res: Variant = mod.call(method_name, sector_root, sector_id, sector_data, road_graph, dem_mesher, road_mats, stats) if road_graph != null else mod.call(method_name, sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 		if res is AABB: out = res as AABB
 	if mod != null and mod.has_method("clear"): mod.call("clear")
 	return out
 
-func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary], sector_data: Dictionary, mats: _Mats, stats: Dictionary) -> AABB:
+func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary], sector_data: Dictionary, mats: _Mats, plinths: _Plinths, stats: Dictionary) -> AABB:
 	var road_root: Node3D = Node3D.new(); road_root.name = "RoadNetwork"; parent.add_child(road_root)
 	var asph_c: Dictionary = {}; var plaza_c: Dictionary = {}; var mk_c: Dictionary = {}; var cb_c: Dictionary = {}
 	var sw_c: Dictionary = {}; var gr_c: Dictionary = {}; var md_c: Dictionary = {}; var rl_c: Dictionary = {}
@@ -70,6 +71,9 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 	for ed: Dictionary in edges:
 		var eid: String = str(ed["id"]); var prof: String = str(ed.get("profile", "urban_4lane")); var raw_ed: Dictionary = raw_edges.get(eid, ed) as Dictionary
 		var is_br: bool = bool(ed.get("bridge", false)); var is_plaza: bool = (prof == "plaza_apron"); var is_exp6: bool = (prof == "express_6lane"); var is_turn: bool = (prof == "turnaround_loop")
+		var out_sh: String = str(ed.get("outer_shoulder", raw_ed.get("outer_shoulder", "brick"))).strip_edges().to_lower(); var sw_side: String = str(ed.get("sidewalk_side", raw_ed.get("sidewalk_side", "both"))).strip_edges().to_lower()
+		var is_curb_p: bool = (prof == "urban_4lane" or prof == "side_road" or prof == "frontage_2lane" or is_turn) and not is_br and out_sh != "gravel" and sw_side != "none"
+		var ea_l: float = 1.0 if (is_br or is_plaza) else (0.55 if (is_curb_p and sw_side != "right") else 0.05); var ea_r: float = 1.0 if (is_br or is_plaza) else (0.55 if (is_curb_p and sw_side != "left") else 0.05)
 		var sts: Array[Dictionary] = rg.generate_edge_stations(eid, 3.5 if (prof == "ramp_1lane" or prof == "pass_2lane" or is_turn) else 5.0)
 		if sts.size() < 2: continue
 		var skey: String = "plaza" if is_plaza else "asphalt"; var uv_sc: float = (1.0 / 5.5) if is_plaza else 0.25; var cn: int = ROAD_LAT_FRACS.size()
@@ -83,7 +87,7 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 			var cidx: String = _tile_key_xz(0.5 * (pa + pb)); var st_s: SurfaceTool = _get_chunk_st(plaza_c if is_plaza else asph_c, cidx)
 			for j: int in range(cn - 1):
 				var f0: float = float(ROAD_LAT_FRACS[j]); var f1: float = float(ROAD_LAT_FRACS[j + 1])
-				var c0: Color = _road_vcol(f0, is_plaza); var c1: Color = _road_vcol(f1, is_plaza)
+				var c0: Color = _road_vcol(f0, is_plaza, ea_l, ea_r); var c1: Color = _road_vcol(f1, is_plaza, ea_l, ea_r)
 				var u00: Vector2 = Vector2(f0 * wa * uv_sc, sa * uv_sc); var u10: Vector2 = Vector2(f0 * wb * uv_sc, sb * uv_sc)
 				var u11: Vector2 = Vector2(f1 * wb * uv_sc, sb * uv_sc); var u01: Vector2 = Vector2(f1 * wa * uv_sc, sa * uv_sc)
 				if is_br: _Mesher.add_quad_oriented(st_s, pa + ra * (f0 * wa), pb + rb * (f0 * wb), pb + rb * (f1 * wb), pa + ra * (f1 * wa), u00, u10, u11, u01, c0, c0, c1, c1, u_avg)
@@ -100,12 +104,10 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 		if is_exp6 and not is_br and bool(ed.get("outer_jersey", raw_ed.get("outer_jersey", true))):
 			_emit_express_outer_dividers(md_c, dl_c, col_bar, rg, ed, sts, sec_s0, median_breaks, apron_zones, cnt)
 		if (prof == "urban_4lane" or is_plaza or prof == "side_road" or prof == "frontage_2lane" or is_turn) and not is_br:
-			var out_sh: String = str(ed.get("outer_shoulder", raw_ed.get("outer_shoulder", "brick"))).strip_edges().to_lower()
-			var sw_side: String = str(ed.get("sidewalk_side", raw_ed.get("sidewalk_side", "both"))).strip_edges().to_lower()
 			_emit_curbs_sidewalks(cb_c, sw_c, gr_c, col_road, rg, ed, sts, out_sh, sw_side, apron_zones, cnt)
 		if (prof == "highway_4lane" or prof == "pass_2lane") and not is_br:
-			_emit_guardrails(rl_c, dl_c, col_bar, rg, ed, sts, apron_zones, cnt)
-	_emit_explicit_guardrails(rl_c, dl_c, col_bar, rg, sector_data, apron_zones, cnt)
+			_emit_guardrails(rl_c, dl_c, col_bar, rg, ed, sts, apron_zones, cnt, plinths)
+	_emit_explicit_guardrails(rl_c, dl_c, col_bar, rg, sector_data, apron_zones, cnt, plinths)
 	var sc_off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var brick_m: Material = mats.mat_vn_brick_sidewalk if mats.mat_vn_brick_sidewalk != null else mats.make_vn_brick_sidewalk_material()
 	var gravel_m: Material = mats.mat_gravel_shoulder if mats.mat_gravel_shoulder != null else mats.make_gravel_shoulder_material()
@@ -404,7 +406,7 @@ func _emit_curbs_sidewalks(cb_c: Dictionary, sw_c: Dictionary, gr_c: Dictionary,
 				_Mesher.add_quad_cw_with_collision(st_sw, col_road, c2a, c2b, c3b, c3a, Vector2(0.0, sa), Vector2(0.0, sb), Vector2(sw_w, sb), Vector2(sw_w, sa), csw, csw, csw, csw, u_avg)
 				cnt["curb"] = int(cnt["curb"]) + 4; cnt["sw"] = int(cnt["sw"]) + 2
 
-func _emit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: PackedVector3Array, rg: _RoadGraph, ed: Dictionary, sts: Array[Dictionary], apron_zones: Array[Dictionary], cnt: Dictionary) -> void:
+func _emit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: PackedVector3Array, rg: _RoadGraph, ed: Dictionary, sts: Array[Dictionary], apron_zones: Array[Dictionary], cnt: Dictionary, plinths: _Plinths = null) -> void:
 	var eid: String = str(ed.get("id", "")); var is_ml: bool = bool(ed.get("is_mainline", false))
 	var cs: Color = Color(0.84, 0.86, 0.88); var cp: Color = Color(0.62, 0.64, 0.66); var cr: Color = Color(0.96, 0.18, 0.14); var cw: Color = Color(0.98, 0.98, 0.96)
 	for i: int in range(sts.size() - 1):
@@ -415,12 +417,13 @@ func _emit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: PackedVector3
 			var in_n: Vector3 = -r_avg * side
 			var q0: Vector3 = pa + ra * (side * (float(a["width_m"]) * 0.5 + 0.55)); var q1: Vector3 = pb + rb * (side * (float(b["width_m"]) * 0.5 + 0.55))
 			if is_ml and not eid.is_empty() and _is_curb_suppressed_by_branch(rg, eid, q0, q1, true, apron_zones, r_avg * side): continue
+			if plinths != null: plinths.add_guardrail_contact_strip(q0, q1, r_avg, (ua + ub).normalized())
 			_Mesher.add_quad_oriented(st_rl, q0 + ua * 0.42, q0 + ua * 0.78, q1 + ub * 0.78, q1 + ub * 0.42, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, cs, cs, cs, cs, in_n)
 			_Mesher.add_quad_oriented(st_rl, q0 + ua * 0.42 + ra * (side * 0.08), q1 + ub * 0.42 + rb * (side * 0.08), q1 + ub * 0.78 + rb * (side * 0.08), q0 + ua * 0.78 + ra * (side * 0.08), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, cp, cp, cp, cp, -in_n)
 			_Guardrails._emit_box_to_st(st_rl, q0 + ra * (side * 0.12) + ua * 0.36, ra, ua, a["forward"] as Vector3, Vector3(0.10, 0.92, 0.10), cp)
 			if (i % 2) == 0: _Guardrails._emit_box_to_st(st_dl, q0 + ra * (side * 0.12) + ua * 0.88, ra, ua, a["forward"] as Vector3, Vector3(0.09, 0.15, 0.08), cr if side > 0.0 else cw); cnt["delin"] = int(cnt["delin"]) + 12
 			_Mesher.append_collision_quad(col_bar, q0, q0 + ua * 1.05, q1 + ub * 1.05, q1, in_n); cnt["rail"] = int(cnt["rail"]) + 16
-func _emit_explicit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: PackedVector3Array, rg: _RoadGraph, sector_data: Dictionary, apron_zones: Array[Dictionary], cnt: Dictionary) -> void:
+func _emit_explicit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: PackedVector3Array, rg: _RoadGraph, sector_data: Dictionary, apron_zones: Array[Dictionary], cnt: Dictionary, plinths: _Plinths = null) -> void:
 	var raw_spans: Variant = sector_data.get("guardrail_spans", [])
 	if not (raw_spans is Array): return
 	for sv: Variant in (raw_spans as Array):
@@ -429,7 +432,7 @@ func _emit_explicit_guardrails(rl_c: Dictionary, dl_c: Dictionary, col_bar: Pack
 		if s1 <= s0 + 2.0: continue
 		var arr: Array[Dictionary] = []; var s: float = s0
 		while s < s1 - 0.2: arr.append(rg.get_spline_sample_at_s(s)); s += 5.0
-		arr.append(rg.get_spline_sample_at_s(s1)); _emit_guardrails(rl_c, dl_c, col_bar, rg, {"is_mainline": false}, arr, apron_zones, cnt)
+		arr.append(rg.get_spline_sample_at_s(s1)); _emit_guardrails(rl_c, dl_c, col_bar, rg, {"is_mainline": false}, arr, apron_zones, cnt, plinths)
 static func _get_chunk_st(chunks: Dictionary, key: Variant) -> SurfaceTool:
 	if not chunks.has(key):
 		var st: SurfaceTool = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); chunks[key] = st
@@ -466,8 +469,8 @@ static func _add_stripe(st: SurfaceTool, a: Dictionary, b: Dictionary, la: float
 	var hw: float = w * 0.5; var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3
 	var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3; var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3
 	_Mesher.add_quad_oriented(st, pa + ra * (la - hw) + ua * yl, pb + rb * (lb - hw) + ub * yl, pb + rb * (lb + hw) + ub * yl, pa + ra * (la + hw) + ua * yl, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, col, col, col, col, (ua + ub).normalized())
-static func _road_vcol(lf: float, is_plaza: bool) -> Color:
-	var v: float = 0.96 if is_plaza else (0.93 if (absf(lf) > 0.14 and absf(lf) < 0.36) else 0.99); return Color(v, v, v, 1.0)
+static func _road_vcol(lf: float, is_plaza: bool, ea_l: float = 1.0, ea_r: float = 1.0) -> Color:
+	var v: float = 0.96 if is_plaza else (0.93 if (absf(lf) > 0.14 and absf(lf) < 0.36) else 0.99); return Color(v, v, v, ea_l if lf <= -0.49 else (ea_r if lf >= 0.49 else 1.0))
 static func _build_terrain_4l_material(wet: float, qt: int) -> Material:
 	var sh: Shader = _load_shader(SHADER_TERRAIN_4L)
 	var dirt: Texture2D = _load_tex(_Mats.TEX_DIRT_ALBEDO); var grass: Texture2D = _load_tex(_Mats.TEX_GRASS_ALBEDO)

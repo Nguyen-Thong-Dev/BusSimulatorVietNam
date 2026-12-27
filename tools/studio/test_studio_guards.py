@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.0)."""
+"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.1)."""
 
 import hashlib
 import importlib.util
@@ -18,6 +18,7 @@ BOOT_PY = os.path.join(REPO_ROOT, ".agents", "plugins", "bsvn-studio", "hooks", 
 WRAPPER_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps1")
 STATIC_AUDIT_PY = os.path.join(REPO_ROOT, "tools", "ci", "static_audit.py")
 BUILD_DLC_PY = os.path.join(REPO_ROOT, "tools", "pipeline", "build_dlc_packs.py")
+VERIFY_WORLD_VN_PY = os.path.join(REPO_ROOT, "tools", "blender", "world_vn", "verify_world_vn_assets.py")
 
 
 def run_hook(payload: dict, repo_root_override: str = None) -> dict:
@@ -107,6 +108,60 @@ def _load_build_dlc():
     return mod
 
 
+def _load_verify_world_vn():
+    spec = importlib.util.spec_from_file_location("bsvn_verify_world_vn", VERIFY_WORLD_VN_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _make_synthetic_color0_gltf(
+    colors_rgba: list,
+    component_type: int = 5126,
+    mat_name: str = "mat_wall_plaster",
+    roughness: float = 0.85,
+) -> tuple:
+    """Build a minimal in-memory glTF dict + binary buffer for verify_baked_vertex_ao & glass unit tests."""
+    chunks = []
+    for r, g, b, a in colors_rgba:
+        if component_type == 5121:
+            chunks.append(struct.pack("<BBBB", int(round(r * 255)), int(round(g * 255)), int(round(b * 255)), int(round(a * 255))))
+        elif component_type == 5123:
+            chunks.append(struct.pack("<HHHH", int(round(r * 65535)), int(round(g * 65535)), int(round(b * 65535)), int(round(a * 65535))))
+        else:
+            chunks.append(struct.pack("<ffff", float(r), float(g), float(b), float(a)))
+    bin_data = b"".join(chunks)
+    gltf = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(bin_data)}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(bin_data)}],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "byteOffset": 0,
+                "componentType": component_type,
+                "count": len(colors_rgba),
+                "type": "VEC4",
+                "normalized": component_type != 5126,
+            }
+        ],
+        "materials": [
+            {
+                "name": mat_name,
+                "pbrMetallicRoughness": {"roughnessFactor": roughness, "metallicFactor": 0.0},
+            }
+        ],
+        "meshes": [
+            {
+                "primitives": [
+                    {"attributes": {"COLOR_0": 0}, "material": 0}
+                ]
+            }
+        ],
+    }
+    return gltf, bin_data
+
+
 def _build_stage_a_sandbox(
     root: str,
     seg_id: str = "seg_02",
@@ -189,6 +244,9 @@ def _write_sector_fixture(
     root: str,
     survey_evidence: dict = None,
     sector_id: str = "seg_02_ct01_daugay",
+    include_verge_clutter: bool = True,
+    verge_clutter_override=None,
+    foliage_override=None,
 ) -> None:
     sdir = os.path.join(root, "data", "routes", "rt01_saigon_dalat", "sectors")
     os.makedirs(sdir, exist_ok=True)
@@ -203,6 +261,19 @@ def _write_sector_fixture(
     }
     if survey_evidence is not None:
         payload["survey_evidence"] = survey_evidence
+    if verge_clutter_override is not None:
+        payload["verge_clutter"] = verge_clutter_override
+    elif include_verge_clutter and sector_id.startswith("seg_02"):
+        payload["verge_clutter"] = {
+            "enabled": True,
+            "types": [
+                "grass_vn_toe3_verge_tuft_a",
+                "grass_vn_toe3_verge_tuft_b",
+                "shrub_vn_toe3_verge_weed_c",
+            ],
+        }
+    if foliage_override is not None:
+        payload["foliage"] = foliage_override
     open(os.path.join(sdir, f"{sector_id}.json"), "w", encoding="utf-8").write(json.dumps(payload))
 
 
@@ -308,11 +379,22 @@ def main() -> int:
             {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "build_seg01_km99.py"), "Content": "# km99\n"}}},
             "deny",
         ),
+        (
+            "Stage A Live Repo: DENY unsurveyed seg_02 km02 with locality token (build_seg02_bienhoa_km02.py)",
+            {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km02.py"), "Content": "# km02\n"}}},
+            "deny",
+        ),
     ]
     if os.path.isdir(os.path.join(REPO_ROOT, "_staging", "geo")):
         cases.append((
             "Stage A Live Repo: ALLOW surveyed Stage 3 (build_seg01_km03.py)",
             {"toolCall": {"name": "edit_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "build_seg01_km03.py"), "Target": "a", "Replacement": "b"}}},
+            "allow",
+        ))
+    if os.path.isdir(os.path.join(REPO_ROOT, "_staging", "geo", "streetview_seg_02_km01")):
+        cases.append((
+            "Stage A Live Repo: ALLOW surveyed seg_02 km01 with locality token (build_seg02_bienhoa_km01.py)",
+            {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km01.py"), "Content": "# km01\n"}}},
             "allow",
         ))
     for label, payload, expected in cases:
@@ -410,6 +492,108 @@ def main() -> int:
         )
         r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg01_km02.py"), "Content": "# legacy\n"}}}, sb)
         check("Stage A Hook (Rev 5.2 Compat): ALLOW legacy seg_01 with z17-only artifacts", r.get("decision") == "allow", str(r))
+
+        # 3m. Nested subfolder paths (SCEN-v0.2.6-P2-01): DENY when Stage A artifacts missing
+        sb_nested_missing = os.path.join(tmp, "nested_missing")
+        _build_stage_a_sandbox(sb_nested_missing, bp_mode="missing")
+        nested_cases = (
+            os.path.join("tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_km01.py"),
+            os.path.join("tools", "map_pipeline", "seg_02_bienhoa", "build_km01.py"),
+            os.path.join("tools", "blender", "world_vn", "seg_02", "build_seg02_km01_assets.py"),
+            os.path.join("tools", "blender", "world_vn", "seg_02", "compile_km01_pbr.py"),
+        )
+        nested_deny_errs = []
+        for rel_p in nested_cases:
+            rr = run_hook(
+                {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb_nested_missing, rel_p), "Content": "# nested\n"}}},
+                sb_nested_missing,
+            )
+            if rr.get("decision") != "deny" or "ADR-0008 Rev 6.0" not in rr.get("reason", ""):
+                nested_deny_errs.append((rel_p, rr))
+        check(
+            "Stage A Hook (Rev 6.0 Nested): DENY nested seg_02 subfolder builders when Stage A missing",
+            len(nested_deny_errs) == 0,
+            str(nested_deny_errs),
+        )
+
+        # 3n. Nested subfolder paths: ALLOW once full Rev 6.0 Stage A artifacts exist
+        sb_nested_ok = os.path.join(tmp, "valid_all")
+        nested_allow_errs = []
+        for rel_p in nested_cases:
+            rr = run_hook(
+                {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb_nested_ok, rel_p), "Content": "# nested ok\n"}}},
+                sb_nested_ok,
+            )
+            if rr.get("decision") != "allow":
+                nested_allow_errs.append((rel_p, rr))
+        check(
+            "Stage A Hook (Rev 6.0 Nested): ALLOW nested seg_02 subfolder builders when full Stage A exists",
+            len(nested_allow_errs) == 0,
+            str(nested_allow_errs),
+        )
+
+        # 3o. Utility / scouting scripts stay unaffected (ALLOW even when Stage A artifacts missing)
+        util_cases = (
+            os.path.join("tools", "map_pipeline", "scouting_v6", "building_footprints.py"),
+            os.path.join("tools", "map_pipeline", "scouting_v6", "build_seg02_km02_helper.py"),
+            os.path.join("tools", "map_pipeline", "fetch_real_geo.py"),
+            os.path.join("tools", "map_pipeline", "fetch_city_satellite_osm.py"),
+            os.path.join("tools", "blender", "world_vn", "verify_seg02_km02.py"),
+            os.path.join("tools", "blender", "world_vn", "toe3_kit_utils.py"),
+        )
+        util_errs = []
+        for rel_p in util_cases:
+            rr = run_hook(
+                {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb_nested_missing, rel_p), "Content": "# util\n"}}},
+                sb_nested_missing,
+            )
+            if rr.get("decision") != "allow":
+                util_errs.append((rel_p, rr))
+        check(
+            "Stage A Hook (Compat): ALLOW scouting_v6/fetch/verify/toe3_kit_utils even when Stage A missing",
+            len(util_errs) == 0,
+            str(util_errs),
+        )
+
+        # 3p. SCEN-v0.2.7-P2-01: Locality tokens between seg_NN and kmNN -> DENY unsurveyed km02/seg_03
+        locality_deny_cases = (
+            os.path.join("tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km02.py"),
+            os.path.join("tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km_02.py"),
+            os.path.join("tools", "map_pipeline", "assemble_seg_03_daugay_dinhquan_km01.py"),
+            os.path.join("tools", "blender", "world_vn", "seg_02", "compile_seg02_bienhoa_km02_pbr.py"),
+        )
+        locality_deny_errs = []
+        for rel_p in locality_deny_cases:
+            rr = run_hook(
+                {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb_nested_ok, rel_p), "Content": "# locality\n"}}},
+                sb_nested_ok,
+            )
+            if rr.get("decision") != "deny" or "ADR-0008 Rev 6.0" not in rr.get("reason", ""):
+                locality_deny_errs.append((rel_p, rr))
+        check(
+            "Stage A Hook (Rev 6.0 Locality): DENY unsurveyed seg_02 km02 / seg_03 km01 with locality tokens",
+            len(locality_deny_errs) == 0,
+            str(locality_deny_errs),
+        )
+
+        # 3q. SCEN-v0.2.7-P2-01: Locality tokens between seg_NN and kmNN -> ALLOW surveyed seg_02 km01
+        locality_allow_cases = (
+            os.path.join("tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km01.py"),
+            os.path.join("tools", "blender", "world_vn", "seg_02", "build_seg02_bienhoa_km01_kit.py"),
+        )
+        locality_allow_errs = []
+        for rel_p in locality_allow_cases:
+            rr = run_hook(
+                {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb_nested_ok, rel_p), "Content": "# locality ok\n"}}},
+                sb_nested_ok,
+            )
+            if rr.get("decision") != "allow":
+                locality_allow_errs.append((rel_p, rr))
+        check(
+            "Stage A Hook (Rev 6.0 Locality): ALLOW surveyed seg_02 km01 with locality tokens",
+            len(locality_allow_errs) == 0,
+            str(locality_allow_errs),
+        )
 
     # 4. static_audit.py survey_evidence + SHA-256 Anti-Spoofing & Rev 6.0 Tests
     sa = _load_static_audit()
@@ -566,6 +750,109 @@ def main() -> int:
         errs = []
         sa._check_real_map_standard(errs, repo_root=sb_legacy)
         check("Static Audit (Rev 5.2 Compat): PASS legacy seg_01 without Rev 6.0 fields", len(errs) == 0, str(errs))
+
+        # 4m. ADR-0008 Rev 6.1: FAIL seg_02 sector missing verge_clutter & grass tufts
+        _write_sector_fixture(sb, _make_ev(staging_archived=False), include_verge_clutter=False)
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.1): FAIL seg_02 missing mandatory roadside verge_clutter / grass tufts",
+            any("[ADR-0008 Rev 6.1]" in e and "verge_clutter" in e for e in errs),
+            str(errs),
+        )
+
+        # 4n. ADR-0008 Rev 6.1: PASS seg_02 with verge_clutter enabled (>=2 types) AND fallback >=10 foliage tufts
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            verge_clutter_override={"enabled": True, "types": ["grass_vn_toe3_verge_tuft_a", "grass_vn_toe3_verge_tuft_b"]},
+        )
+        errs_vc = []
+        sa._check_real_map_standard(errs_vc, repo_root=sb)
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            include_verge_clutter=False,
+            foliage_override=[{"asset_type": "grass_vn_toe3_verge_tuft_a", "pos": [i, 0, 0]} for i in range(10)],
+        )
+        errs_fol = []
+        sa._check_real_map_standard(errs_fol, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.1): PASS seg_02 with verge_clutter enabled or >=10 verge grass tufts",
+            len(errs_vc) == 0 and len(errs_fol) == 0,
+            f"vc={errs_vc} fol={errs_fol}",
+        )
+
+        # 4o. ADR-0008 Rev 6.1 Compat: PASS legacy seg_01 without verge_clutter or grass tufts
+        _write_sector_fixture(
+            sb_legacy,
+            {
+                "km01": {
+                    "blueprint_path": "docs/studio/blueprints/seg_01_km01_streetview_blueprint.md",
+                    "streetview_dir": "_staging/geo/streetview_seg_01_km01",
+                    "streetview_stops": 10,
+                    "streetview_captures": 26,
+                    "dual_flank_verified": True,
+                    "flank_left_captures": 8,
+                    "flank_right_captures": 8,
+                    "opposite_dir_captures": 6,
+                    "streetview_sha256_samples": s1_good,
+                    "satellite_refs": ["seg_01_esri_z17_z1.jpg"],
+                    "dem_source": {"provider": "AWS Terrarium 30m DEM", "elev_min_m": 2.0, "elev_max_m": 35.0},
+                    "staging_archived": False,
+                }
+            },
+            sector_id="seg_01_tphcm_bxmd",
+            include_verge_clutter=False,
+        )
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb_legacy)
+        check("Static Audit (Rev 6.1 Compat): PASS legacy seg_01 without verge_clutter", len(errs) == 0, str(errs))
+
+    # 4.2. verify_world_vn_assets.py ADR-0008 Rev 6.1 Baked Vertex AO & Reflective Glass Unit Tests
+    vw = _load_verify_world_vn()
+    gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
+    ao_errs_flat = []
+    vw.verify_baked_vertex_ao(gltf_flat, bin_flat, "modular/test_flat.glb", ao_errs_flat)
+    check(
+        "World VN Verifier (Rev 6.1): FAIL baked Vertex AO on flat (1,1,1) white COLOR_0",
+        any("[BAKED_AO]" in e for e in ao_errs_flat),
+        str(ao_errs_flat),
+    )
+
+    ao_grad = [(0.62, 0.60, 0.58, 1.0), (0.74, 0.72, 0.70, 1.0), (0.88, 0.88, 0.88, 1.0), (1.0, 1.0, 1.0, 1.0)]
+    gltf_ao_f, bin_ao_f = _make_synthetic_color0_gltf(ao_grad, component_type=5126)
+    gltf_ao_u8, bin_ao_u8 = _make_synthetic_color0_gltf(ao_grad, component_type=5121)
+    gltf_ao_u16, bin_ao_u16 = _make_synthetic_color0_gltf(ao_grad, component_type=5123)
+    ao_errs_ok = []
+    vw.verify_baked_vertex_ao(gltf_ao_f, bin_ao_f, "modular/test_ao_f32.glb", ao_errs_ok)
+    vw.verify_baked_vertex_ao(gltf_ao_u8, bin_ao_u8, "modular/test_ao_u8.glb", ao_errs_ok)
+    vw.verify_baked_vertex_ao(gltf_ao_u16, bin_ao_u16, "modular/test_ao_u16.glb", ao_errs_ok)
+    check(
+        "World VN Verifier (Rev 6.1): PASS baked Vertex AO gradient 0.62..1.00 (FLOAT, UBYTE, USHORT)",
+        len(ao_errs_ok) == 0,
+        str(ao_errs_ok),
+    )
+
+    gltf_high, bin_high = _make_synthetic_color0_gltf([(0.85, 0.85, 0.85, 1.0), (0.98, 0.98, 0.98, 1.0)], component_type=5126)
+    ao_errs_high = []
+    vw.verify_baked_vertex_ao(gltf_high, bin_high, "modular/test_high_min.glb", ao_errs_high)
+    check(
+        "World VN Verifier (Rev 6.1): FAIL baked Vertex AO when min luminance > 0.82",
+        any("[BAKED_AO]" in e and "min luminance" in e for e in ao_errs_high),
+        str(ao_errs_high),
+    )
+
+    gltf_bad_glass, _ = _make_synthetic_color0_gltf(ao_grad, mat_name="mat_window_glass", roughness=0.45)
+    gltf_ok_glass, _ = _make_synthetic_color0_gltf(ao_grad, mat_name="mat_window_glass", roughness=0.10)
+    g_errs_bad, g_errs_ok = [], []
+    vw.verify_reflective_glass_materials(gltf_bad_glass, "modular/test_glass_bad.glb", g_errs_bad)
+    vw.verify_reflective_glass_materials(gltf_ok_glass, "modular/test_glass_ok.glb", g_errs_ok)
+    check(
+        "World VN Verifier (Rev 6.1): FAIL glass roughness 0.45 > 0.16 & PASS reflective glass 0.10 <= 0.16",
+        any("[GLASS]" in e for e in g_errs_bad) and len(g_errs_ok) == 0,
+        f"bad={g_errs_bad} ok={g_errs_ok}",
+    )
 
     # 4.5. build_dlc_packs.py --verify-mobile-only Positive & Negative Tests
     dlc = _load_build_dlc()

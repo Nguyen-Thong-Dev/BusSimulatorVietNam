@@ -16,6 +16,7 @@ var loaded_route_id: String = ""
 
 var zone_id: String = "yard"
 var zone_label: String = "Sân Bến Xe"
+var _zone_meta: Dictionary = {}
 var route_progress_ratio: float = 0.0
 var waypoint_active: bool = false
 var waypoint_xz: Vector2 = Vector2.ZERO
@@ -23,6 +24,7 @@ var waypoint_xz: Vector2 = Vector2.ZERO
 
 func cleanup() -> void:
 	route_pts.clear()
+	_zone_meta.clear()
 	route_loaded = false
 	loaded_route_id = ""
 	waypoint_active = false
@@ -71,6 +73,13 @@ func load_route_for_id(route_id: String) -> void:
 			return
 		root = parsed as Dictionary
 	route_closed = bool(root.get("is_closed_loop", true))
+	_zone_meta.clear()
+	var raw_z: Variant = root.get("zones", null)
+	if raw_z is Dictionary:
+		for zk: Variant in (raw_z as Dictionary).keys():
+			var zv: Variant = (raw_z as Dictionary)[zk]
+			if zv is Dictionary:
+				_zone_meta[str(zk).strip_edges().to_lower()] = (zv as Dictionary).duplicate(true)
 	var def_z: String = str(root.get("default_spawn_zone", "")).strip_edges().to_lower()
 	if not def_z.is_empty():
 		zone_id = def_z
@@ -116,6 +125,16 @@ func _resolve_route_json_path(route_id: String) -> String:
 
 
 func refresh_zone_label() -> void:
+	var zid_low: String = zone_id.strip_edges().to_lower()
+	if _zone_meta.has(zid_low):
+		var zm: Dictionary = _zone_meta[zid_low] as Dictionary
+		var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+		var prim: String = str(zm.get("label_en" if is_en else "label_vi", "")).strip_edges()
+		var sec: String = str(zm.get("label_vi" if is_en else "label_en", "")).strip_edges()
+		if not prim.is_empty():
+			zone_label = prim; return
+		if not sec.is_empty():
+			zone_label = sec; return
 	if Localization != null:
 		zone_label = Localization.get_zone_label(zone_id)
 	else:

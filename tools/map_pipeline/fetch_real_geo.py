@@ -77,10 +77,10 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.025,
     },
-    "seg_02_ct01_daugay_km01": {
-        "title": "Seg 02 Km 01: Nga Tu Vung Tau East -> QL.1A -> KCN Bien Hoa 2",
+    "seg_02_bienhoa_daugay_km01": {
+        "title": "Seg 02 Km 01: QL.1A KCN Bien Hoa 1 & 2 (Duong 2A / 3A, s=5200..6200m)",
         "route_id": "rt01_saigon_dalat",
-        "bbox": [10.9035, 106.8440, 10.9195, 106.8610],
+        "bbox": [10.9055, 106.8485, 10.9200, 106.8630],
         # Same route origin as seg_01 for seamless world-space stitching
         "origin_lat": 10.8794,
         "origin_lon": 106.8143,
@@ -90,15 +90,18 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
             "pos": [3762.94, 9.2, -3189.51],
             "yaw_rad": -0.8116,
         },
-        # Exact GPS of n_ml_5200 on QL.1A east of Nga Tu Vung Tau -> ~1.05 km NE toward KCN Bien Hoa 2
-        "trace_start": [10.908052, 106.848720],
-        "trace_end": [10.914540, 106.855690],
+        # Exact real GPS of seg_01 Stop 46 (n_ml_5200 past KCN Bien Hoa gateway) -> ~1.03 km NE along QL.1A
+        "trace_start": [10.90860, 106.85150],
+        "trace_end": [10.91516, 106.85816],
         "river_water_y_m": 1.8,
         "bridge_clearance_m": 9.8,
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
 }
+
+# Backward-compatible alias for earlier v0.2.6 pilot preset name
+SEGMENT_PRESETS["seg_02_ct01_daugay_km01"] = dict(SEGMENT_PRESETS["seg_02_bienhoa_daugay_km01"])
 
 ALL_HIGHWAY_REGEX = (
     "^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|"
@@ -398,9 +401,15 @@ def extract_shortest_arterial_path(
 
     node_seq, edge_seq = _run_dijkstra(s_id, t_id, allow_reverse=False)
     # Guard against oneway opposite-carriageway snap causing huge U-turn detour
+    # (compare against max(straight, graph_straight) so long straight OSM edges before clipping are not falsely rejected)
     straight = haversine_m(start_latlon[0], start_latlon[1], end_latlon[0], end_latlon[1])
+    graph_straight = haversine_m(
+        nodes_by_id[s_id]["lat"], nodes_by_id[s_id]["lon"],
+        nodes_by_id[t_id]["lat"], nodes_by_id[t_id]["lon"],
+    )
+    detour_ref = max(straight, graph_straight)
     traced_len = sum(e["dist_m"] for e in edge_seq)
-    if not node_seq or (straight > 150.0 and traced_len > straight * 1.55):
+    if not node_seq or (straight > 150.0 and traced_len > detour_ref * 1.55):
         # Try nearest nodes within 65m of start/end on forward carriageway
         near_starts = sorted(
             [nid for nid in road_nodes if haversine_m(start_latlon[0], start_latlon[1], nodes_by_id[nid]["lat"], nodes_by_id[nid]["lon"]) <= 65.0],
@@ -739,7 +748,7 @@ def extract_side_roads_and_barriers(
             verts_ydem.append(y_d)
             verts_ymain.append(y_m_v)
             verts_dist.append(dist_v)
-            if abs(lat_v) <= corridor_half_width_m and s_min_clip <= s_v <= s_max_clip:
+            if dist_v <= corridor_half_width_m and abs(lat_v) <= corridor_half_width_m and s_min_clip <= s_v <= s_max_clip:
                 intersects = True
 
         if not intersects:

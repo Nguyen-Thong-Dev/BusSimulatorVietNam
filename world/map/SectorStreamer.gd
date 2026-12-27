@@ -240,7 +240,7 @@ func _mount_baked_sector_scene(sector_id: String, packed: PackedScene) -> bool:
 	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var raw_st: Variant = snode.get_meta("bsvn_build_stats", {})
 	var st: Dictionary = (raw_st as Dictionary).duplicate(true) if raw_st is Dictionary else {}
-	st["loaded_from_baked_cache"] = true; _register_sector(sector_id, snode, st); return true
+	st["loaded_from_baked_cache"] = true; _register_sector(sector_id, snode, st); _sync_far_horizon_rings(); return true
 
 func _mount_procedural_sector(sector_id: String) -> bool:
 	if _loaded_sectors.has(sector_id): return true
@@ -252,7 +252,7 @@ func _mount_procedural_sector(sector_id: String) -> bool:
 	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
 	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var st: Dictionary = (snode.get_meta("bsvn_build_stats", {}) as Dictionary).duplicate(true)
-	st["loaded_from_baked_cache"] = false; _register_sector(sector_id, snode, st); return true
+	st["loaded_from_baked_cache"] = false; _register_sector(sector_id, snode, st); _sync_far_horizon_rings(); return true
 
 func _register_sector(sector_id: String, snode: Node3D, stats: Dictionary) -> void:
 	_loaded_sectors[sector_id] = snode
@@ -438,17 +438,24 @@ func _rebuild_combined_lamps() -> void:
 
 func _sync_far_horizon_rings() -> void:
 	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO
+	var has_active: bool = not _active_sector_id.is_empty() and _loaded_sectors.has(_active_sector_id)
 	for sid: String in _loaded_order:
 		var sn: Node3D = _loaded_sectors.get(sid, null) as Node3D
-		if sn != null and is_instance_valid(sn):
-			var ring: Node3D = sn.get_node_or_null("Horizon25DBackdrop/HorizonFarRing360") as Node3D
-			if ring != null: ring.position = Vector3(fp.x, 0.0, fp.z)
+		if sn == null or not is_instance_valid(sn): continue
+		var hz: Node3D = sn.get_node_or_null("Horizon25DBackdrop") as Node3D
+		if hz != null:
+			var is_act: bool = (sid == _active_sector_id) if has_active else (sid == _loaded_order[0])
+			hz.visible = is_act
+			if is_act:
+				var ring: Node3D = hz.get_node_or_null("HorizonFarRing360") as Node3D
+				if ring != null: ring.position = Vector3(fp.x, 0.0, fp.z)
 
 func _refresh_pooled_lamps() -> void:
 	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO
 	_AssetBatcher.update_pooled_lamps(_pooled_lamps, _combined_lamps, fp, _road_mats.night_factor, -1.0, _road_mats.graphics_quality)
 
 func _emit_sector_changed() -> void:
+	_sync_far_horizon_rings()
 	var eb: Node = get_node_or_null("/root/EventBus")
 	if eb != null and eb.has_signal("world_sector_changed"):
 		eb.emit_signal("world_sector_changed", _route_id, _active_sector_id, get_loaded_sector_ids())

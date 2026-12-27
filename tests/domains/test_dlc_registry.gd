@@ -340,13 +340,13 @@ func _run_all() -> void:
 	var rt01_meta_ok: bool = (
 		not rt01_entry.is_empty()
 		and str(rt01_entry.get("kind", "")) == "route"
-		and (rt01_ver == "0.2.6" or rt01_ver == "0.2.5" or rt01_ver == "0.2.4" or rt01_ver == "0.2.3" or rt01_ver == "0.2.2")
+		and (rt01_ver == "0.2.7" or rt01_ver == "0.2.6" or rt01_ver == "0.2.5" or rt01_ver == "0.2.4" or rt01_ver == "0.2.3" or rt01_ver == "0.2.2")
 		and loader_scr != null and bool(loader_scr.call("is_valid_sha256", rt01_sha))
 		and rt01_bytes > 0 and rt01_bytes < DLC_MAX_PACK_BYTES
 		and rt01_url.begins_with("https://github.com/") and rt01_url.ends_with("/pack_rt01_saigon_dalat.pck")
 	)
 	_check(
-		"dlc_manifest.json contains valid pack_rt01_saigon_dalat (route, v0.2.3, 64-hex SHA-256, <1.8 GiB, GitHub HTTPS)",
+		"dlc_manifest.json contains valid pack_rt01_saigon_dalat (route, v%s, 64-hex SHA-256, <1.8 GiB, GitHub HTTPS)" % (rt01_ver if not rt01_ver.is_empty() else "0.2.7"),
 		rt01_meta_ok,
 		"entry=%s" % str(rt01_entry)
 	)

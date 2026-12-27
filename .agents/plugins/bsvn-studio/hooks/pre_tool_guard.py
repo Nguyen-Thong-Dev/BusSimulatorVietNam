@@ -146,10 +146,9 @@ MAX_NOTIFICATION_TIMEOUT_SEC = 900
 
 # Stage A Field Survey Gate (ADR-0008 Rev 5.2 for seg_01; Rev 6.0 for seg_02+)
 MAP_STAGE_SCRIPT_RE = re.compile(
-    r"^(?:"
-    r"tools/blender/world_vn/(?:compile|build)_(?:(?P<seg1>seg_?\d+)[_-])?(?P<km1>km\d+)[^/]*\.py|"
-    r"tools/map_pipeline/(?:compile|build)_(?P<seg2>seg_?\d+)[_-](?P<km2>km\d+)[^/]*\.py"
-    r")$",
+    r"^(?:tools/blender/world_vn|tools/map_pipeline)/(?:[^/]+/)*"
+    r"(?:compile|build|assemble|generate)_(?:[^/]*?[_-])?"
+    r"(?P<km>km_?\d+)(?=$|[^0-9])[^/]*\.py$",
     re.IGNORECASE,
 )
 MIN_BLUEPRINT_BYTES = 3072
@@ -391,6 +390,15 @@ def _norm_seg_token(seg_raw):
     return f"seg_{int(m.group(1)):02d}"
 
 
+def _norm_km_token(km_raw: str) -> str:
+    if not km_raw:
+        return ""
+    m = re.match(r"(?i)^km_?(\d+)$", km_raw)
+    if not m:
+        return km_raw.lower()
+    return f"km{int(m.group(1)):02d}"
+
+
 def _extract_seg_num(seg_raw) -> int:
     if not seg_raw:
         return 0
@@ -463,13 +471,18 @@ def _has_non_empty_rev6_geo_keys(fpath: str) -> tuple:
 
 def _check_map_stage_a_prereqs(rel: str):
     """Real-time Stage A Field Survey Gate (ADR-0008 Rev 5.2 for seg_01; Rev 6.0 for seg_02+)."""
+    if rel.lower().startswith("tools/map_pipeline/scouting_v6/"):
+        return None
     m = MAP_STAGE_SCRIPT_RE.match(rel)
     if not m:
         return None
-    seg_norm = _norm_seg_token(m.group("seg1") or m.group("seg2"))
+    base_name = os.path.basename(rel)
+    m_seg = SEG_IN_NAME_RE.search(base_name) or SEG_IN_NAME_RE.search(rel)
+    seg_raw = f"seg_{m_seg.group(1)}" if m_seg else None
+    seg_norm = _norm_seg_token(seg_raw)
     seg_num = _extract_seg_num(seg_norm)
     is_rev6 = seg_num >= 2
-    km_norm = (m.group("km1") or m.group("km2")).lower()
+    km_norm = _norm_km_token(m.group("km"))
     missing = []
 
     # (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS, both Left/Right flanks;

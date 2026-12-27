@@ -31,6 +31,7 @@ var _active_present: bool = false
 var _active_info: Dictionary = {}
 var _active_kind: String = ""
 var _active_trigger: RefCounted = null
+var _world_origin_offset: Vector3 = Vector3.ZERO
 
 
 func _init() -> void:
@@ -44,6 +45,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_set_signals_connected(false)
 	_clear_internal(false)
+	_world_origin_offset = Vector3.ZERO
 	_bus_ctrl = null
 	_env_lighting = null
 
@@ -59,6 +61,18 @@ func bind_context(bus_ctrl: Node, env_lighting: Node) -> void:
 	_bus_ctrl = bus_ctrl
 	_env_lighting = env_lighting
 	_set_signals_connected(true)
+
+
+func set_world_origin_offset(offset: Vector3) -> void:
+	var clean: Vector3 = offset if offset.is_finite() else Vector3.ZERO
+	if _world_origin_offset.is_equal_approx(clean) and position.is_equal_approx(-clean):
+		return
+	_world_origin_offset = clean
+	position = -_world_origin_offset
+
+
+func get_world_origin_offset() -> Vector3:
+	return _world_origin_offset
 
 
 func load_sector_triggers(sector_id: String, interact_zones: Array) -> void:
@@ -155,6 +169,7 @@ func step_interaction(delta: float) -> void:
 	var bs: Dictionary = _read_bus_state()
 	var has_bus: bool = bool(bs.get("valid", false))
 	var bus_pos: Vector3 = bs.get("pos", Vector3.ZERO) as Vector3
+	var route_bus_pos: Vector3 = bus_pos + _world_origin_offset
 	var speed_kmh: float = float(bs.get("speed_kmh", 0.0))
 	var parking_brake: bool = bool(bs.get("parking_brake", false))
 	var fuel_ratio: float = float(bs.get("fuel_ratio", 0.5))
@@ -179,24 +194,24 @@ func step_interaction(delta: float) -> void:
 			if kind == KIND_FUEL:
 				var ft: _FuelPadScript = trig as _FuelPadScript
 				if has_bus:
-					info = ft.evaluate(bus_pos, speed_kmh, parking_brake, fuel_ratio)
+					info = ft.evaluate(route_bus_pos, speed_kmh, parking_brake, fuel_ratio)
 				ft.step_visual(dt, not info.is_empty(), bool(info.get("can_trigger", false)))
 				prio = 1
 			elif kind == KIND_REPAIR:
 				var rpt: _RepairBayScript = trig as _RepairBayScript
 				if has_bus:
-					info = rpt.evaluate(bus_pos, speed_kmh, parking_brake, integrity_ratio)
+					info = rpt.evaluate(route_bus_pos, speed_kmh, parking_brake, integrity_ratio)
 				rpt.step_visual(dt, not info.is_empty(), bool(info.get("can_trigger", false)))
 				prio = 1
 			elif kind == KIND_REST:
 				var rt: _RestBayScript = trig as _RestBayScript
 				if has_bus:
-					info = rt.evaluate(bus_pos, speed_kmh, parking_brake)
+					info = rt.evaluate(route_bus_pos, speed_kmh, parking_brake)
 				rt.step_visual(dt, not info.is_empty(), bool(info.get("can_trigger", false)))
 				prio = 2
 			elif kind == KIND_BOT:
 				var bt: _BotLaneScript = trig as _BotLaneScript
-				var res: Dictionary = bt.step(dt, bus_pos, speed_kmh, has_bus)
+				var res: Dictionary = bt.step(dt, route_bus_pos, speed_kmh, has_bus)
 				if bool(res.get("auto_triggered", false)) and EventBus != null:
 					EventBus.field_interact_completed.emit(bt.trigger_id, KIND_BOT, res.get("summary", {}) as Dictionary)
 				info = res.get("info", {}) as Dictionary
@@ -204,7 +219,7 @@ func step_interaction(delta: float) -> void:
 			elif kind == KIND_TURNAROUND:
 				var tt: _TurnaroundScript = trig as _TurnaroundScript
 				if has_bus:
-					info = tt.evaluate(bus_pos)
+					info = tt.evaluate(route_bus_pos)
 				tt.step_visual(dt, not info.is_empty())
 				prio = 4
 			if not info.is_empty() and prio < best_prio:

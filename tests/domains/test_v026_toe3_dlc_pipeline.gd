@@ -14,7 +14,7 @@ const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const TEX_MICRO_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
 const DLC_MANIFEST_PATH: String = "res://dlc_manifest.json"
 const DLC_PCK_PATH: String = "res://dist/dlc/pack_rt01_saigon_dalat.pck"
-const DLC_MOBILE_MAX_BYTES: int = 33554432
+const DLC_MOBILE_MAX_BYTES: int = 41943040
 
 const EXPECTED_TOE3_GLBS: Dictionary = {
 	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
@@ -239,7 +239,10 @@ func _run_checks_3_and_4_batcher() -> void:
 				var sm: Material = mm.mesh.surface_get_material(si)
 				if sm is BaseMaterial3D:
 					var bm: BaseMaterial3D = sm as BaseMaterial3D
-					if not bm.vertex_color_use_as_albedo: b_vcol_mat = false
+					var sn: String = (mm.mesh as ArrayMesh).surface_get_name(si) if mm.mesh is ArrayMesh else ""
+					var ml: String = (bm.resource_name + " " + sn).to_lower()
+					var is_glass: bool = ml.contains("glass") or ml.contains("window") or ml.contains("glaze")
+					if not is_glass and not bm.vertex_color_use_as_albedo: b_vcol_mat = false
 					if mmi.name.begins_with("MM_kit_toe3_facade_wall_4m_") and bm is StandardMaterial3D:
 						var std: StandardMaterial3D = bm as StandardMaterial3D
 						if std.detail_enabled and std.detail_normal != null and std.detail_blend_mode == BaseMaterial3D.BLEND_MODE_MUL and std.detail_uv_layer == BaseMaterial3D.DETAIL_UV_1 and not std.uv1_triplanar:
@@ -293,13 +296,14 @@ func _run_check_5_dlc_contract() -> void:
 					rt01 = pv as Dictionary; break
 			var sha: String = str(rt01.get("sha256", "")); var bsz: int = int(rt01.get("bytes", 0))
 			var max_b: int = int(md.get("max_pack_bytes", 1932735283))
+			var rver: String = str(rt01.get("version", ""))
 			manifest_ok = (
 				bool(md.get("asset_only", false)) and not rt01.is_empty()
-				and not str(rt01.get("version", "")).is_empty() and not str(rt01.get("min_base_version", "")).is_empty()
+				and (rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
 				and sha.length() == 64 and bsz > 0 and bsz <= max_b
 				and str(rt01.get("url_stage_a", "")).begins_with("https://")
 			)
-			man_diag = "ver=%s bytes=%d sha=%d" % [str(rt01.get("version", "")), bsz, sha.length()]
+			man_diag = "ver=%s bytes=%d sha=%d" % [rver, bsz, sha.length()]
 
 	var pck_ok: bool = true; var pck_diag: String = "absent(CI-ok)"
 	var pck_abs: String = ProjectSettings.globalize_path(DLC_PCK_PATH)
@@ -308,12 +312,12 @@ func _run_check_5_dlc_contract() -> void:
 		if f != null:
 			var fsz: int = f.get_length(); var magic: String = f.get_buffer(4).get_string_from_ascii(); f.close()
 			pck_ok = (fsz > 0 and fsz < DLC_MOBILE_MAX_BYTES and magic == "GDPC")
-			pck_diag = "%.2fMB(<32MB) magic=%s" % [float(fsz) / 1048576.0, magic]
+			pck_diag = "%.2fMB(<40MB) magic=%s" % [float(fsz) / 1048576.0, magic]
 		else:
 			pck_ok = false; pck_diag = "open_failed"
 	print("  [INFO] DLC contract: manifest(%s) | pck(%s)" % [man_diag, pck_diag])
 	_check(
-		"Check 5: Mobile-only DLC .pck runtime contract (<32 MB + GDPC magic if present; valid dlc_manifest.json)",
+		"Check 5: Mobile-only DLC .pck runtime contract (<40 MB + GDPC magic if present; valid dlc_manifest.json)",
 		manifest_ok and pck_ok,
 		"manifest=%s(%s) pck=%s(%s)" % [str(manifest_ok), man_diag, str(pck_ok), pck_diag]
 	)

@@ -3,12 +3,13 @@ name: blender-asset-pipeline
 description: >-
   Standard operating procedure for creating, importing, PBR-tuning, rigging,
   UV-templating custom bus liveries, TOE3 modular/trim-sheet/spherical-normal
-  foliage production, optimizing, and verifying 3D GLB assets in Blender 5.3 MCP
-  for Godot 4.7.2 (iOS Metal & Android Vulkan/GLES3). Use whenever art-blender-lead
-  builds sleeper buses, interiors, traffic vehicles, or Vietnam props.
+  foliage, Rev 6.1 beveled/recessed/vertex-AO architecture, hybrid organic assets,
+  optimizing, and verifying 3D GLB assets in Blender 5.3 MCP for Godot 4.7.2
+  (iOS Metal & Android Vulkan/GLES3). Use whenever art-blender-lead builds
+  sleeper buses, interiors, traffic vehicles, or Vietnam props.
 ---
 
-# Blender 5.3 MCP -> Godot 4.7.2 Vehicle & TOE3 World Asset Pipeline SOP (`ADR-0008 Rev 6.0`)
+# Blender 5.3 MCP -> Godot 4.7.2 Vehicle & TOE3 World Asset Pipeline SOP (`ADR-0008 Rev 6.1`)
 
 Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — never run two Blender MCP sessions concurrently).
 
@@ -23,17 +24,22 @@ Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — ne
 3. **Interactive Node Hierarchy:** Name animated vehicle/cockpit sub-meshes cleanly (`Wheel_FL..RR`, `SteeringWheel`, `Wiper_L/R`, `Door_Front/Mid`, `Mirror_L/R`, `Needle_Speed/RPM`, `GearLever`).
 4. **Commercial IP & Neutrality (`ADR-0006` + `ADR-0008`):** Zero unlicensed real brands, zero political/government/military/flag elements.
 
-## Step 3: TOE3 Regional Trim-Sheet, Modular Kit & Spherical-Normal Foliage (`ADR-0008 Rev 6.0`)
-1. **70–80% Kit Reuse & Regional Trim-Sheets (`seg_02+`):**
-   - Reuse existing `assets/world_vn/` PBR atlases & `152`-GLB library. Never create per-building unique textures!
-   - Build variety via **Modular Kit pieces** (`assets/world_vn/modular/kit_toe3_*`: walls, gable roofs, awnings, balconies) + neutral white `COLOR_0=(1,1,1,1)` vertex colors (`toe3_kit_utils.set_vertex_color`) so `SectorAssetBatcher.gd` applies `0 byte` MultiMesh `tint_rgb` per instance.
-   - Only author new bespoke GLBs for iconic **Hero Landmarks** and regional modular kits, with at most **1–2 Regional Trim-Sheets per biome** plus the shared `256x256` `assets/world_vn/textures/vn_detail_micro_normal.png` (`~0.08 MB` VRAM).
+## Step 3: TOE3 Architectural Realism, Hybrid Organic Assets & Spherical-Normal Foliage (`ADR-0008 Rev 6.1`)
+1. **70-80% Kit Reuse & Regional Trim-Sheets (`seg_02+`, Flexible Organic `.pck` Quality Policy):**
+   - Reuse existing `assets/world_vn/` PBR atlases & `161`-GLB library. Avoid redundant per-building textures while permitting organic `.pck` growth whenever regional detail, hero landmarks, modular kits, or trim-sheets elevate scenery realism (`< 1.8 GiB` `.pck`, Base `< 100 MB GREEN`).
+   - Build variety via **Modular Kit pieces** (`assets/world_vn/modular/kit_toe3_*`: walls, gable roofs, awnings, balconies) + shared `256x256` `vn_detail_micro_normal.png` (`~0.08 MB` VRAM) + **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`), using true metric Trim-Sheet UVs (no stretched UV boxes).
    - Export all world GLBs via `toe3_kit_utils.export_toe3_glb()` enforcing strictly external relative `../textures/*` URIs (never embedded image binaries!), `doubleSided=false` on opaque meshes, `Y = 0.0` ground-seating, and `COLOR_0` preservation.
-2. **TOE3 Foliage Standard (`tools/blender/world_vn/toe3_kit_utils.py`):**
-   - Share at most **1–2 Foliage Atlases** (`vn_foliage_atlas_rgba.png`).
-   - **Mandatory Spherical / Radial Normals:** Run `apply_spherical_normals(obj, blend=0.88, upward_bias=0.22)` (`mesh.normals_split_custom_set(...)` — Blender 5.3 native) on every tree/shrub crown so sunlight creates smooth rounded 3D shading instead of flat card planes. `verify_world_vn_assets.py` enforces `>= 85%` radial outward alignment (`dot >= 0.65`) in the binary glTF `NORMAL` accessor.
+2. **Rev 6.1 Architectural Realism Standard (CI-Enforced on ALL `stage >= 8` Architectural/Hero/Modular GLBs; legacy `stage 1..7` exempt):**
+   - **Baked Vertex AO & Ground Dirt (`bake_vertex_ao_and_dirt()`):** Bake `0.0-0.8 m` foot dirt gradient (`0.62 -> 1.00`) + interior/eave crevice AO into `COLOR_0` so buildings ground firmly into terrain/plinths with zero extra texture VRAM. Verified mechanically by `verify_world_vn_assets.py:verify_baked_vertex_ao()` (`span >= 0.08`, `min_luma <= 0.82`; flat `(1,1,1)` white meshes FAIL!).
+   - **Beveled Silhouettes & Weighted Normals (`apply_bevel_weighted_normals()`):** Apply 1-segment Bevel (`1.5-4 cm`) + Blender 5.3 native Weighted Normals (`Modifier WEIGHTED_NORMAL` / split custom normals) on columns, roof cornices, walls, and arches to catch crisp sunlight highlights instead of razor-sharp 90-degree CG boxes.
+   - **3D Recessed Windows & Reflective Glass (`build_recessed_window_cutout()` + `make_reflective_glass_mat()`):** Model real `12-18 cm` recessed openings with 3D frames & sills and assign a dedicated sky-reflective glass material (`roughnessFactor <= 0.12`, CI cap `<= 0.16` via `verify_reflective_glass_materials()`) strictly separated from matte plaster/concrete (`roughness >= 0.80`).
+3. **Hybrid Organic Asset Workflow (Organic Props, Foliage, Rocks & Street Clutter — Strict `ADR-0006` Compliance):**
+   - For organic/complex hero clutter (boulders, tree trunks, street stalls, market crates, roadside rubble, regional props), optionally seed high-detail base geometry via `blender:search_assets` (CC0 Poly Haven / vetted open assets ONLY) or `blender:generate_3d`, then ALWAYS run a deterministic Blender 5.3 mobile optimization pass: **Decimate/Retopo** to strict mobile poly caps -> **Bake Normal + AO / `COLOR_0`** onto shared trim-sheets or atlas -> **Apply Spherical Normals** (if foliage) -> verify **0 real copyrighted brands & 0 political/flag/religious elements** (`ADR-0006` + `ADR-0008`).
+4. **TOE3 Tree & Roadside Verge Foliage Standard (`tools/blender/world_vn/toe3_kit_utils.py`):**
+   - Share core `vn_foliage_atlas_rgba.png` (`1024x1024`) for trees + dedicated `512x512` `vn_verge_grass_atlas_rgba.png` (`~0.17 MB` ETC2, `alpha_dilated`) for the 3 TOE3 roadside grass/weed tufts (`grass_vn_toe3_verge_tuft_a/b.glb`, `shrub_vn_toe3_verge_weed_c.glb`).
+   - **Mandatory Spherical / Radial Normals:** Run `apply_spherical_normals(obj, blend=0.88, upward_bias=0.22)` (`mesh.normals_split_custom_set(...)` — Blender 5.3 native) on every tree/shrub/verge-tuft crown (`verify_world_vn_assets.py` enforces `>= 85%` radial alignment `dot >= 0.65`, `>= 90%@0.70` on hero trees).
    - **Tight Alpha-Cutout Leaf Cards:** Use `build_tight_leaf_card_verts()` (8-vert/6-tri cropped octagons trimming `~22%` empty alpha corners) to minimize mobile GPU overdraw.
-   - **Foliage Material & Mipmap Safety:** Patch glTF JSON to `alphaMode = "MASK"`, `alphaCutoff = 0.45`, `doubleSided = true` (never `BLEND`); pre-fill `alpha == 0` pixels with forest green `(44, 82, 34)` before 18-pass edge dilation; bake neutral white `COLOR_0=(1,1,1,1)` for `0 byte` MultiMesh foliage `tint_rgb` variation (`[0.72..1.18]`).
+   - **Foliage Material & Mipmap Safety:** Patch glTF JSON to `alphaMode = "MASK"`, `alphaCutoff = 0.45`, `doubleSided = true` (never `BLEND`); pre-fill `alpha == 0` pixels with forest green `(44, 82, 34)` before 18-pass edge dilation; bake neutral white `COLOR_0=(1,1,1,1)` for `0 byte` MultiMesh foliage `tint_rgb` variation (`[0.72..1.18]`). Every `stage >= 8` foliage GLB (trees + grass/weed tufts) MUST set `meshes/generate_lods=false` in `.glb.import`!
 
 ## Step 4: PBR Calibration, Texture Encoding & Godot 4.7.2 Import
 1. Calibrate PBR per `docs/studio/ART_BIBLE.md` (`Metallic = 0.0` on stucco/concrete/masonry/glass, matte roughness `0.82-0.93`, glossy automotive clearcoat `0.18-0.28`).

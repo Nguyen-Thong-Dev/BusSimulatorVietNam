@@ -29,6 +29,7 @@ import tempfile
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 WORLD_VN_DIR = os.path.join(REPO_ROOT, "assets", "world_vn")
@@ -408,6 +409,466 @@ def make_external_pbr_mat(
     return mat
 
 
+def make_reflective_glass_mat(
+    name: str = "mat_toe3_reflective_glass",
+    tint=(0.14, 0.22, 0.30, 1.0),
+    roughness: float = 0.09,
+    metallic: float = 0.18,
+):
+    """Build a dedicated low-roughness sky-reflective architectural glass material (+0 B VRAM).
+
+    Separates crisp specular glazing (roughness <= 0.12) cleanly from matte stucco/concrete walls
+    (roughness >= 0.80) per ADR-0008 Rev 6.1.
+    """
+    existing = bpy.data.materials.get(name)
+    if existing is not None:
+        return existing
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    bsdf.inputs["Base Color"].default_value = (float(tint[0]), float(tint[1]), float(tint[2]), float(tint[3]))
+    bsdf.inputs["Roughness"].default_value = min(0.12, max(0.03, float(roughness)))
+    bsdf.inputs["Metallic"].default_value = float(metallic)
+    if "IOR" in bsdf.inputs:
+        bsdf.inputs["IOR"].default_value = 1.52
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.72
+
+    mat.use_backface_culling = True
+    return mat
+
+
+def _fibonacci_hemisphere_dirs(n_samples: int):
+    """Deterministic cosine-weighted upper-hemisphere unit directions (dz >= 0.12)."""
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    dirs = []
+    n = max(4, int(n_samples))
+    for i in range(n):
+        # Stratified u in [0.06..0.96] -> avoids grazing self-hits and poles
+        u = 0.06 + 0.90 * ((i + 0.5) / float(n))
+        r = math.sqrt(max(0.0, 1.0 - u * u))
+        theta = golden * i
+        dirs.append((r * math.cos(theta), r * math.sin(theta), u))
+    return dirs
+
+
+def apply_bevel_weighted_normals(
+    obj,
+    width_m: float = 0.025,
+    angle_limit_deg: float = 35.0,
+    only_materials=None,
+    min_edge_len_m: float = 0.18,
+    max_edge_count: int = None,
+) -> dict:
+    """Apply clean 1-segment architectural bevel + Face-Area Weighted Split Normals (Blender 5.3 native).
+
+    Skips open boundary edges, tiny sub-detail bars (< min_edge_len_m), and ground-contact edges
+    (z <= 0.002m) so ground flush seating (Y=0.0) and poly budgets remain rock-solid.
+    Uses native Blender 5.3 mesh.normals_split_custom_set() (zero deprecated use_auto_smooth).
+    """
+    mesh = obj.data
+    assert mesh is not None and isinstance(mesh, bpy.types.Mesh), "apply_bevel_weighted_normals requires a MESH object"
+
+    mat_filter = set(only_materials) if only_materials is not None else None
+    mat_names = [m.name if m is not None else "" for m in mesh.materials]
+    ang_lim = math.radians(float(angle_limit_deg))
+
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # Weld coincident per-quad corners into clean manifold edges (preserves per-loop UV seams 100%!)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.0015)
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    cand_edges = []
+    for e in bm.edges:
+        if len(e.link_faces) != 2:
+            continue
+        if e.calc_length() < float(min_edge_len_m):
+            continue
+        # Never disturb flush ground-seating footprint edges at z=0.0
+        if e.verts[0].co.z <= 0.002 and e.verts[1].co.z <= 0.002:
+            continue
+        if mat_filter is not None:
+            ok_mat = True
+            for f in e.link_faces:
+                mn = mat_names[f.material_index] if f.material_index < len(mat_names) else ""
+                if mn not in mat_filter:
+                    ok_mat = False
+                    break
+            if not ok_mat:
+                continue
+        # Strictly bevel CONVEX outer architectural corners using exact half-space test
+        # (rejects concave interior joints -> zero AABB expansion & crisp interior AO creases!)
+        f0, f1 = e.link_faces[0], e.link_faces[1]
+        ang = e.calc_face_angle(0.0)
+        if ang >= ang_lim:
+            emid = (e.verts[0].co + e.verts[1].co) * 0.5
+            is_convex = (
+                ((f1.calc_center_median() - emid).dot(f0.normal) < -1e-4)
+                and ((f0.calc_center_median() - emid).dot(f1.normal) < -1e-4)
+            )
+            if is_convex:
+                cand_edges.append((e.calc_length(), e))
+
+    if max_edge_count is not None and len(cand_edges) > int(max_edge_count):
+        cand_edges.sort(key=lambda item: item[0], reverse=True)
+        cand_edges = cand_edges[:int(max_edge_count)]
+
+    target_edges = [e for _, e in cand_edges]
+    beveled_count = len(target_edges)
+    if target_edges and width_m > 0.0:
+        orig_min = [min(v.co[i] for v in bm.verts) for i in range(3)]
+        orig_max = [max(v.co[i] for v in bm.verts) for i in range(3)]
+        bmesh.ops.bevel(
+            bm,
+            geom=target_edges,
+            offset=float(width_m),
+            offset_type="OFFSET",
+            segments=1,
+            profile=0.5,
+            affect="EDGES",
+            clamp_overlap=True,
+            loop_slide=False,
+        )
+        # Preserve exact architectural AABB footprint (prevents open-boundary bevel endpoint slide!)
+        for v in bm.verts:
+            for i in range(3):
+                if v.co[i] < orig_min[i]:
+                    v.co[i] = orig_min[i]
+                elif v.co[i] > orig_max[i]:
+                    v.co[i] = orig_max[i]
+        # Clean any degenerate edges produced by AABB clamping and keep topology quads/tris only
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=list(bm.edges))
+        ngons = [f for f in bm.faces if len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm, faces=ngons)
+
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.validate(verbose=False)
+
+    # Compute Face-Area Weighted Split Normals (weight = area^2 so large flat walls stay optically flat
+    # while 1-segment beveled edges catch crisp soft highlights!)
+    n_polys = len(mesh.polygons)
+    mesh.polygons.foreach_set("use_smooth", [True] * n_polys)
+    mesh.update()
+
+    # Build vertex -> incident polygons adjacency
+    v_polys = [[] for _ in range(len(mesh.vertices))]
+    p_norms = []
+    p_weights = []
+    for p in mesh.polygons:
+        pn = p.normal.copy()
+        if pn.length < 1e-6:
+            pn = Vector((0.0, 0.0, 1.0))
+        else:
+            pn.normalize()
+        p_norms.append(pn)
+        p_weights.append(max(1e-6, float(p.area)) ** 2.0)
+        for vi in p.vertices:
+            v_polys[vi].append(p.index)
+
+    smooth_cos = math.cos(math.radians(66.0))
+    loop_normals = [(0.0, 0.0, 1.0)] * len(mesh.loops)
+    for p in mesh.polygons:
+        pn = p_norms[p.index]
+        for li in p.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            acc = Vector((0.0, 0.0, 0.0))
+            for pi_nb in v_polys[vi]:
+                nb_n = p_norms[pi_nb]
+                if pn.dot(nb_n) >= smooth_cos:
+                    acc += nb_n * p_weights[pi_nb]
+            if acc.length < 1e-6:
+                acc = pn
+            else:
+                acc.normalize()
+            loop_normals[li] = (acc.x, acc.y, acc.z)
+
+    mesh.normals_split_custom_set(loop_normals)
+    mesh.update()
+    mesh.calc_loop_triangles()
+    print(f"  [BEVEL+WN] {obj.name:32s} | beveled_edges={beveled_count:3d} | tris={len(mesh.loop_triangles):4d}")
+    return {
+        "beveled_edges": beveled_count,
+        "tris": len(mesh.loop_triangles),
+    }
+
+
+def bake_vertex_ao_and_dirt(
+    obj,
+    dirt_height_m: float = 0.80,
+    dirt_min: float = 0.62,
+    ao_samples: int = 16,
+    ao_dist_m: float = 1.80,
+    ao_strength: float = 0.38,
+    layer_name: str = "Color",
+    bvh_objs=None,
+    only_materials=None,
+    preserve_white_materials=None,
+    ground_dirt_tint=(0.97, 0.94, 0.87),
+) -> dict:
+    """Bake real BVH raytraced crevice Ambient Occlusion + Ground Dirt/Moisture Gradient into COLOR_0.
+
+    Casts deterministic Fibonacci hemisphere rays against all meshes in bvh_objs (defaults to [obj])
+    and combines crevice occlusion with a smooth ground-height dirt gradient along Blender Z-up
+    (z=0.0 ground flush -> dirt_height_m). Preserves any existing Blender 5.3 custom split normals!
+    """
+    mesh = obj.data
+    assert mesh is not None and isinstance(mesh, bpy.types.Mesh), "bake_vertex_ao_and_dirt requires a MESH object"
+
+    # Build combined BVH in world space so multi-object assemblies occlude each other accurately
+    src_objs = list(bvh_objs) if bvh_objs else [obj]
+    bm_bvh = bmesh.new()
+    for src in src_objs:
+        if src is None or src.type != "MESH" or src.data is None:
+            continue
+        tmp_bm = bmesh.new()
+        tmp_bm.from_mesh(src.data)
+        tmp_bm.transform(src.matrix_world)
+        # Copy into combined bmesh
+        v_map = [bm_bvh.verts.new(v.co) for v in tmp_bm.verts]
+        for f in tmp_bm.faces:
+            try:
+                bm_bvh.faces.new([v_map[v.index] for v in f.verts])
+            except ValueError:
+                pass
+        tmp_bm.free()
+    bmesh.ops.triangulate(bm_bvh, faces=bm_bvh.faces)
+    bvh = BVHTree.FromBMesh(bm_bvh)
+    bm_bvh.free()
+
+    mat_names = [m.name if m is not None else "" for m in mesh.materials]
+    only_set = set(only_materials) if only_materials is not None else None
+    white_set = set(preserve_white_materials) if preserve_white_materials is not None else set()
+
+    hemi_dirs = _fibonacci_hemisphere_dirs(ao_samples)
+    n_samp = float(len(hemi_dirs))
+    inv_dist = 1.0 / max(1e-4, float(ao_dist_m))
+    mw = obj.matrix_world
+    mw_rot = mw.to_3x3()
+
+    col_attr = mesh.color_attributes.get(layer_name)
+    if col_attr is not None and (col_attr.domain != "CORNER" or col_attr.data_type != "BYTE_COLOR"):
+        mesh.color_attributes.remove(col_attr)
+        col_attr = None
+    if col_attr is None:
+        col_attr = mesh.color_attributes.new(name=layer_name, type="BYTE_COLOR", domain="CORNER")
+
+    n_loops = len(mesh.loops)
+    c_flat = [1.0] * (n_loops * 4)
+    min_luma = 1.0
+    max_luma = 0.0
+    gr_r, gr_g, gr_b = float(ground_dirt_tint[0]), float(ground_dirt_tint[1]), float(ground_dirt_tint[2])
+
+    for poly in mesh.polygons:
+        mname = mat_names[poly.material_index] if poly.material_index < len(mat_names) else ""
+        if mname in white_set or (only_set is not None and mname not in only_set):
+            for li in poly.loop_indices:
+                base = li * 4
+                c_flat[base] = 1.0
+                c_flat[base + 1] = 1.0
+                c_flat[base + 2] = 1.0
+                c_flat[base + 3] = 1.0
+            continue
+
+        pn_w = (mw_rot @ poly.normal)
+        if pn_w.length < 1e-6:
+            pn_w = Vector((0.0, 0.0, 1.0))
+        else:
+            pn_w.normalize()
+
+        # Tangent frame aligned with geometric outward polygon normal
+        up_h = Vector((0.0, 0.0, 1.0)) if abs(pn_w.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+        t1 = up_h.cross(pn_w).normalized()
+        t2 = pn_w.cross(t1).normalized()
+        p_cen_w = mw @ poly.center
+
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            v_w = mw @ mesh.vertices[vi].co
+            # Pull ray origin slightly along face normal + slightly inward toward face center
+            # so concave 90-deg crevices (window jambs, eaves, pier bases) never leak rays behind walls!
+            in_dir = p_cen_w - v_w
+            if in_dir.length > 1e-4:
+                in_off = in_dir.normalized() * min(0.018, in_dir.length * 0.25)
+            else:
+                in_off = Vector((0.0, 0.0, 0.0))
+            ray_orig = v_w + pn_w * 0.014 + in_off
+
+            occ_acc = 0.0
+            for dx, dy, dz in hemi_dirs:
+                rdir = t1 * dx + t2 * dy + pn_w * dz
+                hit_loc, _hn, _hi, hit_dist = bvh.ray_cast(ray_orig, rdir, float(ao_dist_m))
+                if hit_loc is not None and hit_dist is not None:
+                    w_occ = max(0.0, 1.0 - hit_dist * inv_dist) ** 1.15
+                    occ_acc += w_occ
+            occ = occ_acc / n_samp
+            ao_f = max(0.46, 1.0 - float(ao_strength) * occ)
+
+            # Ground dirt/moisture gradient along world Z height (z=0.0 ground flush -> dirt_height_m)
+            if dirt_height_m > 1e-4:
+                h = max(0.0, float(v_w.z))
+                t = min(1.0, h / float(dirt_height_m))
+                s = t * t * (3.0 - 2.0 * t)
+                dirt_l = float(dirt_min) + (1.0 - float(dirt_min)) * s
+                tr = gr_r + (1.0 - gr_r) * s
+                tg = gr_g + (1.0 - gr_g) * s
+                tb = gr_b + (1.0 - gr_b) * s
+            else:
+                dirt_l = 1.0
+                tr, tg, tb = 1.0, 1.0, 1.0
+
+            rc = max(0.32, min(1.0, dirt_l * tr * ao_f))
+            gc = max(0.32, min(1.0, dirt_l * tg * ao_f))
+            bc = max(0.30, min(1.0, dirt_l * tb * ao_f))
+
+            base = li * 4
+            c_flat[base] = rc
+            c_flat[base + 1] = gc
+            c_flat[base + 2] = bc
+            c_flat[base + 3] = 1.0
+
+            luma = 0.2126 * rc + 0.7152 * gc + 0.0722 * bc
+            if luma < min_luma:
+                min_luma = luma
+            if luma > max_luma:
+                max_luma = luma
+
+    col_attr.data.foreach_set("color", c_flat)
+    idx = list(mesh.color_attributes).index(col_attr)
+    mesh.color_attributes.active_color_index = idx
+    try:
+        mesh.color_attributes.render_color_index = idx
+    except Exception:
+        pass
+    mesh.update()
+
+    if max_luma < min_luma:
+        min_luma, max_luma = 1.0, 1.0
+    return {
+        "min_luma": round(min_luma, 4),
+        "max_luma": round(max_luma, 4),
+        "span": round(max_luma - min_luma, 4),
+    }
+
+
+def build_recessed_window_cutout(
+    bm,
+    center_g,
+    width_m: float,
+    height_m: float,
+    depth_m: float,
+    facing: str,
+    mat_wall_idx: int,
+    mat_frame_idx: int,
+    mat_glass_idx: int,
+    uv_jamb,
+    uv_frame,
+    uv_sill,
+    mullions: int = 1,
+    frame_proud_m: float = 0.045,
+    sill_overhang_m: float = 0.11,
+    add_lintel_hood: bool = True,
+    add_outer_frame_bars: bool = True,
+):
+    """Build a true 3D recessed window cutout (12-18 cm depth) with sloped sill, frame & reflective glass.
+
+    Parameters:
+      center_g: (cx, cy, cz) on the OUTER wall surface in Godot metric space.
+      width_m, height_m: Clear architectural window opening dimensions in meters.
+      depth_m: Physical inward recess depth into the wall (recommended 0.12..0.18 m).
+      facing: Outward wall normal direction: '+Z', '-Z', '+X', or '-X'.
+      mat_wall_idx: Material index for recessed wall jambs & projecting stone/concrete sill/lintel.
+      mat_frame_idx: Material index for raised aluminum/steel perimeter window frame & mullions.
+      mat_glass_idx: Material index for the dedicated recessed sky-reflective glass pane.
+    """
+    cx, cy, cz = float(center_g[0]), float(center_g[1]), float(center_g[2])
+    hw = float(width_m) * 0.5
+    hh = float(height_m) * 0.5
+    d = float(depth_m)
+
+    # Local right (u_axis) and outward normal (n_axis) in Godot XZ so (u_axis x +Y == n_axis)
+    # Check: for '+Z', u=(+1,0,0), n=(0,0,+1) -> (+1,0,0) x (0,1,0) = (0,0,+1) = n!
+    basis_map = {
+        "+Z": (Vector((1.0, 0.0, 0.0)), Vector((0.0, 0.0, 1.0))),
+        "-Z": (Vector((-1.0, 0.0, 0.0)), Vector((0.0, 0.0, -1.0))),
+        "+X": (Vector((0.0, 0.0, -1.0)), Vector((1.0, 0.0, 0.0))),
+        "-X": (Vector((0.0, 0.0, 1.0)), Vector((-1.0, 0.0, 0.0))),
+    }
+    assert facing in basis_map, f"Unsupported window facing '{facing}' (use +Z/-Z/+X/-X)"
+    u_ax, n_ax = basis_map[facing]
+    v_ax = Vector((0.0, 1.0, 0.0))
+    orig = Vector((cx, cy, cz))
+
+    def _pt(u_val, v_val, n_val):
+        p = orig + u_ax * u_val + v_ax * v_val + n_ax * n_val
+        return (p.x, p.y, p.z)
+
+    uv_layer = bm.loops.layers.uv.verify()
+
+    def _quad(p0, p1, p2, p3, uv_box, midx):
+        verts = [bm.verts.new(g2b(*p)) for p in (p0, p1, p2, p3)]
+        f = bm.faces.new(verts)
+        f.material_index = midx
+        u0, v0, u1, v1 = uv_box
+        for lp, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+            lp[uv_layer].uv = uv
+        return f
+
+    def _local_box(u0, u1, v0, v1, n0, n1, uv_box, midx, skip_back=True):
+        # Front (+n), Right (+u), Left (-u), Top (+v), Bottom (-v), optional Back (-n)
+        _quad(_pt(u0, v0, n1), _pt(u1, v0, n1), _pt(u1, v1, n1), _pt(u0, v1, n1), uv_box, midx)
+        _quad(_pt(u1, v0, n1), _pt(u1, v0, n0), _pt(u1, v1, n0), _pt(u1, v1, n1), uv_box, midx)
+        _quad(_pt(u0, v0, n0), _pt(u0, v0, n1), _pt(u0, v1, n1), _pt(u0, v1, n0), uv_box, midx)
+        _quad(_pt(u0, v1, n1), _pt(u1, v1, n1), _pt(u1, v1, n0), _pt(u0, v1, n0), uv_box, midx)
+        _quad(_pt(u0, v0, n0), _pt(u1, v0, n0), _pt(u1, v0, n1), _pt(u0, v0, n1), uv_box, midx)
+        if not skip_back:
+            _quad(_pt(u1, v0, n0), _pt(u0, v0, n0), _pt(u0, v1, n0), _pt(u1, v1, n0), uv_box, midx)
+
+    # 1. Four Deep Recessed Opening Jambs (inward normals facing INTO opening for deep architectural shadow!)
+    # Left jamb (+u normal): (-hw, -hh, -d) -> (-hw, -hh, 0) -> (-hw, +hh, 0) -> (-hw, +hh, -d)
+    _quad(_pt(-hw, -hh, -d), _pt(-hw, -hh, 0.0), _pt(-hw, hh, 0.0), _pt(-hw, hh, -d), uv_jamb, mat_wall_idx)
+    # Right jamb (-u normal)
+    _quad(_pt(hw, -hh, 0.0), _pt(hw, -hh, -d), _pt(hw, hh, -d), _pt(hw, hh, 0.0), uv_jamb, mat_wall_idx)
+    # Bottom recess sill (+v normal)
+    _quad(_pt(-hw, -hh, 0.0), _pt(hw, -hh, 0.0), _pt(hw, -hh, -d), _pt(-hw, -hh, -d), uv_jamb, mat_wall_idx)
+    # Top recess soffit (-v normal)
+    _quad(_pt(-hw, hh, -d), _pt(hw, hh, -d), _pt(hw, hh, 0.0), _pt(-hw, hh, 0.0), uv_jamb, mat_wall_idx)
+
+    # 2. Recessed Dedicated Sky-Reflective Glass Pane at depth -d (outward +n normal)
+    _quad(_pt(-hw, -hh, -d), _pt(hw, -hh, -d), _pt(hw, hh, -d), _pt(-hw, hh, -d), (0.0, 0.0, 1.0, 1.0), mat_glass_idx)
+
+    # 3. Raised Aluminum/Steel Perimeter Frame & Vertical Mullions sitting proud of recessed glass
+    ft = 0.048
+    fp = float(frame_proud_m)
+    if add_outer_frame_bars:
+        _local_box(-hw, -hw + ft, -hh, hh, -d, -d + fp, uv_frame, mat_frame_idx, skip_back=True)
+        _local_box(hw - ft, hw, -hh, hh, -d, -d + fp, uv_frame, mat_frame_idx, skip_back=True)
+        _local_box(-hw + ft, hw - ft, hh - ft, hh, -d, -d + fp, uv_frame, mat_frame_idx, skip_back=True)
+        _local_box(-hw + ft, hw - ft, -hh, -hh + ft, -d, -d + fp, uv_frame, mat_frame_idx, skip_back=True)
+    for mi in range(int(mullions)):
+        frac = (mi + 1) / float(int(mullions) + 1)
+        mu = -hw + width_m * frac
+        _local_box(mu - 0.022, mu + 0.022, -hh + ft, hh - ft, -d, -d + fp, uv_frame, mat_frame_idx, skip_back=True)
+
+    # 4. Projecting Sloped Stone/Concrete Window Sill & Optional Rain-Drip Lintel Hood (10-14 cm overhang)
+    sh = 0.075
+    so = float(sill_overhang_m)
+    _local_box(-hw - 0.09, hw + 0.09, -hh - sh, -hh, -0.02, so, uv_sill, mat_wall_idx, skip_back=True)
+    if add_lintel_hood:
+        _local_box(-hw - 0.09, hw + 0.09, hh, hh + sh, -0.02, so, uv_sill, mat_wall_idx, skip_back=True)
+
+
 def _match_texture_filename(img_entry: dict, tex_uri_map: dict, tex_files_lower: dict) -> str:
     raw_uri = os.path.basename(img_entry.get("uri", ""))
     raw_name = img_entry.get("name", "")
@@ -546,12 +1007,43 @@ def export_toe3_glb(
             f"Expected {len(fol_dict)} foliage MASK mats in {out_path}, patched {patched_fol}"
         )
 
-        # Verify COLOR_0 presence across all exported primitives
+        # Verify COLOR_0 presence & compute actual binary glTF COLOR_0 luminance range
         has_color_0 = all(
             "COLOR_0" in prim.get("attributes", {})
             for mesh_g in gltf.get("meshes", [])
             for prim in mesh_g.get("primitives", [])
         )
+        c0_min_l, c0_max_l = 1.0, 0.0
+        if has_color_0:
+            for mesh_g in gltf.get("meshes", []):
+                for prim in mesh_g.get("primitives", []):
+                    acc_idx = prim["attributes"]["COLOR_0"]
+                    acc = gltf["accessors"][acc_idx]
+                    bv = gltf["bufferViews"][acc["bufferView"]]
+                    off0 = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+                    ct = acc["componentType"]
+                    atype = acc["type"]
+                    ncomp = 4 if atype == "VEC4" else 3
+                    fmt_ch = {5121: ("B", 1, 255.0), 5123: ("H", 2, 65535.0), 5126: ("f", 4, 1.0)}.get(ct)
+                    if fmt_ch is None:
+                        continue
+                    ch, sz, div = fmt_ch
+                    stride = bv.get("byteStride", ncomp * sz)
+                    for vi in range(acc["count"]):
+                        vals = struct.unpack_from(f"<{ncomp}{ch}", bin_data, off0 + vi * stride)
+                        r_v, g_v, b_v = vals[0] / div, vals[1] / div, vals[2] / div
+                        lv = 0.2126 * r_v + 0.7152 * g_v + 0.0722 * b_v
+                        if lv < c0_min_l:
+                            c0_min_l = lv
+                        if lv > c0_max_l:
+                            c0_max_l = lv
+        if c0_max_l < c0_min_l:
+            c0_min_l, c0_max_l = 1.0, 1.0
+        color_0_luma = {
+            "min": round(c0_min_l, 3),
+            "max": round(c0_max_l, 3),
+            "span": round(c0_max_l - c0_min_l, 3),
+        }
 
         # 3. Pack JSON + BIN into 4-byte aligned binary GLB (external texture URIs intact!)
         del gltf["buffers"][0]["uri"]
@@ -574,7 +1066,8 @@ def export_toe3_glb(
     fsize = os.path.getsize(out_path)
     print(
         f"[TOE3 GLB] {os.path.basename(out_path):36s} | tris={total_tris:4d} | {fsize/1024:5.1f} KB | "
-        f"COLOR_0={has_color_0} | X={aabb['x']} Y={aabb['y']} Z={aabb['z']}"
+        f"COLOR_0={has_color_0} [{color_0_luma['min']:.3f}..{color_0_luma['max']:.3f} d={color_0_luma['span']:.3f}] | "
+        f"X={aabb['x']} Y={aabb['y']} Z={aabb['z']}"
     )
     return {
         "path": out_path,
@@ -582,4 +1075,5 @@ def export_toe3_glb(
         "bytes": fsize,
         "aabb": aabb,
         "has_color_0": has_color_0,
+        "color_0_luma": color_0_luma,
     }

@@ -59,7 +59,8 @@ func _run_all() -> void:
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		(exp_txt.contains("short_version=\"0.2.6\"") and exp_txt.contains("version=\"32\"") and exp_txt.contains("version/name=\"0.2.6\"") and exp_txt.contains("version/code=32") and exp_txt.contains("BusSimulatorVietNam-0.2.6-arm64.apk"))
+		(exp_txt.contains("short_version=\"0.2.7\"") and exp_txt.contains("version=\"33\"") and exp_txt.contains("version/name=\"0.2.7\"") and exp_txt.contains("version/code=33") and exp_txt.contains("BusSimulatorVietNam-0.2.7-arm64.apk"))
+		or (exp_txt.contains("short_version=\"0.2.6\"") and exp_txt.contains("version=\"32\"") and exp_txt.contains("version/name=\"0.2.6\"") and exp_txt.contains("version/code=32") and exp_txt.contains("BusSimulatorVietNam-0.2.6-arm64.apk"))
 		or (exp_txt.contains("short_version=\"0.2.5\"") and exp_txt.contains("version=\"31\"") and exp_txt.contains("version/name=\"0.2.5\"") and exp_txt.contains("version/code=31") and exp_txt.contains("BusSimulatorVietNam-0.2.5-arm64.apk"))
 		or (exp_txt.contains("short_version=\"0.2.4\"") and exp_txt.contains("version=\"30\"") and exp_txt.contains("version/name=\"0.2.4\"") and exp_txt.contains("version/code=30") and exp_txt.contains("BusSimulatorVietNam-0.2.4-arm64.apk"))
 		or (exp_txt.contains("short_version=\"0.2.3\"") and exp_txt.contains("version=\"29\"") and exp_txt.contains("version/name=\"0.2.3\"") and exp_txt.contains("version/code=29") and exp_txt.contains("BusSimulatorVietNam-0.2.3-arm64.apk"))
@@ -82,7 +83,7 @@ func _run_all() -> void:
 		loc.call("set_language", "vi", false)
 	_check(
 		"Check 1: Version >= 0.1.25 parity across project.godot, export_presets, dlc_manifest & Localization",
-		(cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25") and exp_ok and (man_ver == "0.2.6" or man_ver == "0.2.5" or man_ver == "0.2.4" or man_ver == "0.2.3" or man_ver == "0.1.28" or man_ver == "0.2.2" or man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27" or man_ver == "0.1.26" or man_ver == "0.1.25") and sub_vi == "Xe Khách 45 Chỗ - v0.1.25" and sub_en.contains("0.1.25") and dlc_short == "DLC",
+		(cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27" or cfg_ver == "0.1.26" or cfg_ver == "0.1.25") and exp_ok and (man_ver == "0.2.7" or man_ver == "0.2.6" or man_ver == "0.2.5" or man_ver == "0.2.4" or man_ver == "0.2.3" or man_ver == "0.1.28" or man_ver == "0.2.2" or man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27" or man_ver == "0.1.26" or man_ver == "0.1.25") and sub_vi == "Xe Khách 45 Chỗ - v0.1.25" and sub_en.contains("0.1.25") and dlc_short == "DLC",
 		"ver=%s exp=%s man=%s sub=[%s|%s] dlc='%s'" % [cfg_ver, str(exp_ok), man_ver, sub_vi, sub_en, dlc_short]
 	)
 
@@ -148,7 +149,7 @@ func _run_all() -> void:
 			tip_lbl != null and tip_lbl.get_theme_constant("outline_size") >= 3
 			and loc_lbl != null and loc_lbl.get_theme_constant("outline_size") >= 3
 			and sub_lbl != null and sub_lbl.get_theme_constant("outline_size") >= 3
-			and (sub_lbl.text.contains("v0.2.6") or sub_lbl.text.contains("v0.2.5") or sub_lbl.text.contains("v0.2.4") or sub_lbl.text.contains("v0.2.3") or sub_lbl.text.contains("v0.1.28") or sub_lbl.text.contains("v0.2.2") or sub_lbl.text.contains("v0.2.1") or sub_lbl.text.contains("v0.2.0") or sub_lbl.text.contains("v0.1.27") or sub_lbl.text.contains("v0.1.26") or sub_lbl.text.contains("v0.1.25"))
+			and (sub_lbl.text.contains("v0.2.7") or sub_lbl.text.contains("v0.2.6") or sub_lbl.text.contains("v0.2.5") or sub_lbl.text.contains("v0.2.4") or sub_lbl.text.contains("v0.2.3") or sub_lbl.text.contains("v0.1.28") or sub_lbl.text.contains("v0.2.2") or sub_lbl.text.contains("v0.2.1") or sub_lbl.text.contains("v0.2.0") or sub_lbl.text.contains("v0.1.27") or sub_lbl.text.contains("v0.1.26") or sub_lbl.text.contains("v0.1.25"))
 		)
 		var track_ok: bool = (pt != null and pt.custom_minimum_size.y <= 14.0)
 		bs = null; tp = null; lp = null; bf = null; pt = null; tip_lbl = null; loc_lbl = null; sub_lbl = null

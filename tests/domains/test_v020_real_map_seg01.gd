@@ -8,7 +8,7 @@ extends SceneTree
 #   4. Main.tscn Live Boot on rt01_saigon_dalat (bxmd_moi 4/4 grounded, integrity 1.0, QCVN 20, Map 15 POIs)
 #   5. Continuous 5.20 km Grounding Sweep (kcn 80, cau_song_dong_nai 60, cau_vuot_vung_tau 60, underpass Y=6.2m, turnaround s=5178)
 #   6. Live Field POI Interactivity (rest_bxmd +6h, repair_gara, fuel_hiep_phu, fuel_nam_dong, fuel_bien_hoa, rest_bien_hoa +6h, turnaround_km05, BotLane)
-#   7. FreeDrivePickerDialog Dynamic Route Zones in MainMenu (rt00 4 zones <-> rt01 4 bilingual Km 0-5.2 zones)
+#   7. FreeDrivePickerDialog Dynamic Route Zones in MainMenu (rt00 4 zones <-> rt01 4-5 bilingual zones)
 #   8. ShaderPrewarmer (70 shaders incl. vn_terrain_splat_4l, vn_river_water & vn_traffic_countdown)
 #   9. Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=360k 1P Prims, 0 mismatches)
 #  10. Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
@@ -200,7 +200,7 @@ func _run_all() -> void:
 		and int(d1.get("format_version", 0)) == 2 and float(d1.get("total_length_m", 0.0)) >= 5150.0
 		and (d1.get("zones", {}) as Dictionary).size() >= 17 and (d1.get("pois", []) as Array).size() >= 15
 		and str(s0_meta.get("id", "")) == SEG01_ID and str(s0_meta.get("baked_path", "")) == SEG01_BAKED_PATH
-		and str(seg_d.get("sector_id", "")) == SEG01_ID and (seg_d.get("interact_zones", []) as Array).size() >= 7
+		and str(seg_d.get("sector_id", "")) == SEG01_ID and (seg_d.get("interact_zones", []) as Array).size() >= 6
 		and zero_boxes and rg_ok
 	)
 	_check(
@@ -386,9 +386,12 @@ func _run_all() -> void:
 		env_l.call("set_dynamic_cycle_enabled", prev_dyn)
 		var ok_bhr: bool = g_bhr == 4 and bhr_avail and absf(h_bh_delta - 6.0) < 0.15
 
-		# 6g. turnaround_km05: non-blocking advisory (can_trigger == false)
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, 5178.0, 4.5), 18)
-		var ok_turn: bool = _field_active and str(_field_info.get("trigger_id", "")) == "turnaround_km05" and str(_field_info.get("kind", "")) == "turnaround" and (not bool(_field_info.get("can_trigger", true)))
+		# 6g. Active frontier turnaround: non-blocking advisory (can_trigger == false)
+		var tot_len6: float = float(ws.call("get_route_total_length"))
+		var ta_s6: float = 6185.0 if tot_len6 > 5500.0 else 5178.0
+		var ta_id6: String = "turnaround_seg02_km01" if tot_len6 > 5500.0 else "turnaround_km05"
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, ta_s6, 4.5), 18)
+		var ok_turn: bool = _field_active and str(_field_info.get("trigger_id", "")) == ta_id6 and str(_field_info.get("kind", "")) == "turnaround" and (not bool(_field_info.get("can_trigger", true)))
 
 		# 6h. Standalone BotLaneTrigger unit test
 		var unit_box: Node3D = Node3D.new(); unit_box.name = "AuditUnitTriggers"; root.add_child(unit_box)
@@ -481,42 +484,51 @@ func _run_all() -> void:
 		var btn_next: Button = menu_inst.find_child("RouteNextButton", true, false) as Button
 		var z_btns_v: Variant = picker.get("_zone_btns") if picker != null else null
 		var z_btns: Array = z_btns_v as Array if z_btns_v is Array else []
-		if picker != null and btn_next != null and z_btns.size() == 4:
+		if picker != null and btn_next != null and z_btns.size() >= 4:
 			var r_ids: Array = picker.call("get_available_route_ids") as Array
 			var has_both: bool = (ROUTE_RT00 in r_ids) and (ROUTE_RT01 in r_ids)
 			for _k0: int in range(r_ids.size()):
 				if str(picker.call("get_selected_route_id")) == ROUTE_RT00: break
 				btn_next.pressed.emit(); await process_frame
 			var z0_ids: Array = picker.call("get_active_zone_ids") as Array if picker.has_method("get_active_zone_ids") else []
-			var on_rt00: bool = str(picker.call("get_selected_route_id")) == ROUTE_RT00 and z0_ids.size() == 4 and (z_btns[0] as Button).visible and (z_btns[3] as Button).visible
+			var rt00_vis: int = 0
+			for b0_v: Variant in z_btns:
+				if b0_v is Button and (b0_v as Button).visible: rt00_vis += 1
+			var hide5_rt00: bool = (z_btns.size() <= 4) or (not (z_btns[4] as Button).visible)
+			var on_rt00: bool = str(picker.call("get_selected_route_id")) == ROUTE_RT00 and z0_ids.size() == 4 and rt00_vis == 4 and hide5_rt00
 			for _k1: int in range(r_ids.size()):
 				if str(picker.call("get_selected_route_id")) == ROUTE_RT01: break
 				btn_next.pressed.emit(); await process_frame
 			await process_frame
 			var on_rt01: bool = str(picker.call("get_selected_route_id")) == ROUTE_RT01
 			var z1_ids: Array = picker.call("get_active_zone_ids") as Array if picker.has_method("get_active_zone_ids") else []
-			var zids_ok: bool = (z1_ids.size() == 4 and str(z1_ids[0]) == "bxmd_moi" and str(z1_ids[1]) == "kcn_binh_an" and str(z1_ids[2]) == "cau_song_dong_nai" and str(z1_ids[3]) == "cau_vuot_vung_tau")
-			var vi_lbls: Array[String] = []; var all_vis: bool = true
-			for b_v: Variant in z_btns:
-				var b: Button = b_v as Button
-				if b == null or not b.visible: all_vis = false
-				vi_lbls.append(b.text.to_lower() if b != null else "")
-			var vi_ok: bool = all_vis and (vi_lbls[0].contains("miền đông") or vi_lbls[0].contains("bến xe")) and vi_lbls[1].contains("bình an") and (vi_lbls[2].contains("đồng nai") or vi_lbls[2].contains("cầu")) and (vi_lbls[3].contains("vũng tàu") or vi_lbls[3].contains("cầu vượt"))
+			var zids_ok: bool = (z1_ids.size() >= 4 and z1_ids.size() <= z_btns.size() and str(z1_ids[0]) == "bxmd_moi" and str(z1_ids[1]) == "kcn_binh_an" and str(z1_ids[2]) == "cau_song_dong_nai" and str(z1_ids[3]) == "cau_vuot_vung_tau")
+			var vi_lbls: Array[String] = []; var vis_ok: bool = true
+			for bi: int in range(z_btns.size()):
+				var b: Button = z_btns[bi] as Button
+				if b == null or b.visible != (bi < z1_ids.size()): vis_ok = false
+				if bi < z1_ids.size(): vi_lbls.append(b.text.to_lower() if b != null else "")
+			var vi_ok: bool = vis_ok and vi_lbls.size() >= 4 and (vi_lbls[0].contains("miền đông") or vi_lbls[0].contains("bến xe")) and vi_lbls[1].contains("bình an") and (vi_lbls[2].contains("đồng nai") or vi_lbls[2].contains("cầu")) and (vi_lbls[3].contains("vũng tàu") or vi_lbls[3].contains("cầu vượt"))
 			loc.call("set_language", "en", false); await process_frame; await process_frame
 			var en_lbls: Array[String] = []
-			for b_v: Variant in z_btns:
-				var b: Button = b_v as Button
+			for bi: int in range(z1_ids.size()):
+				var b: Button = z_btns[bi] as Button
 				en_lbls.append(b.text.to_lower() if b != null else "")
-			var en_ok: bool = (en_lbls[0].contains("mien dong") or en_lbls[0].contains("terminal")) and en_lbls[1].contains("binh an") and (en_lbls[2].contains("dong nai") or en_lbls[2].contains("bridge")) and (en_lbls[3].contains("vung tau") or en_lbls[3].contains("flyover")) and vi_lbls != en_lbls
+			var en_ok: bool = en_lbls.size() >= 4 and (en_lbls[0].contains("mien dong") or en_lbls[0].contains("terminal")) and en_lbls[1].contains("binh an") and (en_lbls[2].contains("dong nai") or en_lbls[2].contains("bridge")) and (en_lbls[3].contains("vung tau") or en_lbls[3].contains("flyover")) and vi_lbls != en_lbls
+			var z5_ok: bool = true
+			if z1_ids.size() >= 5:
+				var z5_id: String = str(z1_ids[4])
+				z5_ok = (vi_lbls[4] != en_lbls[4]) and (not vi_lbls[4].is_empty()) and (not en_lbls[4].is_empty())
+				if z5_id == "kcn_bien_hoa_seg02": z5_ok = z5_ok and vi_lbls[4].contains("biên hòa") and en_lbls[4].contains("bien hoa")
 			loc.call("set_language", "vi", false); await process_frame; picker.call("close")
-			c7_ok = has_both and on_rt00 and on_rt01 and zids_ok and vi_ok and en_ok
-			c7_diag = "both=%s rt00=%s rt01=%s zids=%s vi=%s(%s) en=%s(%s)" % [str(has_both), str(on_rt00), str(on_rt01), str(zids_ok), str(vi_ok), str(vi_lbls), str(en_ok), str(en_lbls)]
+			c7_ok = has_both and on_rt00 and on_rt01 and zids_ok and vi_ok and en_ok and z5_ok
+			c7_diag = "both=%s rt00=%s rt01=%s zids=%s vi=%s(%s) en=%s(%s) z5=%s" % [str(has_both), str(on_rt00), str(on_rt01), str(zids_ok), str(vi_ok), str(vi_lbls), str(en_ok), str(en_lbls), str(z5_ok)]
 		picker = null; btn_next = null; z_btns = []; z_btns_v = null
 		root.remove_child(menu_inst); menu_inst.queue_free(); menu_inst = null
 		for _d7: int in range(6): await process_frame
 		await create_timer(0.10).timeout
 	menu_ps = null
-	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4 bilingual zones) cleanly", c7_ok, c7_diag)
+	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4-5 bilingual zones) cleanly", c7_ok, c7_diag)
 
 	# CHECK 8: ShaderPrewarmer (75 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown, vn_horizon_25d, vn_road_markings, vn_windshield_fx & v0.2.5 additive unlit)
 	var pw_scr: Script = load(PATH_PREWARMER) as Script

@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from typing import Any
 
 import numpy as np
@@ -25,20 +26,37 @@ EMOJI_RE = re.compile(
 )
 
 # ADR-0008 Political & Commercial IP Neutrality scrub list for generated labels
+# Evaluated against NFKD-folded ASCII (with d/D mapping) so Vietnamese diacritics never bypass.
 _SENSITIVE_OR_BRAND_PATTERNS = (
     re.compile(
-        r"\b(ubnd|uy\s*ban|dang\s*uy|cong\s*an|canh\s*sat|quan\s*doi|bo\s*doi|"
-        r"chua|nha\s*tho|giao\s*xu|dinh\s*than|den\s*tho|ban\s*chi\s*huy)\b",
+        r"\b(ubnd|uy\s*ban|hdnd|hoi\s*dong\s*nhan\s*dan|mat\s*tran\s*to\s*quoc|"
+        r"dang\s*uy|dang\s*cong\s*san|cong\s*an|canh\s*sat|quan\s*doi|bo\s*doi|"
+        r"doanh\s*trai|quan\s*su|ban\s*chi\s*huy|toa\s*an|vien\s*kiem\s*sat|"
+        r"co\s*to\s*quoc|co\s*dang|khau\s*hieu\s*chinh\s*tri|"
+        r"national\s*flag|communist\s*party|government\s*headquarters|"
+        r"chua|nha\s*tho|giao\s*xu|dinh\s*than|den\s*tho|tu\s*vien|thanh\s*that)\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r"\b(petrolimex|pvoil|saigon\s*petro|comeco|shell|caltex|totalenergies|"
+        r"\b(petrolimex|pvoil|sai\s*gon\s*petro|comeco|shell|caltex|totalenergies|mobil\s*1|"
         r"gemadept|maersk|msc|evergreen|cosco|castrol|red\s*bull|thaco|hyundai|"
         r"honda|toyota|ford|mazda|suzuki|mercedes|bmw|kia|vinfast|maxxis|"
-        r"michelin|bridgestone|j&t|viettel|vnpt|mobifone|vinamilk|coca|pepsi|"
-        r"lotte|big\s*c|co\.?opmart|aeon|circle\s*k|highlands|starbucks|kfc|"
-        r"mcdonald|grab|shopee|lazada|nestle|unilever|ajinomoto|cargill|"
-        r"samsung|lg|bosch|siemens|mitsubishi|isuzu|hino|fuso|scania|volvo)\b",
+        r"michelin|bridgestone|ud\s*trucks|faw|viet[\-\s]tiep|hs\s*global|bcons|"
+        r"viettel|vnpt|mobifone|fpt\s*shop|the\s*gioi\s*di\s*dong|bach\s*hoa\s*xanh|"
+        r"dien\s*may\s*xanh|vinamilk|coca(?:[\-\s]cola)?|pepsi(?:co)?|heineken|"
+        r"sabeco|habeco|carlsberg|suntory|acecook|masan|lotte|big\s*c|aeon|"
+        r"winmart|vinmart|gs25|familymart|ministop|7[\-\s]?eleven|mega\s*market|"
+        r"circle\s*k|highlands|starbucks|kfc|mcdonald|cgv|bhd|grab|shopee|lazada|"
+        r"nestle|unilever|ajinomoto|cargill|samsung|lg|bosch|siemens|mitsubishi|"
+        r"isuzu|hino|fuso|scania|volvo|panasonic|hitachi|toshiba|sharp|sanyo|"
+        r"daikin|yazaki|nidec|canon|brother|fujitsu|komatsu|caterpillar|"
+        r"cadivi|taya|vedan|sonadezi|"
+        r"vietcombank|vietinbank|bidv|agribank|techcombank|sacombank|vpbank|"
+        r"mbbank|hdbank|tpbank|shinhan|eximbank)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?<!\w)(?:j&t(?:\s+express)?|co\.?op\s*mart|go!)(?!\w)",
         re.IGNORECASE,
     ),
 )
@@ -51,14 +69,25 @@ def strip_emojis(text: str) -> str:
     return EMOJI_RE.sub("", str(text)).strip()
 
 
+def fold_vietnamese_diacritics(text: str) -> str:
+    """Fold Vietnamese Unicode diacritics via NFKD + Mn strip + d/D mapping."""
+    if not text:
+        return ""
+    mapped = str(text).replace("\u0111", "d").replace("\u0110", "D")
+    decomposed = unicodedata.normalize("NFKD", mapped)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def sanitize_geo_label(raw_name: str, fallback: str = "") -> str:
     """Sanitize an OSM/Overture label to comply with 0-Emoji and ADR-0008 neutrality."""
     cleaned = strip_emojis(raw_name)
+    safe_fallback = strip_emojis(fallback)
     if not cleaned:
-        return fallback
+        return safe_fallback
+    folded = fold_vietnamese_diacritics(cleaned)
     for pat in _SENSITIVE_OR_BRAND_PATTERNS:
-        if pat.search(cleaned):
-            return fallback
+        if pat.search(cleaned) or pat.search(folded):
+            return safe_fallback
     return cleaned
 
 

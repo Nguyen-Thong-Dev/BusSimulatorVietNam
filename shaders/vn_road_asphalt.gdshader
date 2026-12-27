@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.5 Forward Mobile Tiered)
+// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.7 Forward Mobile Tiered)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 // - Physical low grazing specular (dry_spec 0.26/0.24) eliminating silvery washout
 // - Procedural lane wheel-track rutting, polished bitumen sheen & warm curb-gutter dust
+// - Dual-mode vertex COLOR.a road-edge weathering (inverted: 1.0=clean, 0.55=curb gutter, 0.05=open shoulder)
 // - quality_tier >= 2 (High): multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal
 // - quality_tier == 1 (Medium): 3-tap fast path (albedo + rough_puddle + normal) + procedural hash macro variation
 // - High-contrast porous wet darkening & crisp mirror puddles collecting in ruts
@@ -44,6 +45,8 @@ void fragment() {
 	float view_dist = length(VERTEX);
 	float track_mask = 0.0;
 	float edge_dust = 0.0;
+	float gutter_m = 0.0;
+	float open_m = 0.0;
 
 	// Incommensurate rotation matrices prevent harmonic grid beating against orthogonal UVs
 	mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
@@ -108,6 +111,19 @@ void fragment() {
 		float lane_seam = (1.0 - smoothstep(0.0, 0.12, min(lane_u, 1.0 - lane_u))) * smoothstep(2.6, 3.8, abs_lat) * 0.55;
 		edge_dust = clamp((outer_edge + lane_seam) * (0.75 + 0.25 * (1.0 - track_wear_src)), 0.0, 1.0) * track_lod;
 		alb *= mix(vec3(1.0), vec3(1.04, 1.02, 0.97), edge_dust);
+
+		// Dual-mode road-edge weathering via inverted COLOR.a (1.0 = legacy/interior clean,
+		// 0.55 = urban curbed gutter grime, 0.05 = open grass/gravel laterite shoulder feather)
+		float raw_edge = clamp(1.0 - COLOR.a, 0.0, 1.0);
+		if (quality_tier >= 1 && raw_edge > 0.01) {
+			float edge_noise = value_noise(vec2(UV.y * 0.42, UV.x * 1.15));
+			float curb_band = 1.0 - smoothstep(0.48, 0.58, raw_edge);
+			gutter_m = smoothstep(0.18, 0.46, raw_edge + (edge_noise - 0.5) * 0.14) * curb_band;
+			alb *= mix(vec3(1.0), vec3(0.84, 0.81, 0.75), gutter_m * 0.65);
+			float open_gate = smoothstep(0.47, 0.55, raw_edge);
+			open_m = smoothstep(0.50, 0.92, raw_edge + (edge_noise - 0.5) * 0.22) * open_gate;
+			alb = mix(alb, vec3(0.36, 0.31, 0.24), open_m * 0.52);
+		}
 	} else {
 		// Terminal concrete apron: multi-scale rotated macro anti-tiling on High (tier >= 2),
 		// procedural slab + patina variation on Medium (tier == 1, saves 4 texture taps)
@@ -195,7 +211,8 @@ void fragment() {
 	if (is_concrete_yard < 0.5) {
 		float track_rough = mix(0.58, 0.66, rp_norm);
 		dry_rough = mix(dry_rough, track_rough, track_mask);
-		dry_rough = mix(dry_rough, 0.90, edge_dust * 0.75);
+		dry_rough = mix(dry_rough, 0.90, clamp(edge_dust * 0.75 + gutter_m * 0.65, 0.0, 1.0));
+		dry_rough = mix(dry_rough, 0.92, open_m * 0.85);
 	}
 	float rough_norm = clamp((dry_rough - 0.58) / 0.32, 0.0, 1.0);
 	float wet_damp_rough = mix(0.20, 0.32, rough_norm);
@@ -207,6 +224,7 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = final_rough;
 	float dry_spec = mix(0.26, 0.24, is_yard);
+	dry_spec = mix(dry_spec, 0.12, open_m * 0.65);
 	float damp_spec = mix(dry_spec, 0.56, w_clamped);
 	SPECULAR = mix(damp_spec, 0.88, puddle_w);
 

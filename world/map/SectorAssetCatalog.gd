@@ -1,12 +1,12 @@
 extends RefCounted
 
-# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.6 TOE3 Modular & Foliage Kit, ADR-0008 Rev 6.0).
-# Holds all 152 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 modular/spherical-canopy),
+# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.7 TOE3 Modular & Foliage Kit, ADR-0008 Rev 6.1).
+# Holds all 161 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 + 6 v0.2.7 seg_02 TOE3 + 3 Rev 6.1 Verge Grass),
 # hero shorthand aliases, legacy batch fallbacks, DEM hero pad radii, static collider/lamp/VIS rules.
 
-# Complete 152-asset Photorealistic World VN GLB Catalog
+# Complete 161-asset Photorealistic World VN GLB Catalog
 const ASSET_CATALOG: Dictionary = {
-	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) = 43 ---
+	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) + seg_02 (1) = 44 ---
 	"hero_bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
 	"hero_bxmd_gate": "res://assets/world_vn/landmarks/hero_bxmd_gate.glb",
 	"hero_metro_suoi_tien": "res://assets/world_vn/landmarks/hero_metro_suoi_tien.glb",
@@ -50,7 +50,8 @@ const ASSET_CATALOG: Dictionary = {
 	"hero_vungtau_roundabout_park": "res://assets/world_vn/heroes/hero_vungtau_roundabout_park.glb",
 	"hero_vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
 	"hero_kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
-	# --- Buildings: Stage 1 (7) + Stage 2 (12) + Stage 3 (12) + Stage 4 (10) + Stage 5 (10) + v0.2.2 (5) = 56 ---
+	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
+	# --- Buildings: Stage 1-5 + v0.2.2 (56) + Modular/KCN TOE3 (6) = 62 ---
 	"kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
 	"kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
 	"kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -107,12 +108,14 @@ const ASSET_CATALOG: Dictionary = {
 	"kit_vn_belt2_neighborhood_block": "res://assets/world_vn/buildings/kit_vn_belt2_neighborhood_block.glb",
 	"kit_vn_port_container_canyon_5h": "res://assets/world_vn/buildings/kit_vn_port_container_canyon_5h.glb",
 	"kit_vn_port_weighbridge_booth": "res://assets/world_vn/buildings/kit_vn_port_weighbridge_booth.glb",
-	# --- Modular TOE3 Building Kit: v0.2.6 (4) ---
+	# --- Modular TOE3 Building Kit: v0.2.6 (4) + seg_02_km01 TOE3 KCN (2) ---
 	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
 	"kit_toe3_roof_tin_gable": "res://assets/world_vn/modular/kit_toe3_roof_tin_gable.glb",
 	"kit_toe3_awning_corrugated": "res://assets/world_vn/modular/kit_toe3_awning_corrugated.glb",
 	"kit_toe3_balcony_rail": "res://assets/world_vn/modular/kit_toe3_balcony_rail.glb",
-	# --- Foliage: Stage 1 (4) + Stage 2 (3) + Stage 3 (2) + Stage 4 (1) + Stage 5 (1) + v0.2.6 TOE3 (1) = 12 ---
+	"kit_toe3_kcn_factory_wall_gate": "res://assets/world_vn/buildings/kit_toe3_kcn_factory_wall_gate.glb",
+	"kit_toe3_kcn_silo_mega_plant": "res://assets/world_vn/buildings/kit_toe3_kcn_silo_mega_plant.glb",
+	# --- Foliage: Stage 1-5 (11) + v0.2.6 TOE3 (1) + seg_02 TOE3 (2) + Rev 6.1 Verge Grass (3) = 17 ---
 	"tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
 	"tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
 	"shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -125,7 +128,12 @@ const ASSET_CATALOG: Dictionary = {
 	"kit_vn_riverbank_treeline_grove": "res://assets/world_vn/foliage/kit_vn_riverbank_treeline_grove.glb",
 	"tree_vn_terminalia_canopy": "res://assets/world_vn/foliage/tree_vn_terminalia_canopy.glb",
 	"tree_vn_toe3_spherical_canopy": "res://assets/world_vn/foliage/tree_vn_toe3_spherical_canopy.glb",
-	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) = 37 ---
+	"tree_vn_toe3_frangipani_verge": "res://assets/world_vn/foliage/tree_vn_toe3_frangipani_verge.glb",
+	"tree_vn_toe3_ashoka_columnar": "res://assets/world_vn/foliage/tree_vn_toe3_ashoka_columnar.glb",
+	"grass_vn_toe3_verge_tuft_a": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_a.glb",
+	"grass_vn_toe3_verge_tuft_b": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_b.glb",
+	"shrub_vn_toe3_verge_weed_c": "res://assets/world_vn/foliage/shrub_vn_toe3_verge_weed_c.glb",
+	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) + seg_02 (1) = 38 ---
 	"prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
 	"prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
 	"prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -163,6 +171,7 @@ const ASSET_CATALOG: Dictionary = {
 	"prop_vn_port_cargo_stack": "res://assets/world_vn/props/prop_vn_port_cargo_stack.glb",
 	"prop_vn_port_trailer_convoy": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb",
 	"prop_vn_underbridge_clearance_sign": "res://assets/world_vn/props/prop_vn_underbridge_clearance_sign.glb",
+	"prop_vn_hv_lattice_pylon": "res://assets/world_vn/props/prop_vn_hv_lattice_pylon.glb",
 }
 
 # Hero Shorthand Aliases (Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5)
@@ -212,6 +221,8 @@ const HERO_GLB_MAP: Dictionary = {
 	"vungtau_roundabout_park": "res://assets/world_vn/heroes/hero_vungtau_roundabout_park.glb",
 	"vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
 	"kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
+	"kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
+	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
 }
 const HERO_ALIASES: Dictionary = HERO_GLB_MAP
 
@@ -229,6 +240,7 @@ const BATCH_GLB_MAP: Dictionary = {
 
 # DEM Terrain Flattening Pad Rules [substring_match, radius_m] (Stage 1..5 Heroes)
 const HERO_PAD_RULES: Array = [
+	["kcn_bienhoa2_arch_gate", 20.0],
 	["tram_xang_bienhoa_dong", 20.0], ["tram_dung_bienhoa", 22.0], ["vungtau_roundabout_park", 19.0],
 	["bienhoa_wave_glass_tower", 24.0], ["bienhoa_plaza_wing", 28.0], ["vungtau_office_tower_nw", 18.0],
 	["eastbank_port_colonnade", 18.0], ["westbank_twin_towers", 26.0], ["tram_xang_nam_dong", 42.0],
@@ -258,9 +270,10 @@ const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"port_quay_bollard_fender", "port_cargo_stack", "port_trailer_convoy",
 	"port_weighbridge_booth",
 	"kit_toe3_awning_corrugated", "kit_toe3_balcony_rail", "kit_toe3_roof_tin_gable",
+	"grass_vn_",
 ]
 const BATCH_SKIP_COLLIDER_KEYWORDS: PackedStringArray = [
-	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane",
+	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane", "grass_vn_",
 ]
 const BRIDGE_RIVER_VIS_KEYWORDS: PackedStringArray = [
 	"bridge_pier", "parapet_span", "abutment_wing", "rtg_gantry_crane",
@@ -285,7 +298,10 @@ const VIS_RANGE_OVERRIDES: Array = [
 	["port_weighbridge_booth", 300.0], ["port_quay_bollard_fender", 340.0],
 	["port_cargo_stack", 240.0], ["port_trailer_convoy", 320.0],
 	["underbridge_clearance_sign", 260.0],
-	["kit_toe3_", 300.0], ["tree_vn_toe3_spherical_canopy", 290.0],
+	["kit_toe3_kcn_silo_mega_plant", 680.0], ["kcn_bienhoa2_arch_gate", 560.0],
+	["prop_vn_hv_lattice_pylon", 560.0], ["kit_toe3_", 300.0],
+	["tree_vn_toe3_spherical_canopy", 290.0], ["tree_vn_toe3_", 290.0],
+	["grass_vn_toe3_", 96.0], ["shrub_vn_toe3_verge_", 102.0],
 ]
 const VIS_RANGE_HERO_RULES: Array = [
 	["westbank_twin_towers", 900.0], ["metro_suoi_tien", 720.0],
@@ -304,6 +320,7 @@ const VIS_RANGE_BATCH_RULES: Array = [
 
 # Drive-Through / Overhead-Open Multi-Box Collider Specs: [substring, [[shape_key, size, local_pos], ...]]
 const CUSTOM_BOX_COLLIDERS: Array = [
+	["kcn_bienhoa2_arch_gate", [["bh2_arch_center_pier", Vector3(1.8, 7.2, 2.2), Vector3(0.0, 3.6, 0.0)], ["bh2_arch_left_pier", Vector3(2.4, 8.6, 4.4), Vector3(-11.7, 4.3, 0.0)], ["bh2_arch_right_pylon", Vector3(3.0, 12.6, 5.2), Vector3(12.2, 6.3, 0.0)]]],
 	["vungtau_qcvn_gantry", [["vt_gantry_col", Vector3(1.4, 8.0, 1.8), Vector3(-13.1, 4.0, 0.0)], ["vt_gantry_col", Vector3(1.4, 8.0, 1.8), Vector3(13.1, 4.0, 0.0)]]],
 	["vungtau_flyover_pier", [["vt_flyover_pier", Vector3(1.8, 7.4, 2.6), Vector3(-5.4, 3.7, 0.0)], ["vt_flyover_pier", Vector3(1.8, 7.4, 2.6), Vector3(5.4, 3.7, 0.0)]]],
 	["tram_xang_bienhoa_dong", [["fuel_office_bh", Vector3(16.0, 4.4, 3.6), Vector3(0.0, 2.2, 6.5)], ["fuel_col_bh", Vector3(0.7, 5.4, 0.7), Vector3(-9.5, 2.7, 1.8)], ["fuel_col_bh", Vector3(0.7, 5.4, 0.7), Vector3(9.5, 2.7, 1.8)]]],
@@ -343,6 +360,7 @@ const HERO_AABB_BOX_SPECS: Array = [
 
 # Pooled Shadowless Night Accent Lamp Offsets per Hero: [substring, [Vector3 local_pos, ...]]
 const HERO_LAMP_RULES: Array = [
+	["kcn_bienhoa2_arch_gate", [Vector3(-5.5, 7.0, 0.0), Vector3(5.5, 7.0, 0.0)]],
 	["tram_xang_bienhoa_dong", [Vector3(-6.0, 5.2, -3.8), Vector3(0.0, 5.2, -3.8), Vector3(6.0, 5.2, -3.8)]],
 	["tram_dung_bienhoa", [Vector3(-7.0, 5.2, -3.5), Vector3(0.0, 5.2, -3.5), Vector3(7.0, 5.2, -3.5)]],
 	["bxmd_moi_terminal", [Vector3(-18.0, 5.6, 7.5), Vector3(0.0, 5.6, 7.5), Vector3(18.0, 5.6, 7.5)]],

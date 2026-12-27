@@ -12,6 +12,7 @@ const _SoonDialogsScript := preload("res://ui/menu/MenuSoonDialogs.gd")
 const MAIN_SCENE_PATH: String = "res://scenes/Main.tscn"
 const DEFAULT_ROUTE_ID: String = "rt00_test_corridor"
 const ZONE_IDS: Array[String] = ["yard", "bumps", "mountain", "highway"]
+const MAX_ZONE_CHIPS: int = 5
 
 var _modal: Control = null
 var _card: PanelContainer = null
@@ -40,6 +41,7 @@ var _launching_scene: bool = false
 
 var _host: Control = null
 var _styles: Dictionary = {}
+var _zone_styles: Dictionary = {}
 var _callbacks: Dictionary = {}
 var _panels: Array[PanelContainer] = []
 var _buttons: Array[Button] = []
@@ -49,6 +51,7 @@ var _atlas_textures: Array[AtlasTexture] = []
 func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	_host = host
 	_styles = styles
+	_zone_styles = _build_compact_zone_styles(styles)
 	_callbacks = callbacks
 
 	var sb_modal: StyleBox = styles.get("panel_matte", null) as StyleBox
@@ -126,7 +129,7 @@ func build(host: Control, styles: Dictionary, callbacks: Dictionary) -> void:
 	GameTheme.style_label(_lbl_route_v, 15, GameTheme.COL_TEXT_PRIMARY, false, true)
 	rv.add_child(_lbl_route_v)
 
-	var z_pair: Array = _add_option_row(v, 4, _on_zone_selected)
+	var z_pair: Array = _add_option_row(v, MAX_ZONE_CHIPS, _on_zone_selected, 84.0, 6.0, 14, true)
 	_lbl_zone = z_pair[0] as Label
 	_zone_btns = z_pair[1] as Array[Button]
 
@@ -250,37 +253,23 @@ func get_selected_zone_id() -> String:
 
 
 func apply_localized_texts() -> void:
-	if _lbl_title != null:
-		_lbl_title.text = _loc("launch_title")
-	if _lbl_route_k != null:
-		_lbl_route_k.text = _loc("launch_route_label")
+	if _lbl_title != null: _lbl_title.text = _loc("launch_title")
+	if _lbl_route_k != null: _lbl_route_k.text = _loc("launch_route_label")
 	_refresh_route_label()
-	if _lbl_zone != null:
-		_lbl_zone.text = _loc("launch_zone_label")
-	if _lbl_time != null:
-		_lbl_time.text = _loc("launch_time_label")
-	if _lbl_weather != null:
-		_lbl_weather.text = _loc("launch_weather_label")
+	if _lbl_zone != null: _lbl_zone.text = _loc("launch_zone_label")
+	if _lbl_time != null: _lbl_time.text = _loc("launch_time_label")
+	if _lbl_weather != null: _lbl_weather.text = _loc("launch_weather_label")
 	_apply_zone_chip_texts_and_visibility()
 	if _time_btns.size() == 3:
-		_time_btns[0].text = _loc("time_day")
-		_time_btns[1].text = _loc("time_sunset")
-		_time_btns[2].text = _loc("time_night")
+		_time_btns[0].text = _loc("time_day"); _time_btns[1].text = _loc("time_sunset"); _time_btns[2].text = _loc("time_night")
 	if _weather_btns.size() == 2:
-		_weather_btns[0].text = _loc("weather_dry")
-		_weather_btns[1].text = _loc("weather_wet")
-	if _btn_cancel != null:
-		_btn_cancel.text = _loc("menu_cancel")
-	if _btn_go != null:
-		_btn_go.text = _loc("launch_go_btn")
-
+		_weather_btns[0].text = _loc("weather_dry"); _weather_btns[1].text = _loc("weather_wet")
+	if _btn_cancel != null: _btn_cancel.text = _loc("menu_cancel")
+	if _btn_go != null: _btn_go.text = _loc("launch_go_btn")
 
 func launch_quick_drive() -> void:
-	sync_from_profile()
-	_sel_route_idx = _find_route_idx(DEFAULT_ROUTE_ID)
-	_rebuild_zones_for_selected_route()
-	_launch_driving_scene()
-
+	sync_from_profile(); _sel_route_idx = _find_route_idx(DEFAULT_ROUTE_ID)
+	_rebuild_zones_for_selected_route(); _launch_driving_scene()
 
 func cleanup() -> void:
 	if EventBus != null and EventBus.content_registry_reloaded.is_connected(_on_content_registry_reloaded):
@@ -290,32 +279,40 @@ func cleanup() -> void:
 	_TopBarScript.clear_tracked_atlases(_atlas_textures)
 	_zone_btns.clear(); _time_btns.clear(); _weather_btns.clear()
 	_routes.clear(); _active_zone_ids.clear(); _active_zone_meta.clear()
-	_styles = {}; _callbacks.clear()
+	_styles = {}; _zone_styles.clear(); _callbacks.clear()
 	_host = null; _modal = null; _card = null
 	_lbl_title = null; _lbl_route_k = null; _lbl_route_v = null
 	_btn_route_prev = null; _btn_route_next = null
 	_lbl_zone = null; _lbl_time = null; _lbl_weather = null
 	_btn_cancel = null; _btn_go = null
 
+func _build_compact_zone_styles(src: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k: String in ["btn_amber", "btn_amber_hover", "btn_steel", "btn_steel_hover", "btn_steel_pressed"]:
+		var sb: StyleBox = src.get(k, null) as StyleBox
+		if sb != null:
+			var dup: StyleBox = sb.duplicate() as StyleBox
+			dup.content_margin_left = 6.0; dup.content_margin_right = 6.0
+			out[k] = dup
+	return out
 
-func _add_option_row(parent: VBoxContainer, count: int, cb: Callable) -> Array:
+func _add_option_row(parent: VBoxContainer, count: int, cb: Callable, min_w: float = 96.0, pad_x: float = 8.0, font_sz: int = 16, clip_ellip: bool = false) -> Array:
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8 if count >= MAX_ZONE_CHIPS else 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(row)
-
 	var lbl: Label = Label.new()
 	lbl.custom_minimum_size = Vector2(134.0, 0.0)
 	GameTheme.style_label(lbl, 15, GameTheme.COL_TEXT_MUTED, false, true)
 	row.add_child(lbl)
-
 	var btns: Array[Button] = []
 	for i: int in range(count):
-		var b: Button = _TopBarScript.make_skin_btn("", "steel", Vector2(96.0, 54.0), 16, false, _buttons, 8.0, 8.0)
+		var b: Button = _TopBarScript.make_skin_btn("", "steel", Vector2(min_w, 54.0), font_sz, false, _buttons, pad_x, 8.0)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if clip_ellip:
+			b.clip_text = true; b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.pressed.connect(cb.bind(i))
-		row.add_child(b)
-		btns.append(b)
+		row.add_child(b); btns.append(b)
 	return [lbl, btns]
 
 
@@ -411,7 +408,7 @@ func _rebuild_zones_for_selected_route() -> void:
 					var zid: String = str(zk).strip_edges().to_lower()
 					sortable.append({"id": zid, "s": float(zd.get("s_start", zd.get("s_m", 0.0))), "meta": zd})
 			sortable.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
-			var cap: int = mini(sortable.size(), maxi(_zone_btns.size(), 4))
+			var cap: int = mini(sortable.size(), maxi(_zone_btns.size(), MAX_ZONE_CHIPS))
 			for i: int in range(cap):
 				var entry: Dictionary = sortable[i]
 				var zid: String = str(entry["id"])
@@ -452,7 +449,7 @@ func _apply_zone_chip_texts_and_visibility() -> void:
 
 
 func _refresh_selection() -> void:
-	_TopBarScript.set_segmented_highlight(_zone_btns, _sel_zone_idx, _styles)
+	_TopBarScript.set_segmented_highlight(_zone_btns, _sel_zone_idx, _zone_styles if not _zone_styles.is_empty() else _styles)
 	_TopBarScript.set_segmented_highlight(_time_btns, _sel_time_idx, _styles)
 	_TopBarScript.set_segmented_highlight(_weather_btns, 1 if _sel_wet else 0, _styles)
 

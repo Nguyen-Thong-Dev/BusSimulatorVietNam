@@ -14,6 +14,7 @@ signal restart_trip_requested()
 signal photo_mode_requested()
 
 const _PauseTripSummaryScript := preload("res://ui/pause/PauseTripSummary.gd")
+const MAX_TELEPORT_BTNS: int = 5
 const ZONE_IDS: Array[String] = ["yard", "bumps", "mountain", "highway"]
 const ZONE_LABELS_VI: Array[String] = ["Sân Bến Xe", "Lồi Lõm", "Đèo 10%", "Quốc Lộ"]
 const ZONE_LABELS_EN: Array[String] = ["Terminal", "Bumps", "Pass 10%", "Highway"]
@@ -126,7 +127,7 @@ func set_route_zones(route_id: String, zones_dict: Dictionary) -> void:
 			if bool(zd.get("selectable", false)): sel.append(entry)
 		var src: Array[Dictionary] = sel if not sel.is_empty() else all_z
 		src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
-		for i: int in range(mini(src.size(), maxi(_zone_btns.size(), 4))):
+		for i: int in range(mini(src.size(), maxi(_zone_btns.size(), MAX_TELEPORT_BTNS))):
 			var zid: String = str(src[i]["id"])
 			picked.append(zid); _active_zone_meta[zid] = src[i]["meta"] as Dictionary
 	_active_zone_ids = picked if not picked.is_empty() else ZONE_IDS.duplicate()
@@ -259,7 +260,7 @@ func _build_ui() -> void:
 	_btn_rescue = _create_button("", "steel", "steel_hl", 160.0, 48.0, 15, false, "rescue", 22, _on_rescue_pressed)
 	grid.add_child(_btn_rescue)
 
-	# --- Divider + 4-Zone Quick Teleport Row + Divider ---
+	# --- Divider + Quick Teleport Row (up to 5 Zones) + Divider ---
 	_add_rule(root_vbox)
 	var tp_wrap: VBoxContainer = VBoxContainer.new()
 	tp_wrap.add_theme_constant_override("separation", 5)
@@ -272,8 +273,8 @@ func _build_ui() -> void:
 	var tp_row: HBoxContainer = HBoxContainer.new()
 	tp_row.add_theme_constant_override("separation", 6)
 	tp_wrap.add_child(tp_row)
-	for zi: int in range(ZONE_IDS.size()):
-		var zb: Button = _create_button("", "zone", "zone_hl", 64.0, 46.0, 13, false, "", 20, _on_zone_idx_pressed.bind(zi))
+	for zi: int in range(MAX_TELEPORT_BTNS):
+		var zb: Button = _create_button("", "zone", "zone_hl", 56.0, 46.0, 12, false, "", 20, _on_zone_idx_pressed.bind(zi))
 		tp_row.add_child(zb)
 		_zone_btns.append(zb)
 	_add_rule(root_vbox)

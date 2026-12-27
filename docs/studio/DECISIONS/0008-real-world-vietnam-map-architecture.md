@@ -1,7 +1,7 @@
-# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline & TOE3 Asset/DLC Standard (`v0.2.x` — Rev 6.0)
+# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline & TOE3 Asset/DLC Standard (`v0.2.x` — Rev 6.1)
 
 - **Date:** 2026-12-27 (Original: 2026-12-25)
-- **Status:** Accepted (Founder-Locked — **Revision 6.0**)
+- **Status:** Accepted (Founder-Locked — **Revision 6.1**)
 - **Supersedes / Extends:** Extends `ADR-0001`, `ADR-0002`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0007`. Historical Revisions 1–4 (`v0.2.0`–`v0.2.1` clean-slate evolution) are archived in `docs/studio/ARCHIVE/ADR0008_REV1_REV4_HISTORY.md`.
 
 ---
@@ -53,8 +53,8 @@ Scaling `rt01_saigon_dalat` across `seg_02 -> seg_09` (`~32.8 km` total to `TP. 
 
 ### Pillar B — TOE3 Lightweight 3D, Texture/PBR & Spherical-Normal Foliage Standard (`seg_02+`)
 1. **Regional Trim-Sheet + Modular Kit + 70–80% Core Reuse (Supersedes Rigid `+25-30 GLBs/km` on `seg_02+`):**
-   - From `seg_02` onward, **reuse 70–80%** of the existing `147+` core GLB & PBR library (`assets/world_vn/`). Generate facade, roof, workshop, and neighborhood variety via **Modular Kit assembly** (`assets/world_vn/modular/kit_toe3_*`) combined with **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`) instead of creating `6-10` new PBR sheets per km.
-   - Model new bespoke GLBs strictly for iconic **Hero Landmarks** (`Tram BOT`, `Cau La Nga`, `Da Ba Chong`, `Deo Bao Loc`, `Doi che`, `Deo Prenn`, `TP. Da Lat`, etc.) plus targeted regional modular pieces (`~3-10` new GLBs per km/biome as genuinely needed) and at most **1–2 Regional Trim-Sheets per biome** (e.g., highland basalt cliff, pine forest, Da Lat architecture).
+   - From `seg_02` onward, **reuse 70–80%** of the existing `147+` core GLB & PBR library (`assets/world_vn/`). Generate facade, roof, workshop, and neighborhood variety via **Modular Kit assembly** (`assets/world_vn/modular/kit_toe3_*`) combined with **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`) instead of creating `6-10` new redundant PBR sheets per km.
+   - Model new bespoke GLBs for iconic **Hero Landmarks** (`Nga Tu Bon Nuoc`, `Tam Hiep`, `Amata`, `Tram BOT`, `Cau La Nga`, `Da Ba Chong`, `Deo Bao Loc`, `Doi che`, `Deo Prenn`, `TP. Da Lat`, etc.) plus regional modular pieces and regional trim-sheets whenever additional detail elevates scenery realism.
 2. **Shared `256x256` Micro-Detail Normal (`vn_detail_micro_normal.png`, `~0.08 MB` VRAM):**
    - Bind via `SectorAssetBatcher.apply_shared_detail_normal()` (`detail_enabled = true`, `DETAIL_UV_1`) on opaque modular/building `StandardMaterial3D` surfaces to add close-up stucco/concrete crispness without upscaling albedo sheets.
 3. **TOE3 Foliage Standard in Blender 5.3 (`tools/blender/world_vn/toe3_kit_utils.py`):**
@@ -67,8 +67,24 @@ Scaling `rt01_saigon_dalat` across `seg_02 -> seg_09` (`~32.8 km` total to `TP. 
 1. **Mobile-Only Default vs `--mode desktop-qa` (`tools/pipeline/build_rt01_dlc_pck.gd` & `build_dlc_packs.py`):**
    - Production Mobile-Only `.pck` (`--mode mobile`, default) strips PC-only `.s3tc.ctex` / `.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + `.godot/imported/*.scn` / mobile `.ctex` targets exist.
    - Verified on `rt01_saigon_dalat` (`152` GLBs, `56` PBRs, `seg_01` `5.20 km`): shrinks `pack_rt01_saigon_dalat.pck` from **`61.66 MB -> 27.64 MB` (`-55.2%`)** while preserving `100%` Asset-Only Gate, `0%` sharpness loss, and `--verify-mobile-only` CI verification.
+   - **Flexible Organic `.pck` Quality Policy (Founder-Locked):** Mobile-Only `.pck` eliminates PC/raw bloat (`-55%`) and TOE3 reuses 70–80% of core kits intelligently, **however `.pck` size is NOT artificially frozen at ~28 MB — it is explicitly allowed to grow organically whenever additional regional detail, landmarks, modular kits, or trim-sheets elevate scenery realism** (hard caps stay `< 1.8 GiB` per `.pck` and Base `< 100 MB GREEN`).
    - Desktop QA companion (`--mode desktop-qa` -> `pack_rt01_saigon_dalat_desktop_qa.pck`) stays available for standalone PC testing.
 2. **Empirical Godot `4.7.2` Texture Compression Lock (Measured Across All `55` World VN Textures):**
    - `compress/mode=2, high_quality=false` (**ETC2**, `RGB8` 4 bpp / `RG11` & `RGBA8` 8 bpp): **`17.50 MB`** disk & runtime VRAM (`4.82 bpp` avg, **`0 ms`** CPU transcode) -> **LOCKED PRODUCTION DEFAULT**.
    - `compress/mode=2, high_quality=true` (**ASTC 4x4** — Godot `4.7.2` exposes no ASTC `6x6`/`8x8` toggle in `.import`): `28.84 MB` (`+64.8%` larger disk & VRAM, 8 bpp uniform) -> **NOT used globally** (optional zero-cost tie only on 8 bpp RGBA/normal maps).
    - `compress/mode=4` (**BasisU UASTC+RDO 1.0**): `14.05 MB` disk (`-3.46 MB`), but transcodes to 8 bpp ASTC 4x4 on mobile (**`+11.33 MB` runtime VRAM** + CPU load stall) -> **deferred unless CDN download size ever outweighs mobile VRAM headroom**.
+
+---
+
+## Revision 6.1 Mandate (2026-12-27 — `v0.2.7`, Architectural Realism, Road-Edge Softening & Hybrid Organic Assets)
+
+### Pillar D — Blender 5.3 Architectural Realism & Hybrid Organic Asset Pipeline (`stage >= 8` & `seg_02+`)
+1. **Baked Vertex AO & Ground Dirt (`bake_vertex_ao_and_dirt()`):** All `stage >= 8` architectural, hero, and modular GLBs MUST bake `0.0-0.8 m` foot dirt (`0.62 -> 1.00`) plus crevice/eave AO into `COLOR_0` (`verify_world_vn_assets.py:verify_baked_vertex_ao()` enforces `span >= 0.08` & `min_luma <= 0.82`; flat `(1,1,1)` white meshes FAIL; legacy `stage 1..7` GLBs remain 100% exempt).
+2. **Beveled Silhouettes & Weighted Normals (`apply_bevel_weighted_normals()`):** Apply 1-segment Bevel (`1.5-4 cm`) + Blender 5.3 native Weighted Normals on columns, arches, eaves, and walls so sunlight highlights crisp architectural edges rather than harsh 90-degree CG boxes.
+3. **3D Recessed Windows, Reflective Sky Glass & Metric Trim-Sheet UVs:** Build real `12-18 cm` recessed window cutouts (`build_recessed_window_cutout()`) with 3D frames/sills and assign a dedicated sky-reflective glass material (`make_reflective_glass_mat()`, `roughness <= 0.12`, CI cap `<= 0.16` via `verify_reflective_glass_materials()`) strictly separated from matte plaster/concrete (`roughness >= 0.80`).
+4. **Hybrid Organic Asset Pipeline (Strict `ADR-0006` Compliance):** Organic props, foliage trunks, boulders, and street clutter may seed from `blender:search_assets` (CC0 ONLY) or `blender:generate_3d`, followed by mandatory Blender 5.3 Decimate/Retopo -> Bake Normal + AO (`COLOR_0`) + Spherical Normals -> 0-brand / 0-political verification.
+
+### Pillar E — Roadside Scenery, Dual-Mode Road-Edge Softening & Locked `seg_02+` Mobile Budgets
+1. **TOE3 Roadside Verge Grass/Weed Scatter (`RoadsideVergeScatter.gd`):** Dedicated `512x512` `vn_verge_grass_atlas_rgba.png` (`~0.17 MB` ETC2, `alpha_dilated`) + `3` TOE3 grass/weed tuft GLBs (`grass_vn_toe3_verge_tuft_a/b`, `shrub_vn_toe3_verge_weed_c`, spherical normals, `meshes/generate_lods=false` on ALL `stage >= 8` foliage `.glb.import`). `RoadsideVergeScatter.gd` bakes `<= 2-4 DC` non-colliding, shadowless MultiMeshes on `VISUAL_LAYER_WORLD_DETAIL` (full on `seg_02+`, conservative on `seg_01`, `0` asphalt intrusion). `static_audit.py` enforces mandatory `"verge_clutter"` (or `>= 10` verge tufts) on every `seg_02+` sector JSON (`seg_01` exempt).
+2. **Dual-Mode Road-Edge Weathering & Ground Contact Depth:** `vn_road_asphalt.gdshader` reads inverted vertex `COLOR.a` (`raw_edge = 1.0 - COLOR.a`: `COLOR.a = 1.00` clean interior/bridges/plazas/legacy `rt00`; `0.55` -> `raw_edge 0.45` urban curbed gutter grime `0.3-0.6 m`; `0.05` -> `raw_edge 0.95` open shoulder laterite/gravel transition `0.8-1.4 m`); `BuildingPlinthMesher.gd` emits Ground Contact AO Skirts; vegetation uses **3-tier organic variation** (`scale 0.85..1.18`, `tilt 1-4 deg`, random yaw, `tint_rgb [0.72..1.18]`).
+3. **Locked Live Vulkan `medium` Performance & Visual QA Gates:** `seg_01` strictly **`<= 270 DC` / `<= 290k` 1P Prims**, `seg_02+` **`<= 290 DC` / `<= 310k` 1P Prims** (`< 350 DC` / `<= 360k` hard ceiling, `<= 230 MB` VRAM, `0` leaks, `0` self-culling). Pillar 2 (`qa-gameplay-tester`) grades beveled highlights, ground contact depth, 3D recessed glass, and soft road-edge transitions via `read_file` on every `seg_02+` release.

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.6 Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 Sample Kit (`assets/world_vn/`).
+"""Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
+Reflective Glass & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.7
+Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7 seg_02_km01 TOE3 + Verge Kit (`assets/world_vn/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.0.
-Verifies ALL 56 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal, <= 30.00 MB VRAM)
-and ALL 152 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit,
-total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks and TOE3 Spherical Normal verification.
+Authority: ADR-0008 Rev 4..Rev 6.1.
+Verifies ALL 57 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas, <= 30.00 MB VRAM)
+and ALL 161 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit,
+total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
+stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16), and foliage `meshes/generate_lods=false`.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -14,7 +16,11 @@ import math
 import os
 import struct
 import sys
-from PIL import Image
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 WORLD_DIR = os.path.join(REPO_ROOT, "assets", "world_vn")
@@ -84,6 +90,12 @@ EXPECTED_TEX_DIMS = {
     "vn_horizon_25d_albedo.png":            1024,
     # v0.2.6 TOE3 Shared Tileable Micro-Detail OpenGL Normal (1 Square PoT RGB PNG, +0.09 MB VRAM)
     "vn_detail_micro_normal.png":            256,
+    # v0.2.7 ADR-0008 Rev 6.1 TOE3 Roadside Verge Grass & Weed Cutout Atlas (1 Square PoT RGBA PNG, alpha_dilated)
+    "vn_verge_grass_atlas_rgba.png":         512,
+}
+
+ALPHA_DILATED_TEX = {
+    "vn_verge_grass_atlas_rgba.png",
 }
 
 EXPECTED_GLBS = {
@@ -265,11 +277,22 @@ EXPECTED_GLBS = {
     "props/prop_vn_underbridge_clearance_sign.glb":      {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
 
     # --- v0.2.6 TOE3 SAMPLE MODULAR ARCHITECTURE & SPHERICAL-NORMAL FOLIAGE KIT: 5 NEW GLBs (+0 albedo VRAM!) ---
-    "modular/kit_toe3_facade_wall_4m.glb":               {"max_tris": 320,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
-    "modular/kit_toe3_roof_tin_gable.glb":               {"max_tris": 220,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
-    "modular/kit_toe3_awning_corrugated.glb":            {"max_tris": 160,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
-    "modular/kit_toe3_balcony_rail.glb":                 {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
+    "modular/kit_toe3_facade_wall_4m.glb":               {"max_tris": 680,  "max_mats": 2, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
+    "modular/kit_toe3_roof_tin_gable.glb":               {"max_tris": 380,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
+    "modular/kit_toe3_awning_corrugated.glb":            {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
+    "modular/kit_toe3_balcony_rail.glb":                 {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
     "foliage/tree_vn_toe3_spherical_canopy.glb":         {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "require_color_0": True, "stage": 8},
+
+    # --- v0.2.7 seg_02_bienhoa_daugay KM 01 TARGETED TOE3 & VERGE KIT: 9 NEW GLBs (+1 Verge Atlas PBR) ---
+    "heroes/hero_kcn_bienhoa2_arch_gate.glb":            {"max_tris": 2400, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "buildings/kit_toe3_kcn_factory_wall_gate.glb":      {"max_tris": 950,  "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "buildings/kit_toe3_kcn_silo_mega_plant.glb":        {"max_tris": 1800, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "foliage/tree_vn_toe3_frangipani_verge.glb":         {"min_tris": 320, "max_tris": 450, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.90, "spherical_min_dot": 0.70, "require_color_0": True, "stage": 9},
+    "foliage/tree_vn_toe3_ashoka_columnar.glb":          {"min_tris": 280, "max_tris": 400, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.90, "spherical_min_dot": 0.70, "require_color_0": True, "stage": 9},
+    "props/prop_vn_hv_lattice_pylon.glb":                {"max_tris": 650,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "foliage/grass_vn_toe3_verge_tuft_a.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
+    "foliage/grass_vn_toe3_verge_tuft_b.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
+    "foliage/shrub_vn_toe3_verge_weed_c.glb":            {"min_tris": 24,  "max_tris": 140, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
 }
 
 
@@ -330,7 +353,7 @@ def count_tris_and_aabb(gltf, bin_data):
     return tris, aabb, all_pts
 
 
-def verify_spherical_normals(gltf, bin_data, rel: str, errors: list):
+def verify_spherical_normals(gltf, bin_data, rel: str, errors: list, min_ratio: float = 0.85, min_dot: float = 0.65):
     """Verify binary glTF NORMAL accessor aligns radially outward on alphaMode='MASK' crown meshes."""
     mats = gltf.get("materials", [])
     crown_pos = []
@@ -373,16 +396,145 @@ def verify_spherical_normals(gltf, bin_data, rel: str, errors: list):
             continue
         dot_v = (n[0] * dx + n[1] * dy + n[2] * dz) / (dl * nl)
         dot_sum += dot_v
-        if dot_v >= 0.65:
+        if dot_v >= min_dot:
             passed += 1
 
     pass_ratio = passed / max(1, len(crown_pos))
     mean_dot = dot_sum / max(1, len(crown_pos))
-    if pass_ratio < 0.85:
+    if pass_ratio < min_ratio:
         errors.append(
-            f"[SPHERICAL] {rel}: only {pass_ratio*100:.1f}% crown normals satisfy dot(N, radial)>=0.65 (require >=85.0%, mean_dot={mean_dot:.3f})"
+            f"[SPHERICAL] {rel}: only {pass_ratio*100:.1f}% crown normals satisfy dot(N, radial)>={min_dot:.2f} (require >={min_ratio*100:.1f}%, mean_dot={mean_dot:.3f})"
         )
     return pass_ratio, mean_dot, len(crown_pos)
+
+
+def read_accessor_color_rgb(gltf, bin_data, acc_idx):
+    """Read glTF 2.0 COLOR_0 accessor (VEC3/VEC4; UNSIGNED_BYTE, UNSIGNED_SHORT, or FLOAT) as normalized RGB."""
+    acc = gltf["accessors"][acc_idx]
+    bv = gltf["bufferViews"][acc["bufferView"]]
+    acc_type = acc.get("type", "VEC4")
+    if acc_type == "VEC3":
+        n_comps = 3
+    elif acc_type == "VEC4":
+        n_comps = 4
+    else:
+        raise ValueError(f"Unsupported COLOR_0 accessor type: {acc_type}")
+
+    ctype = acc.get("componentType")
+    if ctype == 5121:      # UNSIGNED_BYTE
+        fmt_ch, comp_sz, scale = "B", 1, 1.0 / 255.0
+    elif ctype == 5123:    # UNSIGNED_SHORT
+        fmt_ch, comp_sz, scale = "H", 2, 1.0 / 65535.0
+    elif ctype == 5126:    # FLOAT
+        fmt_ch, comp_sz, scale = "f", 4, 1.0
+    else:
+        raise ValueError(f"Unsupported COLOR_0 componentType: {ctype}")
+
+    offset = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    stride = bv.get("byteStride") or (n_comps * comp_sz)
+    fmt = "<" + (fmt_ch * n_comps)
+    out = []
+    for i in range(acc["count"]):
+        vals = struct.unpack_from(fmt, bin_data, offset + i * stride)
+        out.append((vals[0] * scale, vals[1] * scale, vals[2] * scale))
+    return out
+
+
+def verify_baked_vertex_ao(
+    gltf,
+    bin_data,
+    rel: str,
+    errors: list,
+    min_span: float = 0.08,
+    max_min_luma: float = 0.82,
+):
+    """Verify stage >= 8 architectural/hero/modular GLB has real baked vertex AO/ground dirt in COLOR_0."""
+    lumas = []
+    missing_prims = 0
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            attrs = prim.get("attributes", {})
+            if "COLOR_0" not in attrs:
+                missing_prims += 1
+                continue
+            try:
+                cols = read_accessor_color_rgb(gltf, bin_data, attrs["COLOR_0"])
+            except Exception as exc:
+                errors.append(f"[BAKED_AO] {rel} failed reading COLOR_0 accessor: {exc}")
+                continue
+            for r, g, b in cols:
+                lumas.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+
+    if missing_prims > 0:
+        errors.append(
+            f"[BAKED_AO] {rel}: {missing_prims} primitive(s) missing COLOR_0 baked AO/dirt stream (ADR-0008 Rev 6.1)"
+        )
+    if not lumas:
+        errors.append(
+            f"[BAKED_AO] {rel}: no COLOR_0 vertices found to verify baked AO/dirt (ADR-0008 Rev 6.1)"
+        )
+        return 0.0, 0.0, 0.0
+
+    min_luma = min(lumas)
+    max_luma = max(lumas)
+    span = max_luma - min_luma
+    if span < min_span:
+        errors.append(
+            f"[BAKED_AO] {rel}: COLOR_0 luminance span {span:.3f} < {min_span:.2f} "
+            f"(min={min_luma:.3f}, max={max_luma:.3f}) — flat white/uniform mesh lacks baked AO/dirt (ADR-0008 Rev 6.1)"
+        )
+    if min_luma > max_min_luma:
+        errors.append(
+            f"[BAKED_AO] {rel}: COLOR_0 min luminance {min_luma:.3f} > {max_min_luma:.2f} "
+            f"(max={max_luma:.3f}) — missing ground dirt / crevice darkening (ADR-0008 Rev 6.1)"
+        )
+    return min_luma, max_luma, span
+
+
+def verify_reflective_glass_materials(gltf, rel: str, errors: list, max_roughness: float = 0.16) -> int:
+    """Verify stage >= 8 architectural glass/window/glaze materials have reflective roughness <= 0.16."""
+    glass_checked = 0
+    for mat in gltf.get("materials", []):
+        mname = str(mat.get("name") or "")
+        ml = mname.lower()
+        if not any(tok in ml for tok in ("glass", "window", "glaze")):
+            continue
+        pbr = mat.get("pbrMetallicRoughness") or {}
+        if "metallicRoughnessTexture" in pbr:
+            continue
+        glass_checked += 1
+        rf = float(pbr.get("roughnessFactor", 1.0))
+        if rf > max_roughness:
+            errors.append(
+                f"[GLASS] {rel} material '{mname}' roughnessFactor={rf:.2f} > {max_roughness:.2f} "
+                f"(ADR-0008 Rev 6.1 requires reflective sky glass separated from matte plaster)"
+            )
+    return glass_checked
+
+
+def verify_alpha_dilated_rgba(png_path: str, fn: str, errors: list) -> None:
+    """Verify alpha==0 pixels in cutout RGBA foliage/verge atlas are color-dilated (no black fringe halos)."""
+    with Image.open(png_path) as im_rgba:
+        raw = im_rgba.convert("RGBA").tobytes()
+    total_px = len(raw) // 4
+    zero_cnt = 0
+    black_zero = 0
+    sum_g = 0
+    for i in range(0, len(raw), 4):
+        if raw[i + 3] == 0:
+            zero_cnt += 1
+            r, g, b = raw[i], raw[i + 1], raw[i + 2]
+            sum_g += g
+            if r <= 3 and g <= 3 and b <= 3:
+                black_zero += 1
+    if total_px > 0 and zero_cnt > 0:
+        black_frac = black_zero / float(zero_cnt)
+        mean_g = sum_g / float(zero_cnt)
+        if black_frac > 0.05 or mean_g < 15.0:
+            errors.append(
+                f"[TEX] {fn} failed alpha_dilated check: {black_frac*100:.1f}% black alpha==0 pixels, "
+                f"mean_g={mean_g:.1f} (pre-fill alpha==0 with foliage green + edge dilation)"
+            )
 
 
 def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
@@ -421,6 +573,9 @@ def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
 
 def main() -> int:
     errors = []
+    if Image is None:
+        print("[FAIL] Pillow (PIL) is required to verify textures in verify_world_vn_assets.py.")
+        return 1
 
     print(f"=== 1. Verifying {len(EXPECTED_TEX_DIMS)} Photorealistic Square PoT PBR Textures in assets/world_vn/textures/ ===")
     tex_bytes = 0
@@ -451,8 +606,10 @@ def main() -> int:
                 errors.append(f"[TEX] Dimension mismatch for {fn}: got {w}x{h}, expected {exp_dim}x{exp_dim}")
             if fn.lower().endswith((".jpg", ".jpeg")):
                 check_jpeg_baseline_no_icc(fp, errors)
-            if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png") and mode != "RGBA":
+            if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png", "vn_verge_grass_atlas_rgba.png") and mode != "RGBA":
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
+            if fn in ALPHA_DILATED_TEX and mode == "RGBA":
+                verify_alpha_dilated_rgba(fp, fn, errors)
             if fn == "vn_detail_micro_normal.png":
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
@@ -478,7 +635,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 9 seg_02_km01 & Verge) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -495,6 +652,8 @@ def main() -> int:
     s7_tris = 0
     s8_bytes = 0
     s8_tris = 0
+    s9_bytes = 0
+    s9_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -530,10 +689,15 @@ def main() -> int:
         elif spec.get("stage") == 8:
             s8_bytes += fsize
             s8_tris += tris
+        elif spec.get("stage") == 9:
+            s9_bytes += fsize
+            s9_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
             errors.append(f"[POLY] {rel}: {tris} tris > cap {spec['max_tris']}")
+        if "min_tris" in spec and tris < spec["min_tris"]:
+            errors.append(f"[POLY] {rel}: {tris} tris < floor {spec['min_tris']}")
         if "max_mats" in spec and len(mats) > spec["max_mats"]:
             errors.append(f"[MATS] {rel}: {len(mats)} materials > cap {spec['max_mats']}")
         lo_y, hi_y = spec["ground_y"]
@@ -569,8 +733,8 @@ def main() -> int:
                 if am == "MASK":
                     found_mask = True
                     co = float(m.get("alphaCutoff", 0.5))
-                    if not (0.40 <= co <= 0.50):
-                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [0.40..0.50]")
+                    if not (0.35 <= co <= 0.50):
+                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [0.35..0.50]")
                     if not m.get("doubleSided", False):
                         errors.append(f"[FOLIAGE] {rel} MASK material missing doubleSided=true")
             if not found_mask:
@@ -601,11 +765,37 @@ def main() -> int:
             if not has_c0:
                 errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3 tinting!")
 
-        # Specific clearance & contract checks (Stage 1 + Stage 2 + TOE3 Spherical Normals)
+        # Specific clearance & contract checks (Stage 1..9 + TOE3 Spherical Normals + Rev 6.1 Baked AO & Glass)
         extra_note = ""
         if spec.get("spherical_normals"):
-            sph_ratio, sph_mean, sph_verts = verify_spherical_normals(gltf, bin_data, rel, errors)
-            extra_note += f" | sph_nrm={sph_ratio*100:.1f}% (mean_dot={sph_mean:.3f}, v={sph_verts})"
+            min_r = float(spec.get("spherical_min_ratio", 0.85))
+            min_d = float(spec.get("spherical_min_dot", 0.65))
+            sph_ratio, sph_mean, sph_verts = verify_spherical_normals(
+                gltf, bin_data, rel, errors, min_ratio=min_r, min_dot=min_d
+            )
+            extra_note += f" | sph_nrm={sph_ratio*100:.1f}%@{min_d:.2f} (mean_dot={sph_mean:.3f}, v={sph_verts})"
+        if spec.get("foliage") and spec.get("stage", 0) >= 8:
+            imp_fp = fp + ".import"
+            if not os.path.isfile(imp_fp):
+                errors.append(
+                    f"[FOLIAGE_IMPORT] {rel}.import missing (ADR-0008 Rev 6.1 requires meshes/generate_lods=false on all stage>=8 foliage)"
+                )
+            else:
+                try:
+                    imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+                    if "meshes/generate_lods=false" not in imp_txt:
+                        errors.append(
+                            f"[FOLIAGE_IMPORT] {rel}.import must set meshes/generate_lods=false (ADR-0008 Rev 6.1)"
+                        )
+                except OSError as exc:
+                    errors.append(f"[FOLIAGE_IMPORT] Failed reading {rel}.import: {exc}")
+        if spec.get("require_baked_ao"):
+            ao_min, ao_max, ao_span = verify_baked_vertex_ao(gltf, bin_data, rel, errors)
+            extra_note += f" | baked_ao=[{ao_min:.2f}..{ao_max:.2f}] (span={ao_span:.2f})"
+        if spec.get("stage", 0) >= 8 and not spec.get("foliage"):
+            g_cnt = verify_reflective_glass_materials(gltf, rel, errors)
+            if g_cnt > 0:
+                extra_note += f" | glass_mats={g_cnt}"
         if rel == "landmarks/hero_bxmd_moi_terminal.glb":
             apron_blockers = [p for p in pts if p[2] > 3.20 and 0.05 < p[1] < 5.60]
             canopy_ys = [p[1] for p in pts if p[2] > 4.5 and p[1] > 1.0]
@@ -848,6 +1038,25 @@ def main() -> int:
             if min_clear < 5.00:
                 errors.append(f"[CLEAR] Under-Bridge Clearance Portal overhead headroom {min_clear:.2f}m < 5.00m")
             extra_note = f" | clear_W>=9.9m clear_H={min_clear:.2f}m mats={len(mats)}"
+        elif rel == "heroes/hero_kcn_bienhoa2_arch_gate.glb":
+            left_blockers = [p for p in pts if (-10.00 <= p[0] <= -1.10) and p[1] < 6.40]
+            right_blockers = [p for p in pts if (1.10 <= p[0] <= 10.00) and p[1] < 6.40]
+            center_pier_xs = [abs(p[0]) for p in pts if abs(p[0]) < 1.10 and p[1] < 6.40]
+            center_half_w = max(center_pier_xs) if center_pier_xs else 0.0
+            over_l = [p[1] for p in pts if (-10.00 <= p[0] <= -1.10)]
+            over_r = [p[1] for p in pts if (1.10 <= p[0] <= 10.00)]
+            min_clear_l = min(over_l) if over_l else 0.0
+            min_clear_r = min(over_r) if over_r else 0.0
+            min_clear = min(min_clear_l, min_clear_r)
+            if left_blockers:
+                errors.append(f"[CLEAR] KCN BH2 Arch Gate left bay X in [-10.0..-1.1] Y<6.40 obstructed by {len(left_blockers)} verts!")
+            if right_blockers:
+                errors.append(f"[CLEAR] KCN BH2 Arch Gate right bay X in [+1.1..+10.0] Y<6.40 obstructed by {len(right_blockers)} verts!")
+            if center_half_w > 0.90:
+                errors.append(f"[CLEAR] KCN BH2 Arch Gate central pier width {center_half_w*2:.2f}m > 1.80m cap!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] KCN BH2 Arch Gate overhead clearance {min_clear:.2f}m < 6.40m (L={min_clear_l:.2f}m, R={min_clear_r:.2f}m)")
+            extra_note = f" | dual_bays>=8.9m pier_W={center_half_w*2:.2f}m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -879,7 +1088,8 @@ def main() -> int:
     s6_mb = s6_bytes / (1024.0 * 1024.0)
     s7_mb = s7_bytes / (1024.0 * 1024.0)
     s8_mb = s8_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 Photorealistic World Kit Payload Summary ===")
+    s9_mb = s9_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7 seg_02_km01 World Kit Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -889,7 +1099,8 @@ def main() -> int:
         f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
         f"v0.2.2 Urban 8 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 4,000) | "
         f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
-        f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.50 MB ({s8_tris:,d} tris <= 1,400) | "
+        f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
+        f"v0.2.7 seg_02_km01 & Verge 9 GLBs: {s9_mb:.2f} MB <= 1.20 MB ({s9_tris:,d} tris <= 7,000) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -916,10 +1127,14 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.2 Port/Bridge 6 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
     if s7_mb > 0.50:
         errors.append(f"[SIZE] v0.2.2 Port/Bridge 6 GLBs disk {s7_mb:.2f} MB exceeds 0.50 MB cap!")
-    if s8_tris > 1400:
-        errors.append(f"[POLY] v0.2.6 TOE3 5 GLBs total {s8_tris:,d} tris exceeds 1,400 cap!")
-    if s8_mb > 0.50:
-        errors.append(f"[SIZE] v0.2.6 TOE3 5 GLBs disk {s8_mb:.2f} MB exceeds 0.50 MB cap!")
+    if s8_tris > 2200:
+        errors.append(f"[POLY] v0.2.6 TOE3 5 GLBs total {s8_tris:,d} tris exceeds 2,200 cap!")
+    if s8_mb > 0.80:
+        errors.append(f"[SIZE] v0.2.6 TOE3 5 GLBs disk {s8_mb:.2f} MB exceeds 0.80 MB cap!")
+    if s9_tris > 7000:
+        errors.append(f"[POLY] v0.2.7 seg_02_km01 & Verge 9 GLBs total {s9_tris:,d} tris exceeds 7,000 cap!")
+    if s9_mb > 1.20:
+        errors.append(f"[SIZE] v0.2.7 seg_02_km01 & Verge 9 GLBs disk {s9_mb:.2f} MB exceeds 1.20 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

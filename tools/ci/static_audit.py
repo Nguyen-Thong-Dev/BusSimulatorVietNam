@@ -995,7 +995,7 @@ def _check_seamless_v2_geometry(sd: dict, rel: str, errors: list) -> None:
 
 
 def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
-    """Enforce ADR-0008 Rev 5.2 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
+    """Enforce ADR-0008 Rev 5.2..6.1 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
     checked_sectors = 0
     routes_dir = os.path.join(repo_root, "data", "routes")
     if os.path.isdir(routes_dir):
@@ -1028,6 +1028,33 @@ def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
                 _check_survey_evidence(sd, rel, repo_root, errors)
                 if int(sd.get("seam_audit_version", 0) or 0) >= 2 or bool(sd.get("junction_aprons")):
                     _check_seamless_v2_geometry(sd, rel, errors)
+                # ADR-0008 Rev 6.1: Mandatory roadside edge-softening proof on seg_02+ (seg_01 exempt)
+                sector_id = str(sd.get("sector_id") or "").strip().lower()
+                seg_num = _extract_seg_num(sector_id, rel)
+                if seg_num >= 2:
+                    vc = sd.get("verge_clutter")
+                    verge_ok = False
+                    if isinstance(vc, dict) and vc.get("enabled") is True:
+                        if "types" in vc:
+                            verge_ok = isinstance(vc.get("types"), list) and len(vc.get("types")) >= 2
+                        else:
+                            verge_ok = True
+                    if not verge_ok:
+                        tuft_cnt = sum(
+                            1
+                            for f_item in (sd.get("foliage") or [])
+                            if isinstance(f_item, dict)
+                            and (
+                                "grass_vn_" in str(f_item.get("asset_type") or f_item.get("asset") or "").lower()
+                                or "verge_weed" in str(f_item.get("asset_type") or f_item.get("asset") or "").lower()
+                            )
+                        )
+                        if tuft_cnt >= 10:
+                            verge_ok = True
+                    if not verge_ok:
+                        errors.append(
+                            f"[ADR-0008 Rev 6.1] Sector {sector_id or rel} missing mandatory roadside verge_clutter / grass tufts!"
+                        )
                 for p in sd.get("props") or []:
                     if not isinstance(p, dict):
                         continue
@@ -1474,7 +1501,7 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
 
-    # Run ADR-0007 + ADR-0008 Rev 5 mechanical gates
+    # Run ADR-0007 + ADR-0008 Rev 6.1 mechanical gates
     size_stats = _check_mobile_size_budget(errors, warnings)
     ssot_checked = _check_context_freshness(project_version, errors)
     map_sectors_checked = _check_real_map_standard(errors)
@@ -1487,7 +1514,7 @@ def main() -> int:
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
-        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 5, "
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.1, "
         f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
     print(

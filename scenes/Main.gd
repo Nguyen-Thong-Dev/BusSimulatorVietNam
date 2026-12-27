@@ -308,6 +308,8 @@ func _process(delta: float) -> void:
 	var offroad_dist_m: float = 0.0
 	if _world_streamer != null and is_instance_valid(_world_streamer):
 		_world_streamer.update_focus_position(bus_pos)
+		var ss_off: Node = _world_streamer.call("get_sector_streamer") as Node if _world_streamer.has_method("get_sector_streamer") else null
+		if _field_interact != null and is_instance_valid(_field_interact) and ss_off != null and is_instance_valid(ss_off) and ss_off.has_method("get_route_world_offset"): _field_interact.set_world_origin_offset(ss_off.call("get_route_world_offset") as Vector3)
 
 		_route_progress_accum += dt
 		if _route_progress_accum >= ROUTE_PROGRESS_INTERVAL_SEC:
@@ -693,6 +695,7 @@ func _sync_field_interact_zones(_sector_id: String = "") -> void:
 		if not next_sectors.has(old_id):
 			_field_interact.unload_sector_triggers(old_id)
 	var ss: Node = _world_streamer.call("get_sector_streamer") as Node if _world_streamer.has_method("get_sector_streamer") else null
+	_field_interact.set_world_origin_offset(ss.call("get_route_world_offset") as Vector3 if (ss != null and is_instance_valid(ss) and ss.has_method("get_route_world_offset")) else Vector3.ZERO)
 	var rg: RefCounted = ss.call("get_road_graph") as RefCounted if (ss != null and is_instance_valid(ss) and ss.has_method("get_road_graph")) else null
 	for new_id: String in next_sectors:
 		if _loaded_interact_sectors.has(new_id): continue

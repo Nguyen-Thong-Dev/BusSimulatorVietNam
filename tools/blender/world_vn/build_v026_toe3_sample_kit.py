@@ -323,13 +323,19 @@ def build_01_kit_toe3_facade_wall_4m():
         metallic=0.0,
         double_sided=False,
     )
+    m_glass = tku.make_reflective_glass_mat(
+        "mat_toe3_reflective_glass",
+        tint=(0.14, 0.22, 0.30, 1.0),
+        roughness=0.09,
+        metallic=0.18,
+    )
     bm = bmesh.new()
 
     # Exact envelope: X in [-2.00..+2.00], Y in [0.00..3.60], Z in [-0.175..+0.175]
-    # Window opening: X in [-1.12..+1.12], Y in [1.04..2.72], recessed from Z=+0.055 back to Z=-0.090
-    z_bk, z_wall, z_win = -0.175, 0.055, -0.090
+    # True 15.0 cm recessed 3D window opening: X in [-1.12..+1.12], Y in [1.04..2.72], Z: +0.055 -> -0.095
+    z_bk, z_wall, z_win = -0.175, 0.055, -0.095
 
-    # 1. Main wall body around the recessed window opening (watertight, crisp reveals)
+    # 1. Main wall body around the recessed window opening (watertight, crisp 15cm reveals)
     # Left wall pier (X: -2.00..-1.12, Y: 0.22..3.36)
     add_box_g(bm, (-1.56, 1.79, -0.060), (0.88, 3.14, 0.230), UV_RES_WALL_LIGHT, 0,
               uv_back=UV_RES_WALL_LIGHT, uv_side=UV_RES_WALL_SIDE, skip_top=True, skip_bottom=True)
@@ -342,7 +348,7 @@ def build_01_kit_toe3_facade_wall_4m():
     # Upper lintel wall above window (X: -1.12..+1.12, Y: 2.72..3.36)
     add_box_g(bm, (0.0, 3.04, -0.060), (2.24, 0.64, 0.230), UV_RES_WALL_LIGHT, 0,
               uv_back=UV_RES_WALL_LIGHT, uv_side=UV_RES_WALL_SIDE, skip_left=True, skip_right=True, skip_top=True)
-    # Recessed back backing wall behind window (X: -1.12..+1.12, Y: 1.04..2.72, Z: -0.175..-0.090)
+    # Recessed back backing wall behind window (X: -1.12..+1.12, Y: 1.04..2.72, Z: -0.175)
     add_quad_g(bm, (1.12, 1.04, z_bk), (-1.12, 1.04, z_bk), (-1.12, 2.72, z_bk), (1.12, 2.72, z_bk), UV_RES_WALL_LIGHT, 0)
 
     # 2. Chamfered architectural plaster pilasters on left & right bay edges (protruding to Z=+0.145)
@@ -359,12 +365,11 @@ def build_01_kit_toe3_facade_wall_4m():
     add_box_g(bm, (0.0, 3.54, 0.000), (4.00, 0.12, 0.350), UV_RES_CORNICE, 0,
               uv_back=UV_RES_WALL_LIGHT, uv_side=UV_RES_CORNICE, uv_top=UV_RES_WALL_LIGHT)
 
-    # 5. Recessed 3D Window Assembly (dark aluminum frame, upper louver transom, lower 3-pane glass)
-    # Recessed lower glass pane (Y: 1.08..2.24) + upper ventilation louver transom (Y: 2.30..2.68)
-    add_quad_g(bm, (-1.08, 1.08, z_win), (1.08, 1.08, z_win), (1.08, 2.24, z_win), (-1.08, 2.24, z_win), UV_RES_GLASS_WIN, 0)
+    # 5. True 15cm Recessed 3D Window Assembly: dedicated reflective glass (mat 1) + ventilation louver + proud frame
+    add_quad_g(bm, (-1.08, 1.08, z_win), (1.08, 1.08, z_win), (1.08, 2.24, z_win), (-1.08, 2.24, z_win), (0.0, 0.0, 1.0, 1.0), 1)
     add_quad_g(bm, (-1.08, 2.30, z_win + 0.025), (1.08, 2.30, z_win + 0.025), (1.08, 2.68, z_win + 0.025), (-1.08, 2.68, z_win + 0.025), UV_RES_LOUVER, 0)
 
-    # Perimeter dark aluminum window frame + horizontal transom + 2 vertical mullions (protruding 0.055m forward of glass)
+    # Perimeter dark aluminum window frame + horizontal transom + 2 vertical mullions (proud 5.5cm of glass)
     add_box_g(bm, (0.0, 2.27, z_win + 0.032), (2.22, 0.06, 0.065), UV_RES_DARK_FRAME, 0, skip_back=True, skip_left=True, skip_right=True)
     for mx in (-1.09, -0.36, 0.36, 1.09):
         add_box_g(bm, (mx, 1.66, z_win + 0.028), (0.055, 1.18, 0.056), UV_RES_DARK_FRAME, 0, skip_back=True, skip_top=True, skip_bottom=True)
@@ -376,7 +381,24 @@ def build_01_kit_toe3_facade_wall_4m():
     add_box_g(bm, (0.0, 1.005, 0.1075), (2.44, 0.09, 0.135), UV_RES_CORNICE, 0, skip_back=True)
     add_box_g(bm, (0.0, 2.765, 0.1075), (2.44, 0.09, 0.135), UV_RES_CORNICE, 0, skip_back=True)
 
-    obj = bm_to_object("Kit_TOE3_FacadeWall_4m", bm, [m_res], smooth=False, vcol=(1.0, 1.0, 1.0, 1.0))
+    obj = bm_to_object("Kit_TOE3_FacadeWall_4m", bm, [m_res, m_glass], smooth=False, vcol=(1.0, 1.0, 1.0, 1.0))
+    tku.apply_bevel_weighted_normals(
+        obj,
+        width_m=0.022,
+        angle_limit_deg=35.0,
+        only_materials={"mat_facades_res"},
+        min_edge_len_m=0.55,
+        max_edge_count=20,
+    )
+    tku.bake_vertex_ao_and_dirt(
+        obj,
+        dirt_height_m=0.82,
+        dirt_min=0.62,
+        ao_samples=16,
+        ao_dist_m=1.70,
+        ao_strength=0.40,
+        preserve_white_materials={"mat_toe3_reflective_glass"},
+    )
     return tku.export_toe3_glb(
         [obj],
         os.path.join(MODULAR_DIR, "kit_toe3_facade_wall_4m.glb"),
@@ -432,6 +454,21 @@ def build_02_kit_toe3_roof_tin_gable():
             add_box_g(bm, (gx, gy, gz), (0.08, 0.10, 0.28), UV_ROOF_DARK_STEEL, 0)
 
     obj = bm_to_object("Kit_TOE3_RoofTinGable", bm, [m_roof], smooth=False, vcol=(1.0, 1.0, 1.0, 1.0))
+    tku.apply_bevel_weighted_normals(
+        obj,
+        width_m=0.020,
+        angle_limit_deg=35.0,
+        min_edge_len_m=0.45,
+        max_edge_count=16,
+    )
+    tku.bake_vertex_ao_and_dirt(
+        obj,
+        dirt_height_m=0.55,
+        dirt_min=0.66,
+        ao_samples=16,
+        ao_dist_m=1.80,
+        ao_strength=0.42,
+    )
     return tku.export_toe3_glb(
         [obj],
         os.path.join(MODULAR_DIR, "kit_toe3_roof_tin_gable.glb"),
@@ -482,6 +519,21 @@ def build_03_kit_toe3_awning_corrugated():
     add_box_g(bm, (0.0, 2.54, 1.29), (3.94, 0.05, 0.05), UV_ROOF_DARK_STEEL, 0, skip_left=True, skip_right=True)
 
     obj = bm_to_object("Kit_TOE3_AwningCorrugated", bm, [m_roof], smooth=False, vcol=(1.0, 1.0, 1.0, 1.0))
+    tku.apply_bevel_weighted_normals(
+        obj,
+        width_m=0.016,
+        angle_limit_deg=35.0,
+        min_edge_len_m=0.80,
+        max_edge_count=6,
+    )
+    tku.bake_vertex_ao_and_dirt(
+        obj,
+        dirt_height_m=0.85,
+        dirt_min=0.62,
+        ao_samples=16,
+        ao_dist_m=1.80,
+        ao_strength=0.40,
+    )
     return tku.export_toe3_glb(
         [obj],
         os.path.join(MODULAR_DIR, "kit_toe3_awning_corrugated.glb"),
@@ -546,6 +598,21 @@ def build_04_kit_toe3_balcony_rail():
         add_box_g(bm, (ax, 0.20, 0.25), (0.05, 0.08, 0.30), UV_RES_DARK_FRAME, 0, skip_top=True, skip_bottom=True)
 
     obj = bm_to_object("Kit_TOE3_BalconyRail", bm, [m_res], smooth=False, vcol=(1.0, 1.0, 1.0, 1.0))
+    tku.apply_bevel_weighted_normals(
+        obj,
+        width_m=0.018,
+        angle_limit_deg=35.0,
+        min_edge_len_m=0.90,
+        max_edge_count=6,
+    )
+    tku.bake_vertex_ao_and_dirt(
+        obj,
+        dirt_height_m=0.38,
+        dirt_min=0.65,
+        ao_samples=16,
+        ao_dist_m=1.40,
+        ao_strength=0.42,
+    )
     return tku.export_toe3_glb(
         [obj],
         os.path.join(MODULAR_DIR, "kit_toe3_balcony_rail.glb"),
@@ -725,6 +792,20 @@ def build_05_tree_vn_toe3_spherical_canopy():
 # ===========================================================================
 # RUNNER & CYCLES DAYLIGHT QA CONTACT SHEET (_staging/world_vn_qa/v026_toe3_sample_kit_qa.png)
 # ===========================================================================
+def build_all_4_modular_toe3_glbs():
+    """Rebuild strictly the 4 Rev 6.1 upgraded modular architecture GLBs (leaves tree_vn_toe3_spherical_canopy untouched)."""
+    builders = [
+        build_01_kit_toe3_facade_wall_4m,
+        build_02_kit_toe3_roof_tin_gable,
+        build_03_kit_toe3_awning_corrugated,
+        build_04_kit_toe3_balcony_rail,
+    ]
+    print("=== BUILDING ALL 4 v0.2.7 REV 6.1 UPGRADED MODULAR TOE3 GLBs ===")
+    results = [fn() for fn in builders]
+    tku.clear_blender_scene()
+    return results
+
+
 def build_all_5_toe3_glbs():
     builders = [
         build_01_kit_toe3_facade_wall_4m,
