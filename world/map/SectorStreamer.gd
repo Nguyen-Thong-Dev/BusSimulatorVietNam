@@ -25,6 +25,8 @@ var _force_procedural: bool = false
 var _active_sector_id: String = ""
 var _active_sector_idx: int = -1
 var _active_zone_id: String = ""
+var _shadow_mode: String = "high"
+var _shadow_tier: String = "high"
 var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
 
 var _road_graph: _RoadGraph = _RoadGraph.new()
@@ -127,16 +129,43 @@ func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
 func get_route_world_offset() -> Vector3: return route_world_offset
 func get_wetness() -> float: return _road_mats.get_wetness()
 func get_draw_distance_mode() -> String: return _road_mats.get_draw_distance_mode()
+func get_shadow_quality() -> String: return _shadow_mode
+func get_shadow_tier() -> String: return _shadow_tier
 func get_zones_info() -> Dictionary: return _road_graph.get_zones_info()
 func get_route_total_length() -> float: return _road_graph.get_route_total_length()
 func get_loaded_sector_ids() -> PackedStringArray: return PackedStringArray(_loaded_order)
 func get_road_graph() -> RefCounted: return _road_graph
 
+static func resolve_effective_shadow_tier(graphics_quality: String, shadow_mode: String) -> String:
+	var gq: String = graphics_quality.strip_edges().to_lower()
+	var sm: String = shadow_mode.strip_edges().to_lower()
+	if sm == "off" or sm == "low" or gq == "low": return "low"
+	if gq == "medium" or sm == "medium": return "medium"
+	return "high"
+
 func set_wetness(wet: float) -> void:
 	_road_mats.set_wetness(wet); _apply_all_material_uniforms()
 
 func set_graphics_quality(quality: String) -> void:
-	_road_mats.set_graphics_quality(quality); _apply_all_material_uniforms()
+	_road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows()
+
+func set_shadow_quality(shadow_mode: String) -> void:
+	var clean: String = shadow_mode.strip_edges().to_lower()
+	_shadow_mode = clean if (clean == "off" or clean == "low" or clean == "medium") else "high"
+	_refresh_selective_shadows()
+
+func _refresh_selective_shadows() -> void:
+	_shadow_tier = resolve_effective_shadow_tier(_road_mats.graphics_quality, _shadow_mode)
+	if _sectors_container != null and is_instance_valid(_sectors_container):
+		_apply_selective_shadows_to_tree(_sectors_container)
+
+func _apply_selective_shadows_to_tree(node: Node) -> void:
+	if node == null or not is_instance_valid(node): return
+	if node is MultiMeshInstance3D:
+		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+		if mmi.has_meta("bsvn_prop_type"):
+			mmi.cast_shadow = _AssetBatcher.resolve_batch_shadow_mode(str(mmi.get_meta("bsvn_prop_type", "")), _shadow_tier)
+	for ch: Node in node.get_children(): _apply_selective_shadows_to_tree(ch)
 
 func set_draw_distance_mode(mode: String) -> void:
 	_road_mats.set_draw_distance_mode(mode, _sectors_container)
@@ -146,38 +175,24 @@ func set_time_lighting_factor(night_val: float) -> void:
 	_apply_all_material_uniforms(); _refresh_pooled_lamps()
 
 func get_zone_spawn_transform(zone_id: String) -> Transform3D:
-	var xf: Transform3D = _road_graph.get_zone_spawn_transform(zone_id)
-	xf.origin -= route_world_offset
-	return xf
-
+	var xf: Transform3D = _road_graph.get_zone_spawn_transform(zone_id); xf.origin -= route_world_offset; return xf
 func get_clear_lane_transform(s_m: float, lateral_m: float = 0.0) -> Transform3D:
-	var xf: Transform3D = _road_graph.get_clear_lane_transform(s_m, lateral_m)
-	xf.origin -= route_world_offset
-	return xf
-
+	var xf: Transform3D = _road_graph.get_clear_lane_transform(s_m, lateral_m); xf.origin -= route_world_offset; return xf
 func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 	var res: Dictionary = _road_graph.get_nearest_route_progress(world_pos + route_world_offset)
 	var rpos: Vector3 = res.get("road_pos", Vector3.ZERO) as Vector3
-	res["route_pos"] = rpos; res["road_pos"] = rpos - route_world_offset
-	return res
-
+	res["route_pos"] = rpos; res["road_pos"] = rpos - route_world_offset; return res
 func get_spline_sample_at_s(s_m: float) -> Dictionary:
 	var res: Dictionary = _road_graph.get_spline_sample_at_s(s_m)
 	var rpos: Vector3 = res.get("pos", Vector3.ZERO) as Vector3
-	res["route_pos"] = rpos; res["pos"] = rpos - route_world_offset
-	return res
-
-
+	res["route_pos"] = rpos; res["pos"] = rpos - route_world_offset; return res
 func get_sector_node(sector_id: String) -> Node3D:
 	var n: Variant = _loaded_sectors.get(sector_id, null)
 	return n as Node3D if (n is Node3D and is_instance_valid(n)) else null
-
-
 func get_active_interact_zones() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for sid: String in _loaded_order:
-		for iz: Dictionary in _road_graph.get_sector_interact_zones(sid):
-			out.append(iz)
+		for iz: Dictionary in _road_graph.get_sector_interact_zones(sid): out.append(iz)
 	return out
 
 
@@ -202,127 +217,91 @@ func get_world_stats() -> Dictionary:
 
 
 func _mount_sector_sync(sector_id: String) -> bool:
-	if _loaded_sectors.has(sector_id):
-		return true
+	if _loaded_sectors.has(sector_id): return true
 	if _pending_loads.has(sector_id):
-		var ppath: String = str(_pending_loads[sector_id])
-		_pending_loads.erase(sector_id)
-		_drain_pending_load(ppath)
+		var ppath: String = str(_pending_loads[sector_id]); _pending_loads.erase(sector_id); _drain_pending_load(ppath)
 	var bp: String = str(_road_graph.get_sector_meta(sector_id).get("baked_path", "")).strip_edges()
 	if not _force_procedural and not bp.is_empty() and ResourceLoader.exists(bp):
 		var res: Resource = ResourceLoader.load(bp, "PackedScene")
-		if res is PackedScene and _mount_baked_sector_scene(sector_id, res as PackedScene):
-			return true
+		if res is PackedScene and _mount_baked_sector_scene(sector_id, res as PackedScene): return true
 	return _mount_procedural_sector(sector_id)
-
 
 func _mount_baked_sector_scene(sector_id: String, packed: PackedScene) -> bool:
 	var inst: Node = packed.instantiate()
 	if not (inst is Node3D):
-		if inst != null:
-			inst.free()
+		if inst != null: inst.free()
 		return false
 	var snode: Node3D = inst as Node3D
-	snode.name = "Sector_%s" % sector_id
-	snode.process_mode = Node.PROCESS_MODE_PAUSABLE
-	_sectors_container.add_child(snode)
-	_rebind_sector_tree(snode)
-	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale)
+	snode.name = "Sector_%s" % sector_id; snode.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_sectors_container.add_child(snode); _rebind_sector_tree(snode)
+	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
 	var raw_st: Variant = snode.get_meta("bsvn_build_stats", {})
 	var st: Dictionary = (raw_st as Dictionary).duplicate(true) if raw_st is Dictionary else {}
-	st["loaded_from_baked_cache"] = true
-	_register_sector(sector_id, snode, st)
-	return true
-
+	st["loaded_from_baked_cache"] = true; _register_sector(sector_id, snode, st); return true
 
 func _mount_procedural_sector(sector_id: String) -> bool:
-	if _loaded_sectors.has(sector_id):
-		return true
+	if _loaded_sectors.has(sector_id): return true
 	var sdata: Dictionary = _road_graph.load_sector_json(sector_id)
-	if sdata.is_empty():
-		return false
+	if sdata.is_empty(): return false
 	var snode: Node3D = _sector_builder.build_sector(_road_graph, sector_id, sdata, _road_mats, _map_mats)
-	if snode == null:
-		return false
-	_sectors_container.add_child(snode)
-	_rebind_countdown_subtree(snode)
-	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale)
+	if snode == null: return false
+	_sectors_container.add_child(snode); _rebind_countdown_subtree(snode)
+	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
 	var st: Dictionary = (snode.get_meta("bsvn_build_stats", {}) as Dictionary).duplicate(true)
-	st["loaded_from_baked_cache"] = false
-	_register_sector(sector_id, snode, st)
-	return true
-
+	st["loaded_from_baked_cache"] = false; _register_sector(sector_id, snode, st); return true
 
 func _register_sector(sector_id: String, snode: Node3D, stats: Dictionary) -> void:
 	_loaded_sectors[sector_id] = snode
-	if not _loaded_order.has(sector_id):
-		_loaded_order.append(sector_id)
+	if not _loaded_order.has(sector_id): _loaded_order.append(sector_id)
 	_sector_stats[sector_id] = stats
 	var rl: Variant = snode.get_meta("bsvn_lamp_positions", PackedVector3Array())
 	_sector_lamps[sector_id] = (rl as PackedVector3Array).duplicate() if rl is PackedVector3Array else PackedVector3Array()
-
 
 func _request_window_neighbors(center_idx: int) -> void:
 	var sids: PackedStringArray = _road_graph.get_sector_ids()
 	for off: int in [-1, 1]:
 		var ni: int = center_idx + off
-		if ni < 0 or ni >= sids.size():
-			continue
+		if ni < 0 or ni >= sids.size(): continue
 		var sid: String = sids[ni]
-		if _loaded_sectors.has(sid) or _pending_loads.has(sid):
-			continue
+		if _loaded_sectors.has(sid) or _pending_loads.has(sid): continue
 		var bp: String = str(_road_graph.get_sector_meta(sid).get("baked_path", "")).strip_edges()
 		if not _force_procedural and not bp.is_empty() and ResourceLoader.exists(bp):
 			if ResourceLoader.load_threaded_request(bp, "PackedScene") == OK:
-				_pending_loads[sid] = bp
-				continue
+				_pending_loads[sid] = bp; continue
 		_mount_procedural_sector(sid)
-
 
 func _is_sector_in_window(sector_id: String) -> bool:
 	var idx: int = _road_graph.get_sector_index(sector_id)
 	return idx >= 0 and abs(idx - _active_sector_idx) <= 1
 
-
 func _unload_out_of_window_sectors() -> void:
 	for sid: String in _loaded_order.duplicate():
-		if not _is_sector_in_window(sid):
-			_free_sector(sid)
+		if not _is_sector_in_window(sid): _free_sector(sid)
 	for sid_v: Variant in _pending_loads.keys().duplicate():
 		var sid: String = str(sid_v)
 		if not _is_sector_in_window(sid):
-			var ppath: String = str(_pending_loads[sid])
-			_pending_loads.erase(sid)
-			_drain_pending_load(ppath)
-
+			var ppath: String = str(_pending_loads[sid]); _pending_loads.erase(sid); _drain_pending_load(ppath)
 
 static func _drain_pending_load(path: String) -> void:
-	if path.is_empty():
-		return
+	if path.is_empty(): return
 	var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
 	if st == ResourceLoader.THREAD_LOAD_LOADED or st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		var _discarded: Resource = ResourceLoader.load_threaded_get(path)
-		_discarded = null
-
+		var _discarded: Resource = ResourceLoader.load_threaded_get(path); _discarded = null
 
 func _enforce_window_limit() -> void:
 	while _loaded_order.size() > _GC.SECTOR_MAX_LOADED_WINDOW:
 		var furthest: String = ""; var worst: int = -1
 		for sid: String in _loaded_order:
 			var d: int = abs(_road_graph.get_sector_index(sid) - _active_sector_idx)
-			if d > worst:
-				worst = d; furthest = sid
-		if furthest.is_empty():
-			break
+			if d > worst: worst = d; furthest = sid
+		if furthest.is_empty(): break
 		_free_sector(furthest)
-
 
 func _free_sector(sector_id: String) -> void:
 	if _loaded_sectors.has(sector_id):
 		var n: Node3D = _loaded_sectors[sector_id] as Node3D
 		if n != null and is_instance_valid(n):
-			if n.get_parent() != null:
-				n.get_parent().remove_child(n)
+			if n.get_parent() != null: n.get_parent().remove_child(n)
 			n.free()
 		_loaded_sectors.erase(sector_id)
 	_loaded_order.erase(sector_id); _sector_lamps.erase(sector_id); _sector_stats.erase(sector_id)
@@ -441,6 +420,7 @@ func _apply_all_material_uniforms() -> void:
 	_apply_origin_offset_uniforms()
 
 func _apply_origin_offset_uniforms() -> void:
+	_road_mats.set_world_origin_offset(route_world_offset)
 	for k: String in ["terrain_4l", "river_water", "horizon_25d"]:
 		var m: Material = _map_mats.get(k, null) as Material
 		if m is ShaderMaterial:

@@ -19,6 +19,18 @@ const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = [
 	"port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil",
 	"shrub_", "flower_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole",
 ]
+const SHADOW_NEVER_KEYWORDS: PackedStringArray = [
+	"belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "alley_shophouse",
+	"river_barge", "buoy", "motorbike", "cafe_set", "planter_curb", "utility_cabinet",
+	"bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall",
+	"sign_ped", "sign_urban", "clearance_sign", "billboard_frame", "billboard_safety",
+	"twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm",
+]
+const SHADOW_HIGH_KEYWORDS: PackedStringArray = [
+	"shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom",
+	"fuel_canopy", "toll_canopy", "port_office", "container_stack",
+	"service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "bus_stop_shelter",
+]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
 
 # Re-exported catalog constants for backwards compatibility with callers/tests
@@ -154,7 +166,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 			elif atype == "street_lamp" or (atype.contains("utility_pole") and (i % 2) == 0): lamp_positions.append(xf.origin + Vector3(0.0, 7.6, 0.0))
 			elif atype.contains("median_lamp") and (i % 2) == 0: lamp_positions.append(xf.origin + Vector3(0.0, 8.4, 0.0))
 			elif atype.contains("highmast_floodlight"): lamp_positions.append(xf.origin + Vector3(0.0, 11.5, 0.0))
-		var vis_r: float = _resolve_vis_range(atype); var sh_m := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var vis_r: float = _resolve_vis_range(atype); var sh_m: GeometryInstance3D.ShadowCastingSetting = resolve_batch_shadow_mode(atype, "high")
 		var ckeys: Array = chunks.keys(); ckeys.sort()
 		for ck_v: Variant in ckeys:
 			var ck_s: String = str(ck_v); var ch: Dictionary = chunks[ck_s] as Dictionary
@@ -439,6 +451,14 @@ static func _is_building_type(atype: String) -> bool:
 	if atype.contains("parked_") or atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_") or atype.begins_with("prop_") or atype.contains("treeline"): return false
 	return _matches_any(atype, _Catalog.BUILDING_KEYWORDS)
 static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.NO_COLLIDER_KEYWORDS)
+static func resolve_batch_shadow_mode(atype: String, shadow_tier: String) -> GeometryInstance3D.ShadowCastingSetting:
+	var tier: String = shadow_tier.strip_edges().to_lower()
+	if tier != "high" and tier != "medium": return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var k: String = atype.strip_edges().to_lower()
+	if k.is_empty() or _matches_any(k, SHADOW_NEVER_KEYWORDS): return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if k.begins_with("tree_") or k.contains("palm"): return GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if tier == "high" and _matches_any(k, SHADOW_HIGH_KEYWORDS): return GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 static func _is_mirror_culled_batch(atype: String, vis_r: float) -> bool:
 	return is_equal_approx(vis_r, VIS_RANGE_BELT3_M) or _matches_any(atype, MIRROR_CULLED_BATCH_KEYWORDS)
 static func _is_bridge_river_vis(n: String) -> bool: return _matches_any(n, _Catalog.BRIDGE_RIVER_VIS_KEYWORDS)

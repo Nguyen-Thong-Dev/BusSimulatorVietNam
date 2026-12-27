@@ -29,10 +29,12 @@ const VISUAL_MASK_MIRROR_CAM: int = VISUAL_LAYER_WORLD
 # --- Budgets, Target Engine & Drivetrain Constants (TECH_CONTRACTS.md Section 3) ---
 const TARGET_ENGINE_VERSION: String = "4.7.2"
 const MAX_DRAW_CALLS_MOBILE: int = 350
+const MAX_DRAW_CALLS_HIGH_MOBILE: int = 400
 const MAX_PRIMITIVES_1P_MOBILE: int = 280000
 const MAX_VRAM_720P_MB: float = 210.0
 const MAX_PRIMITIVES_1P_WORLD_V2: int = 360000
 const MAX_VRAM_720P_WORLD_V2_MB: float = 230.0
+const SHADOW_CASTER_NEAR_RANGE_M: float = 106.0
 const BASE_PACKAGE_TARGET_MB: int = 150
 const SIZE_GREEN_MAX_MB: int = 100
 const SIZE_AMBER_MAX_MB: int = 125

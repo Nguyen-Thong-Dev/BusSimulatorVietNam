@@ -6,10 +6,13 @@
 ---
 
 ## Open Defects
-*(0 open `P0`, 0 open `P1`, 19 non-blocking `P2` items — `BSVN-022-SEG01-REALISM` / `v0.2.2` Build `27` + `pack_rt01_saigon_dalat.pck` received unanimous 3-Pillar Read-Only QA Sign-Off: **`PASS` / `PASS_WITH_P2` / `PASS`**!)*
+*(0 open `P0`, 0 open `P1`, 22 non-blocking `P2` items — `BSVN-0128-TOE3-GRAPHICS` / `v0.1.28` Build `28` + `pack_rt01_saigon_dalat.pck` `v0.2.3` received unanimous Round 1 3-Pillar Read-Only QA Sign-Off: **`PASS_WITH_P2` / `PASS` / `PASS`**!)*
 
 | ID | Sev | Found In | Owner | Summary | Status |
 | :--- | :---: | :--- | :--- | :--- | :---: |
+| `AUDIT-V0128-P2-01` | `P2` | `v0.1.28-qa1` | `eng-ux-av` | `shaders/vn_windshield_fx.gdshader:122-123` uses `atan(dl.y, dl.x + 0.0001)` instead of explicit radius guard `(rl > 1e-4) ? atan(dl.y, dl.x) : 0.0` matching `vn_tropical_sky.gdshader` (`0` live artifacts; harden in next shader pass) | OPEN |
+| `AUDIT-V0128-P2-02` | `P2` | `v0.1.28-qa1` | `eng-ux-av` / Producer | 3 inline comments (`EnvQualityAA.gd:154` & `test_v0128_toe3_graphics_pbr.gd:206` say `118 m` vs runtime `106.0 m`; `test_v0128:139` says `# CHECK 4` above Check 3); `ARCHITECTURE_MAP.md` counts synced at `v0.1.28` wrap-up | OPEN |
+| `AUDIT-V0128-P2-03` | `P2` | `v0.1.28-qa1` | Producer | `docs/studio/contracts/ui_av.md` is `39,979 B` (`981 B` below CI `40 KiB` cap); archive older `v0.1.18..v0.1.24` UI/AV sections before adding Section 14 | OPEN |
 | `BUG-V022-P2-02` | `P2` | `v0.2.2-qa1` | `eng-world-traffic` / `art-blender-lead` | From high aerial elevation (`+44 m`) over Km 02, pale misty `HorizonMidRibbon` (`river_forest` band) shows light-grey contrast over darker olive DEM grass behind it (clean at normal 1P/3P driving height) | OPEN |
 | `BUG-V022-P2-03` | `P2` | `v0.2.2-qa1` | `ld-route-designer` | Minor stepped concrete seam between two adjacent off-road `paved_lots` polygons on eastern ICD Tan Van quay apron (`0` drivable road impact) | OPEN |
 | `BUG-V021-P2-02` | `P2` | `v0.2.1-qa1` | `art-blender-lead` / `ld-route-designer` | Minor thin roof-awning strip on `kit_vn_bienhoa_commercial_2f_corner` & peripheral Stage 1-2 off-corridor Belt 2-3 DEM slope seating polish (`0` gameplay/drivable impact; riverbank groves re-seated in R2) | OPEN |

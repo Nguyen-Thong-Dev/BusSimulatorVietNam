@@ -1,31 +1,31 @@
 shader_type sky;
 
-// Vietnamese Tropical Photographic Sky Shader (v0.1.14, Forward Mobile Metal/Vulkan Safe)
+// Vietnamese Tropical Photographic Sky Shader (v0.1.28, Forward Mobile Metal/Vulkan Safe)
 // - 2K equirectangular cloud panorama (or drop-in 2K HDRI) with gentle yaw drift
-// - AgX-calibrated sky vibrancy & crisp sunlit tropical blue sky on camera view pass
-// - Physical ground-bounce radiance separation inside AT_CUBEMAP_PASS (replaces steel-blue
-//   lower hemisphere with warm-neutral earth/asphalt bounce & moderates sky IBL blue cast)
+// - AgX-calibrated crisp azure camera sky & clean physical sun disc/halo
+// - Physical ground-bounce radiance separation inside AT_CUBEMAP_PASS (replaces lower
+//   hemisphere with dark neutral asphalt/earth bounce & moderates sky IBL blue cast)
 // - Crisp physical sun/moon disc & Mie scattering aligned with LIGHT0_DIRECTION
-// - Smooth atmospheric horizon haze blend matching Environment.fog_light_color
+// - Tight atmospheric horizon haze blend matching Environment.fog_light_color
 // - Dynamic wet-weather overcast desaturation & ADR-0004 AgX highlight ceiling guard
 
 uniform sampler2D sky_panorama : source_color, filter_linear, repeat_enable;
 uniform float cloud_drift_speed = 0.0022;
 uniform float sky_yaw_offset = 0.0;
-uniform float sky_energy = 1.08;
+uniform float sky_energy = 1.12;
 uniform vec3 sky_tint : source_color = vec3(1.0, 1.0, 1.0);
-uniform vec3 zenith_tint : source_color = vec3(1.0, 1.0, 1.0);
-uniform float zenith_tint_strength = 0.0;
-uniform float sky_vibrancy = 1.14;
-uniform vec3 horizon_haze_color : source_color = vec3(0.62, 0.75, 0.88);
-uniform float horizon_haze_strength = 0.24;
-uniform vec3 sun_disc_color : source_color = vec3(1.0, 0.95, 0.85);
-uniform float sun_disc_size = 0.017;
-uniform float sun_halo_strength = 0.30;
+uniform vec3 zenith_tint : source_color = vec3(0.70, 0.88, 1.18);
+uniform float zenith_tint_strength = 0.22;
+uniform float sky_vibrancy = 1.18;
+uniform vec3 horizon_haze_color : source_color = vec3(0.46, 0.66, 0.89);
+uniform float horizon_haze_strength = 0.12;
+uniform vec3 sun_disc_color : source_color = vec3(1.0, 0.95, 0.84);
+uniform float sun_disc_size = 0.016;
+uniform float sun_halo_strength = 0.28;
 uniform float wetness_overcast = 0.0;
-uniform float highlight_ceiling = 2.45;
-uniform vec3 cubemap_ground_color : source_color = vec3(0.40, 0.39, 0.36);
-uniform float cubemap_blue_balance = 0.42;
+uniform float highlight_ceiling = 2.55;
+uniform vec3 cubemap_ground_color : source_color = vec3(0.24, 0.23, 0.21);
+uniform float cubemap_blue_balance = 0.30;
 
 const float INV_TAU = 0.15915494309;
 const float INV_PI = 0.31830988618;
@@ -80,15 +80,15 @@ void sky() {
 			float sun_cos = clamp(dot(dir, sun_dir), -1.0, 1.0);
 			float sun_angle = acos(sun_cos);
 			float disc_r = max(sun_disc_size, 0.004);
-			float disc_mask = 1.0 - smoothstep(disc_r * 0.45, disc_r * 1.12, sun_angle);
-			float inner_halo = pow(max(sun_cos, 0.0), 96.0);
-			float outer_halo = pow(max(sun_cos, 0.0), 10.0);
+			float disc_mask = 1.0 - smoothstep(disc_r * 0.42, disc_r * 1.08, sun_angle);
+			float inner_halo = pow(max(sun_cos, 0.0), 112.0);
+			float outer_halo = pow(max(sun_cos, 0.0), 12.0);
 
-			float disc_gain = AT_CUBEMAP_PASS ? 0.42 : 1.55;
+			float disc_gain = AT_CUBEMAP_PASS ? 0.45 : 1.65;
 			vec3 sun_contrib = sun_disc_color * (
 				disc_mask * disc_gain
-				+ inner_halo * (0.44 * sun_halo_strength)
-				+ outer_halo * (0.16 * sun_halo_strength)
+				+ inner_halo * (0.46 * sun_halo_strength)
+				+ outer_halo * (0.15 * sun_halo_strength)
 			);
 			col += sun_contrib * above_horizon * overcast_sun_atten;
 		}
@@ -97,26 +97,26 @@ void sky() {
 	// Apply cool humid overcast desaturation when wet after rain.
 	if (wet > 0.001) {
 		float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-		vec3 cool_overcast = vec3(luma) * vec3(0.88, 0.93, 1.00);
-		col = mix(col, cool_overcast, wet * 0.34);
-		col *= mix(1.0, 0.90, wet);
+		vec3 cool_overcast = vec3(luma) * vec3(0.86, 0.92, 1.00);
+		col = mix(col, cool_overcast, wet * 0.38);
+		col *= mix(1.0, 0.88, wet);
 	}
 
-	// Smooth atmospheric horizon haze band so distant terrain & exponential fog merge cleanly.
-	// Suppress blue lower_haze in AT_CUBEMAP_PASS so lower hemisphere carries ground bounce.
-	float haze_band = 1.0 - smoothstep(0.0, 0.13, abs(dir.y));
-	float lower_haze = AT_CUBEMAP_PASS ? 0.0 : ((1.0 - smoothstep(-0.18, 0.02, dir.y)) * 0.30);
-	float eff_haze_strength = clamp(horizon_haze_strength + wet * 0.15, 0.0, 0.85);
-	float haze_mix = clamp((haze_band + lower_haze) * eff_haze_strength, 0.0, 0.86);
+	// Tight atmospheric horizon haze band so lower sky stays crisp azure while merging cleanly into fog.
+	// Suppress lower_haze in AT_CUBEMAP_PASS so lower hemisphere carries dark neutral ground bounce.
+	float haze_band = 1.0 - smoothstep(0.0, 0.10, abs(dir.y));
+	float lower_haze = AT_CUBEMAP_PASS ? 0.0 : ((1.0 - smoothstep(-0.16, 0.02, dir.y)) * 0.22);
+	float eff_haze_strength = clamp(horizon_haze_strength + wet * 0.18, 0.0, 0.85);
+	float haze_mix = clamp((haze_band + lower_haze) * eff_haze_strength, 0.0, 0.82);
 	col = mix(col, horizon_haze_color, haze_mix);
 
-	// Neutralize excess blue sky irradiance and replace steel-blue lower panorama hemisphere
-	// with realistic neutral asphalt/earth ground bounce for Sky Ambient IBL & ReflectionProbe.
+	// Neutralize excess blue sky irradiance and replace lower panorama hemisphere
+	// with realistic dark asphalt/earth ground bounce for Sky Ambient IBL & ReflectionProbe.
 	if (AT_CUBEMAP_PASS) {
 		float cm_luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
 		col = mix(col, vec3(cm_luma) * vec3(1.01, 1.00, 0.97), clamp(cubemap_blue_balance, 0.0, 0.85));
-		float ground_mask = 1.0 - smoothstep(-0.14, 0.02, dir.y);
-		vec3 ground_bounce = cubemap_ground_color * mix(1.0, 0.84, wet);
+		float ground_mask = 1.0 - smoothstep(-0.12, 0.02, dir.y);
+		vec3 ground_bounce = cubemap_ground_color * mix(1.0, 0.82, wet);
 		col = mix(col, ground_bounce, ground_mask);
 	}
 

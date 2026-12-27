@@ -31,6 +31,8 @@ const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"
 const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
 const SHADER_HORIZON_25D: String = "res://shaders/vn_horizon_25d.gdshader"
+const SHADER_ROAD_MARKINGS: String = "res://shaders/vn_road_markings.gdshader"
+const SHADER_WINDSHIELD_FX: String = "res://shaders/vn_windshield_fx.gdshader"
 const TMP_5SEC_DIR: String = "user://test_v020_5sec"
 const REST_BAY_POS: Vector3 = Vector3(46.89, 19.32, 2.29); const REST_BAY_YAW: float = -0.6242
 const GARA_BAY_POS: Vector3 = Vector3(750.14, 3.15, -1223.92); const GARA_BAY_YAW: float = -0.6242
@@ -449,11 +451,13 @@ func _run_all() -> void:
 					await process_frame; max_dc = maxi(max_dc, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))); max_prims = maxi(max_prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 		var mat_mis: int = int(bus_ctrl.call("count_material_attribute_mismatches"))
 		var prim_cap: int = GameConstants.MAX_PRIMITIVES_1P_WORLD_V2
-		var vulkan_ok: bool = is_headless or (max_dc > 0 and max_dc < GameConstants.MAX_DRAW_CALLS_MOBILE and max_prims > 0 and max_prims <= prim_cap)
-		if not is_headless: print("  [INFO] Live Vulkan rt01 peak metrics: draw_calls=%d (<%d) | 1p_prims=%d (<=%d) | river_vr=%.1f" % [max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, prim_cap, rw_mi.visibility_range_end if rw_mi != null else -1.0])
+		var active_q: String = str(env_l.call("get_graphics_quality")) if env_l != null else "medium"
+		var dc_cap: int = GameConstants.MAX_DRAW_CALLS_HIGH_MOBILE if active_q == "high" else GameConstants.MAX_DRAW_CALLS_MOBILE
+		var vulkan_ok: bool = is_headless or (max_dc > 0 and max_dc <= dc_cap and max_prims > 0 and max_prims <= prim_cap)
+		if not is_headless: print("  [INFO] Live Vulkan rt01 peak metrics (%s): draw_calls=%d (<=%d) | 1p_prims=%d (<=%d) | river_vr=%.1f" % [active_q, max_dc, dc_cap, max_prims, prim_cap, rw_mi.visibility_range_end if rw_mi != null else -1.0])
 		c9_ok = presets_ok and river_unclipped and vulkan_ok and mat_mis == 0
-		c9_diag = "presets=%s river=%s headless=%s dc=%d(<%d) prims=%d(<=%d) mat_mis=%d" % [
-			str(presets_ok), str(river_unclipped), str(is_headless), max_dc, GameConstants.MAX_DRAW_CALLS_MOBILE, max_prims, prim_cap, mat_mis
+		c9_diag = "presets=%s river=%s headless=%s q=%s dc=%d(<=%d) prims=%d(<=%d) mat_mis=%d" % [
+			str(presets_ok), str(river_unclipped), str(is_headless), active_q, max_dc, dc_cap, max_prims, prim_cap, mat_mis
 		]
 
 	# Clean teardown of Main.tscn before booting MainMenu.tscn
@@ -514,11 +518,11 @@ func _run_all() -> void:
 	menu_ps = null
 	_check("Check 7: FreeDrivePickerDialog switches rt00 (4 zones) -> rt01 (4 bilingual zones) cleanly", c7_ok, c7_diag)
 
-	# CHECK 8: ShaderPrewarmer (71 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown & vn_horizon_25d)
+	# CHECK 8: ShaderPrewarmer (73 Shaders incl. vn_terrain_splat_4l, vn_river_water, vn_traffic_countdown, vn_horizon_25d, vn_road_markings & vn_windshield_fx)
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
-	var has_a: bool = false; var has_t: bool = false; var has_t4: bool = false; var has_rw: bool = false; var has_tc: bool = false; var has_h25: bool = false
+	var has_a: bool = false; var has_t: bool = false; var has_t4: bool = false; var has_rw: bool = false; var has_tc: bool = false; var has_h25: bool = false; var has_rm: bool = false; var has_wf: bool = false
 	for mat: Material in cat:
 		if mat is ShaderMaterial and (mat as ShaderMaterial).shader != null:
 			var sp: String = (mat as ShaderMaterial).shader.resource_path
@@ -528,16 +532,18 @@ func _run_all() -> void:
 			elif sp == SHADER_RIVER_WATER: has_rw = true
 			elif sp == SHADER_TRAFFIC_COUNTDOWN: has_tc = true
 			elif sp == SHADER_HORIZON_25D: has_h25 = true
+			elif sp == SHADER_ROAD_MARKINGS: has_rm = true
+			elif sp == SHADER_WINDSHIELD_FX: has_wf = true
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 71 Forward Mobile shaders incl. terrain_4l, river_water, countdown & horizon_25d",
-		cat_cnt == 71 and tot_cnt == 71 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25,
-		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25)]
+		"Check 8: ShaderPrewarmer builds 73 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings & windshield_fx",
+		cat_cnt == 73 and tot_cnt == 73 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
+		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s markings=%s windshield=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25), str(has_rm), str(has_wf)]
 	)
 
 	# CHECK 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard
-	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<350 DC, <=360k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
+	_check("Check 9: Multi-Time (Day/Sunset/Night/Wet) & Live Vulkan Budget Guard (<=tier DC cap, <=360k 1P Prims, 0 mismatches)", c9_ok, c9_diag)
 
 	# CHECK 10: ProfileState Restore & Zero Orphan Node Leaks Across rt01 + MainMenu Lifecycle
 	if ps != null:

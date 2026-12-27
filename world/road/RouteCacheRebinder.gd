@@ -32,7 +32,8 @@ func mount_baked_route_cache(
 	total_length_m: float,
 	mats: _Mats,
 	guardrails_signs: _Guardrails,
-	out_state: Dictionary
+	out_state: Dictionary,
+	shadow_tier: String = "high"
 ) -> bool:
 	var loaded: Resource = ResourceLoader.load(baked_path, "PackedScene")
 	if not (loaded is PackedScene):
@@ -96,6 +97,7 @@ func mount_baked_route_cache(
 
 	guardrails_signs.clear()
 	_rebind_baked_world_tree(world_root, mats, guardrails_signs)
+	apply_selective_shadows_to_tree(world_root, shadow_tier)
 
 	var raw_lamp_pos: Variant = world_root.get_meta("bsvn_lamp_positions", PackedVector3Array())
 	if (
@@ -158,3 +160,52 @@ func _rebind_baked_world_tree(node: Node, mats: _Mats, guardrails_signs: _Guardr
 
 	for child: Node in node.get_children():
 		_rebind_baked_world_tree(child, mats, guardrails_signs)
+
+
+static func resolve_effective_shadow_tier(graphics_quality: String, shadow_mode: String) -> String:
+	var gq: String = graphics_quality.strip_edges().to_lower()
+	var sm: String = shadow_mode.strip_edges().to_lower()
+	if sm == "off" or sm == "low" or gq == "low":
+		return "low"
+	if gq == "medium" or sm == "medium":
+		return "medium"
+	return "high"
+
+
+static func resolve_legacy_prop_shadow_mode(
+	node_name: String,
+	prop_type: String,
+	shadow_tier: String
+) -> GeometryInstance3D.ShadowCastingSetting:
+	var tier: String = shadow_tier.strip_edges().to_lower()
+	if tier != "high" and tier != "medium":
+		return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var nm: String = node_name.strip_edges()
+	var pt: String = prop_type.strip_edges().to_lower()
+	if nm.begins_with("MM_tree_") or nm.begins_with("MM_palm_") or pt.begins_with("tree_") or pt.contains("palm"):
+		return GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if tier == "high":
+		if (
+			nm.begins_with("MM_street_lamp")
+			or nm.begins_with("MM_terminal_canopy")
+			or nm.begins_with("MM_toll")
+			or nm.begins_with("MM_building")
+			or pt == "street_lamp"
+			or pt == "terminal_canopy"
+			or pt.contains("toll")
+			or pt.contains("building")
+		):
+			return GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func apply_selective_shadows_to_tree(node: Node, shadow_tier: String) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is MultiMeshInstance3D:
+		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+		var pt: String = str(mmi.get_meta("bsvn_prop_type", ""))
+		if not pt.is_empty() or mmi.name.begins_with("MM_"):
+			mmi.cast_shadow = resolve_legacy_prop_shadow_mode(mmi.name, pt, shadow_tier)
+	for child: Node in node.get_children():
+		apply_selective_shadows_to_tree(child, shadow_tier)

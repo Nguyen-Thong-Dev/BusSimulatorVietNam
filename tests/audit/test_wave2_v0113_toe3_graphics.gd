@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		(cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
+		(cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -454,10 +454,11 @@ func _run_all() -> void:
 		and env.ambient_light_sky_contribution >= 0.45
 		and env.ambient_light_sky_contribution <= 0.65
 		and day_amb_neutral_ok
-		and env.ambient_light_energy >= 0.35
+		and env.ambient_light_energy >= 0.24
 		and env.ambient_light_energy <= 0.46
 		and env.fog_enabled
-		and env.fog_aerial_perspective >= 0.60
+		and env.fog_aerial_perspective >= 0.35
+		and env.fog_aerial_perspective <= 0.65
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
 		and env.adjustment_saturation >= 1.05
@@ -465,7 +466,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2a: DAY (high) AgX, Neutral Sky+Fill Ambient (sky_c [0.45..0.65], warm neutral color, energy [0.35..0.46]), Fog AP>=0.60, Adjustments>=1.05, Screen Glow",
+		"Check 2a: DAY (high) AgX, Crisp Sky+Fill Ambient (sky_c [0.45..0.65], warm neutral color, energy [0.24..0.46]), Fog AP [0.35..0.65], Adjustments>=1.05, Screen Glow",
 		day_env_ok,
 		"tm=%d amb_src=%d sky_c=%.2f amb_col=(%.2f,%.2f,%.2f) amb_e=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -501,18 +502,18 @@ func _run_all() -> void:
 
 	var sun_high_ok: bool = (
 		sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		and sun.directional_shadow_max_distance >= 65.0
-		and sun.directional_shadow_max_distance <= 75.0
+		and sun.directional_shadow_max_distance >= 105.0
+		and sun.directional_shadow_max_distance <= 125.0
 		and sun.directional_shadow_blend_splits
-		and sun.shadow_bias >= 0.04
-		and sun.shadow_bias <= 0.06
-		and sun.light_energy >= 1.45
-		and sun.light_energy <= 1.75
+		and sun.shadow_bias >= 0.025
+		and sun.shadow_bias <= 0.05
+		and sun.light_energy >= 1.90
+		and sun.light_energy <= 2.35
 		and sun.rotation_degrees.x >= -45.0
 		and sun.rotation_degrees.x <= -35.0
 	)
 	_check(
-		"Check 2b: SunMoonLight DAY PSSM 2 Splits, max_dist [65..75], blend_splits, bias [0.04..0.06], energy [1.45..1.75], pitch [-45..-35]",
+		"Check 2b: SunMoonLight DAY PSSM 2 Splits, max_dist [105..125], blend_splits, bias [0.025..0.05], energy [1.90..2.35], pitch [-45..-35]",
 		sun_high_ok,
 		"mode=%d max_d=%.1f blend=%s bias=%.3f energy=%.2f pitch=%.1f" % [
 			sun.directional_shadow_mode, sun.directional_shadow_max_distance,
@@ -530,7 +531,8 @@ func _run_all() -> void:
 		and env.ambient_light_sky_contribution >= 0.55
 		and env.ambient_light_sky_contribution <= 0.75
 		and env.fog_enabled
-		and env.fog_aerial_perspective >= 0.65
+		and env.fog_aerial_perspective >= 0.40
+		and env.fog_aerial_perspective <= 0.65
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
 		and env.adjustment_saturation >= 1.05
@@ -538,7 +540,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2c: SUNSET AgX, Sky Ambient (sky_c [0.55..0.75]), Fog AP>=0.65, Adjustments>=1.05, Screen Glow",
+		"Check 2c: SUNSET AgX, Sky Ambient (sky_c [0.55..0.75]), Fog AP [0.40..0.65], Adjustments>=1.05, Screen Glow",
 		sunset_ok,
 		"tm=%d amb_src=%d sky_c=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -581,8 +583,8 @@ func _run_all() -> void:
 	var med_glow_ok: bool = _env_glow_in_toe3_band(env)
 	var med_sun_ok: bool = (
 		sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		and sun.directional_shadow_max_distance >= 65.0
-		and sun.directional_shadow_max_distance <= 75.0
+		and sun.directional_shadow_max_distance >= 105.0
+		and sun.directional_shadow_max_distance <= 125.0
 	)
 	env_l.call("apply_graphics_quality", "low")
 	await process_frame
@@ -612,7 +614,8 @@ func _run_all() -> void:
 		and env.ambient_light_sky_contribution >= 0.45
 		and env.ambient_light_sky_contribution <= 0.65
 		and env.fog_enabled
-		and env.fog_aerial_perspective >= 0.60
+		and env.fog_aerial_perspective >= 0.35
+		and env.fog_aerial_perspective <= 0.65
 		and env.adjustment_enabled
 		and env.adjustment_contrast >= 1.05
 		and env.adjustment_saturation >= 1.00
@@ -620,7 +623,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2f: wet_after_rain preserves AgX, Balanced Sky Ambient [0.45..0.65], Fog AP>=0.60, Adjustments & Screen Glow",
+		"Check 2f: wet_after_rain preserves AgX, Balanced Sky Ambient [0.45..0.65], Fog AP [0.35..0.65], Adjustments & Screen Glow",
 		wet_env_ok,
 		"wet=%s tm=%d sky_c=%.2f fog=%s ap=%.2f c=%.2f s=%.2f glow=%s" % [
 			str(wet_active), env.tonemap_mode, env.ambient_light_sky_contribution,

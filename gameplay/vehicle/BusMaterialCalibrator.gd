@@ -5,29 +5,13 @@ extends RefCounted
 # (v0.1.14 Anti-Blue-Veil), preserves authored Cockpit v2 PBR (mat_cpv2_*), procedural grain normal,
 # selective SteeringWheel shadows, VISUAL_LAYER_* masks, 0 mismatches, BusReflectionProbe & Bi-LED.
 
+const WINDSHIELD_FX_SHADER_PATH: String = "res://shaders/vn_windshield_fx.gdshader"
+
 const COCKPIT_NODE_NAMES: Array[String] = [
-	"Cockpit_Interior",
-	"Dash_Trim_Inlay",
-	"SteeringWheel",
-	"Stalk_Left",
-	"Stalk_Right",
-	"Pedal_Gas",
-	"Pedal_Brake",
-	"GearLever",
-	"ParkingBrakeLever",
-	"Needle_Speed",
-	"Needle_RPM",
-	"Dash_LCD_Surface",
-	"Dash_Backlight",
-	"Btn_Headlights",
-	"Btn_HighBeam",
-	"Btn_Hazard",
-	"Btn_Wiper",
-	"Btn_DoorFront",
-	"Btn_DoorMid",
-	"Btn_ParkingBrake",
-	"Btn_Retarder",
-	"Seat_Driver",
+	"Cockpit_Interior", "Dash_Trim_Inlay", "SteeringWheel", "Stalk_Left", "Stalk_Right",
+	"Pedal_Gas", "Pedal_Brake", "GearLever", "ParkingBrakeLever", "Needle_Speed", "Needle_RPM",
+	"Dash_LCD_Surface", "Dash_Backlight", "Btn_Headlights", "Btn_HighBeam", "Btn_Hazard",
+	"Btn_Wiper", "Btn_DoorFront", "Btn_DoorMid", "Btn_ParkingBrake", "Btn_Retarder", "Seat_Driver",
 ]
 
 var _shared_livery_material: StandardMaterial3D = null
@@ -53,6 +37,15 @@ var _headlight_l: SpotLight3D = null
 var _headlight_r: SpotLight3D = null
 var _cabin_light_driver: OmniLight3D = null
 var _cabin_light_passenger: OmniLight3D = null
+var _cockpit_day_fill: OmniLight3D = null
+var _windshield_fx_node: MeshInstance3D = null
+var _windshield_fx_mesh: ArrayMesh = null
+var _windshield_fx_mat: ShaderMaterial = null
+var _ws_last_wet: float = -1.0
+var _ws_last_ang: float = -1.0
+var _ws_last_lvl: int = -1
+var _ws_last_clr: float = -1.0
+var _ws_last_nf: float = -1.0
 
 
 func cleanup() -> void:
@@ -61,56 +54,47 @@ func cleanup() -> void:
 		_procedural_cabin_grain_normal.noise = null
 		_procedural_cabin_grain_normal = null
 	_default_livery_texture = null
-	if _contact_shadow_mat != null:
-		_contact_shadow_mat.albedo_texture = null
-	_contact_shadow_mat = null
-	_contact_shadow = null
-	if _reflection_probe != null and is_instance_valid(_reflection_probe):
-		_reflection_probe.visible = false
-	_reflection_probe = null
-	_headlight_l = null
-	_headlight_r = null
-	if _cabin_light_driver != null and is_instance_valid(_cabin_light_driver):
-		_cabin_light_driver.visible = false
-		_cabin_light_driver.light_energy = 0.0
-	_cabin_light_driver = null
-	if _cabin_light_passenger != null and is_instance_valid(_cabin_light_passenger):
-		_cabin_light_passenger.visible = false
-		_cabin_light_passenger.light_energy = 0.0
-	_cabin_light_passenger = null
+	if _contact_shadow_mat != null: _contact_shadow_mat.albedo_texture = null
+	_contact_shadow_mat = null; _contact_shadow = null
+	if _reflection_probe != null and is_instance_valid(_reflection_probe): _reflection_probe.visible = false
+	_reflection_probe = null; _headlight_l = null; _headlight_r = null
+	for ol: OmniLight3D in [_cabin_light_driver, _cabin_light_passenger, _cockpit_day_fill]:
+		if ol != null and is_instance_valid(ol):
+			ol.visible = false
+			ol.light_energy = 0.0
+	_cabin_light_driver = null; _cabin_light_passenger = null; _cockpit_day_fill = null
+	_release_windshield_fx(false)
 
+func _release_windshield_fx(free_node: bool) -> void:
+	if _windshield_fx_node != null and is_instance_valid(_windshield_fx_node):
+		_windshield_fx_node.visible = false
+		_windshield_fx_node.material_override = null
+		_windshield_fx_node.mesh = null
+		if free_node:
+			var prev_p: Node = _windshield_fx_node.get_parent()
+			if prev_p != null: prev_p.remove_child(_windshield_fx_node)
+			_windshield_fx_node.free()
+	if _windshield_fx_mat != null: _windshield_fx_mat.shader = null
+	_windshield_fx_mat = null; _windshield_fx_mesh = null; _windshield_fx_node = null
+	_ws_last_wet = -1.0; _ws_last_ang = -1.0; _ws_last_lvl = -1; _ws_last_clr = -1.0; _ws_last_nf = -1.0
 
 func clear_livery_bindings() -> void:
-	for i: int in range(_livery_bound_meshes.size()):
-		var mi: MeshInstance3D = _livery_bound_meshes[i]
-		if mi != null and is_instance_valid(mi):
-			mi.set_surface_override_material(_livery_bound_surfaces[i], null)
-	_livery_bound_meshes.clear()
-	_livery_bound_surfaces.clear()
-	for i: int in range(_calibrated_override_meshes.size()):
-		var cmi: MeshInstance3D = _calibrated_override_meshes[i]
-		if cmi != null and is_instance_valid(cmi):
-			cmi.set_surface_override_material(_calibrated_override_surfaces[i], null)
-	_calibrated_override_meshes.clear()
-	_calibrated_override_surfaces.clear()
-	for i: int in range(_cabin_led_meshes.size()):
-		var lmi: MeshInstance3D = _cabin_led_meshes[i]
-		if lmi != null and is_instance_valid(lmi):
-			lmi.set_surface_override_material(_cabin_led_surfaces[i], null)
-	_cabin_led_meshes.clear()
-	_cabin_led_surfaces.clear()
-	if _shared_trim_black_mat != null:
-		_shared_trim_black_mat.normal_texture = null
-	if _shared_dash_vinyl_mat != null:
-		_shared_dash_vinyl_mat.normal_texture = null
-	if _shared_dash_trim_mat != null:
-		_shared_dash_trim_mat.albedo_texture = null
-	_shared_livery_material = null
-	_shared_trim_black_mat = null
-	_shared_dash_vinyl_mat = null
-	_shared_dash_trim_mat = null
-	_shared_glass_windshield_mat = null
-	_shared_glass_tinted_mat = null
+	for pair: Array in [
+		[_livery_bound_meshes, _livery_bound_surfaces],
+		[_calibrated_override_meshes, _calibrated_override_surfaces],
+		[_cabin_led_meshes, _cabin_led_surfaces],
+	]:
+		var meshes: Array = pair[0] as Array
+		var surfs: PackedInt32Array = pair[1] as PackedInt32Array
+		for i: int in range(meshes.size()):
+			var mi: MeshInstance3D = meshes[i] as MeshInstance3D
+			if mi != null and is_instance_valid(mi): mi.set_surface_override_material(surfs[i], null)
+		meshes.clear(); surfs.clear()
+	if _shared_trim_black_mat != null: _shared_trim_black_mat.normal_texture = null
+	if _shared_dash_vinyl_mat != null: _shared_dash_vinyl_mat.normal_texture = null
+	if _shared_dash_trim_mat != null: _shared_dash_trim_mat.albedo_texture = null
+	_shared_livery_material = null; _shared_trim_black_mat = null; _shared_dash_vinyl_mat = null
+	_shared_dash_trim_mat = null; _shared_glass_windshield_mat = null; _shared_glass_tinted_mat = null
 	_cabin_led_emissive_mat = null
 
 
@@ -158,7 +142,7 @@ func setup_reflection_probe(physics: Node3D) -> ReflectionProbe:
 	_reflection_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	_reflection_probe.cull_mask = GameConstants.VISUAL_LAYER_WORLD
 	_reflection_probe.max_distance = 160.0
-	_reflection_probe.intensity = 0.85
+	_reflection_probe.intensity = 1.05
 	physics.add_child(_reflection_probe)
 	return _reflection_probe
 
@@ -193,7 +177,7 @@ func setup_contact_shadow_ao(physics: Node3D, bus_data: Dictionary) -> MeshInsta
 	_contact_shadow_mat.render_priority = -1
 	if ao_tex != null:
 		_contact_shadow_mat.albedo_texture = ao_tex
-		_contact_shadow_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.94)
+		_contact_shadow_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.98)
 	else:
 		_contact_shadow_mat.albedo_color = Color(0.04, 0.05, 0.07, 0.45)
 
@@ -245,7 +229,79 @@ func setup_cabin_lights(physics: Node3D) -> void:
 		Color(1.0, 0.94, 0.84, 1.0), 9.5, 0.95,
 		GameConstants.VISUAL_LAYER_WORLD
 	)
+	_cockpit_day_fill = _ensure_cabin_light_node(
+		physics, "CockpitDayFillLight", Vector3(-0.35, 2.38, -4.65),
+		Color(0.98, 0.96, 0.93, 1.0), 3.4, 1.15,
+		GameConstants.VISUAL_LAYER_COCKPIT
+	)
 	sync_cabin_lights(GameConstants.CabinLightMode.OFF)
+	sync_cockpit_day_fill(0.0)
+
+
+func sync_cockpit_day_fill(night_factor: float) -> void:
+	if _cockpit_day_fill == null or not is_instance_valid(_cockpit_day_fill):
+		return
+	var nf: float = clampf(night_factor, 0.0, 1.0)
+	var fill_e: float = lerpf(0.28, 0.04, nf)
+	_cockpit_day_fill.light_energy = fill_e
+	_cockpit_day_fill.visible = (fill_e > 0.005)
+
+
+func setup_windshield_fx(physics: Node3D, bus_visual: Node3D) -> MeshInstance3D:
+	_release_windshield_fx(true)
+	if physics == null or bus_visual == null: return null
+	var existing: Node = physics.get_node_or_null("WindshieldFxOverlay")
+	if existing != null and is_instance_valid(existing):
+		physics.remove_child(existing)
+		existing.free()
+	if not ResourceLoader.exists(WINDSHIELD_FX_SHADER_PATH): return null
+	var glass_mi: MeshInstance3D = bus_visual.find_child("Glass_Exterior", true, false) as MeshInstance3D
+	if glass_mi == null or glass_mi.mesh == null: return null
+	var ws_surf: int = -1
+	for s_idx: int in range(glass_mi.mesh.get_surface_count()):
+		var sm: Material = glass_mi.mesh.surface_get_material(s_idx)
+		if sm != null and sm.resource_name.strip_edges().begins_with("mat_glass_windshield"):
+			ws_surf = s_idx
+			break
+	if ws_surf < 0 and glass_mi.mesh.get_surface_count() > 1: ws_surf = 1
+	if ws_surf < 0: return null
+	var built_mesh: ArrayMesh = _extract_windshield_fx_mesh(glass_mi.mesh, ws_surf, _compute_transform_to_ancestor(glass_mi, physics))
+	if built_mesh == null: return null
+	var sh: Shader = ResourceLoader.load(WINDSHIELD_FX_SHADER_PATH, "Shader") as Shader
+	if sh == null: return null
+	_windshield_fx_mesh = built_mesh
+	_windshield_fx_mat = ShaderMaterial.new()
+	_windshield_fx_mat.shader = sh
+	_windshield_fx_mat.render_priority = 2
+	_windshield_fx_node = MeshInstance3D.new()
+	_windshield_fx_node.name = "WindshieldFxOverlay"
+	_windshield_fx_node.mesh = _windshield_fx_mesh
+	_windshield_fx_node.material_override = _windshield_fx_mat
+	_windshield_fx_node.layers = GameConstants.VISUAL_LAYER_COCKPIT
+	_windshield_fx_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics.add_child(_windshield_fx_node)
+	update_windshield_fx(0.0, 0.0, 0, 0.0, 0.0)
+	return _windshield_fx_node
+
+func set_windshield_fx_visible(is_visible: bool) -> void:
+	if _windshield_fx_node != null and is_instance_valid(_windshield_fx_node): _windshield_fx_node.visible = is_visible
+
+func update_windshield_fx(wetness: float, wiper_angle_deg: float, wiper_level: int, wiper_clear_mask: float, night_factor: float) -> void:
+	if _windshield_fx_mat == null: return
+	var w: float = clampf(wetness, 0.0, 1.0)
+	var ang: float = clampf(wiper_angle_deg, 0.0, 73.0)
+	var lvl: int = clampi(wiper_level, 0, 3)
+	var clr: float = clampf(wiper_clear_mask, 0.0, 1.0)
+	var nf: float = clampf(night_factor, 0.0, 1.0)
+	if not is_equal_approx(w, _ws_last_wet): _ws_last_wet = w; _windshield_fx_mat.set_shader_parameter("wetness", w)
+	if not is_equal_approx(ang, _ws_last_ang): _ws_last_ang = ang; _windshield_fx_mat.set_shader_parameter("wiper_angle_deg", ang)
+	if lvl != _ws_last_lvl: _ws_last_lvl = lvl; _windshield_fx_mat.set_shader_parameter("wiper_level", float(lvl))
+	if not is_equal_approx(clr, _ws_last_clr): _ws_last_clr = clr; _windshield_fx_mat.set_shader_parameter("wiper_clear_mask", clr)
+	if not is_equal_approx(nf, _ws_last_nf): _ws_last_nf = nf; _windshield_fx_mat.set_shader_parameter("night_factor", nf)
+
+func get_windshield_fx_node() -> MeshInstance3D: return _windshield_fx_node if (_windshield_fx_node != null and is_instance_valid(_windshield_fx_node)) else null
+func get_windshield_fx_material() -> ShaderMaterial: return _windshield_fx_mat
+func get_cockpit_day_fill_light() -> OmniLight3D: return _cockpit_day_fill if (_cockpit_day_fill != null and is_instance_valid(_cockpit_day_fill)) else null
 
 
 func sync_cabin_lights(mode: int) -> void:
@@ -277,20 +333,10 @@ func _apply_headlight_beam(sl: SpotLight3D, on: bool, energy: float, range_m: fl
 	sl.rotation_degrees.x = pitch_deg
 
 
-func get_shared_livery_material() -> StandardMaterial3D:
-	return _shared_livery_material
-
-
-func get_cabin_led_emissive_material() -> StandardMaterial3D:
-	return _cabin_led_emissive_mat
-
-
-func get_default_livery_texture() -> Texture2D:
-	return _default_livery_texture
-
-
-func get_reflection_probe() -> ReflectionProbe:
-	return _reflection_probe
+func get_shared_livery_material() -> StandardMaterial3D: return _shared_livery_material
+func get_cabin_led_emissive_material() -> StandardMaterial3D: return _cabin_led_emissive_mat
+func get_default_livery_texture() -> Texture2D: return _default_livery_texture
+func get_reflection_probe() -> ReflectionProbe: return _reflection_probe
 
 
 func _calibrate_recursive(node: Node, under_cockpit: bool, under_cabin: bool, cockpit_set: Dictionary) -> void:
@@ -385,13 +431,13 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 				_shared_livery_material = std.duplicate() as StandardMaterial3D
 				_shared_livery_material.resource_name = "livery_body"
 				_shared_livery_material.cull_mode = BaseMaterial3D.CULL_BACK
-				_shared_livery_material.metallic = 0.18
-				_shared_livery_material.roughness = 0.22
-				_shared_livery_material.metallic_specular = 0.50
+				_shared_livery_material.metallic = 0.20
+				_shared_livery_material.roughness = 0.19
+				_shared_livery_material.metallic_specular = 0.62
 				_shared_livery_material.clearcoat_enabled = true
 				_shared_livery_material.clearcoat = 1.0
-				_shared_livery_material.clearcoat_roughness = 0.06
-				_shared_livery_material.ao_light_affect = maxf(_shared_livery_material.ao_light_affect, 0.72)
+				_shared_livery_material.clearcoat_roughness = 0.04
+				_shared_livery_material.ao_light_affect = maxf(_shared_livery_material.ao_light_affect, 0.78)
 				_default_livery_texture = _shared_livery_material.albedo_texture
 			_sanitize_single_material(_shared_livery_material, fmt)
 			mi.set_surface_override_material(s_idx, _shared_livery_material)
@@ -401,13 +447,13 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 
 		if mat_name == "mat_glass_windshield" or mat_name.begins_with("mat_glass_windshield"):
 			if _shared_glass_windshield_mat == null:
-				_shared_glass_windshield_mat = _build_glass_mat(std, "mat_glass_windshield", Color(0.08, 0.09, 0.10, 0.14))
+				_shared_glass_windshield_mat = _build_glass_mat(std, "mat_glass_windshield", Color(0.05, 0.07, 0.08, 0.135))
 			_apply_calibrated_override(mi, s_idx, _shared_glass_windshield_mat, fmt)
 			continue
 
 		if mat_name == "mat_glass_tinted" or mat_name.begins_with("mat_glass_tinted"):
 			if _shared_glass_tinted_mat == null:
-				_shared_glass_tinted_mat = _build_glass_mat(std, "mat_glass_tinted", Color(0.06, 0.08, 0.09, 0.32))
+				_shared_glass_tinted_mat = _build_glass_mat(std, "mat_glass_tinted", Color(0.04, 0.06, 0.08, 0.34))
 			_apply_calibrated_override(mi, s_idx, _shared_glass_tinted_mat, fmt)
 			continue
 
@@ -468,14 +514,73 @@ func _build_glass_mat(src: StandardMaterial3D, res_name: String, col: Color) -> 
 	mat.resource_name = res_name
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = col
-	mat.roughness = 0.04
+	mat.roughness = 0.025
 	mat.metallic = 0.04
-	mat.metallic_specular = 0.85
+	mat.metallic_specular = 0.92
 	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.80
-	mat.clearcoat_roughness = 0.04
+	mat.clearcoat = 0.95
+	mat.clearcoat_roughness = 0.02
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	return mat
+
+
+func _compute_transform_to_ancestor(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+
+func _extract_windshield_fx_mesh(mesh_res: Mesh, surf_idx: int, rel_xf: Transform3D) -> ArrayMesh:
+	var arrays: Array = mesh_res.surface_get_arrays(surf_idx)
+	if arrays.size() <= Mesh.ARRAY_VERTEX:
+		return null
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	if verts.is_empty():
+		return null
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	var tri_total: int = (indices.size() / 3) if not indices.is_empty() else (verts.size() / 3)
+	if tri_total <= 0:
+		return null
+	var n_basis: Basis = rel_xf.basis.inverse().transposed()
+	for pass_idx: int in range(2):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var added_tris: int = 0
+		for ti: int in range(tri_total):
+			var i0: int = indices[ti * 3] if not indices.is_empty() else ti * 3
+			var i1: int = indices[ti * 3 + 1] if not indices.is_empty() else ti * 3 + 1
+			var i2: int = indices[ti * 3 + 2] if not indices.is_empty() else ti * 3 + 2
+			var v0: Vector3 = rel_xf * verts[i0]
+			var v1: Vector3 = rel_xf * verts[i1]
+			var v2: Vector3 = rel_xf * verts[i2]
+			if v0.z >= -5.25 or v1.z >= -5.25 or v2.z >= -5.25:
+				continue
+			var n0: Vector3 = (n_basis * norms[i0]).normalized() if i0 < norms.size() else Vector3.BACK
+			var n1: Vector3 = (n_basis * norms[i1]).normalized() if i1 < norms.size() else Vector3.BACK
+			var n2: Vector3 = (n_basis * norms[i2]).normalized() if i2 < norms.size() else Vector3.BACK
+			var avg_nz: float = (n0.z + n1.z + n2.z) / 3.0
+			# Pass 0 isolates inner (+Z) single-layer windshield pane (no double-layer raindrop ghosting)
+			if pass_idx == 0 and avg_nz <= 0.35:
+				continue
+			if pass_idx == 1 and absf(avg_nz) <= 0.35:
+				continue
+			for k: int in range(3):
+				var vp: Vector3 = (v0 if k == 0 else (v1 if k == 1 else v2)) + Vector3(0.0, 0.0, 0.006)
+				var np: Vector3 = n0 if k == 0 else (n1 if k == 1 else n2)
+				if np.z < 0.0:
+					np = -np
+				st.set_normal(np)
+				st.set_uv(Vector2(clampf((vp.x + 1.18) / 2.36, 0.0, 1.0), clampf((vp.y - 1.25) / 1.52, 0.0, 1.0)))
+				st.add_vertex(vp)
+			added_tris += 1
+		if added_tris > 0:
+			return st.commit()
+	return null
 
 
 func _apply_calibrated_override(mi: MeshInstance3D, s_idx: int, mat: StandardMaterial3D, fmt: int) -> void:
@@ -562,28 +667,15 @@ func _ensure_headlight_node(physics: Node3D, node_name: String, local_pos: Vecto
 	return sl
 
 
-func _ensure_cabin_light_node(
-	physics: Node3D,
-	node_name: String,
-	local_pos: Vector3,
-	col: Color,
-	range_m: float,
-	atten: float,
-	cull_mask: int
-) -> OmniLight3D:
+func _ensure_cabin_light_node(physics: Node3D, node_name: String, local_pos: Vector3, col: Color, range_m: float, atten: float, cull_mask: int) -> OmniLight3D:
 	var ol: OmniLight3D = physics.get_node_or_null(node_name) as OmniLight3D
 	if ol == null:
 		ol = OmniLight3D.new()
 		ol.name = node_name
 		physics.add_child(ol)
-	ol.position = local_pos
-	ol.shadow_enabled = false
-	ol.light_color = col
-	ol.omni_range = range_m
-	ol.omni_attenuation = atten
-	ol.light_cull_mask = cull_mask
-	ol.light_energy = 0.0
-	ol.visible = false
+	ol.position = local_pos; ol.shadow_enabled = false; ol.light_color = col
+	ol.omni_range = range_m; ol.omni_attenuation = atten; ol.light_cull_mask = cull_mask
+	ol.light_energy = 0.0; ol.visible = false
 	return ol
 
 

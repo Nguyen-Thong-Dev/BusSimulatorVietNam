@@ -95,5 +95,21 @@ Promoted in `v0.1.6` (`BSVN-016`) as the studio's official production flagship (
   - Dedicated `mat_tire_rubber` (`tire_coach_albedo.jpg` `mean_srgb ~ 0.10` + `tire_coach_normal.png` 4-groove radial tread & `VIETBUS RADIAL 295/80R22.5` relief), baked `rim_alcoa_ao.png` on all 4 `mod_rim_*.glb` modules, and livery-independent `bus_body_ao.png` + `bus_body_seams_normal.png` (`scale = 0.65`) on `livery_body` + 6 bottom-sill luggage paddle latches (`Y = 0.42m`).
 - **Budgets & Reproducible Builders:** Base `vn_sleeper_40.glb` `<= 62,000` tris (`<= 16` materials, `< 5.5 MB`), combined active coach + cabin + modules `<= 92,000` tris, built via `tools/blender/build_v018_hero_bus_textures.py`, `tools/blender/build_v018_hero_bus.py`, and `tools/blender/verify_assets.py`.
 
+---
+
+## 9. `v0.1.28` Crisp Sunlit TOE3 Lighting, Road Surface, World PBR & 1P Windshield Standard
+- **Atmosphere & 3 Time-of-Day Skies (`render_v017_skyboxes.py`, `world/env/EnvSkyPresets.gd`):**
+  - `sky_vn_day.jpg`: Deep cerulean zenith grading to clear pale sky-blue low horizon (`up_sat ~ 0.50`, `~33%` sculpted cumulus, zero silvery-grey horizon fog wall), paired with high key-to-fill sunlight (`sun_energy 2.15`, `ambient 0.28`, `fog_aerial_perspective 0.42`, `fog_density 0.00026`, `PSSM 2-splits 106 m`).
+  - `sky_vn_sunset.jpg`: Golden-hour sunset (`up_sat ~ 0.54`, `sun_energy 1.95`, `ambient 0.50`, `shadow_opacity 0.80`) maintaining `< 5%` shadow crush.
+  - `sky_vn_night.jpg`: Deep urban midnight-navy (`luma ~ 0.09`, 1px pinpoint stars ONLY, `sun_energy 0.28`, `ambient 0.30`) so Bi-LED headlights, illuminated QCVN signs, and city windows pop cleanly while dark asphalt edges stay readable.
+- **Road Surface, Weathered Markings & Matte Urban PBR (`build_v017_world_textures.py`, `shaders/vn_road_{asphalt,markings}.gdshader`):**
+  - Highway asphalt uses dark compacted basalt bitumen (`asphalt_albedo.jpg` `luma ~ 0.234`, `asphalt_normal.png` `strength 4.2`) with procedural lane wheel-track rutting/sheen, `< 28 m` micro-aggregate normal, and high-contrast mirror wet puddles (`wetness > 0`).
+  - Road markings render via tangent-free world-space `vn_road_markings.gdshader` (asphalt grit wear, wet darkening, night retro-reflectivity, `+0` extra VRAM). Curbs, sidewalks, terracotta pavers, gravel, gutters, and medians stay matte (`roughness 0.87..0.92`, `metallic_specular 0.21..0.23`); guardrails use brushed galvanized steel (`metallic 0.68`, `roughness 0.42`).
+- **World VN ORM Calibration & Reflective Water (`tools/pipeline/calibrate_v0128_world_vn_pbr.py`, `shaders/vn_river_water.gdshader`):**
+  - All `10` architectural `assets/world_vn/textures/*_orm.png` sheets strictly enforce `Metallic(B) = 0.00` on plaster, stucco, masonry, concrete, brick, clay tile, wood, and dielectric glass (`Roughness(G) 0.82..0.93` matte walls vs `0.09..0.14` curtain/window glass, multi-scale crevice `AO(R)` mean `0.80..0.84`).
+  - River water renders with glossy Fresnel sky reflection (`roughness 0.04..0.14`, dual scrolling ripple normals).
+- **1P Cockpit Fill, 1P Curved Windshield FX & Studio Garage IBL (`shaders/vn_windshield_fx.gdshader`, `ui/menu/Garage3DTurntable.gd`):**
+  - `mat_cpv2_*` stays 100% untouched; shadowless `CockpitDayFillLight` (`VISUAL_LAYER_COCKPIT`) prevents 1P dashboard shadow crush; `WindshieldFxOverlay` (`60` inner front glass tris, `VISUAL_LAYER_COCKPIT`, `0` DC in 3P/Mirrors) adds subtle dry Fresnel and procedural rain droplets/streaks cleared inside the Crossed-X wiper arc; `Garage3DTurntable` mounts a procedural Studio Hangar `Sky` (`BG_CLEAR_COLOR` transparent backdrop intact, `< 80 DC`, `< 1.5%` clip).
+
 
 

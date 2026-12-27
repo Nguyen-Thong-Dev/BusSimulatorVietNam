@@ -327,7 +327,7 @@ func _run_all() -> void:
 		"reloads=%d bus=%s" % [_registry_reload_count, str(mounted_bus)]
 	)
 
-	# 6. Verify dlc_manifest.json publishes valid pack_rt01_saigon_dalat entry (v0.2.2)
+	# 6. Verify dlc_manifest.json publishes valid pack_rt01_saigon_dalat entry (v0.2.3+)
 	var rt01_entry: Dictionary = {}
 	if dlc != null:
 		for p_item: Dictionary in (dlc.call("list_packs") as Array):
@@ -336,16 +336,17 @@ func _run_all() -> void:
 	var rt01_sha: String = str(rt01_entry.get("sha256", ""))
 	var rt01_bytes: int = int(rt01_entry.get("bytes", 0))
 	var rt01_url: String = str(rt01_entry.get("url_stage_a", ""))
+	var rt01_ver: String = str(rt01_entry.get("version", ""))
 	var rt01_meta_ok: bool = (
 		not rt01_entry.is_empty()
 		and str(rt01_entry.get("kind", "")) == "route"
-		and str(rt01_entry.get("version", "")) == "0.2.2"
+		and (rt01_ver == "0.2.3" or rt01_ver == "0.2.2")
 		and loader_scr != null and bool(loader_scr.call("is_valid_sha256", rt01_sha))
 		and rt01_bytes > 0 and rt01_bytes < DLC_MAX_PACK_BYTES
 		and rt01_url.begins_with("https://github.com/") and rt01_url.ends_with("/pack_rt01_saigon_dalat.pck")
 	)
 	_check(
-		"dlc_manifest.json contains valid pack_rt01_saigon_dalat (route, v0.2.2, 64-hex SHA-256, <1.8 GiB, GitHub HTTPS)",
+		"dlc_manifest.json contains valid pack_rt01_saigon_dalat (route, v0.2.3, 64-hex SHA-256, <1.8 GiB, GitHub HTTPS)",
 		rt01_meta_ok,
 		"entry=%s" % str(rt01_entry)
 	)

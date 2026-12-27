@@ -142,9 +142,9 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 	if sun_light == null:
 		return
 	var target_sh: String = sanitize_shadow_quality(mode, _graphics_quality) if not mode.is_empty() else _shadow_quality
-	sun_light.shadow_bias = 0.05
-	sun_light.shadow_normal_bias = 1.5
-	sun_light.directional_shadow_fade_start = 0.82
+	sun_light.shadow_bias = 0.035
+	sun_light.shadow_normal_bias = 1.25
+	sun_light.directional_shadow_fade_start = 0.84
 	if target_sh == "off":
 		sun_light.shadow_enabled = false
 		return
@@ -155,15 +155,16 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 	)
 	if use_low_shadows:
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else 50.0
-		sun_light.shadow_blur = 0.8
+		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else 62.0
+		sun_light.shadow_blur = 0.75
 	else:
 		# Both "medium" (mobile default) and "high" run PSSM 2-splits across all platforms
+		# Split 1 (~28 m) stays razor-sharp around the bus; Split 2 extends to 118 m for selective roadside shadows
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun_light.directional_shadow_split_1 = 0.28
-		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else 70.0
+		sun_light.directional_shadow_split_1 = 0.24
+		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else GameConstants.SHADOW_CASTER_NEAR_RANGE_M
 		sun_light.directional_shadow_blend_splits = true
-		sun_light.shadow_blur = 1.2
+		sun_light.shadow_blur = 0.95
 
 
 func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
@@ -174,13 +175,13 @@ func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
 	sun_light.layers = GameConstants.VISUAL_LAYER_MIRROR_SURFACE
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_light.directional_shadow_split_1 = 0.28
-	sun_light.directional_shadow_max_distance = 70.0
+	sun_light.directional_shadow_split_1 = 0.24
+	sun_light.directional_shadow_max_distance = GameConstants.SHADOW_CASTER_NEAR_RANGE_M
 	sun_light.directional_shadow_blend_splits = true
-	sun_light.directional_shadow_fade_start = 0.82
-	sun_light.shadow_bias = 0.05
-	sun_light.shadow_normal_bias = 1.5
-	sun_light.shadow_blur = 1.2
+	sun_light.directional_shadow_fade_start = 0.84
+	sun_light.shadow_bias = 0.035
+	sun_light.shadow_normal_bias = 1.25
+	sun_light.shadow_blur = 0.95
 
 
 func apply_anti_aliasing_hardware(vp: Viewport, mode: String = "") -> void:
@@ -238,14 +239,14 @@ func get_reflection_probe() -> ReflectionProbe:
 
 
 func compute_probe_intensity(preset: int, wetness: float) -> float:
-	var wet_boost: float = lerpf(1.0, 1.14, clampf(wetness / 0.85, 0.0, 1.0)) if wetness > WET_ACTIVE_THRESHOLD else 1.0
+	var wet_boost: float = lerpf(1.0, 1.22, clampf(wetness / 0.85, 0.0, 1.0)) if wetness > WET_ACTIVE_THRESHOLD else 1.0
 	match preset:
 		GameConstants.TimePreset.SUNSET:
-			return 0.62 * wet_boost
-		GameConstants.TimePreset.NIGHT:
-			return 0.20 * wet_boost
-		_:
 			return 0.85 * wet_boost
+		GameConstants.TimePreset.NIGHT:
+			return 0.35 * wet_boost
+		_:
+			return 1.10 * wet_boost
 
 
 func sync_registered_probe_state(preset: int, wetness: float, boot_settled: bool) -> void:

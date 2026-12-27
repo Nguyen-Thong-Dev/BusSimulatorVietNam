@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.2.0 — ADR-0008 Rev 2)
+// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.1.28 TOE3 Overhaul — ADR-0008 Rev 2)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM; reuses res://assets/textures/world/*):
 //   COLOR.r = red laterite dirt (dat do bazan)
-//   COLOR.g = lush Vietnamese tropical emerald grass (closes BUG-V020-R2-P2-02)
+//   COLOR.g = lush sunlit Vietnamese grass (calibrated to rich grass albedo, zero neon shift)
 //   COLOR.b = highland granite rock cliff
 //   COLOR.a = clean urban concrete/asphalt lots & road shoulders (12 m slab lot grid)
 // World-space dual-scale rotated anti-tiling active on medium (quality_tier >= 1) & high (2),
-// AgX-calibrated dry roughness [0.78..0.88], dynamic rain wetness, and floating-origin offset safety.
+// matte grazing-free dry specular (0.18), dry roughness [0.82..0.92], rain wetness & origin safety.
 
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -83,9 +83,9 @@ void fragment() {
 	float macro_field = clamp(0.5 + 0.24 * (m1 * m2) + 0.16 * m3 + 0.12 * m4, 0.0, 1.0);
 	float macro_mod = mix(0.88, 1.11, macro_field);
 
-	// Lush tropical emerald boost (closes BUG-V020-R2-P2-02) with natural landscape variation
-	grass_col *= vec3(0.72, 1.16, 0.64);
-	grass_col *= vec3(1.0 + 0.045 * m3 + 0.022 * m4, 1.0 + 0.028 * m1 - 0.018 * m4, 1.0 - 0.032 * m3);
+	// Calibrated sunlit tropical Vietnam grass tint (harmonizes with darker rich grass albedo without neon shift)
+	grass_col *= vec3(0.90, 1.04, 0.84);
+	grass_col *= vec3(1.0 + 0.042 * m3 + 0.020 * m4, 1.0 + 0.026 * m1 - 0.016 * m4, 1.0 - 0.030 * m3);
 	dirt_col *= vec3(1.0 + 0.042 * m4, 1.0 + 0.018 * m1, 1.0 - 0.028 * m2);
 	rock_col *= vec3(1.0 + 0.052 * m_elev, 1.0 + 0.026 * m_elev - 0.018 * m3, 1.0 - 0.032 * m_elev);
 
@@ -103,28 +103,29 @@ void fragment() {
 	// Dynamic rain darkening without black crush under AgX
 	float w_clamped = clamp(wetness, 0.0, 1.0);
 	float wet_absorb = clamp(0.62 + 0.34 * w.r + 0.28 * w.b + 0.32 * w.a, 0.0, 1.0);
-	alb *= mix(1.0, 0.76, w_clamped * wet_absorb);
+	alb *= mix(1.0, 0.72, w_clamped * wet_absorb);
 
-	// AgX-calibrated dry roughness strictly in [0.78..0.88], smoothly dampened under rain
-	float base_dry_rough = w.r * 0.83 + w.g * 0.85 + w.b * 0.80 + w.a * 0.82;
-	float rough_breakup = (macro_field - 0.5) * 0.060 + m_elev * 0.014 * w.b;
-	float dry_rough = clamp(base_dry_rough + rough_breakup, 0.78, 0.88);
+	// Matte dry roughness strictly in [0.82..0.92], smoothly dampened under rain
+	float base_dry_rough = w.r * 0.88 + w.g * 0.90 + w.b * 0.84 + w.a * 0.85;
+	float rough_breakup = (macro_field - 0.5) * 0.056 + m_elev * 0.014 * w.b;
+	float dry_rough = clamp(base_dry_rough + rough_breakup, 0.82, 0.92);
 	float wet_rough_factor = clamp(0.45 + 0.40 * w.b + 0.32 * w.a + 0.24 * w.r, 0.0, 1.0);
-	float final_rough = mix(dry_rough, 0.40, w_clamped * wet_rough_factor);
+	float final_rough = mix(dry_rough, 0.38, w_clamped * wet_rough_factor);
 
 	ALBEDO = alb;
 	METALLIC = 0.0;
 	ROUGHNESS = final_rough;
-	SPECULAR = mix(0.36, 0.56, w_clamped * (0.65 + 0.35 * w.a));
+	// Matte dry specular (0.18) prevents silvery grazing washout on grass and earth
+	SPECULAR = mix(0.18, 0.48, w_clamped * (0.65 + 0.35 * w.a));
 
-	// Micro-relief normals (relaxed beyond 45..160m on ground to prevent horizon grazing shimmer)
+	// Micro-relief normals (relaxed beyond 45..165m on ground to prevent horizon grazing shimmer)
 	if (quality_tier >= 1) {
 		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
 		float detail_far_fade = smoothstep(45.0, 165.0, view_dist);
 		n_detail = mix(n_detail, vec3(0.5, 0.5, 1.0), detail_far_fade * 0.74);
 		vec3 n_rock = texture(rock_normal, uv_rock).rgb;
 		NORMAL_MAP = mix(n_detail, n_rock, w.b);
-		NORMAL_MAP_DEPTH = clamp(mix(0.48, 0.84, w.b), 0.48, 0.84);
+		NORMAL_MAP_DEPTH = clamp(mix(0.50, 0.85, w.b), 0.50, 0.85);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;

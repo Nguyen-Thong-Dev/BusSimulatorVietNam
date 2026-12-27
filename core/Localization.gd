@@ -20,6 +20,7 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0125": {"vi": "Xe Khách 45 Chỗ - v0.1.25", "en": "45-Seat Touring Coach - v0.1.25"},
 	"app_subtitle_v0126": {"vi": "Xe Khách 45 Chỗ - v0.1.26", "en": "45-Seat Touring Coach - v0.1.26"},
 	"app_subtitle_v0127": {"vi": "Xe Khách 45 Chỗ - v0.1.27", "en": "45-Seat Touring Coach - v0.1.27"},
+	"app_subtitle_v0128": {"vi": "Xe Khách 45 Chỗ - v0.1.28", "en": "45-Seat Touring Coach - v0.1.28"},
 	"app_subtitle_v020": {"vi": "Xe Khách 45 Chỗ - v0.2.0", "en": "45-Seat Touring Coach - v0.2.0"},
 	"app_subtitle_v021": {"vi": "Xe Khách 45 Chỗ - v0.2.1", "en": "45-Seat Touring Coach - v0.2.1"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},

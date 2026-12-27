@@ -271,6 +271,7 @@ func get_light_surface_index(light_name: String) -> int:
 # Public State Setters & Getters (Called by BusController)
 func set_front_door_target(is_open: bool) -> void: _front_door_target = 1.0 if is_open else 0.0
 func set_wiper_level(level: int) -> void: _wiper_level = clampi(level, 0, 3)
+func get_wiper_level() -> int: return _wiper_level
 func get_wiper_angle_deg() -> float: return _wiper_angle_deg
 func get_front_door_progress() -> float: return _front_door_progress
 func get_luggage_door_progress(idx: int) -> float: return _luggage_progress[idx] if (idx >= 0 and idx < 6) else 0.0

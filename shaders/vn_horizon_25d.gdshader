@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-// 2.5D Layered Horizon & Panoramic Skyline Shader (v0.2.2 — Forward Mobile Metal/Vulkan safe).
+// 2.5D Layered Horizon & Panoramic Skyline Shader (v0.1.28 TOE3 Overhaul — Forward Mobile safe).
 // Dual-band alpha-scissor backdrop (0 transparent overdraw, 0 extra textures for night glow):
 //   COLOR.r = band selector (0.0 = top urban/KCN skyline v[0.02..0.48], 1.0 = bottom riverbank/forest v[0.52..0.98])
 //   COLOR.g = atmospheric haze depth factor (0.38 Mid-Far Ribbon ~380m, 0.68 Far 360 Ring ~1350m+)
@@ -89,26 +89,26 @@ void fragment() {
 	// Floating-origin-safe world-space tonal modulation
 	float w_mod = 0.96 + 0.04 * sin(v_world_pos.x * 0.0017 + v_world_pos.z * 0.0013);
 
-	// Time-of-day surface lighting (zero crushed blacks under AgX)
-	vec3 day_lit = base_s.rgb * vec3(0.96, 0.97, 0.99) * w_mod;
-	vec3 sunset_lit = base_s.rgb * vec3(0.92, 0.64, 0.44) * w_mod;
-	vec3 night_lit = base_s.rgb * vec3(0.075, 0.105, 0.165) + vec3(0.016, 0.024, 0.038);
+	// Time-of-day surface lighting (crisp sunlit contrast, zero crushed blacks under AgX)
+	vec3 day_lit = base_s.rgb * vec3(0.95, 0.96, 0.98) * w_mod;
+	vec3 sunset_lit = base_s.rgb * vec3(0.96, 0.62, 0.40) * w_mod;
+	vec3 night_lit = base_s.rgb * vec3(0.055, 0.080, 0.135) + vec3(0.012, 0.018, 0.030);
 	vec3 lit_col = mix(day_lit, night_lit, nf);
 	lit_col = mix(lit_col, sunset_lit, sf * (1.0 - nf * 0.45));
 	lit_col *= mix(1.0, 0.76, w);
 
-	// Distance-calibrated Day / Sunset / Night atmospheric perspective haze
-	vec3 haze_day = mix(vec3(0.72, 0.82, 0.92), vec3(0.54, 0.61, 0.68), w * 0.55);
-	vec3 haze_sunset = mix(vec3(0.86, 0.56, 0.36), vec3(0.58, 0.42, 0.34), w * 0.45);
-	vec3 haze_night = vec3(0.04, 0.06, 0.11) * mix(1.0, 0.82, w);
+	// Distance-calibrated Day / Sunset / Night azure-sky atmospheric perspective haze
+	vec3 haze_day = mix(vec3(0.46, 0.66, 0.88), vec3(0.42, 0.48, 0.55), w * 0.58);
+	vec3 haze_sunset = mix(vec3(0.86, 0.50, 0.28), vec3(0.54, 0.40, 0.32), w * 0.48);
+	vec3 haze_night = vec3(0.03, 0.05, 0.10) * mix(1.0, 0.82, w);
 	vec3 haze_col = mix(haze_day, haze_night, nf);
 	haze_col = mix(haze_col, haze_sunset, sf * (1.0 - nf * 0.35));
 
 	float low_mist = 0.10 * (1.0 - smoothstep(0.0, 0.45, h_up));
-	float haze_amt = clamp(haze_depth + low_mist + w * 0.10, 0.0, 0.90);
+	float haze_amt = clamp(haze_depth * 0.78 + low_mist * 0.65 + w * 0.16, 0.0, 0.82);
 	vec3 col = mix(lit_col, haze_col, haze_amt);
 
-	// Subtle procedural distant Saigon/Bien Hoa city window micro-lights at night
+	// Crisp procedural distant Saigon/Bien Hoa city window micro-lights at night
 	if (nf > 0.15 && win_strength > 0.01) {
 		float win_night = smoothstep(0.15, 0.65, nf) * win_strength;
 		float h_band = smoothstep(0.06, 0.18, h_up) * (1.0 - smoothstep(0.52, 0.80, h_up));
@@ -123,12 +123,12 @@ void fragment() {
 		float is_lit = step(thresh, hash21(cid)) * bldg_lit * pane;
 
 		float tint_rnd = hash21(cid + vec2(17.3, 41.9));
-		vec3 win_col = mix(vec3(1.15, 0.78, 0.34), vec3(0.84, 0.93, 1.16), step(0.62, tint_rnd));
-		float dist_glow = mix(0.88, 0.48, haze_depth) * mix(1.0, 0.78, w);
+		vec3 win_col = mix(vec3(1.32, 0.86, 0.36), vec3(0.92, 1.00, 1.26), step(0.62, tint_rnd));
+		float dist_glow = mix(1.02, 0.58, haze_depth) * mix(1.0, 0.80, w);
 		col += win_col * is_lit * win_night * h_band * edge_guard * dist_glow;
 	}
 
-	ALBEDO = clamp(col, vec3(0.015), vec3(2.2));
+	ALBEDO = clamp(col, vec3(0.012), vec3(2.4));
 	ALPHA = base_s.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 }

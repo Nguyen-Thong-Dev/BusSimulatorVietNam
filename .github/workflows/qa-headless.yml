@@ -91,5 +91,8 @@ jobs:
       - name: "[18/19] Run Domain Suite: v0.1.27 Cockpit/HUD Ergonomics, Wheel Horn, DrivingTab Horn, LED Lights, Crossed-X Wipers & No-Haptic"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0127_cockpit_hud_ergonomics.gd
 
-      - name: "[19/19] Run Domain Suite: v0.2.0 Real-World Map Engine v2 & seg_01 TP.HCM -> Cau Dong Nai"
+      - name: "[19/20] Run Domain Suite: v0.2.0 Real-World Map Engine v2 & seg_01 TP.HCM -> Cau Dong Nai"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v020_real_map_seg01.gd
+
+      - name: "[20/20] Run Domain Suite: v0.1.28 TOE3 Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0128_toe3_graphics_pbr.gd

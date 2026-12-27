@@ -1,25 +1,28 @@
 extends RefCounted
 
-# Forward Mobile Shader Pre-Warmer (v0.2.1 Rev 4 — ADR-0007/ADR-0008 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.1.28 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
-#   up to 6 custom spatial .gdshader materials (asphalt, 3L splat, 4L splat, river water,
-#   traffic countdown LED, and 2.5D layered horizon via ResourceLoader.exists guard)
-#   + 65 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
-#   rt01 Rev 4 photoreal GLBs, PBR fences/MSE walls & tinted MultiMeshes -> 0 cold misses).
+#   up to 8 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
+#   river water, traffic countdown LED, 2.5D layered horizon, and 1P windshield FX via
+#   ResourceLoader.exists guard) + 65 StandardMaterial3D MaterialKey permutations
+#   (incl. tr=4 CULL_BACK per BUG-V0113-P1-01, rt01 photoreal GLBs, PBR fences/MSE walls &
+#   tinted MultiMeshes -> 73 warmed shaders, 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
 const SHADER_ROAD_ASPHALT_PATH: String = "res://shaders/vn_road_asphalt.gdshader"
+const SHADER_ROAD_MARKINGS_PATH: String = "res://shaders/vn_road_markings.gdshader"
 const SHADER_TERRAIN_SPLAT_PATH: String = "res://shaders/vn_terrain_splat.gdshader"
 const SHADER_TERRAIN_SPLAT_4L_PATH: String = "res://shaders/vn_terrain_splat_4l.gdshader"
 const SHADER_RIVER_WATER_PATH: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN_PATH: String = "res://shaders/vn_traffic_countdown.gdshader"
 const SHADER_HORIZON_25D_PATH: String = "res://shaders/vn_horizon_25d.gdshader"
+const SHADER_WINDSHIELD_FX_PATH: String = "res://shaders/vn_windshield_fx.gdshader"
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 65 StandardMaterial3D MaterialKey permutations (+ 6 custom spatial shaders = 71 entries)
+# 65 StandardMaterial3D MaterialKey permutations (+ 8 custom spatial shaders = 73 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -119,11 +122,13 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 
 	for shader_path: String in [
 		SHADER_ROAD_ASPHALT_PATH,
+		SHADER_ROAD_MARKINGS_PATH,
 		SHADER_TERRAIN_SPLAT_PATH,
 		SHADER_TERRAIN_SPLAT_4L_PATH,
 		SHADER_RIVER_WATER_PATH,
 		SHADER_TRAFFIC_COUNTDOWN_PATH,
 		SHADER_HORIZON_25D_PATH,
+		SHADER_WINDSHIELD_FX_PATH,
 	]:
 		if ResourceLoader.exists(shader_path):
 			var sh: Shader = ResourceLoader.load(shader_path, "Shader") as Shader

@@ -29,6 +29,8 @@ var _subchunk_roots: Array[Node3D] = []
 var _subchunk_aabbs: Array[AABB] = []
 var _subchunk_has_aabb: Array[bool] = []
 var _build_stats: Dictionary = {}
+var _shadow_mode: String = "high"
+var _shadow_tier: String = "high"
 
 var _spline: _SplineMathScript = _SplineMathScript.new()
 var _materials: _MaterialsFactoryScript = _MaterialsFactoryScript.new()
@@ -100,8 +102,9 @@ func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool
 	var baked_path: String = _cache_rebinder.resolve_baked_route_path(self, _route_id)
 	if not force_procedural and ResourceLoader.exists(baked_path):
 		var mount_out: Dictionary = {}
+		_shadow_tier = _CacheRebinderScript.resolve_effective_shadow_tier(_materials.graphics_quality, _shadow_mode)
 		if _cache_rebinder.mount_baked_route_cache(
-			self, _route_id, baked_path, _spline.total_length_m, _materials, _guardrails_signs, mount_out
+			self, _route_id, baked_path, _spline.total_length_m, _materials, _guardrails_signs, mount_out, _shadow_tier
 		):
 			_world_root = mount_out["world_root"] as Node3D
 			_zone_visual_roots = mount_out["zone_visual_roots"] as Dictionary
@@ -111,6 +114,7 @@ func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool
 			_build_stats = mount_out["build_stats"] as Dictionary
 			_materials.apply_shader_quality_uniforms()
 			_materials.set_draw_distance_mode(_materials.draw_distance_mode, _world_root)
+			_apply_selective_shadows()
 			set_time_lighting_factor(_materials.night_factor)
 			set_wetness(_materials.wetness)
 			return true
@@ -179,6 +183,7 @@ func build_route(route_id: String = "rt00_test_corridor", force_procedural: bool
 
 	_materials.apply_shader_quality_uniforms()
 	_materials.set_draw_distance_mode(_materials.draw_distance_mode, _world_root)
+	_apply_selective_shadows()
 	set_time_lighting_factor(_materials.night_factor)
 	set_wetness(_materials.wetness)
 	return true
@@ -286,6 +291,27 @@ func get_wetness() -> float:
 
 func set_graphics_quality(quality: String) -> void:
 	_materials.set_graphics_quality(quality)
+	_apply_selective_shadows()
+
+
+func set_shadow_quality(mode: String) -> void:
+	var clean: String = mode.strip_edges().to_lower()
+	_shadow_mode = clean if (clean == "off" or clean == "low" or clean == "medium") else "high"
+	_apply_selective_shadows()
+
+
+func get_shadow_quality() -> String:
+	return _shadow_mode
+
+
+func get_shadow_tier() -> String:
+	return _shadow_tier
+
+
+func _apply_selective_shadows() -> void:
+	_shadow_tier = _CacheRebinderScript.resolve_effective_shadow_tier(_materials.graphics_quality, _shadow_mode)
+	if _world_root != null and is_instance_valid(_world_root):
+		_CacheRebinderScript.apply_selective_shadows_to_tree(_world_root, _shadow_tier)
 
 
 func set_draw_distance_mode(mode: String) -> void:

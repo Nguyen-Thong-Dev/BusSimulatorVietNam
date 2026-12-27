@@ -30,6 +30,10 @@ var _last_profile_integrity_ratio: float = -1.0
 var _signals_connected: bool = false
 var _last_rev_cam_active: bool = false
 var _photo_mode_active: bool = false
+var _windshield_wetness: float = 0.0
+var _windshield_night_factor: float = 0.0
+var _wiper_clear_mask: float = 0.0
+var _prev_wiper_angle_deg: float = 0.0
 
 var _physics: _VehiclePhysicsScript = null
 var _bus_visual: Node3D = null
@@ -61,6 +65,8 @@ func _set_signals_connected(enable: bool) -> void:
 		[EventBus.weather_changed, _on_weather_changed],
 		[EventBus.bus_camera_mode_changed, _on_bus_camera_mode_changed],
 		[EventBus.bus_collision_impact, _on_bus_collision_impact],
+		[EventBus.time_of_day_changed, _on_time_of_day_changed],
+		[EventBus.sandbox_time_preset_requested, _on_time_preset_requested],
 	]:
 		var sig: Signal = pair[0] as Signal
 		var cb: Callable = pair[1] as Callable
@@ -84,13 +90,21 @@ func initialize_bus(bus_id: String = "") -> bool:
 	_calibrator.setup_contact_shadow_ao(_physics, _bus_data)
 	_calibrator.setup_headlight_spotlights(_physics, _bus_data)
 	_calibrator.setup_cabin_lights(_physics)
+	_calibrator.setup_windshield_fx(_physics, _bus_visual)
+	var env_l: Node = get_parent().get_node_or_null("EnvironmentLighting") if get_parent() != null else null
+	if env_l != null and env_l.has_method("get_current_hour_24"):
+		_windshield_night_factor = _compute_night_factor(float(env_l.call("get_current_hour_24")))
+	_calibrator.sync_cockpit_day_fill(_windshield_night_factor)
 	_cockpit_animator.bind_bus_nodes(_bus_visual, _physics, _bus_data)
 	_camera_rig.setup(_physics, _bus_visual, _bus_data)
 	_last_profile_fuel_ratio = -1.0
 	_last_profile_integrity_ratio = -1.0
+	_wiper_clear_mask = 0.0
+	_prev_wiper_angle_deg = 0.0
 	apply_profile_settings()
 	_livery_loader.apply_initial_livery(_calibrator.get_shared_livery_material(), _calibrator.get_default_livery_texture(), _bus_data)
 	_update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
+	_calibrator.update_windshield_fx(_windshield_wetness, 0.0, get_wiper_level(), _wiper_clear_mask, _windshield_night_factor)
 	_sys.emit_initial_states(_calibrator, _cockpit_animator, _physics)
 	if EventBus != null:
 		EventBus.bus_specs_updated.emit(get_specs_summary())
@@ -129,6 +143,8 @@ func get_bus_data() -> Dictionary: return _bus_data
 func get_shared_livery_material() -> StandardMaterial3D: return _calibrator.get_shared_livery_material() if _calibrator != null else null
 func get_cabin_led_emissive_material() -> StandardMaterial3D: return _calibrator.get_cabin_led_emissive_material() if _calibrator != null else null
 func get_reflection_probe() -> ReflectionProbe: return _calibrator.get_reflection_probe() if _calibrator != null else null
+func get_windshield_fx_node() -> MeshInstance3D: return _calibrator.get_windshield_fx_node() if _calibrator != null else null
+func get_cockpit_day_fill_light() -> OmniLight3D: return _calibrator.get_cockpit_day_fill_light() if _calibrator != null else null
 func get_specs_summary() -> Dictionary: return _physics.get_specs_summary() if _physics != null else {}
 func get_passenger_seat_anchors() -> Array[Transform3D]: return _cabin_optimizer.get_passenger_seat_anchors() if _cabin_optimizer != null else []
 func get_cabin_multimesh_stats() -> Dictionary: return _cabin_optimizer.get_cabin_multimesh_stats() if _cabin_optimizer != null else {}
@@ -139,7 +155,10 @@ func get_all_socket_names() -> PackedStringArray: return _cabin_optimizer.get_al
 func set_control_inputs(throttle: float, brake: float, steer: float) -> void:
 	if _physics != null: _physics.set_control_inputs(throttle, brake, steer)
 func set_wetness(wetness: float) -> void:
-	if _physics != null: _physics.set_wetness(wetness)
+	_windshield_wetness = clampf(wetness, 0.0, 1.0)
+	if _physics != null: _physics.set_wetness(_windshield_wetness)
+	if _calibrator != null and _cockpit_animator != null:
+		_calibrator.update_windshield_fx(_windshield_wetness, _cockpit_animator.get_wiper_angle_deg(), _cockpit_animator.get_wiper_level(), _wiper_clear_mask, _windshield_night_factor)
 func set_road_zone_id(zone_id: String) -> void:
 	if _physics != null: _physics.set_road_zone_id(zone_id)
 func set_gearbox_mode(mode: int) -> void:
@@ -281,6 +300,20 @@ func _process(delta: float) -> void:
 		var brake_lit: bool = (float(tel.get("brake", 0.0)) > 0.05) or (int(tel.get("retarder_level", 0)) > 0 and float(tel.get("speed_kmh", 0.0)) > 6.0)
 		_cockpit_animator.set_lights_state(_sys.headlights_on or _sys.flash_high_beam, _sys.high_beam_on or _sys.flash_high_beam, _sys.turn_dir, _sys.hazard_on, _sys.blink_on, brake_lit, is_rev)
 		_cockpit_animator.update_animation(dt)
+		if _calibrator != null:
+			var w_ang: float = _cockpit_animator.get_wiper_angle_deg()
+			var w_lvl: int = _cockpit_animator.get_wiper_level()
+			var w_vel: float = absf(w_ang - _prev_wiper_angle_deg) / maxf(dt, 0.001)
+			_prev_wiper_angle_deg = w_ang
+			if w_lvl > 0:
+				if w_vel > 8.0:
+					_wiper_clear_mask = move_toward(_wiper_clear_mask, 1.0, dt * (1.25 + 0.35 * float(w_lvl)))
+				else:
+					_wiper_clear_mask = move_toward(_wiper_clear_mask, 0.72, dt * 0.12 * _windshield_wetness)
+			else:
+				var refill_rate: float = (0.16 + 0.24 * _windshield_wetness) if _windshield_wetness > 0.03 else 0.50
+				_wiper_clear_mask = move_toward(_wiper_clear_mask, 0.0, dt * refill_rate)
+			_calibrator.update_windshield_fx(_windshield_wetness, w_ang, w_lvl, _wiper_clear_mask, _windshield_night_factor)
 
 func _on_settings_changed() -> void: apply_profile_settings()
 func _on_bus_collision_impact(intensity: float, _integrity_ratio: float, _impact_pos: Vector3) -> void:
@@ -292,6 +325,7 @@ func set_photo_mode_active(active: bool) -> void:
 	if active:
 		if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(true)
 		if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(true)
+		if _calibrator != null: _calibrator.set_windshield_fx_visible(false)
 	elif _camera_rig != null:
 		_update_cabin_visibility_for_camera(_camera_rig.get_camera_mode())
 func step_photo_mode_animation(dt: float) -> void:
@@ -303,6 +337,23 @@ func _update_cabin_visibility_for_camera(cam_mode: int) -> void:
 	var is_1p: bool = (cam_mode == GameConstants.CameraMode.COCKPIT_1P)
 	if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(not is_1p)
 	if _cockpit_animator != null: _cockpit_animator.set_cockpit_active(is_1p)
+	if _calibrator != null: _calibrator.set_windshield_fx_visible(is_1p)
+func _compute_night_factor(hour_24: float) -> float:
+	var h: float = fposmod(hour_24, 24.0)
+	if h < 5.0 or h >= 20.0: return 1.0
+	if h < 7.0: return clampf(1.0 - (h - 5.0) * 0.5, 0.0, 1.0)
+	if h < 17.0: return 0.0
+	return clampf((h - 17.0) / 3.0, 0.0, 1.0)
+func _apply_lighting_night_factor(nf: float) -> void:
+	_windshield_night_factor = clampf(nf, 0.0, 1.0)
+	if _calibrator != null:
+		_calibrator.sync_cockpit_day_fill(_windshield_night_factor)
+		if _cockpit_animator != null:
+			_calibrator.update_windshield_fx(_windshield_wetness, _cockpit_animator.get_wiper_angle_deg(), _cockpit_animator.get_wiper_level(), _wiper_clear_mask, _windshield_night_factor)
+func _on_time_of_day_changed(hour_24: float) -> void: _apply_lighting_night_factor(_compute_night_factor(hour_24))
+func _on_time_preset_requested(preset: int) -> void:
+	var p: int = posmod(preset, 3)
+	_apply_lighting_night_factor(1.0 if p == GameConstants.TimePreset.NIGHT else (0.15 if p == GameConstants.TimePreset.SUNSET else 0.0))
 func _on_weather_changed(weather_id: String, rain_intensity: float) -> void:
 	var clean: String = weather_id.strip_edges().to_lower()
 	var wet: float = clampf(rain_intensity, 0.0, 1.0)

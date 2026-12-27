@@ -1,14 +1,15 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.1.13)
+// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.1.28 TOE3 Overhaul)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 //   COLOR.r = red laterite dirt & crushed gravel verge
-//   COLOR.g = desaturated tropical olive grass
+//   COLOR.g = lush sunlit Vietnamese grass
 //   COLOR.b = Central Highlands granite/laterite rock cliff
 //   COLOR.a = subtle macro shade [0.75..1.10]
 // Multi-scale rotated macro detail anti-tiling active on medium (tier 1) & high (tier 2)
-// across grass, dirt, and highland rock with AgX-calibrated roughness & micro-relief.
+// across grass, dirt, and highland rock with matte grazing-free specular (0.18 dry),
+// dry roughness [0.82..0.92], wet darkening & crisp micro-relief.
 
 uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -77,30 +78,32 @@ void fragment() {
 	float macro_field = clamp(0.5 + 0.24 * (m1 * m2) + 0.16 * m3 + 0.12 * m4, 0.0, 1.0);
 	float macro_mod = mix(0.88, 1.12, macro_field);
 
-	// Authentic per-layer organic hue/tonal breakup across grass, red laterite, and highland rock
-	grass_col *= vec3(1.0 + 0.045 * m3 + 0.025 * m4, 1.0 + 0.030 * m1 - 0.020 * m4, 1.0 - 0.035 * m3);
+	// Authentic per-layer organic hue/tonal breakup across sunlit grass, red laterite, and highland rock
+	grass_col *= vec3(0.96, 1.03, 0.92);
+	grass_col *= vec3(1.0 + 0.042 * m3 + 0.022 * m4, 1.0 + 0.028 * m1 - 0.018 * m4, 1.0 - 0.032 * m3);
 	dirt_col *= vec3(1.0 + 0.045 * m4, 1.0 + 0.020 * m1, 1.0 - 0.030 * m2);
 	rock_col *= vec3(1.0 + 0.055 * m_elev, 1.0 + 0.030 * m_elev - 0.020 * m3, 1.0 - 0.035 * m_elev);
 
 	vec3 alb = (dirt_col * w.r + grass_col * w.g + rock_col * w.b) * macro_shade * macro_mod;
 
-	// Subtle wet soil/rock darkening & damp sheen
+	// Rich wet soil/rock darkening & damp sheen
 	float w_clamped = clamp(wetness, 0.0, 1.0);
 	float wet_absorb = 0.65 + 0.35 * w.r + 0.25 * w.b;
-	alb *= mix(1.0, 0.78, w_clamped * clamp(wet_absorb, 0.0, 1.0));
+	alb *= mix(1.0, 0.72, w_clamped * clamp(wet_absorb, 0.0, 1.0));
 
-	// Calibrated dry ROUGHNESS cleanly into [0.78..0.88] with organic world-space variation
-	float base_dry_rough = w.r * 0.83 + w.g * 0.85 + w.b * 0.80;
-	float rough_breakup = (macro_field - 0.5) * 0.065 + m_elev * 0.015 * w.b;
-	float dry_rough = clamp(base_dry_rough + rough_breakup, 0.78, 0.88);
-	float wet_rough = mix(dry_rough, 0.44, w_clamped * clamp(0.48 + 0.42 * w.b + 0.25 * w.r, 0.0, 1.0));
+	// Matte soil/grass dry ROUGHNESS cleanly in [0.82..0.92] with organic world-space variation
+	float base_dry_rough = w.r * 0.88 + w.g * 0.90 + w.b * 0.84;
+	float rough_breakup = (macro_field - 0.5) * 0.060 + m_elev * 0.015 * w.b;
+	float dry_rough = clamp(base_dry_rough + rough_breakup, 0.82, 0.92);
+	float wet_rough = mix(dry_rough, 0.42, w_clamped * clamp(0.48 + 0.42 * w.b + 0.25 * w.r, 0.0, 1.0));
 
 	ALBEDO = alb;
 	METALLIC = 0.0;
 	ROUGHNESS = wet_rough;
-	SPECULAR = mix(0.36, 0.54, w_clamped);
+	// Matte dry specular (0.18) eliminates grazing silvery washout on grass and dirt
+	SPECULAR = mix(0.18, 0.44, w_clamped);
 
-	// Blend ground detail normal (0.50 micro-relief) with highland rock cliff normal (0.85 depth);
+	// Blend ground detail normal (0.52 micro-relief) with highland rock cliff normal (0.85 depth);
 	// gently relax sub-pixel ground micro-normal past 45m to eliminate distant valley grazing stripes
 	if (quality_tier >= 1) {
 		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
@@ -108,7 +111,7 @@ void fragment() {
 		n_detail = mix(n_detail, vec3(0.5, 0.5, 1.0), detail_far_fade * 0.72);
 		vec3 n_rock = texture(rock_normal, uv_rock).rgb;
 		NORMAL_MAP = mix(n_detail, n_rock, w.b);
-		NORMAL_MAP_DEPTH = clamp(mix(0.50, 0.85, w.b), 0.48, 0.85);
+		NORMAL_MAP_DEPTH = clamp(mix(0.52, 0.85, w.b), 0.50, 0.85);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;

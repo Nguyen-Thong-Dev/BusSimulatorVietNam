@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Comprehensive Automated QA Verifier for Bus Simulator Viet Nam v0.1.7 Textures.
+"""Comprehensive Automated QA Verifier for Bus Simulator Viet Nam World & Sky PBR Textures (v0.1.28 TOE3).
 
-Checks every single v0.1.7 skybox, world PBR surface, normal map, and under-bus Contact AO:
-  - Exact file existence & resolution
+Checks every skybox, world PBR surface, normal map, and under-bus Contact AO:
+  - Exact file existence & resolution (Square PoT for all compress/mode=2 textures)
   - ICC-free baseline JPEG (non-progressive, zero ICC profile) for all .jpg albedos/skyboxes
   - Lossless PNG with exact channel mode for normals, puddle/roughness, and Contact AO
   - Horizontal & vertical seamless wrap continuity
-  - Exact ADR-0004 & ART_BIBLE Section 7 luminance targets and upper-sky clipping (< 1.5%)
-  - Grass desaturated tropical olive HSV saturation strictly <= 0.44
+  - Exact ADR-0004 & v0.1.28 TOE3 luminance targets and upper-sky clipping (< 1.5%)
+  - Grass sunlit tropical olive-emerald HSV saturation strictly <= 0.43
   - OpenGL +Y tangent-space normal validity (blue channel > 0.5, mean normal near (0.5, 0.5, 1.0))
   - Packed asphalt_rough_puddle channel ranges (R in [192..236], G puddle coverage 25..48%, B in [185..255])
-  - Contact AO pure black RGB (0,0,0) and exact alpha == 0 within >= 16px of all 4 borders
-  - Total new texture payload strictly < 18 MB
+  - Contact AO pure black RGB (0,0,0), 512x512 Square PoT, exact alpha == 0 within >= 16px of all 4 borders
+  - Total texture payload strictly < 18 MB
 
 Usage:
   python tools/pipeline/verify_v017_textures.py
@@ -39,31 +39,31 @@ def hsv_mean_sat(rgb01: np.ndarray) -> float:
 def main() -> int:
     specs = [
         # (rel_path, exp_w, exp_h, kind, extra)
-        ("assets/textures/sky/sky_vn_day.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.35, 0.80)}),
-        ("assets/textures/sky/sky_vn_sunset.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.20, 0.65)}),
-        ("assets/textures/sky/sky_vn_night.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.08, 0.30)}),
-        ("assets/textures/world/asphalt_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.37, 0.43)}),
+        ("assets/textures/sky/sky_vn_day.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.35, 0.72)}),
+        ("assets/textures/sky/sky_vn_sunset.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.18, 0.58)}),
+        ("assets/textures/sky/sky_vn_night.jpg", 2048, 1024, "sky", {"clip_max_pct": 1.5, "luma_range": (0.06, 0.22)}),
+        ("assets/textures/world/asphalt_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.20, 0.28)}),
         ("assets/textures/world/asphalt_normal.png", 1024, 1024, "normal", {}),
         ("assets/textures/world/asphalt_rough_puddle.png", 512, 512, "rough_puddle", {}),
         ("assets/textures/world/asphalt_roughness.png", 512, 512, "rough_gray", {}),
-        ("assets/textures/world/yard_concrete_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.50, 0.57)}),
+        ("assets/textures/world/yard_concrete_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.42, 0.52)}),
         ("assets/textures/world/yard_concrete_normal.png", 512, 512, "normal", {}),
         ("assets/textures/world/sidewalk_terrazzo_albedo.jpg", 512, 512, "albedo_tile", {"luma_range": (0.48, 0.56)}),
         ("assets/textures/world/sidewalk_terrazzo_normal.png", 512, 512, "normal", {}),
         ("assets/textures/world/curb_concrete_albedo.jpg", 512, 512, "curb", {"luma_range": (0.32, 0.58)}),
-        ("assets/textures/world/grass_tropical_albedo.jpg", 1024, 1024, "grass", {"luma_range": (0.30, 0.38), "max_sat": 0.44}),
-        ("assets/textures/world/dirt_laterite_albedo.jpg", 512, 512, "albedo_tile", {"luma_range": (0.36, 0.44)}),
-        ("assets/textures/world/rock_cliff_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.34, 0.48)}),
+        ("assets/textures/world/grass_tropical_albedo.jpg", 1024, 1024, "grass", {"luma_range": (0.25, 0.34), "max_sat": 0.43}),
+        ("assets/textures/world/dirt_laterite_albedo.jpg", 512, 512, "albedo_tile", {"luma_range": (0.30, 0.40)}),
+        ("assets/textures/world/rock_cliff_albedo.jpg", 1024, 1024, "albedo_tile", {"luma_range": (0.30, 0.44)}),
         ("assets/textures/world/rock_cliff_normal.png", 512, 512, "normal", {}),
         ("assets/textures/world/terrain_detail_normal.png", 512, 512, "normal", {}),
-        ("assets/textures/vehicles/bus_contact_ao.png", 256, 512, "contact_ao", {}),
+        ("assets/textures/vehicles/bus_contact_ao.png", 512, 512, "contact_ao", {}),
     ]
 
     errors = []
     total_bytes = 0
-    print("=" * 98)
-    print("BUS SIMULATOR VIET NAM v0.1.7 TEXTURE VERIFICATION REPORT")
-    print("=" * 98)
+    print("=" * 106)
+    print("BUS SIMULATOR VIET NAM v0.1.28 TOE3 TEXTURE VERIFICATION REPORT")
+    print("=" * 106)
 
     for rel, ew, eh, kind, extra in specs:
         fpath = os.path.join(REPO_ROOT, rel)
@@ -103,6 +103,7 @@ def main() -> int:
             lm = float(luma(rgb).mean())
             up = rgb[: h // 2, :, :]
             up_lm = float(luma(up).mean())
+            up_sat = hsv_mean_sat(up)
             up_clip = float(np.mean(np.max(up, axis=2) > 0.98) * 100.0)
             wrap_x = float(np.mean(np.abs(rgb[:, 0, :] - rgb[:, -1, :])))
             lo, hi = extra["luma_range"]
@@ -112,7 +113,7 @@ def main() -> int:
                 local_errs.append(f"upper_clipped={up_clip:.2f}% >= {extra['clip_max_pct']}%")
             if wrap_x > 0.03:
                 local_errs.append(f"wrap_x MAE={wrap_x:.4f} > 0.03")
-            metrics_str = f"luma={lm:.3f} up_luma={up_lm:.3f} up_clip={up_clip:.2f}% wrapX={wrap_x:.4f}"
+            metrics_str = f"luma={lm:.3f} up_luma={up_lm:.3f} up_sat={up_sat:.3f} up_clip={up_clip:.2f}% wrapX={wrap_x:.4f}"
 
         elif kind in ("albedo_tile", "grass"):
             rgb = arr.astype(np.float32) / 255.0
@@ -227,7 +228,7 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
-    print("\n[PASS] All 18 v0.1.7 textures verified CLEAN (0 errors).")
+    print("\n[PASS] All 18 v0.1.28 TOE3 textures verified CLEAN (0 errors).")
     return 0
 
 

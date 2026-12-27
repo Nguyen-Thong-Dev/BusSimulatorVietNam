@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Photographic 360x180 Volumetric Beer-Powder Cloud Skybox Renderer (v0.1.7).
+"""Photographic 360x180 Volumetric Beer-Powder Cloud Skybox Renderer (v0.1.28 TOE3 Overhaul).
 
 Renders three zero-noise, seamless 2048x1024 equirectangular tropical Vietnam skyboxes
 using a physically-based 3D volumetric cloud raymarcher on a curved Earth shell
 (R_earth = 6371 km, convective cumulus deck 1.45..4.35 km, high-altitude cirrus 8.8 km):
   - Multi-octave 3D periodic Perlin-Worley cauliflower billows + 3D Worley detail erosion
   - Energy-conserving multi-octave Beer-Powder sunlight scattering (3 scattering orders)
-  - Dual-lobe Henyey-Greenstein Mie forward/back scattering (silver linings & backlit gold)
-  - Physical sky + ground-bounce ambient scattering (silky silver-blue bellies, zero black)
-  - Exponential tropical aerial perspective haze & seamless lower-hemisphere fog blend
-  - Night multi-magnitude blackbody starfield + subtle Milky Way occluded by exact cloud transmittance
+  - Dual-lobe Henyey-Greenstein Mie forward/back scattering (bright sunlit tops & golden rims)
+  - Crisp TOE3 cerulean Day sky (~30% fair-weather cumulus), dramatic golden-hour Sunset,
+    and authentic deep urban-tropical Night with fine 1px pinpoint stars
+  - Physical aerial perspective & clean lower-hemisphere transition
 
 Outputs (ICC-free baseline JPEG q88, subsampling=0):
   - assets/textures/sky/sky_vn_day.jpg
@@ -314,7 +314,7 @@ def eval_cloud_density(
     base_n = sample_3d(base_vol, bu, bv, bw)
 
     # Remap base cauliflower shape by coverage * height envelope (crisp puffy cumulus islands!)
-    base_d = np.clip(base_n * h_grad * (0.52 + 0.98 * cov) - (1.0 - cov) * 0.24, 0.0, 1.0)
+    base_d = np.clip(base_n * h_grad * (0.46 + 1.12 * cov) - (1.0 - cov) * 0.28, 0.0, 1.0)
 
     if use_detail:
         # High-frequency Worley cauliflower edge erosion (creates crisp fluffy florets & wisps!)
@@ -323,13 +323,13 @@ def eval_cloud_density(
         dw = h * 2.4
         det_n = sample_3d(detail_vol, du, dv, dw)
         # Stronger wispy erosion near base & outer cloud edges, puffier domes near tops
-        erode_w = 0.34 * (1.0 - 0.38 * h)
+        erode_w = 0.38 * (1.0 - 0.36 * h)
         d = np.clip((base_d - (1.0 - det_n) * erode_w) / (1.0 - erode_w * 0.68), 0.0, 1.0)
     else:
         d = np.clip(base_d * 0.88, 0.0, 1.0)
 
     # Solid convective core with fluffy tapered edges
-    d = np.power(d, 0.96) * density_mult
+    d = np.power(d, 0.92) * density_mult
     return d, h
 
 
@@ -356,59 +356,59 @@ def eval_atmosphere_bg(
     sun_side = np.clip(0.5 + 0.5 * cos_az, 0.0, 1.0)
 
     if preset == "day":
-        # Rich coastal Vietnam 10:30 AM sky: deep azure zenith -> bright turquoise-blue mid -> pale misty horizon
-        zenith = np.array([0.042, 0.205, 0.640], dtype=np.float32)
-        midsky = np.array([0.155, 0.435, 0.855], dtype=np.float32)
-        horiz = np.array([0.520, 0.700, 0.850], dtype=np.float32)
+        # Crystal-clear TOE3 sunlit tropical sky: deep cerulean zenith -> radiant azure mid -> clean pale sky-blue horizon
+        zenith = np.array([0.016, 0.145, 0.640], dtype=np.float32)
+        midsky = np.array([0.095, 0.375, 0.880], dtype=np.float32)
+        horiz = np.array([0.380, 0.640, 0.900], dtype=np.float32)
 
-        t_mid = np.power(sin_el, 0.48)
-        t_zen = np.power(sin_el, 1.15)
-        sky = horiz[None, None, :] * (1.0 - t_mid[:, :, None]) + midsky[None, None, :] * t_mid[:, :, None]
-        sky = sky * (1.0 - t_zen[:, :, None]) + zenith[None, None, :] * t_zen[:, :, None]
-
-        # Soft broad atmospheric Mie solar scatter halo (NO hard sun disc — shader draws crisp sun!)
-        mie_wide = np.power(np.clip(cos_sun, 0.0, 1.0), 5.0) * 0.24
-        mie_tight = np.power(np.clip(cos_sun, 0.0, 1.0), 28.0) * 0.30
-        sky += (mie_wide + mie_tight)[:, :, None] * np.array([0.96, 0.90, 0.76], dtype=np.float32)[None, None, :]
-        haze_col = np.broadcast_to(horiz[None, None, :], sky.shape).copy()
-
-    elif preset == "sunset":
-        # Golden 17:20 tropical Vietnam sunset: cobalt-indigo zenith -> lilac-rose mid -> golden-amber/peach horizon
-        zenith = np.array([0.028, 0.068, 0.245], dtype=np.float32)
-        mid_warm = np.array([0.560, 0.285, 0.215], dtype=np.float32)
-        mid_cool = np.array([0.135, 0.165, 0.345], dtype=np.float32)
-        horiz_warm = np.array([1.050, 0.440, 0.145], dtype=np.float32)
-        horiz_cool = np.array([0.340, 0.255, 0.310], dtype=np.float32)
-
-        sw = np.power(sun_side, 1.45)[:, :, None]
-        horiz_dir = horiz_cool[None, None, :] * (1.0 - sw) + horiz_warm[None, None, :] * sw
-        mid_dir = mid_cool[None, None, :] * (1.0 - sw) + mid_warm[None, None, :] * sw
-
-        t_mid = np.power(sin_el, 0.36)
-        t_zen = np.power(sin_el, 0.90)
-        sky = horiz_dir * (1.0 - t_mid[:, :, None]) + mid_dir * t_mid[:, :, None]
-        sky = sky * (1.0 - t_zen[:, :, None]) + zenith[None, None, :] * t_zen[:, :, None]
-
-        # Broad warm golden-peach solar twilight glow near horizon
-        mie_wide = np.power(np.clip(cos_sun, 0.0, 1.0), 4.0) * 0.48 * np.exp(-sin_el * 2.2)
-        mie_core = np.power(np.clip(cos_sun, 0.0, 1.0), 18.0) * 0.65 * np.exp(-sin_el * 1.4)
-        sky += (mie_wide + mie_core)[:, :, None] * np.array([1.05, 0.56, 0.20], dtype=np.float32)[None, None, :]
-        haze_col = horiz_dir * 0.88 + np.array([0.08, 0.05, 0.04], dtype=np.float32)[None, None, :]
-
-    else:  # night
-        # Readable moonlit 21:30 tropical cobalt night sky (never pitch black!)
-        zenith = np.array([0.0045, 0.0115, 0.0380], dtype=np.float32)
-        midsky = np.array([0.0110, 0.0245, 0.0680], dtype=np.float32)
-        horiz = np.array([0.0320, 0.0580, 0.1250], dtype=np.float32)
-
-        t_mid = np.power(sin_el, 0.45)
+        t_mid = np.power(sin_el, 0.42)
         t_zen = np.power(sin_el, 1.05)
         sky = horiz[None, None, :] * (1.0 - t_mid[:, :, None]) + midsky[None, None, :] * t_mid[:, :, None]
         sky = sky * (1.0 - t_zen[:, :, None]) + zenith[None, None, :] * t_zen[:, :, None]
 
-        # Soft cool moonlit atmospheric halo
-        moon_glow = np.power(np.clip(cos_sun, 0.0, 1.0), 8.0) * 0.045 + np.power(np.clip(cos_sun, 0.0, 1.0), 36.0) * 0.055
-        sky += moon_glow[:, :, None] * np.array([0.45, 0.64, 1.00], dtype=np.float32)[None, None, :]
+        # Restrained clean atmospheric Mie solar scatter halo (keeps open sky vivid azure)
+        mie_wide = np.power(np.clip(cos_sun, 0.0, 1.0), 6.0) * 0.14
+        mie_tight = np.power(np.clip(cos_sun, 0.0, 1.0), 32.0) * 0.22
+        sky += (mie_wide + mie_tight)[:, :, None] * np.array([0.98, 0.92, 0.80], dtype=np.float32)[None, None, :]
+        haze_col = np.broadcast_to(horiz[None, None, :], sky.shape).copy()
+
+    elif preset == "sunset":
+        # Dramatic TOE3 golden-hour sunset: deep royal-indigo zenith -> rich rose-coral/amber mid -> fiery golden-orange horizon
+        zenith = np.array([0.016, 0.044, 0.215], dtype=np.float32)
+        mid_warm = np.array([0.680, 0.265, 0.185], dtype=np.float32)
+        mid_cool = np.array([0.105, 0.135, 0.335], dtype=np.float32)
+        horiz_warm = np.array([1.320, 0.500, 0.120], dtype=np.float32)
+        horiz_cool = np.array([0.260, 0.190, 0.285], dtype=np.float32)
+
+        sw = np.power(sun_side, 1.40)[:, :, None]
+        horiz_dir = horiz_cool[None, None, :] * (1.0 - sw) + horiz_warm[None, None, :] * sw
+        mid_dir = mid_cool[None, None, :] * (1.0 - sw) + mid_warm[None, None, :] * sw
+
+        t_mid = np.power(sin_el, 0.35)
+        t_zen = np.power(sin_el, 0.88)
+        sky = horiz_dir * (1.0 - t_mid[:, :, None]) + mid_dir * t_mid[:, :, None]
+        sky = sky * (1.0 - t_zen[:, :, None]) + zenith[None, None, :] * t_zen[:, :, None]
+
+        # Vibrant warm golden-amber solar twilight glow near horizon
+        mie_wide = np.power(np.clip(cos_sun, 0.0, 1.0), 4.0) * 0.50 * np.exp(-sin_el * 2.1)
+        mie_core = np.power(np.clip(cos_sun, 0.0, 1.0), 18.0) * 0.72 * np.exp(-sin_el * 1.4)
+        sky += (mie_wide + mie_core)[:, :, None] * np.array([1.15, 0.54, 0.16], dtype=np.float32)[None, None, :]
+        haze_col = horiz_dir * 0.86 + np.array([0.06, 0.035, 0.025], dtype=np.float32)[None, None, :]
+
+    else:  # night
+        # Authentic deep urban-tropical night sky (headlights & city windows pop!)
+        zenith = np.array([0.0022, 0.0060, 0.0220], dtype=np.float32)
+        midsky = np.array([0.0068, 0.0155, 0.0410], dtype=np.float32)
+        horiz = np.array([0.0205, 0.0355, 0.0720], dtype=np.float32)
+
+        t_mid = np.power(sin_el, 0.44)
+        t_zen = np.power(sin_el, 1.05)
+        sky = horiz[None, None, :] * (1.0 - t_mid[:, :, None]) + midsky[None, None, :] * t_mid[:, :, None]
+        sky = sky * (1.0 - t_zen[:, :, None]) + zenith[None, None, :] * t_zen[:, :, None]
+
+        # Subtle restrained cool moonlight halo
+        moon_glow = np.power(np.clip(cos_sun, 0.0, 1.0), 10.0) * 0.016 + np.power(np.clip(cos_sun, 0.0, 1.0), 40.0) * 0.024
+        sky += moon_glow[:, :, None] * np.array([0.42, 0.60, 0.95], dtype=np.float32)[None, None, :]
         haze_col = np.broadcast_to(horiz[None, None, :], sky.shape).copy()
 
     return sky.astype(np.float32), haze_col.astype(np.float32)
@@ -454,32 +454,33 @@ def add_night_starfield(lin_sky: np.ndarray, cloud_trans: np.ndarray) -> np.ndar
     mw_band = np.exp(-((g_dist / 0.16) ** 2))
     mw_mod = 0.55 + 0.25 * np.sin(dx * 5.2 + dz * 4.1 - dy * 3.0) + 0.20 * np.cos(dz * 9.3 - dx * 6.7 + dy * 5.5)
     mw_glow = (mw_band * np.clip(mw_mod, 0.0, 1.0) * star_mask)[:, :, None]
-    out += mw_glow * np.array([0.008, 0.011, 0.019], dtype=np.float32)[None, None, :]
+    out += mw_glow * np.array([0.0030, 0.0045, 0.0080], dtype=np.float32)[None, None, :]
 
-    # 3,200 uniform-on-upper-hemisphere natural pinpoint stars (realistic tropical moonlit night)
-    rng = np.random.default_rng(2026017)
-    n_stars = 3200
-    u_y = rng.uniform(0.06, 0.996, size=n_stars)
+    # 2,400 uniform-on-upper-hemisphere natural fine 1px pinpoint stars ONLY (zero cartoon blobs!)
+    rng = np.random.default_rng(2026028)
+    n_stars = 2400
+    u_y = rng.uniform(0.08, 0.996, size=n_stars)
     u_lon = rng.uniform(0.0, 2.0 * math.pi, size=n_stars)
     s_lat = np.arcsin(u_y)
     py = (0.5 - s_lat / math.pi) * h - 0.5
     px = (u_lon / (2.0 * math.pi)) * w - 0.5
 
     mag_u = rng.uniform(0.0, 1.0, size=n_stars)
-    brightness = 0.035 + 0.78 * (mag_u ** 5.8)
+    # Realistic subtle pinpoint intensity (~0.35x scaled vs legacy so stars never look oversized/cartoonish)
+    brightness = 0.010 + 0.24 * (mag_u ** 6.4)
 
     temp_u = rng.uniform(0.0, 1.0, size=n_stars)
     star_cols = np.empty((n_stars, 3), dtype=np.float32)
     for i in range(n_stars):
         t = temp_u[i]
         if t < 0.36:
-            star_cols[i] = (0.74, 0.87, 1.00)
-        elif t < 0.72:
+            star_cols[i] = (0.76, 0.88, 1.00)
+        elif t < 0.74:
             star_cols[i] = (0.97, 0.98, 1.00)
         elif t < 0.90:
-            star_cols[i] = (1.00, 0.92, 0.78)
+            star_cols[i] = (1.00, 0.92, 0.80)
         else:
-            star_cols[i] = (1.00, 0.78, 0.56)
+            star_cols[i] = (1.00, 0.80, 0.62)
 
     for i in range(n_stars):
         ix = int(round(px[i])) % w
@@ -487,25 +488,10 @@ def add_night_starfield(lin_sky: np.ndarray, cloud_trans: np.ndarray) -> np.ndar
         if iy < 2 or iy >= h - 2:
             continue
         vis = float(star_mask[iy, ix])
-        if vis < 0.04:
+        if vis < 0.06:
             continue
         b = float(brightness[i]) * vis
-        col = star_cols[i]
-        cos_l = max(0.32, math.cos(float(s_lat[i])))
-        if b > 0.24:
-            rad_y = 1
-            rad_x = min(3, max(1, int(round(1.4 / cos_l))))
-            for dy_i in range(-rad_y, rad_y + 1):
-                yy = iy + dy_i
-                for dx_i in range(-rad_x, rad_x + 1):
-                    xx = (ix + dx_i) % w
-                    d2 = (dy_i ** 2) + ((dx_i * cos_l) ** 2)
-                    w_c = math.exp(-d2 / 0.36) * 0.95 + math.exp(-d2 / 1.5) * 0.10
-                    out[yy, xx] += col * (b * w_c)
-        else:
-            out[iy, ix] += col * (b * 0.75)
-            out[iy, (ix + 1) % w] += col * (b * 0.12)
-            out[iy, (ix - 1) % w] += col * (b * 0.12)
+        out[iy, ix] += star_cols[i] * b
 
     return out
 
@@ -526,65 +512,83 @@ def render_preset(
         "day": {
             "sun_elev_deg": 48.0,
             "sun_azim_deg": 125.0,
-            "sun_color": np.array([4.35, 4.10, 3.68], dtype=np.float32),
-            "amb_top": np.array([0.62, 0.78, 1.04], dtype=np.float32),
-            "amb_bot": np.array([0.20, 0.29, 0.43], dtype=np.float32),
-            "cirrus_col": np.array([1.28, 1.26, 1.24], dtype=np.float32),
-            "cirrus_alpha": 0.34,
-            "density_mult": 2.55,
-            "cov_shift": -0.02,
-            "weather_tile_km": 16.5,
-            "base_tile_km": 4.8,
-            "detail_tile_km": 1.35,
-            "vis_km": 48.0,
-            "g_fwd": 0.66,
+            "sun_color": np.array([5.15, 4.96, 4.58], dtype=np.float32),
+            "amb_top": np.array([0.56, 0.76, 1.08], dtype=np.float32),
+            "amb_bot": np.array([0.21, 0.34, 0.56], dtype=np.float32),
+            "cirrus_col": np.array([1.22, 1.24, 1.26], dtype=np.float32),
+            "cirrus_alpha": 0.16,
+            "density_mult": 3.15,
+            "cov_shift": 0.068,
+            "weather_tile_km": 17.0,
+            "base_tile_km": 4.6,
+            "detail_tile_km": 1.30,
+            "vis_km": 95.0,
+            "cloud_far_km": 58.0,
+            "cloud_fade_km": 26.0,
+            "elev_clear_lo": 0.025,
+            "elev_clear_hi": 0.135,
+            "haze_band_strength": 0.24,
+            "haze_band_decay": 0.036,
+            "g_fwd": 0.68,
             "g_back": -0.22,
             "seed": 3100,
             "exposure": 0.94,
-            "sat_boost": 1.12,
-            "nadir_srgb": np.array([0.46, 0.57, 0.66], dtype=np.float32),
+            "sat_boost": 1.15,
+            "nadir_srgb": np.array([0.28, 0.31, 0.34], dtype=np.float32),
         },
         "sunset": {
             "sun_elev_deg": 10.5,
             "sun_azim_deg": 162.0,
-            "sun_color": np.array([5.40, 2.25, 0.72], dtype=np.float32),
-            "amb_top": np.array([0.24, 0.23, 0.48], dtype=np.float32),
-            "amb_bot": np.array([0.20, 0.13, 0.22], dtype=np.float32),
-            "cirrus_col": np.array([1.65, 0.90, 0.46], dtype=np.float32),
-            "cirrus_alpha": 0.44,
-            "density_mult": 2.30,
-            "cov_shift": -0.01,
+            "sun_color": np.array([6.25, 2.38, 0.64], dtype=np.float32),
+            "amb_top": np.array([0.22, 0.20, 0.48], dtype=np.float32),
+            "amb_bot": np.array([0.14, 0.09, 0.22], dtype=np.float32),
+            "cirrus_col": np.array([1.72, 0.86, 0.40], dtype=np.float32),
+            "cirrus_alpha": 0.30,
+            "density_mult": 2.75,
+            "cov_shift": 0.038,
             "weather_tile_km": 17.5,
-            "base_tile_km": 5.0,
-            "detail_tile_km": 1.40,
-            "vis_km": 42.0,
-            "g_fwd": 0.74,
+            "base_tile_km": 4.9,
+            "detail_tile_km": 1.35,
+            "vis_km": 72.0,
+            "cloud_far_km": 64.0,
+            "cloud_fade_km": 30.0,
+            "elev_clear_lo": 0.016,
+            "elev_clear_hi": 0.095,
+            "haze_band_strength": 0.32,
+            "haze_band_decay": 0.040,
+            "g_fwd": 0.78,
             "g_back": -0.20,
             "seed": 4200,
-            "exposure": 0.95,
-            "sat_boost": 1.14,
-            "nadir_srgb": np.array([0.27, 0.21, 0.21], dtype=np.float32),
+            "exposure": 0.92,
+            "sat_boost": 1.16,
+            "nadir_srgb": np.array([0.18, 0.14, 0.16], dtype=np.float32),
         },
         "night": {
             "sun_elev_deg": 42.0,
             "sun_azim_deg": 235.0,
-            "sun_color": np.array([0.52, 0.70, 1.05], dtype=np.float32),
-            "amb_top": np.array([0.052, 0.095, 0.195], dtype=np.float32),
-            "amb_bot": np.array([0.018, 0.034, 0.078], dtype=np.float32),
-            "cirrus_col": np.array([0.16, 0.24, 0.38], dtype=np.float32),
-            "cirrus_alpha": 0.24,
-            "density_mult": 1.85,
-            "cov_shift": 0.02,
-            "weather_tile_km": 18.0,
+            "sun_color": np.array([0.24, 0.35, 0.56], dtype=np.float32),
+            "amb_top": np.array([0.024, 0.044, 0.090], dtype=np.float32),
+            "amb_bot": np.array([0.009, 0.018, 0.040], dtype=np.float32),
+            "cirrus_col": np.array([0.060, 0.095, 0.160], dtype=np.float32),
+            "cirrus_alpha": 0.12,
+            "density_mult": 1.75,
+            "cov_shift": 0.095,
+            "weather_tile_km": 18.5,
             "base_tile_km": 5.2,
             "detail_tile_km": 1.45,
-            "vis_km": 44.0,
+            "vis_km": 75.0,
+            "cloud_far_km": 54.0,
+            "cloud_fade_km": 24.0,
+            "elev_clear_lo": 0.032,
+            "elev_clear_hi": 0.145,
+            "haze_band_strength": 0.26,
+            "haze_band_decay": 0.038,
             "g_fwd": 0.62,
             "g_back": -0.18,
             "seed": 5300,
             "exposure": 1.08,
-            "sat_boost": 1.06,
-            "nadir_srgb": np.array([0.06, 0.09, 0.16], dtype=np.float32),
+            "sat_boost": 1.04,
+            "nadir_srgb": np.array([0.038, 0.052, 0.084], dtype=np.float32),
         },
     }[preset]
 
@@ -631,8 +635,9 @@ def render_preset(
 
         # Exact ray-sphere entry/exit for planetary cumulus shell
         t_start = ray_sphere_pos_hit(dy, r_obs, R_BOT)
-        t_end = np.minimum(ray_sphere_pos_hit(dy, r_obs, R_TOP), 68.0)
+        t_end = np.minimum(ray_sphere_pos_hit(dy, r_obs, R_TOP), cfg["cloud_far_km"])
         valid_ray = (dy > 0.005) & (t_end > t_start + 0.05)
+        elev_clear = smoothstep(cfg["elev_clear_lo"], cfg["elev_clear_hi"], dy)
 
         # High-altitude feathery cirrus hit behind cumulus deck
         t_cir = np.minimum(ray_sphere_pos_hit(dy, r_obs, R_CIRRUS), 110.0)
@@ -672,8 +677,8 @@ def render_preset(
                 cfg["density_mult"],
                 use_detail=True,
             )
-            # Horizon distance fade (smoothly melts far clouds into humid horizon mist)
-            dist_fade = smoothstep(68.0, 38.0, t_cur)
+            # Horizon distance fade (keeps 6..25 deg cockpit sky crisp with separated clouds)
+            dist_fade = smoothstep(cfg["cloud_far_km"], cfg["cloud_fade_km"], t_cur) * (0.25 + 0.75 * elev_clear)
             dens = np.where(valid_ray & (trans > 0.015), dens * dist_fade, 0.0)
 
             active = dens > 0.0025
@@ -748,9 +753,9 @@ def render_preset(
 
     # Calibrate horizon mist & seamless lower-hemisphere transition matching Environment.fog_light_color
     haze_srgb_row = lin_to_srgb(aces_filmic(haze_full[y_horizon - 1, :, :] * cfg["exposure"]))  # (W, 3)
-    # Soft atmospheric horizon mist right around elevation 0..6 deg
+    # Soft atmospheric horizon mist right around elevation 0..4 deg (preserves crisp blue above horizon)
     sin_lat_1d = np.sin(lat)
-    haze_band = np.exp(-np.maximum(sin_lat_1d, 0.0) / 0.045) * 0.58
+    haze_band = np.exp(-np.maximum(sin_lat_1d, 0.0) / cfg["haze_band_decay"]) * cfg["haze_band_strength"]
     srgb = srgb * (1.0 - haze_band[:, None, None]) + haze_srgb_row[None, :, :] * haze_band[:, None, None]
 
     # Smooth lower hemisphere gradient matching exact horizon row across lat=0
@@ -776,12 +781,17 @@ def render_preset(
     luma_all = float((0.2126 * chk[:, :, 0] + 0.7152 * chk[:, :, 1] + 0.0722 * chk[:, :, 2]).mean())
     luma_up = float((0.2126 * up[:, :, 0] + 0.7152 * up[:, :, 1] + 0.0722 * up[:, :, 2]).mean())
     up_clip = float(np.mean(np.max(up, axis=2) > 0.98) * 100.0)
+    up_cmax = np.max(up, axis=2)
+    up_cmin = np.min(up, axis=2)
+    up_sat = float(np.mean(np.where(up_cmax > 1e-5, (up_cmax - up_cmin) / np.maximum(up_cmax, 1e-5), 0.0)))
+    cloud_cov = float(np.mean(cloud_trans_full[:y_horizon, :] < 0.85) * 100.0)
     wrap_mae = float(np.mean(np.abs(chk[:, 0, :] - chk[:, -1, :])))
     size_kb = os.path.getsize(out_jpg) / 1024.0
     dt = time.time() - t0
     print(
         f"[SKY] Rendered {os.path.basename(out_jpg)} ({width}x{height}, {size_kb:.1f} KB) in {dt:.1f}s | "
-        f"luma={luma_all:.3f} up_luma={luma_up:.3f} up_clip>0.98={up_clip:.2f}% wrapX={wrap_mae:.4f}",
+        f"luma={luma_all:.3f} up_luma={luma_up:.3f} up_sat={up_sat:.3f} cloud_cov={cloud_cov:.1f}% "
+        f"up_clip>0.98={up_clip:.2f}% wrapX={wrap_mae:.4f}",
         flush=True,
     )
     return {
@@ -789,6 +799,8 @@ def render_preset(
         "size_kb": size_kb,
         "mean_luma": luma_all,
         "upper_luma": luma_up,
+        "upper_sat": up_sat,
+        "cloud_cov_pct": cloud_cov,
         "upper_clipped_pct": up_clip,
         "wrap_mae": wrap_mae,
     }

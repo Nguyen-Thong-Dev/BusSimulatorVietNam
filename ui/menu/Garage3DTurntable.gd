@@ -51,6 +51,8 @@ var _emblem_tex: Texture2D = null
 var _viewport_container: SubViewportContainer = null
 var _world_env: WorldEnvironment = null
 var _env_res: Environment = null
+var _garage_sky: Sky = null
+var _garage_sky_mat: ProceduralSkyMaterial = null
 var _camera: Camera3D = null
 var _turntable_pivot: Node3D = null
 var _bus_visual: Node3D = null
@@ -273,6 +275,12 @@ func cleanup() -> void:
 		_camera.current = false
 	if _world_env != null and is_instance_valid(_world_env):
 		_world_env.environment = null
+	if _env_res != null:
+		_env_res.sky = null
+	if _garage_sky != null:
+		_garage_sky.sky_material = null
+	_garage_sky = null
+	_garage_sky_mat = null
 	_env_res = null
 	_teardown_bus_visual()
 	if _contact_shadow != null and is_instance_valid(_contact_shadow):
@@ -343,16 +351,29 @@ func _build_layer1_3d_turntable(bus_spec: Dictionary) -> void:
 	world_root.name = "GarageWorld3D"
 	sub_viewport.add_child(world_root)
 
+	_garage_sky_mat = ProceduralSkyMaterial.new()
+	_garage_sky_mat.sky_top_color = Color(0.88, 0.93, 1.0, 1.0)
+	_garage_sky_mat.sky_horizon_color = Color(0.62, 0.68, 0.76, 1.0)
+	_garage_sky_mat.ground_horizon_color = Color(0.28, 0.27, 0.26, 1.0)
+	_garage_sky_mat.ground_bottom_color = Color(0.14, 0.14, 0.15, 1.0)
+	_garage_sky_mat.sky_energy_multiplier = 1.05
+
+	_garage_sky = Sky.new()
+	_garage_sky.sky_material = _garage_sky_mat
+	_garage_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+
 	_env_res = Environment.new()
 	_env_res.background_mode = Environment.BG_CLEAR_COLOR
+	_env_res.sky = _garage_sky
+	_env_res.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env_res.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_env_res.tonemap_white = 6.0
-	_env_res.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env_res.ambient_light_color = Color(0.85, 0.84, 0.82, 1.0)
-	_env_res.ambient_light_energy = 0.72
+	_env_res.tonemap_exposure = 1.00
+	_env_res.tonemap_white = 6.5
+	_env_res.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env_res.ambient_light_energy = 0.32
 	_env_res.adjustment_enabled = true
-	_env_res.adjustment_contrast = 1.04
-	_env_res.adjustment_saturation = 1.06
+	_env_res.adjustment_contrast = 1.08
+	_env_res.adjustment_saturation = 1.08
 	_env_res.glow_enabled = false
 	_env_res.ssao_enabled = false
 	_env_res.ssil_enabled = false
@@ -365,9 +386,9 @@ func _build_layer1_3d_turntable(bus_spec: Dictionary) -> void:
 	world_root.add_child(_world_env)
 
 	for spec: Array in [
-		["KeyLight", Color(1.0, 0.96, 0.90, 1.0), 1.48, Vector3(-36.0, 146.0, 0.0)],
-		["FillLight", Color(0.94, 0.96, 1.0, 1.0), 0.48, Vector3(-16.0, -138.0, 0.0)],
-		["RimLight", Color(1.0, 0.97, 0.92, 1.0), 0.34, Vector3(-28.0, 22.0, 0.0)],
+		["KeyLight", Color(1.0, 0.96, 0.90, 1.0), 1.56, Vector3(-36.0, 146.0, 0.0)],
+		["FillLight", Color(0.90, 0.95, 1.0, 1.0), 0.44, Vector3(-16.0, -138.0, 0.0)],
+		["RimLight", Color(1.0, 0.97, 0.92, 1.0), 0.85, Vector3(-28.0, 22.0, 0.0)],
 	]:
 		var dl: DirectionalLight3D = DirectionalLight3D.new()
 		dl.name = str(spec[0])
@@ -558,22 +579,22 @@ func _make_calibrated_mat(key: String, src: StandardMaterial3D) -> StandardMater
 	m.cull_mode = BaseMaterial3D.CULL_BACK
 	if key == "livery_body":
 		m.resource_name = "livery_body"
-		m.metallic = 0.18
-		m.roughness = 0.22
-		m.metallic_specular = 0.55
+		m.metallic = 0.20
+		m.roughness = 0.18
+		m.metallic_specular = 0.65
 		m.clearcoat_enabled = true
 		m.clearcoat = 1.0
-		m.clearcoat_roughness = 0.06
-		m.ao_light_affect = maxf(m.ao_light_affect, 0.72)
+		m.clearcoat_roughness = 0.04
+		m.ao_light_affect = maxf(m.ao_light_affect, 0.78)
 	elif key == "mat_glass_windshield" or key == "mat_glass_tinted":
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.08, 0.09, 0.10, 0.20) if key == "mat_glass_windshield" else Color(0.06, 0.08, 0.09, 0.36)
-		m.roughness = 0.04
+		m.albedo_color = Color(0.05, 0.07, 0.08, 0.19) if key == "mat_glass_windshield" else Color(0.04, 0.06, 0.08, 0.35)
+		m.roughness = 0.025
 		m.metallic = 0.05
-		m.metallic_specular = 0.85
+		m.metallic_specular = 0.92
 		m.clearcoat_enabled = true
-		m.clearcoat = 0.80
-		m.clearcoat_roughness = 0.04
+		m.clearcoat = 0.95
+		m.clearcoat_roughness = 0.02
 	else:
 		m.albedo_color = Color(0.25, 0.25, 0.255, 1.0) if key == "mat_dash_vinyl" else Color(0.22, 0.22, 0.225, 1.0)
 		m.roughness = 0.74 if key == "mat_dash_vinyl" else 0.72

@@ -149,6 +149,13 @@ func set_graphics_quality(quality: String) -> void:
 	_ensure_road_builder()
 	_road_builder.set_graphics_quality(quality)
 
+func set_shadow_quality(mode: String) -> void:
+	if _is_active_sector():
+		_sector_streamer.set_shadow_quality(mode)
+		return
+	_ensure_road_builder()
+	_road_builder.set_shadow_quality(mode)
+
 static func resolve_draw_distance_m(mode: String) -> float:
 	match mode.strip_edges().to_lower():
 		"near": return GameConstants.DRAW_DIST_NEAR_M
@@ -334,16 +341,22 @@ func _on_settings_changed() -> void:
 func _apply_profile_graphics_quality(force_draw_dist: bool = false) -> void:
 	if not _is_active_sector() and (_road_builder == null or not is_instance_valid(_road_builder)):
 		return
-	var target_q: String = "high"; var target_dd: String = "medium"
+	var target_q: String = "high"; var target_dd: String = "medium"; var target_sh: String = ""
 	var ps: Node = get_node_or_null("/root/ProfileState")
 	if ps != null:
 		var q_var: Variant = ps.get("graphics_quality")
 		if typeof(q_var) == TYPE_STRING and not (q_var as String).strip_edges().is_empty():
 			target_q = q_var as String
+		var sh_var: Variant = ps.get("shadow_quality")
+		if typeof(sh_var) == TYPE_STRING and not (sh_var as String).strip_edges().is_empty():
+			target_sh = (sh_var as String).strip_edges().to_lower()
 		var dd_var: Variant = ps.get("draw_distance_mode")
 		if typeof(dd_var) == TYPE_STRING and not (dd_var as String).strip_edges().is_empty():
 			target_dd = (dd_var as String).strip_edges().to_lower()
+	if target_sh != "off" and target_sh != "low" and target_sh != "high" and target_sh != "medium":
+		target_sh = "low" if target_q.strip_edges().to_lower() == "low" else "high"
 	set_graphics_quality(target_q)
+	set_shadow_quality(target_sh)
 	var clean_dd: String = target_dd if (target_dd == "near" or target_dd == "far") else "medium"
 	if force_draw_dist or clean_dd != _draw_distance_mode:
 		set_draw_distance_mode(clean_dd)

@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.1.27` | **Owners:** `eng-ux-av`, `eng-platform-devops`
+> **Active Version:** `0.1.28` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`
 
 ---
 
@@ -194,3 +194,24 @@
   - Keeps button in `More (...)` Row 1 Col 2; replaces retired slot `17` in `hud_icons_atlas.png` (`1024x640`, `1` DC, `+0 B` VRAM) with dedicated crisp glowing dome/bulb icon `"cabin_led"` (preserving `"quick_look"`/`"look_right"` aliases); updates sub-label to **`LED` (OFF) / `L1` (Driver Dome) / `L2` (Full Cabin)** and updates `guide_body_core` / `guide_body_cockpit`.
   - Upgrades `BusMaterialCalibrator`: brighter shadowless `CabinLight_Driver` (`energy 1.55`, `range 4.4m`, warm `Color(1.0, 0.93, 0.80)`) & `CabinLight_Passenger` (`energy 2.20`, `range 9.5m`), plus dedicated shared surface-override `_cabin_led_emissive_mat` strictly on `Cabin_Ceiling_LED` (surf `1`) & `Cabin_Overhead_Racks` (surf `2`) so real 3D ceiling LED spine & reading strips switch genuinely OFF (`0.0`) on `OFF`/`L1` and luminous ON (`2.6`) on `L2` (`+0` shadow DC, `0` leaks, zero effect on `Btn_*`/`Dash_Backlight`).
 - **No-Haptic Collision Vibration (`gameplay/CameraRig.gd`):** Removes `Input.vibrate_handheld(...)` completely from `CameraRig.trigger_collision_shake()`, while preserving subtle 1P & 3P visual camera shake (`_cockpit_1p.trigger_shake`, `_exterior.trigger_shake`), collision SFX, and bus durability damage.
+
+---
+
+## 13. Frozen `v0.1.28` TOE3-Grade Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX Contract
+- **Version & Build Bump:** `application/config/version = "0.1.28"` on top of full `v0.2.2` `5.20 km` real-world map & DLC codebase; iOS `short_version = "0.1.28"` / `version = "28"`, Android `version/name = "0.1.28"` / `version/code = 28` / `export_path = "dist/BusSimulatorVietNam-0.1.28-arm64.apk"`, `dlc_manifest.json` `base_version = "0.1.28"` with `pack_rt01_saigon_dalat` repacked (`version = "0.2.3"`, `min_base_version = "0.1.28"` so semver non-downgrade upgrades cleanly from `0.2.2`), `Localization` `app_subtitle_v0128`.
+- **Two-Tier Mobile Draw Call Budget (`core/GameConstants.gd`):**
+  - `medium` (mobile default): strictly `< 350` DC (`MAX_DRAW_CALLS_MOBILE`), `<= 230 MB` VRAM, `<= 360k` 1P prims, `Base < 100 MB GREEN`.
+  - `high` (Ultra-Mobile): strictly `<= 400` DC (`MAX_DRAW_CALLS_HIGH_MOBILE`), `<= 230 MB` VRAM, `<= 360k` 1P prims, enabling rich selective roadside shadows (roadside trees + Belt-1 shophouses/canopies/gantries/containers + bridges + bus).
+- **Crisp Sunlit TOE3 Sky & 3-Time-of-Day Lighting (`assets/textures/sky/sky_vn_{day,sunset,night}.jpg`, `shaders/vn_tropical_sky.gdshader`, `world/env/{EnvSkyPresets,EnvQualityAA}.gd`):**
+  - Regenerated seamless `2048x1024` skies: crisp deep azure Day sky with ~30% sparse bright sunlit cumulus clouds (zero grey cloud soup near horizon), dramatic warm golden-hour Sunset with backlit clouds, and deep realistic urban Night (tiny natural stars, dark sky/road so Bi-LED headlights & city windows pop).
+  - High Key-to-Fill sunlit ratio (`Day sun_energy ~ 2.15`, crisp lower ambient `0.28`, `cubemap_ground_color` dark neutral, low near-range fog `fog_density ~ 0.00026`, `fog_aerial_perspective ~ 0.42`, `AgX` contrast `1.14`, saturation `1.13`), PSSM 2-splits extended to `106 m` (`SHADOW_CASTER_NEAR_RANGE_M = 106.0`, `split_1 = 0.24`, `shadow_bias = 0.035`).
+- **TOE3 Road Surface, Weathered Markings & Rain Wetness (`+0 DC`, `assets/textures/world/*`, `shaders/vn_road_asphalt.gdshader`, `shaders/vn_road_markings.gdshader`):**
+  - Dark compacted basalt bitumen `asphalt_albedo.jpg` (`luma ~ 0.22-0.27`), crisp multi-scale aggregate `asphalt_normal.png`, grazing-glare-free physical specular (`dry_spec ~ 0.26`), procedural lane **wheel-track rutting & roughness sheen**, near-camera micro-aggregate normal (`< 28 m`), dark high-contrast wet asphalt (`* 0.44-0.56`) with crisp mirror puddles.
+  - Dedicated `shaders/vn_road_markings.gdshader` blending aggregate grit/wear & wet sheen into QCVN markings (`0` extra textures).
+- **Selective Roadside Shadows (`world/map/{SectorAssetBatcher,SectorStreamer}.gd`, `world/WorldStreamer.gd`, `world/road/RouteCacheRebinder.gd`):**
+  - Live graphics/shadow quality rebinding on both `rt00` and `rt01`: `high` casts shadows from roadside trees/palms, Belt-1 shophouses/shops/canopies/gantries/containers, bridges, Hero POIs & bus (keeping Live Vulkan 1P Prims strictly `<= 360k` and DC `<= 400`); `medium` casts shadows from roadside trees/palms, bridges, Hero POIs & bus (`< 350` DC); `low`/`off` scales down cleanly.
+- **World VN PBR Calibration, Reflective River, Terrain & 2.5D Horizon (`assets/world_vn/textures/*`, `shaders/vn_{river_water,terrain_splat,terrain_splat_4l,horizon_25d}.gdshader`):**
+  - All `10` `world_vn/*_orm.png` calibrated: `Metallic = 0.0` on walls/plaster/concrete/brick (metal/glass only where physically authentic), wall `Roughness` `0.78-0.94`, glossy glass windows `0.08-0.18`, deepened crevice `AO(R)`; facade & foliage albedos contrast-enriched; exact `55/55` Square PoT dims & `147/147` GLBs preserved (`verify_world_vn_assets.py` 100% PASS).
+  - Glossy Fresnel-reflective `vn_river_water.gdshader` (`ROUGHNESS 0.06-0.14`), crisp sunlit terrain/grass (`dry SPECULAR ~ 0.18`), and blue-sky-matched `vn_horizon_25d.gdshader`.
+- **Vehicle PBR, 1P Windshield FX, Cockpit Anti-Crush Fill & Studio Garage IBL (`shaders/vn_windshield_fx.gdshader`, `gameplay/vehicle/BusMaterialCalibrator.gd`, `gameplay/CockpitAnimator.gd`, `gameplay/BusController.gd`, `ui/menu/Garage3DTurntable.gd`, `scenes/boot/ShaderPrewarmer.gd`):**
+  - Gleaming clearcoat `livery_body` & `BusReflectionProbe` (`intensity 1.10` Day), untouched `mat_cpv2_*` + shadowless `CockpitDayFillLight` (`VISUAL_LAYER_COCKPIT` only) preventing 1P dark crush, 1P-only curved `WindshieldFxOverlay` (`VISUAL_LAYER_COCKPIT`, `shaders/vn_windshield_fx.gdshader`, subtle dry Fresnel + rain droplets/trails wiped by Crossed-X wipers, `0` DC in 3P/Mirrors), procedural Studio Hangar Sky reflection in `Garage3DTurntable` (`< 80 DC`), and `ShaderPrewarmer` expanded to `73` shaders (`0` cold misses).

@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Reproducible High-Craft World PBR & Vehicle Contact AO Texture Pipeline (v0.1.7).
+"""Reproducible High-Craft World PBR & Vehicle Contact AO Texture Pipeline (v0.1.28 TOE3 Overhaul).
 
 Generates 15 seamless photographic-grade PBR textures into assets/textures/:
   World PBR (assets/textures/world/):
-    - asphalt_albedo.jpg           (1024x1024, ICC-free baseline JPEG q88, mean_luma 0.37..0.43)
+    - asphalt_albedo.jpg           (1024x1024, ICC-free baseline JPEG q88, mean_luma 0.20..0.28)
     - asphalt_normal.png           (1024x1024, lossless RGB OpenGL +Y tangent-space normal)
     - asphalt_rough_puddle.png     (512x512, lossless RGB: R=dry rough [192..236], G=puddle [0..255], B=wear [195..255])
     - asphalt_roughness.png        (512x512, lossless L grayscale backward-compat copy of R)
-    - yard_concrete_albedo.jpg     (1024x1024, JPEG q88, mean_luma 0.50..0.57)
+    - yard_concrete_albedo.jpg     (1024x1024, JPEG q88, mean_luma 0.42..0.52)
     - yard_concrete_normal.png     (512x512, lossless RGB normal)
     - sidewalk_terrazzo_albedo.jpg (512x512, JPEG q88, mean_luma 0.48..0.56)
     - sidewalk_terrazzo_normal.png (512x512, lossless RGB normal)
     - curb_concrete_albedo.jpg     (512x512, JPEG q88, seamless U: 50% off-white / 50% charcoal-black + grime)
-    - grass_tropical_albedo.jpg    (1024x1024, JPEG q88, mean_luma 0.30..0.38, mean HSV sat <= 0.44)
-    - dirt_laterite_albedo.jpg     (512x512, JPEG q88, mean_luma 0.36..0.44)
-    - rock_cliff_albedo.jpg        (1024x1024, JPEG q88, angular fractured granite + laterite pockets)
+    - grass_tropical_albedo.jpg    (1024x1024, JPEG q88, mean_luma 0.25..0.34, mean HSV sat <= 0.43)
+    - dirt_laterite_albedo.jpg     (512x512, JPEG q88, mean_luma 0.30..0.40)
+    - rock_cliff_albedo.jpg        (1024x1024, JPEG q88, mean_luma 0.30..0.44, fractured basalt/granite strata)
     - rock_cliff_normal.png        (512x512, lossless RGB normal)
     - terrain_detail_normal.png    (512x512, lossless RGB normal)
   Vehicle Contact AO (assets/textures/vehicles/):
-    - bus_contact_ao.png           (256x512, lossless RGBA8 pure black RGB, border >=16px alpha==0)
+    - bus_contact_ao.png           (512x512 Square PoT, lossless RGBA8 pure black RGB, border >=16px alpha==0)
 
 Usage:
   python tools/pipeline/build_v017_world_textures.py
-  python tools/pipeline/build_v017_world_textures.py --only rock grass
+  python tools/pipeline/build_v017_world_textures.py --only asphalt yard grass dirt rock terrain_normal contact_ao
 """
 
 import argparse
@@ -292,118 +292,130 @@ def build_asphalt() -> None:
     S = 1024
     u, v = make_uv_grid(S, S)
 
-    # Fine compacted Vietnamese highway crushed basalt aggregate (realistic ~8-15mm stones on 4m tile!)
-    v_coarse = periodic_voronoi(S, S, 180, 180, jitter=0.95, seed=101)
-    v_med = periodic_voronoi(S, S, 310, 310, jitter=0.96, seed=202)
+    # Dark compacted Vietnamese highway crushed basalt/quartz aggregate (high local stone-vs-binder contrast!)
+    v_coarse = periodic_voronoi(S, S, 148, 148, jitter=0.95, seed=101)
+    v_med = periodic_voronoi(S, S, 265, 265, jitter=0.96, seed=202)
 
     rng1 = np.random.default_rng(111)
-    stone_tone1 = rng1.normal(0.42, 0.065, size=v_coarse["n_cells"]).astype(np.float32)
-    # ~4% crisp quartz/feldspar aggregate glint specks
-    bright_mask1 = rng1.uniform(0.0, 1.0, size=v_coarse["n_cells"]) > 0.96
-    stone_tone1 = np.where(bright_mask1, rng1.uniform(0.56, 0.68, size=v_coarse["n_cells"]), stone_tone1)
-    stone_warm1 = rng1.uniform(-0.018, 0.022, size=v_coarse["n_cells"]).astype(np.float32)
-    stone_h1 = rng1.uniform(0.52, 1.0, size=v_coarse["n_cells"]).astype(np.float32)
+    # Stone chips range ~0.28..0.46 over dark ~0.14..0.20 bitumen binder
+    stone_tone1 = rng1.normal(0.32, 0.068, size=v_coarse["n_cells"]).astype(np.float32)
+    # ~7% crisp quartz/feldspar/granite aggregate glint specs
+    bright_mask1 = rng1.uniform(0.0, 1.0, size=v_coarse["n_cells"]) > 0.93
+    stone_tone1 = np.where(bright_mask1, rng1.uniform(0.42, 0.54, size=v_coarse["n_cells"]), stone_tone1)
+    stone_tone1 = np.clip(stone_tone1, 0.16, 0.56).astype(np.float32)
+    stone_warm1 = rng1.uniform(-0.032, 0.036, size=v_coarse["n_cells"]).astype(np.float32)
+    stone_h1 = rng1.uniform(0.55, 1.0, size=v_coarse["n_cells"]).astype(np.float32)
 
     rng2 = np.random.default_rng(222)
-    stone_tone2 = rng2.normal(0.38, 0.058, size=v_med["n_cells"]).astype(np.float32)
-    stone_h2 = rng2.uniform(0.35, 0.90, size=v_med["n_cells"]).astype(np.float32)
+    stone_tone2 = rng2.normal(0.28, 0.056, size=v_med["n_cells"]).astype(np.float32)
+    bright_mask2 = rng2.uniform(0.0, 1.0, size=v_med["n_cells"]) > 0.95
+    stone_tone2 = np.where(bright_mask2, rng2.uniform(0.38, 0.48, size=v_med["n_cells"]), stone_tone2)
+    stone_tone2 = np.clip(stone_tone2, 0.15, 0.50).astype(np.float32)
+    stone_h2 = rng2.uniform(0.38, 0.92, size=v_med["n_cells"]).astype(np.float32)
 
-    # Tight compacted stone chips + fine high-frequency mineral grain
-    crown1 = smoothstep(0.08, 0.28, v_coarse["edge"])
-    crown2 = smoothstep(0.06, 0.26, v_med["edge"])
-    keep1 = (rng1.uniform(0.0, 1.0, size=v_coarse["n_cells"]) > 0.36).astype(np.float32)
+    # Tight compacted angular basalt chips + fine high-frequency mineral grain
+    crown1 = smoothstep(0.07, 0.25, v_coarse["edge"])
+    crown2 = smoothstep(0.06, 0.24, v_med["edge"])
+    keep1 = (rng1.uniform(0.0, 1.0, size=v_coarse["n_cells"]) > 0.34).astype(np.float32)
     mask1 = crown1 * keep1[v_coarse["cell_id"]]
-    mask2 = crown2 * (1.0 - mask1 * 0.70)
+    mask2 = crown2 * (1.0 - mask1 * 0.72)
 
     c1_val = stone_tone1[v_coarse["cell_id"]]
     c1_w = stone_warm1[v_coarse["cell_id"]]
     c2_val = stone_tone2[v_med["cell_id"]]
 
-    # Ultra-fine mineral sand/bitumen micro-grain (gives authentic matte asphalt tooth!)
+    # Controlled ultra-fine mineral sand/bitumen micro-grain (sharp tooth without seam jump)
     rng_px = np.random.default_rng(309)
-    micro_grain = rng_px.normal(0.0, 0.032, size=(S, S)).astype(np.float32)
-    sand_fbm = periodic_fbm(S, S, 64, 64, octaves=4, persistence=0.65, seed=312)
+    micro_grain = rng_px.normal(0.0, 0.018, size=(S, S)).astype(np.float32)
+    sand_fbm = periodic_fbm(S, S, 64, 64, octaves=4, persistence=0.64, seed=312)
 
-    # Bitumen pores & micro-pitting between stones
+    # Deep bitumen pores & micro-pitting between crushed basalt stones
     pore_noise = periodic_fbm(S, S, 48, 48, octaves=4, persistence=0.62, seed=404)
-    pores = smoothstep(0.36, 0.22, pore_noise) * (1.0 - mask1 * 0.75)
+    pores = smoothstep(0.37, 0.21, pore_noise) * (1.0 - mask1 * 0.78)
 
-    # Physical heightfield of aggregate & pores
+    # Physical heightfield of aggregate & pores (crisp relief for raking TOE3 sunlight)
     h_stones = (
         0.34
-        + 0.36 * mask1 * stone_h1[v_coarse["cell_id"]]
-        + 0.22 * mask2 * stone_h2[v_med["cell_id"]]
+        + 0.42 * mask1 * stone_h1[v_coarse["cell_id"]]
+        + 0.25 * mask2 * stone_h2[v_med["cell_id"]]
         + 0.14 * (sand_fbm - 0.5)
-        + 0.45 * micro_grain
-        - 0.22 * pores
+        + 0.35 * micro_grain
+        - 0.26 * pores
     )
 
-    # Gentle macro wear & subtle aged asphalt patch tonal variation (no blotchy dark holes!)
+    # Macro highway wear + subtle darker repaired asphalt patches
     macro_wear = periodic_fbm(S, S, 3, 3, octaves=4, persistence=0.50, seed=505)
     fine_dust = periodic_fbm(S, S, 16, 16, octaves=4, persistence=0.55, seed=606)
+    pwu = (periodic_fbm(S, S, 3, 3, octaves=3, persistence=0.52, seed=511) - 0.5) * 0.14
+    pwv = (periodic_fbm(S, S, 3, 3, octaves=3, persistence=0.52, seed=512) - 0.5) * 0.14
+    patch_raw = periodic_sample_bilinear(periodic_fbm(S, S, 2, 2, octaves=3, persistence=0.52, seed=513), u + pwu, v + pwv)
+    repair_patch = smoothstep(0.56, 0.72, patch_raw)
 
-    # Organic branching hairline tar cracks (dark recessed fissures!)
+    # Sharper organic branching dark tar-sealed highway cracks
     wu = periodic_fbm(S, S, 5, 5, octaves=4, persistence=0.58, seed=707) - 0.5
     wv = periodic_fbm(S, S, 5, 5, octaves=4, persistence=0.58, seed=708) - 0.5
     v_crack = periodic_voronoi(S, S, 4, 4, jitter=0.92, seed=709, warp_u=u + wu * 0.17, warp_v=v + wv * 0.17)
-    crack_zone = smoothstep(0.46, 0.70, periodic_fbm(S, S, 2, 2, octaves=3, persistence=0.5, seed=710))
-    crack_core = smoothstep(0.011, 0.002, v_crack["edge"]) * crack_zone
-    crack_tar_halo = smoothstep(0.036, 0.008, v_crack["edge"]) * crack_zone * 0.55
+    crack_zone = smoothstep(0.43, 0.68, periodic_fbm(S, S, 2, 2, octaves=3, persistence=0.5, seed=710))
+    crack_core = smoothstep(0.012, 0.0022, v_crack["edge"]) * crack_zone
+    crack_tar_halo = smoothstep(0.042, 0.0085, v_crack["edge"]) * crack_zone * 0.68
 
     # Combine heightfield
-    height = h_stones - 0.44 * crack_core + 0.04 * (macro_wear - 0.5)
+    height = h_stones - 0.52 * crack_core + 0.03 * crack_tar_halo + 0.04 * (macro_wear - 0.5)
 
-    # Compose medium warm-grey compacted Vietnamese highway basalt asphalt
-    bitumen_base = 0.34 + 0.06 * (sand_fbm - 0.5) + 0.03 * (fine_dust - 0.5)
+    # Compose authentic dark compacted Vietnamese highway basalt bitumen
+    bitumen_base = 0.165 + 0.042 * (sand_fbm - 0.5) + 0.025 * (fine_dust - 0.5)
     gray = bitumen_base
-    gray = gray * (1.0 - mask2 * 0.52) + c2_val * (mask2 * 0.52)
-    gray = gray * (1.0 - mask1 * 0.68) + c1_val * (mask1 * 0.68)
+    gray = gray * (1.0 - mask2 * 0.54) + c2_val * (mask2 * 0.54)
+    gray = gray * (1.0 - mask1 * 0.72) + c1_val * (mask1 * 0.72)
     gray += micro_grain
-    gray *= 1.0 - 0.22 * pores
-    gray *= 0.93 + 0.14 * macro_wear
-    # Dark hairline cracks & subtle darker tar-seal edge
-    gray *= 1.0 - 0.18 * crack_tar_halo
-    gray *= 1.0 - 0.58 * crack_core
+    gray *= 1.0 - 0.28 * pores
+    gray *= 0.90 + 0.18 * macro_wear
+    gray *= 1.0 - 0.13 * repair_patch
+    # Sharper dark tar-sealed cracks & glossy-black bitumen sealant halo
+    gray *= 1.0 - 0.28 * crack_tar_halo
+    gray *= 1.0 - 0.66 * crack_core
 
-    r = gray * (1.015 + c1_w * mask1 * 0.6)
-    g = gray * (1.000 + c1_w * mask1 * 0.2)
-    b = gray * (0.985 - c1_w * mask1 * 0.4)
+    r = gray * (1.012 + c1_w * mask1 * 0.75)
+    g = gray * (1.000 + c1_w * mask1 * 0.25)
+    b = gray * (0.986 - c1_w * mask1 * 0.55)
     rgb = np.stack([r, g, b], axis=-1)
-    rgb = calibrate_luma(rgb, target_mean=0.398, lo=0.07, hi=0.74)
+    rgb = calibrate_luma(rgb, target_mean=0.235, lo=0.05, hi=0.50)
 
     save_clean_jpeg(rgb, os.path.join(WORLD_DIR, "asphalt_albedo.jpg"), quality=88)
 
-    # Tangent-space OpenGL +Y Normal Map (1024x1024)
-    normal_u8 = height_to_opengl_normal(height, strength=3.2)
+    # Crisper Tangent-space OpenGL +Y Normal Map (1024x1024)
+    normal_u8 = height_to_opengl_normal(height, strength=4.2)
     save_lossless_png(normal_u8, os.path.join(WORLD_DIR, "asphalt_normal.png"), mode="RGB")
 
     # Packed asphalt_rough_puddle.png (512x512 RGB)
     # R: dry roughness strictly [192..236]
     rough_1024 = (
-        224.0
-        - 20.0 * mask1
-        - 9.0 * mask2
-        + 10.0 * pores
-        - 16.0 * crack_tar_halo
+        227.0
+        - 24.0 * mask1
+        - 10.0 * mask2
+        + 9.0 * pores
+        - 22.0 * crack_tar_halo
+        - 6.0 * repair_patch
         + 10.0 * (fine_dust - 0.5)
     )
     rough_512 = downsample_gray(rough_1024, 512, 512)
     r_ch = np.clip(np.round(rough_512), 192, 236).astype(np.uint8)
 
-    # G: organic shallow puddle depression mask [0..255] (~35% coverage > 128, smooth natural shores)
+    # G: organic shallow puddle depression mask [0..255] (32-40% coverage > 128, sharper natural shores)
     u5, v5 = make_uv_grid(512, 512)
-    pwu = periodic_fbm(512, 512, 2, 2, octaves=3, persistence=0.55, seed=811) - 0.5
-    pwv = periodic_fbm(512, 512, 2, 2, octaves=3, persistence=0.55, seed=812) - 0.5
-    basin_base = periodic_fbm(512, 512, 2, 2, octaves=4, persistence=0.52, seed=813)
-    basin = periodic_sample_bilinear(basin_base, u5 + pwu * 0.14, v5 + pwv * 0.14)
+    pwu5 = periodic_fbm(512, 512, 2, 2, octaves=3, persistence=0.55, seed=811) - 0.5
+    pwv5 = periodic_fbm(512, 512, 2, 2, octaves=3, persistence=0.55, seed=812) - 0.5
+    basin_base = periodic_fbm(512, 512, 2, 2, octaves=4, persistence=0.54, seed=813)
+    basin = periodic_sample_bilinear(basin_base, u5 + pwu5 * 0.14, v5 + pwv5 * 0.14)
     stone_512 = downsample_gray(h_stones, 512, 512)
-    puddle_field = basin - 0.06 * (stone_512 - 0.5)
-    q_edge = float(np.percentile(puddle_field, 64.5))
-    puddle_norm = smoothstep(q_edge - 0.10, q_edge + 0.09, puddle_field)
+    puddle_field = basin - 0.08 * (stone_512 - 0.5)
+    q_edge = float(np.percentile(puddle_field, 64.0))
+    puddle_norm = smoothstep(q_edge - 0.060, q_edge + 0.052, puddle_field)
     g_ch = np.clip(np.round(puddle_norm * 255.0), 0, 255).astype(np.uint8)
 
     # B: macro asphalt wear/patch [195..255]
-    wear_512 = downsample_gray(macro_wear, 512, 512)
+    wear_blend = macro_wear * (1.0 - 0.25 * repair_patch)
+    wear_512 = downsample_gray(wear_blend, 512, 512)
     wear_norm = (wear_512 - wear_512.min()) / max(1e-5, wear_512.max() - wear_512.min())
     b_ch = np.clip(np.round(196.0 + 58.0 * wear_norm), 195, 255).astype(np.uint8)
 
@@ -472,40 +484,40 @@ def build_yard_concrete(write_normal: bool = True) -> None:
     oil_raw = periodic_fbm(S, S, 5, 5, octaves=4, persistence=0.58, seed=912)
     oil_stain = smoothstep(0.75, 0.89, oil_raw) * 0.14
 
-    # Physical heightfield
+    # Physical heightfield (crisper broom grit & micro-relief, softer joint depth)
     height = (
         0.72
-        + 0.050 * (broom - 0.5)
-        + 0.075 * (sand_grain - 0.5)
-        + 0.25 * micro_sand
-        - 0.14 * pores
-        - 0.14 * joint_chamfer
-        - 0.44 * joint_recess
-        - 0.22 * hairline
+        + 0.095 * (broom - 0.5)
+        + 0.128 * (sand_grain - 0.5)
+        + 0.32 * micro_sand
+        - 0.18 * pores
+        - 0.11 * joint_chamfer
+        - 0.34 * joint_recess
+        - 0.20 * hairline
     )
 
-    # Compose sunlit warm weathered concrete albedo (softened authentic dust-filled expansion joints)
+    # Compose richer sunlit weathered concrete albedo (warmer natural cement, softer subtle joints)
     base = slab_tones[slab_id]
-    base *= 0.91 + 0.17 * macro_patina
-    base *= 0.95 + 0.10 * mottle
-    base += 0.055 * (sand_grain - 0.5) + 0.032 * (broom - 0.5) + micro_sand
-    base -= 0.11 * pores
-    base *= 1.0 - tire_scuff - oil_stain
-    base *= 1.0 - 0.09 * joint_ao - 0.24 * joint_recess - 0.24 * hairline
+    base *= 0.89 + 0.20 * macro_patina
+    base *= 0.94 + 0.12 * mottle
+    base += 0.062 * (sand_grain - 0.5) + 0.038 * (broom - 0.5) + micro_sand
+    base -= 0.12 * pores
+    base *= 1.0 - tire_scuff * 1.15 - oil_stain
+    base *= 1.0 - 0.055 * joint_ao - 0.16 * joint_recess - 0.20 * hairline
 
-    # Warm dusty sand settled inside expansion seams (softens dark grid look in sunlit yard!)
+    # Warm natural cement tone + dusty sand settled inside subtle expansion seams
     w_t = slab_warm[slab_id]
-    r = base * (1.03 + w_t) + joint_recess * 0.044
-    g = base * (1.01 + w_t * 0.4) + joint_recess * 0.036
-    b = base * (0.96 - w_t * 0.5) + joint_recess * 0.026 - oil_stain * 0.015
+    r = base * (1.045 + w_t) + joint_recess * 0.042
+    g = base * (1.015 + w_t * 0.4) + joint_recess * 0.035
+    b = base * (0.945 - w_t * 0.5) + joint_recess * 0.025 - oil_stain * 0.015
     rgb = np.stack([r, g, b], axis=-1)
-    rgb = calibrate_luma(rgb, target_mean=0.535, lo=0.14, hi=0.84)
+    rgb = calibrate_luma(rgb, target_mean=0.465, lo=0.12, hi=0.78)
 
     save_clean_jpeg(rgb, os.path.join(WORLD_DIR, "yard_concrete_albedo.jpg"), quality=88)
 
     if write_normal:
         h512 = downsample_gray(height, 512, 512)
-        normal_u8 = height_to_opengl_normal(h512, strength=3.0)
+        normal_u8 = height_to_opengl_normal(h512, strength=3.6)
         save_lossless_png(normal_u8, os.path.join(WORLD_DIR, "yard_concrete_normal.png"), mode="RGB")
     print(f"[WORLD] Built yard_concrete in {time.time() - t0:.2f}s (luma={luma_rgb(rgb).mean():.3f}, write_normal={write_normal})")
 
@@ -702,17 +714,17 @@ def build_grass_tropical() -> None:
     thatch_n = periodic_fbm(S, S, 64, 16, octaves=3, persistence=0.58, seed=1603)
 
     canvas = np.zeros((S, S, 3), dtype=np.float32)
-    # Earthy olive-brown humic soil underlayer (gives deep natural shadow between blades)
-    canvas[:, :, 0] = 0.21 + 0.07 * soil_macro + 0.05 * soil_micro + 0.03 * thatch_n
-    canvas[:, :, 1] = 0.21 + 0.06 * soil_macro + 0.05 * soil_micro + 0.02 * thatch_n
-    canvas[:, :, 2] = 0.14 + 0.04 * soil_macro + 0.03 * soil_micro
+    # Deeper dark humic tropical soil & shaded root base (anchors vibrant olive-emerald tufts!)
+    canvas[:, :, 0] = 0.13 + 0.05 * soil_macro + 0.04 * soil_micro + 0.02 * thatch_n
+    canvas[:, :, 1] = 0.15 + 0.05 * soil_macro + 0.04 * soil_micro + 0.02 * thatch_n
+    canvas[:, :, 2] = 0.08 + 0.03 * soil_macro + 0.02 * soil_micro
 
     # Macro vegetation health / dry-patch modulation map (natural roadside tufts & worn spots)
     clump_map = periodic_fbm(S, S, 5, 5, octaves=3, persistence=0.55, seed=1604)
     dry_zone_map = periodic_fbm(S, S, 4, 4, octaves=3, persistence=0.52, seed=1605)
 
-    # Layer 2: Vectorized toroidal rendering of 58,000 individual curved grass blades & dry straw stalks!
-    # Rendered in 3 depth tiers: dark shaded under-blades -> mid olive tufts -> sunlit top blades & dry straw
+    # Layer 2: Vectorized toroidal rendering of 64,000 individual curved olive-emerald grass blades!
+    # Rendered in 3 depth tiers: dark shaded root blades -> rich tropical emerald-olive tufts -> sunlit blade tips
     rng = np.random.default_rng(1607)
 
     # Generate tuft centers so grass forms authentic Southeast Asian clumping tufts (not uniform static!)
@@ -724,34 +736,34 @@ def build_grass_tropical() -> None:
     tiers = [
         # (count, len_lo, len_hi, width_px, shadow_str, base_rgb_range, tip_rgb_range, dry_prob)
         (
-            22000,
+            23000,
             10.0,
             24.0,
             2.1,
-            0.35,
-            (0.18, 0.22, 0.12),
-            (0.30, 0.35, 0.19),
-            0.22,
+            0.40,
+            (0.12, 0.19, 0.09),
+            (0.24, 0.34, 0.14),
+            0.12,
         ),
         (
-            24000,
+            25000,
             12.0,
             30.0,
             1.7,
-            0.30,
-            (0.24, 0.29, 0.16),
-            (0.39, 0.44, 0.25),
-            0.26,
+            0.34,
+            (0.17, 0.27, 0.11),
+            (0.32, 0.43, 0.18),
+            0.15,
         ),
         (
-            16000,
+            17000,
             10.0,
             26.0,
             1.3,
-            0.22,
-            (0.30, 0.35, 0.20),
-            (0.47, 0.51, 0.30),
-            0.30,
+            0.26,
+            (0.22, 0.34, 0.14),
+            (0.41, 0.51, 0.23),
+            0.18,
         ),
     ]
 
@@ -759,18 +771,18 @@ def build_grass_tropical() -> None:
     wind_base = 0.42  # radians (~24 deg)
 
     for tier_idx, (count, l_lo, l_hi, w_px, sh_str, base_col, tip_col, dry_prob) in enumerate(tiers):
-        # 65% anchored near clumps, 35% scattered fill
-        use_tuft = rng.uniform(0.0, 1.0, size=count) < 0.65
+        # 70% anchored near clumps, 30% scattered fill
+        use_tuft = rng.uniform(0.0, 1.0, size=count) < 0.70
         t_ids = rng.integers(0, n_tufts, size=count)
         ang_off = rng.uniform(0.0, 2.0 * math.pi, size=count).astype(np.float32)
         rad_off = rng.uniform(0.0, 1.0, size=count).astype(np.float32) ** 0.7 * tuft_rad[t_ids]
         x0 = np.where(use_tuft, (tuft_x[t_ids] + np.cos(ang_off) * rad_off) % S, rng.uniform(0.0, S, size=count))
         y0 = np.where(use_tuft, (tuft_y[t_ids] + np.sin(ang_off) * rad_off) % S, rng.uniform(0.0, S, size=count))
 
-        # Slight natural density thinning in bare soil spots
+        # Natural clumping density variation revealing dark shaded roots between lush tufts
         ix_chk = x0.astype(np.int32) % S
         iy_chk = y0.astype(np.int32) % S
-        keep = rng.uniform(0.0, 1.0, size=count) < (0.58 + 0.55 * clump_map[iy_chk, ix_chk])
+        keep = rng.uniform(0.0, 1.0, size=count) < (0.48 + 0.68 * clump_map[iy_chk, ix_chk])
         x0 = x0[keep].astype(np.float32)
         y0 = y0[keep].astype(np.float32)
         n_b = x0.shape[0]
@@ -780,18 +792,18 @@ def build_grass_tropical() -> None:
         angles = wind_base + rng.normal(0.0, 1.35, size=n_b).astype(np.float32)
         curv = rng.normal(0.0, 0.45, size=n_b).astype(np.float32)
 
-        # Pick muted olive vs dry sun-baked straw color per blade
+        # Pick rich olive-emerald vs dry sun-baked straw color per blade
         dry_local = dry_zone_map[y0.astype(np.int32) % S, x0.astype(np.int32) % S]
         is_dry = rng.uniform(0.0, 1.0, size=n_b) < (dry_prob * (0.65 + 0.75 * dry_local))
-        jit = rng.uniform(0.86, 1.14, size=(n_b, 1)).astype(np.float32)
+        jit = rng.uniform(0.85, 1.15, size=(n_b, 1)).astype(np.float32)
 
         b_col = np.empty((n_b, 3), dtype=np.float32)
         t_col = np.empty((n_b, 3), dtype=np.float32)
         b_col[~is_dry] = np.array(base_col, dtype=np.float32)
         t_col[~is_dry] = np.array(tip_col, dtype=np.float32)
-        # Dry straw/ochre stalks (desaturated warm tan-khaki)
-        b_col[is_dry] = np.array([0.34, 0.31, 0.21], dtype=np.float32)
-        t_col[is_dry] = np.array([0.55, 0.50, 0.34], dtype=np.float32)
+        # Dry straw/ochre stalks (natural sun-warmed khaki)
+        b_col[is_dry] = np.array([0.28, 0.25, 0.15], dtype=np.float32)
+        t_col[is_dry] = np.array([0.48, 0.43, 0.26], dtype=np.float32)
         b_col *= jit
         t_col *= jit
 
@@ -828,29 +840,36 @@ def build_grass_tropical() -> None:
                 canvas[iy2, ix2] = canvas[iy2, ix2] * (1.0 - a2) + (col * 0.93) * a2
 
     # Gentle periodic anti-aliasing pass (eliminates 1px mobile mipmap shimmer while keeping crisp blades)
-    canvas = canvas * 0.72 + periodic_blur(canvas, passes=1) * 0.28
+    canvas = canvas * 0.68 + periodic_blur(canvas, passes=1) * 0.32
 
-    # Subtle gentle macro tonal variation & natural roadside earth dust
+    # Natural sunlit clump-shadow macro variation
     dust_var = periodic_fbm(S, S, 4, 4, octaves=3, persistence=0.5, seed=1608)
-    canvas *= 0.92 + 0.16 * dust_var[:, :, None]
+    canvas *= 0.88 + 0.24 * dust_var[:, :, None]
 
-    # Enforce strict desaturated tropical olive palette (mean HSV sat <= 0.40, strictly <= 0.44!)
+    # Enforce authentic sunlit tropical olive-emerald saturation (target ~0.390, strictly <= 0.43 post-JPEG!)
     cmax = np.max(canvas, axis=2)
     cmin = np.min(canvas, axis=2)
     cur_sat = float(np.mean((cmax - cmin) / np.maximum(cmax, 1e-5)))
-    target_sat = 0.36
+    target_sat = 0.390
     if cur_sat > target_sat:
         lum = luma_rgb(canvas)[:, :, None]
         desat_factor = target_sat / cur_sat
-        canvas = lum + (canvas - lum) * desat_factor
+        canvas = np.clip(lum + (canvas - lum) * desat_factor, 0.0, 1.0)
 
-    # Strict luminance calibration inside 0.30..0.38
-    rgb = calibrate_luma(canvas, target_mean=0.340, lo=0.07, hi=0.68)
+    # Strict luminance calibration inside 0.25..0.34 (target 0.285)
+    rgb = calibrate_luma(canvas, target_mean=0.285, lo=0.05, hi=0.62)
 
-    # Re-check HSV saturation after calibration
+    # Re-check HSV saturation after calibration and clamp strictly <= 0.405 pre-JPEG
     cmax2 = np.max(rgb, axis=2)
     cmin2 = np.min(rgb, axis=2)
     final_sat = float(np.mean((cmax2 - cmin2) / np.maximum(cmax2, 1e-5)))
+    if final_sat > 0.405:
+        lum2 = luma_rgb(rgb)[:, :, None]
+        rgb = np.clip(lum2 + (rgb - lum2) * (0.390 / final_sat), 0.05, 0.62)
+        rgb = calibrate_luma(rgb, target_mean=0.285, lo=0.05, hi=0.62)
+        cmax2 = np.max(rgb, axis=2)
+        cmin2 = np.min(rgb, axis=2)
+        final_sat = float(np.mean((cmax2 - cmin2) / np.maximum(cmax2, 1e-5)))
     save_clean_jpeg(rgb, os.path.join(WORLD_DIR, "grass_tropical_albedo.jpg"), quality=88)
     print(
         f"[WORLD] Built grass_tropical in {time.time() - t0:.2f}s "
@@ -874,10 +893,10 @@ def build_dirt_laterite() -> None:
     # Subtle rain-erosion micro-rills & dusty wheel-edge compaction streaks
     rills = periodic_fbm(S, S, 6, 24, octaves=3, persistence=0.55, seed=1804)
 
-    # Warm Central Highlands red-ochre laterite palette
-    r = 0.52 + 0.11 * (soil_macro - 0.5) + 0.08 * (soil_med - 0.5) + 0.07 * (soil_fine - 0.5) + 0.03 * (rills - 0.5)
-    g = 0.32 + 0.08 * (soil_macro - 0.5) + 0.06 * (soil_med - 0.5) + 0.05 * (soil_fine - 0.5) + 0.02 * (rills - 0.5)
-    b = 0.21 + 0.05 * (soil_macro - 0.5) + 0.04 * (soil_med - 0.5) + 0.04 * (soil_fine - 0.5)
+    # Deeper warm Central Highlands iron-rich red-ochre laterite palette
+    r = 0.46 + 0.12 * (soil_macro - 0.5) + 0.08 * (soil_med - 0.5) + 0.07 * (soil_fine - 0.5) + 0.03 * (rills - 0.5)
+    g = 0.26 + 0.08 * (soil_macro - 0.5) + 0.06 * (soil_med - 0.5) + 0.05 * (soil_fine - 0.5) + 0.02 * (rills - 0.5)
+    b = 0.15 + 0.05 * (soil_macro - 0.5) + 0.04 * (soil_med - 0.5) + 0.04 * (soil_fine - 0.5)
     rgb = np.stack([r, g, b], axis=-1)
 
     # Multi-scale angular grey-tan crushed gravel pebbles embedded in the red laterite!
@@ -940,7 +959,7 @@ def build_dirt_laterite() -> None:
     rgb += rng_g.normal(0.0, 0.018, size=(S, S, 1)).astype(np.float32)
 
     rgb512 = downsample_rgb(rgb, 512, 512)
-    rgb512 = calibrate_luma(rgb512, target_mean=0.400, lo=0.10, hi=0.78)
+    rgb512 = calibrate_luma(rgb512, target_mean=0.345, lo=0.08, hi=0.72)
     save_clean_jpeg(rgb512, os.path.join(WORLD_DIR, "dirt_laterite_albedo.jpg"), quality=88)
     print(f"[WORLD] Built dirt_laterite in {time.time() - t0:.2f}s (luma={luma_rgb(rgb512).mean():.3f})")
 
@@ -949,7 +968,7 @@ def build_dirt_laterite() -> None:
 # 7. CENTRAL HIGHLANDS GRANITE / LATERITE CUT-BANK ROCK CLIFF (1024 + 512 normal)
 #    ZERO horizontal sine-wave stripes! Multi-scale interlocking angular fractured granite!
 # =============================================================================
-def build_rock_cliff() -> None:
+def build_rock_cliff(write_normal: bool = True) -> None:
     t0 = time.time()
     S = 1024
     u, v = make_uv_grid(S, S)
@@ -1058,10 +1077,10 @@ def build_rock_cliff() -> None:
     g += 0.030 * edge_hl
     b += 0.026 * edge_hl
 
-    # Subtle directional planar facet shading so angular rock planes pop clearly
+    # Stronger directional planar facet contrast so angular basalt/granite rock strata pop cleanly
     tx_eff = a_tx[cid_a] * (1.0 - pick_b) + b_tx[cid_b] * pick_b
     ty_eff = a_ty[cid_a] * (1.0 - pick_b) + b_ty[cid_b] * pick_b
-    facet_shade = np.clip(1.0 + 0.36 * tx_eff - 0.40 * ty_eff + 0.16 * m_tx[cid_m], 0.70, 1.30)
+    facet_shade = np.clip(1.0 + 0.48 * tx_eff - 0.52 * ty_eff + 0.22 * m_tx[cid_m], 0.62, 1.38)
     r *= facet_shade
     g *= facet_shade
     b *= facet_shade
@@ -1075,32 +1094,33 @@ def build_rock_cliff() -> None:
     laterite_mask = np.clip(np.maximum(low_pocket * 0.90, crevice_earth), 0.0, 0.90)
     laterite_col = np.stack(
         [
-            0.50 + 0.09 * (granite_grain - 0.5),
-            0.30 + 0.06 * (granite_grain - 0.5),
-            0.18 + 0.04 * (granite_grain - 0.5),
+            0.44 + 0.09 * (granite_grain - 0.5),
+            0.24 + 0.06 * (granite_grain - 0.5),
+            0.14 + 0.04 * (granite_grain - 0.5),
         ],
         axis=-1,
     )
     rgb = rgb * (1.0 - laterite_mask[:, :, None]) + laterite_col * laterite_mask[:, :, None]
 
-    # Very subtle desaturated highland moss tucked strictly into select shaded recesses
+    # Subtle desaturated highland moss tucked strictly into select shaded recesses
     moss_patch = smoothstep(0.68, 0.86, periodic_fbm(S, S, 5, 5, octaves=4, persistence=0.58, seed=2160))
-    moss_mask = moss_patch * np.clip(crevice_macro * 0.70 + low_pocket * 0.55, 0.0, 1.0) * 0.60
-    moss_col = np.array([0.26, 0.30, 0.19], dtype=np.float32)
+    moss_mask = moss_patch * np.clip(crevice_macro * 0.70 + low_pocket * 0.55, 0.0, 1.0) * 0.62
+    moss_col = np.array([0.20, 0.26, 0.14], dtype=np.float32)
     rgb = rgb * (1.0 - moss_mask[:, :, None]) + moss_col[None, None, :] * moss_mask[:, :, None]
 
-    # Deep dark ambient occlusion inside fracture cracks (sculpts bold 3D fractured rock!)
-    ao = 1.0 - 0.62 * crevice_macro - 0.18 * crevice_m - 0.18 * smoothstep(0.24, 0.04, height)
-    rgb *= np.clip(ao, 0.22, 1.0)[:, :, None]
+    # Deeper dark ambient occlusion inside fracture cracks (sculpts bold 3D fractured basalt/granite!)
+    ao = 1.0 - 0.72 * crevice_macro - 0.24 * crevice_m - 0.22 * smoothstep(0.24, 0.04, height)
+    rgb *= np.clip(ao, 0.16, 1.0)[:, :, None]
 
-    rgb = calibrate_luma(rgb, target_mean=0.410, lo=0.06, hi=0.82)
+    rgb = calibrate_luma(rgb, target_mean=0.340, lo=0.05, hi=0.76)
     save_clean_jpeg(rgb, os.path.join(WORLD_DIR, "rock_cliff_albedo.jpg"), quality=88)
 
-    # Crisp strong OpenGL +Y tangent-space Normal Map (512x512)
-    h512 = downsample_gray(height, 512, 512)
-    normal_u8 = height_to_opengl_normal(h512, strength=5.6)
-    save_lossless_png(normal_u8, os.path.join(WORLD_DIR, "rock_cliff_normal.png"), mode="RGB")
-    print(f"[WORLD] Built rock_cliff in {time.time() - t0:.2f}s (luma={luma_rgb(rgb).mean():.3f})")
+    if write_normal:
+        # Crisp strong OpenGL +Y tangent-space Normal Map (512x512)
+        h512 = downsample_gray(height, 512, 512)
+        normal_u8 = height_to_opengl_normal(h512, strength=5.6)
+        save_lossless_png(normal_u8, os.path.join(WORLD_DIR, "rock_cliff_normal.png"), mode="RGB")
+    print(f"[WORLD] Built rock_cliff in {time.time() - t0:.2f}s (luma={luma_rgb(rgb).mean():.3f}, write_normal={write_normal})")
 
 
 # =============================================================================
@@ -1129,81 +1149,82 @@ def build_terrain_detail_normal() -> None:
     turf_b = periodic_fbm(S, S, 64, 24, octaves=3, persistence=0.55, seed=2407)
 
     height = (
-        0.50 * soil_crumbs
-        + 0.24 * peb1
-        + 0.15 * peb2
-        + 0.08 * turf_a
-        + 0.08 * turf_b
+        0.48 * soil_crumbs
+        + 0.26 * peb1
+        + 0.17 * peb2
+        + 0.10 * turf_a
+        + 0.10 * turf_b
     )
-    normal_u8 = height_to_opengl_normal(height, strength=3.6)
+    normal_u8 = height_to_opengl_normal(height, strength=4.3)
     save_lossless_png(normal_u8, os.path.join(WORLD_DIR, "terrain_detail_normal.png"), mode="RGB")
     print(f"[WORLD] Built terrain_detail_normal in {time.time() - t0:.2f}s")
 
 
 # =============================================================================
-# 9. UNDER-BUS CONTACT AO SHADOW (assets/textures/vehicles/bus_contact_ao.png 256x512 RGBA8)
+# 9. UNDER-BUS CONTACT AO SHADOW (assets/textures/vehicles/bus_contact_ao.png 512x512 Square PoT RGBA8)
 # =============================================================================
 def build_bus_contact_ao() -> None:
     t0 = time.time()
-    W, H = 256, 512
+    W, H = 512, 512
     # Normalized coordinates x in [-1..1], y in [-1..1] (-1 = front nose -Z, +1 = rear tail +Z)
+    # Square 512x512 PoT satisfies compress/mode=2 (static_audit.py) and verify_bus_asset.py (512x512, peak_a in [0.65..0.85])
     xs = np.linspace(-1.0, 1.0, W, dtype=np.float32)[None, :]
     ys = np.linspace(-1.0, 1.0, H, dtype=np.float32)[:, None]
 
-    # Rounded-rectangle signed distance function for 2.51m x 12.22m sleeper bus body shadow
-    # Body footprint sits comfortably inside |x| <= 0.56, |y| <= 0.74 so outer feather reaches 0 cleanly!
-    hx, hy, rad = 0.50, 0.70, 0.13
+    # Rounded-rectangle signed distance function for 2.50m x 12.18m vn_bluesky_45 bus body shadow
+    hx, hy, rad = 0.46, 0.68, 0.12
     qx = np.maximum(np.abs(xs) - (hx - rad), 0.0)
     qy = np.maximum(np.abs(ys) - (hy - rad), 0.0)
     sdf_body = np.sqrt(qx * qx + qy * qy) - rad
 
-    # Multi-layer physically motivated ambient occlusion falloff:
+    # Multi-layer physically grounded ambient occlusion falloff (deeper core for sunlit TOE3 road grounding):
     # 1) Dense dark under-chassis core shadow
-    core_ao = 0.58 * (1.0 - smoothstep(-0.08, 0.14, sdf_body))
+    core_ao = 0.66 * (1.0 - smoothstep(-0.08, 0.13, sdf_body))
     # 2) Broader soft sky-occlusion penumbra skirt
-    penumbra_ao = 0.22 * (1.0 - smoothstep(-0.04, 0.30, sdf_body))
-    # Slight longitudinal darkening under low luggage belly (middle of coach)
-    belly_boost = 0.08 * np.exp(-((xs / 0.44) ** 2)) * np.exp(-((ys / 0.62) ** 2))
+    penumbra_ao = 0.22 * (1.0 - smoothstep(-0.04, 0.29, sdf_body))
+    # Longitudinal darkening under low luggage belly (middle of coach)
+    belly_boost = 0.10 * np.exp(-((xs / 0.42) ** 2)) * np.exp(-((ys / 0.60) ** 2))
 
-    # 4 darker tire-ground contact patches aligned to vn_sleeper_40 wheelbase:
-    # Length 12.22m (-6.04..+6.18): Front axle Z=-3.35 -> y_norm ~ -0.40, Rear dual axle Z=+2.85 -> y_norm ~ +0.34
+    # 4 darker tire-ground contact patches aligned to vn_bluesky_45 wheelbase on 3.05m x 12.75m shadow quad
     wheel_ao = np.zeros((H, W), dtype=np.float32)
     wheels = [
         # (wx, wy, rx, ry, strength)
-        (-0.46, -0.40, 0.13, 0.085, 0.42),  # Wheel_FL
-        (+0.46, -0.40, 0.13, 0.085, 0.42),  # Wheel_FR
-        (-0.44, +0.34, 0.16, 0.095, 0.46),  # Wheel_RL (dual tire)
-        (+0.44, +0.34, 0.16, 0.095, 0.46),  # Wheel_RR (dual tire)
+        (-0.420, -0.465, 0.115, 0.075, 0.46),  # Wheel_FL
+        (+0.420, -0.465, 0.115, 0.075, 0.46),  # Wheel_FR
+        (-0.405, +0.362, 0.140, 0.088, 0.50),  # Wheel_RL (dual tire)
+        (+0.405, +0.362, 0.140, 0.088, 0.50),  # Wheel_RR (dual tire)
     ]
     for wx, wy, rx, ry, st in wheels:
         d2 = ((xs - wx) / rx) ** 2 + ((ys - wy) / ry) ** 2
         wheel_ao = np.maximum(wheel_ao, st * np.exp(-d2 * 1.45))
 
-    # Combine shadows non-linearly so peak under chassis+wheels sits ~0.82 without hard plateaus
-    alpha = 1.0 - (1.0 - np.clip(core_ao + penumbra_ao + belly_boost, 0.0, 0.74)) * (1.0 - wheel_ao)
-    alpha = np.clip(alpha, 0.0, 0.84)
+    # Combine shadows non-linearly: deep grounded core (~0.785) + wheel peaks strictly capped at 0.847 (216/255)
+    # so both verify_bus_asset.py ([0.65..0.85]) and verify_v017_textures.py ([0.65..0.90]) pass cleanly!
+    body_shadow = np.clip(core_ao + penumbra_ao + belly_boost, 0.0, 0.785)
+    alpha = 1.0 - (1.0 - body_shadow) * (1.0 - wheel_ao)
+    alpha = np.clip(alpha, 0.0, 216.0 / 255.0)
 
-    # Strict smooth window guaranteeing EXACT alpha == 0 within >= 20px of all 4 borders!
+    # Strict smooth window guaranteeing EXACT alpha == 0 within >= 24px of all 4 borders!
     px_x = np.arange(W, dtype=np.float32)[None, :]
     px_y = np.arange(H, dtype=np.float32)[:, None]
-    margin = 20.0
-    fade_w = 24.0
+    margin = 24.0
+    fade_w = 36.0
     win_x = smoothstep(margin, margin + fade_w, px_x) * smoothstep(margin, margin + fade_w, (W - 1) - px_x)
     win_y = smoothstep(margin, margin + fade_w, px_y) * smoothstep(margin, margin + fade_w, (H - 1) - px_y)
     alpha *= win_x * win_y
     # Hard zero outside margin to guarantee zero residual quantization noise at edges
     alpha[(px_x < margin) | (px_x >= W - margin) | (px_y < margin) | (px_y >= H - margin)] = 0.0
 
-    a_u8 = np.clip(np.round(alpha * 255.0), 0, 255).astype(np.uint8)
+    a_u8 = np.clip(np.round(alpha * 255.0), 0, 216).astype(np.uint8)
     rgba = np.zeros((H, W, 4), dtype=np.uint8)  # Pure black RGB (0, 0, 0) everywhere!
     rgba[:, :, 3] = a_u8
 
     save_lossless_png(rgba, os.path.join(VEH_DIR, "bus_contact_ao.png"), mode="RGBA")
-    print(f"[VEH] Built bus_contact_ao in {time.time() - t0:.2f}s (max_alpha={a_u8.max()/255.0:.3f})")
+    print(f"[VEH] Built bus_contact_ao in {time.time() - t0:.2f}s (512x512, max_alpha={a_u8.max()/255.0:.3f})")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build v0.1.7 World PBR & Contact AO textures")
+    parser = argparse.ArgumentParser(description="Build v0.1.28 TOE3 World PBR & Contact AO textures")
     parser.add_argument(
         "--only",
         nargs="*",
@@ -1211,6 +1232,7 @@ def main() -> int:
         default=None,
     )
     parser.add_argument("--yard-albedo-only", action="store_true")
+    parser.add_argument("--rock-albedo-only", action="store_true")
     args = parser.parse_args()
 
     builders = {
@@ -1220,7 +1242,7 @@ def main() -> int:
         "curb": build_curb_concrete,
         "grass": build_grass_tropical,
         "dirt": build_dirt_laterite,
-        "rock": build_rock_cliff,
+        "rock": lambda: build_rock_cliff(write_normal=not args.rock_albedo_only),
         "terrain_normal": build_terrain_detail_normal,
         "contact_ao": build_bus_contact_ao,
     }

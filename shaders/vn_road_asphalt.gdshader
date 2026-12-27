@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.1.13)
+// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.1.28 TOE3 Overhaul)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
-// Multi-scale rotated macro anti-tiling active on medium (tier 1) & high (tier 2),
-// crisp concrete slab expansion joint preservation, AgX-calibrated roughness & micro-relief,
-// and dynamic rain wetness with reflective mirror puddles.
+// - Physical low grazing specular (dry_spec 0.26/0.24) eliminating silvery washout
+// - Procedural lane wheel-track rutting, polished bitumen sheen & warm curb-gutter dust
+// - Multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal tooth
+// - High-contrast porous wet darkening & crisp mirror puddles collecting in ruts
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -29,12 +30,15 @@ void fragment() {
 	float macro_rough_delta = 0.0;
 	float is_yard = step(0.5, is_concrete_yard);
 	float view_dist = length(VERTEX);
+	float track_mask = 0.0;
+	float edge_dust = 0.0;
 
 	// Incommensurate rotation matrices prevent harmonic grid beating against orthogonal UVs
 	mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
 	mat2 rot_b = mat2(vec2(0.544639, 0.838671), vec2(-0.838671, 0.544639));
 
 	if (is_concrete_yard < 0.5) {
+		float track_wear_src = clamp((rp.b - 0.76) * 4.16, 0.0, 1.0);
 		// Highway & mountain-pass asphalt: dual-scale rotated macro anti-tiling + broad wear
 		if (quality_tier >= 1) {
 			float far_blend = smoothstep(25.0, 110.0, view_dist);
@@ -48,14 +52,37 @@ void fragment() {
 			float wear_a = clamp((rp_macro_a.b - 0.76) * 4.16, 0.0, 1.0);
 			float wear_b = clamp((rp_macro_b.b - 0.76) * 4.16, 0.0, 1.0);
 			float wear_blend = mix(wear_a, wear_b, 0.42);
+			track_wear_src = wear_blend;
 			float wear_mod = mix(0.89, 1.09, wear_blend);
 
 			vec3 alb_macro = mix(alb_macro_a, alb_macro_b, 0.42);
 			alb = mix(alb_primary, alb_macro, mix(0.30, 0.48, far_blend)) * wear_mod;
 			// Subtle warm/cool mineral weather variation across broad highway stretches
 			alb *= vec3(1.0 + 0.018 * (wear_b - 0.5), 1.0, 1.0 - 0.018 * (wear_b - 0.5));
-			macro_rough_delta = (wear_a - 0.5) * 0.075 + (wear_b - 0.5) * 0.050 + (rp_macro_a.g - 0.5) * 0.025;
+			macro_rough_delta = (wear_a - 0.5) * 0.070 + (wear_b - 0.5) * 0.048 + (rp_macro_a.g - 0.5) * 0.024;
 		}
+
+		// Procedural lane-periodic wheel-track rutting & warm curb-gutter dust (UV.x = lat_m * 0.25)
+		float lat_m = UV.x * 4.0;
+		float abs_lat = abs(lat_m);
+		float lane_u = fract(abs_lat / 3.55);
+		float trk_a = 1.0 - smoothstep(0.03, 0.15, abs(lane_u - 0.26));
+		float trk_b = 1.0 - smoothstep(0.03, 0.15, abs(lane_u - 0.74));
+		float raw_track = clamp(trk_a + trk_b, 0.0, 1.0);
+		float track_lod = 1.0 - smoothstep(32.0, 125.0, view_dist);
+		float center_guard = smoothstep(0.35, 0.95, abs_lat);
+		float long_var = 0.74 + 0.26 * sin(UV.y * 0.19 + sin(UV.x * 1.35) * 1.4);
+		float wear_organic = mix(0.78, 1.14, track_wear_src);
+		track_mask = clamp(raw_track * center_guard * long_var * wear_organic, 0.0, 1.0) * track_lod;
+
+		// Wheel tracks slightly darken compacted bitumen
+		alb *= mix(1.0, 0.88, track_mask);
+
+		// Outer road shoulders & lane gutters accumulate subtle warm tropical dust
+		float outer_edge = smoothstep(4.8, 7.4, abs_lat) * (1.0 - track_mask * 0.85);
+		float lane_seam = (1.0 - smoothstep(0.0, 0.12, min(lane_u, 1.0 - lane_u))) * smoothstep(2.6, 3.8, abs_lat) * 0.55;
+		edge_dust = clamp((outer_edge + lane_seam) * (0.75 + 0.25 * (1.0 - track_wear_src)), 0.0, 1.0) * track_lod;
+		alb *= mix(vec3(1.0), vec3(1.04, 1.02, 0.97), edge_dust);
 	} else {
 		// Terminal concrete apron: multi-scale rotated macro anti-tiling + per-slab concrete variation
 		// while preserving crisp orthogonal 2x2 slab expansion joints
@@ -98,45 +125,61 @@ void fragment() {
 	// Preserve vertex tint (wheel-track wear & pothole darkening from RoadBuilder)
 	alb *= COLOR.rgb;
 
-	// Dynamic wetness & organic multi-meter puddle pools (rotated macro breaks puddle repetition)
+	// Dynamic wetness & crisp multi-meter puddle basins (biased gently into tire ruts)
 	float w_clamped = clamp(wetness, 0.0, 1.0);
 	float puddle_w = 0.0;
 	if (w_clamped > 0.001) {
 		if (quality_tier >= 1) {
 			vec2 puddle_uv = rot_a * UV * 0.27 + vec2(0.19, 0.41);
 			float puddle_raw = texture(rough_puddle_tex, puddle_uv).g;
-			puddle_w = smoothstep(0.42, 0.72, mix(rp.g, puddle_raw, 0.58)) * w_clamped;
+			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.08) : 0.0;
+			puddle_w = smoothstep(0.46, 0.68, mix(rp.g, puddle_raw, 0.58) + rut_basin) * w_clamped;
 		} else {
-			puddle_w = smoothstep(0.44, 0.74, rp.g) * w_clamped;
+			puddle_w = smoothstep(0.46, 0.68, rp.g) * w_clamped;
 		}
 	}
 
-	// Darken wet porous tarmac/concrete realistically without crushing blacks under AgX
-	alb *= mix(1.0, mix(0.76, 0.64, puddle_w), w_clamped * 0.85);
+	// Deep porous wet bitumen/concrete darkening (zero milky washed-out wet road)
+	alb *= mix(1.0, mix(0.56, 0.43, puddle_w), w_clamped * 0.92);
 
-	// Calibrated dry [0.75..0.88] -> damp [0.30..0.42] -> reflective puddle [0.06..0.11] roughness
+	// Calibrated dry roughness: dusty shoulders/centers ~0.86..0.90, polished tire tracks ~0.58..0.66
+	// -> crisp damp [0.20..0.32] -> mirror puddle [0.03..0.08]
 	float rp_norm = clamp((rp.r - 0.75) / 0.175, 0.0, 1.0);
-	float base_dry = mix(mix(0.76, 0.87, rp_norm), mix(0.78, 0.87, rp_norm), is_yard);
-	float dry_rough = clamp(base_dry + macro_rough_delta, 0.75, 0.88);
-	float rough_norm = clamp((dry_rough - 0.75) / 0.13, 0.0, 1.0);
-	float wet_damp_rough = mix(0.30, 0.42, rough_norm);
-	float puddle_rough = mix(0.06, 0.11, rough_norm);
+	float base_dry = mix(mix(0.80, 0.88, rp_norm), mix(0.78, 0.87, rp_norm), is_yard);
+	float dry_rough = clamp(base_dry + macro_rough_delta, 0.78, 0.88);
+	if (is_concrete_yard < 0.5) {
+		float track_rough = mix(0.58, 0.66, rp_norm);
+		dry_rough = mix(dry_rough, track_rough, track_mask);
+		dry_rough = mix(dry_rough, 0.90, edge_dust * 0.75);
+	}
+	float rough_norm = clamp((dry_rough - 0.58) / 0.32, 0.0, 1.0);
+	float wet_damp_rough = mix(0.20, 0.32, rough_norm);
+	float puddle_rough = mix(0.03, 0.08, rough_norm);
 	float damp_rough = mix(dry_rough, wet_damp_rough, w_clamped);
 	float final_rough = mix(damp_rough, puddle_rough, puddle_w);
 
 	ALBEDO = alb;
 	METALLIC = 0.0;
 	ROUGHNESS = final_rough;
-	float dry_spec = mix(0.45, 0.42, is_yard);
-	float damp_spec = mix(dry_spec, 0.56, w_clamped * 0.50);
-	SPECULAR = mix(damp_spec, 0.78, puddle_w);
+	float dry_spec = mix(0.26, 0.24, is_yard);
+	float damp_spec = mix(dry_spec, 0.56, w_clamped);
+	SPECULAR = mix(damp_spec, 0.88, puddle_w);
 
-	// Aggregate/slab normal map (flattened on calm water puddles to mirror sky & night lamps)
+	// Multi-scale aggregate normal map (boosted close-range micro-stone tooth <28m, flat mirror on puddles)
 	if (quality_tier >= 1) {
-		vec3 n_map = texture(normal_tex, UV).rgb;
-		n_map = mix(n_map, vec3(0.5, 0.5, 1.0), puddle_w * 0.88);
+		vec3 n_primary = texture(normal_tex, UV).rgb;
+		float near_micro = 1.0 - smoothstep(10.0, 28.0, view_dist);
+		float far_nrm = smoothstep(28.0, 110.0, view_dist);
+		vec3 n_micro = texture(normal_tex, rot_a * UV * 2.85 + vec2(0.17, 0.43)).rgb;
+		vec3 p_n = n_primary * 2.0 - 1.0;
+		vec3 m_n = n_micro * 2.0 - 1.0;
+		vec3 blended_n = normalize(vec3(
+			p_n.xy + m_n.xy * (0.48 * near_micro * mix(1.0, 0.55, is_yard)),
+			max(p_n.z, 0.35)
+		));
+		vec3 n_map = mix(blended_n * 0.5 + 0.5, vec3(0.5, 0.5, 1.0), puddle_w * 0.94);
 		NORMAL_MAP = n_map;
-		NORMAL_MAP_DEPTH = normal_strength;
+		NORMAL_MAP_DEPTH = normal_strength * mix(1.28, 0.95, far_nrm);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 		NORMAL_MAP_DEPTH = 0.0;
