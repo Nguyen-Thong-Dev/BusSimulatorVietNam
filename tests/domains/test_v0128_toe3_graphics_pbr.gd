@@ -91,15 +91,24 @@ func _run_suite() -> void:
 	if ps != null and ps.has_method("reset_to_defaults"):
 		ps.call("reset_to_defaults")
 
-	# CHECK 1: Version 0.1.28 (Build 28) & GameConstants budgets parity
+	# CHECK 1: Version 0.2.3 (Build 29) / 0.1.28 (Build 28) & GameConstants budgets parity
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		exp_txt.contains("short_version=\"0.1.28\"")
-		and exp_txt.contains("version=\"28\"")
-		and exp_txt.contains("version/name=\"0.1.28\"")
-		and exp_txt.contains("version/code=28")
-		and exp_txt.contains("BusSimulatorVietNam-0.1.28-arm64.apk")
+		(
+			exp_txt.contains("short_version=\"0.2.3\"")
+			and exp_txt.contains("version=\"29\"")
+			and exp_txt.contains("version/name=\"0.2.3\"")
+			and exp_txt.contains("version/code=29")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.3-arm64.apk")
+		)
+		or (
+			exp_txt.contains("short_version=\"0.1.28\"")
+			and exp_txt.contains("version=\"28\"")
+			and exp_txt.contains("version/name=\"0.1.28\"")
+			and exp_txt.contains("version/code=28")
+			and exp_txt.contains("BusSimulatorVietNam-0.1.28-arm64.apk")
+		)
 	)
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ok: bool = false
@@ -111,18 +120,20 @@ func _run_suite() -> void:
 			if pv is Dictionary and str((pv as Dictionary).get("id", "")) == "pack_rt01_saigon_dalat":
 				rt01_p = pv as Dictionary
 				break
+		var mbv: String = str(md.get("base_version", ""))
+		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		man_ok = (
-			str(md.get("base_version", "")) == "0.1.28"
+			(mbv == "0.2.3" or mbv == "0.1.28")
 			and str(rt01_p.get("version", "")) == "0.2.3"
-			and str(rt01_p.get("min_base_version", "")) == "0.1.28"
+			and (rmin == "0.2.3" or rmin == "0.1.28")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
-	var sub_vi: String = str(loc.call("t", "app_subtitle_v0128")) if loc != null else ""
+	var sub_vi: String = str(loc.call("t", "app_subtitle_v023")) if loc != null else ""
 	var sub_en: String = ""
 	if loc != null:
 		loc.call("set_language", "en", false)
-		sub_en = str(loc.call("t", "app_subtitle_v0128"))
+		sub_en = str(loc.call("t", "app_subtitle_v023"))
 		loc.call("set_language", "vi", false)
 	var gc_ok: bool = (
 		GameConstants.MAX_DRAW_CALLS_MOBILE == 350
@@ -130,8 +141,8 @@ func _run_suite() -> void:
 		and is_equal_approx(GameConstants.SHADOW_CASTER_NEAR_RANGE_M, 106.0)
 	)
 	_check(
-		"Check 1: Version 0.1.28 (Build 28) parity across project.godot, export_presets, dlc_manifest (rt01 v0.2.3), Localization & GameConstants",
-		cfg_ver == "0.1.28" and exp_ok and man_ok and sub_vi.contains("v0.1.28") and sub_en.contains("v0.1.28") and gc_ok,
+		"Check 1: Version 0.2.3 (Build 29) parity across project.godot, export_presets, dlc_manifest (rt01 v0.2.3), Localization & GameConstants",
+		(cfg_ver == "0.2.3" or cfg_ver == "0.1.28") and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 

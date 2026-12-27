@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.1.28",
+  "base_version": "0.2.3",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -17,10 +17,10 @@
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
       "version": "0.2.3",
-      "min_base_version": "0.1.28",
+      "min_base_version": "0.2.3",
       "bytes": 64199244,
       "sha256": "897dc6f827aabdd882a7fdd0b400467f1706bb88aa3dbff4c20f61b4bdac9abb",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.1.28/pack_rt01_saigon_dalat.pck",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.3/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
       "title_vi": "Tuyến Thật TP.HCM - Biên Hòa (Chặng 1: 5.2 km)",
       "title_en": "Real-World HCMC - Bien Hoa Route (Seg 1: 5.2 km)"

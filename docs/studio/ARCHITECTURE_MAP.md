@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `87` shipped domain submodules (`v0.1.28` TOE3 Graphics, Lighting, Road PBR, Selective Shadows, 1P Windshield FX & Studio Garage IBL atop `v0.2.2` `seg_01` + `pack_rt01_saigon_dalat.pck` `v0.2.3`, `ADR-0007` + `ADR-0008 Rev 5.2`).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `87` shipped domain submodules (`v0.2.3` TOE3 Graphics, Lighting, Road PBR, Selective Shadows, 1P Windshield FX & Studio Garage IBL atop `v0.2.2` `seg_01` + `pack_rt01_saigon_dalat.pck` `v0.2.3`, `ADR-0007` + `ADR-0008 Rev 5.2`).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.1.28`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.2.3`)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -22,7 +22,7 @@ C:\BusSimulatorVietNam\
 |   |-- ProfileSerializer.gd (291 L)   # [v0.2.0] Extracted ProfileState dictionary serializer, locked-realistic, BGM & dynamic rt01 zone sanitizers
 |   |-- ProfileShaderCache.gd (124 L)  # [v0.1.22] Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (282 L)          # Thin Facade -> core/dlc/* (_auto_mount_installed_packs on boot)
-|   |-- Localization.gd (623 L)        # Bilingual VI/EN lookup (419 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (624 L)        # Bilingual VI/EN lookup (420 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (245 L)               # Global tactile UI audio (5 WAVs) + 3-horn live preview (0.45s) + Master bus sync (8 dedicated players, 0 leaks)
 |   |-- MenuBgm.gd (345 L)             # [v0.1.26] Global Menu/Garage 3-track electronic BGM autoload (no-repeat shuffle, 1.5s crossfade, 0.8s fade-out, silent BootSplash/Main, 0 leaks)
 |   |-- registry/                      # [v0.2.2] BusRegistry (239), RouteRegistry (250, ResourceLoader.list_directory PCK discovery), ContentRegistry (169)
