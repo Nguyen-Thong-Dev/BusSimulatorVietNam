@@ -1,10 +1,10 @@
 extends RefCounted
 
-# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.2 Realism Overhaul, ADR-0008 Rev 5.2).
-# Holds all 147 photorealistic World VN GLBs (24 Stg1 + 28 Stg2 + 28 Stg3 + 27 Stg4 + 26 Stg5 + 14 v0.2.2 urban/port),
+# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.6 TOE3 Modular & Foliage Kit, ADR-0008 Rev 6.0).
+# Holds all 152 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 modular/spherical-canopy),
 # hero shorthand aliases, legacy batch fallbacks, DEM hero pad radii, static collider/lamp/VIS rules.
 
-# Complete 147-asset Photorealistic World VN GLB Catalog
+# Complete 152-asset Photorealistic World VN GLB Catalog
 const ASSET_CATALOG: Dictionary = {
 	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) = 43 ---
 	"hero_bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
@@ -107,7 +107,12 @@ const ASSET_CATALOG: Dictionary = {
 	"kit_vn_belt2_neighborhood_block": "res://assets/world_vn/buildings/kit_vn_belt2_neighborhood_block.glb",
 	"kit_vn_port_container_canyon_5h": "res://assets/world_vn/buildings/kit_vn_port_container_canyon_5h.glb",
 	"kit_vn_port_weighbridge_booth": "res://assets/world_vn/buildings/kit_vn_port_weighbridge_booth.glb",
-	# --- Foliage: Stage 1 (4) + Stage 2 (3) + Stage 3 (2) + Stage 4 (1) + Stage 5 (1) = 11 ---
+	# --- Modular TOE3 Building Kit: v0.2.6 (4) ---
+	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
+	"kit_toe3_roof_tin_gable": "res://assets/world_vn/modular/kit_toe3_roof_tin_gable.glb",
+	"kit_toe3_awning_corrugated": "res://assets/world_vn/modular/kit_toe3_awning_corrugated.glb",
+	"kit_toe3_balcony_rail": "res://assets/world_vn/modular/kit_toe3_balcony_rail.glb",
+	# --- Foliage: Stage 1 (4) + Stage 2 (3) + Stage 3 (2) + Stage 4 (1) + Stage 5 (1) + v0.2.6 TOE3 (1) = 12 ---
 	"tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
 	"tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
 	"shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -119,6 +124,7 @@ const ASSET_CATALOG: Dictionary = {
 	"shrub_vn_highway_hedge": "res://assets/world_vn/foliage/shrub_vn_highway_hedge.glb",
 	"kit_vn_riverbank_treeline_grove": "res://assets/world_vn/foliage/kit_vn_riverbank_treeline_grove.glb",
 	"tree_vn_terminalia_canopy": "res://assets/world_vn/foliage/tree_vn_terminalia_canopy.glb",
+	"tree_vn_toe3_spherical_canopy": "res://assets/world_vn/foliage/tree_vn_toe3_spherical_canopy.glb",
 	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) = 37 ---
 	"prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
 	"prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
@@ -239,7 +245,7 @@ const BUILDING_KEYWORDS: PackedStringArray = [
 	"house", "shop", "yard", "warehouse", "factory", "showroom", "hall", "belt3",
 	"gara", "tram_xang", "ngk", "cafe", "canopy", "compound", "highrise", "terrace",
 	"commercial", "corner_building", "apartment_midrise", "container", "eatery", "villa",
-	"port_", "dock", "barge", "neighborhood_block", "shophouse_row",
+	"port_", "dock", "barge", "neighborhood_block", "shophouse_row", "kit_toe3",
 ]
 const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"bridge_pier", "parapet_span", "abutment_wing", "westbank_twin_towers",
@@ -251,6 +257,7 @@ const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet",
 	"port_quay_bollard_fender", "port_cargo_stack", "port_trailer_convoy",
 	"port_weighbridge_booth",
+	"kit_toe3_awning_corrugated", "kit_toe3_balcony_rail", "kit_toe3_roof_tin_gable",
 ]
 const BATCH_SKIP_COLLIDER_KEYWORDS: PackedStringArray = [
 	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane",
@@ -278,6 +285,7 @@ const VIS_RANGE_OVERRIDES: Array = [
 	["port_weighbridge_booth", 300.0], ["port_quay_bollard_fender", 340.0],
 	["port_cargo_stack", 240.0], ["port_trailer_convoy", 320.0],
 	["underbridge_clearance_sign", 260.0],
+	["kit_toe3_", 300.0], ["tree_vn_toe3_spherical_canopy", 290.0],
 ]
 const VIS_RANGE_HERO_RULES: Array = [
 	["westbank_twin_towers", 900.0], ["metro_suoi_tien", 720.0],

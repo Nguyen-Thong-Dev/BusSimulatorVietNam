@@ -51,8 +51,59 @@ SKIP_DIRS = {".git", ".godot", "__pycache__"}
 RESERVED_MOUNT_PREFIXES = ("core/", "gameplay/", "world/", "ui/", "scenes/", "shaders/")
 VALID_KINDS = ("route", "fleet", "media")
 
+PC_ONLY_CTEX_EXTS = (".s3tc.ctex", ".bptc.ctex")
+RAW_TEX_EXTS = (".jpg", ".jpeg", ".png")
+ROUTE_PCK_BUILDER_RES = "res://tools/pipeline/build_rt01_dlc_pck.gd"
+VALID_MODES = ("mobile", "desktop-qa")
+
 PACK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def normalize_pck_vpath(vpath: str) -> str:
+    clean = (vpath or "").replace("\\", "/").strip()
+    if clean.lower().startswith("res://"):
+        clean = clean[6:]
+    return clean.lstrip("/")
+
+
+def is_pc_only_ctex(vpath: str) -> bool:
+    low = normalize_pck_vpath(vpath).lower()
+    return any(low.endswith(ext) for ext in PC_ONLY_CTEX_EXTS)
+
+
+def classify_pck_entry(vpath: str) -> str:
+    low = normalize_pck_vpath(vpath).lower()
+    if is_pc_only_ctex(low):
+        return "pc_ctex"
+    if low.endswith(".ctex"):
+        return "mobile_ctex"
+    if low.startswith("assets/routes_baked/") and low.endswith(".scn"):
+        return "baked_scn"
+    if low.startswith(".godot/imported/") and low.endswith(".scn"):
+        return "imported_scn"
+    if low.endswith(".import"):
+        return "import_meta"
+    if low.startswith("data/") and low.endswith(".json"):
+        return "data_json"
+    if low.endswith(".glb"):
+        return "raw_glb"
+    if low.startswith("assets/world_vn/") and any(low.endswith(ext) for ext in RAW_TEX_EXTS):
+        return "raw_tex"
+    return "other"
+
+
+def format_pck_breakdown(info: dict) -> str:
+    bd = info.get("breakdown") or {}
+    parts = []
+    for cat in (
+        "mobile_ctex", "pc_ctex", "baked_scn", "imported_scn",
+        "import_meta", "data_json", "raw_glb", "raw_tex", "other",
+    ):
+        rec = bd.get(cat) or {"files": 0, "bytes": 0}
+        if rec["files"] > 0 or cat in ("mobile_ctex", "pc_ctex", "baked_scn", "imported_scn"):
+            parts.append(f"{cat}={rec['bytes'] / 1048576.0:.2f}MB({rec['files']})")
+    return " | ".join(parts)
 
 
 def align_up(value: int, alignment: int) -> int:
@@ -390,8 +441,84 @@ def build_pck_via_godot(entries: list, out_path: str, timeout_sec: int = 120) ->
     }
 
 
-def verify_pck_file(pck_path: str) -> tuple:
-    """Verify an existing Godot .pck v2/v3/v4 archive (magic, entries, MD5, asset-only, size)."""
+def build_route_pck_via_godot(
+    route_id: str,
+    mode: str = "mobile",
+    out_path: str = "",
+    timeout_sec: int = 180,
+) -> dict:
+    """Build a route Asset-Only .pck via build_rt01_dlc_pck.gd under run_godot_guarded.ps1."""
+    clean_route = validate_pack_id(route_id)
+    if mode not in VALID_MODES:
+        raise ValueError(f"Invalid mode '{mode}', expected one of {VALID_MODES}")
+    if not os.path.isfile(GUARDED_GODOT_PS1):
+        raise FileNotFoundError(f"Missing guarded Godot runner: {GUARDED_GODOT_PS1}")
+
+    if out_path:
+        abs_out = os.path.abspath(out_path)
+    else:
+        suffix = "" if mode == "mobile" else "_desktop_qa"
+        abs_out = os.path.join(DEFAULT_OUT_DIR, f"pack_{clean_route}{suffix}.pck")
+    os.makedirs(os.path.dirname(abs_out), exist_ok=True)
+
+    def _ps_quote(s: str) -> str:
+        return "'" + s.replace("'", "''") + "'"
+
+    godot_args = [
+        "--headless",
+        "--audio-driver",
+        "Dummy",
+        "--script",
+        ROUTE_PCK_BUILDER_RES,
+        "--",
+        "--mode",
+        mode,
+        "--route",
+        clean_route,
+        "--out",
+        abs_out,
+    ]
+    args_ps = ",".join(_ps_quote(a) for a in godot_args)
+    ps_expr = (
+        f"& {_ps_quote(GUARDED_GODOT_PS1)} "
+        f"-ProjectPath {_ps_quote(REPO_ROOT)} "
+        f"-TimeoutSec {int(timeout_sec)} "
+        f"-GodotArgs @({args_ps})"
+    )
+    ps_cmd = [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-Command", ps_expr,
+    ]
+    proc = subprocess.run(ps_cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Guarded route .pck build failed (rc={proc.returncode}): {proc.stdout}\n{proc.stderr}"
+        )
+    if not os.path.isfile(abs_out):
+        raise RuntimeError(f"Route .pck builder produced no output file at {abs_out}")
+
+    ok, v_errors, info = verify_pck_file(abs_out, verify_mobile_only=(mode == "mobile"))
+    if not ok:
+        raise RuntimeError(
+            f"Post-build verification failed for {abs_out}: {'; '.join(v_errors)}"
+        )
+    return {
+        "id": f"pack_{clean_route}",
+        "route_id": clean_route,
+        "mode": mode,
+        "out_path": info["path"],
+        "bytes": info["bytes"],
+        "sha256": info["sha256"],
+        "file_count": info["file_count"],
+        "breakdown": info.get("breakdown", {}),
+        "godot_stdout": proc.stdout.strip(),
+    }
+
+
+def verify_pck_file(pck_path: str, verify_mobile_only: bool = False) -> tuple:
+    """Verify an existing Godot .pck v2/v3/v4 archive (magic, entries, MD5, asset-only, size, optional mobile-only)."""
     errors = []
     abs_pck = os.path.abspath(pck_path)
     if not os.path.isfile(abs_pck):
@@ -403,7 +530,20 @@ def verify_pck_file(pck_path: str) -> tuple:
     if total_size >= MAX_PACK_BYTES:
         errors.append(f"[VERIFY] Pack size {total_size:,} B >= {MAX_PACK_BYTES:,} B (1.8 GiB cap)")
 
-    info = {"path": abs_pck, "bytes": total_size, "entries": []}
+    breakdown = {
+        cat: {"files": 0, "bytes": 0}
+        for cat in (
+            "mobile_ctex", "pc_ctex", "baked_scn", "imported_scn",
+            "import_meta", "data_json", "raw_glb", "raw_tex", "other",
+        )
+    }
+    info = {
+        "path": abs_pck,
+        "bytes": total_size,
+        "mb": round(total_size / 1048576.0, 3),
+        "entries": [],
+        "breakdown": breakdown,
+    }
     with open(abs_pck, "rb") as f:
         magic = f.read(4)
         if magic != PCK_MAGIC:
@@ -442,6 +582,7 @@ def verify_pck_file(pck_path: str) -> tuple:
         })
 
         parsed_entries = []
+        norm_entry_set = set()
         for idx in range(file_count):
             sl_raw = f.read(4)
             if len(sl_raw) != 4:
@@ -459,11 +600,31 @@ def verify_pck_file(pck_path: str) -> tuple:
             (eflags,) = struct.unpack("<I", meta_raw[32:36])
             parsed_entries.append((vpath, ofs, sz, md5_expected, eflags))
             info["entries"].append({"path": vpath, "ofs": ofs, "bytes": sz})
+            norm_entry_set.add(normalize_pck_vpath(vpath).lower())
+            cat = classify_pck_entry(vpath)
+            breakdown[cat]["files"] += 1
+            breakdown[cat]["bytes"] += sz
 
         rel_filebase = (ver == 2) or bool(flags & PCK_FLAG_REL_FILEBASE)
+        mobile_errors = 0
         for vpath, ofs, sz, md5_expected, eflags in parsed_entries:
+            norm_low = normalize_pck_vpath(vpath).lower()
             if is_forbidden_asset_path(vpath):
                 errors.append(f"[VERIFY] Asset-Only violation inside .pck: {vpath}")
+            if verify_mobile_only:
+                if is_pc_only_ctex(norm_low):
+                    errors.append(f"[VERIFY_MOBILE] PC-only texture (.s3tc/.bptc) inside mobile-only .pck: {vpath}")
+                    mobile_errors += 1
+                elif norm_low.endswith(".glb") and (norm_low + ".import") in norm_entry_set:
+                    errors.append(f"[VERIFY_MOBILE] Raw source .glb with sibling .glb.import inside mobile-only .pck: {vpath}")
+                    mobile_errors += 1
+                elif (
+                    norm_low.startswith("assets/world_vn/")
+                    and any(norm_low.endswith(ext) for ext in RAW_TEX_EXTS)
+                    and (norm_low + ".import") in norm_entry_set
+                ):
+                    errors.append(f"[VERIFY_MOBILE] Raw source texture with sibling .import inside mobile-only .pck: {vpath}")
+                    mobile_errors += 1
             if eflags & 1:
                 errors.append(f"[VERIFY] Encrypted entry not allowed in Asset-Only DLC: {vpath}")
                 continue
@@ -487,6 +648,9 @@ def verify_pck_file(pck_path: str) -> tuple:
             if h.digest() != md5_expected:
                 errors.append(f"[VERIFY] MD5 mismatch for entry '{vpath}'")
 
+    info["breakdown_mb"] = {k: round(v["bytes"] / 1048576.0, 3) for k, v in breakdown.items()}
+    if verify_mobile_only:
+        info["mobile_only_clean"] = (mobile_errors == 0)
     info["sha256"] = compute_file_sha256(abs_pck)
     return len(errors) == 0, errors, info
 
@@ -656,6 +820,10 @@ def parse_args(argv: list) -> argparse.Namespace:
     parser.add_argument("--use-godot", action="store_true", help="Pack using guarded Godot PCKPacker instead of Python v2 writer")
     parser.add_argument("--update-manifest", action="store_true", help="Atomically update dlc_manifest.json after building")
     parser.add_argument("--verify-pck", "--verify-pck-file", dest="verify_pck", default="", help="Verify an existing .pck archive (v2/v3/v4) and print SHA-256 + stats")
+    parser.add_argument("--verify-mobile-only", action="store_true", help="With --verify-pck, enforce Mobile-Only cleanliness (0 .s3tc/.bptc, 0 raw .glb/textures with sibling .import)")
+    parser.add_argument("--build-route-pck", default="", help="Build a route Asset-Only .pck via build_rt01_dlc_pck.gd under run_godot_guarded.ps1 (e.g. rt01_saigon_dalat)")
+    parser.add_argument("--mode", choices=VALID_MODES, default="mobile", help="Route .pck packaging mode for --build-route-pck (mobile|desktop-qa; default: mobile)")
+    parser.add_argument("--timeout-sec", type=int, default=180, help="Guarded Godot timeout seconds for --build-route-pck / --use-godot")
     parser.add_argument("--json", action="store_true", help="Print JSON summary to stdout")
     return parser.parse_args(argv)
 
@@ -663,19 +831,64 @@ def parse_args(argv: list) -> argparse.Namespace:
 def main(argv: list = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
+    if args.build_route_pck:
+        try:
+            res = build_route_pck_via_godot(
+                args.build_route_pck,
+                mode=args.mode,
+                out_path=args.out,
+                timeout_sec=args.timeout_sec,
+            )
+        except Exception as exc:
+            print(f"[FAIL] Route .pck build failed: {exc}")
+            return 1
+        rec = {
+            "id": args.pack_id or res["id"],
+            "kind": args.kind or "route",
+            "version": args.version or "0.1.0",
+            "min_base_version": args.min_base_version or "",
+            "bytes": res["bytes"],
+            "sha256": res["sha256"],
+            "file_count": res["file_count"],
+            "out_path": res["out_path"],
+            "mode": res["mode"],
+            "url_stage_a": args.url_stage_a,
+            "url_stage_b": args.url_stage_b,
+            "title_vi": args.title_vi,
+            "title_en": args.title_en,
+        }
+        if args.update_manifest:
+            update_manifest_atomic(args.manifest, [rec])
+            print(f"[MANIFEST] Atomically updated {os.path.abspath(args.manifest)} (1 pack).")
+        if args.json:
+            print(json.dumps({"ok": True, "pack": res}, indent=2))
+        else:
+            print(
+                f"[PASS] Built & verified route PCK ({res['mode']}): {res['out_path']} "
+                f"({res['file_count']} files, {res['bytes']:,} B / {res['bytes'] / 1048576.0:.2f} MB, "
+                f"sha256={res['sha256']})"
+            )
+            print(f"[BREAKDOWN] {format_pck_breakdown(res)}")
+        return 0
+
     if args.verify_pck:
-        ok, v_errors, info = verify_pck_file(args.verify_pck)
+        ok, v_errors, info = verify_pck_file(args.verify_pck, verify_mobile_only=args.verify_mobile_only)
         if args.json:
             print(json.dumps({"ok": ok, "errors": v_errors, "info": info}, indent=2))
         elif ok:
+            mode_tag = " [MOBILE-ONLY CLEAN]" if args.verify_mobile_only else ""
             print(
-                f"[PASS] Verified PCK: {info['path']} "
+                f"[PASS] Verified PCK{mode_tag}: {info['path']} "
                 f"(v{info['format_version']} Godot {info['engine_version']}, "
-                f"{info['file_count']} files, {info['bytes']:,} B, sha256={info['sha256']})"
+                f"{info['file_count']} files, {info['bytes']:,} B / {info['bytes'] / 1048576.0:.2f} MB, "
+                f"sha256={info['sha256']})"
             )
+            print(f"[BREAKDOWN] {format_pck_breakdown(info)}")
         else:
             for err in v_errors:
                 print(f"[FAIL] {err}")
+            if info.get("breakdown"):
+                print(f"[BREAKDOWN] {format_pck_breakdown(info)}")
         return 0 if ok else 1
 
     errors = []

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2)."""
+"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.0)."""
 
 import hashlib
 import importlib.util
@@ -17,6 +17,7 @@ GUARD_PY = os.path.join(REPO_ROOT, ".agents", "plugins", "bsvn-studio", "hooks",
 BOOT_PY = os.path.join(REPO_ROOT, ".agents", "plugins", "bsvn-studio", "hooks", "session_start.py")
 WRAPPER_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps1")
 STATIC_AUDIT_PY = os.path.join(REPO_ROOT, "tools", "ci", "static_audit.py")
+BUILD_DLC_PY = os.path.join(REPO_ROOT, "tools", "pipeline", "build_dlc_packs.py")
 
 
 def run_hook(payload: dict, repo_root_override: str = None) -> dict:
@@ -56,7 +57,13 @@ def _write_fake_png(path: str, width: int, height: int, tag: str) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _make_valid_blueprint_text(include_gps: bool = True, include_right: bool = True) -> str:
+def _make_valid_blueprint_text(
+    include_gps: bool = True,
+    include_right: bool = True,
+    include_fishbone: bool = True,
+    include_vpl: bool = True,
+    seg_label: str = "seg_02_km01",
+) -> str:
     gps_block = (
         "| Stop 1 | 10.90123 | 106.84123 | Left (NW) industrial yard | "
         + ("Right (SE) river wharf |\n" if include_right else "Side A only |\n")
@@ -65,12 +72,18 @@ def _make_valid_blueprint_text(include_gps: bool = True, include_right: bool = T
     )
     if not include_gps:
         gps_block = "| Stop 1 | s=0m | Left (NW) yard | Right (SE) wharf |\n"
+    rev6_sections = ""
+    if include_fishbone:
+        rev6_sections += "\n## Fishbone Side-Road Survey (Duong nhanh Belt 2)\n- side_road_01: East entrance 90m.\n"
+    if include_vpl:
+        rev6_sections += "\n## Vertical Profile Lock (Trac doc)\n- Max join dy <= 0.001 m.\n"
     header = (
-        "# Stage 1 Master Street-View Blueprint: seg_02_km01\n\n"
+        f"# Stage 1 Master Street-View Blueprint: {seg_label}\n\n"
         "| Stop | Lat | Lon | Left Flank (Trai) | "
         + ("Right Flank (Phai) |\n" if include_right else "Notes |\n")
         + "| :---: | :---: | :---: | :--- | :--- |\n"
         + gps_block
+        + rev6_sections
     )
     padding = "\n".join(
         f"- Stop {i}: Detailed field observation on Left (NW) "
@@ -87,6 +100,13 @@ def _load_static_audit():
     return mod
 
 
+def _load_build_dlc():
+    spec = importlib.util.spec_from_file_location("bsvn_build_dlc", BUILD_DLC_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _build_stage_a_sandbox(
     root: str,
     seg_id: str = "seg_02",
@@ -96,7 +116,12 @@ def _build_stage_a_sandbox(
     img_w: int = 1024,
     img_h: int = 640,
     include_dem: bool = True,
-    include_z17: bool = True,
+    include_rev6_geo_keys: bool = True,
+    include_z17: bool = False,
+    include_z18: bool = True,
+    include_metric: bool = True,
+    include_fishbone_bp: bool = True,
+    include_vpl_bp: bool = True,
 ) -> list:
     """Populate a temporary sandbox repo with configurable Stage A survey artifacts.
     Returns list of (filename, sha256, flank) for created Street View PNGs."""
@@ -104,11 +129,23 @@ def _build_stage_a_sandbox(
     os.makedirs(bp_dir, exist_ok=True)
     bp_path = os.path.join(bp_dir, f"{seg_id}_{km_id}_streetview_blueprint.md")
     if bp_mode == "valid":
-        open(bp_path, "w", encoding="utf-8").write(_make_valid_blueprint_text(True, True))
+        open(bp_path, "w", encoding="utf-8").write(
+            _make_valid_blueprint_text(
+                True, True, include_fishbone=include_fishbone_bp, include_vpl=include_vpl_bp, seg_label=f"{seg_id}_{km_id}"
+            )
+        )
     elif bp_mode == "no_gps":
-        open(bp_path, "w", encoding="utf-8").write(_make_valid_blueprint_text(False, True))
+        open(bp_path, "w", encoding="utf-8").write(
+            _make_valid_blueprint_text(
+                False, True, include_fishbone=include_fishbone_bp, include_vpl=include_vpl_bp, seg_label=f"{seg_id}_{km_id}"
+            )
+        )
     elif bp_mode == "no_right":
-        open(bp_path, "w", encoding="utf-8").write(_make_valid_blueprint_text(True, False))
+        open(bp_path, "w", encoding="utf-8").write(
+            _make_valid_blueprint_text(
+                True, False, include_fishbone=include_fishbone_bp, include_vpl=include_vpl_bp, seg_label=f"{seg_id}_{km_id}"
+            )
+        )
 
     sv_dir = os.path.join(root, "_staging", "geo", f"streetview_{seg_id}_{km_id}")
     os.makedirs(sv_dir, exist_ok=True)
@@ -121,22 +158,42 @@ def _build_stage_a_sandbox(
 
     if include_dem:
         dem_p = os.path.join(root, "_staging", "geo", f"{seg_id}_ct01_real_geo.json")
-        open(dem_p, "w", encoding="utf-8").write(json.dumps({"pad": "x" * 1200, "dem_grid": {"elev_min_m": 2.0, "elev_max_m": 35.0}}))
+        geo_obj = {"pad": "x" * 1200, "dem_grid": {"elev_min_m": 2.0, "elev_max_m": 35.0}}
+        if include_rev6_geo_keys:
+            geo_obj["side_roads_full"] = [{"id": "sr_01", "name": "Duong nhanh 1", "points": [[0, 0], [50, 0]]}]
+            geo_obj["building_footprints"] = [{"id": "b_01", "polygon": [[10, 10], [20, 10], [20, 20], [10, 20]]}]
+        open(dem_p, "w", encoding="utf-8").write(json.dumps(geo_obj))
 
+    sat_dir = os.path.join(root, "_staging", "geo", "satellite")
     if include_z17:
-        sat_p = os.path.join(root, "_staging", "geo", "satellite", f"{seg_id}_esri_z17_z1.jpg")
-        os.makedirs(os.path.dirname(sat_p), exist_ok=True)
+        sat_p = os.path.join(sat_dir, f"{seg_id}_esri_z17_z1.jpg")
+        os.makedirs(sat_dir, exist_ok=True)
         with open(sat_p, "wb") as f:
             f.write(b"\xff\xd8\xff\xe0" + b"\x00" * 5000 + b"\xff\xd9")
+
+    if include_z18:
+        sat18_p = os.path.join(sat_dir, f"{seg_id}_esri_z18_{km_id}.jpg")
+        os.makedirs(sat_dir, exist_ok=True)
+        with open(sat18_p, "wb") as f:
+            f.write(b"\xff\xd8\xff\xe0" + b"\x00" * 5000 + b"\xff\xd9")
+
+    if include_metric:
+        metric_p = os.path.join(sat_dir, f"metric_{seg_id}_{km_id}.png")
+        os.makedirs(sat_dir, exist_ok=True)
+        _write_fake_png(metric_p, 1024, 1024, f"metric_{seg_id}_{km_id}_" + "m" * 4500)
 
     return samples
 
 
-def _write_sector_fixture(root: str, survey_evidence: dict = None) -> None:
+def _write_sector_fixture(
+    root: str,
+    survey_evidence: dict = None,
+    sector_id: str = "seg_02_ct01_daugay",
+) -> None:
     sdir = os.path.join(root, "data", "routes", "rt01_saigon_dalat", "sectors")
     os.makedirs(sdir, exist_ok=True)
     payload = {
-        "sector_id": "seg_02_ct01_daugay",
+        "sector_id": sector_id,
         "route_id": "rt01_saigon_dalat",
         "format_version": 2,
         "stage": "stage_1_km01",
@@ -146,7 +203,7 @@ def _write_sector_fixture(root: str, survey_evidence: dict = None) -> None:
     }
     if survey_evidence is not None:
         payload["survey_evidence"] = survey_evidence
-    open(os.path.join(sdir, "seg_02_ct01_daugay.json"), "w", encoding="utf-8").write(json.dumps(payload))
+    open(os.path.join(sdir, f"{sector_id}.json"), "w", encoding="utf-8").write(json.dumps(payload))
 
 
 def main() -> int:
@@ -262,7 +319,7 @@ def main() -> int:
         res = run_hook(payload)
         check(label, res.get("decision") == expected, f"got={res}")
 
-    # 3. Stage A PreToolUse Real-Time Blocker Sandbox Tests (ADR-0008 Rev 5.2)
+    # 3. Stage A PreToolUse Real-Time Blocker Sandbox Tests (ADR-0008 Rev 5.2 + Rev 6.0)
     with tempfile.TemporaryDirectory() as tmp:
         # 3a. Missing Blueprint -> DENY
         sb = os.path.join(tmp, "no_bp")
@@ -294,13 +351,37 @@ def main() -> int:
         r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "blender", "world_vn", "build_seg02_km01_photoreal_kit.py"), "Content": "# x"}}}, sb)
         check("Stage A Hook: DENY when Street View images < 800x500", r.get("decision") == "deny", str(r))
 
-        # 3f. Missing z17 satellite -> DENY
-        sb = os.path.join(tmp, "no_z17")
-        _build_stage_a_sandbox(sb, include_z17=False)
+        # 3f. Rev 6.0 seg_02 missing z18 satellite (even when z17 present) -> DENY
+        sb = os.path.join(tmp, "no_z18")
+        _build_stage_a_sandbox(sb, include_z17=True, include_z18=False)
         r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg02_km01.py"), "Content": "# x"}}}, sb)
-        check("Stage A Hook: DENY when z17 satellite missing", r.get("decision") == "deny", str(r))
+        check("Stage A Hook (Rev 6.0): DENY seg_02 when z18 satellite missing", r.get("decision") == "deny" and "z18" in r.get("reason", ""), str(r))
 
-        # 3g. Complete valid Stage A -> ALLOW across PBR, Blender 3D & Corridor scripts
+        # 3g. Rev 6.0 seg_02 missing metric_*.png Orthophoto overlay -> DENY
+        sb = os.path.join(tmp, "no_metric")
+        _build_stage_a_sandbox(sb, include_metric=False)
+        r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg02_km01.py"), "Content": "# x"}}}, sb)
+        check("Stage A Hook (Rev 6.0): DENY seg_02 when metric_*.png missing", r.get("decision") == "deny" and "metric_" in r.get("reason", ""), str(r))
+
+        # 3h. Rev 6.0 seg_02 geo JSON missing side_roads_full / building_footprints -> DENY
+        sb = os.path.join(tmp, "no_geo_keys")
+        _build_stage_a_sandbox(sb, include_rev6_geo_keys=False)
+        r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg02_km01.py"), "Content": "# x"}}}, sb)
+        check("Stage A Hook (Rev 6.0): DENY seg_02 when geo JSON lacks side_roads_full/building_footprints", r.get("decision") == "deny" and "side_roads_full" in r.get("reason", ""), str(r))
+
+        # 3i. Rev 6.0 seg_02 Blueprint missing Fishbone marker -> DENY
+        sb = os.path.join(tmp, "no_fishbone")
+        _build_stage_a_sandbox(sb, include_fishbone_bp=False)
+        r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg02_km01.py"), "Content": "# x"}}}, sb)
+        check("Stage A Hook (Rev 6.0): DENY seg_02 when Blueprint lacks Fishbone/Side-Road marker", r.get("decision") == "deny" and "Fishbone" in r.get("reason", ""), str(r))
+
+        # 3j. Rev 6.0 seg_02 Blueprint missing Vertical Profile Lock marker -> DENY
+        sb = os.path.join(tmp, "no_vpl")
+        _build_stage_a_sandbox(sb, include_vpl_bp=False)
+        r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg02_km01.py"), "Content": "# x"}}}, sb)
+        check("Stage A Hook (Rev 6.0): DENY seg_02 when Blueprint lacks Vertical Profile Lock marker", r.get("decision") == "deny" and "Vertical Profile Lock" in r.get("reason", ""), str(r))
+
+        # 3k. Complete valid Rev 6.0 seg_02 Stage A -> ALLOW across PBR, Blender 3D & Corridor scripts
         sb = os.path.join(tmp, "valid_all")
         _build_stage_a_sandbox(sb, img_count=26, img_w=1024, img_h=640)
         all_ok = True
@@ -312,9 +393,25 @@ def main() -> int:
             rr = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, rel_p), "Content": "# valid\n"}}}, sb)
             if rr.get("decision") != "allow":
                 all_ok = False
-        check("Stage A Hook: ALLOW compile/build/pipeline scripts when full Stage A exists", all_ok)
+        check("Stage A Hook (Rev 6.0): ALLOW seg_02 compile/build/pipeline scripts when full Rev 6.0 Stage A exists", all_ok)
 
-    # 4. static_audit.py survey_evidence + SHA-256 Anti-Spoofing & Archival Tests (ADR-0008 Rev 5.2)
+        # 3l. Legacy seg_01 backward compatibility: z17-only, no metric_, no rev6 geo keys, no Fishbone/VPL -> ALLOW
+        sb = os.path.join(tmp, "legacy_seg01")
+        _build_stage_a_sandbox(
+            sb,
+            seg_id="seg_01",
+            km_id="km02",
+            include_rev6_geo_keys=False,
+            include_z17=True,
+            include_z18=False,
+            include_metric=False,
+            include_fishbone_bp=False,
+            include_vpl_bp=False,
+        )
+        r = run_hook({"toolCall": {"name": "write_file", "args": {"Path": os.path.join(sb, "tools", "map_pipeline", "build_seg01_km02.py"), "Content": "# legacy\n"}}}, sb)
+        check("Stage A Hook (Rev 5.2 Compat): ALLOW legacy seg_01 with z17-only artifacts", r.get("decision") == "allow", str(r))
+
+    # 4. static_audit.py survey_evidence + SHA-256 Anti-Spoofing & Rev 6.0 Tests
     sa = _load_static_audit()
     with tempfile.TemporaryDirectory() as tmp:
         sb = os.path.join(tmp, "audit_sb")
@@ -332,7 +429,11 @@ def main() -> int:
                 "flank_right_captures": 8,
                 "opposite_dir_captures": 6,
                 "streetview_sha256_samples": list(good_samples),
-                "satellite_refs": ["seg_02_esri_z17_z1.jpg"],
+                "satellite_refs": ["seg_02_esri_z18_km01.jpg", "metric_seg_02_km01.png"],
+                "geo_scouting_ref": "_staging/geo/seg_02_ct01_real_geo.json",
+                "side_road_captures": 4,
+                "belt2_axis_captures": 2,
+                "vertical_profile_lock": {"max_join_dy_m": 0.0005},
                 "dem_source": {"provider": "AWS Terrarium 30m DEM", "elev_min_m": 2.0, "elev_max_m": 35.0},
                 "staging_archived": False,
             }
@@ -364,25 +465,173 @@ def main() -> int:
         sa._check_real_map_standard(errs, repo_root=sb)
         check("Static Audit: FAIL on tampered SHA-256 mismatch against local disk", any("SHA-256 MISMATCH" in e for e in errs), str(errs))
 
-        # 4d. Full valid local evidence (staging_archived=False) -> PASS
+        # 4d. Rev 6.0 FAIL seg_02 missing z18 or metric_ in satellite_refs
+        _write_sector_fixture(sb, _make_ev(satellite_refs=["seg_02_esri_z17_z1.jpg"]))
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.0): FAIL seg_02 missing z18 and metric_ in satellite_refs",
+            any("z18" in e for e in errs) and any("metric_" in e for e in errs),
+            str(errs),
+        )
+
+        # 4e. Rev 6.0 FAIL seg_02 missing geo_scouting_ref
+        _write_sector_fixture(sb, _make_ev(geo_scouting_ref=""))
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check("Static Audit (Rev 6.0): FAIL seg_02 missing geo_scouting_ref", any("geo_scouting_ref" in e for e in errs), str(errs))
+
+        # 4f. Rev 6.0 FAIL seg_02 missing both side_road_captures & side_road_survey_note
+        ev_no_fb = _make_ev()
+        ev_no_fb["km01"].pop("side_road_captures", None)
+        ev_no_fb["km01"].pop("belt2_axis_captures", None)
+        _write_sector_fixture(sb, ev_no_fb)
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check("Static Audit (Rev 6.0): FAIL seg_02 missing Fishbone captures and note", any("Fishbone" in e for e in errs), str(errs))
+
+        # 4g. Rev 6.0 FAIL seg_02 missing or out-of-tolerance vertical_profile_lock
+        _write_sector_fixture(sb, _make_ev(vertical_profile_lock={"max_join_dy_m": 0.015}))
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check("Static Audit (Rev 6.0): FAIL seg_02 when vertical_profile_lock dy > 0.001", any("vertical_profile_lock" in e for e in errs), str(errs))
+
+        # 4h. Rev 6.0 PASS seg_02 with real side_road_captures >= 2 & local disk match
         _write_sector_fixture(sb, _make_ev(staging_archived=False))
         errs = []
         sa._check_real_map_standard(errs, repo_root=sb)
-        check("Static Audit: PASS when local _staging/ matches 100% SHA-256 & >=25 imgs", len(errs) == 0, str(errs))
+        check("Static Audit (Rev 6.0): PASS seg_02 with side_road_captures >= 2 & 100% local disk match", len(errs) == 0, str(errs))
 
-        # 4e. Post-segment cleanup (streetview dir removed + staging_archived=True) -> PASS
+        # 4i. Rev 6.0 PASS seg_02 rural fallback with side_road_survey_note (>= 20 chars) + vertical_profile_lock=True
+        ev_rural = _make_ev(
+            side_road_survey_note="Rural expressway section with zero Mapillary side-road coverage on km01.",
+            vertical_profile_lock=True,
+        )
+        ev_rural["km01"].pop("side_road_captures", None)
+        ev_rural["km01"].pop("belt2_axis_captures", None)
+        _write_sector_fixture(sb, ev_rural)
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb)
+        check("Static Audit (Rev 6.0): PASS seg_02 rural fallback with side_road_survey_note >= 20 chars", len(errs) == 0, str(errs))
+
+        # 4j. Post-segment cleanup (staging_archived=True after streetview & geo cleanup) -> PASS
         shutil.rmtree(os.path.join(sb, "_staging", "geo", "streetview_seg_02_km01"))
+        os.remove(os.path.join(sb, "_staging", "geo", "seg_02_ct01_real_geo.json"))
         _write_sector_fixture(sb, _make_ev(staging_archived=True))
         errs = []
         sa._check_real_map_standard(errs, repo_root=sb)
-        check("Static Audit: PASS cleanly when staging_archived=True after streetview cleanup", len(errs) == 0, str(errs))
+        check("Static Audit (Rev 6.0): PASS seg_02 cleanly when staging_archived=True after cleanup", len(errs) == 0, str(errs))
 
-        # 4f. GitHub Actions simulation (no _staging/ dir at all, staging_archived=False) -> PASS
+        # 4k. GitHub Actions simulation (no _staging/ dir at all, staging_archived=False) -> PASS
         shutil.rmtree(os.path.join(sb, "_staging"))
         _write_sector_fixture(sb, _make_ev(staging_archived=False))
         errs = []
         sa._check_real_map_standard(errs, repo_root=sb)
-        check("Static Audit: PASS cleanly on GitHub Actions CI (no _staging/ directory)", len(errs) == 0, str(errs))
+        check("Static Audit (Rev 6.0): PASS seg_02 cleanly on GitHub Actions CI (no _staging/ directory)", len(errs) == 0, str(errs))
+
+        # 4l. Legacy seg_01 backward compatibility: z17-only without Rev 6.0 fields -> PASS
+        sb_legacy = os.path.join(tmp, "audit_legacy_seg01")
+        s1_samples = _build_stage_a_sandbox(
+            sb_legacy,
+            seg_id="seg_01",
+            km_id="km01",
+            include_rev6_geo_keys=False,
+            include_z17=True,
+            include_z18=False,
+            include_metric=False,
+            include_fishbone_bp=False,
+            include_vpl_bp=False,
+        )
+        s1_good = [{"file": fn, "sha256": dg, "flank": fl} for fn, dg, fl in s1_samples[:8]]
+        _write_sector_fixture(
+            sb_legacy,
+            {
+                "km01": {
+                    "blueprint_path": "docs/studio/blueprints/seg_01_km01_streetview_blueprint.md",
+                    "streetview_dir": "_staging/geo/streetview_seg_01_km01",
+                    "streetview_stops": 10,
+                    "streetview_captures": 26,
+                    "dual_flank_verified": True,
+                    "flank_left_captures": 8,
+                    "flank_right_captures": 8,
+                    "opposite_dir_captures": 6,
+                    "streetview_sha256_samples": s1_good,
+                    "satellite_refs": ["seg_01_esri_z17_z1.jpg"],
+                    "dem_source": {"provider": "AWS Terrarium 30m DEM", "elev_min_m": 2.0, "elev_max_m": 35.0},
+                    "staging_archived": False,
+                }
+            },
+            sector_id="seg_01_tphcm_bxmd",
+        )
+        errs = []
+        sa._check_real_map_standard(errs, repo_root=sb_legacy)
+        check("Static Audit (Rev 5.2 Compat): PASS legacy seg_01 without Rev 6.0 fields", len(errs) == 0, str(errs))
+
+    # 4.5. build_dlc_packs.py --verify-mobile-only Positive & Negative Tests
+    dlc = _load_build_dlc()
+    with tempfile.TemporaryDirectory() as tmp:
+        def _build_synthetic_pck(name: str, file_map: dict) -> str:
+            entries = []
+            for vpath, data in sorted(file_map.items()):
+                fp = os.path.join(tmp, name + "_src", *vpath.split("/"))
+                os.makedirs(os.path.dirname(fp), exist_ok=True)
+                with open(fp, "wb") as f:
+                    f.write(data)
+                entries.append({
+                    "abs_path": fp,
+                    "rel_posix": vpath,
+                    "virtual_path": vpath,
+                    "size": len(data),
+                })
+            out_pck = os.path.join(tmp, f"{name}.pck")
+            dlc.build_pck_v2(entries, out_pck)
+            return out_pck
+
+        clean_map = {
+            "data/route_manifests/rt01_saigon_dalat.json": b'{"id":"rt01_saigon_dalat"}',
+            "assets/routes_baked/rt01_saigon_dalat/seg_01.scn": b"SCN_DATA_OK",
+            "assets/world_vn/buildings/kit_a.glb.import": b'[remap]\npath="res://.godot/imported/kit_a.scn"\n',
+            "assets/world_vn/textures/albedo.jpg.import": b'[remap]\npath.etc2="res://.godot/imported/albedo.etc2.ctex"\n',
+            ".godot/imported/kit_a.scn": b"IMPORTED_SCN_OK",
+            ".godot/imported/albedo.etc2.ctex": b"GST2_ETC2_OK",
+        }
+        pck_clean = _build_synthetic_pck("mobile_clean", clean_map)
+        ok, verrs, info = dlc.verify_pck_file(pck_clean, verify_mobile_only=True)
+        check(
+            "DLC Verify Mobile-Only: PASS clean mobile-only .pck (0 .s3tc, 0 raw .glb/tex)",
+            ok and info.get("mobile_only_clean") is True and info["breakdown"]["mobile_ctex"]["files"] == 1,
+            str(verrs),
+        )
+
+        bad_s3tc = dict(clean_map)
+        bad_s3tc[".godot/imported/albedo.s3tc.ctex"] = b"GST2_S3TC_PC_ONLY"
+        pck_s3tc = _build_synthetic_pck("bad_s3tc", bad_s3tc)
+        ok, verrs, _ = dlc.verify_pck_file(pck_s3tc, verify_mobile_only=True)
+        check(
+            "DLC Verify Mobile-Only: FAIL .pck containing PC-only .s3tc.ctex",
+            (not ok) and any("[VERIFY_MOBILE]" in e and "s3tc" in e.lower() for e in verrs),
+            str(verrs),
+        )
+
+        bad_glb = dict(clean_map)
+        bad_glb["assets/world_vn/buildings/kit_a.glb"] = b"glTF_RAW_DUPLICATE"
+        pck_glb = _build_synthetic_pck("bad_glb", bad_glb)
+        ok, verrs, _ = dlc.verify_pck_file(pck_glb, verify_mobile_only=True)
+        check(
+            "DLC Verify Mobile-Only: FAIL .pck containing raw .glb with sibling .glb.import",
+            (not ok) and any("[VERIFY_MOBILE]" in e and ".glb" in e.lower() for e in verrs),
+            str(verrs),
+        )
+
+        bad_tex = dict(clean_map)
+        bad_tex["assets/world_vn/textures/albedo.jpg"] = b"\xff\xd8\xff\xe0RAW_JPG_DUP"
+        pck_tex = _build_synthetic_pck("bad_tex", bad_tex)
+        ok, verrs, _ = dlc.verify_pck_file(pck_tex, verify_mobile_only=True)
+        check(
+            "DLC Verify Mobile-Only: FAIL .pck containing raw world_vn texture with sibling .import",
+            (not ok) and any("[VERIFY_MOBILE]" in e and "texture" in e.lower() for e in verrs),
+            str(verrs),
+        )
 
     # 5. static_audit.py v0.2.4 Seamless Map Geometry Gate Unit Tests ([MAP_SEAM])
     def _make_seamless_sector(branch_start_x: float = 8.0, apron_edge_y: float = 10.0, lots=None) -> dict:

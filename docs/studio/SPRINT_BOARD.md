@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** `v0.2.5` Build `31` (`BSVN-025-MOBILE-PERF` Deep Mobile FPS, Night Lighting, Mirror Isolation & `seg_01` Batching Optimization + `pack_rt01_saigon_dalat.pck` `v0.2.5` `61.66 MB`) **DONE — SHIPPED (SideStore iOS `.ipa` + Android `.apk` + Route DLC `.pck`)**!
-> **Next Milestone (`v0.2.6`):** **`BSVN-026` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200`)** — queued after Founder approves `v0.2.5` Build `31`!
+> **Current State:** `v0.2.6` Build `32` (`BSVN-026-PIPELINE-TOE3-DLC` — `ADR-0008 Rev 6.0` Stage A Geo Scouting Pipeline, TOE3 Modular/Spherical-Normal Foliage Standard & Mobile-Only `pack_rt01_saigon_dalat.pck` `27.64 MB` `-55.2%`) **DONE — RELEASED** (Unanimous 3-Pillar Read-Only QA `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0 / `0` P1)!
+> **Next Milestone (`v0.2.7`):** **`BSVN-027` (`seg_02_ct01_daugay`, extending `rt01_saigon_dalat` sequentially from `n_ml_5200` atop pre-warmed `seg_02_km01` Geo Pilot)** — Ready to start!
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,21 +25,27 @@
 ---
 
 ## Ready
-- **`BSVN-026` (`v0.2.6`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` after `v0.2.5` Build `31` Founder approval).
+- **`BSVN-027` (`v0.2.7`):** `seg_02_ct01_daugay` (starts from `seg_01` `connector_out` `n_ml_5200` using pre-warmed `seg_02_km01` `z18`/`z19` Orthophoto + `194` footprints + `ADR-0008 Rev 6.0` Fishbone & TOE3 standard after `v0.2.6` Build `32` Founder approval).
 
 ---
 
 ## In Progress
-- *(Empty — `BSVN-025-MOBILE-PERF` implementation, baking, DLC repack & Before/After Vulkan benchmarks complete; handed off to 3-Pillar Read-Only QA.)*
+- *(Empty — `v0.2.6` Build `32` shipped; ready to kick off `BSVN-027` `seg_02_ct01_daugay`.)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-025-MOBILE-PERF` / `v0.2.5` Build `31` shipped with unanimous 3-Pillar QA sign-off `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`.)*
+- *(Empty.)*
 
 ---
 
 ## Done (Recent `v0.1.28` & `v0.2.x` Releases — Full `v0.0.0`..`v0.1.27` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-026-PIPELINE-TOE3-DLC` (`v0.2.6`, iOS Build `32` / Android `versionCode 32` + Mobile-Only `pack_rt01_saigon_dalat.pck` `27.64 MB` — 2026-12-27) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1):**
+  - **Deliverables:** `ADR-0008 Rev 6.0` Stage A Geo Scouting Pipeline (`fetch_real_geo.py`, `fetch_city_satellite_osm.py`, `scouting_v6/*`, `seg_02_km01` pilot: `190` side roads, `194` Overture/OSM footprints, `max_join_dy_m=0.000m`, `z18`+`3x z19`, `76` `paved_lots`, `87` `terrain_zones`), TOE3 Modular Kit & Spherical-Normal Foliage (`toe3_kit_utils.py`, `vn_detail_micro_normal.png`, `5` GLBs `85.1 KB` `mean_dot=0.980`, foliage `tint_rgb` + shared detail normal in `SectorAssetBatcher.gd`, `test_v026_toe3_dlc_pipeline.gd`), Mobile-Only DLC `.pck` (`61.66 -> 27.64 MB` `-55.2%` + `--desktop-qa` + empirical Godot 4.7.2 ASTC/ETC2 benchmark), `seg_02+` Guard/Audit enforcement (`52/52`), and Living Context doc archival (`PROJECT_STATE 9.51 KB`, `ARCHITECTURE_MAP 14.45 KB`, `BUG_LEDGER 9.46 KB`, `ui_av 22.48 KB`, `ADR-0008 11.97 KB`).
+  - **Unanimous 3-Pillar Independent Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS_WITH_P2`** (`0` P0, `0` P1, `3` remaining code/CI P2s `AUDIT-V026-P2-01..03`, `AUDIT-V026-P2-04` closed; `6/6` Python gates, `74/74` headless assertions, byte-exact `.pck` SHA-256 parity).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1, `1` overlapping macro-closeup P2 `BUG-V026-P2-01`; `test_v026` `6/6`, `test_v025` `8/8` `peak_dc=232 <= 270`, `peak_1p_prims=287,033 <= 290k`, `peak_vram=204.2 <= 230 MB`, `test_v020` `10/10`, `test_v024` `6/6`, 5-state `seg_01` `225-249 DC`, `mirror_lights==0`, Day crush `2.20%`, Sunset crush `3.66%`, `13/13` PNGs inspected via `read_file` by QA + Producer, `0` leaks).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (`0` P0, `0` P1, `1` regex hardening P2 `SCEN-v0.2.6-P2-01`; `6/6` no-cheat suites PASS: `1,899.3 m` real `rt00`+`seg_01` drive + West/East U-turns + `370.2 deg` Vung Tau roundabout `HP=1.000`, `0/336` DEM pokes, `0/1,696` Near/Med self-culling, `3x MainMenu<->Main` `0.00 MB` VRAM drift `196.48 MB` peak, real `27.64 MB` `.pck` install/mount/tamper-reject/delete, `v0.2.5->v0.2.6` save upgrade + 2K livery, `11/11` live-repo `pre_tool_guard` adversarial checks, `12/12` PNGs inspected, `0` leaks).
 - **`BSVN-025-MOBILE-PERF` (`v0.2.5`, iOS Build `31` / Android `versionCode 31` + `pack_rt01_saigon_dalat.pck` `v0.2.5` — 2026-12-27) — Deep Mobile FPS, 4-Pillar Night Lighting Optimization, 5-Layer Mirror/Cabin Isolation, Volumetric Fresnel Headlight Beams & `seg_01` Mesh/MultiMesh Batching (Preserving 100% of `v0.2.3` TOE3 Graphics & `v0.2.4` Seamless Terrain; Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`):**
   - **4-Pillar Night Lighting & 5-Layer Isolation (`core/GameConstants.gd`, `world/env/{EnvQualityAA,EnvSkyPresets}.gd`, `world/EnvironmentLighting.gd`, `gameplay/vehicle/{BusMaterialCalibrator,BusCabinOptimizer}.gd`, `shaders/vn_headlight_beam.gdshader`, `world/map/{SectorAssetBatcher,SectorLampPoolBuilder}.gd`, `world/road/{RoadGuardrailsSigns,RoadMaterialsFactory,RouteCacheRebinder}.gd`):** Smooth `SunMoonLight` night shadow fade (`nf 0.55..0.85 -> shadow_enabled=false`, `ContactShadowAO` intact, night-change immune, auto-restores Day/Sunset); single central Bi-LED `HeadlightSpot_Center` (`Cos 72m/12.5`, `Pha 125m/21.0`, `light_projector=null` for Forward Mobile) + lightweight volumetric Fresnel `HeadlightBeamsMesh` (`shaders/vn_headlight_beam.gdshader`, `cull_back`, 16-seg non-overlapping twin cones, `+1` DC in 3P/Photo Mode, `0` DC in 1P/OFF); tiered dynamic streetlamps (`Low 1/20m`, `Med 2/22m`, `High 3/24m`, mirror-excluded) + `336` road-aligned mipmapped unlit golden glow pools (`SectorLampPoolBuilder.gd`, `0 m` bridge parapet overhang, `0` DC by day); clean 5-layer isolation (`VISUAL_LAYER_WORLD_DETAIL`, `VISUAL_LAYER_CABIN`, `VISUAL_MASK_MIRROR_CAM=1` -> **`0` dynamic lights in mirrors across all 5 states**), `CockpitDayFillLight` OFF (`0.0`) at night, `CabinLight_Driver`/`Passenger` strictly interior-only (`0` outdoor spill).
   - **Mobile `Medium` Shaders, Glow, Mirrors, ResScale & `seg_01` Batching (`shaders/vn_{road_asphalt,terrain_splat_4l,windshield_fx}.gdshader`, `gameplay/camera/CameraMirrorRig.gd`, `world/map/SectorStaticMerger.gd`, `scenes/boot/ShaderPrewarmer.gd`):** Fast `quality_tier==1` road/terrain shaders + `atan` radius guard (`AUDIT-V0128-P2-01`), Smart `Glow` (OFF day / ON night `nf>=0.45` on `med`), mobile `med` `0.70` res scale + `160x320/100m/20Hz` mirrors + `80 m` PSSM (`high` keeps `106 m`), `SectorStaticMerger.gd` (`-211` static DC), adaptive VIS-matched MultiMesh chunks (`1,419 -> 1,140`, tight `100 m` shadow casters, `0` Near self-culling), `ShaderPrewarmer` `75/75`; re-baked `rt00` + `seg_01` & repacked `pack_rt01_saigon_dalat.pck` (`64,656,972 B` / `61.66 MB`, SHA-256 `a4db99ad...`, Base `assets = 31.73 MB GREEN`); permanent `qa-gameplay-tester` 5-state FPS & Night-Lighting Gate (`ADR-0004 Rev 2`) & 22nd CI suite `test_v025_mobile_perf_lighting.gd`.

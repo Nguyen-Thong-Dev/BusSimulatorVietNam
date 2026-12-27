@@ -359,6 +359,18 @@ MAP_GPS_LON_RE = re.compile(r"\b10[2-9]\.\d{3,6}\b")
 MAP_STOP_RE = re.compile(r"(?i)\bstop\s*\d+\b")
 MAP_FLANK_L_RE = re.compile(r"(?i)(?:\bleft\b|\bnw\b|bên trái|\btrái\b|tây bắc|lề trái)")
 MAP_FLANK_R_RE = re.compile(r"(?i)(?:\bright\b|\bse\b|bên phải|\bphải\b|đông nam|lề phải)")
+SEG_NUM_RE = re.compile(r"(?i)seg_?(\d+)")
+
+
+def _extract_seg_num(sector_id: str, rel: str = "") -> int:
+    """Extract numeric segment index (seg_01 -> 1, seg_02 -> 2; 0 if absent)."""
+    for candidate in (sector_id, os.path.basename(rel or "")):
+        if not candidate:
+            continue
+        m = SEG_NUM_RE.search(str(candidate))
+        if m:
+            return int(m.group(1))
+    return 0
 
 
 def _sha256_file(abs_path: str) -> str:
@@ -373,7 +385,7 @@ def _sha256_file(abs_path: str) -> str:
 
 
 def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> None:
-    """Enforce ADR-0008 Rev 5.2 real-world field survey evidence & SHA-256 anti-spoofing gate."""
+    """Enforce ADR-0008 Rev 5.2 (seg_01) & Rev 6.0 (seg_02+) field survey & SHA-256 anti-spoofing gate."""
     se = sd.get("survey_evidence")
     if not isinstance(se, dict) or not se:
         errors.append(
@@ -382,6 +394,8 @@ def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> 
         return
 
     sector_id = str(sd.get("sector_id") or "").strip().lower()
+    seg_num = _extract_seg_num(sector_id, rel)
+    is_rev6 = seg_num >= 2
     stage_str = str(sd.get("stage") or "").strip().lower()
     m_km = re.search(r"km(\d+)", stage_str)
     if m_km:
@@ -476,10 +490,25 @@ def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> 
             if seen_flanks and not (("left" in seen_flanks) and ("right" in seen_flanks)):
                 errors.append(f"[MAP_SURVEY] {tag} streetview_sha256_samples flanks must cover both left & right (got {sorted(seen_flanks)}).")
 
-        # 4. Satellite z17 refs & DEM source
+        # 4. Satellite refs & DEM source (Rev 5.2 z17 for seg_01; Rev 6.0 z18 + metric_ for seg_02+)
         sat_refs = ev.get("satellite_refs")
-        if not isinstance(sat_refs, list) or not sat_refs or not any("z17" in str(x).lower() for x in sat_refs):
-            errors.append(f"[MAP_SURVEY] {tag} requires satellite_refs with >= 1 z17 satellite image reference.")
+        if is_rev6:
+            has_z18_ref = isinstance(sat_refs, list) and any("z18" in str(x).lower() for x in sat_refs)
+            has_metric_ref = isinstance(sat_refs, list) and any(
+                os.path.basename(str(x).replace("\\", "/").strip()).lower().startswith("metric_")
+                for x in sat_refs
+            )
+            if not has_z18_ref:
+                errors.append(
+                    f"[MAP_SURVEY] {tag} requires satellite_refs with >= 1 z18 satellite image reference (ADR-0008 Rev 6.0)."
+                )
+            if not has_metric_ref:
+                errors.append(
+                    f"[MAP_SURVEY] {tag} requires satellite_refs with >= 1 metric_ Orthophoto overlay reference (ADR-0008 Rev 6.0)."
+                )
+        else:
+            if not isinstance(sat_refs, list) or not sat_refs or not any("z17" in str(x).lower() for x in sat_refs):
+                errors.append(f"[MAP_SURVEY] {tag} requires satellite_refs with >= 1 z17 satellite image reference.")
 
         dem_src = ev.get("dem_source")
         dem_ok = False
@@ -497,6 +526,57 @@ def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> 
             dem_ok = True
         if not dem_ok:
             errors.append(f"[MAP_SURVEY] {tag} requires valid dem_source (provider + elev_min_m < elev_max_m).")
+
+        # 4b. ADR-0008 Rev 6.0 gates for seg_02+: geo_scouting_ref, Fishbone survey, vertical_profile_lock
+        geo_ref = ""
+        geo_ref_syntax_ok = False
+        if is_rev6:
+            geo_ref = str(ev.get("geo_scouting_ref") or "").replace("\\", "/").strip()
+            if (
+                geo_ref.startswith("_staging/geo/")
+                and geo_ref.lower().endswith(".json")
+                and ".." not in geo_ref
+            ):
+                geo_ref_syntax_ok = True
+            else:
+                errors.append(
+                    f"[MAP_SURVEY] {tag} requires geo_scouting_ref pointing to _staging/geo/*.json (ADR-0008 Rev 6.0)."
+                )
+
+            sr_cap = ev.get("side_road_captures")
+            b2_cap = ev.get("belt2_axis_captures")
+            sr_note = ev.get("side_road_survey_note")
+            has_fishbone_caps = (
+                isinstance(sr_cap, int)
+                and not isinstance(sr_cap, bool)
+                and sr_cap >= 2
+                and isinstance(b2_cap, int)
+                and not isinstance(b2_cap, bool)
+                and b2_cap >= 0
+            )
+            has_fishbone_note = isinstance(sr_note, str) and len(sr_note.strip()) >= 20
+            if not (has_fishbone_caps or has_fishbone_note):
+                errors.append(
+                    f"[MAP_SURVEY] {tag} requires Fishbone Survey: either "
+                    "(side_road_captures >= 2 AND belt2_axis_captures >= 0) or "
+                    "non-empty side_road_survey_note (>= 20 chars) (ADR-0008 Rev 6.0)."
+                )
+
+            vpl = ev.get("vertical_profile_lock")
+            vpl_ok = vpl is True
+            if not vpl_ok and isinstance(vpl, dict):
+                dy_v = vpl.get("max_join_dy_m")
+                vpl_ok = (
+                    isinstance(dy_v, (int, float))
+                    and not isinstance(dy_v, bool)
+                    and math.isfinite(float(dy_v))
+                    and 0.0 <= float(dy_v) <= 0.001
+                )
+            if not vpl_ok:
+                errors.append(
+                    f"[MAP_SURVEY] {tag} requires vertical_profile_lock == true or "
+                    "dict with 0 <= max_join_dy_m <= 0.001 (ADR-0008 Rev 6.0)."
+                )
 
         # 5. staging_archived flag + local anti-spoofing disk verification
         archived = ev.get("staging_archived")
@@ -552,14 +632,40 @@ def _check_survey_evidence(sd: dict, rel: str, repo_root: str, errors: list) -> 
                             f"(expected {expected_hex[:12]}..., disk {actual_hex[:12]}...)."
                         )
 
-            if os.path.isdir(sat_dir) and isinstance(sat_refs, list):
-                for sref in sat_refs:
-                    sname = os.path.basename(str(sref).replace("\\", "/").strip())
-                    if not sname:
-                        continue
-                    spath = os.path.join(sat_dir, sname)
-                    if not os.path.isfile(spath) or os.path.getsize(spath) < 4096:
-                        errors.append(f"[MAP_SURVEY] {tag} satellite_ref missing/empty on disk: _staging/geo/satellite/{sname}")
+            if isinstance(sat_refs, list):
+                if is_rev6 and not os.path.isdir(sat_dir):
+                    errors.append(
+                        f"[MAP_SURVEY] {tag} staging_archived=false on local machine but _staging/geo/satellite/ missing."
+                    )
+                elif os.path.isdir(sat_dir):
+                    for sref in sat_refs:
+                        sname = os.path.basename(str(sref).replace("\\", "/").strip())
+                        if not sname:
+                            continue
+                        spath = os.path.join(sat_dir, sname)
+                        if not os.path.isfile(spath) or os.path.getsize(spath) < 4096:
+                            errors.append(f"[MAP_SURVEY] {tag} satellite_ref missing/empty on disk: _staging/geo/satellite/{sname}")
+
+            if is_rev6 and geo_ref_syntax_ok:
+                geo_abs = os.path.join(repo_root, *geo_ref.split("/"))
+                if not os.path.isfile(geo_abs):
+                    errors.append(
+                        f"[MAP_SURVEY] {tag} geo_scouting_ref missing on disk: {geo_ref} (ADR-0008 Rev 6.0)."
+                    )
+                else:
+                    try:
+                        gdata = json.load(open(geo_abs, "r", encoding="utf-8"))
+                        if not isinstance(gdata, dict):
+                            errors.append(f"[MAP_SURVEY] {tag} geo_scouting_ref '{geo_ref}' must be a JSON object.")
+                        else:
+                            for req_gk in ("side_roads_full", "building_footprints"):
+                                gval = gdata.get(req_gk)
+                                if not isinstance(gval, (list, dict)) or len(gval) == 0:
+                                    errors.append(
+                                        f"[MAP_SURVEY] {tag} geo_scouting_ref '{geo_ref}' missing non-empty '{req_gk}' (ADR-0008 Rev 6.0)."
+                                    )
+                    except Exception as exc:
+                        errors.append(f"[MAP_SURVEY] {tag} failed parsing geo_scouting_ref '{geo_ref}': {exc}")
 
 
 VALID_APRON_MATERIALS = {"asphalt", "concrete", "yard_concrete"}

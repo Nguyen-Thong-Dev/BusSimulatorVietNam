@@ -28,6 +28,9 @@ jobs:
       - name: Verify Official Primary Bus Asset & Staging Hygiene (vn_bluesky_45)
         run: python3 tools/pipeline/verify_bus_asset.py
 
+      - name: Verify World VN Photorealistic & TOE3 Asset Kit (56 PBRs + 152 GLBs)
+        run: python3 tools/blender/world_vn/verify_world_vn_assets.py
+
       - name: Validate Asset-Only DLC Pack Builder
         run: python3 tools/pipeline/build_dlc_packs.py --validate-only
 
@@ -103,5 +106,8 @@ jobs:
       - name: "[21/22] Run Domain Suite: v0.2.4 Seamless Unified Terrain, Zero-Overlap Junctions & Sealed Bridges"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v024_seamless_terrain_junctions.gd
 
-      - name: "[22/22] Run Domain Suite: v0.2.5 Mobile FPS, Night Lighting, Mirror Isolation & seg_01 Batching"
+      - name: "[22/23] Run Domain Suite: v0.2.5 Mobile FPS, Night Lighting, Mirror Isolation & seg_01 Batching"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v025_mobile_perf_lighting.gd
+
+      - name: "[23/23] Run Domain Suite: v0.2.6 TOE3 Modular Kit, Foliage Tint, Spherical Normals & Mobile-Only DLC"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v026_toe3_dlc_pipeline.gd

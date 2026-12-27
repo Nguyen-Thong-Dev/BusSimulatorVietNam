@@ -172,7 +172,7 @@ def main() -> int:
     msg = (
         f"[Bus Simulator Viet Nam Studio active] repo={REPO_ROOT} | version={version} | {git_info} | "
         f"{size_info}{map_info}{next_info}.{ws_note} "
-        "Fast-Boot (ADR-0007 + ADR-0008 Rev 5.2): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + "
+        "Fast-Boot (ADR-0007 + ADR-0008 Rev 6.0): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + "
         "docs/studio/MAP_PRODUCTION_STANDARD.md + AGENTS.md first (<15 KB each), then SPRINT_BOARD.md, BUG_LEDGER.md, "
         "and relevant docs/studio/contracts/*.md. For ANY v0.2.x map km task, load skill `vietnam-map-production`! "
         "Sharded 3-Phase Waves up to 12 parallel subagents (disjoint Write Whitelists, model=inherit, post-wave git-diff check); "
@@ -180,7 +180,7 @@ def main() -> int:
         "Hard budgets: Base IPA/APK < 150 MB (Green<100 / Amber 100-124 / Red>=125 DLC .pck offload, asset-only <1.8 GB), "
         "GDScript <=500/800 lines, Draw Calls < 350, Map v2 1P Prims <= 330k / VRAM <= 230 MB, 0 city_blocks, "
         "traffic lights STRICTLY BEFORE intersections, Stage 3+ 0 political/flags & 0 real brands (natural original VN names only), "
-        "Stage A dual-flank/dual-direction >=25-30+ Street View + z17 + DEM + Blueprint + survey_evidence SHA-256 hard-gated by pre_tool_guard & static_audit, "
+        "Stage A Fishbone >=25-30+ Street View + z18/z19 Metric Orthophoto + Overture/OSM footprints + Vertical Profile Lock + survey_evidence SHA-256 hard-gated by pre_tool_guard & static_audit (TOE3 70-80% reuse + Mobile-Only .pck), "
         "0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, always invoke Godot via tools/ci/run_godot_guarded.ps1."
     )
     out = {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}

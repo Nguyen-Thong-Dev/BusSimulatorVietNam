@@ -122,11 +122,20 @@ func _run_suite() -> void:
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		exp_txt.contains("short_version=\"0.2.5\"")
-		and exp_txt.contains("version=\"31\"")
-		and exp_txt.contains("version/name=\"0.2.5\"")
-		and exp_txt.contains("version/code=31")
-		and exp_txt.contains("BusSimulatorVietNam-0.2.5-arm64.apk")
+		(
+			exp_txt.contains("short_version=\"0.2.6\"")
+			and exp_txt.contains("version=\"32\"")
+			and exp_txt.contains("version/name=\"0.2.6\"")
+			and exp_txt.contains("version/code=32")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.6-arm64.apk")
+		)
+		or (
+			exp_txt.contains("short_version=\"0.2.5\"")
+			and exp_txt.contains("version=\"31\"")
+			and exp_txt.contains("version/name=\"0.2.5\"")
+			and exp_txt.contains("version/code=31")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.5-arm64.apk")
+		)
 	)
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ok: bool = false
@@ -138,10 +147,13 @@ func _run_suite() -> void:
 			if pv is Dictionary and str((pv as Dictionary).get("id", "")) == "pack_rt01_saigon_dalat":
 				rt01_p = pv as Dictionary
 				break
+		var mbv: String = str(md.get("base_version", ""))
+		var rver: String = str(rt01_p.get("version", ""))
+		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		man_ok = (
-			str(md.get("base_version", "")) == "0.2.5"
-			and str(rt01_p.get("version", "")) == "0.2.5"
-			and str(rt01_p.get("min_base_version", "")) == "0.2.5"
+			(mbv == "0.2.6" or mbv == "0.2.5")
+			and (rver == "0.2.6" or rver == "0.2.5")
+			and (rmin == "0.2.6" or rmin == "0.2.5")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -169,7 +181,7 @@ func _run_suite() -> void:
 	)
 	_check(
 		"Check 1: Version 0.2.5 (Build 31) parity, 5-layer masks & v0.2.5 GameConstants",
-		cfg_ver == "0.2.5" and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
+		(cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 

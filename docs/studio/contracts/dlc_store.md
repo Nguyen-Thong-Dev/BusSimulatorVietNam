@@ -1,7 +1,7 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.1.22` | **Owners:** `eng-platform-devops`, `ld-route-designer`
-> **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`
+> **Active Version:** `0.2.6` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.0`
 
 ---
 
@@ -43,8 +43,9 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - `get_manifest_info() -> Dictionary`
   - `is_pack_mounted(pack_id: String) -> bool` (preserved from `v0.1.0` stub)
   - `resolve_asset_path(res_path: String) -> String` (preserved from `v0.1.0` stub)
-- **Builder Pipeline (`tools/pipeline/build_dlc_packs.py`, shipped `v0.1.17`):**
-  - Scans `assets/packs/<pack_id>/`, asserts 0 forbidden code/shader/binary extensions, packs via guarded Godot export or deterministic PCK packager, computes `SHA-256` & exact byte size, and updates `dlc_manifest.json`.
+- **Builder Pipeline (`tools/pipeline/build_dlc_packs.py` + `build_rt01_dlc_pck.gd`, upgraded `v0.2.6`):**
+  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist, shrinking `pack_rt01_saigon_dalat.pck` from **`61.66 MB -> 27.64 MB` (`-55.2%`)** while keeping native ETC2 (`compress/mode=2, high_quality=false`, `4.82 bpp`, `0 ms` CPU transcode).
+  - Supports `--verify-pck <path> --verify-mobile-only` enforcing `0` `.s3tc`/`.bptc`, `0` raw `.glb`/texture duplicates, `0` forbidden code/shader/binary extensions, `100%` per-entry MD5, `< 1.8 GiB`, and 1 MiB chunked SHA-256. Keep `--mode desktop-qa` (`pack_<route>_desktop_qa.pck`) for standalone PC QA.
 - **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`, shipped `v0.1.22`):**
   - Accessible from `MainMenu` Left Sidebar (`QUẢN LÝ -> Gói Mở Rộng / DLC`) and `FreeDrivePickerDialog` (`Quản Lý DLC`). Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
 

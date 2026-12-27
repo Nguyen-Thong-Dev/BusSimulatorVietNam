@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Automated Binary GLB, Clearance, Foliage MASK & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.2 Stage 1..5 + Km 01 Urban Life + Km 03 Port & Under-Bridge World Asset Kit (`assets/world_vn/`).
+"""Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals & Square PoT Texture Verifier
+for Bus Simulator Viet Nam v0.2.6 Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 Sample Kit (`assets/world_vn/`).
 
-Authority: ADR-0008 Rev 4 + Rev 5 + Rev 5.1 + Rev 5.2.
-Verifies ALL 55 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D, <= 30.00 MB VRAM)
-and ALL 147 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge,
-total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks on all gates,
-petrol pads, coach rest bays, toll canopies, repair bays, gantries & under-bridge clearance portals.
+Authority: ADR-0008 Rev 4..Rev 6.0.
+Verifies ALL 56 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal, <= 30.00 MB VRAM)
+and ALL 152 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit,
+total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks and TOE3 Spherical Normal verification.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
 import json
+import math
 import os
 import struct
 import sys
@@ -82,6 +82,8 @@ EXPECTED_TEX_DIMS = {
     "vn_km05_signs_props_emissive.png":      256,
     # v0.2.2 2.5D Distant Skyline Horizon Panorama (1 Square PoT RGBA PNG)
     "vn_horizon_25d_albedo.png":            1024,
+    # v0.2.6 TOE3 Shared Tileable Micro-Detail OpenGL Normal (1 Square PoT RGB PNG, +0.09 MB VRAM)
+    "vn_detail_micro_normal.png":            256,
 }
 
 EXPECTED_GLBS = {
@@ -261,6 +263,13 @@ EXPECTED_GLBS = {
     "props/prop_vn_port_cargo_stack.glb":                {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_port_trailer_convoy.glb":             {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_underbridge_clearance_sign.glb":      {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
+
+    # --- v0.2.6 TOE3 SAMPLE MODULAR ARCHITECTURE & SPHERICAL-NORMAL FOLIAGE KIT: 5 NEW GLBs (+0 albedo VRAM!) ---
+    "modular/kit_toe3_facade_wall_4m.glb":               {"max_tris": 320,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
+    "modular/kit_toe3_roof_tin_gable.glb":               {"max_tris": 220,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
+    "modular/kit_toe3_awning_corrugated.glb":            {"max_tris": 160,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
+    "modular/kit_toe3_balcony_rail.glb":                 {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "stage": 8},
+    "foliage/tree_vn_toe3_spherical_canopy.glb":         {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "require_color_0": True, "stage": 8},
 }
 
 
@@ -319,6 +328,61 @@ def count_tris_and_aabb(gltf, bin_data):
     zs = [p[2] for p in all_pts]
     aabb = ((min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs)))
     return tris, aabb, all_pts
+
+
+def verify_spherical_normals(gltf, bin_data, rel: str, errors: list):
+    """Verify binary glTF NORMAL accessor aligns radially outward on alphaMode='MASK' crown meshes."""
+    mats = gltf.get("materials", [])
+    crown_pos = []
+    crown_nrm = []
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            mi = prim.get("material", -1)
+            if not (0 <= mi < len(mats)):
+                continue
+            if mats[mi].get("alphaMode", "OPAQUE") != "MASK":
+                continue
+            attrs = prim.get("attributes", {})
+            if "POSITION" not in attrs or "NORMAL" not in attrs:
+                errors.append(f"[SPHERICAL] {rel} MASK primitive missing POSITION or NORMAL accessor")
+                continue
+            pts = read_accessor_vec3(gltf, bin_data, attrs["POSITION"])
+            nrms = read_accessor_vec3(gltf, bin_data, attrs["NORMAL"])
+            if len(pts) != len(nrms):
+                errors.append(f"[SPHERICAL] {rel} POSITION/NORMAL length mismatch: {len(pts)} vs {len(nrms)}")
+                continue
+            crown_pos.extend(pts)
+            crown_nrm.extend(nrms)
+
+    if not crown_pos:
+        errors.append(f"[SPHERICAL] {rel} has no MASK crown vertices to verify spherical normals")
+        return 0.0, 0.0, 0
+
+    n_v = float(len(crown_pos))
+    cx = sum(p[0] for p in crown_pos) / n_v
+    cy = sum(p[1] for p in crown_pos) / n_v
+    cz = sum(p[2] for p in crown_pos) / n_v
+
+    passed = 0
+    dot_sum = 0.0
+    for p, n in zip(crown_pos, crown_nrm):
+        dx, dy, dz = p[0] - cx, p[1] - cy, p[2] - cz
+        dl = math.sqrt(dx * dx + dy * dy + dz * dz)
+        nl = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+        if dl < 1e-5 or nl < 1e-5:
+            continue
+        dot_v = (n[0] * dx + n[1] * dy + n[2] * dz) / (dl * nl)
+        dot_sum += dot_v
+        if dot_v >= 0.65:
+            passed += 1
+
+    pass_ratio = passed / max(1, len(crown_pos))
+    mean_dot = dot_sum / max(1, len(crown_pos))
+    if pass_ratio < 0.85:
+        errors.append(
+            f"[SPHERICAL] {rel}: only {pass_ratio*100:.1f}% crown normals satisfy dot(N, radial)>=0.65 (require >=85.0%, mean_dot={mean_dot:.3f})"
+        )
+    return pass_ratio, mean_dot, len(crown_pos)
 
 
 def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
@@ -389,6 +453,18 @@ def main() -> int:
                 check_jpeg_baseline_no_icc(fp, errors)
             if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png") and mode != "RGBA":
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
+            if fn == "vn_detail_micro_normal.png":
+                if mode != "RGB":
+                    errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
+                else:
+                    with Image.open(fp) as im_n:
+                        raw = im_n.tobytes()
+                    n_px = max(1, len(raw) // 3)
+                    mr = sum(raw[0::3]) / n_px
+                    mg = sum(raw[1::3]) / n_px
+                    mb = sum(raw[2::3]) / n_px
+                    if not (120.0 <= mr <= 136.0 and 120.0 <= mg <= 136.0 and mb >= 235.0):
+                        errors.append(f"[TEX] {fn} unbalanced OpenGL normal mean=({mr:.1f},{mg:.1f},{mb:.1f})")
             vram_mb = (w * h * 1.0 * 1.3333) / (1024.0 * 1024.0)
             est_vram_mb += vram_mb
             print(f"  OK {fn:34s} | {w:4d}x{h:<4d} | {sz/1024:6.1f} KB | ~{vram_mb:.2f} MB VRAM")
@@ -402,7 +478,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -417,6 +493,8 @@ def main() -> int:
     s6_tris = 0
     s7_bytes = 0
     s7_tris = 0
+    s8_bytes = 0
+    s8_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -449,6 +527,9 @@ def main() -> int:
         elif spec.get("stage") == 7:
             s7_bytes += fsize
             s7_tris += tris
+        elif spec.get("stage") == 8:
+            s8_bytes += fsize
+            s8_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -510,8 +591,21 @@ def main() -> int:
             if not has_lamp_em:
                 errors.append(f"[LAMP] {rel} missing untextured emissive 'mat_lamp_emissive' material!")
 
-        # Specific clearance & contract checks (Stage 1 + Stage 2)
+        # Vertex color COLOR_0 check for TOE3 MultiMesh tint_rgb-ready kits
+        if spec.get("require_color_0"):
+            has_c0 = all(
+                "COLOR_0" in prim.get("attributes", {})
+                for mesh in gltf.get("meshes", [])
+                for prim in mesh.get("primitives", [])
+            )
+            if not has_c0:
+                errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3 tinting!")
+
+        # Specific clearance & contract checks (Stage 1 + Stage 2 + TOE3 Spherical Normals)
         extra_note = ""
+        if spec.get("spherical_normals"):
+            sph_ratio, sph_mean, sph_verts = verify_spherical_normals(gltf, bin_data, rel, errors)
+            extra_note += f" | sph_nrm={sph_ratio*100:.1f}% (mean_dot={sph_mean:.3f}, v={sph_verts})"
         if rel == "landmarks/hero_bxmd_moi_terminal.glb":
             apron_blockers = [p for p in pts if p[2] > 3.20 and 0.05 < p[1] < 5.60]
             canopy_ys = [p[1] for p in pts if p[2] > 4.5 and p[1] > 1.0]
@@ -784,7 +878,8 @@ def main() -> int:
     s5_mb = s5_bytes / (1024.0 * 1024.0)
     s6_mb = s6_bytes / (1024.0 * 1024.0)
     s7_mb = s7_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 Photorealistic World Kit Payload Summary ===")
+    s8_mb = s8_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 Photorealistic World Kit Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -794,6 +889,7 @@ def main() -> int:
         f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
         f"v0.2.2 Urban 8 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 4,000) | "
         f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
+        f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.50 MB ({s8_tris:,d} tris <= 1,400) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -820,6 +916,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.2 Port/Bridge 6 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
     if s7_mb > 0.50:
         errors.append(f"[SIZE] v0.2.2 Port/Bridge 6 GLBs disk {s7_mb:.2f} MB exceeds 0.50 MB cap!")
+    if s8_tris > 1400:
+        errors.append(f"[POLY] v0.2.6 TOE3 5 GLBs total {s8_tris:,d} tris exceeds 1,400 cap!")
+    if s8_mb > 0.50:
+        errors.append(f"[SIZE] v0.2.6 TOE3 5 GLBs disk {s8_mb:.2f} MB exceeds 0.50 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

@@ -1,40 +1,32 @@
 extends RefCounted
-
-# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001) & Tiered Night Lamps (v0.2.5).
-# - Consumes all 147 Rev 5.2 GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
-
+# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), TOE3 Tint/Detail-Normal & Tiered Night Lamps (v0.2.6).
+# Consumes 152 Rev 6.0 GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
-
-const MAX_POOLED_NIGHT_LAMPS: int = 3
-const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 540.0
-const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 360.0
-const VIS_RANGE_BUILDINGS_M: float = 325.0; const VIS_RANGE_TALL_ASSET_M: float = 290.0; const VIS_RANGE_FINE_ASSET_M: float = 175.0
+const MAX_POOLED_NIGHT_LAMPS: int = 3; const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 540.0
+const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 360.0; const VIS_RANGE_BUILDINGS_M: float = 325.0; const VIS_RANGE_TALL_ASSET_M: float = 290.0; const VIS_RANGE_FINE_ASSET_M: float = 175.0
 const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = [
-	"belt3", "alley_shophouse_row", "belt2_neighborhood_block", "forest_vn_hill_grove", "riverbank_treeline_grove",
-	"utility_pole", "lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single",
-	"parking_car_sedan", "port_trailer_convoy", "motorbike_row", "sidewalk_cafe_set", "tree_planter_curb",
-	"utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil",
-	"shrub_", "flower_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole",
+	"belt3", "alley_shophouse_row", "belt2_neighborhood_block", "forest_vn_hill_grove", "riverbank_treeline_grove", "utility_pole",
+	"lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single", "parking_car_sedan", "port_trailer_convoy",
+	"motorbike_row", "sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack",
+	"bollard", "trash_bin", "cable_coil", "shrub_", "flower_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole",
 ]
 const SHADOW_NEVER_KEYWORDS: PackedStringArray = [
-	"belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "alley_shophouse", "river_barge", "buoy",
-	"motorbike", "cafe_set", "planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier",
-	"orange_white_barrier", "drink_stall", "sign_ped", "sign_urban", "clearance_sign", "billboard_frame",
-	"billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm",
+	"belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "alley_shophouse", "river_barge", "buoy", "motorbike", "cafe_set",
+	"planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall", "sign_ped",
+	"sign_urban", "clearance_sign", "billboard_frame", "billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm",
 ]
 const SHADOW_HIGH_KEYWORDS: PackedStringArray = [
 	"shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "fuel_canopy", "toll_canopy",
 	"port_office", "container_stack", "service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "bus_stop_shelter",
 ]
-const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
+const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
 const ASSET_CATALOG: Dictionary = _Catalog.ASSET_CATALOG; const HERO_GLB_MAP: Dictionary = _Catalog.HERO_GLB_MAP; const HERO_ALIASES: Dictionary = _Catalog.HERO_ALIASES; const BATCH_GLB_MAP: Dictionary = _Catalog.BATCH_GLB_MAP
 var lamp_positions: PackedVector3Array = PackedVector3Array()
-var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null
-func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null
-
+var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
+func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null; _detail_normal_tex = null
 func build_sector_assets(parent: Node3D, sector_data: Dictionary, road_graph: _RoadGraph, dem_mesher: _DemMesher, road_mats: _Mats, seed_lamps: PackedVector3Array, stats: Dictionary) -> PackedVector3Array:
 	clear(); lamp_positions = seed_lamps.duplicate()
 	var assets_root: Node3D = Node3D.new(); assets_root.name = "SectorAssets"; parent.add_child(assets_root)
@@ -44,9 +36,7 @@ func build_sector_assets(parent: Node3D, sector_data: Dictionary, road_graph: _R
 	_build_batched_multimeshes(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, plinths, stats)
 	plinths.commit_plinths(assets_root, road_mats, stats); plinths.clear()
 	return lamp_positions.duplicate()
-
 static func resolve_lamp_budget(graphics_quality: String) -> Dictionary: return _LampPools.resolve_lamp_budget(graphics_quality)
-
 static func create_pooled_lamps(parent: Node3D, max_lights: int = MAX_POOLED_NIGHT_LAMPS) -> Array[OmniLight3D]:
 	var lights: Array[OmniLight3D] = []; var cull_m: int = _GC.VISUAL_LAYER_WORLD | _GC.VISUAL_LAYER_WORLD_DETAIL
 	for i: int in range(clampi(max_lights, 1, MAX_POOLED_NIGHT_LAMPS)):
@@ -55,7 +45,6 @@ static func create_pooled_lamps(parent: Node3D, max_lights: int = MAX_POOLED_NIG
 		omni.shadow_enabled = false; omni.visible = false; omni.layers = _GC.VISUAL_LAYER_WORLD_DETAIL; omni.light_cull_mask = cull_m
 		parent.add_child(omni); lights.append(omni)
 	return lights
-
 static func update_pooled_lamps(lights: Array[OmniLight3D], all_lamps: PackedVector3Array, focus_pos: Vector3, night_factor: float, max_dist_m: float = -1.0, graphics_quality: String = "medium") -> void:
 	if lights.is_empty(): return
 	if night_factor <= 0.30 or all_lamps.is_empty():
@@ -82,7 +71,6 @@ static func update_pooled_lamps(lights: Array[OmniLight3D], all_lamps: PackedVec
 			lamp.position = all_lamps[best_idx[li]]; lamp.omni_range = eff_r; lamp.light_energy = energy
 			lamp.layers = _GC.VISUAL_LAYER_WORLD_DETAIL; lamp.light_cull_mask = cull_m; lamp.shadow_enabled = false; lamp.visible = true
 		else: lamp.light_energy = 0.0; lamp.visible = false
-
 func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, plinths: _Plinths, stats: Dictionary) -> void:
 	var raw_heroes: Variant = sector_data.get("hero_placements", sector_data.get("hero_pois", sector_data.get("landmarks", [])))
 	if not (raw_heroes is Array) or (raw_heroes as Array).is_empty(): return
@@ -107,7 +95,6 @@ func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dicti
 		stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
 		var haabb: AABB = _compute_node_aabb(poi); plinths.add_footprint(xf, haabb, dem, kind)
 		_add_hero_colliders(col_body, kind, xf, hd, haabb); _append_hero_lamps(kind, xf)
-
 func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, plinths: _Plinths, stats: Dictionary) -> void:
 	var grouped: Dictionary = {}; var path_hints: Dictionary = {}
 	for list_key: String in ["buildings", "foliage", "props", "signs", "batched_props", "instances"]:
@@ -129,12 +116,15 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		var atype: String = str(atype_v); var items: Array = grouped[atype] as Array
 		var mesh: Mesh = _get_or_load_batch_mesh(atype, str(path_hints.get(atype, "")), road_mats)
 		if mesh == null: continue
-		var is_tlight: bool = atype.contains("traffic_light"); var is_bldg: bool = _is_building_type(atype)
-		var is_tint_bldg: bool = is_bldg and _batch_has_tints(items); var needs_plinth: bool = is_bldg and not atype.contains("highrise") and not atype.contains("belt3")
+		var is_tlight: bool = atype.contains("traffic_light"); var is_bldg: bool = _is_building_type(atype); var is_fol: bool = _is_foliage_type(atype)
+		var is_tinted: bool = (is_bldg or is_fol) and _batch_has_tints(items)
+		var needs_plinth: bool = is_bldg and not atype.contains("highrise") and not atype.contains("belt3") and not atype.begins_with("kit_toe3_")
 		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"):
 			road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
 		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
-		if is_tint_bldg: _enable_vertex_color_albedo(mesh)
+		if not is_fol and (atype.begins_with("kit_toe3_") or _batch_uses_detail_normal(items)): apply_shared_detail_normal(mesh)
+		if is_tinted: _enable_vertex_color_albedo(mesh)
+		var t_lo: float = 0.72 if is_fol else 0.80; var t_hi: float = 1.18 if is_fol else 1.12
 		var maabb: AABB = mesh.get_aabb()
 		if maabb.size.length_squared() <= 1e-6: maabb = AABB(Vector3(-1.0, 0.0, -1.0), Vector3(2.0, 4.0, 2.0))
 		var vis_r: float = _resolve_vis_range(atype); var sh_m: GeometryInstance3D.ShadowCastingSetting = resolve_batch_shadow_mode(atype, "high")
@@ -149,10 +139,10 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 			var ck: String = "t%d_%d" % [int(floor(xf.origin.x / span_m)), int(floor(xf.origin.z / span_m))]
 			if not chunks.has(ck): chunks[ck] = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": false}
 			var ch: Dictionary = chunks[ck] as Dictionary; (ch["xfs"] as Array).append(xf)
-			if is_tint_bldg:
+			if is_tinted:
 				var tr: Variant = item_d.get("tint_rgb", null); var col: Color = Color.WHITE
 				if tr is Array and (tr as Array).size() >= 3:
-					var ta: Array = tr as Array; col = Color(clampf(float(ta[0]), 0.80, 1.12), clampf(float(ta[1]), 0.80, 1.12), clampf(float(ta[2]), 0.80, 1.12), 1.0); ch["has_col"] = true
+					var ta: Array = tr as Array; col = Color(clampf(float(ta[0]), t_lo, t_hi), clampf(float(ta[1]), t_lo, t_hi), clampf(float(ta[2]), t_lo, t_hi), 1.0); ch["has_col"] = true
 				var ca: PackedColorArray = ch["cols"] as PackedColorArray; ca.append(col); ch["cols"] = ca
 			if is_tlight:
 				var cu: PackedFloat32Array = ch["customs"] as PackedFloat32Array; cu.append(float(item_d.get("phase_offset_s", 0.0)) / 50.0); cu.append(0.0); cu.append(0.0); cu.append(0.0); ch["customs"] = cu
@@ -168,7 +158,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 			var ck_s: String = str(ck_v); var subs: Array = _split_safe_chunk(chunks[ck_s] as Dictionary, maabb, max_hd, 0)
 			for si_sub: int in range(subs.size()):
 				var ch: Dictionary = subs[si_sub] as Dictionary; var xfs: Array = ch["xfs"] as Array; var cnt: int = xfs.size()
-				var use_cols: bool = is_tint_bldg and bool(ch["has_col"]); var cols: PackedColorArray = ch["cols"] as PackedColorArray; var customs: PackedFloat32Array = ch["customs"] as PackedFloat32Array
+				var use_cols: bool = is_tinted and bool(ch["has_col"]); var cols: PackedColorArray = ch["cols"] as PackedColorArray; var customs: PackedFloat32Array = ch["customs"] as PackedFloat32Array
 				var buf: PackedFloat32Array = PackedFloat32Array(); buf.resize(cnt * 12); var waabb: AABB = _compute_chunk_aabb(xfs, maabb)
 				for j: int in range(cnt):
 					var xf: Transform3D = xfs[j] as Transform3D; var o: int = j * 12
@@ -195,7 +185,6 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 				mm_root.add_child(mmi); total_inst += cnt; total_mm += 1
 				stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + maxi(1, mesh.get_surface_count())
 	stats["prop_instances"] = int(stats.get("prop_instances", 0)) + total_inst; stats["prop_multimeshes"] = int(stats.get("prop_multimeshes", 0)) + total_mm
-
 static func _resolve_chunk_span(vis_r: float) -> float:
 	if vis_r > 0.0 and vis_r < 165.0: return 100.0
 	if vis_r > 0.0 and vis_r <= 240.0: return 120.0
@@ -230,7 +219,6 @@ static func _split_safe_chunk(ch: Dictionary, maabb: AABB, max_hd: float, depth:
 			dcu.append_array(PackedFloat32Array([cust[j * 4], cust[j * 4 + 1], cust[j * 4 + 2], cust[j * 4 + 3]])); dst["customs"] = dcu
 	if (la["xfs"] as Array).is_empty() or (ra["xfs"] as Array).is_empty(): return [ch]
 	var out: Array = _split_safe_chunk(la, maabb, max_hd, depth + 1); out.append_array(_split_safe_chunk(ra, maabb, max_hd, depth + 1)); return out
-
 func _resolve_transform(item: Dictionary, rg: _RoadGraph, dem: _DemMesher) -> Transform3D:
 	var pos: Vector3 = Vector3.ZERO; var yaw_r: float = float(item["yaw_rad"]) if item.has("yaw_rad") else deg_to_rad(float(item.get("yaw_deg", item.get("yaw_offset_deg", 0.0))))
 	var rp: Variant = item.get("pos", null)
@@ -253,7 +241,6 @@ func _resolve_transform(item: Dictionary, rg: _RoadGraph, dem: _DemMesher) -> Tr
 	var pitch_r: float = float(item.get("pitch_rad", 0.0))
 	if absf(pitch_r) > 0.0001: b = b.rotated(b.x.normalized(), pitch_r)
 	return Transform3D(b.scaled_local(sc), pos)
-
 func _try_add_custom_collider(col_body: StaticBody3D, kind: String, xf: Transform3D) -> bool:
 	var ob: Basis = xf.basis.orthonormalized()
 	for spec_v: Variant in _Catalog.CUSTOM_BOX_COLLIDERS:
@@ -269,7 +256,6 @@ func _try_add_custom_collider(col_body: StaticBody3D, kind: String, xf: Transfor
 			_add_col(col_body, _get_cyl(str(cs[1]), float(cs[2]), float(cs[3])), Transform3D(ob, xf * Vector3(0.0, float(cs[4]), 0.0)))
 			return true
 	return false
-
 func _add_hero_colliders(col_body: StaticBody3D, kind: String, xf: Transform3D, hd: Dictionary, local_aabb: AABB) -> void:
 	if _is_no_collider_asset(kind) or _try_add_custom_collider(col_body, kind, xf): return
 	var ob: Basis = xf.basis.orthonormalized()
@@ -289,14 +275,12 @@ func _add_hero_colliders(col_body: StaticBody3D, kind: String, xf: Transform3D, 
 				var mc: Vector3 = local_aabb.get_center() if local_aabb.size.length_squared() > 1.0 else Vector3.ZERO
 				_add_col(col_body, _get_box("hero_box_%s" % kind, sz), Transform3D(ob, xf * Vector3(mc.x, sz.y * 0.5, mc.z)))
 				return
-
 func _append_hero_lamps(kind: String, xf: Transform3D) -> void:
 	for rl_v: Variant in _Catalog.HERO_LAMP_RULES:
 		var rl: Array = rl_v as Array
 		if kind.contains(str(rl[0])):
 			for off_v: Variant in (rl[1] as Array): lamp_positions.append(xf * (off_v as Vector3))
 			return
-
 func _add_batch_collider(col_body: StaticBody3D, atype: String, xf: Transform3D, maabb: AABB) -> void:
 	if _is_no_collider_asset(atype) or _matches_any(atype, _Catalog.BATCH_SKIP_COLLIDER_KEYWORDS): return
 	var is_fol_col: bool = atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_")
@@ -328,16 +312,13 @@ func _add_batch_collider(col_body: StaticBody3D, atype: String, xf: Transform3D,
 	elif atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("utility_pole") or atype == "street_lamp" or atype.begins_with("tree_") or atype.contains("palm"):
 		var rad: float = 0.24 if (atype.begins_with("tree_") or atype.contains("palm")) else 0.16
 		_add_col(col_body, _get_cyl("cyl_%s" % atype, rad, 5.5), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 2.75, 0.0)))
-
 func _get_or_load_batch_mesh(atype: String, hint_path: String, road_mats: _Mats) -> Mesh:
 	if _mesh_cache.has(atype): return _mesh_cache[atype] as Mesh
 	var raw_path: String = hint_path if not hint_path.is_empty() else str(ASSET_CATALOG.get(atype, BATCH_GLB_MAP.get(atype, "")))
 	var glb_path: String = _resolve_existing_glb_path(raw_path)
-	var is_fol: bool = atype.begins_with("tree_") or atype.contains("treeline") or atype.contains("palm") or atype.begins_with("shrub_") or atype.begins_with("forest_")
-	var mesh: Mesh = _extract_glb_mesh(glb_path, is_fol) if not glb_path.is_empty() else null
+	var mesh: Mesh = _extract_glb_mesh(glb_path, _is_foliage_type(atype)) if not glb_path.is_empty() else null
 	if mesh == null: mesh = _build_fallback_batch_mesh(atype, road_mats)
 	_mesh_cache[atype] = mesh; return mesh
-
 func _extract_glb_mesh(glb_path: String, foliage: bool) -> Mesh:
 	if not ResourceLoader.exists(glb_path): return null
 	var packed: Resource = ResourceLoader.load(glb_path)
@@ -353,7 +334,6 @@ func _extract_glb_mesh(glb_path: String, foliage: bool) -> Mesh:
 			var mat_k: Material = mats[k] as Material; out.surface_set_material(idx, mat_k)
 			if not mat_k.resource_name.is_empty(): out.surface_set_name(idx, mat_k.resource_name)
 	root.free(); return out if out.get_surface_count() > 0 else null
-
 func _collect_meshes(node: Node, px: Transform3D, sts: Dictionary, mats: Dictionary, keys: Array[String], foliage: bool) -> void:
 	var xf: Transform3D = px * (node as Node3D).transform if node is Node3D else px
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
@@ -372,10 +352,7 @@ func _collect_meshes(node: Node, px: Transform3D, sts: Dictionary, mats: Diction
 				sts[key] = st; mats[key] = m; keys.append(key)
 			(sts[key] as SurfaceTool).append_from(mi.mesh, si, xf)
 	for ch: Node in node.get_children(): _collect_meshes(ch, xf, sts, mats, keys, foliage)
-
-static func _fb_box(st: SurfaceTool, p: Vector3, sz: Vector3, c: Color) -> void:
-	_Guardrails._emit_box_to_st(st, p, Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, sz, c)
-
+static func _fb_box(st: SurfaceTool, p: Vector3, sz: Vector3, c: Color) -> void: _Guardrails._emit_box_to_st(st, p, Vector3.RIGHT, Vector3.UP, Vector3.FORWARD, sz, c)
 func _build_fallback_hero(kind: String, _road_mats: _Mats) -> Node3D:
 	var root: Node3D = Node3D.new(); var st: SurfaceTool = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if kind.contains("gantry"):
@@ -416,8 +393,7 @@ func _get_box(key: String, sz: Vector3) -> BoxShape3D:
 func _get_cyl(key: String, rad: float, h: float) -> CylinderShape3D:
 	if not _shared_shapes.has(key): var cs: CylinderShape3D = CylinderShape3D.new(); cs.radius = rad; cs.height = h; _shared_shapes[key] = cs
 	return _shared_shapes[key] as CylinderShape3D
-static func _add_col(body: StaticBody3D, shape: Shape3D, xf: Transform3D) -> void:
-	var cs: CollisionShape3D = CollisionShape3D.new(); cs.shape = shape; cs.transform = xf; body.add_child(cs)
+static func _add_col(body: StaticBody3D, shape: Shape3D, xf: Transform3D) -> void: var cs: CollisionShape3D = CollisionShape3D.new(); cs.shape = shape; cs.transform = xf; body.add_child(cs)
 static func _compute_node_aabb(node: Node, px: Transform3D = Transform3D.IDENTITY, is_root: bool = true) -> AABB:
 	var res: AABB = AABB(); var has_a: bool = false; var xf: Transform3D = Transform3D.IDENTITY if is_root else (px * (node as Node3D).transform if node is Node3D else px)
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
@@ -439,6 +415,27 @@ func _bind_countdown_shader_to_mesh(mesh: Mesh) -> void:
 	for si: int in range(mesh.get_surface_count()):
 		var sm: Material = mesh.surface_get_material(si)
 		if sm != null and sm.resource_name.begins_with("mat_traffic_countdown_live"): mesh.surface_set_material(si, cd_mat)
+func apply_shared_detail_normal(mesh: Mesh, uv_scale: float = 6.0) -> int:
+	if mesh == null: return 0
+	if _detail_normal_tex == null and ResourceLoader.exists(TEX_SHARED_DETAIL_NORMAL):
+		var r: Resource = ResourceLoader.load(TEX_SHARED_DETAIL_NORMAL)
+		if r is Texture2D: _detail_normal_tex = r as Texture2D
+	if _detail_normal_tex == null: return 0
+	var bound: int = 0
+	for si: int in range(mesh.get_surface_count()):
+		var sm: Material = mesh.surface_get_material(si)
+		if not (sm is StandardMaterial3D): continue
+		var std: StandardMaterial3D = sm as StandardMaterial3D
+		if std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or std.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED: continue
+		if std.emission_enabled and (std.albedo_texture == null or std.emission_texture == null): continue
+		var dup: StandardMaterial3D = std.duplicate() as StandardMaterial3D
+		if dup == null: continue
+		dup.detail_enabled = true; dup.detail_normal = _detail_normal_tex
+		dup.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL; dup.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1; dup.uv1_triplanar = false
+		if dup.albedo_texture == null and uv_scale > 0.0: dup.uv1_scale = Vector3(uv_scale, uv_scale, 1.0)
+		elif uv_scale > 0.0: dup.uv2_scale = Vector3(uv_scale, uv_scale, 1.0)
+		mesh.surface_set_material(si, dup); bound += 1
+	return bound
 static func _enable_vertex_color_albedo(mesh: Mesh) -> void:
 	if mesh == null: return
 	for si: int in range(mesh.get_surface_count()):
@@ -450,6 +447,10 @@ static func _batch_has_tints(items: Array) -> bool:
 	for iv: Variant in items:
 		if iv is Dictionary and (iv as Dictionary).get("tint_rgb", null) is Array and ((iv as Dictionary)["tint_rgb"] as Array).size() >= 3: return true
 	return false
+static func _batch_uses_detail_normal(items: Array) -> bool:
+	for iv: Variant in items:
+		if iv is Dictionary and bool((iv as Dictionary).get("use_detail_normal", false)): return true
+	return false
 static func _matches_any(n: String, keywords: PackedStringArray) -> bool:
 	for kw: String in keywords:
 		if n.contains(kw): return true
@@ -458,9 +459,9 @@ static func _match_rule_float(n: String, rules: Array) -> float:
 	for rl_v: Variant in rules:
 		if n.contains(str((rl_v as Array)[0])): return float((rl_v as Array)[1])
 	return -1.0
+static func _is_foliage_type(atype: String) -> bool: return atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_") or atype.contains("palm") or atype.contains("treeline")
 static func _is_building_type(atype: String) -> bool:
-	if atype.contains("parked_") or atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_") or atype.begins_with("prop_") or atype.contains("treeline"): return false
-	return _matches_any(atype, _Catalog.BUILDING_KEYWORDS)
+	return false if (atype.contains("parked_") or atype.begins_with("prop_") or _is_foliage_type(atype)) else _matches_any(atype, _Catalog.BUILDING_KEYWORDS)
 static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.NO_COLLIDER_KEYWORDS)
 static func resolve_batch_shadow_mode(atype: String, shadow_tier: String) -> GeometryInstance3D.ShadowCastingSetting:
 	var tier: String = shadow_tier.strip_edges().to_lower(); var k: String = atype.strip_edges().to_lower()

@@ -15,11 +15,14 @@ Enforces:
 6. 0-Emoji Gate: denies forbidden emoji/dingbat glyphs in repo code/data/docs writes.
 7. Asset-Only DLC Gate: denies code/script/binary files inside assets/packs/.
 8. Signing Secret Gate: denies writing Apple/Android signing secrets (.keystore/.jks/.p12/.mobileprovision) inside repo.
-9. Stage A Real-World Field Survey Gate (ADR-0008 Rev 5.2): before allowing write/edit on any v0.2.x map production
-   script (compile_*km*.py, build_*km*.py, build_seg*_km*.py), verifies on disk:
-   (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS coords, both Left/Right flanks);
+9. Stage A Real-World Field Survey Gate (ADR-0008 Rev 5.2 for seg_01; Rev 6.0 for seg_02+):
+   before allowing write/edit on any v0.2.x map production script (compile_*km*.py, build_*km*.py, build_seg*_km*.py),
+   verifies on disk:
+   (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS coords, both Left/Right flanks;
+       for seg_02+: also Fishbone/Side-Road and Vertical Profile Lock markers);
    (b) Real Street View dir in _staging/geo/streetview_* with >= 25 valid images (>= 800x500 px);
-   (c) Real DEM/OSM JSON (_staging/geo/*_real_geo.json) and z17 satellite image in _staging/geo/satellite/.
+   (c) Real DEM/OSM JSON (_staging/geo/*_real_geo.json; for seg_02+: or *scouting*.json with non-empty
+       side_roads_full & building_footprints) and satellite imagery (z17 for seg_01; z18 + metric_*.png for seg_02+).
 
 Output contract (Antigravity PreToolUse):
 - Exit 0 and print strict camelCase JSON on stdout:
@@ -141,11 +144,11 @@ HEAVY_PY_EXEC_RE = re.compile(
 MIN_NOTIFICATION_TIMEOUT_SEC = 1
 MAX_NOTIFICATION_TIMEOUT_SEC = 900
 
-# Stage A Field Survey Gate (ADR-0008 Rev 5.2)
+# Stage A Field Survey Gate (ADR-0008 Rev 5.2 for seg_01; Rev 6.0 for seg_02+)
 MAP_STAGE_SCRIPT_RE = re.compile(
     r"^(?:"
     r"tools/blender/world_vn/(?:compile|build)_(?:(?P<seg1>seg_?\d+)[_-])?(?P<km1>km\d+)[^/]*\.py|"
-    r"tools/map_pipeline/build_(?P<seg2>seg_?\d+)[_-](?P<km2>km\d+)[^/]*\.py"
+    r"tools/map_pipeline/(?:compile|build)_(?P<seg2>seg_?\d+)[_-](?P<km2>km\d+)[^/]*\.py"
     r")$",
     re.IGNORECASE,
 )
@@ -158,6 +161,11 @@ GPS_LON_RE = re.compile(r"\b10[2-9]\.\d{3,6}\b")
 STOP_MARKER_RE = re.compile(r"(?i)\bstop\s*\d+\b")
 FLANK_LEFT_RE = re.compile(r"(?i)(?:\bleft\b|\bnw\b|bên trái|\btrái\b|tây bắc|lề trái)")
 FLANK_RIGHT_RE = re.compile(r"(?i)(?:\bright\b|\bse\b|bên phải|\bphải\b|đông nam|lề phải)")
+FISHBONE_MARKER_RE = re.compile(
+    r"(?i)(?:fishbone|xương cá|xuong ca|side_road|đường nhánh|duong nhanh)"
+)
+VERTICAL_PROFILE_LOCK_RE = re.compile(r"(?i)(?:vertical profile lock|trắc dọc|trac doc)")
+SEG_IN_NAME_RE = re.compile(r"(?i)seg_?(\d+)")
 
 GODOT_EXAMPLE_PS51 = (
     "& 'C:\\BusSimulatorVietNam\\tools\\ci\\run_godot_guarded.ps1' "
@@ -383,6 +391,21 @@ def _norm_seg_token(seg_raw):
     return f"seg_{int(m.group(1)):02d}"
 
 
+def _extract_seg_num(seg_raw) -> int:
+    if not seg_raw:
+        return 0
+    m = SEG_IN_NAME_RE.search(str(seg_raw))
+    return int(m.group(1)) if m else 0
+
+
+def _name_matches_optional_seg(name_lower: str, seg_num: int) -> bool:
+    """Return True if name_lower either has no seg_N token or its seg_N matches seg_num."""
+    if seg_num <= 0:
+        return True
+    m = SEG_IN_NAME_RE.search(name_lower)
+    return (m is None) or (int(m.group(1)) == seg_num)
+
+
 def _matches_seg_and_km(name_lower: str, seg_norm, km_norm: str) -> bool:
     if km_norm not in name_lower:
         return False
@@ -392,7 +415,7 @@ def _matches_seg_and_km(name_lower: str, seg_norm, km_norm: str) -> bool:
     return (seg_norm in name_lower) or (seg_compact in name_lower)
 
 
-def _validate_blueprint_file(fpath: str) -> list:
+def _validate_blueprint_file(fpath: str, require_rev6: bool = False) -> list:
     issues = []
     try:
         size_b = os.path.getsize(fpath)
@@ -410,19 +433,47 @@ def _validate_blueprint_file(fpath: str) -> list:
         issues.append("missing real Vietnam decimal GPS coordinates (lat + lon)")
     if not (FLANK_LEFT_RE.search(text) and FLANK_RIGHT_RE.search(text)):
         issues.append("missing explicit dual-flank Left/Right (Trai/Phai) coverage")
+    if require_rev6:
+        if not FISHBONE_MARKER_RE.search(text):
+            issues.append(
+                "missing Fishbone/Side-Road marker (fishbone|xuong ca|side_road|duong nhanh)"
+            )
+        if not VERTICAL_PROFILE_LOCK_RE.search(text):
+            issues.append(
+                "missing Vertical Profile Lock marker (vertical profile lock|trac doc)"
+            )
     return issues
 
 
+def _has_non_empty_rev6_geo_keys(fpath: str) -> tuple:
+    """Check whether an enriched geo JSON has non-empty side_roads_full and building_footprints."""
+    try:
+        data = json.load(open(fpath, "r", encoding="utf-8"))
+    except Exception:
+        return False, ["unparseable JSON"]
+    if not isinstance(data, dict):
+        return False, ["root is not a JSON object"]
+    missing_keys = []
+    for k in ("side_roads_full", "building_footprints"):
+        val = data.get(k)
+        if not isinstance(val, (list, dict)) or len(val) == 0:
+            missing_keys.append(k)
+    return len(missing_keys) == 0, missing_keys
+
+
 def _check_map_stage_a_prereqs(rel: str):
-    """Real-time Stage A Field Survey Gate (ADR-0008 Rev 5.2) for map production scripts."""
+    """Real-time Stage A Field Survey Gate (ADR-0008 Rev 5.2 for seg_01; Rev 6.0 for seg_02+)."""
     m = MAP_STAGE_SCRIPT_RE.match(rel)
     if not m:
         return None
     seg_norm = _norm_seg_token(m.group("seg1") or m.group("seg2"))
+    seg_num = _extract_seg_num(seg_norm)
+    is_rev6 = seg_num >= 2
     km_norm = (m.group("km1") or m.group("km2")).lower()
     missing = []
 
-    # (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS, both Left/Right flanks)
+    # (a) Blueprint in docs/studio/blueprints/ (>= 3 KB, Stop table, real GPS, both Left/Right flanks;
+    #     for seg_02+: also Fishbone/Side-Road & Vertical Profile Lock markers)
     bp_dir = os.path.join(REPO_ROOT, "docs", "studio", "blueprints")
     bp_candidates = []
     if os.path.isdir(bp_dir):
@@ -434,7 +485,7 @@ def _check_map_stage_a_prereqs(rel: str):
     else:
         best_issues = None
         for bp_path in bp_candidates:
-            iss = _validate_blueprint_file(bp_path)
+            iss = _validate_blueprint_file(bp_path, require_rev6=is_rev6)
             if not iss:
                 best_issues = []
                 break
@@ -488,34 +539,107 @@ def _check_map_stage_a_prereqs(rel: str):
                 f"need >= {MIN_STREETVIEW_IMAGES} real captures)"
             )
 
-    # (c) DEM/OSM _staging/geo/*_real_geo.json + z17 satellite in _staging/geo/satellite/
+    # (c) DEM/OSM geo JSON & satellite imagery (Rev 5.2 for seg_01; Rev 6.0 for seg_02+)
     geo_jsons = []
     if os.path.isdir(geo_dir):
         for fn in sorted(os.listdir(geo_dir)):
             fl = fn.lower()
-            if not fl.endswith("_real_geo.json"):
+            if not fl.endswith(".json"):
                 continue
-            if seg_norm is not None and seg_norm not in fl and seg_norm.replace("_", "") not in fl:
-                continue
+            if is_rev6:
+                is_real_geo = fl.endswith("_real_geo.json")
+                is_scouting = "scouting" in fl
+                if not (is_real_geo or is_scouting):
+                    continue
+                if is_real_geo and seg_norm is not None:
+                    if seg_norm not in fl and seg_norm.replace("_", "") not in fl:
+                        continue
+                elif is_scouting and not _name_matches_optional_seg(fl, seg_num):
+                    continue
+            else:
+                if not fl.endswith("_real_geo.json"):
+                    continue
+                if seg_norm is not None and seg_norm not in fl and seg_norm.replace("_", "") not in fl:
+                    continue
             full = os.path.join(geo_dir, fn)
             if os.path.isfile(full) and os.path.getsize(full) >= 1024:
                 geo_jsons.append(full)
+
     if not geo_jsons:
-        missing.append(f"DEM/OSM real geo JSON (_staging/geo/{seg_norm or '*'}*_real_geo.json)")
+        if is_rev6:
+            missing.append(
+                f"Enriched geo JSON (_staging/geo/{seg_norm}*_real_geo.json or *scouting*.json)"
+            )
+        else:
+            missing.append(f"DEM/OSM real geo JSON (_staging/geo/{seg_norm or '*'}*_real_geo.json)")
+    elif is_rev6:
+        rev6_geo_ok = False
+        best_missing_keys = None
+        for gfp in geo_jsons:
+            ok_geo, mkeys = _has_non_empty_rev6_geo_keys(gfp)
+            if ok_geo:
+                rev6_geo_ok = True
+                break
+            if best_missing_keys is None or len(mkeys) < len(best_missing_keys):
+                best_missing_keys = mkeys
+        if not rev6_geo_ok:
+            missing.append(
+                "Enriched geo JSON missing non-empty keys: "
+                + ", ".join(best_missing_keys or ["side_roads_full", "building_footprints"])
+            )
 
     sat_dir = os.path.join(geo_dir, "satellite")
-    z17_found = False
-    if os.path.isdir(sat_dir):
-        for fn in os.listdir(sat_dir):
-            fl = fn.lower()
-            if "z17" in fl and fl.endswith((".jpg", ".jpeg", ".png")):
-                if os.path.getsize(os.path.join(sat_dir, fn)) >= 4096:
-                    z17_found = True
-                    break
-    if not z17_found:
-        missing.append("Esri z17 satellite imagery in _staging/geo/satellite/*z17*.{jpg,png}")
+    if is_rev6:
+        z18_found = False
+        metric_found = False
+        if os.path.isdir(sat_dir):
+            for fn in os.listdir(sat_dir):
+                fl = fn.lower()
+                fp = os.path.join(sat_dir, fn)
+                if not os.path.isfile(fp) or os.path.getsize(fp) < 4096:
+                    continue
+                if (
+                    "z18" in fl
+                    and fl.endswith((".jpg", ".jpeg", ".png"))
+                    and _name_matches_optional_seg(fl, seg_num)
+                ):
+                    z18_found = True
+                if (
+                    fl.startswith("metric_")
+                    and fl.endswith(".png")
+                    and km_norm in fl
+                    and _name_matches_optional_seg(fl, seg_num)
+                ):
+                    metric_found = True
+        if not z18_found:
+            missing.append("Esri z18 satellite imagery in _staging/geo/satellite/*z18*.{jpg,jpeg,png}")
+        if not metric_found:
+            missing.append(
+                f"Orthophoto Metric Overlay in _staging/geo/satellite/metric_*{km_norm}*.png"
+            )
+    else:
+        z17_found = False
+        if os.path.isdir(sat_dir):
+            for fn in os.listdir(sat_dir):
+                fl = fn.lower()
+                if "z17" in fl and fl.endswith((".jpg", ".jpeg", ".png")):
+                    if os.path.getsize(os.path.join(sat_dir, fn)) >= 4096:
+                        z17_found = True
+                        break
+        if not z17_found:
+            missing.append("Esri z17 satellite imagery in _staging/geo/satellite/*z17*.{jpg,png}")
 
     if missing:
+        if is_rev6:
+            return (
+                "deny",
+                f"Blocked by Stage A Field Survey Gate (ADR-0008 Rev 6.0): cannot write/edit '{rel}' before "
+                "completing Stage A real-world reconnaissance & Blueprint. Missing/invalid: "
+                + " | ".join(missing)
+                + ". Complete real Mapillary Street View (>=25-30+ photos >=800x500 covering both Left/Right flanks "
+                "& Fishbone side roads), z18 satellite + Orthophoto Metric Overlay (metric_*.png) + enriched OSM/DEM "
+                "(side_roads_full & building_footprints), and Blueprint (Fishbone + Vertical Profile Lock) first.",
+            )
         return (
             "deny",
             f"Blocked by Stage A Field Survey Gate (ADR-0008 Rev 5.2): cannot write/edit '{rel}' before "

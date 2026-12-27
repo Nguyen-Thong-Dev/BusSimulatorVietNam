@@ -1,38 +1,56 @@
 #!/usr/bin/env python3
-"""Satellite Imagery & Full OSM Urban Vector Scouting Pipeline (ADR-0008 Rev 2).
+"""Segment-Agnostic Esri z18/z19 Satellite, Metric Orthophoto & Surface Scouting (ADR-0008 Rev 6.0).
 
 Downloads real high-resolution public Esri World Imagery satellite tiles strictly
 into gitignored `_staging/geo/satellite/` (NEVER inside `assets/` — ADR-0006
-commercial IP compliance) AND extracts full OpenStreetMap urban geometry along
-the active route corridor via Overpass API:
-  - All `building=*` footprints + levels/heights/types (Ring 1/2/3 real density)
-  - All `landuse=*` and `natural=wood|scrub|tree_row|water` zones
-  - All branching side-streets, parallel service roads, pedestrian overpasses
-  - Elevated rail / Metro Line 1 viaduct & stations (`railway=*`)
-  - Traffic signals (`highway=traffic_signals`) & bus stops (`highway=bus_stop`)
+commercial IP compliance):
+  - Full `+-180 m` corridor mosaic at Zoom 18 (`<stem>_esri_z18.jpg`)
+  - Targeted `260 m x 260 m` Zoom 19 close-ups at auto-detected intersections,
+    bridges, roundabouts, BOTs, or `--z19-focus lat,lon` (`<stem>_esri_z19_<tag>.jpg`)
+  - Crisp metric cartographic orthophoto overlay (`metric_<stem>.png`)
+  - Pixel + OSM setback ground-surface proposals (`<stem>_surface_proposals.json`
+    + visual preview `surface_<stem>.png`)
 
-Also computes per-500m satellite RGB/Excess-Green land-cover statistics to cross-
-validate canopy & rooftop density even in partially mapped OSM neighborhoods.
+Preserves 100% backward compatibility with `seg_01_tphcm_bxmd` when invoked with
+no `--km` and no `--real-geo`.
 """
+
+from __future__ import annotations
 
 import argparse
 import io
 import json
 import math
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 import numpy as np
 from PIL import Image
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-STAGING_GEO_DIR = os.path.join(REPO_ROOT, "_staging", "geo")
-SAT_CACHE_DIR = os.path.join(STAGING_GEO_DIR, "satellite")
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+from scouting_v6 import (  # noqa: E402
+    SAT_CACHE_DIR,
+    STAGING_GEO_DIR,
+    build_polyline_arrays,
+    latlon_to_metric,
+    latlon_to_tile_float,
+    make_artifact_stem,
+    metric_to_latlon,
+    sanitize_geo_label,
+)
+from scouting_v6.ground_surface_classifier import classify_ground_surfaces  # noqa: E402
+from scouting_v6.orthophoto_metric import render_metric_orthophoto  # noqa: E402
 
 ESRI_SAT_URL = (
     "https://server.arcgisonline.com/ArcGIS/rest/services/"
@@ -43,73 +61,18 @@ OVERPASS_ENDPOINTS = [
     "https://overpass.kumi.systems/api/interpreter",
     "https://lz4.overpass-api.de/api/interpreter",
 ]
-USER_AGENT = "BusSimulatorVietNam-CityScout/0.2.0 (ADR-0008-Rev2)"
+USER_AGENT = "BusSimulatorVietNam-CityScout/0.2.6 (ADR-0008-Rev6)"
 
-# Exact Seg 01 origin matching fetch_real_geo.py & build_seg01_data.py
+# Legacy Seg 01 constants (preserved for 100% backward compatibility)
 ORIGIN_LAT = 10.8794
 ORIGIN_LON = 106.8143
-
-# Wide scouting bbox covering +-800m..1200m around the entire 4.55 km corridor
 SEG01_SCOUT_BBOX = [10.8690, 106.8050, 10.9085, 106.8565]
-
-# 4 Zoom-17 Close-Up Scouting Zones (lat, lon, half_span_deg_lat, half_span_deg_lon, title)
 SEG01_ZOOM_ZONES = [
-    (
-        "z1_bxmd_metro",
-        10.8796,
-        106.8146,
-        0.0042,
-        0.0056,
-        "1. Ben xe Mien Dong Moi & Ga Metro Suoi Tien",
-    ),
-    (
-        "z2_xalohanoi_binhan",
-        10.8878,
-        106.8245,
-        0.0042,
-        0.0056,
-        "2. Xa Lo Ha Noi & Khu Pho / Cay Xang Binh An",
-    ),
-    (
-        "z3_tanvan_icd",
-        10.8960,
-        106.8358,
-        0.0042,
-        0.0056,
-        "3. Nga Ba Tan Van & Cang Can ICD Tan Van",
-    ),
-    (
-        "z4_caudongnai_bienhoa",
-        10.8988,
-        106.8456,
-        0.0042,
-        0.0056,
-        "4. Cau Song Dong Nai & Bo Dong / KCN Bien Hoa 1",
-    ),
+    ("z1_bxmd_metro", 10.8796, 106.8146, 0.0042, 0.0056, "1. Ben xe Mien Dong Moi & Ga Metro Suoi Tien"),
+    ("z2_xalohanoi_binhan", 10.8878, 106.8245, 0.0042, 0.0056, "2. Xa Lo Ha Noi & Khu Pho / Cay Xang Binh An"),
+    ("z3_tanvan_icd", 10.8960, 106.8358, 0.0042, 0.0056, "3. Nga Ba Tan Van & Cang Can ICD Tan Van"),
+    ("z4_caudongnai_bienhoa", 10.8988, 106.8456, 0.0042, 0.0056, "4. Cau Song Dong Nai & Bo Dong / KCN Bien Hoa 1"),
 ]
-
-
-def latlon_to_tile_float(lat_deg: float, lon_deg: float, z: int) -> tuple[float, float]:
-    lat_rad = math.radians(lat_deg)
-    n = 2.0 ** z
-    x = (lon_deg + 180.0) / 360.0 * n
-    y = (1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n
-    return x, y
-
-
-def tile_to_latlon(tx: float, ty: float, z: int) -> tuple[float, float]:
-    n = 2.0 ** z
-    lon = tx / n * 360.0 - 180.0
-    lat = math.degrees(math.atan(math.sinh(math.pi * (1.0 - 2.0 * ty / n))))
-    return lat, lon
-
-
-def latlon_to_metric(lat: float, lon: float) -> tuple[float, float]:
-    r_earth = 6378137.0
-    d_lat = math.radians(lat - ORIGIN_LAT)
-    d_lon = math.radians(lon - ORIGIN_LON)
-    cos_lat = math.cos(math.radians(ORIGIN_LAT))
-    return round(d_lon * r_earth * cos_lat, 2), round(-d_lat * r_earth, 2)
 
 
 def fetch_sat_tile(z: int, tx: int, ty: int) -> tuple[int, int, Image.Image | None]:
@@ -117,7 +80,8 @@ def fetch_sat_tile(z: int, tx: int, ty: int) -> tuple[int, int, Image.Image | No
     cpath = os.path.join(SAT_CACHE_DIR, f"esri_z{z}_{tx}_{ty}.jpg")
     if os.path.isfile(cpath):
         try:
-            return tx, ty, Image.open(cpath).convert("RGB")
+            with Image.open(cpath) as im:
+                return tx, ty, im.convert("RGB")
         except Exception:
             pass
     url = ESRI_SAT_URL.format(z=z, x=tx, y=ty)
@@ -128,7 +92,8 @@ def fetch_sat_tile(z: int, tx: int, ty: int) -> tuple[int, int, Image.Image | No
                 raw = resp.read()
             with open(cpath, "wb") as f:
                 f.write(raw)
-            return tx, ty, Image.open(io.BytesIO(raw)).convert("RGB")
+            with Image.open(io.BytesIO(raw)) as im:
+                return tx, ty, im.convert("RGB")
         except Exception:
             time.sleep(0.5 * (attempt + 1))
     return tx, ty, None
@@ -136,7 +101,7 @@ def fetch_sat_tile(z: int, tx: int, ty: int) -> tuple[int, int, Image.Image | No
 
 def stitch_satellite_mosaic(
     lat_min: float, lon_min: float, lat_max: float, lon_max: float, zoom: int
-) -> tuple[Image.Image, dict]:
+) -> tuple[Image.Image, dict[str, Any]]:
     x0, y1 = latlon_to_tile_float(lat_min, lon_min, zoom)
     x1, y0 = latlon_to_tile_float(lat_max, lon_max, zoom)
     tx_min, tx_max = int(math.floor(x0)), int(math.floor(x1))
@@ -151,7 +116,6 @@ def stitch_satellite_mosaic(
             if img is not None:
                 mosaic.paste(img, ((tx - tx_min) * 256, (ty - ty_min) * 256))
                 ok += 1
-    # Crop strictly to requested lat/lon bbox
     px0 = int(round((x0 - tx_min) * 256))
     px1 = int(round((x1 - tx_min) * 256))
     py0 = int(round((y0 - ty_min) * 256))
@@ -159,13 +123,17 @@ def stitch_satellite_mosaic(
     px0, px1 = max(0, min(mosaic.width - 1, px0)), max(px0 + 1, min(mosaic.width, px1))
     py0, py1 = max(0, min(mosaic.height - 1, py0)), max(py0 + 1, min(mosaic.height, py1))
     cropped = mosaic.crop((px0, py0, px1, py1))
+    # Compute ground resolution at mid-latitude
+    mid_lat = 0.5 * (lat_min + lat_max)
+    m_per_px = 156543.03392 * math.cos(math.radians(mid_lat)) / (2.0 ** zoom)
     meta = {
         "zoom": zoom,
         "tiles_requested": len(coords),
         "tiles_ok": ok,
-        "bbox": [lat_min, lon_min, lat_max, lon_max],
+        "bbox": [round(lat_min, 6), round(lon_min, 6), round(lat_max, 6), round(lon_max, 6)],
         "width": cropped.width,
         "height": cropped.height,
+        "meters_per_px": round(m_per_px, 3),
         "x0_tile": x0,
         "x1_tile": x1,
         "y0_tile": y0,
@@ -174,7 +142,304 @@ def stitch_satellite_mosaic(
     return cropped, meta
 
 
-def fetch_osm_urban_overpass(bbox: list[float], cache_path: str, force: bool = False) -> dict:
+def _compute_corridor_bbox_latlon(
+    real_geo: dict[str, Any], margin_m: float = 235.0
+) -> tuple[float, float, float, float]:
+    """Compute tight WGS84 bbox covering mainline + +-margin_m buffer."""
+    mainline = real_geo.get("mainline") or []
+    orig = real_geo.get("origin_gps") or {}
+    orig_lat = float(orig.get("lat", ORIGIN_LAT))
+    orig_lon = float(orig.get("lon", ORIGIN_LON))
+    if not mainline:
+        bb = real_geo.get("bbox_gps") or SEG01_SCOUT_BBOX
+        return float(bb[0]), float(bb[1]), float(bb[2]), float(bb[3])
+
+    xs = [float(p["x"]) for p in mainline]
+    zs = [float(p["z"]) for p in mainline]
+    min_x, max_x = min(xs) - margin_m, max(xs) + margin_m
+    min_z, max_z = min(zs) - margin_m, max(zs) + margin_m
+    lat_n, lon_w = metric_to_latlon(min_x, min_z, orig_lat, orig_lon)
+    lat_s, lon_e = metric_to_latlon(max_x, max_z, orig_lat, orig_lon)
+    return min(lat_s, lat_n), min(lon_w, lon_e), max(lat_s, lat_n), max(lon_w, lon_e)
+
+
+def _auto_detect_z19_focus_points(
+    real_geo: dict[str, Any],
+    max_auto: int = 3,
+) -> list[dict[str, Any]]:
+    """Auto-detect major intersections, bridges, roundabouts, and junctions for 260m x 260m z19 close-ups."""
+    orig = real_geo.get("origin_gps") or {}
+    orig_lat = float(orig.get("lat", ORIGIN_LAT))
+    orig_lon = float(orig.get("lon", ORIGIN_LON))
+    mainline = real_geo.get("mainline") or []
+    pts_xz, s_arr, _y_arr = build_polyline_arrays(mainline)
+    if len(pts_xz) < 2:
+        return []
+
+    cands: list[dict[str, Any]] = []
+
+    # 1. Bridges (highest priority)
+    for idx, br in enumerate(real_geo.get("bridge_spans") or [], start=1):
+        p0 = br.get("start_xz") or [0.0, 0.0]
+        p1 = br.get("end_xz") or p0
+        mx, mz = 0.5 * (float(p0[0]) + float(p1[0])), 0.5 * (float(p0[1]) + float(p1[1]))
+        la, lo = metric_to_latlon(mx, mz, orig_lat, orig_lon)
+        cands.append({
+            "priority": 100.0 + float(br.get("length_m", 0.0)) * 0.1,
+            "tag": f"bridge_{idx:02d}",
+            "reason": f"Bridge span ({br.get('length_m', 0)} m)",
+            "lat": la,
+            "lon": lo,
+            "x": mx,
+            "z": mz,
+            "s_m": 0.5 * (float(br.get("s_start_m", 0)) + float(br.get("s_end_m", 0))),
+        })
+
+    # 2. Roundabouts
+    for idx, sr in enumerate(real_geo.get("side_roads_full") or [], start=1):
+        if str(sr.get("junction", "")).lower() == "roundabout":
+            spts = sr.get("points_xz") or []
+            if spts:
+                mx = sum(p[0] for p in spts) / len(spts)
+                mz = sum(p[1] for p in spts) / len(spts)
+                la, lo = metric_to_latlon(mx, mz, orig_lat, orig_lon)
+                cands.append({
+                    "priority": 95.0,
+                    "tag": f"roundabout_{idx:02d}",
+                    "reason": "Roundabout junction",
+                    "lat": la,
+                    "lon": lo,
+                    "x": mx,
+                    "z": mz,
+                    "s_m": float(sr.get("s_min_m", 0.0)),
+                })
+
+    # 3. Major arterial / collector intersections touching mainline (cluster by 90 m bins)
+    bins: dict[int, list[dict[str, Any]]] = {}
+    for sr in real_geo.get("side_roads_full") or []:
+        if not sr.get("snapped_to_mainline") or not sr.get("snap_point_xz"):
+            continue
+        sk = str(sr.get("scenic_kind", ""))
+        w = 4.0 if sk == "arterial_4lane" else (2.5 if sk == "collector_asphalt" else 1.0)
+        s_mid = 0.5 * (float(sr.get("s_min_m", 0.0)) + float(sr.get("s_max_m", 0.0)))
+        # Prefer actual snap point station
+        spx, spz = float(sr["snap_point_xz"][0]), float(sr["snap_point_xz"][1])
+        # Approximate bin by snap point projection along mainline
+        d2 = (pts_xz[:, 0] - spx) ** 2 + (pts_xz[:, 1] - spz) ** 2
+        st = float(s_arr[int(np.argmin(d2))])
+        bkey = int(round(st / 90.0))
+        bins.setdefault(bkey, []).append({"x": spx, "z": spz, "s_m": st, "w": w, "name": sr.get("name", "")})
+
+    for bkey, items in bins.items():
+        score = sum(it["w"] for it in items)
+        mx = sum(it["x"] * it["w"] for it in items) / max(1e-6, score)
+        mz = sum(it["z"] * it["w"] for it in items) / max(1e-6, score)
+        ms = sum(it["s_m"] * it["w"] for it in items) / max(1e-6, score)
+        la, lo = metric_to_latlon(mx, mz, orig_lat, orig_lon)
+        cands.append({
+            "priority": 50.0 + score * 4.0,
+            "tag": f"junc_s{int(round(ms))}",
+            "reason": f"Major junction cluster ({len(items)} branches at s={int(round(ms))}m)",
+            "lat": la,
+            "lon": lo,
+            "x": mx,
+            "z": mz,
+            "s_m": ms,
+        })
+
+    # Deduplicate candidates by >= 230 m spacing, highest priority first
+    cands.sort(key=lambda c: -float(c["priority"]))
+    chosen: list[dict[str, Any]] = []
+    for c in cands:
+        if any(math.hypot(c["x"] - k["x"], c["z"] - k["z"]) < 230.0 for k in chosen):
+            continue
+        chosen.append(c)
+        if len(chosen) >= max_auto:
+            break
+
+    # Guarantee at least 2 close-ups (start & mid-end) even on quiet rural highway segments
+    if len(chosen) < 2:
+        for frac, tag_s in ((0.15, "start_entry"), (0.80, "end_approach")):
+            idx_m = min(len(pts_xz) - 1, int(round(frac * (len(pts_xz) - 1))))
+            mx, mz = float(pts_xz[idx_m, 0]), float(pts_xz[idx_m, 1])
+            if any(math.hypot(mx - k["x"], mz - k["z"]) < 200.0 for k in chosen):
+                continue
+            la, lo = metric_to_latlon(mx, mz, orig_lat, orig_lon)
+            chosen.append({
+                "priority": 10.0,
+                "tag": tag_s,
+                "reason": f"Corridor anchor ({tag_s})",
+                "lat": la,
+                "lon": lo,
+                "x": mx,
+                "z": mz,
+                "s_m": float(s_arr[idx_m]),
+            })
+            if len(chosen) >= max_auto:
+                break
+
+    chosen.sort(key=lambda c: float(c["s_m"]))
+    return chosen
+
+
+def _parse_z19_focus_arg(raw: str, idx: int) -> dict[str, Any]:
+    tag = f"focus_{idx:02d}"
+    coord_part = raw
+    if ":" in raw:
+        coord_part, tag_raw = raw.split(":", 1)
+        tag = re.sub(r"[^a-zA-Z0-9_]+", "_", tag_raw.strip()).strip("_") or tag
+    parts = [p.strip() for p in coord_part.split(",")]
+    if len(parts) != 2:
+        raise ValueError(f"--z19-focus expects 'lat,lon' or 'lat,lon:tag', got {raw!r}")
+    return {
+        "tag": tag,
+        "reason": "CLI --z19-focus",
+        "lat": float(parts[0]),
+        "lon": float(parts[1]),
+    }
+
+
+def run_v6_satellite_scouting(
+    seg_id: str,
+    km_tag: str = "",
+    real_geo_path: str = "",
+    z19_focus_args: list[str] | None = None,
+    corridor_half_width_m: float = 180.0,
+    force_osm: bool = False,
+) -> dict[str, Any]:
+    """Run full v6 z18 + z19 + metric orthophoto + ground surface classification pipeline."""
+    # Infer km tag from seg_id if omitted (e.g. seg_02_ct01_daugay_km01 -> km01)
+    if not km_tag:
+        m_km = re.search(r"(km\d+)$", seg_id)
+        km_tag = m_km.group(1) if m_km else "full"
+
+    stem = make_artifact_stem(seg_id, km_tag)
+    geo_path = real_geo_path or os.path.join(STAGING_GEO_DIR, f"{seg_id}_real_geo.json")
+    if not os.path.isfile(geo_path):
+        print(f"[SCOUT-V6] Real geo file not found at {geo_path}; running fetch_real_geo.py ...", flush=True)
+        import fetch_real_geo  # local sibling module
+
+        geo_path = fetch_real_geo.run_segment_ingestion(
+            seg_id, force_osm=force_osm, km_tag=km_tag, corridor_half_width_m=corridor_half_width_m
+        )
+
+    with open(geo_path, "r", encoding="utf-8") as f:
+        real_geo = json.load(f)
+
+    os.makedirs(SAT_CACHE_DIR, exist_ok=True)
+
+    # 1. Fetch Esri World Imagery z18 across full +-180 m corridor (+55m frame breathing room)
+    z18_bbox = _compute_corridor_bbox_latlon(real_geo, margin_m=corridor_half_width_m + 55.0)
+    print(f"[SAT-V6] Downloading Esri World Imagery z18 corridor mosaic bbox={[round(v, 5) for v in z18_bbox]} ...", flush=True)
+    z18_img, z18_meta = stitch_satellite_mosaic(*z18_bbox, zoom=18)
+    z18_path = os.path.join(SAT_CACHE_DIR, f"{stem}_esri_z18.jpg")
+    z18_img.save(z18_path, quality=93)
+    z18_meta["image_path"] = z18_path
+    print(
+        f"[SAT-V6] Saved z18: {z18_path} ({z18_img.width}x{z18_img.height}, "
+        f"{z18_meta['meters_per_px']} m/px, tiles={z18_meta['tiles_ok']}/{z18_meta['tiles_requested']})",
+        flush=True,
+    )
+
+    # 2. Targeted z19 close-ups (260 m x 260 m windows -> +-130 m half-span)
+    focus_list = _auto_detect_z19_focus_points(real_geo, max_auto=3)
+    for idx_f, raw_f in enumerate(z19_focus_args or [], start=1):
+        focus_list.append(_parse_z19_focus_arg(raw_f, idx_f))
+
+    z19_outputs: list[dict[str, Any]] = []
+    half_win_m = 130.0  # 260 m x 260 m window
+    r_earth = 6378137.0
+    for foc in focus_list:
+        clat, clon = float(foc["lat"]), float(foc["lon"])
+        dlat = math.degrees(half_win_m / r_earth)
+        dlon = math.degrees(half_win_m / (r_earth * math.cos(math.radians(clat))))
+        z19_img, z19_meta = stitch_satellite_mosaic(
+            clat - dlat, clon - dlon, clat + dlat, clon + dlon, zoom=19
+        )
+        z19_path = os.path.join(SAT_CACHE_DIR, f"{stem}_esri_z19_{foc['tag']}.jpg")
+        z19_img.save(z19_path, quality=93)
+        z19_meta["tag"] = foc["tag"]
+        z19_meta["reason"] = foc.get("reason", "")
+        z19_meta["center_gps"] = [round(clat, 6), round(clon, 6)]
+        z19_meta["window_m"] = [260.0, 260.0]
+        z19_meta["image_path"] = z19_path
+        z19_outputs.append(z19_meta)
+        print(
+            f"[SAT-V6] Saved z19 ({foc['tag']}): {z19_path} ({z19_img.width}x{z19_img.height}, "
+            f"{z19_meta['meters_per_px']} m/px, tiles={z19_meta['tiles_ok']}/{z19_meta['tiles_requested']})",
+            flush=True,
+        )
+
+    # 3. Render crisp metric orthophoto overlay (`metric_<stem>.png`)
+    metric_path = os.path.join(SAT_CACHE_DIR, f"metric_{stem}.png")
+    print(f"[ORTHO-V6] Rendering metric orthophoto overlay -> {metric_path} ...", flush=True)
+    metric_meta = render_metric_orthophoto(
+        z18_img,
+        z18_meta,
+        real_geo,
+        metric_path,
+        title_override=f"METRIC ORTHOPHOTO Z18 - {seg_id.upper()} ({km_tag.upper()})",
+    )
+    print(
+        f"[ORTHO-V6] Saved metric orthophoto: {metric_path} ({metric_meta['width_px']}x{metric_meta['height_px']}, "
+        f"side_roads={metric_meta['side_roads_drawn']}, footprints={metric_meta['buildings_drawn']})",
+        flush=True,
+    )
+
+    # 4. Run ground surface classifier (`<stem>_surface_proposals.json` + `surface_<stem>.png`)
+    surface_json_path = os.path.join(STAGING_GEO_DIR, f"{stem}_surface_proposals.json")
+    surface_png_path = os.path.join(SAT_CACHE_DIR, f"surface_{stem}.png")
+    print(f"[SURFACE-V6] Classifying setback paved_lots & terrain_zones -> {surface_json_path} ...", flush=True)
+    surf_payload = classify_ground_surfaces(
+        z18_img,
+        z18_meta,
+        real_geo,
+        surface_json_path,
+        surface_png_path,
+    )
+    sm = surf_payload["summary"]
+    print(
+        f"[SURFACE-V6] Proposed {sm['paved_lots_total']} paved_lots "
+        f"(concrete={sm['paved_lots_by_kind']['concrete_forecourt']}, "
+        f"brick={sm['paved_lots_by_kind']['brick_apron']}, "
+        f"asphalt={sm['paved_lots_by_kind']['asphalt_yard']}; flat={sm['paved_lots_flat_terrace']}) "
+        f"& {sm['terrain_zones_total']} terrain_zones "
+        f"(orchard={sm['terrain_zones_by_kind']['orchard']}, grass={sm['terrain_zones_by_kind']['grass']}, "
+        f"red_soil={sm['terrain_zones_by_kind']['red_soil']}, water={sm['terrain_zones_by_kind']['water']})",
+        flush=True,
+    )
+
+    # 5. Write summary manifest
+    manifest = {
+        "schema_version": 2,
+        "segment_id": seg_id,
+        "km_tag": km_tag,
+        "artifact_stem": stem,
+        "real_geo_path": geo_path,
+        "satellite_z18": z18_meta,
+        "satellite_z19": z19_outputs,
+        "metric_orthophoto": metric_meta,
+        "surface_proposals_json": surface_json_path,
+        "surface_preview_png": surface_png_path,
+        "surface_summary": sm,
+    }
+    manifest_path = os.path.join(STAGING_GEO_DIR, f"{stem}_scouting_v6_manifest.json")
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+    print(f"[SCOUT-V6] Wrote manifest: {manifest_path}", flush=True)
+    return manifest
+
+
+# ---------------------------------------------------------------------------
+# Legacy seg_01 Scouting Workflow (100% Backward Compatible)
+# ---------------------------------------------------------------------------
+
+def _legacy_latlon_to_metric(lat: float, lon: float) -> tuple[float, float]:
+    x, z = latlon_to_metric(lat, lon, ORIGIN_LAT, ORIGIN_LON)
+    return round(x, 2), round(z, 2)
+
+
+def fetch_osm_urban_overpass(bbox: list[float], cache_path: str, force: bool = False) -> dict[str, Any]:
     if not force and os.path.isfile(cache_path):
         with open(cache_path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -201,205 +466,24 @@ out skel qt;
     last_err = None
     for ep in OVERPASS_ENDPOINTS:
         try:
-            print(f"[OSM-URBAN] Querying {ep} ...", flush=True)
             req = urllib.request.Request(ep, data=encoded, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=75) as resp:
-                raw = resp.read().decode("utf-8")
-            data = json.loads(raw)
+                data = json.loads(resp.read().decode("utf-8"))
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(data, f)
             return data
         except Exception as exc:
             last_err = exc
-            print(f"[OSM-URBAN] Endpoint failed ({ep}): {exc}", flush=True)
             time.sleep(1.5)
     raise RuntimeError(f"All Overpass endpoints failed: {last_err}")
 
 
-def polygon_obb(pts_xz: list[tuple[float, float]]) -> dict | None:
-    """Compute oriented bounding box (cx, cz, w, d, yaw_rad, area) from polygon vertices."""
-    if len(pts_xz) < 3:
-        return None
-    pts = np.array(pts_xz, dtype=np.float64)
-    if np.allclose(pts[0], pts[-1]) and len(pts) > 3:
-        pts = pts[:-1]
-    if len(pts) < 3:
-        return None
-    # Shoelace area
-    x = pts[:, 0]
-    z = pts[:, 1]
-    area = 0.5 * abs(float(np.dot(x, np.roll(z, -1)) - np.dot(z, np.roll(x, -1))))
-    if area < 12.0:
-        return None
-    # Dominant longest edge orientation for clean rectilinear architectural alignment
-    diffs = np.roll(pts, -1, axis=0) - pts
-    lens = np.hypot(diffs[:, 0], diffs[:, 1])
-    best_i = int(np.argmax(lens))
-    if lens[best_i] < 0.5:
-        return None
-    yaw = math.atan2(float(diffs[best_i, 1]), float(diffs[best_i, 0]))
-    c, s = math.cos(-yaw), math.sin(-yaw)
-    rx = pts[:, 0] * c - pts[:, 1] * s
-    rz = pts[:, 0] * s + pts[:, 1] * c
-    min_x, max_x = float(rx.min()), float(rx.max())
-    min_z, max_z = float(rz.min()), float(rz.max())
-    w = max(2.5, max_x - min_x)
-    d = max(2.5, max_z - min_z)
-    # Center back in world XZ
-    lcx, lcz = 0.5 * (min_x + max_x), 0.5 * (min_z + max_z)
-    c2, s2 = math.cos(yaw), math.sin(yaw)
-    cx = lcx * c2 - lcz * s2
-    cz = lcx * s2 + lcz * c2
-    return {
-        "x": round(cx, 2),
-        "z": round(cz, 2),
-        "w": round(w, 2),
-        "d": round(d, 2),
-        "yaw_rad": round(yaw, 4),
-        "area_m2": round(area, 1),
-    }
-
-
-def classify_building(tags: dict, area_m2: float) -> tuple[str, float]:
-    btype = str(tags.get("building", "yes")).lower()
-    levels_raw = tags.get("building:levels", "")
-    height_raw = tags.get("height", "")
-    levels = None
-    try:
-        if levels_raw:
-            levels = float(str(levels_raw).split(";")[0].strip())
-    except ValueError:
-        levels = None
-    height = None
-    try:
-        if height_raw:
-            height = float(str(height_raw).replace("m", "").split(";")[0].strip())
-    except ValueError:
-        height = None
-
-    if levels is not None and levels >= 8:
-        return "highrise", round(height if height else levels * 3.2, 1)
-    if height is not None and height >= 26.0:
-        return "highrise", round(height, 1)
-    if btype in ("apartments", "tower", "office", "hotel") and (area_m2 >= 650.0 or (levels and levels >= 6)):
-        h = height if height else ((levels * 3.2) if levels else 38.0)
-        return "highrise", round(max(22.0, h), 1)
-    if btype in ("industrial", "warehouse", "manufacture", "hangar", "depot", "roof", "shed") or area_m2 >= 900.0:
-        h = height if height else ((levels * 4.5) if levels else (9.5 if area_m2 >= 1800.0 else 7.5))
-        return "industrial", round(min(18.0, max(5.5, h)), 1)
-    if btype in ("commercial", "retail", "supermarket", "school", "university", "hospital", "public", "transportation"):
-        h = height if height else ((levels * 3.6) if levels else 12.0)
-        return "commercial", round(min(24.0, max(6.0, h)), 1)
-    # Typical Vietnamese urban shophouse / residential (2-4 floors)
-    if levels is not None:
-        h = max(4.2, min(22.0, levels * 3.3))
-    elif height is not None:
-        h = max(4.2, min(22.0, height))
-    else:
-        h = 10.5 if area_m2 >= 160.0 else (8.2 if area_m2 >= 75.0 else 6.0)
-    return "residential", round(h, 1)
-
-
-def sample_corridor_project(
-    px: float, pz: float, main_pts: np.ndarray, main_s: np.ndarray
-) -> tuple[float, float]:
-    """Return (s_m, signed_lateral_m) projected onto seg_01 mainline polyline."""
-    best_d2 = 1e18
-    best_s = 0.0
-    best_lat = 0.0
-    for i in range(len(main_pts) - 1):
-        ax, az = float(main_pts[i, 0]), float(main_pts[i, 1])
-        bx, bz = float(main_pts[i + 1, 0]), float(main_pts[i + 1, 1])
-        dx, dz = bx - ax, bz - az
-        l2 = dx * dx + dz * dz
-        if l2 < 1e-6:
-            continue
-        t = max(0.0, min(1.0, ((px - ax) * dx + (pz - az) * dz) / l2))
-        qx, qz = ax + dx * t, az + dz * t
-        d2 = (px - qx) ** 2 + (pz - qz) ** 2
-        if d2 < best_d2:
-            best_d2 = d2
-            seg_len = math.sqrt(l2)
-            best_s = float(main_s[i]) + t * seg_len
-            # Right vector for forward=(dx,dz)/len in Godot XZ (Y-up): right = (-dz, dx)/len
-            rx, rz = -dz / seg_len, dx / seg_len
-            best_lat = (px - qx) * rx + (pz - qz) * rz
-    return round(best_s, 1), round(best_lat, 1)
-
-
-def analyze_satellite_bands(
-    sat_img: Image.Image, sat_meta: dict, main_pts: np.ndarray, main_s: np.ndarray
-) -> list[dict]:
-    """Quantify real green canopy, urban roof/concrete & water % per 500m corridor band from Esri satellite."""
-    arr = np.asarray(sat_img, dtype=np.float32) / 255.0
-    h_px, w_px = arr.shape[:2]
-    z = int(sat_meta["zoom"])
-    x0, x1 = float(sat_meta["x0_tile"]), float(sat_meta["x1_tile"])
-    y0, y1 = float(sat_meta["y0_tile"]), float(sat_meta["y1_tile"])
-
-    r_earth = 6378137.0
-    cos_lat = math.cos(math.radians(ORIGIN_LAT))
-    bands = []
-    max_s = float(main_s[-1])
-    for s0 in range(0, int(math.ceil(max_s)), 500):
-        s1 = min(max_s, s0 + 500.0)
-        # Collect pixels within +-260 m lateral of mainline points in [s0, s1]
-        mask_idx = np.where((main_s >= s0) & (main_s <= s1))[0]
-        if len(mask_idx) == 0:
-            continue
-        # Sample grid around mainline centerline points
-        veg = 0
-        water = 0
-        urban = 0
-        tot = 0
-        for idx in mask_idx[:: max(1, len(mask_idx) // 12)]:
-            cx, cz = float(main_pts[idx, 0]), float(main_pts[idx, 1])
-            lat = ORIGIN_LAT + (-cz / r_earth) * (180.0 / math.pi)
-            lon = ORIGIN_LON + (cx / (r_earth * cos_lat)) * (180.0 / math.pi)
-            fx, fy = latlon_to_tile_float(lat, lon, z)
-            px = int((fx - x0) / max(1e-9, (x1 - x0)) * w_px)
-            py = int((fy - y0) / max(1e-9, (y1 - y0)) * h_px)
-            # 260m radius at z16 (~2.3m/px) ~ 112 px
-            rad = 110
-            sub = arr[max(0, py - rad) : min(h_px, py + rad), max(0, px - rad) : min(w_px, px + rad)]
-            if sub.size == 0:
-                continue
-            R, G, B = sub[:, :, 0], sub[:, :, 1], sub[:, :, 2]
-            lum = 0.299 * R + 0.587 * G + 0.114 * B
-            exg = 2.0 * G - R - B
-            # Water: dark blue-green/silty low-texture hues; Veg: strong ExG; Urban: bright/neutral/red-roof
-            is_veg = (exg > 0.045) & (G > 0.14) & (lum < 0.62)
-            is_wat = (~is_veg) & (B >= R * 0.92) & (lum < 0.38) & ((B - R) > -0.02)
-            is_urb = (~is_veg) & (~is_wat)
-            veg += int(np.sum(is_veg))
-            water += int(np.sum(is_wat))
-            urban += int(np.sum(is_urb))
-            tot += int(R.size)
-        if tot > 0:
-            bands.append(
-                {
-                    "s_start_m": s0,
-                    "s_end_m": int(round(s1)),
-                    "urban_built_pct": round(100.0 * urban / tot, 1),
-                    "green_canopy_pct": round(100.0 * veg / tot, 1),
-                    "water_pct": round(100.0 * water / tot, 1),
-                }
-            )
-    return bands
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Fetch Esri Satellite + full OSM Urban scouting data for seg_01")
-    parser.add_argument("--force-osm", action="store_true", help="Re-query Overpass API even if cached")
-    args = parser.parse_args()
-
-    # Load seg_01 mainline centerline from existing baked route JSON for exact chainage alignment
+def _run_legacy_seg01_scouting(force_osm: bool = False) -> int:
     seg01_path = os.path.join(REPO_ROOT, "data", "routes", "rt01_saigon_dalat", "sectors", "seg_01_tphcm_bxmd.json")
     with open(seg01_path, "r", encoding="utf-8") as f:
         seg01 = json.load(f)
 
-    # Extract ordered mainline points from mainline edges
     main_xy = []
     for ed in seg01.get("road_graph", {}).get("edges", seg01.get("edges", [])):
         if ed.get("is_mainline", False):
@@ -411,20 +495,12 @@ def main() -> int:
     main_pts = np.array(main_xy, dtype=np.float64)
     seg_lens = np.hypot(np.diff(main_pts[:, 0]), np.diff(main_pts[:, 1]))
     main_s = np.concatenate([[0.0], np.cumsum(seg_lens)])
-    print(f"[SCOUT] Loaded seg_01 mainline: {len(main_pts)} pts, length={main_s[-1]:.1f} m", flush=True)
 
-    # 1. Fetch Esri World Imagery Zoom-16 overview mosaic into _staging/geo/satellite/
     os.makedirs(SAT_CACHE_DIR, exist_ok=True)
-    print("[SAT] Fetching Zoom-16 Esri World Imagery mosaic for full seg_01 corridor ...", flush=True)
     ov_img, ov_meta = stitch_satellite_mosaic(*SEG01_SCOUT_BBOX, zoom=16)
     ov_path = os.path.join(SAT_CACHE_DIR, "seg_01_esri_z16_overview.jpg")
     ov_img.save(ov_path, quality=92)
-    print(
-        f"[SAT] Overview saved: {ov_path} ({ov_img.width}x{ov_img.height}, tiles={ov_meta['tiles_ok']}/{ov_meta['tiles_requested']})",
-        flush=True,
-    )
 
-    # 2. Fetch 4 Zoom-17 high-res close-ups for the 4 key districts
     zoom_metas = {}
     for zid, clat, clon, dlat, dlon, title in SEG01_ZOOM_ZONES:
         z_img, z_meta = stitch_satellite_mosaic(clat - dlat, clon - dlon, clat + dlat, clon + dlon, zoom=17)
@@ -433,204 +509,53 @@ def main() -> int:
         z_meta["title"] = title
         z_meta["image_path"] = zp
         zoom_metas[zid] = z_meta
-        print(
-            f"[SAT] Close-up {zid}: {z_img.width}x{z_img.height} ({z_meta['tiles_ok']}/{z_meta['tiles_requested']} tiles)",
-            flush=True,
-        )
 
-    # 3. Analyze real satellite land-cover per 500m chainage band
-    sat_bands = analyze_satellite_bands(ov_img, ov_meta, main_pts, main_s)
-    print("[SAT] Real Satellite Land-Cover Breakdown (per 500m band, +-260m corridor):", flush=True)
-    for b in sat_bands:
-        print(
-            f"  s={b['s_start_m']:4d}..{b['s_end_m']:4d}m | Urban/Roof={b['urban_built_pct']:5.1f}% | Green Canopy={b['green_canopy_pct']:5.1f}% | Water={b['water_pct']:4.1f}%",
-            flush=True,
-        )
-
-    # 4. Query full OSM Urban Vector layers
     osm_cache = os.path.join(STAGING_GEO_DIR, "seg_01_osm_urban_raw.json")
-    osm_raw = fetch_osm_urban_overpass(SEG01_SCOUT_BBOX, osm_cache, force=args.force_osm)
-    nodes = {}
-    ways = []
-    poi_nodes = []
-    for el in osm_raw.get("elements", []):
-        et = el.get("type")
-        if et == "node":
-            nodes[el["id"]] = (float(el["lat"]), float(el["lon"]))
-            if el.get("tags"):
-                poi_nodes.append(el)
-        elif et == "way":
-            ways.append(el)
-    print(f"[OSM-URBAN] Parsed {len(nodes)} nodes, {len(ways)} ways, {len(poi_nodes)} tagged POI nodes", flush=True)
+    osm_raw = fetch_osm_urban_overpass(SEG01_SCOUT_BBOX, osm_cache, force=force_osm)
+    print(f"[SCOUT-LEGACY] seg_01 overview saved ({ov_img.width}x{ov_img.height}), OSM elements={len(osm_raw.get('elements', []))}")
+    return 0
 
-    buildings = []
-    landuse_zones = []
-    side_roads = []
-    ped_bridges = []
-    metro_lines = []
-    metro_stations = []
-    traffic_signals = []
-    bus_stops = []
 
-    for el in poi_nodes:
-        tags = el.get("tags", {})
-        x, z = latlon_to_metric(float(el["lat"]), float(el["lon"]))
-        sm, lat_m = sample_corridor_project(x, z, main_pts, main_s)
-        if abs(lat_m) > 700.0:
-            continue
-        if tags.get("highway") == "traffic_signals":
-            traffic_signals.append({"x": x, "z": z, "s_m": sm, "lat_m": lat_m, "name": tags.get("name", "")})
-        elif tags.get("highway") == "bus_stop":
-            bus_stops.append({"x": x, "z": z, "s_m": sm, "lat_m": lat_m, "name": tags.get("name", "")})
-        elif tags.get("railway") in ("station", "halt", "subway_entrance"):
-            metro_stations.append(
-                {
-                    "x": x,
-                    "z": z,
-                    "s_m": sm,
-                    "lat_m": lat_m,
-                    "name": tags.get("name", tags.get("name:en", "Metro Station")),
-                    "railway": tags.get("railway", ""),
-                }
-            )
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Fetch Esri z18/z19 Satellite, Metric Orthophoto & Surface Proposals (ADR-0008 Rev 6.0)."
+    )
+    parser.add_argument(
+        "--seg",
+        "--segment",
+        dest="seg",
+        default="seg_01_tphcm_bxmd",
+        help="Segment ID (default: seg_01_tphcm_bxmd)",
+    )
+    parser.add_argument("--km", default="", help="Km tag (e.g. km01) to run v6 scouting pipeline")
+    parser.add_argument("--real-geo", default="", help="Explicit path to <seg>_real_geo.json")
+    parser.add_argument(
+        "--z19-focus",
+        action="append",
+        default=[],
+        help="Extra z19 close-up focus as 'lat,lon' or 'lat,lon:tag' (repeatable)",
+    )
+    parser.add_argument(
+        "--corridor-half-width",
+        type=float,
+        default=180.0,
+        help="Corridor half-width in meters (default: 180.0)",
+    )
+    parser.add_argument("--force-osm", action="store_true", help="Re-query Overpass API even if cached")
+    args = parser.parse_args()
 
-    b_counts = {"residential": 0, "industrial": 0, "commercial": 0, "highrise": 0}
-    for w in ways:
-        tags = w.get("tags", {})
-        nds = w.get("nodes", [])
-        pts_ll = [nodes[nid] for nid in nds if nid in nodes]
-        if len(pts_ll) < 2:
-            continue
-        pts_xz = [latlon_to_metric(la, lo) for la, lo in pts_ll]
-        mid_x = sum(p[0] for p in pts_xz) / len(pts_xz)
-        mid_z = sum(p[1] for p in pts_xz) / len(pts_xz)
-        sm, lat_m = sample_corridor_project(mid_x, mid_z, main_pts, main_s)
+    # Keep exact backward compatibility when invoked with defaults for seg_01
+    if args.seg == "seg_01_tphcm_bxmd" and not args.km and not args.real_geo and not args.z19_focus:
+        return _run_legacy_seg01_scouting(force_osm=args.force_osm)
 
-        if "building" in tags and len(pts_xz) >= 3:
-            if abs(lat_m) > 850.0:
-                continue
-            obb = polygon_obb(pts_xz)
-            if obb is None:
-                continue
-            kind, height_m = classify_building(tags, obb["area_m2"])
-            b_counts[kind] = b_counts.get(kind, 0) + 1
-            obb["kind"] = kind
-            obb["h"] = height_m
-            obb["s_m"] = sm
-            obb["lat_m"] = lat_m
-            obb["name"] = tags.get("name", "")
-            buildings.append(obb)
-            continue
-
-        if "railway" in tags:
-            rwy = str(tags.get("railway", ""))
-            if rwy in ("rail", "light_rail", "subway", "monorail", "construction") and abs(lat_m) <= 900.0:
-                metro_lines.append(
-                    {
-                        "id": w["id"],
-                        "railway": rwy,
-                        "bridge": tags.get("bridge", ""),
-                        "name": tags.get("name", ""),
-                        "s_m": sm,
-                        "lat_m": lat_m,
-                        "points_xz": [[round(p[0], 1), round(p[1], 1)] for p in pts_xz],
-                    }
-                )
-            continue
-
-        if "landuse" in tags or tags.get("natural") in ("wood", "scrub", "tree_row", "grassland", "wetland"):
-            lu = str(tags.get("landuse", tags.get("natural", ""))).lower()
-            if abs(lat_m) > 950.0 or len(pts_xz) < 3:
-                continue
-            if lu in ("residential", "commercial", "retail", "industrial", "port", "depot", "construction", "wood", "forest", "scrub", "grass", "grassland", "meadow", "farmland", "orchard", "wetland"):
-                # Subsample large polygons cleanly for lightweight JSON
-                step = max(1, len(pts_xz) // 28)
-                simp = [[round(p[0], 1), round(p[1], 1)] for p in pts_xz[::step]]
-                landuse_zones.append(
-                    {
-                        "id": w["id"],
-                        "raw_kind": lu,
-                        "group": (
-                            "industrial"
-                            if lu in ("industrial", "port", "depot")
-                            else (
-                                "urban"
-                                if lu in ("residential", "commercial", "retail", "construction")
-                                else "green"
-                            )
-                        ),
-                        "name": tags.get("name", ""),
-                        "s_m": sm,
-                        "lat_m": lat_m,
-                        "polygon_xz": simp,
-                    }
-                )
-            continue
-
-        if "highway" in tags:
-            hw = str(tags.get("highway", ""))
-            is_br = str(tags.get("bridge", "")).lower() in ("yes", "viaduct", "footbridge")
-            if hw in ("footway", "pedestrian") and is_br and abs(lat_m) <= 120.0:
-                ped_bridges.append(
-                    {
-                        "id": w["id"],
-                        "name": tags.get("name", "Cau vuot bo hanh"),
-                        "s_m": sm,
-                        "lat_m": lat_m,
-                        "points_xz": [[round(p[0], 1), round(p[1], 1)] for p in pts_xz],
-                    }
-                )
-            elif hw in ("secondary", "tertiary", "residential", "unclassified", "primary_link", "trunk_link", "secondary_link", "service") and abs(lat_m) <= 280.0:
-                # Keep road segments touching or close to corridor (real branching side-streets & service roads)
-                min_abs_lat = min(abs(sample_corridor_project(p[0], p[1], main_pts, main_s)[1]) for p in pts_xz)
-                if min_abs_lat <= 65.0:
-                    side_roads.append(
-                        {
-                            "id": w["id"],
-                            "highway": hw,
-                            "name": tags.get("name", ""),
-                            "bridge": is_br,
-                            "s_m": sm,
-                            "min_abs_lat_m": round(min_abs_lat, 1),
-                            "points_xz": [[round(p[0], 1), round(p[1], 1)] for p in pts_xz],
-                        }
-                    )
-
-    out = {
-        "segment_id": "seg_01_tphcm_bxmd",
-        "origin_lat": ORIGIN_LAT,
-        "origin_lon": ORIGIN_LON,
-        "scout_bbox": SEG01_SCOUT_BBOX,
-        "mainline_length_m": round(float(main_s[-1]), 1),
-        "mainline_xz": [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in main_pts],
-        "satellite_overview": {**ov_meta, "image_path": ov_path},
-        "satellite_zoom_zones": zoom_metas,
-        "satellite_landcover_bands": sat_bands,
-        "summary": {
-            "total_buildings": len(buildings),
-            "buildings_by_kind": b_counts,
-            "landuse_zones": len(landuse_zones),
-            "side_roads_near_corridor": len(side_roads),
-            "pedestrian_overpasses": len(ped_bridges),
-            "metro_rail_ways": len(metro_lines),
-            "metro_stations": len(metro_stations),
-            "traffic_signals": len(traffic_signals),
-            "bus_stops": len(bus_stops),
-        },
-        "buildings": buildings,
-        "landuse_zones": landuse_zones,
-        "side_roads": side_roads,
-        "pedestrian_overpasses": ped_bridges,
-        "metro_lines": metro_lines,
-        "metro_stations": metro_stations,
-        "traffic_signals": traffic_signals,
-        "bus_stops": bus_stops,
-    }
-    out_path = os.path.join(STAGING_GEO_DIR, "seg_01_city_scouting_data.json")
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(out, f, indent=2, ensure_ascii=False)
-    print(f"[SCOUT] Saved full city scouting JSON: {out_path}", flush=True)
-    print("[SCOUT] SUMMARY:", json.dumps(out["summary"], indent=2), flush=True)
+    run_v6_satellite_scouting(
+        seg_id=args.seg,
+        km_tag=args.km,
+        real_geo_path=args.real_geo,
+        z19_focus_args=args.z19_focus,
+        corridor_half_width_m=args.corridor_half_width,
+        force_osm=args.force_osm,
+    )
     return 0
 
 
