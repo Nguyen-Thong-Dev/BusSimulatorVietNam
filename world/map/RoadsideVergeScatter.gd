@@ -155,7 +155,8 @@ func _try_add_candidate(
 		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + ROAD_CLEAR_PAD_M: return
 	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return
 	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return
-	if _in_poly_list(pt2, filters["paved_lots"] as Array) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return
+	if _in_poly_list(pt2, filters["paved_lots"] as Array, 0.78) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return
+	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return
 	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return
 
 	var su: float = rng.randf_range(0.78, 1.26)
@@ -296,7 +297,8 @@ func _build_filters(sector_id: String, sector_data: Dictionary, rg: _RoadGraph, 
 	return {
 		"raw_edges": raw_edges, "sw_segs": sw_segs, "bldg_cores": bldg_cores, "water_y": dem.get_water_y_m(),
 		"apron_zones": _JunctionMesher.parse_apron_zones(sector_data),
-		"paved_lots": _parse_polys(sector_data.get("paved_lots", []), 0.45),
+		"paved_lots": _parse_polys(sector_data.get("paved_lots", []), 0.85),
+		"landuse_zones": _parse_landuse_zones(sector_data),
 		"river_polys": _parse_polys(sector_data.get("river_polygons", sector_data.get("water_features", [])), 1.5),
 		"scenic_segs": _parse_scenic_segs(sector_data), "clips": _parse_clips(sector_id, sector_data, rg),
 	}
@@ -337,7 +339,12 @@ static func _parse_scenic_segs(sector_data: Dictionary) -> Array:
 	if not (raw_sr is Array): return out
 	for rv: Variant in (raw_sr as Array):
 		if not (rv is Dictionary): continue
-		var d: Dictionary = rv as Dictionary; var hw: float = clampf(float(d.get("width_m", 9.0)), 2.5, 28.0) * 0.5 + 0.35
+		var d: Dictionary = rv as Dictionary
+		var kind: String = str(d.get("kind", "collector_asphalt")).strip_edges().to_lower()
+		var def_w: float = 5.0 if kind == "alley_concrete" else (15.0 if kind == "arterial_4lane" else 9.0)
+		var curb_w: float = 0.26 if bool(d.get("curbs", true)) else 0.0
+		var sw_w: float = 2.20 if bool(d.get("sidewalks", true)) else 0.0
+		var hw: float = clampf(float(d.get("width_m", def_w)), 2.5, 28.0) * 0.5 + curb_w + sw_w + 0.72
 		var raw_pts: Variant = d.get("points_xyz", d.get("points_xz", d.get("pts", [])))
 		if not (raw_pts is Array) or (raw_pts as Array).size() < 2: continue
 		var prev: Vector2 = Vector2(INF, INF)
@@ -348,6 +355,22 @@ static func _parse_scenic_segs(sector_data: Dictionary) -> Array:
 			if is_finite(cur.x):
 				if is_finite(prev.x) and prev.distance_squared_to(cur) > 0.04: out.append([prev, cur, hw * hw])
 				prev = cur
+	return out
+
+
+static func _parse_landuse_zones(sector_data: Dictionary) -> Array:
+	var out: Array = []; var raw_lu: Variant = sector_data.get("landuse_zones", [])
+	if not (raw_lu is Array): return out
+	for lv: Variant in (raw_lu as Array):
+		if not (lv is Dictionary): continue
+		var ld: Dictionary = lv as Dictionary; var grp: String = str(ld.get("group", ld.get("kind", ""))).strip_edges().to_lower()
+		if not (grp in ["urban", "industrial", "green"]): continue
+		var parsed: Array = _parse_polys([ld], 0.0)
+		if parsed.is_empty(): continue
+		var pd: Dictionary = parsed[0] as Dictionary; pd["group"] = grp; pd["area"] = (pd["rect"] as Rect2).get_area()
+		out.append(pd)
+	if out.size() > 1:
+		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["area"]) < float(b["area"]))
 	return out
 
 
@@ -377,10 +400,26 @@ static func _inside_clips(x: float, z: float, filters: Dictionary) -> bool:
 	return true
 
 
-static func _in_poly_list(pt: Vector2, plist: Array) -> bool:
+static func _in_poly_list(pt: Vector2, plist: Array, edge_pad_m: float = 0.0) -> bool:
+	var pad_sq: float = edge_pad_m * edge_pad_m
 	for pv: Variant in plist:
 		var pd: Dictionary = pv as Dictionary
-		if (pd["rect"] as Rect2).has_point(pt) and Geometry2D.is_point_in_polygon(pt, pd["poly"] as PackedVector2Array): return true
+		if not (pd["rect"] as Rect2).has_point(pt): continue
+		var poly: PackedVector2Array = pd["poly"] as PackedVector2Array
+		if Geometry2D.is_point_in_polygon(pt, poly): return true
+		if edge_pad_m > 0.0:
+			var n: int = poly.size()
+			for i: int in range(n):
+				if pt.distance_squared_to(Geometry2D.get_closest_point_to_segment(pt, poly[i], poly[(i + 1) % n])) <= pad_sq: return true
+	return false
+
+
+static func _is_hard_landuse(pt: Vector2, zones: Array) -> bool:
+	for zv: Variant in zones:
+		var zd: Dictionary = zv as Dictionary
+		if (zd["rect"] as Rect2).has_point(pt) and Geometry2D.is_point_in_polygon(pt, zd["poly"] as PackedVector2Array):
+			var g: String = str(zd["group"])
+			return g == "urban" or g == "industrial"
 	return false
 
 

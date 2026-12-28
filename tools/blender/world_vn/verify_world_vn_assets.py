@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.7
-Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7 seg_02_km01 TOE3 + Verge Kit (`assets/world_vn/`).
+Reflective Glass & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.8
+Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 TOE3 & Verge Kit (`assets/world_vn/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.1.
-Verifies ALL 57 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas, <= 30.00 MB VRAM)
-and ALL 161 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit,
+Verifies ALL 59 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas + 2 Bon Nuoc Regional Trim/QCVN, <= 30.00 MB VRAM)
+and ALL 169 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit,
 total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16), and foliage `meshes/generate_lods=false`.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
@@ -92,6 +92,9 @@ EXPECTED_TEX_DIMS = {
     "vn_detail_micro_normal.png":            256,
     # v0.2.7 ADR-0008 Rev 6.1 TOE3 Roadside Verge Grass & Weed Cutout Atlas (1 Square PoT RGBA PNG, alpha_dilated)
     "vn_verge_grass_atlas_rgba.png":         512,
+    # v0.2.8 seg_02_km02 Nga Tu Bon Nuoc Regional Trim-Sheet & QCVN 41:2019 Sign Atlas (2 Square PoT JPEGs, 0 brands)
+    "vn_bonnuoc_architectural_trim_albedo.jpg": 512,
+    "vn_bonnuoc_qcvn_signs_albedo.jpg":         512,
 }
 
 ALPHA_DILATED_TEX = {
@@ -293,6 +296,16 @@ EXPECTED_GLBS = {
     "foliage/grass_vn_toe3_verge_tuft_a.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
     "foliage/grass_vn_toe3_verge_tuft_b.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
     "foliage/shrub_vn_toe3_verge_weed_c.glb":            {"min_tris": 24,  "max_tris": 140, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
+
+    # --- v0.2.8 seg_02_bienhoa_daugay KM 02 (NGA TU BON NUOC) TARGETED TOE3 KIT: 8 NEW GLBs (+2 Regional 512 PBRs) ---
+    "heroes/hero_bon_nuoc_water_tower.glb":              {"max_tris": 1800, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "heroes/hero_bon_nuoc_reservoir_drum.glb":           {"max_tris": 1400, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "heroes/hero_kcn_bh2_mushroom_tower.glb":            {"max_tris": 1100, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "heroes/hero_bon_nuoc_showroom_se.glb":              {"max_tris": 2600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "heroes/hero_bon_nuoc_ne_park_gateway.glb":          {"max_tris": 1600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "buildings/kit_toe3_bon_nuoc_shophouse_3f.glb":      {"max_tris": 1600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "props/prop_vn_gantry_bon_nuoc_qcvn.glb":            {"max_tris": 1400, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "foliage/shrub_vn_toe3_conical_topiary.glb":         {"max_tris": 380, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.95, "spherical_min_dot": 0.85, "require_color_0": True, "require_baked_ao": True, "stage": 9},
 }
 
 
@@ -635,7 +648,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 9 seg_02_km01 & Verge) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 & Verge) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -1056,7 +1069,19 @@ def main() -> int:
                 errors.append(f"[CLEAR] KCN BH2 Arch Gate central pier width {center_half_w*2:.2f}m > 1.80m cap!")
             if min_clear < 6.40:
                 errors.append(f"[CLEAR] KCN BH2 Arch Gate overhead clearance {min_clear:.2f}m < 6.40m (L={min_clear_l:.2f}m, R={min_clear_r:.2f}m)")
-            extra_note = f" | dual_bays>=8.9m pier_W={center_half_w*2:.2f}m clear_H={min_clear:.2f}m"
+            extra_note += f" | dual_bays>=8.9m pier_W={center_half_w*2:.2f}m clear_H={min_clear:.2f}m"
+        elif rel == "props/prop_vn_gantry_bon_nuoc_qcvn.glb":
+            span_w = ax[1] - ax[0]
+            if abs(span_w - 27.60) > 0.30:
+                errors.append(f"[GANTRY] Bon Nuoc QCVN Gantry width {span_w:.2f}m != 27.60m")
+            blockers = [p for p in pts if abs(p[0]) < 12.80 and p[1] < 6.60]
+            over = [p[1] for p in pts if abs(p[0]) <= 12.20]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Bon Nuoc QCVN Gantry drive-through |X|<12.80 Y<6.60 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.60:
+                errors.append(f"[CLEAR] Bon Nuoc QCVN Gantry overhead clearance {min_clear:.2f}m < 6.60m")
+            extra_note += f" | span_W={span_w:.1f}m clear_W>=24.4m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1089,7 +1114,7 @@ def main() -> int:
     s7_mb = s7_bytes / (1024.0 * 1024.0)
     s8_mb = s8_bytes / (1024.0 * 1024.0)
     s9_mb = s9_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7 seg_02_km01 World Kit Payload Summary ===")
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 World Kit Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -1100,7 +1125,7 @@ def main() -> int:
         f"v0.2.2 Urban 8 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 4,000) | "
         f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
         f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
-        f"v0.2.7 seg_02_km01 & Verge 9 GLBs: {s9_mb:.2f} MB <= 1.20 MB ({s9_tris:,d} tris <= 7,000) | "
+        f"v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs: {s9_mb:.2f} MB <= 2.40 MB ({s9_tris:,d} tris <= 18,000) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -1131,10 +1156,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.6 TOE3 5 GLBs total {s8_tris:,d} tris exceeds 2,200 cap!")
     if s8_mb > 0.80:
         errors.append(f"[SIZE] v0.2.6 TOE3 5 GLBs disk {s8_mb:.2f} MB exceeds 0.80 MB cap!")
-    if s9_tris > 7000:
-        errors.append(f"[POLY] v0.2.7 seg_02_km01 & Verge 9 GLBs total {s9_tris:,d} tris exceeds 7,000 cap!")
-    if s9_mb > 1.20:
-        errors.append(f"[SIZE] v0.2.7 seg_02_km01 & Verge 9 GLBs disk {s9_mb:.2f} MB exceeds 1.20 MB cap!")
+    if s9_tris > 18000:
+        errors.append(f"[POLY] v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs total {s9_tris:,d} tris exceeds 18,000 cap!")
+    if s9_mb > 2.40:
+        errors.append(f"[SIZE] v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs disk {s9_mb:.2f} MB exceeds 2.40 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

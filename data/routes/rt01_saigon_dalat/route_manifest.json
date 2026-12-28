@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - Cầu Sông Đồng Nai - KCN Biên Hòa 1 & 2 (6.2 km)",
+  "display_name": "TP.HCM (BX Miền Đông Mới) - KCN Biên Hòa - Ngã Tư Bồn Nước (8.0 km)",
   "is_closed_loop": false,
-  "total_length_m": 6200.0,
+  "total_length_m": 8000.0,
   "default_spawn_zone": "bxmd_moi",
   "origin_gps": {
     "lat": 10.8794,
@@ -291,14 +291,25 @@
       "selectable": true
     },
     "ql1a_bien_hoa_km6": {
-      "label_vi": "QL.1A - Hành Lang Biên Hòa (Km 6)",
-      "label_en": "QL.1A - Bien Hoa Corridor (Km 6)",
+      "label_vi": "QL.1A - Hành Lang Biên Hòa (Km 6-7)",
+      "label_en": "QL.1A - Bien Hoa Corridor (Km 6-7)",
       "sector_id": "seg_02_bienhoa_daugay",
-      "s_m": 5950.0,
+      "s_m": 6920.0,
       "s_start": 5700.0,
-      "s_end": 6260.0,
+      "s_end": 7600.0,
       "lateral_offset_m": 4.5,
       "speed_limit_kmh": 70,
+      "selectable": false
+    },
+    "nga_tu_bon_nuoc": {
+      "label_vi": "Ngã Tư Bồn Nước",
+      "label_en": "Bon Nuoc Intersection",
+      "sector_id": "seg_02_bienhoa_daugay",
+      "s_m": 7940.0,
+      "s_start": 7600.0,
+      "s_end": 8060.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 60,
       "selectable": false
     }
   },
@@ -484,14 +495,44 @@
       "zone_id": "kcn_bien_hoa_seg02"
     },
     {
-      "id": "poi_seg02_km01_turnaround",
-      "kind": "terminal",
-      "label_vi": "QL.1A KCN Biên Hòa (Quay Đầu Km 6.2)",
-      "label_en": "QL.1A Bien Hoa IP (Km 6.2 Turnaround)",
-      "s_m": 6185.0,
-      "x": 4477.46,
-      "z": -3867.58,
+      "id": "poi_kcn_bh2_duong1a",
+      "kind": "pass",
+      "label_vi": "Ngã Ba Đường 1A (KCN Biên Hòa 2)",
+      "label_en": "Road 1A Junction (Bien Hoa IP 2)",
+      "s_m": 6920.0,
+      "x": 5032.68,
+      "z": -4350.4,
       "zone_id": "ql1a_bien_hoa_km6"
+    },
+    {
+      "id": "poi_thap_nuoc_nam",
+      "kind": "pass",
+      "label_vi": "Tháp Nước Hình Nấm KCN Biên Hòa 2",
+      "label_en": "Bien Hoa IP 2 Mushroom Water Tower",
+      "s_m": 7380.0,
+      "x": 5397.68,
+      "z": -4643.75,
+      "zone_id": "ql1a_bien_hoa_km6"
+    },
+    {
+      "id": "poi_nga_tu_bon_nuoc",
+      "kind": "hazard",
+      "label_vi": "Ngã Tư Bồn Nước (Hàn Thuyên - Đường 17A)",
+      "label_en": "Bon Nuoc Intersection (Han Thuyen - Road 17A)",
+      "s_m": 7940.0,
+      "x": 5598.22,
+      "z": -5185.85,
+      "zone_id": "nga_tu_bon_nuoc"
+    },
+    {
+      "id": "poi_seg02_km02_turnaround",
+      "kind": "terminal",
+      "label_vi": "Ngã Tư Bồn Nước (Quay Đầu Km 8.0)",
+      "label_en": "Bon Nuoc Intersection (Km 8.0 Turnaround)",
+      "s_m": 7990.0,
+      "x": 5609.71,
+      "z": -5234.51,
+      "zone_id": "nga_tu_bon_nuoc"
     }
   ],
   "control_points": [
@@ -2592,9 +2633,9 @@
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3791.96,
+      "x": 3791.95,
       "y": 9.34,
-      "z": -3217.05,
+      "z": -3217.04,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
@@ -2624,17 +2665,17 @@
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3849.99,
+      "x": 3849.98,
       "y": 9.61,
-      "z": -3272.12,
+      "z": -3272.11,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3864.5,
+      "x": 3864.49,
       "y": 9.68,
-      "z": -3285.89,
+      "z": -3285.88,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
@@ -2648,7 +2689,7 @@
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3893.51,
+      "x": 3893.5,
       "y": 9.82,
       "z": -3313.42,
       "width_m": 22.6,
@@ -2656,332 +2697,1052 @@
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3908.02,
+      "x": 3908.01,
       "y": 9.89,
-      "z": -3327.19,
+      "z": -3327.18,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3922.53,
+      "x": 3922.52,
       "y": 9.95,
-      "z": -3340.96,
+      "z": -3340.95,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3937.04,
+      "x": 3937.03,
       "y": 10.02,
-      "z": -3354.73,
+      "z": -3354.72,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3951.54,
+      "x": 3951.53,
       "y": 10.09,
-      "z": -3368.49,
+      "z": -3368.48,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3966.05,
+      "x": 3966.04,
       "y": 10.16,
-      "z": -3382.26,
+      "z": -3382.25,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3980.56,
+      "x": 3980.55,
       "y": 10.23,
-      "z": -3396.03,
+      "z": -3396.02,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 3995.07,
+      "x": 3995.06,
       "y": 10.3,
-      "z": -3409.8,
+      "z": -3409.79,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4009.58,
+      "x": 4009.56,
       "y": 10.37,
-      "z": -3423.57,
+      "z": -3423.55,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4024.08,
+      "x": 4024.07,
       "y": 10.43,
-      "z": -3437.33,
+      "z": -3437.32,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4038.59,
+      "x": 4038.58,
       "y": 10.5,
-      "z": -3451.1,
+      "z": -3451.09,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4053.1,
+      "x": 4053.08,
       "y": 10.57,
-      "z": -3464.87,
+      "z": -3464.85,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4067.61,
+      "x": 4067.59,
       "y": 10.64,
-      "z": -3478.64,
+      "z": -3478.62,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4082.12,
+      "x": 4082.1,
       "y": 10.71,
-      "z": -3492.41,
+      "z": -3492.39,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4096.62,
+      "x": 4096.61,
       "y": 10.78,
-      "z": -3506.17,
+      "z": -3506.16,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4111.13,
+      "x": 4111.11,
       "y": 10.85,
-      "z": -3519.94,
+      "z": -3519.92,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4125.64,
+      "x": 4125.62,
       "y": 10.91,
-      "z": -3533.71,
+      "z": -3533.69,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "kcn_bien_hoa_seg02"
     },
     {
-      "x": 4140.15,
+      "x": 4140.13,
       "y": 10.98,
-      "z": -3547.48,
+      "z": -3547.46,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4154.66,
+      "x": 4154.63,
       "y": 11.05,
-      "z": -3561.25,
+      "z": -3561.23,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4169.16,
+      "x": 4169.14,
       "y": 11.12,
-      "z": -3575.01,
+      "z": -3574.99,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4183.67,
+      "x": 4183.65,
       "y": 11.19,
-      "z": -3588.78,
+      "z": -3588.76,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4198.18,
+      "x": 4198.16,
       "y": 11.26,
-      "z": -3602.55,
+      "z": -3602.53,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4212.69,
+      "x": 4212.66,
       "y": 11.33,
-      "z": -3616.32,
+      "z": -3616.29,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4227.2,
+      "x": 4227.17,
       "y": 11.39,
-      "z": -3630.09,
+      "z": -3630.06,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4241.7,
+      "x": 4241.68,
       "y": 11.46,
-      "z": -3643.85,
+      "z": -3643.83,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4256.21,
+      "x": 4256.18,
       "y": 11.53,
-      "z": -3657.62,
+      "z": -3657.6,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4270.72,
+      "x": 4270.69,
       "y": 11.6,
-      "z": -3671.39,
+      "z": -3671.36,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4285.23,
+      "x": 4285.2,
       "y": 11.67,
-      "z": -3685.16,
+      "z": -3685.13,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4299.74,
+      "x": 4299.71,
       "y": 11.73,
-      "z": -3698.93,
+      "z": -3698.9,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4314.24,
+      "x": 4314.21,
       "y": 11.8,
-      "z": -3712.69,
+      "z": -3712.66,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4328.75,
+      "x": 4328.72,
       "y": 11.87,
-      "z": -3726.46,
+      "z": -3726.43,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4343.26,
+      "x": 4343.23,
       "y": 11.93,
-      "z": -3740.23,
+      "z": -3740.2,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4357.77,
+      "x": 4357.73,
       "y": 12.0,
-      "z": -3754.0,
+      "z": -3753.97,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4372.28,
+      "x": 4372.24,
       "y": 12.07,
-      "z": -3767.77,
+      "z": -3767.73,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4386.78,
+      "x": 4386.75,
       "y": 12.13,
-      "z": -3781.53,
+      "z": -3781.5,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4401.29,
+      "x": 4401.26,
       "y": 12.2,
-      "z": -3795.3,
+      "z": -3795.27,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4415.8,
+      "x": 4415.76,
       "y": 12.27,
-      "z": -3809.07,
+      "z": -3809.04,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4430.31,
+      "x": 4430.27,
       "y": 12.33,
-      "z": -3822.84,
+      "z": -3822.8,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4444.82,
+      "x": 4444.78,
       "y": 12.4,
-      "z": -3836.61,
+      "z": -3836.57,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4459.32,
+      "x": 4459.29,
       "y": 12.47,
-      "z": -3850.37,
+      "z": -3850.34,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4473.83,
+      "x": 4473.79,
       "y": 12.53,
-      "z": -3864.14,
+      "z": -3864.1,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
     },
     {
-      "x": 4488.34,
+      "x": 4488.3,
       "y": 12.6,
-      "z": -3877.91,
+      "z": -3877.87,
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4502.85,
+      "y": 12.64,
+      "z": -3891.68,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4517.35,
+      "y": 12.68,
+      "z": -3905.44,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4531.86,
+      "y": 12.72,
+      "z": -3919.21,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4546.37,
+      "y": 12.76,
+      "z": -3932.98,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4560.88,
+      "y": 12.8,
+      "z": -3946.74,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4575.39,
+      "y": 12.84,
+      "z": -3960.51,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4589.89,
+      "y": 12.88,
+      "z": -3974.28,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4604.4,
+      "y": 12.92,
+      "z": -3988.04,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4618.91,
+      "y": 12.96,
+      "z": -4001.81,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4633.42,
+      "y": 13.0,
+      "z": -4015.58,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4647.93,
+      "y": 13.04,
+      "z": -4029.34,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4662.43,
+      "y": 13.08,
+      "z": -4043.11,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4676.94,
+      "y": 13.12,
+      "z": -4056.88,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4691.45,
+      "y": 13.16,
+      "z": -4070.64,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4705.96,
+      "y": 13.2,
+      "z": -4084.41,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4720.46,
+      "y": 13.24,
+      "z": -4098.18,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4734.97,
+      "y": 13.28,
+      "z": -4111.94,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4749.48,
+      "y": 13.32,
+      "z": -4125.71,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4763.99,
+      "y": 13.36,
+      "z": -4139.48,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4778.5,
+      "y": 13.4,
+      "z": -4153.24,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4793.0,
+      "y": 13.44,
+      "z": -4167.01,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4807.51,
+      "y": 13.48,
+      "z": -4180.78,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4822.02,
+      "y": 13.52,
+      "z": -4194.54,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4836.53,
+      "y": 13.56,
+      "z": -4208.31,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4851.03,
+      "y": 13.6,
+      "z": -4222.08,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4865.54,
+      "y": 13.64,
+      "z": -4235.84,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4880.05,
+      "y": 13.68,
+      "z": -4249.61,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4894.56,
+      "y": 13.72,
+      "z": -4263.38,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4909.07,
+      "y": 13.76,
+      "z": -4277.15,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4923.57,
+      "y": 13.8,
+      "z": -4290.91,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4938.08,
+      "y": 13.84,
+      "z": -4304.68,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4952.59,
+      "y": 13.88,
+      "z": -4318.45,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4967.1,
+      "y": 13.92,
+      "z": -4332.21,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4981.6,
+      "y": 13.96,
+      "z": -4345.98,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 4996.1,
+      "y": 14.0,
+      "z": -4359.76,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5010.58,
+      "y": 14.04,
+      "z": -4373.55,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5025.03,
+      "y": 14.08,
+      "z": -4387.38,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5039.46,
+      "y": 14.12,
+      "z": -4401.23,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5053.87,
+      "y": 14.16,
+      "z": -4415.1,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5068.28,
+      "y": 14.2,
+      "z": -4428.97,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5082.69,
+      "y": 14.24,
+      "z": -4442.84,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5097.1,
+      "y": 14.28,
+      "z": -4456.71,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5111.51,
+      "y": 14.32,
+      "z": -4470.57,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5125.92,
+      "y": 14.36,
+      "z": -4484.44,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5140.33,
+      "y": 14.4,
+      "z": -4498.31,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5154.74,
+      "y": 14.44,
+      "z": -4512.18,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5169.15,
+      "y": 14.48,
+      "z": -4526.05,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5183.57,
+      "y": 14.52,
+      "z": -4539.91,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5198.01,
+      "y": 14.56,
+      "z": -4553.74,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5212.49,
+      "y": 14.6,
+      "z": -4567.54,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5227.01,
+      "y": 14.64,
+      "z": -4581.3,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5241.54,
+      "y": 14.68,
+      "z": -4595.04,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5256.07,
+      "y": 14.72,
+      "z": -4608.79,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5270.54,
+      "y": 14.76,
+      "z": -4622.59,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5284.86,
+      "y": 14.8,
+      "z": -4636.55,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5298.82,
+      "y": 14.84,
+      "z": -4650.87,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5312.44,
+      "y": 14.88,
+      "z": -4665.52,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5325.86,
+      "y": 14.92,
+      "z": -4680.35,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5339.14,
+      "y": 14.96,
+      "z": -4695.3,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5352.27,
+      "y": 15.0,
+      "z": -4710.39,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5365.15,
+      "y": 15.04,
+      "z": -4725.69,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5377.72,
+      "y": 15.08,
+      "z": -4741.24,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5389.98,
+      "y": 15.12,
+      "z": -4757.04,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5401.95,
+      "y": 15.16,
+      "z": -4773.07,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5413.68,
+      "y": 15.2,
+      "z": -4789.26,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5425.17,
+      "y": 15.24,
+      "z": -4805.63,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5436.4,
+      "y": 15.28,
+      "z": -4822.18,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5447.3,
+      "y": 15.32,
+      "z": -4838.95,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5457.86,
+      "y": 15.36,
+      "z": -4855.93,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5468.15,
+      "y": 15.4,
+      "z": -4873.09,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ql1a_bien_hoa_km6"
+    },
+    {
+      "x": 5478.23,
+      "y": 15.44,
+      "z": -4890.36,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5488.04,
+      "y": 15.48,
+      "z": -4907.79,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5497.62,
+      "y": 15.52,
+      "z": -4925.34,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5507.01,
+      "y": 15.56,
+      "z": -4943.0,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5516.18,
+      "y": 15.6,
+      "z": -4960.78,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5524.96,
+      "y": 15.64,
+      "z": -4978.74,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5533.24,
+      "y": 15.68,
+      "z": -4996.95,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5541.07,
+      "y": 15.72,
+      "z": -5015.35,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5548.57,
+      "y": 15.76,
+      "z": -5033.89,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5555.89,
+      "y": 15.8,
+      "z": -5052.5,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5563.0,
+      "y": 15.84,
+      "z": -5071.2,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5569.79,
+      "y": 15.88,
+      "z": -5090.01,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5576.19,
+      "y": 15.92,
+      "z": -5108.96,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5582.17,
+      "y": 15.96,
+      "z": -5128.04,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5587.73,
+      "y": 16.0,
+      "z": -5147.25,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5593.07,
+      "y": 16.04,
+      "z": -5166.53,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5598.22,
+      "y": 16.08,
+      "z": -5185.85,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5603.1,
+      "y": 16.12,
+      "z": -5205.25,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5607.61,
+      "y": 16.16,
+      "z": -5224.73,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5611.78,
+      "y": 16.2,
+      "z": -5244.29,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "nga_tu_bon_nuoc"
     }
   ],
   "sectors": [
@@ -3017,7 +3778,7 @@
       "id": "seg_02_bienhoa_daugay",
       "index": 1,
       "s_start_m": 5200.0,
-      "s_end_m": 6200.0,
+      "s_end_m": 8000.0,
       "data_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02_bienhoa_daugay.json",
       "json_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02_bienhoa_daugay.json",
       "baked_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_02_bienhoa_daugay.scn",
@@ -3041,21 +3802,21 @@
         "width_m": 22.6
       },
       "connector_out": {
-        "node_id": "n_ml_6200",
-        "edge_id": "ml_ql1a_bh_km01",
-        "s_m": 6200.0,
+        "node_id": "n_ml_8000",
+        "edge_id": "ml_ql1a_bh_km02",
+        "s_m": 8000.0,
         "pos": [
-          4488.34,
-          12.6,
-          -3877.91
+          5611.784,
+          16.2,
+          -5244.295
         ],
         "tangent": [
-          0.7254,
+          0.2102,
           0.0,
-          -0.6884
+          -0.9777
         ],
-        "yaw_rad": -0.8116,
-        "yaw_deg": -46.5,
+        "yaw_rad": -0.2117,
+        "yaw_deg": -12.13,
         "profile": "express_6lane",
         "width_m": 22.6
       }

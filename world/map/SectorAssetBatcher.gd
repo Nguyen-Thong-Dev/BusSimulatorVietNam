@@ -1,6 +1,6 @@
 extends RefCounted
-# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), TOE3 Tint/COLOR_0/Detail-Normal & Tiered Night Lamps (v0.2.7).
-# Consumes 161 Rev 6.1 GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
+# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), TOE3 Tint/COLOR_0/Detail-Normal & Tiered Night Lamps (v0.2.8).
+# Consumes 169 Rev 6.1 GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
@@ -9,7 +9,7 @@ const MAX_POOLED_NIGHT_LAMPS: int = 3; const VIS_RANGE_HIGHRISE_M: float = 900.0
 const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 360.0; const VIS_RANGE_BUILDINGS_M: float = 325.0; const VIS_RANGE_TALL_ASSET_M: float = 290.0; const VIS_RANGE_FINE_ASSET_M: float = 175.0
 const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = ["belt3", "alley_shophouse_row", "belt2_neighborhood_block", "forest_vn_hill_grove", "riverbank_treeline_grove", "utility_pole", "lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single", "parking_car_sedan", "port_trailer_convoy", "motorbike_row", "sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil", "shrub_", "flower_", "grass_vn_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole"]
 const SHADOW_NEVER_KEYWORDS: PackedStringArray = ["belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "grass_vn_", "alley_shophouse", "river_barge", "buoy", "motorbike", "cafe_set", "planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall", "sign_ped", "sign_urban", "clearance_sign", "billboard_frame", "billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm"]
-const SHADOW_HIGH_KEYWORDS: PackedStringArray = ["shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "fuel_canopy", "toll_canopy", "port_office", "container_stack", "service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "bus_stop_shelter"]
+const SHADOW_HIGH_KEYWORDS: PackedStringArray = ["shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "fuel_canopy", "toll_canopy", "port_office", "container_stack", "service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "gantry_bon_nuoc", "bus_stop_shelter"]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
 const ASSET_CATALOG: Dictionary = _Catalog.ASSET_CATALOG; const HERO_GLB_MAP: Dictionary = _Catalog.HERO_GLB_MAP; const HERO_ALIASES: Dictionary = _Catalog.HERO_ALIASES; const BATCH_GLB_MAP: Dictionary = _Catalog.BATCH_GLB_MAP
 var lamp_positions: PackedVector3Array = PackedVector3Array()
@@ -71,12 +71,14 @@ func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dicti
 		var poi: Node3D = null
 		if not glb_path.is_empty() and ResourceLoader.exists(glb_path):
 			var packed: Resource = ResourceLoader.load(glb_path)
-			if packed is PackedScene:
-				var inst: Node = (packed as PackedScene).instantiate()
-				if inst is Node3D: poi = inst as Node3D
+			var inst: Node = (packed as PackedScene).instantiate() if packed is PackedScene else null
+			if inst is Node3D: poi = inst as Node3D
+			elif inst != null: inst.free()
 		if poi == null: poi = _build_fallback_hero(kind, road_mats)
 		poi.name = "HeroPOI_%d_%s" % [i, kind if not kind.is_empty() else "landmark"]; poi.transform = xf
-		_enable_vertex_color_on_node(poi); _set_node_lod(poi, _resolve_hero_lod(kind)); hero_root.add_child(poi)
+		_enable_vertex_color_on_node(poi)
+		if kind.contains("bon_nuoc") or kind.contains("kcn_bh2_mushroom") or bool(hd.get("use_detail_normal", false)): _apply_detail_normal_on_node(poi)
+		_set_node_lod(poi, _resolve_hero_lod(kind)); hero_root.add_child(poi)
 		stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
 		var haabb: AABB = _compute_node_aabb(poi); plinths.add_footprint(xf, haabb, dem, kind)
 		_add_hero_colliders(col_body, kind, xf, hd, haabb); _append_hero_lamps(kind, xf)
@@ -107,7 +109,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"):
 			road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
 		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
-		if not is_fol and (atype.begins_with("kit_toe3_") or _batch_uses_detail_normal(items)): apply_shared_detail_normal(mesh)
+		if not is_fol and (atype.begins_with("kit_toe3_") or (not atype.begins_with("prop_") and (atype.contains("bon_nuoc") or atype.contains("kcn_bh2_mushroom"))) or _batch_uses_detail_normal(items)): apply_shared_detail_normal(mesh)
 		if is_tinted or _mesh_has_color_array(mesh): _enable_vertex_color_albedo(mesh, not is_tinted, true)
 		var t_lo: float = 0.72 if is_fol else 0.80; var t_hi: float = 1.18 if is_fol else 1.12
 		var maabb: AABB = mesh.get_aabb()
@@ -440,14 +442,15 @@ static func _enable_vertex_color_albedo(mesh: Mesh, require_color_stream: bool =
 		var dup: BaseMaterial3D = _vcol_dup_mat(mesh.surface_get_material(si), (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else "", skip_glass)
 		if dup != null: mesh.surface_set_material(si, dup)
 static func _enable_vertex_color_on_node(node: Node) -> void:
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		if _mesh_has_color_array(mi.mesh):
-			var dup_mesh: Mesh = mi.mesh.duplicate() as Mesh
-			if dup_mesh != null:
-				_enable_vertex_color_albedo(dup_mesh, true, true)
-				mi.mesh = dup_mesh
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and _mesh_has_color_array((node as MeshInstance3D).mesh):
+		var mi: MeshInstance3D = node as MeshInstance3D; var dm: Mesh = mi.mesh.duplicate() as Mesh
+		if dm != null: _enable_vertex_color_albedo(dm, true, true); mi.mesh = dm
 	for ch: Node in node.get_children(): _enable_vertex_color_on_node(ch)
+func _apply_detail_normal_on_node(node: Node) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi: MeshInstance3D = node as MeshInstance3D; var dm: Mesh = mi.mesh.duplicate() as Mesh
+		if dm != null and apply_shared_detail_normal(dm) > 0: mi.mesh = dm
+	for ch: Node in node.get_children(): _apply_detail_normal_on_node(ch)
 static func _batch_has_tints(items: Array) -> bool:
 	for iv: Variant in items:
 		if iv is Dictionary and (iv as Dictionary).get("tint_rgb", null) is Array and ((iv as Dictionary)["tint_rgb"] as Array).size() >= 3: return true

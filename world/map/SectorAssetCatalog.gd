@@ -1,12 +1,12 @@
 extends RefCounted
 
-# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.7 TOE3 Modular & Foliage Kit, ADR-0008 Rev 6.1).
-# Holds all 161 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 + 6 v0.2.7 seg_02 TOE3 + 3 Rev 6.1 Verge Grass),
+# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.8 seg_02 Km 02 Bon Nuoc TOE3 Kit, ADR-0008 Rev 6.1).
+# Holds all 169 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 + 6 v0.2.7 seg_02_km01 TOE3 + 3 Rev 6.1 Verge Grass + 8 v0.2.8 seg_02_km02),
 # hero shorthand aliases, legacy batch fallbacks, DEM hero pad radii, static collider/lamp/VIS rules.
 
-# Complete 161-asset Photorealistic World VN GLB Catalog
+# Complete 169-asset Photorealistic World VN GLB Catalog
 const ASSET_CATALOG: Dictionary = {
-	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) + seg_02 (1) = 44 ---
+	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) + seg_02_km01 (1) + seg_02_km02 (5) = 49 ---
 	"hero_bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
 	"hero_bxmd_gate": "res://assets/world_vn/landmarks/hero_bxmd_gate.glb",
 	"hero_metro_suoi_tien": "res://assets/world_vn/landmarks/hero_metro_suoi_tien.glb",
@@ -51,7 +51,12 @@ const ASSET_CATALOG: Dictionary = {
 	"hero_vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
 	"hero_kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
 	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
-	# --- Buildings: Stage 1-5 + v0.2.2 (56) + Modular/KCN TOE3 (6) = 62 ---
+	"hero_bon_nuoc_water_tower": "res://assets/world_vn/heroes/hero_bon_nuoc_water_tower.glb",
+	"hero_bon_nuoc_reservoir_drum": "res://assets/world_vn/heroes/hero_bon_nuoc_reservoir_drum.glb",
+	"hero_kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
+	"hero_bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
+	"hero_bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
+	# --- Buildings: Stage 1-5 + v0.2.2 (56) + Modular/KCN/BonNuoc TOE3 (7) = 63 ---
 	"kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
 	"kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
 	"kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -108,14 +113,15 @@ const ASSET_CATALOG: Dictionary = {
 	"kit_vn_belt2_neighborhood_block": "res://assets/world_vn/buildings/kit_vn_belt2_neighborhood_block.glb",
 	"kit_vn_port_container_canyon_5h": "res://assets/world_vn/buildings/kit_vn_port_container_canyon_5h.glb",
 	"kit_vn_port_weighbridge_booth": "res://assets/world_vn/buildings/kit_vn_port_weighbridge_booth.glb",
-	# --- Modular TOE3 Building Kit: v0.2.6 (4) + seg_02_km01 TOE3 KCN (2) ---
+	# --- Modular TOE3 Building Kit: v0.2.6 (4) + seg_02_km01 TOE3 KCN (2) + seg_02_km02 (1) = 7 ---
 	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
 	"kit_toe3_roof_tin_gable": "res://assets/world_vn/modular/kit_toe3_roof_tin_gable.glb",
 	"kit_toe3_awning_corrugated": "res://assets/world_vn/modular/kit_toe3_awning_corrugated.glb",
 	"kit_toe3_balcony_rail": "res://assets/world_vn/modular/kit_toe3_balcony_rail.glb",
 	"kit_toe3_kcn_factory_wall_gate": "res://assets/world_vn/buildings/kit_toe3_kcn_factory_wall_gate.glb",
 	"kit_toe3_kcn_silo_mega_plant": "res://assets/world_vn/buildings/kit_toe3_kcn_silo_mega_plant.glb",
-	# --- Foliage: Stage 1-5 (11) + v0.2.6 TOE3 (1) + seg_02 TOE3 (2) + Rev 6.1 Verge Grass (3) = 17 ---
+	"kit_toe3_bon_nuoc_shophouse_3f": "res://assets/world_vn/buildings/kit_toe3_bon_nuoc_shophouse_3f.glb",
+	# --- Foliage: Stage 1-5 (11) + v0.2.6 TOE3 (1) + seg_02_km01 TOE3 (2) + Rev 6.1 Verge Grass (3) + seg_02_km02 TOE3 (1) = 18 ---
 	"tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
 	"tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
 	"shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -133,7 +139,8 @@ const ASSET_CATALOG: Dictionary = {
 	"grass_vn_toe3_verge_tuft_a": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_a.glb",
 	"grass_vn_toe3_verge_tuft_b": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_b.glb",
 	"shrub_vn_toe3_verge_weed_c": "res://assets/world_vn/foliage/shrub_vn_toe3_verge_weed_c.glb",
-	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) + seg_02 (1) = 38 ---
+	"shrub_vn_toe3_conical_topiary": "res://assets/world_vn/foliage/shrub_vn_toe3_conical_topiary.glb",
+	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) + seg_02_km01 (1) + seg_02_km02 (1) = 39 ---
 	"prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
 	"prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
 	"prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -172,9 +179,10 @@ const ASSET_CATALOG: Dictionary = {
 	"prop_vn_port_trailer_convoy": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb",
 	"prop_vn_underbridge_clearance_sign": "res://assets/world_vn/props/prop_vn_underbridge_clearance_sign.glb",
 	"prop_vn_hv_lattice_pylon": "res://assets/world_vn/props/prop_vn_hv_lattice_pylon.glb",
+	"prop_vn_gantry_bon_nuoc_qcvn": "res://assets/world_vn/props/prop_vn_gantry_bon_nuoc_qcvn.glb",
 }
 
-# Hero Shorthand Aliases (Stage 1 + Stage 2 + Stage 3 + Stage 4 + Stage 5)
+# Hero Shorthand Aliases (Stage 1..5 + seg_02 Km 01..02)
 const HERO_GLB_MAP: Dictionary = {
 	"bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
 	"bxmd_gate": "res://assets/world_vn/landmarks/hero_bxmd_gate.glb",
@@ -223,6 +231,11 @@ const HERO_GLB_MAP: Dictionary = {
 	"kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
 	"kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
 	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
+	"bon_nuoc_water_tower": "res://assets/world_vn/heroes/hero_bon_nuoc_water_tower.glb",
+	"bon_nuoc_reservoir_drum": "res://assets/world_vn/heroes/hero_bon_nuoc_reservoir_drum.glb",
+	"kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
+	"bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
+	"bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
 }
 const HERO_ALIASES: Dictionary = HERO_GLB_MAP
 
@@ -238,8 +251,10 @@ const BATCH_GLB_MAP: Dictionary = {
 	"qcvn_sign_steep": "res://assets/models/props/prop_qcvn_sign_steep.glb",
 }
 
-# DEM Terrain Flattening Pad Rules [substring_match, radius_m] (Stage 1..5 Heroes)
+# DEM Terrain Flattening Pad Rules [substring_match, radius_m] (Stage 1..5 + seg_02 Heroes)
 const HERO_PAD_RULES: Array = [
+	["bon_nuoc_water_tower", 16.0], ["bon_nuoc_reservoir_drum", 18.0], ["kcn_bh2_mushroom_tower", 14.0],
+	["bon_nuoc_showroom_se", 28.0], ["bon_nuoc_ne_park_gateway", 20.0],
 	["kcn_bienhoa2_arch_gate", 20.0],
 	["tram_xang_bienhoa_dong", 20.0], ["tram_dung_bienhoa", 22.0], ["vungtau_roundabout_park", 19.0],
 	["bienhoa_wave_glass_tower", 24.0], ["bienhoa_plaza_wing", 28.0], ["vungtau_office_tower_nw", 18.0],
@@ -270,7 +285,7 @@ const NO_COLLIDER_KEYWORDS: PackedStringArray = [
 	"port_quay_bollard_fender", "port_cargo_stack", "port_trailer_convoy",
 	"port_weighbridge_booth",
 	"kit_toe3_awning_corrugated", "kit_toe3_balcony_rail", "kit_toe3_roof_tin_gable",
-	"grass_vn_",
+	"grass_vn_", "gantry_bon_nuoc_qcvn",
 ]
 const BATCH_SKIP_COLLIDER_KEYWORDS: PackedStringArray = [
 	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane", "grass_vn_",
@@ -302,6 +317,10 @@ const VIS_RANGE_OVERRIDES: Array = [
 	["prop_vn_hv_lattice_pylon", 560.0], ["kit_toe3_", 300.0],
 	["tree_vn_toe3_spherical_canopy", 290.0], ["tree_vn_toe3_", 290.0],
 	["grass_vn_toe3_", 96.0], ["shrub_vn_toe3_verge_", 102.0],
+	["bon_nuoc_water_tower", 720.0], ["kcn_bh2_mushroom_tower", 720.0],
+	["bon_nuoc_reservoir_drum", 580.0], ["bon_nuoc_showroom_se", 560.0],
+	["bon_nuoc_ne_park_gateway", 520.0], ["gantry_bon_nuoc_qcvn", 520.0],
+	["shrub_vn_toe3_conical_topiary", 180.0],
 ]
 const VIS_RANGE_HERO_RULES: Array = [
 	["westbank_twin_towers", 900.0], ["metro_suoi_tien", 720.0],
@@ -350,6 +369,9 @@ const CUSTOM_CYL_COLLIDERS: Array = [
 
 # Solid AABB-Fitted Landmark Hero Box Specs: [substring, fallback_size]
 const HERO_AABB_BOX_SPECS: Array = [
+	["bon_nuoc_water_tower", Vector3(10.0, 22.0, 10.0)], ["bon_nuoc_reservoir_drum", Vector3(16.0, 10.0, 16.0)],
+	["kcn_bh2_mushroom_tower", Vector3(8.0, 26.0, 8.0)], ["bon_nuoc_showroom_se", Vector3(30.0, 12.0, 20.0)],
+	["bon_nuoc_ne_park_gateway", Vector3(18.0, 6.0, 10.0)],
 	["bienhoa_wave_glass_tower", Vector3(24.0, 24.0, 18.0)], ["bienhoa_plaza_wing", Vector3(36.0, 10.0, 18.0)],
 	["vungtau_office_tower_nw", Vector3(18.0, 20.0, 16.0)], ["ung_buou", Vector3(34.0, 18.0, 18.0)],
 	["nha_may_ngk_saigon", Vector3(34.0, 18.0, 18.0)], ["kcn_factory_blue_white", Vector3(34.0, 18.0, 18.0)],
@@ -360,6 +382,7 @@ const HERO_AABB_BOX_SPECS: Array = [
 
 # Pooled Shadowless Night Accent Lamp Offsets per Hero: [substring, [Vector3 local_pos, ...]]
 const HERO_LAMP_RULES: Array = [
+	["bon_nuoc_ne_park_gateway", [Vector3(0.0, 5.2, 4.0)]],
 	["kcn_bienhoa2_arch_gate", [Vector3(-5.5, 7.0, 0.0), Vector3(5.5, 7.0, 0.0)]],
 	["tram_xang_bienhoa_dong", [Vector3(-6.0, 5.2, -3.8), Vector3(0.0, 5.2, -3.8), Vector3(6.0, 5.2, -3.8)]],
 	["tram_dung_bienhoa", [Vector3(-7.0, 5.2, -3.5), Vector3(0.0, 5.2, -3.5), Vector3(7.0, 5.2, -3.5)]],

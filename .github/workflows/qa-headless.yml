@@ -31,7 +31,7 @@ jobs:
       - name: Verify Official Primary Bus Asset & Staging Hygiene (vn_bluesky_45)
         run: python3 tools/pipeline/verify_bus_asset.py
 
-      - name: Verify World VN Photorealistic & TOE3 Asset Kit (57 PBRs + 161 GLBs, Rev 6.1)
+      - name: Verify World VN Photorealistic & TOE3 Asset Kit (59 PBRs + 169 GLBs, Rev 6.1)
         run: python3 tools/blender/world_vn/verify_world_vn_assets.py
 
       - name: Validate Asset-Only DLC Pack Builder
@@ -46,74 +46,77 @@ jobs:
       - name: Import Godot Project Headless
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
-      - name: "[1/24] Run Core Smoke Suite (ADR-0007 Fast Tier)"
+      - name: "[1/25] Run Core Smoke Suite (ADR-0007 Fast Tier)"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/smoke/test_core_smoke.gd
 
-      - name: "[2/24] Run Domain Suite: DLC Manager & Content Registry"
+      - name: "[2/25] Run Domain Suite: DLC Manager & Content Registry"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_dlc_registry.gd
 
-      - name: "[3/24] Run Domain Suite: Thin Facade Architecture Parity"
+      - name: "[3/25] Run Domain Suite: Thin Facade Architecture Parity"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_architecture_facades.gd
 
-      - name: "[4/24] Run Wave 0 Studio Boot Smoke Gate"
+      - name: "[4/25] Run Wave 0 Studio Boot Smoke Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave0_studio_boot.gd
 
-      - name: "[5/24] Run Wave 1 v0.1.12 BlueSky 45 Physics & Cockpit Audit Gate"
+      - name: "[5/25] Run Wave 1 v0.1.12 BlueSky 45 Physics & Cockpit Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave1_v0112_bluesky_physics.gd
 
-      - name: "[6/24] Run Wave 2 v0.1.13 Truckers of Europe 3 Graphics Audit Gate"
+      - name: "[6/25] Run Wave 2 v0.1.13 Truckers of Europe 3 Graphics Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave2_v0113_toe3_graphics.gd
 
-      - name: "[7/24] Run Wave 3 v0.1.15 Heavy-Coach Physics & ECAS Air-Ride Audit Gate"
+      - name: "[7/25] Run Wave 3 v0.1.15 Heavy-Coach Physics & ECAS Air-Ride Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave3_v0115_heavy_physics.gd
 
-      - name: "[8/24] Run Wave 4 v0.1.16 BUSSID UI Overhaul, 2.5D Garage & Bilingual Audit Gate"
+      - name: "[8/25] Run Wave 4 v0.1.16 BUSSID UI Overhaul, 2.5D Garage & Bilingual Audit Gate"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/audit/test_wave4_v0116_ui_overhaul.gd
 
-      - name: "[9/24] Run Domain Suite: v0.1.18 Mobile UI/UX Pro Redesign & Ergonomics"
+      - name: "[9/25] Run Domain Suite: v0.1.18 Mobile UI/UX Pro Redesign & Ergonomics"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_ui_v0118_mobile_redesign.gd
 
-      - name: "[10/24] Run Domain Suite: v0.1.19 Camera, Seat/Mirrors, Mobile Sizing & Physics"
+      - name: "[10/25] Run Domain Suite: v0.1.19 Camera, Seat/Mirrors, Mobile Sizing & Physics"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0119_camera_physics_ui.gd
 
-      - name: "[11/24] Run Domain Suite: v0.1.20 Cockpit Realism PBR & Calibrator Preservation"
+      - name: "[11/25] Run Domain Suite: v0.1.20 Cockpit Realism PBR & Calibrator Preservation"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0120_cockpit_realism.gd
 
-      - name: "[12/24] Run Domain Suite: v0.1.21 Core Driving Realism, Tech Debt & Mobile Lifecycle"
+      - name: "[12/25] Run Domain Suite: v0.1.21 Core Driving Realism, Tech Debt & Mobile Lifecycle"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0121_core_driving_lifecycle.gd
 
-      - name: "[13/24] Run Domain Suite: v0.1.22 Scrollable Settings, Dynamic Day/Night & DLC UI"
+      - name: "[13/25] Run Domain Suite: v0.1.22 Scrollable Settings, Dynamic Day/Night & DLC UI"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0122_settings_daynight_dlc.gd
 
-      - name: "[14/24] Run Domain Suite: v0.1.23 Onboarding Hints, Photo Mode, Full Route Map & QCVN Speed Sign"
+      - name: "[14/25] Run Domain Suite: v0.1.23 Onboarding Hints, Photo Mode, Full Route Map & QCVN Speed Sign"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0123_onboarding_photo_map.gd
 
-      - name: "[15/24] Run Domain Suite: v0.1.24 Real-Sample Engine v4, 3 Horns, Wipers & 1P/3P Rain Audio"
+      - name: "[15/25] Run Domain Suite: v0.1.24 Real-Sample Engine v4, 3 Horns, Wipers & 1P/3P Rain Audio"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0124_audio_overhaul.gd
 
-      - name: "[16/24] Run Domain Suite: v0.1.25 UI/UX Streamline, 4-Tab Settings, Symmetric HUD & Clear Loading"
+      - name: "[16/25] Run Domain Suite: v0.1.25 UI/UX Streamline, 4-Tab Settings, Symmetric HUD & Clear Loading"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0125_ui_streamline.gd
 
-      - name: "[17/24] Run Domain Suite: v0.1.26 Electronic Menu BGM Trio, Shuffle & SoundTab Controls"
+      - name: "[17/25] Run Domain Suite: v0.1.26 Electronic Menu BGM Trio, Shuffle & SoundTab Controls"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0126_menu_bgm.gd
 
-      - name: "[18/24] Run Domain Suite: v0.1.27 Cockpit/HUD Ergonomics, Wheel Horn, DrivingTab Horn, LED Lights, Crossed-X Wipers & No-Haptic"
+      - name: "[18/25] Run Domain Suite: v0.1.27 Cockpit/HUD Ergonomics, Wheel Horn, DrivingTab Horn, LED Lights, Crossed-X Wipers & No-Haptic"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0127_cockpit_hud_ergonomics.gd
 
-      - name: "[19/24] Run Domain Suite: v0.2.0 Real-World Map Engine v2 & seg_01 TP.HCM -> Cau Dong Nai"
+      - name: "[19/25] Run Domain Suite: v0.2.0 Real-World Map Engine v2 & seg_01 TP.HCM -> Cau Dong Nai"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v020_real_map_seg01.gd
 
-      - name: "[20/24] Run Domain Suite: v0.1.28 TOE3 Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX"
+      - name: "[20/25] Run Domain Suite: v0.1.28 TOE3 Graphics, Lighting, Road Surface, Selective Shadows, World PBR & 1P Windshield FX"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v0128_toe3_graphics_pbr.gd
 
-      - name: "[21/24] Run Domain Suite: v0.2.4 Seamless Unified Terrain, Zero-Overlap Junctions & Sealed Bridges"
+      - name: "[21/25] Run Domain Suite: v0.2.4 Seamless Unified Terrain, Zero-Overlap Junctions & Sealed Bridges"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v024_seamless_terrain_junctions.gd
 
-      - name: "[22/24] Run Domain Suite: v0.2.5 Mobile FPS, Night Lighting, Mirror Isolation & seg_01 Batching"
+      - name: "[22/25] Run Domain Suite: v0.2.5 Mobile FPS, Night Lighting, Mirror Isolation & seg_01 Batching"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v025_mobile_perf_lighting.gd
 
-      - name: "[23/24] Run Domain Suite: v0.2.6 TOE3 Modular Kit, Foliage Tint, Spherical Normals & Mobile-Only DLC"
+      - name: "[23/25] Run Domain Suite: v0.2.6 TOE3 Modular Kit, Foliage Tint, Spherical Normals & Mobile-Only DLC"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_v026_toe3_dlc_pipeline.gd
 
-      - name: "[24/24] Run Domain Suite: v0.2.7 Multi-Sector rt01 seg_02_bienhoa_daugay Km 01"
+      - name: "[24/25] Run Domain Suite: v0.2.7 Multi-Sector rt01 seg_02_bienhoa_daugay Km 01"
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_seg02_km01_multisector.gd
+
+      - name: "[25/25] Run Domain Suite: v0.2.8 seg_02_bienhoa_daugay Km 02 -> Nga Tu Bon Nuoc (8.00 km)"
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --audio-driver Dummy --path . --script res://tests/domains/test_seg02_km02_bon_nuoc.gd

@@ -140,6 +140,11 @@ func set_hud_visible_for_modal(is_visible: bool) -> void:
 
 func update_route_progress(info: Dictionary) -> void:
 	_minimap.update_route_progress(info)
+	if _speed_sign != null and not info.is_empty():
+		var raw_lim: float = float(info.get("speed_limit_kmh", 0.0))
+		var edge_lim: float = raw_lim if (raw_lim > 0.0 and (bool(info.get("is_on_side_road", true)) or not _speed_sign.has_zone_limit(_minimap.zone_id))) else 0.0
+		_speed_sign.set_active_edge_speed_limit_kmh(edge_lim, _minimap.zone_id)
+		_top.speed_limit_kmh = _speed_sign.speed_limit_kmh
 	if visible: _check_and_queue_dirty_layers()
 func show_toast(msg: String, duration: float = 1.8) -> void:
 	_top.show_toast(msg, duration); _mark_dynamic_dirty()

@@ -39,7 +39,7 @@ var _main_speed: PackedFloat32Array = PackedFloat32Array()
 var _main_bridge: PackedByteArray = PackedByteArray()
 var _surf_pos: PackedVector3Array = PackedVector3Array()
 var _surf_half_w: PackedFloat32Array = PackedFloat32Array()
-var _surf_bridge: PackedByteArray = PackedByteArray()
+var _surf_bridge: PackedByteArray = PackedByteArray(); var _surf_mainline: PackedByteArray = PackedByteArray()
 var _surf_edge_idx: PackedInt32Array = PackedInt32Array()
 var _surf_grid: Dictionary = {}
 var _last_lut_idx: int = -1
@@ -56,7 +56,7 @@ func clear() -> void:
 	_main_zone = PackedStringArray(); _main_sector = PackedStringArray(); _main_edge = PackedStringArray()
 	_main_speed = PackedFloat32Array(); _main_bridge = PackedByteArray()
 	_surf_pos = PackedVector3Array(); _surf_half_w = PackedFloat32Array()
-	_surf_bridge = PackedByteArray(); _surf_edge_idx = PackedInt32Array()
+	_surf_bridge = PackedByteArray(); _surf_mainline = PackedByteArray(); _surf_edge_idx = PackedInt32Array()
 	_last_lut_idx = -1; _last_query_pos = Vector3(INF, INF, INF)
 
 func load_route_manifest(route_id: String, route_dict: Dictionary = {}) -> bool:
@@ -183,7 +183,7 @@ func get_spline_sample_at_s(s_m: float) -> Dictionary:
 func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 	var n: int = _main_pos.size()
 	if n < 2 or _total_length_m <= 0.0:
-		return {"s_m": 0.0, "lateral_m": 0.0, "zone_id": _default_spawn_zone, "zone_label_vi": "", "total_length_m": _total_length_m, "speed_limit_kmh": 60.0, "progress_ratio": 0.0, "sector_id": _sector_ids[0] if not _sector_ids.is_empty() else "", "is_on_bridge": false, "tangent": Vector3(0.0, 0.0, -1.0), "road_pos": Vector3.ZERO}
+		return {"s_m": 0.0, "lateral_m": 0.0, "zone_id": _default_spawn_zone, "zone_label_vi": "", "total_length_m": _total_length_m, "speed_limit_kmh": 60.0, "progress_ratio": 0.0, "sector_id": _sector_ids[0] if not _sector_ids.is_empty() else "", "is_on_bridge": false, "tangent": Vector3(0.0, 0.0, -1.0), "road_pos": Vector3.ZERO, "edge_id": "", "is_on_side_road": false}
 	var best_idx: int = _find_nearest_main_idx(world_pos)
 	var best_s: float = _main_s[best_idx]; var best_proj: Vector3 = _main_pos[best_idx]
 	var min_sq: float = world_pos.distance_squared_to(best_proj)
@@ -201,21 +201,27 @@ func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 	best_s = clampf(best_s, 0.0, _total_length_m)
 	var smp: Dictionary = get_spline_sample_at_s(best_s)
 	var lat_m: float = (world_pos - best_proj).dot(smp["right"] as Vector3)
-	var zone_id: String = str(smp["zone"]); var speed_lim: float = float(smp["speed_limit_kmh"]); var is_br: bool = bool(smp["is_on_bridge"])
-	if absf(lat_m) > float(smp["width_m"]) * 0.5 + 3.0:
-		var ns: Dictionary = query_nearest_drivable_surface(Vector2(world_pos.x, world_pos.z))
+	var zone_id: String = str(smp["zone"]); var speed_lim: float = float(smp["speed_limit_kmh"])
+	var is_br: bool = bool(smp["is_on_bridge"]); var edge_id: String = str(smp["edge_id"]); var on_side: bool = false
+	var main_hw: float = float(smp["width_m"]) * 0.5
+	var main_xz_dist: float = Vector2(world_pos.x - best_proj.x, world_pos.z - best_proj.z).length()
+	var off_xz: bool = absf(lat_m) > main_hw + 2.0 or main_xz_dist > main_hw + 2.0
+	var under_br: bool = (not off_xz) and is_br and (best_proj.y - world_pos.y) > 2.5
+	if off_xz or under_br:
+		var ns: Dictionary = query_nearest_drivable_surface(Vector2(world_pos.x, world_pos.z), edge_id, true)
 		var neid: String = str(ns.get("edge_id", ""))
-		if bool(ns.get("found", false)) and _edges.has(neid) and float(ns["dist_m"]) <= float(ns["half_w"]) + 6.0:
+		if bool(ns.get("found", false)) and _edges.has(neid) and float(ns["dist_m"]) <= float(ns["half_w"]) + 3.5:
 			var ed: Dictionary = _edges[neid] as Dictionary
-			if not bool(ed["is_mainline"]):
+			if not bool(ed["is_mainline"]) and (off_xz or absf(world_pos.y - float(ns["road_y"])) <= 3.0):
 				if str(ed.get("profile", "")) != "frontage_2lane":
 					zone_id = str(ed["zone_id"]) if not str(ed["zone_id"]).is_empty() else zone_id
-				speed_lim = float(ed["speed_limit_kmh"]); is_br = bool(ed["bridge"])
+				speed_lim = float(ed["speed_limit_kmh"]); is_br = bool(ed["bridge"]); edge_id = neid; on_side = true
 	var lvi: String = str((_zones[zone_id] as Dictionary).get("label_vi", zone_id)) if _zones.has(zone_id) else zone_id
 	return {
 		"s_m": best_s, "lateral_m": lat_m, "zone_id": zone_id, "zone_label_vi": lvi, "total_length_m": _total_length_m,
 		"speed_limit_kmh": speed_lim, "progress_ratio": clampf(best_s / maxf(_total_length_m, 1.0), 0.0, 1.0),
 		"sector_id": str(smp["sector_id"]), "is_on_bridge": is_br, "tangent": smp["forward"] as Vector3, "road_pos": smp["pos"] as Vector3,
+		"edge_id": edge_id, "is_on_side_road": on_side,
 	}
 
 func get_sector_edges(sector_id: String) -> Array[Dictionary]:
@@ -261,9 +267,9 @@ func generate_edge_stations(edge_id: String, step_m: float = 4.0) -> Array[Dicti
 	out.append(sample_edge_frame(edge_id, lm))
 	return out
 
-func query_nearest_drivable_surface(world_xz: Vector2, ignore_edge_id: String = "") -> Dictionary:
+func query_nearest_drivable_surface(world_xz: Vector2, ignore_edge_id: String = "", exclude_mainline: bool = false) -> Dictionary:
 	if _surf_pos.is_empty():
-		return {"found": false, "dist_m": INF, "road_y": 0.0, "half_w": 0.0, "bridge": false, "edge_id": ""}
+		return {"found": false, "dist_m": INF, "road_y": 0.0, "half_w": 0.0, "bridge": false, "edge_id": "", "center_xz": Vector2.ZERO}
 	var cx: int = int(floor(world_xz.x / SPATIAL_CELL_M)); var cz: int = int(floor(world_xz.y / SPATIAL_CELL_M))
 	var best_sq: float = INF; var best_i: int = -1
 	for dz: int in range(-1, 2):
@@ -272,6 +278,8 @@ func query_nearest_drivable_surface(world_xz: Vector2, ignore_edge_id: String = 
 			if not _surf_grid.has(cell):
 				continue
 			for idx: int in (_surf_grid[cell] as PackedInt32Array):
+				if exclude_mainline and _surf_mainline[idx] != 0:
+					continue
 				if not ignore_edge_id.is_empty() and _edge_order[_surf_edge_idx[idx]] == ignore_edge_id:
 					continue
 				var p: Vector3 = _surf_pos[idx]
@@ -386,14 +394,14 @@ func _append_edge_to_mainline(ed: Dictionary, s_off: float) -> void:
 		_main_edge.append(str(ed["id"])); _main_speed.append(float(ed["speed_limit_kmh"])); _main_bridge.append(br_b)
 
 func _build_drivable_surface_grid() -> void:
-	_surf_pos = PackedVector3Array(); _surf_half_w = PackedFloat32Array(); _surf_bridge = PackedByteArray(); _surf_edge_idx = PackedInt32Array(); _surf_grid.clear()
+	_surf_pos = PackedVector3Array(); _surf_half_w = PackedFloat32Array(); _surf_bridge = PackedByteArray(); _surf_mainline = PackedByteArray(); _surf_edge_idx = PackedInt32Array(); _surf_grid.clear()
 	for ei: int in range(_edge_order.size()):
 		var eid: String = _edge_order[ei]; var ed: Dictionary = _edges[eid] as Dictionary
-		var lm: float = float(ed["length_m"]); var br_b: int = 1 if bool(ed["bridge"]) else 0; var s: float = 0.0
+		var lm: float = float(ed["length_m"]); var br_b: int = 1 if bool(ed["bridge"]) else 0; var ml_b: int = 1 if bool(ed["is_mainline"]) else 0; var s: float = 0.0
 		while s <= lm + 0.05:
 			var smp: Dictionary = sample_edge_frame(eid, minf(s, lm)); var p: Vector3 = smp["pos"] as Vector3
 			var idx: int = _surf_pos.size()
-			_surf_pos.append(p); _surf_half_w.append(float(smp["width_m"]) * 0.5); _surf_bridge.append(br_b); _surf_edge_idx.append(ei)
+			_surf_pos.append(p); _surf_half_w.append(float(smp["width_m"]) * 0.5); _surf_bridge.append(br_b); _surf_mainline.append(ml_b); _surf_edge_idx.append(ei)
 			var cell: Vector2i = Vector2i(int(floor(p.x / SPATIAL_CELL_M)), int(floor(p.z / SPATIAL_CELL_M)))
 			var bk: PackedInt32Array = _surf_grid.get(cell, PackedInt32Array()); bk.append(idx); _surf_grid[cell] = bk
 			if s >= lm:

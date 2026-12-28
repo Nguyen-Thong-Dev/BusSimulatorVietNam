@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.7` Build `33` (`BSVN-027-REV61-SEG02-KM01`: `ADR-0008 Rev 6.1` 3D Architecture, Roadside Grass & Edge Weathering + `seg_02_bienhoa_daugay` Km 01 `6.20 km` total, `29.99 MB` Mobile-Only `.pck`) — DONE — QA VERIFIED, READY TO PUBLISH** (Unanimous Round 2 3-Pillar Read-Only QA: **`PASS` / `PASS` / `PASS`**, `0` P0, `0` P1, `0` new P2; holding `git push` / tag `v0.2.7` strictly for Founder 1-click release confirmation).
-> **Next Step:** **`seg_02_bienhoa_daugay` Km 02** (`s = 6,200 -> 7,200 m`, QL.1A -> `Nga Tu Bon Nuoc` / `Tam Hiep`, stitching flush to `connector_out n_ml_6200` `[4488.34, 12.6, -3877.91]`, `yaw_rad: -0.8116`) under locked `ADR-0008 Rev 6.1`.
+> **Current State:** **`v0.2.8` Build `34` (`BSVN-028-SEG02-KM02-BONNUOC`: `seg_02_bienhoa_daugay` Km 02 `s = 6.20 -> 8.00 km` through `Nga Tu Bon Nuoc`, `8.00 km` total `rt01`, `169` GLBs + `59` PBRs, `32.67 MB` Mobile-Only `.pck`, `BUG-SEG02-P2-02` closed) — DONE (Unanimous 3/3 Round 2 Read-Only QA `PASS` / `PASS` / `PASS`, `A/A/A/A`)**!
+> **Next Step:** **`seg_02_bienhoa_daugay` Km 03** (`s = 8,000 -> 9,200 m`, `Ham Chui & Vong Xoay Tam Hiep`, stitching flush to `connector_out n_ml_8000` `[5611.784, 16.2, -5244.295]`, `yaw_rad: -0.2117`) under locked `ADR-0008 Rev 6.1`.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,21 +25,29 @@
 ---
 
 ## Ready
-- **`BSVN-028` (`seg_02_bienhoa_daugay` Km 02..05):** Continue `seg_02_bienhoa_daugay` sequentially from `n_ml_6200` (`s = 6,200 m`, `[4488.34, 12.6, -3877.91]`, `yaw_rad: -0.8116`) along QL.1A (`Nga Tu Bon Nuoc` -> `Tam Hiep` -> `Amata` -> `Trang Bom` -> `Dau Giay`) under locked `ADR-0008 Rev 6.1` (Bevel/AO/Recessed Glass + Hybrid Organic + `verge_clutter` + Fishbone + Mobile-Only `.pck`).
+- **`BSVN-029` (`seg_02_bienhoa_daugay` Km 03..05):** Continue `seg_02_bienhoa_daugay` sequentially from `n_ml_8000` (`s = 8,000 m`, `[5611.784, 16.2, -5244.295]`, `yaw_rad: -0.2117`) along QL.1A (`Ham Chui & Vong Xoay Tam Hiep` -> `Amata` -> `Trang Bom` -> `Dau Giay`) under locked `ADR-0008 Rev 6.1` (Bevel/AO/Recessed Glass + Hybrid Organic + `verge_clutter` + Fishbone + Mobile-Only `.pck`).
 
 ---
 
 ## In Progress
-- *(Empty — `v0.2.7` Build `33` is `DONE — QA VERIFIED` and awaiting Founder's 1-click SideStore/APK/.pck release approval.)*
+- *(Empty — `BSVN-028-SEG02-KM02-BONNUOC` (`v0.2.8` Build `34`) has completed unanimous 3/3 Round 2 Read-Only QA `PASS` and moved to Done.)*
 
 ---
 
 ## In QA
-- *(Empty.)*
+- *(Empty — `v0.2.8` Build `34` cleared unanimous 3-Pillar Independent Read-Only QA (`PASS` / `PASS` / `PASS`, `0` P0, `0` P1)!)*
 
 ---
 
 ## Done (Recent `v0.1.28` & `v0.2.x` Releases — Full `v0.0.0`..`v0.1.27` History in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-028-SEG02-KM02-BONNUOC` (`v0.2.8`, iOS Build `34` / Android `versionCode 34` + Mobile-Only `pack_rt01_saigon_dalat.pck` `32.67 MB` — 2026-12-28) — DONE (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS` / `PASS`, `0` P0, `0` P1, `A/A/A/A`):**
+  - **Stage A Fishbone & Real Geo (`docs/studio/blueprints/seg_02_km02_streetview_blueprint.md`, `tools/map_pipeline/seg_02_bienhoa/build_seg02_km02.py`):** Extended `seg_02_bienhoa_daugay` `1.80 km` (`s = 6.20 -> 8.00 km`, `rt01` `8.00 km`) flush from `n_ml_6200` (`dy = 0.000 m`, `0.20%` flat plain grade `12.60 -> 16.20 m`) to exact `connector_out n_ml_8000` (`[5611.784, 16.2, -5244.295]`, `yaw_rad: -0.2117`); `80` Mapillary captures (`20` stops, `36` side-road Fishbone, `24` Belt-2, `17` SHA-256), `z18` + `5x z19` + `metric` + `surface` refs; `0` `city_blocks`/`treeline_curtains`, `verge_clutter.enabled = true`.
+  - **Rev 6.1 Blender 5.3 Bon Nuoc Kit (`tools/blender/world_vn/seg_02/{compile_seg02_km02_pbr,build_seg02_km02_toe3_kit}.py`, `SectorAssetCatalog.gd`):** Added `+8` GLBs + `+2` PBRs (`hero_bon_nuoc_water_tower`, `hero_bon_nuoc_reservoir_drum`, `hero_kcn_bh2_mushroom_tower`, `hero_bon_nuoc_showroom_se`, `hero_bon_nuoc_ne_park_gateway`, `kit_toe3_bon_nuoc_shophouse_3f`, `shrub_vn_toe3_conical_topiary`, `prop_vn_gantry_bon_nuoc_qcvn` `>= 6.69 m` clearance + `vn_bonnuoc_architectural_trim_albedo.jpg`, `vn_bonnuoc_qcvn_signs_albedo.jpg`) -> **`169` GLBs + `59` PBRs**.
+  - **Curved Corridor, `BUG-SEG02-P2-02` Closed, Round 2 VRAM/Verge Fixes, Mobile-Only `.pck` & 25th CI Suite:** Extended `sr_kcn_bh2_duong2a` (`2.73 km`, `40 km/h`) -> `sr_bon_nuoc_duong17a` (`40 km/h`), `sr_bon_nuoc_han_thuyen` (`40 km/h`), live `km02_seg02_turnaround_loop` (`25 km/h`) / `turnaround_seg02_km02` (`s = 7,990 m`), `nga_tu_bon_nuoc` (`60 km/h`, `5` selectable zones preserved); live side-road/turnaround HUD speed sign (`RoadGraph.gd` -> `DrivingHUD.gd` -> `HudSpeedSignOdometer.gd`, `70 -> 40 -> 60 -> 25 km/h`); sky `process/size_limit=1024` (`-6..12 MB` GPU VRAM, `compress/mode=0` iOS safe); `RoadsideVergeScatter.gd` (`470` L) scenic sidewalk + `0.78 m` `paved_lots` + hard `landuse_zones` filters (`0/2,010` intrusions); repacked Mobile-Only `pack_rt01_saigon_dalat.pck` (`34,257,164 B` / `32.67 MB`, SHA-256 `24ef08c4...`, `[MOBILE-ONLY CLEAN]`, Base `31.73 MB GREEN`) + Desktop QA `.pck` (`69.20 MB`); `25/25` CI (`test_seg02_km02_bon_nuoc.gd`), `67/67` Guards.
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS`** (`0` P0, `0` P1, `0` P2; closed `AUDIT-V028-P2-01..02`, `6/6` static/DLC/asset/guard gates, exact SHA-256 parity).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new P2; closed `BUG-V028-P1-01`, `BUG-V028-P2-01..02`; Suite 25 `236 DC`, `247.8k` Prims, **`213.7 MB`** VRAM; Suite 24 `286 DC`, **`223.7 MB`**; Direct 5-state Night **`219.7 MB`**; `seg_01` `234 DC`, **`208.8 MB`**; `mirror_lights==0`; **`A/A/A/A`** Rev 6.1 across `27` R1 + `10` R2 PNGs inspected via `read_file` by QA + Producer; `0` orphans).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1; closed `SCEN-v0.2.8-P2-01..02`; `5,792.7 m` continuous no-cheat drive `70->60->25->60->40->60->40->70 km/h`, `0/2,010` verge intrusions, `0` DEM pokes, `2x MainMenu <-> Main` `210.14 MB` `0.00 MB` drift, real `32.67 MB` Mobile-Only `.pck` lifecycle, `0` brands/flags, `17` R1 + `4` R2 PNGs inspected, `0` orphans).
 - **`BSVN-027-REV61-SEG02-KM01` (`v0.2.7`, iOS Build `33` / Android `versionCode 33` + Mobile-Only `pack_rt01_saigon_dalat.pck` `29.99 MB` — 2026-12-28) — DONE — QA VERIFIED (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS` / `PASS`, `0` P0, `0` P1, `0` new P2):**
   - **`ADR-0008 Rev 6.1` Blender 5.3 Architectural Realism & Hybrid Organic Pipeline (`tools/blender/world_vn/{toe3_kit_utils,build_v026_toe3_sample_kit,seg_02/build_seg02_km01_toe3_kit,seg_02/build_v027_verge_grass_kit,verify_world_vn_assets}.py`, `blender-asset-pipeline/SKILL.md`):** Upgraded all `10` `stage >= 8` GLBs (`4` modular `kit_toe3_*` + `6` `seg_02` Km 01 GLBs) with Baked Vertex AO + `0.0-0.8 m` Ground Dirt (`COLOR_0`, `span 0.48..0.65`, `min 0.35..0.52`), 1-seg Bevels + Weighted Normals, 3D Recessed Windows (`12-18 cm`) + un-tinted sky-reflective glass (`roughness 0.09`), and metric Trim-Sheet UVs; added `1` `512x512` Nano Banana `vn_verge_grass_atlas_rgba.png` (`0` magenta bleed) + `3` TOE3 Verge Grass/Weed Tuft GLBs (`100%` Spherical Normals, `meshes/generate_lods=false`) -> **`161` GLBs + `57` PBRs (`17.41 MB`, `~29.25 <= 30.00 MB` VRAM)** (`vn_bluesky_45` & `147` legacy `seg_01` GLBs 100% untouched).
   - **Roadside Scenery, Dual-Mode Road-Edge Weathering & Ground Contact Depth (`world/map/{RoadsideVergeScatter,BuildingPlinthMesher,SectorBuilder,SectorAssetBatcher,SectorAssetCatalog}.gd`, `shaders/vn_road_asphalt.gdshader`):** Added `RoadsideVergeScatter.gd` (`431` L, exact signed-lateral `both`/`left`/`right` brick-sidewalk + `0.80 m` pad, `0` colliders, `SHADOW_OFF`, `WORLD_DETAIL`, `0` Near self-cull, `360` `seg_01` + `860` `seg_02` tufts); inverted `COLOR.a` road-edge weathering (`1.00` clean/legacy `rt00`, `0.55` curbed gutter, `0.05` open shoulder, Medium+High, `+0` DC); Ground Contact AO Collars + W-beam guardrail contact strips (`+0` extra DC); organic 3-tier foliage; un-tinted glass skip on tinted batches (`AUDIT-V027-P2-01`).

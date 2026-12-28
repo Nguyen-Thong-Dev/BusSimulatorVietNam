@@ -275,7 +275,7 @@ func _run_check_5_toe3_and_glass() -> void:
 		if k == "hero_kcn_bienhoa2_arch_gate" and inst != null: _Batcher._enable_vertex_color_on_node(inst); arch_vcol_surfs = _count_vcol_matte_surfs(inst)
 		if inst != null: inst.free()
 		if sc <= 0: bad_load.append(k)
-	var cat_ok: bool = _Catalog.ASSET_CATALOG.size() == 161
+	var cat_ok: bool = _Catalog.ASSET_CATALOG.size() == 169
 	var batcher: _Batcher = _Batcher.new(); var wall_mesh: Mesh = batcher._extract_glb_mesh(FACADE_WALL_GLB, false)
 	var wall_bound: int = batcher.apply_shared_detail_normal(wall_mesh, 6.0) if wall_mesh != null else -1; var wall_ok: bool = false
 	if wall_mesh != null and wall_bound >= 1:
@@ -288,7 +288,7 @@ func _run_check_5_toe3_and_glass() -> void:
 		var si: int = glass_mesh.get_surface_count(); st.commit(glass_mesh); var mat: StandardMaterial3D = StandardMaterial3D.new()
 		mat.resource_name = str(sp[0]); mat.metallic = float(sp[2]); mat.roughness = float(sp[3]); glass_mesh.surface_set_material(si, mat); glass_mesh.surface_set_name(si, str(sp[1]))
 	var glass_bound: int = batcher.apply_shared_detail_normal(glass_mesh, 6.0); batcher.clear()
-	_check("Check 5: 161-GLB catalog (incl. 3 verge tufts), Arch Gate COLOR_0 Baked AO & glass detail-normal skip (Rev 6.1)",
+	_check("Check 5: 169-GLB catalog (incl. 3 verge tufts), Arch Gate COLOR_0 Baked AO & glass detail-normal skip (Rev 6.1)",
 		cat_ok and missing.is_empty() and bad_load.is_empty() and arch_vcol_surfs >= 1 and wall_ok and glass_bound == 0,
 		"cat=%d missing=%s bad=%s arch_ao=%d wall_ok=%s(b=%d) glass_bound=%d" % [_Catalog.ASSET_CATALOG.size(), str(missing), str(bad_load), arch_vcol_surfs, str(wall_ok), wall_bound, glass_bound])
 
@@ -307,8 +307,6 @@ func _run_suite() -> void:
 
 	var seg1: Dictionary = _load_json(SEG01_JSON); var seg2: Dictionary = _load_json(SEG02_JSON)
 	_run_check_1_manifest(dc, seg1, seg2)
-	await _run_check_2_streamer(seg1)
-	_run_check_5_toe3_and_glass()
 
 	if ps != null:
 		ps.set("graphics_quality", "medium"); ps.set("shadow_quality", "high"); ps.set("dynamic_day_night_cycle", false)
@@ -339,8 +337,8 @@ func _run_suite() -> void:
 	var rg: RefCounted = ss.call("get_road_graph") as RefCounted if ss != null else null
 	if ws != null: await _wait_both_sectors_loaded(ws, 8000)
 
-	# CHECK 3: Cross-Sector Seam, Arch Gate Drive-Through, Duong 2A/1 Loops & Turnaround Trigger
-	var c3_ok: bool = false; var c3_diag: String = "missing Main subsystems"; var ta_pos: Vector3 = Vector3(4477.46, 12.55, -3867.58)
+	# CHECK 3: Cross-Sector Seam, Arch Gate Drive-Through, Duong 2A/1 Loops & Live Km 8.0 Turnaround Trigger
+	var c3_ok: bool = false; var c3_diag: String = "missing Main subsystems"; var ta_pos: Vector3 = Vector3(5609.71, 16.18, -5234.51)
 	if main_inst != null and ws != null and bus_ctrl != null and phys != null and hud != null and rg != null and fic != null:
 		var init_sec_ok: bool = str((ws.call("get_world_stats") as Dictionary).get("active_sector_id", "")) == SEG02_ID
 		var init_lim: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
@@ -385,23 +383,24 @@ func _run_suite() -> void:
 		var e2a: Dictionary = {}
 		for ev: Variant in ((seg2.get("road_graph", {}) as Dictionary).get("edges", []) as Array):
 			if ev is Dictionary and str((ev as Dictionary).get("id", "")) == "sr_kcn_bh2_duong2a": e2a = ev as Dictionary; break
-		var min_r_2a: float = _edge_min_radius_m(e2a); var loops_ok: bool = min_r_2a >= 22.0
+		var len_2a: float = float(rg.call("get_edge_length", "sr_kcn_bh2_duong2a"))
+		var min_r_2a: float = _edge_min_radius_m(e2a); var loops_ok: bool = min_r_2a >= 22.0 and len_2a > 2400.0
 		for probe_e: Array in [["sr_kcn_bh2_duong2a", 0.50, 2.2], ["sr_kcn_bh2_duong2a", 0.94, 0.0], ["sr_kcn_bh1_duong1", 0.50, 2.2]]:
 			var esmp: Dictionary = rg.call("sample_edge_frame", str(probe_e[0]), float(rg.call("get_edge_length", str(probe_e[0]))) * float(probe_e[1])) as Dictionary
 			await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(esmp, float(probe_e[2])), 16)
 			if _grounded_count(phys) != 4 or phys.global_transform.basis.y.y < 0.99 or float(phys.call("get_integrity_ratio")) < 0.999: loops_ok = false
 
-		var ta_mid: Dictionary = rg.call("sample_edge_frame", "km01_seg02_turnaround_loop", float(rg.call("get_edge_length", "km01_seg02_turnaround_loop")) * 0.5) as Dictionary
+		var ta_mid: Dictionary = rg.call("sample_edge_frame", "km02_seg02_turnaround_loop", float(rg.call("get_edge_length", "km02_seg02_turnaround_loop")) * 0.5) as Dictionary
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_mid, 0.0), 16)
 		var ta_zone: String = str((ws.call("get_nearest_route_progress", phys.global_position) as Dictionary).get("zone_id", ""))
-		var ta_loop_ok: bool = _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and ta_zone == "ql1a_bien_hoa_km6"
-		var ta_smp: Dictionary = ws.call("get_spline_sample_at_s", 6185.0) as Dictionary; ta_pos = ta_smp["pos"] as Vector3
+		var ta_loop_ok: bool = _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and ta_zone == "nga_tu_bon_nuoc"
+		var ta_smp: Dictionary = ws.call("get_spline_sample_at_s", 7990.0) as Dictionary; ta_pos = ta_smp["pos"] as Vector3
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, 0.0), 14)
 		fic.call("step_interaction", 0.016)
 		var ta_id: String = str((fic.call("get_active_trigger_info") as Dictionary).get("trigger_id", ""))
-		c3_ok = init_sec_ok and absf(init_lim - 70.0) < 0.5 and seam_ok and arch_ok and loops_ok and ta_loop_ok and ta_id == "turnaround_seg02_km01"
-		c3_diag = "sec=%s lim=%.0f seam=%s(dy=%.3f,pokes=%d/%d,l5175=%.0f,l5220=%.0f,no_ta5=%s) arch=%s(hd=%s,R=%.1f/%.2f,L=%.1f/%.2f) loops=%s(R=%.1f) ta=%s(%s,%s)" % [str(init_sec_ok), init_lim, str(seam_ok), max_seam_dy, poke_res.x, poke_res.y, lim5175, lim5220, str(old_ta_gone), str(arch_ok), str(headroom_ok), dr_r.x, dr_r.y, dr_l.x, dr_l.y, str(loops_ok), min_r_2a, str(ta_loop_ok), ta_zone, ta_id]
-	_check("Check 3: Cross-sector seam (0 DEM pokes, 60->70), Arch Gate (+/-5m, >=6m), Duong 2A/1 & Km 6.2 turnaround", c3_ok, c3_diag)
+		c3_ok = init_sec_ok and absf(init_lim - 70.0) < 0.5 and seam_ok and arch_ok and loops_ok and ta_loop_ok and ta_id == "turnaround_seg02_km02"
+		c3_diag = "sec=%s lim=%.0f seam=%s(dy=%.3f,pokes=%d/%d,l5175=%.0f,l5220=%.0f,no_ta5=%s) arch=%s(hd=%s,R=%.1f/%.2f,L=%.1f/%.2f) loops=%s(R=%.1f,L2a=%.0f) ta=%s(%s,%s)" % [str(init_sec_ok), init_lim, str(seam_ok), max_seam_dy, poke_res.x, poke_res.y, lim5175, lim5220, str(old_ta_gone), str(arch_ok), str(headroom_ok), dr_r.x, dr_r.y, dr_l.x, dr_l.y, str(loops_ok), min_r_2a, len_2a, str(ta_loop_ok), ta_zone, ta_id]
+	_check("Check 3: Cross-sector seam (0 DEM pokes, 60->70), Arch Gate (+/-5m, >=6m), Duong 2A (>2400m)/1 & Km 8.0 turnaround", c3_ok, c3_diag)
 
 	# CHECK 4: Phase 0 FieldInteractController Origin Rebase Parity (AUDIT-V020-R2-P2-02)
 	var c4_ok: bool = false; var c4_diag: String = "missing Main/FieldInteract"
@@ -417,7 +416,7 @@ func _run_suite() -> void:
 		fic.call("set_world_origin_offset", Vector3.ZERO)
 		var reset_ok: bool = (fic.call("get_world_origin_offset") as Vector3).is_equal_approx(Vector3.ZERO) and fic.position.is_equal_approx(Vector3.ZERO)
 		bus_ctrl.call("teleport_to_transform", saved_xf); main_inst.set_process(true)
-		c4_ok = off_ok and hit_id == "turnaround_seg02_km01" and miss_empty and reset_ok
+		c4_ok = off_ok and hit_id == "turnaround_seg02_km02" and miss_empty and reset_ok
 		c4_diag = "off=%s hit=%s miss=%s reset=%s" % [str(off_ok), hit_id, str(miss_empty), str(reset_ok)]
 	_check("Check 4: FieldInteractController origin-offset rebase parity (AUDIT-V020-R2-P2-02)", c4_ok, c4_diag)
 
@@ -487,6 +486,10 @@ func _run_suite() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	_GT.clear_static_font_cache()
 	for _tf: int in range(4): await process_frame
+
+	await _run_check_2_streamer(seg1)
+	_run_check_5_toe3_and_glass()
+	for _tf2: int in range(2): await process_frame
 
 	var orphan_delta: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - orphans_before
 	_check("Check 6: Live Vulkan perf/night lighting (DC<=290, Prims<=310k, VRAM<=230MB, 0 night sun shadows/mirror lights) & 0 orphans",

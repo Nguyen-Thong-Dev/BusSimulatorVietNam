@@ -98,6 +98,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_02_bienhoa_daugay_km02": {
+        "title": "Seg 02 Km 02: QL.1A KCN Bien Hoa 1 & 2 -> Nga Tu Bon Nuoc (s=6200..8000m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [10.9125, 106.8550, 10.9315, 106.8725],
+        # Same route origin as seg_01 / seg_02_km01 for seamless world-space stitching
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_6200",
+            "s_m": 6200.0,
+            "pos": [4488.34, 12.6, -3877.91],
+            "yaw_rad": -0.8116,
+        },
+        # Exact GPS of seg_02 Km 01 end (n_ml_6200) -> ~1.83 km NE through Nga Tu Bon Nuoc (10.92725, 106.86800) -> N toward Tam Hiep
+        "trace_start": [10.91516, 106.85816],
+        "trace_end": [10.92845, 106.86807],
+        "river_water_y_m": 1.8,
+        "bridge_clearance_m": 9.8,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

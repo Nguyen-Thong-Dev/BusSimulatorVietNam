@@ -21,6 +21,7 @@ const COL_QCVN_SHADOW: Color = Color(0.04, 0.05, 0.07, 0.42)
 var loaded_route_id: String = ""
 var zone_limits_kmh: Dictionary = {}
 var active_zone_id: String = "yard"
+var active_edge_speed_limit_kmh: float = 0.0
 var speed_limit_kmh: float = 30.0
 var is_overspeed: bool = false
 var low_fuel_active: bool = false
@@ -46,6 +47,7 @@ func _seed_default_limits() -> void:
 
 func load_route_limits(route_id: String) -> void:
 	_seed_default_limits()
+	active_edge_speed_limit_kmh = 0.0
 	var clean_id: String = route_id.strip_edges()
 	if clean_id.is_empty() and ProfileState != null and ProfileState.pending_launch_config is Dictionary:
 		clean_id = str(ProfileState.pending_launch_config.get("route_id", "")).strip_edges()
@@ -111,11 +113,24 @@ func get_limit_kmh_for_zone(zone_id: String) -> float:
 	return 50.0
 
 
+func has_zone_limit(zone_id: String) -> bool:
+	var clean_z: String = zone_id.strip_edges().to_lower()
+	return not clean_z.is_empty() and (zone_limits_kmh.has(clean_z) or GameConstants.ZONE_SPEED_LIMITS_KMH.has(clean_z))
+
+
+func set_active_edge_speed_limit_kmh(limit_kmh: float, zone_id: String = "") -> void:
+	var clean_z: String = zone_id.strip_edges().to_lower()
+	if not clean_z.is_empty():
+		active_zone_id = clean_z
+	active_edge_speed_limit_kmh = maxf(limit_kmh, 0.0) if is_finite(limit_kmh) else 0.0
+	speed_limit_kmh = active_edge_speed_limit_kmh if active_edge_speed_limit_kmh > 0.0 else get_limit_kmh_for_zone(active_zone_id)
+
+
 func update_state(dt: float, speed_kmh: float, zone_id: String, fuel_ratio: float, integrity_ratio: float, hud: Control = null) -> void:
 	var clean_z: String = zone_id.strip_edges().to_lower()
 	if not clean_z.is_empty():
 		active_zone_id = clean_z
-	speed_limit_kmh = get_limit_kmh_for_zone(active_zone_id)
+	speed_limit_kmh = active_edge_speed_limit_kmh if active_edge_speed_limit_kmh > 0.0 else get_limit_kmh_for_zone(active_zone_id)
 
 	var safe_dt: float = maxf(dt, 0.0)
 	var spd_abs: float = absf(speed_kmh)
@@ -243,6 +258,7 @@ func cleanup() -> void:
 	zone_limits_kmh.clear()
 	loaded_route_id = ""
 	active_zone_id = "yard"
+	active_edge_speed_limit_kmh = 0.0
 	speed_limit_kmh = 30.0
 	trip_distance_m = 0.0
 	reset_trip_alerts()

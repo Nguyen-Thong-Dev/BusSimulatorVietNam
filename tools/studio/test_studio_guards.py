@@ -380,8 +380,8 @@ def main() -> int:
             "deny",
         ),
         (
-            "Stage A Live Repo: DENY unsurveyed seg_02 km02 with locality token (build_seg02_bienhoa_km02.py)",
-            {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km02.py"), "Content": "# km02\n"}}},
+            "Stage A Live Repo: DENY unsurveyed seg_02 km03 with locality token (build_seg02_bienhoa_km03.py)",
+            {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km03.py"), "Content": "# km03\n"}}},
             "deny",
         ),
     ]
@@ -395,6 +395,12 @@ def main() -> int:
         cases.append((
             "Stage A Live Repo: ALLOW surveyed seg_02 km01 with locality token (build_seg02_bienhoa_km01.py)",
             {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km01.py"), "Content": "# km01\n"}}},
+            "allow",
+        ))
+    if os.path.isdir(os.path.join(REPO_ROOT, "_staging", "geo", "streetview_seg_02_km02")):
+        cases.append((
+            "Stage A Live Repo: ALLOW surveyed seg_02 km02 with locality token (build_seg02_bienhoa_km02.py)",
+            {"toolCall": {"name": "write_file", "args": {"Path": os.path.join(REPO_ROOT, "tools", "map_pipeline", "seg_02_bienhoa", "build_seg02_bienhoa_km02.py"), "Content": "# km02\n"}}},
             "allow",
         ))
     for label, payload, expected in cases:
