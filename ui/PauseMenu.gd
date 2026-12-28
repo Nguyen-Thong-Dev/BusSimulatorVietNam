@@ -1,11 +1,10 @@
 class_name PauseMenu
 extends Control
 
-# Dedicated Commercial Sculpted Mobile In-Game Pause Menu Pro Thin Facade (v0.1.23)
-# - PROCESS_MODE_ALWAYS, PRESET_FULL_RECT, exact 552x536 satin-matte PauseCard
-# - Delegates 4-column Trip Summary strip & Return-to-Garage Confirmation Dialog to
-#   ui/pause/PauseTripSummary.gd while keeping Thin Facade strictly < 400 L (ADR-0007)
-# - Mobile touch press-through protection (_arm_seq), Photo Mode, Restart Trip, 0 leaks
+# Dedicated Commercial Sculpted Mobile In-Game Pause Menu Pro Thin Facade (v0.2.11)
+# - PROCESS_MODE_ALWAYS, PRESET_FULL_RECT, exact 552x536 satin-matte PauseCard (< 400 L, ADR-0007)
+# - Horizontal ScrollContainer quick-teleport strip up to 16 zones (0 truncation, SCEN-v0.2.7-P2-03)
+# - Mobile touch press-through protection (_arm_seq), Trip Summary, Photo Mode, Restart Trip, 0 leaks
 
 signal pause_visibility_changed(is_open: bool)
 signal open_settings_requested()
@@ -14,7 +13,8 @@ signal restart_trip_requested()
 signal photo_mode_requested()
 
 const _PauseTripSummaryScript := preload("res://ui/pause/PauseTripSummary.gd")
-const MAX_TELEPORT_BTNS: int = 5
+const MAX_TELEPORT_BTNS: int = 16
+const ZONE_SCROLL_BTN_MIN_W: float = 124.0
 const ZONE_IDS: Array[String] = ["yard", "bumps", "mountain", "highway"]
 const ZONE_LABELS_VI: Array[String] = ["Sân Bến Xe", "Lồi Lõm", "Đèo 10%", "Quốc Lộ"]
 const ZONE_LABELS_EN: Array[String] = ["Terminal", "Bumps", "Pass 10%", "Highway"]
@@ -31,6 +31,8 @@ var _btn_seat_mirror: Button = null
 var _btn_settings: Button = null
 var _btn_rescue: Button = null
 var _lbl_teleport: Label = null
+var _tp_scroll: ScrollContainer = null
+var _tp_row: HBoxContainer = null
 var _zone_btns: Array[Button] = []
 var _btn_restart: Button = null
 var _btn_garage: Button = null
@@ -70,7 +72,7 @@ func _exit_tree() -> void:
 			b.icon = null
 			for k: String in ["normal", "hover", "pressed", "disabled"]: b.remove_theme_stylebox_override(k)
 	_all_styled_buttons.clear(); _zone_btns.clear(); _styles.clear(); _active_zone_ids.clear(); _active_zone_meta.clear()
-	_backdrop = null; _center = null; _card = null; _lbl_title = null; _lbl_teleport = null
+	_backdrop = null; _center = null; _card = null; _lbl_title = null; _lbl_teleport = null; _tp_scroll = null; _tp_row = null
 	_btn_close_x = null; _btn_resume = null; _btn_photo_mode = null; _btn_seat_mirror = null
 	_btn_settings = null; _btn_rescue = null; _btn_restart = null; _btn_garage = null
 
@@ -127,10 +129,12 @@ func set_route_zones(route_id: String, zones_dict: Dictionary) -> void:
 			if bool(zd.get("selectable", false)): sel.append(entry)
 		var src: Array[Dictionary] = sel if not sel.is_empty() else all_z
 		src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) < float(b["s"]))
-		for i: int in range(mini(src.size(), maxi(_zone_btns.size(), MAX_TELEPORT_BTNS))):
+		for i: int in range(mini(src.size(), MAX_TELEPORT_BTNS)):
 			var zid: String = str(src[i]["id"])
 			picked.append(zid); _active_zone_meta[zid] = src[i]["meta"] as Dictionary
 	_active_zone_ids = picked if not picked.is_empty() else ZONE_IDS.duplicate()
+	_ensure_zone_buttons(_active_zone_ids.size())
+	if _tp_scroll != null and is_instance_valid(_tp_scroll): _tp_scroll.scroll_horizontal = 0
 	_apply_translations()
 
 func open_return_confirm() -> void:
@@ -154,7 +158,8 @@ func confirm_return_to_garage() -> void:
 
 func _set_buttons_mouse_filter(filter_mode: Control.MouseFilter) -> void:
 	for b: Button in _all_styled_buttons:
-		if b != null and is_instance_valid(b): b.mouse_filter = filter_mode
+		if b != null and is_instance_valid(b):
+			b.mouse_filter = Control.MOUSE_FILTER_PASS if (filter_mode == Control.MOUSE_FILTER_STOP and _zone_btns.has(b)) else filter_mode
 
 func _arm_modal_buttons(seq: int) -> void:
 	if seq == _arm_seq and visible: _set_buttons_mouse_filter(Control.MOUSE_FILTER_STOP)
@@ -182,27 +187,23 @@ func _init_styles() -> void:
 		"amber_hl": GameTheme.make_skin_button("amber_hover", 12.0, 6.0),
 		"steel": GameTheme.make_skin_button("steel", 12.0, 6.0),
 		"steel_hl": GameTheme.make_skin_button("steel_hover", 12.0, 6.0),
-		"zone": GameTheme.make_skin_button("steel", 6.0, 6.0),
-		"zone_hl": GameTheme.make_skin_button("steel_hover", 6.0, 6.0),
+		"zone": GameTheme.make_skin_button("steel", 10.0, 6.0),
+		"zone_hl": GameTheme.make_skin_button("steel_hover", 10.0, 6.0),
 		"crimson": GameTheme.make_skin_button("crimson", 12.0, 8.0),
 		"crimson_hl": GameTheme.make_skin_button("crimson_hover", 12.0, 8.0),
 	}
 
 func _build_ui() -> void:
-	_backdrop = ColorRect.new()
-	_backdrop.name = "Backdrop"
+	_backdrop = ColorRect.new(); _backdrop.name = "Backdrop"
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color(0.0, 0.0, 0.0, 0.64)
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.color = Color(0.0, 0.0, 0.0, 0.64); _backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_backdrop)
 
-	_center = CenterContainer.new()
-	_center.name = "CenterContainer"
+	_center = CenterContainer.new(); _center.name = "CenterContainer"
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_center)
 
-	_card = PanelContainer.new()
-	_card.name = "PauseCard"
+	_card = PanelContainer.new(); _card.name = "PauseCard"
 	_card.custom_minimum_size = Vector2(552.0, 536.0)
 	_card.add_theme_stylebox_override("panel", _styles["card"] as StyleBox)
 	_center.add_child(_card)
@@ -212,25 +213,20 @@ func _build_ui() -> void:
 	_card.add_child(root_vbox)
 
 	# --- Header + Crisp 2px Warm Amber Rule ---
-	var hdr_wrap: VBoxContainer = VBoxContainer.new()
-	hdr_wrap.add_theme_constant_override("separation", 6)
+	var hdr_wrap: VBoxContainer = VBoxContainer.new(); hdr_wrap.add_theme_constant_override("separation", 6)
 	root_vbox.add_child(hdr_wrap)
-	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
+	var header: HBoxContainer = HBoxContainer.new(); header.add_theme_constant_override("separation", 10)
 	hdr_wrap.add_child(header)
-	var left_sp: Control = Control.new()
-	left_sp.custom_minimum_size = Vector2(50.0, 50.0)
+	var left_sp: Control = Control.new(); left_sp.custom_minimum_size = Vector2(50.0, 50.0)
 	header.add_child(left_sp)
 	_lbl_title = Label.new()
-	_lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _lbl_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_lbl_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	GameTheme.style_label(_lbl_title, 22, GameTheme.COL_TEXT_AMBER, true, true)
 	header.add_child(_lbl_title)
 	_btn_close_x = _create_button("", "close", "close_hl", 50.0, 50.0, 18, true, "exit_x", 24, _on_close_x_pressed, false)
 	_btn_close_x.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _btn_close_x.icon == null:
-		_btn_close_x.text = "X"
+	if _btn_close_x.icon == null: _btn_close_x.text = "X"
 	header.add_child(_btn_close_x)
 	_add_rule(hdr_wrap, 2.0, GameTheme.COL_AMBER)
 
@@ -243,11 +239,8 @@ func _build_ui() -> void:
 	root_vbox.add_child(_btn_resume)
 
 	# --- 2x2 Thumb-Sized Action Grid ---
-	var grid: GridContainer = GridContainer.new()
-	grid.name = "PauseActionGrid"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 6)
+	var grid: GridContainer = GridContainer.new(); grid.name = "PauseActionGrid"; grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vbox.add_child(grid)
 	_btn_photo_mode = _create_button("PhotoModeButton", "cobalt", "amber_hl", 160.0, 48.0, 15, true, "camera", 22, _on_photo_mode_pressed)
@@ -260,29 +253,27 @@ func _build_ui() -> void:
 	_btn_rescue = _create_button("", "steel", "steel_hl", 160.0, 48.0, 15, false, "rescue", 22, _on_rescue_pressed)
 	grid.add_child(_btn_rescue)
 
-	# --- Divider + Quick Teleport Row (up to 5 Zones) + Divider ---
+	# --- Divider + Scrollable Quick Teleport Row (up to 16 Zones) + Divider ---
 	_add_rule(root_vbox)
 	var tp_wrap: VBoxContainer = VBoxContainer.new()
-	tp_wrap.add_theme_constant_override("separation", 5)
-	tp_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tp_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	tp_wrap.add_theme_constant_override("separation", 5); tp_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL; tp_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 	root_vbox.add_child(tp_wrap)
-	_lbl_teleport = Label.new()
-	GameTheme.style_label(_lbl_teleport, 14, GameTheme.COL_TEXT_MUTED, false, true)
+	_lbl_teleport = Label.new(); GameTheme.style_label(_lbl_teleport, 14, GameTheme.COL_TEXT_MUTED, false, true)
 	tp_wrap.add_child(_lbl_teleport)
-	var tp_row: HBoxContainer = HBoxContainer.new()
-	tp_row.add_theme_constant_override("separation", 6)
-	tp_wrap.add_child(tp_row)
-	for zi: int in range(MAX_TELEPORT_BTNS):
-		var zb: Button = _create_button("", "zone", "zone_hl", 56.0, 46.0, 12, false, "", 20, _on_zone_idx_pressed.bind(zi))
-		tp_row.add_child(zb)
-		_zone_btns.append(zb)
+	_tp_scroll = ScrollContainer.new(); _tp_scroll.name = "TeleportZonesScroll"
+	_tp_scroll.custom_minimum_size = Vector2(0.0, 52.0); _tp_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tp_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _tp_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_tp_scroll.scroll_deadzone = 8; _tp_scroll.follow_focus = false; _tp_scroll.clip_contents = true
+	tp_wrap.add_child(_tp_scroll)
+	_tp_row = HBoxContainer.new(); _tp_row.name = "TeleportZonesRow"
+	_tp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _tp_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tp_row.add_theme_constant_override("separation", 6)
+	_tp_scroll.add_child(_tp_row)
+	_ensure_zone_buttons(maxi(ZONE_IDS.size(), _active_zone_ids.size()))
 	_add_rule(root_vbox)
 
 	# --- Bottom 2-Button HBox (Restart Trip | Return to Garage) ---
-	var bot_row: HBoxContainer = HBoxContainer.new()
-	bot_row.name = "PauseBottomRow"
-	bot_row.add_theme_constant_override("separation", 8)
+	var bot_row: HBoxContainer = HBoxContainer.new(); bot_row.name = "PauseBottomRow"; bot_row.add_theme_constant_override("separation", 8)
 	root_vbox.add_child(bot_row)
 	_btn_restart = _create_button("RestartTripButton", "steel", "steel_hl", 160.0, 50.0, 15, true, "rescue", 22, _on_restart_pressed)
 	bot_row.add_child(_btn_restart)
@@ -292,11 +283,17 @@ func _build_ui() -> void:
 	# --- Sibling Direct-Centered Return-to-Garage Confirmation Dialog ---
 	_trip_summary.build_confirm_dialog(self, _card, confirm_return_to_garage)
 
+func _ensure_zone_buttons(target_count: int) -> void:
+	if _tp_row == null or not is_instance_valid(_tp_row): return
+	var want: int = clampi(target_count, 0, MAX_TELEPORT_BTNS)
+	while _zone_btns.size() < want:
+		var zi: int = _zone_btns.size()
+		var zb: Button = _create_button("", "zone", "zone_hl", ZONE_SCROLL_BTN_MIN_W, 44.0, 13, false, "", 20, _on_zone_idx_pressed.bind(zi), false)
+		zb.mouse_filter = Control.MOUSE_FILTER_PASS
+		_tp_row.add_child(zb); _zone_btns.append(zb)
+
 func _add_rule(parent: VBoxContainer, h_px: float = 1.0, col: Color = Color(0.32, 0.35, 0.42, 0.65)) -> void:
-	var div: ColorRect = ColorRect.new()
-	div.custom_minimum_size = Vector2(0.0, h_px)
-	div.color = col
-	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var div: ColorRect = ColorRect.new(); div.custom_minimum_size = Vector2(0.0, h_px); div.color = col; div.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(div)
 
 func _create_button(
@@ -338,12 +335,20 @@ func _apply_translations() -> void:
 	if _lbl_teleport != null: _lbl_teleport.text = _loc("pause_teleport_lbl")
 	if _btn_restart != null: _btn_restart.text = _loc("pause_restart")
 	if _btn_garage != null: _btn_garage.text = _loc("pause_garage")
+	_ensure_zone_buttons(_active_zone_ids.size())
+	var scroll_mode: bool = _active_zone_ids.size() >= 5
+	if not scroll_mode and _tp_scroll != null and is_instance_valid(_tp_scroll): _tp_scroll.scroll_horizontal = 0
 	var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
 	var zlabels: Array[String] = ZONE_LABELS_EN if is_en else ZONE_LABELS_VI
 	for i: int in range(_zone_btns.size()):
 		var zb: Button = _zone_btns[i]
+		if zb == null or not is_instance_valid(zb): continue
 		if i >= _active_zone_ids.size(): zb.visible = false; continue
 		zb.visible = true
+		zb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if scroll_mode else Control.SIZE_EXPAND_FILL
+		zb.custom_minimum_size = Vector2(ZONE_SCROLL_BTN_MIN_W if scroll_mode else 56.0, 44.0)
+		zb.clip_text = not scroll_mode
+		zb.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if scroll_mode else TextServer.OVERRUN_TRIM_ELLIPSIS
 		var zid: String = _active_zone_ids[i]
 		if _active_zone_meta.has(zid):
 			var zm: Dictionary = _active_zone_meta[zid] as Dictionary
@@ -356,12 +361,10 @@ func _apply_translations() -> void:
 
 func _on_close_x_pressed() -> void: GameTheme.emit_ui_sfx("ui_back"); close_pause()
 func _on_resume_pressed() -> void: GameTheme.emit_ui_sfx("ui_confirm"); close_pause()
-
 func _on_photo_mode_pressed() -> void:
 	_arm_seq += 1
 	if _trip_summary != null: _trip_summary.close_confirm()
-	GameTheme.emit_ui_sfx("ui_click"); visible = false
-	photo_mode_requested.emit()
+	GameTheme.emit_ui_sfx("ui_click"); visible = false; photo_mode_requested.emit()
 
 func _on_seat_mirror_pressed() -> void:
 	GameTheme.emit_ui_sfx("ui_click"); close_pause()
@@ -370,8 +373,7 @@ func _on_seat_mirror_pressed() -> void:
 func _on_settings_pressed() -> void:
 	_arm_seq += 1
 	if _trip_summary != null: _trip_summary.close_confirm()
-	GameTheme.emit_ui_sfx("ui_click"); visible = false
-	open_settings_requested.emit()
+	GameTheme.emit_ui_sfx("ui_click"); visible = false; open_settings_requested.emit()
 
 func _on_rescue_pressed() -> void:
 	GameTheme.emit_ui_sfx("ui_confirm")
@@ -379,14 +381,12 @@ func _on_rescue_pressed() -> void:
 	close_pause()
 
 func _on_zone_idx_pressed(idx: int) -> void:
-	if idx < 0 or idx >= _active_zone_ids.size(): return
-	_on_zone_pressed(_active_zone_ids[idx])
+	if idx >= 0 and idx < _active_zone_ids.size(): _on_zone_pressed(_active_zone_ids[idx])
 
 func _on_zone_pressed(zone_id: String) -> void:
 	GameTheme.emit_ui_sfx("ui_click")
 	if EventBus != null: EventBus.sandbox_teleport_requested.emit(zone_id)
 	close_pause()
-
 func _on_restart_pressed() -> void: GameTheme.emit_ui_sfx("ui_confirm"); close_pause(); restart_trip_requested.emit()
 func _on_return_garage_pressed() -> void: open_return_confirm()
 func _on_language_changed(_lang_code: String) -> void: _apply_translations()

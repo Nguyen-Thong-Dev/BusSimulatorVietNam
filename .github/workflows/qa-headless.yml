@@ -36,7 +36,7 @@ jobs:
       - name: Verify Official Primary Bus Asset & Staging Hygiene (vn_bluesky_45)
         run: python3 tools/pipeline/verify_bus_asset.py
 
-      - name: Verify World VN Photorealistic & TOE3 Asset Kit (59 PBRs + 169 GLBs, Rev 6.1)
+      - name: Verify World VN Photorealistic & TOE3 Asset Kit (59 PBRs + 176 GLBs, Rev 6.2)
         run: python3 tools/blender/world_vn/verify_world_vn_assets.py
 
       - name: Validate Asset-Only DLC Pack Builder

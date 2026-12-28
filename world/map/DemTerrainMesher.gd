@@ -1,21 +1,18 @@
 extends RefCounted
-# Unified Surface Field 2-Tier Real-DEM Terrain Mesher for Map Engine v2 (v0.2.4+ — ADR-0008).
-# Near 0..200m (8m/16m adaptive, 550m chunks, 0 col holes): river -> hero -> flat -> scenic -> ground roads.
-# Far Vista Skirt +/-2,300m (1,200m chunks, VISUAL_LAYER_WORLD_DETAIL, multi-sector anti-overlap & tie-break).
-const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
-const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; const NEAR_SUBDIV_DIST_M: float = 44.0; const NEAR_CHUNK_TILE_M: float = 550.0; const COLLISION_MAX_DIST_M: float = 135.0; const ELEV_APPROACH_THRESH_M: float = 1.35
-const ROAD_STAMP_MARGIN_M: float = 3.4; const ROAD_STAMP_TAPER_M: float = 16.0; const ROAD_STAMP_DROP_M: float = 0.08; const ROAD_VIS_SKIP_INSET_M: float = 1.2; const SCENIC_STEP_M: float = 6.0; const SCENIC_MARGIN_M: float = 2.4
-const SCENIC_TAPER_M: float = 8.0; const SCENIC_DROP_M: float = 0.08; const FLAT_PAD_DROP_M: float = 0.04; const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0
-const HERO_PAD_DROP_M: float = 0.14; const HERO_PAD_TAPER_M: float = 22.0; const RIVER_BED_DEPTH_M: float = 2.4; const RIVER_BANK_TAPER_M: float = 16.0; const RIVER_SPLAT_BAND_M: float = 28.0; const DEFAULT_WATER_Y_M: float = 1.8
-const FAR_SKIRT_MARGIN_M: float = 2300.0; const FAR_SKIRT_STEP_M: float = 160.0; const FAR_CORE_SKIP_M: float = 105.0; const FAR_SKIRT_TILE_M: float = 1200.0; const COARSE_CELL_M: float = 540.0; const GND_CELL_M: float = 48.0
+# Unified Surface Field 2-Tier Real-DEM Terrain Mesher for Map Engine v2 (v0.2.11 — ADR-0008).
+# Near 0..200m (8m/16m + underpass trough cut) & Far Vista Skirt +/-2,300m (20..160m recursive river/underpass cutout).
+const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd")
+const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; const NEAR_SUBDIV_DIST_M: float = 44.0; const NEAR_CHUNK_TILE_M: float = 550.0; const COLLISION_MAX_DIST_M: float = 135.0; const ELEV_APPROACH_THRESH_M: float = 1.35; const ROAD_STAMP_MARGIN_M: float = 3.4; const ROAD_STAMP_TAPER_M: float = 16.0; const ROAD_STAMP_DROP_M: float = 0.08
+const ROAD_VIS_SKIP_INSET_M: float = 1.2; const SCENIC_STEP_M: float = 6.0; const SCENIC_MARGIN_M: float = 2.4; const SCENIC_TAPER_M: float = 8.0; const SCENIC_DROP_M: float = 0.08; const FLAT_PAD_DROP_M: float = 0.04; const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0; const HERO_PAD_DROP_M: float = 0.14
+const HERO_PAD_TAPER_M: float = 22.0; const RIVER_BED_DEPTH_M: float = 2.4; const RIVER_BANK_TAPER_M: float = 16.0; const RIVER_SPLAT_BAND_M: float = 28.0; const DEFAULT_WATER_Y_M: float = 1.8; const FAR_SKIRT_MARGIN_M: float = 2300.0; const FAR_SKIRT_STEP_M: float = 160.0; const FAR_CORE_SKIP_M: float = 105.0; const FAR_SKIRT_TILE_M: float = 1200.0; const COARSE_CELL_M: float = 540.0; const GND_CELL_M: float = 48.0; const UP_BLND_M: float = 12.0
 var _nx: int = 0; var _nz: int = 0; var _rows_s_to_n: bool = true; var _has_dem: bool = false; var _x_min: float = 0.0; var _x_max: float = 1.0; var _z_min: float = 0.0; var _z_max: float = 1.0; var _water_y_m: float = DEFAULT_WATER_Y_M; var _heights: PackedFloat32Array = PackedFloat32Array()
-var _river_polys: Array[Dictionary] = []; var _hero_pads: Array[Dictionary] = []; var _flat_lot_pads: Array[Dictionary] = []; var _apron_pads: Array[Dictionary] = []; var _landuse_polys: Array[Dictionary] = []
+var _river_polys: Array[Dictionary] = []; var _hero_pads: Array[Dictionary] = []; var _flat_lot_pads: Array[Dictionary] = []; var _apron_pads: Array[Dictionary] = []; var _landuse_polys: Array[Dictionary] = []; var _up_troughs: Array[Dictionary] = []
 var _coarse_xz: PackedVector2Array = PackedVector2Array(); var _coarse_hw: PackedFloat32Array = PackedFloat32Array(); var _coarse_y: PackedFloat32Array = PackedFloat32Array(); var _coarse_grid: Dictionary = {}
 var _gnd_pos: PackedVector3Array = PackedVector3Array(); var _gnd_p1: PackedVector3Array = PackedVector3Array(); var _gnd_hw: PackedFloat32Array = PackedFloat32Array(); var _gnd_eidx: PackedInt32Array = PackedInt32Array(); var _gnd_elev: PackedByteArray = PackedByteArray(); var _gnd_eid_names: PackedStringArray = PackedStringArray(); var _gnd_grid: Dictionary = {}
 var _scenic_pos: PackedVector3Array = PackedVector3Array(); var _scenic_p1: PackedVector3Array = PackedVector3Array(); var _scenic_hw: PackedFloat32Array = PackedFloat32Array(); var _scenic_grid: Dictionary = {}
 var _road_graph: _RoadGraph = null; var _prepared_sid: String = ""; var _prepared_ok: bool = false; var _sector_index: int = 0; var _has_clip_in: bool = false; var _clip_in_pos: Vector2 = Vector2.ZERO; var _clip_in_tan: Vector2 = Vector2(0.0, -1.0); var _has_clip_out: bool = false; var _clip_out_pos: Vector2 = Vector2.ZERO; var _clip_out_tan: Vector2 = Vector2(0.0, -1.0)
 func clear() -> void:
-	_nx = 0; _nz = 0; _has_dem = false; _water_y_m = DEFAULT_WATER_Y_M; _heights = PackedFloat32Array(); _has_clip_in = false; _has_clip_out = false; _river_polys.clear(); _hero_pads.clear(); _flat_lot_pads.clear(); _apron_pads.clear(); _landuse_polys.clear()
+	_nx = 0; _nz = 0; _has_dem = false; _water_y_m = DEFAULT_WATER_Y_M; _heights = PackedFloat32Array(); _has_clip_in = false; _has_clip_out = false; _river_polys.clear(); _hero_pads.clear(); _flat_lot_pads.clear(); _apron_pads.clear(); _landuse_polys.clear(); _up_troughs.clear()
 	_coarse_xz = PackedVector2Array(); _coarse_hw = PackedFloat32Array(); _coarse_y = PackedFloat32Array(); _coarse_grid.clear(); _gnd_pos = PackedVector3Array(); _gnd_p1 = PackedVector3Array(); _gnd_hw = PackedFloat32Array(); _gnd_eidx = PackedInt32Array(); _gnd_elev = PackedByteArray(); _gnd_eid_names = PackedStringArray(); _gnd_grid.clear()
 	_scenic_pos = PackedVector3Array(); _scenic_p1 = PackedVector3Array(); _scenic_hw = PackedFloat32Array(); _scenic_grid.clear(); _road_graph = null; _prepared_sid = ""; _prepared_ok = false; _sector_index = 0
 func _collect_all_edges(rg: _RoadGraph) -> Array[Dictionary]:
@@ -47,7 +44,7 @@ func _inside_sector_clip(x: float, z: float, margin_m: float) -> bool:
 	return not (_has_clip_out and ((x - _clip_out_pos.x) * _clip_out_tan.x + (z - _clip_out_pos.y) * _clip_out_tan.y) > margin_m)
 func prepare(sector_data: Dictionary, road_graph: _RoadGraph) -> void:
 	clear(); _road_graph = road_graph; _parse_dem_heightfield(sector_data); _parse_river_polygons(sector_data); _parse_hero_pads(sector_data)
-	_parse_flat_lot_pads(sector_data); _parse_apron_pads(sector_data); _parse_landuse_zones(sector_data); _parse_scenic_roads(sector_data)
+	_parse_flat_lot_pads(sector_data); _parse_apron_pads(sector_data); _parse_landuse_zones(sector_data); _parse_scenic_roads(sector_data); _up_troughs = _Underpass.build_trough_records(sector_data, road_graph)
 	var sid: String = str(sector_data.get("sector_id", "")).strip_edges(); _sector_index = maxi(0, road_graph.get_sector_index(sid)) if (road_graph != null and not sid.is_empty()) else 0; _parse_seam_clips(sector_data, sid, road_graph)
 	if road_graph != null: _build_non_bridge_grid(road_graph, _collect_all_edges(road_graph))
 	_prepared_sid = sid; _prepared_ok = true
@@ -82,12 +79,12 @@ func _eval_sculpted_y(x: float, z: float, near: Dictionary) -> float:
 		if bool(near.get("found", false)):
 			var dm_n: float = float(near["dist_m"]); var hw_n: float = float(near["half_w"]); var ry_n: float = float(near["road_y"])
 			if bool(near.get("bridge", false)) and dm_n <= hw_n + 4.0 and not _is_near_ground_road(pt2, 2.0): y = minf(y, ry_n - 0.55)
-			elif not bool(near.get("bridge", false)) and dm_n <= hw_n + 4.2: y = minf(y, ry_n - 0.14)
+			elif not bool(near.get("bridge", false)) and dm_n <= hw_n + 4.2 and not _Underpass.is_sunken_near(_up_troughs, pt2, near): y = minf(y, ry_n - 0.14)
 	elif bool(near.get("found", false)) and not bool(near.get("bridge", false)):
 		var dm: float = float(near["dist_m"]); var cr: float = float(near["half_w"]) + ROAD_STAMP_MARGIN_M; var ry: float = float(near["road_y"])
-		if ry - sample_dem_raw_y(x, z) <= ELEV_APPROACH_THRESH_M and dm <= cr + ROAD_STAMP_TAPER_M:
+		if ry - sample_dem_raw_y(x, z) <= ELEV_APPROACH_THRESH_M and dm <= cr + ROAD_STAMP_TAPER_M and not _Underpass.is_sunken_near(_up_troughs, pt2, near):
 			y = (ry - ROAD_STAMP_DROP_M) if dm <= cr else lerpf(ry - ROAD_STAMP_DROP_M, y, _smoothstep(cr, cr + ROAD_STAMP_TAPER_M, dm))
-	return _apply_apron_pads(pt2, y)
+	return _apply_apron_pads(pt2, _Underpass.blend_surface_y(_up_troughs, pt2, y, ROAD_STAMP_DROP_M, UP_BLND_M))
 func _eval_near_vertex(x: float, z: float, rg: _RoadGraph) -> Array:
 	if not _inside_sector_clip(x, z, 24.0): return [Vector3.ZERO, Color.WHITE, INF, false, false]
 	var pt2: Vector2 = Vector2(x, z); var cd: Dictionary = _query_coarse_road(pt2)
@@ -107,10 +104,8 @@ func _eval_mid(cache: Dictionary, key: Vector2i, wx: float, wz: float, rg: _Road
 	var v: Array = cache[key] as Array
 	return v if bool(v[4]) else [(pa + pb) * 0.5, ca.lerp(cb, 0.5)]
 func _emit_near_dem_grid(parent: Node3D, tile_sts: Dictionary, col_faces: PackedVector3Array, rg: _RoadGraph, bounds: Dictionary, mat_t4l: Material, stats: Dictionary) -> Dictionary:
-	var gx0: float = floor((float(bounds["x_min"]) - NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M; var gx1: float = ceil((float(bounds["x_max"]) + NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M
-	var gz0: float = floor((float(bounds["z_min"]) - NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M; var gz1: float = ceil((float(bounds["z_max"]) + NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M
-	var cn: int = maxi(2, int(round((gx1 - gx0) / NEAR_GRID_STEP_M)) + 1); var rn: int = maxi(2, int(round((gz1 - gz0) / NEAR_GRID_STEP_M)) + 1); var n_tot: int = cn * rn
-	var pts: PackedVector3Array = PackedVector3Array(); var splats: PackedColorArray = PackedColorArray(); var act: PackedByteArray = PackedByteArray(); var riv_b: PackedByteArray = PackedByteArray(); var dists: PackedFloat32Array = PackedFloat32Array()
+	var gx0: float = floor((float(bounds["x_min"]) - NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M; var gx1: float = ceil((float(bounds["x_max"]) + NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M; var gz0: float = floor((float(bounds["z_min"]) - NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M; var gz1: float = ceil((float(bounds["z_max"]) + NEAR_CORRIDOR_MAX_M) / NEAR_GRID_STEP_M) * NEAR_GRID_STEP_M
+	var cn: int = maxi(2, int(round((gx1 - gx0) / NEAR_GRID_STEP_M)) + 1); var rn: int = maxi(2, int(round((gz1 - gz0) / NEAR_GRID_STEP_M)) + 1); var n_tot: int = cn * rn; var pts: PackedVector3Array = PackedVector3Array(); var splats: PackedColorArray = PackedColorArray(); var act: PackedByteArray = PackedByteArray(); var riv_b: PackedByteArray = PackedByteArray(); var dists: PackedFloat32Array = PackedFloat32Array()
 	pts.resize(n_tot); splats.resize(n_tot); act.resize(n_tot); riv_b.resize(n_tot); dists.resize(n_tot)
 	for iz: int in range(rn):
 		var z: float = gz0 + float(iz) * NEAR_GRID_STEP_M
@@ -129,29 +124,32 @@ func _emit_near_dem_grid(parent: Node3D, tile_sts: Dictionary, col_faces: Packed
 		for ix: int in range(qcn):
 			var i00: int = iz * cn + ix; var i10: int = i00 + 1; var i01: int = i00 + cn; var i11: int = i01 + 1
 			if act[i00] == 0 or act[i10] == 0 or act[i01] == 0 or act[i11] == 0: continue
-			var p00: Vector3 = pts[i00]; var p10: Vector3 = pts[i10]; var p01: Vector3 = pts[i01]; var p11: Vector3 = pts[i11]
-			var min_d: float = minf(minf(dists[i00], dists[i10]), minf(dists[i01], dists[i11]))
-			var emit_col: bool = (min_d <= COLLISION_MAX_DIST_M); var chk_v: bool = (min_d <= 36.0)
+			var p00: Vector3 = pts[i00]; var p10: Vector3 = pts[i10]; var p01: Vector3 = pts[i01]; var p11: Vector3 = pts[i11]; var min_d: float = minf(minf(dists[i00], dists[i10]), minf(dists[i01], dists[i11]))
+			var emit_col: bool = (min_d <= COLLISION_MAX_DIST_M); var chk_v: bool = (min_d <= 36.0); var c00: Color = splats[i00]; var c10: Color = splats[i10]; var c01: Color = splats[i01]; var c11: Color = splats[i11]
 			aabb = AABB(p00, Vector3.ZERO) if not has_b else aabb; has_b = true; aabb = aabb.expand(p00).expand(p10).expand(p01).expand(p11)
-			var c00: Color = splats[i00]; var c10: Color = splats[i10]; var c01: Color = splats[i01]; var c11: Color = splats[i11]
 			if sub_mask[iz * qcn + ix] == 0:
 				tris += _emit_near_quad(tile_sts, col_faces, rg, p00, p10, p01, p11, c00, c10, c01, c11, emit_col, chk_v); continue
 			var mx: float = 0.5 * (p00.x + p10.x); var mz: float = 0.5 * (p00.z + p01.z); var vm: Array = _eval_near_vertex(mx, mz, rg)
 			if not bool(vm[4]): vm = [0.25 * (p00 + p10 + p01 + p11), c00.lerp(c10, 0.5).lerp(c01.lerp(c11, 0.5), 0.5)]
-			var vt: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 1, iz * 2), mx, p00.z, rg, p00, p10, c00, c10, iz > 0 and sub_mask[(iz - 1) * qcn + ix] != 0)
-			var vb: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 1, iz * 2 + 2), mx, p01.z, rg, p01, p11, c01, c11, iz + 1 < qrn and sub_mask[(iz + 1) * qcn + ix] != 0)
-			var vl: Array = _eval_mid(mid_cache, Vector2i(ix * 2, iz * 2 + 1), p00.x, mz, rg, p00, p01, c00, c01, ix > 0 and sub_mask[iz * qcn + ix - 1] != 0)
-			var vr: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 2, iz * 2 + 1), p10.x, mz, rg, p10, p11, c10, c11, ix + 1 < qcn and sub_mask[iz * qcn + ix + 1] != 0)
-			tris += _emit_near_quad(tile_sts, col_faces, rg, p00, vt[0] as Vector3, vl[0] as Vector3, vm[0] as Vector3, c00, vt[1] as Color, vl[1] as Color, vm[1] as Color, emit_col, chk_v)
-			tris += _emit_near_quad(tile_sts, col_faces, rg, vt[0] as Vector3, p10, vm[0] as Vector3, vr[0] as Vector3, vt[1] as Color, c10, vm[1] as Color, vr[1] as Color, emit_col, chk_v)
-			tris += _emit_near_quad(tile_sts, col_faces, rg, vl[0] as Vector3, vm[0] as Vector3, p01, vb[0] as Vector3, vl[1] as Color, vm[1] as Color, c01, vb[1] as Color, emit_col, chk_v)
-			tris += _emit_near_quad(tile_sts, col_faces, rg, vm[0] as Vector3, vr[0] as Vector3, vb[0] as Vector3, p11, vm[1] as Color, vr[1] as Color, vb[1] as Color, c11, emit_col, chk_v)
+			var vt: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 1, iz * 2), mx, p00.z, rg, p00, p10, c00, c10, iz > 0 and sub_mask[(iz - 1) * qcn + ix] != 0); var vb: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 1, iz * 2 + 2), mx, p01.z, rg, p01, p11, c01, c11, iz + 1 < qrn and sub_mask[(iz + 1) * qcn + ix] != 0)
+			var vl: Array = _eval_mid(mid_cache, Vector2i(ix * 2, iz * 2 + 1), p00.x, mz, rg, p00, p01, c00, c01, ix > 0 and sub_mask[iz * qcn + ix - 1] != 0); var vr: Array = _eval_mid(mid_cache, Vector2i(ix * 2 + 2, iz * 2 + 1), p10.x, mz, rg, p10, p11, c10, c11, ix + 1 < qcn and sub_mask[iz * qcn + ix + 1] != 0)
+			tris += _emit_near_quad(tile_sts, col_faces, rg, p00, vt[0] as Vector3, vl[0] as Vector3, vm[0] as Vector3, c00, vt[1] as Color, vl[1] as Color, vm[1] as Color, emit_col, chk_v) + _emit_near_quad(tile_sts, col_faces, rg, vt[0] as Vector3, p10, vm[0] as Vector3, vr[0] as Vector3, vt[1] as Color, c10, vm[1] as Color, vr[1] as Color, emit_col, chk_v)
+			tris += _emit_near_quad(tile_sts, col_faces, rg, vl[0] as Vector3, vm[0] as Vector3, p01, vb[0] as Vector3, vl[1] as Color, vm[1] as Color, c01, vb[1] as Color, emit_col, chk_v) + _emit_near_quad(tile_sts, col_faces, rg, vm[0] as Vector3, vr[0] as Vector3, vb[0] as Vector3, p11, vm[1] as Color, vr[1] as Color, vb[1] as Color, c11, emit_col, chk_v)
 	var tkeys: Array = tile_sts.keys(); tkeys.sort()
 	for ci: int in range(tkeys.size()): _Mesher.commit_mesh_instance(tile_sts[tkeys[ci]] as SurfaceTool, mat_t4l, "terrain_4l", "DemNearTerrain_c%d" % ci, parent, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, true, stats)
 	return {"tris": tris, "aabb": aabb, "has_aabb": has_b}
-func _emit_near_quad(tile_sts: Dictionary, col_faces: PackedVector3Array, rg: _RoadGraph, p00: Vector3, p10: Vector3, p01: Vector3, p11: Vector3, c00: Color, c10: Color, c01: Color, c11: Color, emit_col: bool, check_vis_skip: bool) -> int:
+func _emit_near_quad(tile_sts: Dictionary, col_faces: PackedVector3Array, rg: _RoadGraph, p00: Vector3, p10: Vector3, p01: Vector3, p11: Vector3, c00: Color, c10: Color, c01: Color, c11: Color, emit_col: bool, check_vis_skip: bool, up_depth: int = 0) -> int:
 	var qx: float = 0.25 * (p00.x + p10.x + p01.x + p11.x); var qz: float = 0.25 * (p00.z + p10.z + p01.z + p11.z)
 	if not _inside_sector_clip(qx, qz, 8.0): return 0
+	if not _up_troughs.is_empty() and _Underpass.quad_hits_rect(_up_troughs, p00, p10, p01, p11):
+		var qc: Array = _Underpass.query_trough_pt(_up_troughs, Vector2(qx, qz)); var q00: Array = _Underpass.query_trough_pt(_up_troughs, Vector2(p00.x, p00.z)); var q10: Array = _Underpass.query_trough_pt(_up_troughs, Vector2(p10.x, p10.z)); var q01: Array = _Underpass.query_trough_pt(_up_troughs, Vector2(p01.x, p01.z)); var q11: Array = _Underpass.query_trough_pt(_up_troughs, Vector2(p11.x, p11.z))
+		var co: bool = _Underpass.pt_in_open(qc); var n_open: int = int(_Underpass.pt_in_open(q00)) + int(_Underpass.pt_in_open(q10)) + int(_Underpass.pt_in_open(q01)) + int(_Underpass.pt_in_open(q11)); var n_wall: int = int(_Underpass.pt_in_wall(q00)) + int(_Underpass.pt_in_wall(q10)) + int(_Underpass.pt_in_wall(q01)) + int(_Underpass.pt_in_wall(q11))
+		if co and n_open == 4: return 0
+		if up_depth < 3 and (co or n_wall > 0):
+			var pm: Vector3 = 0.25 * (p00 + p10 + p01 + p11); var cm: Color = c00.lerp(c10, 0.5).lerp(c01.lerp(c11, 0.5), 0.5); var pt: Vector3 = 0.5 * (p00 + p10); var ct: Color = c00.lerp(c10, 0.5); var pb: Vector3 = 0.5 * (p01 + p11); var cb: Color = c01.lerp(c11, 0.5); var pl: Vector3 = 0.5 * (p00 + p01); var cl: Color = c00.lerp(c01, 0.5); var pr: Vector3 = 0.5 * (p10 + p11); var cr: Color = c10.lerp(c11, 0.5)
+			return _emit_near_quad(tile_sts, col_faces, rg, p00, pt, pl, pm, c00, ct, cl, cm, emit_col, check_vis_skip, up_depth + 1) + _emit_near_quad(tile_sts, col_faces, rg, pt, p10, pm, pr, ct, c10, cm, cr, emit_col, check_vis_skip, up_depth + 1) + _emit_near_quad(tile_sts, col_faces, rg, pl, pm, p01, pb, cl, cm, c01, cb, emit_col, check_vis_skip, up_depth + 1) + _emit_near_quad(tile_sts, col_faces, rg, pm, pr, pb, p11, cm, cr, cb, c11, emit_col, check_vis_skip, up_depth + 1)
+		if co or n_open >= 2: return 0
+		p00 = _Underpass.clamp_wall_pt(p00, q00); p10 = _Underpass.clamp_wall_pt(p10, q10); p01 = _Underpass.clamp_wall_pt(p01, q01); p11 = _Underpass.clamp_wall_pt(p11, q11)
 	if check_vis_skip and not _gnd_pos.is_empty():
 		var e0: int = _single_ground_road_id(rg, Vector2(p00.x, p00.z))
 		if e0 >= 0 and _single_ground_road_id(rg, Vector2(p10.x, p10.z)) == e0 and _single_ground_road_id(rg, Vector2(p01.x, p01.z)) == e0 and _single_ground_road_id(rg, Vector2(p11.x, p11.z)) == e0:
@@ -169,41 +167,50 @@ func _eval_far_skirt_vertex(wx: float, wz: float, c_grass: Color, c_urban: Color
 	if bool(nr.get("found", false)): dm = minf(dm, float(nr["dist_m"])); road_ref_y = minf(road_ref_y, float(nr["road_y"]))
 	var low_y: float = minf(dy, road_ref_y) - 1.5; var wy: float = low_y if dm <= NEAR_CORRIDOR_MAX_M + 40.0 else (lerpf(low_y, dy, _smoothstep(NEAR_CORRIDOR_MAX_M + 40.0, NEAR_CORRIDOR_MAX_M + 200.0, dm)) if dm <= NEAR_CORRIDOR_MAX_M + 200.0 else dy)
 	var fy: float = _apply_river_carve(wx, wz, wy) - (0.16 * float(_sector_index) if dm > NEAR_CORRIDOR_MAX_M + 40.0 else 0.0); var lu_f: String = _query_landuse_group(wx, wz)
+	for rp: Dictionary in _river_polys:
+		if (rp["rect"] as Rect2).has_point(pt2) and Geometry2D.is_point_in_polygon(pt2, rp["poly"] as PackedVector2Array): fy = minf(fy, float(rp["water_y"]) - 3.5); break
 	return [Vector3(wx, fy, wz), c_urban if ((lu_f == "urban" or lu_f == "industrial") and not _is_near_river_bank(wx, wz)) else c_grass, dm]
+func _far_rect_hits_riv(qr: Rect2) -> bool:
+	for rp: Dictionary in _river_polys:
+		if qr.intersects(rp["rect"] as Rect2, true): return true
+	return false
+func _far_pt_in_riv(pt: Vector2, pad: float) -> bool:
+	for rp: Dictionary in _river_polys:
+		if (rp["rect"] as Rect2).has_point(pt):
+			var poly: PackedVector2Array = rp["poly"] as PackedVector2Array
+			if Geometry2D.is_point_in_polygon(pt, poly) or (pad > 0.0 and _dist_to_poly_edges(pt, poly) <= pad): return true
+	return false
+func _emit_far_cell(far_tiles: Dictionary, v00: Array, v10: Array, v01: Array, v11: Array, cg: Color, cu: Color, depth: int) -> int:
+	var p00: Vector3 = v00[0] as Vector3; var p10: Vector3 = v10[0] as Vector3; var p01: Vector3 = v01[0] as Vector3; var p11: Vector3 = v11[0] as Vector3; var d00: float = float(v00[2]); var d10: float = float(v10[2]); var d01: float = float(v01[2]); var d11: float = float(v11[2])
+	var span: float = absf(p10.x - p00.x); var qx: float = 0.5 * (p00.x + p10.x); var qz: float = 0.5 * (p00.z + p01.z)
+	if not _inside_sector_clip(qx, qz, 80.0): return 0
+	var min_d: float = minf(minf(d00, d10), minf(d01, d11)); var max_d: float = maxf(maxf(d00, d10), maxf(d01, d11)); var qr: Rect2 = Rect2(p00.x, p00.z, span, span)
+	var hit_up: bool = _Underpass.rect_hits_trough(_up_troughs, qr, 24.0); var hit_r: bool = _far_rect_hits_riv(qr); var near_z: bool = (min_d < NEAR_CORRIDOR_MAX_M + span * 0.72)
+	if not hit_up and not hit_r and max_d < FAR_CORE_SKIP_M: return 0
+	if depth < 3 and (hit_up or hit_r or near_z):
+		var vm: Array = _eval_far_skirt_vertex(qx, qz, cg, cu); var vt: Array = _eval_far_skirt_vertex(qx, p00.z, cg, cu); var vb: Array = _eval_far_skirt_vertex(qx, p01.z, cg, cu); var vl: Array = _eval_far_skirt_vertex(p00.x, qz, cg, cu); var vr: Array = _eval_far_skirt_vertex(p10.x, qz, cg, cu)
+		return _emit_far_cell(far_tiles, v00, vt, vl, vm, cg, cu, depth + 1) + _emit_far_cell(far_tiles, vt, v10, vm, vr, cg, cu, depth + 1) + _emit_far_cell(far_tiles, vl, vm, v01, vb, cg, cu, depth + 1) + _emit_far_cell(far_tiles, vm, vr, vb, v11, cg, cu, depth + 1)
+	if near_z or hit_up or hit_r:
+		var dm_c: float = float(_eval_far_skirt_vertex(qx, qz, cg, cu)[2]); var d_min5: float = minf(min_d, dm_c)
+		if d_min5 < FAR_CORE_SKIP_M or maxf(max_d, dm_c) < NEAR_CORRIDOR_MAX_M - 25.0: return 0
+		if hit_up or hit_r:
+			var near_riv: bool = (d_min5 <= NEAR_CORRIDOR_MAX_M + 30.0); var all_in_riv: bool = hit_r
+			for pt2: Vector2 in [Vector2(p00.x, p00.z), Vector2(p10.x, p10.z), Vector2(p01.x, p01.z), Vector2(p11.x, p11.z), Vector2(qx, qz), Vector2(qx, p00.z), Vector2(qx, p01.z), Vector2(p00.x, qz), Vector2(p10.x, qz)]:
+				if (hit_up and _Underpass.pt_in_padded_trough(_up_troughs, pt2, 24.0)) or (hit_r and near_riv and _far_pt_in_riv(pt2, 16.0)): return 0
+				if all_in_riv and not _far_pt_in_riv(pt2, 0.0): all_in_riv = false
+			if all_in_riv: return 0
+	return _emit_far_quad(_get_tile_st(far_tiles, Vector2i(int(floor(qx / FAR_SKIRT_TILE_M)), int(floor(qz / FAR_SKIRT_TILE_M)))), p00, p01, p11, p10, v00[1] as Color, v01[1] as Color, v11[1] as Color, v10[1] as Color)
 func _build_far_vista_skirt(parent: Node3D, bounds: Dictionary, mat_t4l: Material, stats: Dictionary) -> int:
-	var x0: float = floor((float(bounds["x_min"]) - FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M; var x1: float = ceil((float(bounds["x_max"]) + FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M
-	var z0: float = floor((float(bounds["z_min"]) - FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M; var z1: float = ceil((float(bounds["z_max"]) + FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M
-	var cn: int = maxi(2, int(round((x1 - x0) / FAR_SKIRT_STEP_M)) + 1); var rn: int = maxi(2, int(round((z1 - z0) / FAR_SKIRT_STEP_M)) + 1)
-	var pts: PackedVector3Array = PackedVector3Array(); var cols: PackedColorArray = PackedColorArray(); var d_arr: PackedFloat32Array = PackedFloat32Array()
-	pts.resize(cn * rn); cols.resize(cn * rn); d_arr.resize(cn * rn); var c_grass: Color = Color(0.05, 0.90, 0.03, 0.02); var c_urban: Color = Color(0.05, 0.14, 0.03, 0.78)
+	var x0: float = floor((float(bounds["x_min"]) - FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M; var x1: float = ceil((float(bounds["x_max"]) + FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M; var z0: float = floor((float(bounds["z_min"]) - FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M; var z1: float = ceil((float(bounds["z_max"]) + FAR_SKIRT_MARGIN_M) / FAR_SKIRT_STEP_M) * FAR_SKIRT_STEP_M
+	var cn: int = maxi(2, int(round((x1 - x0) / FAR_SKIRT_STEP_M)) + 1); var rn: int = maxi(2, int(round((z1 - z0) / FAR_SKIRT_STEP_M)) + 1); var pts: PackedVector3Array = PackedVector3Array(); var cols: PackedColorArray = PackedColorArray(); var d_arr: PackedFloat32Array = PackedFloat32Array(); pts.resize(cn * rn); cols.resize(cn * rn); d_arr.resize(cn * rn); var c_grass: Color = Color(0.05, 0.90, 0.03, 0.02); var c_urban: Color = Color(0.05, 0.14, 0.03, 0.78)
 	for iz: int in range(rn):
 		for ix: int in range(cn):
-			var idx: int = iz * cn + ix; var v: Array = _eval_far_skirt_vertex(x0 + float(ix) * FAR_SKIRT_STEP_M, z0 + float(iz) * FAR_SKIRT_STEP_M, c_grass, c_urban)
-			pts[idx] = v[0] as Vector3; cols[idx] = v[1] as Color; d_arr[idx] = float(v[2])
-	var far_tiles: Dictionary = {}; var tris: int = 0; var spts: PackedVector3Array = PackedVector3Array(); var scols: PackedColorArray = PackedColorArray(); spts.resize(25); scols.resize(25)
+			var idx: int = iz * cn + ix; var v: Array = _eval_far_skirt_vertex(x0 + float(ix) * FAR_SKIRT_STEP_M, z0 + float(iz) * FAR_SKIRT_STEP_M, c_grass, c_urban); pts[idx] = v[0] as Vector3; cols[idx] = v[1] as Color; d_arr[idx] = float(v[2])
+	var far_tiles: Dictionary = {}; var tris: int = 0
 	for iz: int in range(rn - 1):
 		for ix: int in range(cn - 1):
 			var i00: int = iz * cn + ix; var i10: int = i00 + 1; var i01: int = i00 + cn; var i11: int = i01 + 1
-			if d_arr[i00] < FAR_CORE_SKIP_M and d_arr[i10] < FAR_CORE_SKIP_M and d_arr[i01] < FAR_CORE_SKIP_M and d_arr[i11] < FAR_CORE_SKIP_M: continue
-			var p00: Vector3 = pts[i00]; var p10: Vector3 = pts[i10]; var p01: Vector3 = pts[i01]; var p11: Vector3 = pts[i11]
-			var qx: float = p00.x + FAR_SKIRT_STEP_M * 0.5; var qz: float = p00.z + FAR_SKIRT_STEP_M * 0.5
-			if not _inside_sector_clip(qx, qz, 80.0): continue
-			var st: SurfaceTool = _get_tile_st(far_tiles, Vector2i(int(floor(qx / FAR_SKIRT_TILE_M)), int(floor(qz / FAR_SKIRT_TILE_M))))
-			var qr: Rect2 = Rect2(p00.x, p00.z, FAR_SKIRT_STEP_M, FAR_SKIRT_STEP_M); var hit_r: bool = false
-			for rp: Dictionary in _river_polys:
-				if qr.intersects(rp["rect"] as Rect2, true): hit_r = true; break
-			if hit_r:
-				for sv: int in range(5):
-					for su: int in range(5):
-						var si: int = sv * 5 + su
-						if (sv == 0 or sv == 4) and (su == 0 or su == 4):
-							var ci_c: int = (i00 if su == 0 else i10) if sv == 0 else (i01 if su == 0 else i11); spts[si] = pts[ci_c]; scols[si] = cols[ci_c]
-						else:
-							var svd: Array = _eval_far_skirt_vertex(lerpf(p00.x, p10.x, float(su) * 0.25), lerpf(p00.z, p01.z, float(sv) * 0.25), c_grass, c_urban); spts[si] = svd[0] as Vector3; scols[si] = svd[1] as Color
-				for sv: int in range(4):
-					for su: int in range(4):
-						var q00: int = sv * 5 + su; tris += _emit_far_quad(st, spts[q00], spts[q00 + 5], spts[q00 + 6], spts[q00 + 1], scols[q00], scols[q00 + 5], scols[q00 + 6], scols[q00 + 1])
-			else: tris += _emit_far_quad(st, p00, p01, p11, p10, cols[i00], cols[i01], cols[i11], cols[i10])
+			tris += _emit_far_cell(far_tiles, [pts[i00], cols[i00], d_arr[i00]], [pts[i10], cols[i10], d_arr[i10]], [pts[i01], cols[i01], d_arr[i01]], [pts[i11], cols[i11], d_arr[i11]], c_grass, c_urban, 0)
 	var fkeys: Array = far_tiles.keys(); fkeys.sort()
 	for fi: int in range(fkeys.size()):
 		var fmi: MeshInstance3D = _Mesher.commit_mesh_instance(far_tiles[fkeys[fi]] as SurfaceTool, mat_t4l, "terrain_4l", "DemFarVistaSkirt_c%d" % fi, parent, _Mats.VIS_RANGE_INFINITE_M, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, false, stats)
@@ -218,8 +225,9 @@ func _build_non_bridge_grid(rg: _RoadGraph, edges: Array[Dictionary]) -> void:
 		if lm <= 0.05: continue
 		var eidx: int = _gnd_eid_names.size(); _gnd_eid_names.append(eid); var prev_p: Vector3 = Vector3.ZERO; var prev_hw: float = 4.0; var prev_el: int = 0; var has_p: bool = false; var s: float = 0.0
 		while s <= lm + 0.05:
-			var smp: Dictionary = rg.sample_edge_frame(eid, minf(s, lm)); var p: Vector3 = smp["pos"] as Vector3; var hw: float = float(smp["width_m"]) * 0.5; var el: int = 1 if (p.y - sample_dem_raw_y(p.x, p.z) > ELEV_APPROACH_THRESH_M) else 0
-			if has_p: _append_gnd_seg(prev_p, p, 0.5 * (prev_hw + hw), eidx, 1 if (prev_el != 0 and el != 0) else 0)
+			var sc: float = minf(s, lm); var smp: Dictionary = rg.sample_edge_frame(eid, sc); var p: Vector3 = smp["pos"] as Vector3; var hw: float = float(smp["width_m"]) * 0.5
+			var el: int = 2 if _Underpass.is_sunken_sample(_up_troughs, eid, sc, p.y) else (1 if (p.y - sample_dem_raw_y(p.x, p.z) > ELEV_APPROACH_THRESH_M) else 0)
+			if has_p: _append_gnd_seg(prev_p, p, 0.5 * (prev_hw + hw), eidx, 2 if (prev_el == 2 or el == 2) else (1 if (prev_el != 0 and el != 0) else 0))
 			prev_p = p; prev_hw = hw; prev_el = el; has_p = true
 			if s >= lm: break
 			s = minf(s + 5.0, lm)
@@ -243,7 +251,7 @@ func _blend_ground_roads(pt: Vector2, y: float) -> float:
 	for k: int in range(seen_e.size()):
 		var dm: float = seen_d[k]; var hw: float = seen_hw[k]
 		if in_riv and dm > hw + 1.5: continue
-		if dm <= hw + 4.5: min_ceil = minf(min_ceil, seen_y[k] - 0.14)
+		if seen_el[k] != 2 and dm <= hw + 4.5: min_ceil = minf(min_ceil, seen_y[k] - 0.14)
 		if seen_el[k] != 0: continue
 		var cr: float = hw + ROAD_STAMP_MARGIN_M; var alpha: float = 1.0 if dm <= cr else (1.0 - _smoothstep(cr, cr + ROAD_STAMP_TAPER_M, dm))
 		if alpha <= 0.0: continue
@@ -424,16 +432,8 @@ func _parse_river_polygons(sector_data: Dictionary) -> void:
 			if not (pv is Dictionary): continue
 			var pd: Dictionary = pv as Dictionary; var poly: PackedVector2Array = _parse_poly_2d(pd.get("points_xz", pd.get("polygon_xz", pd.get("xz", []))))
 			if poly.size() >= 3: _water_y_m = float(pd.get("water_y_m", _water_y_m)); _river_polys.append({"poly": poly, "rect": _poly_rect(poly, RIVER_SPLAT_BAND_M), "water_y": _water_y_m})
-func _is_inside_river(x: float, z: float) -> bool:
-	var pt: Vector2 = Vector2(x, z)
-	for rp: Dictionary in _river_polys:
-		if (rp["rect"] as Rect2).has_point(pt) and Geometry2D.is_point_in_polygon(pt, rp["poly"] as PackedVector2Array): return true
-	return false
-func _is_near_river_bank(x: float, z: float) -> bool:
-	var pt: Vector2 = Vector2(x, z)
-	for rp: Dictionary in _river_polys:
-		if (rp["rect"] as Rect2).has_point(pt) and (Geometry2D.is_point_in_polygon(pt, rp["poly"] as PackedVector2Array) or _dist_to_poly_edges(pt, rp["poly"] as PackedVector2Array) <= RIVER_SPLAT_BAND_M): return true
-	return false
+func _is_inside_river(x: float, z: float) -> bool: return _far_pt_in_riv(Vector2(x, z), 0.0)
+func _is_near_river_bank(x: float, z: float) -> bool: return _far_pt_in_riv(Vector2(x, z), RIVER_SPLAT_BAND_M)
 func _apply_river_carve(x: float, z: float, y: float) -> float:
 	var pt: Vector2 = Vector2(x, z); var out_y: float = y
 	for rp: Dictionary in _river_polys:

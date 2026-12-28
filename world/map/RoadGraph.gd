@@ -207,7 +207,8 @@ func get_nearest_route_progress(world_pos: Vector3) -> Dictionary:
 	var main_xz_dist: float = Vector2(world_pos.x - best_proj.x, world_pos.z - best_proj.z).length()
 	var off_xz: bool = absf(lat_m) > main_hw + 2.0 or main_xz_dist > main_hw + 2.0
 	var under_br: bool = (not off_xz) and is_br and (best_proj.y - world_pos.y) > 2.5
-	if off_xz or under_br:
+	var over_tunnel: bool = (not off_xz) and (world_pos.y - best_proj.y) > 2.5
+	if off_xz or under_br or over_tunnel:
 		var ns: Dictionary = query_nearest_drivable_surface(Vector2(world_pos.x, world_pos.z), edge_id, true)
 		var neid: String = str(ns.get("edge_id", ""))
 		if bool(ns.get("found", false)) and _edges.has(neid) and float(ns["dist_m"]) <= float(ns["half_w"]) + 3.5:

@@ -119,6 +119,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_02b_tamhiep_daugiay_km03": {
+        "title": "Seg 02b Km 03: QL.1A Nga Tu Bon Nuoc -> Ham Chui & Vong Xoay Tam Hiep (s=8000..9650m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [10.9265, 106.8635, 10.9465, 106.8745],
+        # Same route origin as seg_01 / seg_02 for seamless world-space stitching
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_8000",
+            "s_m": 8000.0,
+            "pos": [5611.784, 16.2, -5244.295],
+            "yaw_rad": -0.2117,
+        },
+        # Exact GPS of seg_02 Km 02 end (n_ml_8000) -> ~1.65 km N/NE through Ham Chui & Vong Xoay Tam Hiep (10.93987, 106.86804) -> North exit toward Amata
+        "trace_start": [10.92845, 106.86807],
+        "trace_end": [10.94340, 106.86995],
+        "river_water_y_m": 1.8,
+        "bridge_clearance_m": 9.8,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

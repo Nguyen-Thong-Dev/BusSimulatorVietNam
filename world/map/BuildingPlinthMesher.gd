@@ -34,8 +34,9 @@ const COL_GUARDRAIL_AO: Color = Color(0.26, 0.25, 0.23, 1.0)
 
 const SKIP_KEYWORDS: PackedStringArray = [
 	"highrise", "belt3", "gantry", "viaduct", "pier", "xbrace", "crane",
-	"barge", "buoy", "canopy", "roundabout_park", "parapet", "tower",
-	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "gateway", "toll_gate",
+	"barge", "buoy", "canopy", "roundabout_park", "roundabout_island", "parapet", "tower",
+	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "welcome_arch", "gateway", "toll_gate",
+	"bot_plaza", "toll_plaza",
 	"kit_toe3_roof", "kit_toe3_awning", "kit_toe3_balcony", "grass_vn_",
 	"pole", "lamp", "sign", "tree", "palm", "shrub", "forest", "parked_",
 	"reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",

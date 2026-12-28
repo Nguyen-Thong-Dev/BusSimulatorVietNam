@@ -154,7 +154,7 @@ func _run_check_1_manifest(dc: Node, seg1: Dictionary, seg2: Dictionary) -> void
 	rg.clear()
 	_check(
 		"Check 1: Multi-sector manifest, Rev 6.0 survey_evidence & connector continuity (seg_01 <-> seg_02)",
-		rg_ok and sids.size() == 2 and sids[0] == SEG01_ID and sids[1] == SEG02_ID and float(detail.get("total_length_m", 0.0)) >= 6180.0 and rg_len >= 6180.0 and float(meta.get("distance_km", 0.0)) >= 6.15 and z_ok and zero_legacy and rev6_ok and conn_ok,
+		rg_ok and sids.size() >= 2 and sids[0] == SEG01_ID and sids[1] == SEG02_ID and float(detail.get("total_length_m", 0.0)) >= 6180.0 and rg_len >= 6180.0 and float(meta.get("distance_km", 0.0)) >= 6.15 and z_ok and zero_legacy and rev6_ok and conn_ok,
 		"rg=%s sids=%s len=%.1f km=%.2f z=%s leg=%s rev6=%s conn=%s(dy=%.4f,dp=%.4f)" % [str(rg_ok), str(sids), rg_len, float(meta.get("distance_km", 0.0)), str(z_ok), str(zero_legacy), str(rev6_ok), str(conn_ok), dy, d_pos]
 	)
 
@@ -391,22 +391,29 @@ func _run_suite() -> void:
 			await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(esmp, float(probe_e[2])), 16)
 			if _grounded_count(phys) != 4 or phys.global_transform.basis.y.y < 0.99 or float(phys.call("get_integrity_ratio")) < 0.999: loops_ok = false
 
-		var ta_mid: Dictionary = rg.call("sample_edge_frame", "km02_seg02_turnaround_loop", float(rg.call("get_edge_length", "km02_seg02_turnaround_loop")) * 0.5) as Dictionary
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_mid, 0.0), 16)
+		var tot_len_c3: float = float(ws.call("get_route_total_length"))
+		var ta_edge_id: String = "km03_seg02b_turnaround_loop" if tot_len_c3 > 9000.0 else "km02_seg02_turnaround_loop"
+		var ta_exp_zone: String = "cau_suoi_linh" if tot_len_c3 > 9000.0 else "nga_tu_bon_nuoc"
+		var ta_exp_id: String = "turnaround_seg02b_km03" if tot_len_c3 > 9000.0 else "turnaround_seg02_km02"
+		var ta_mid: Dictionary = rg.call("sample_edge_frame", ta_edge_id, float(rg.call("get_edge_length", ta_edge_id)) * 0.5) as Dictionary
+		var ta_mid_xf: Transform3D = _make_frame_xf(ta_mid, 0.0); ta_mid_xf.origin -= ws.call("get_route_world_offset") as Vector3
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, ta_mid_xf, 18)
 		var ta_zone: String = str((ws.call("get_nearest_route_progress", phys.global_position) as Dictionary).get("zone_id", ""))
-		var ta_loop_ok: bool = _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and ta_zone == "nga_tu_bon_nuoc"
-		var ta_smp: Dictionary = ws.call("get_spline_sample_at_s", 7990.0) as Dictionary; ta_pos = ta_smp["pos"] as Vector3
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, 0.0), 14)
+		var ta_loop_ok: bool = _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and ta_zone == ta_exp_zone
+		ta_pos = phys.global_position + (ws.call("get_route_world_offset") as Vector3)
 		fic.call("step_interaction", 0.016)
 		var ta_id: String = str((fic.call("get_active_trigger_info") as Dictionary).get("trigger_id", ""))
-		c3_ok = init_sec_ok and absf(init_lim - 70.0) < 0.5 and seam_ok and arch_ok and loops_ok and ta_loop_ok and ta_id == "turnaround_seg02_km02"
+		c3_ok = init_sec_ok and absf(init_lim - 70.0) < 0.5 and seam_ok and arch_ok and loops_ok and ta_loop_ok and ta_id == ta_exp_id
 		c3_diag = "sec=%s lim=%.0f seam=%s(dy=%.3f,pokes=%d/%d,l5175=%.0f,l5220=%.0f,no_ta5=%s) arch=%s(hd=%s,R=%.1f/%.2f,L=%.1f/%.2f) loops=%s(R=%.1f,L2a=%.0f) ta=%s(%s,%s)" % [str(init_sec_ok), init_lim, str(seam_ok), max_seam_dy, poke_res.x, poke_res.y, lim5175, lim5220, str(old_ta_gone), str(arch_ok), str(headroom_ok), dr_r.x, dr_r.y, dr_l.x, dr_l.y, str(loops_ok), min_r_2a, len_2a, str(ta_loop_ok), ta_zone, ta_id]
-	_check("Check 3: Cross-sector seam (0 DEM pokes, 60->70), Arch Gate (+/-5m, >=6m), Duong 2A (>2400m)/1 & Km 8.0 turnaround", c3_ok, c3_diag)
+	_check("Check 3: Cross-sector seam (0 DEM pokes, 60->70), Arch Gate (+/-5m, >=6m), Duong 2A (>2400m)/1 & active frontier turnaround", c3_ok, c3_diag)
 
 	# CHECK 4: Phase 0 FieldInteractController Origin Rebase Parity (AUDIT-V020-R2-P2-02)
 	var c4_ok: bool = false; var c4_diag: String = "missing Main/FieldInteract"
 	if main_inst != null and fic != null and bus_ctrl != null and phys != null:
-		main_inst.set_process(false); var test_off: Vector3 = Vector3(4000.0, 0.0, -3000.0)
+		var tot_len_c4: float = float(ws.call("get_route_total_length"))
+		var ta_exp_id4: String = "turnaround_seg02b_km03" if tot_len_c4 > 9000.0 else "turnaround_seg02_km02"
+		main_inst.set_process(false); var prev_fic_off: Vector3 = fic.call("get_world_origin_offset") as Vector3
+		var test_off: Vector3 = Vector3(4000.0, 0.0, -3000.0)
 		fic.call("set_world_origin_offset", test_off)
 		var off_ok: bool = (fic.call("get_world_origin_offset") as Vector3).is_equal_approx(test_off) and fic.position.is_equal_approx(-test_off)
 		var saved_xf: Transform3D = phys.global_transform
@@ -414,10 +421,10 @@ func _run_suite() -> void:
 		var hit_id: String = str((fic.call("get_active_trigger_info") as Dictionary).get("trigger_id", ""))
 		bus_ctrl.call("teleport_to_transform", Transform3D(Basis.IDENTITY, ta_pos)); fic.call("step_interaction", 0.016)
 		var miss_empty: bool = (fic.call("get_active_trigger_info") as Dictionary).is_empty()
-		fic.call("set_world_origin_offset", Vector3.ZERO)
-		var reset_ok: bool = (fic.call("get_world_origin_offset") as Vector3).is_equal_approx(Vector3.ZERO) and fic.position.is_equal_approx(Vector3.ZERO)
+		fic.call("set_world_origin_offset", prev_fic_off)
+		var reset_ok: bool = (fic.call("get_world_origin_offset") as Vector3).is_equal_approx(prev_fic_off) and fic.position.is_equal_approx(-prev_fic_off)
 		bus_ctrl.call("teleport_to_transform", saved_xf); main_inst.set_process(true)
-		c4_ok = off_ok and hit_id == "turnaround_seg02_km02" and miss_empty and reset_ok
+		c4_ok = off_ok and hit_id == ta_exp_id4 and miss_empty and reset_ok
 		c4_diag = "off=%s hit=%s miss=%s reset=%s" % [str(off_ok), hit_id, str(miss_empty), str(reset_ok)]
 	_check("Check 4: FieldInteractController origin-offset rebase parity (AUDIT-V020-R2-P2-02)", c4_ok, c4_diag)
 

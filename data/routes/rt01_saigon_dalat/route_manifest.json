@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - KCN Biên Hòa - Ngã Tư Bồn Nước (8.0 km)",
+  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Hầm Chui Tam Hiệp (9.7 km)",
   "is_closed_loop": false,
-  "total_length_m": 8000.0,
+  "total_length_m": 9650.0,
   "default_spawn_zone": "bxmd_moi",
   "origin_gps": {
     "lat": 10.8794,
@@ -307,7 +307,65 @@
       "sector_id": "seg_02_bienhoa_daugay",
       "s_m": 7940.0,
       "s_start": 7600.0,
-      "s_end": 8060.0,
+      "s_end": 8000.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 60,
+      "selectable": false
+    },
+    "ben_xe_dong_nai": {
+      "label_vi": "QL.1A - Bến Xe Đồng Nai",
+      "label_en": "QL.1A - Dong Nai Bus Terminal",
+      "sector_id": "seg_02b_tamhiep_daugiay",
+      "s_m": 8814.0,
+      "s_start": 8000.0,
+      "s_end": 8950.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 60,
+      "selectable": false
+    },
+    "ham_chui_tam_hiep": {
+      "label_vi": "Hầm Chui & Vòng Xoay Tam Hiệp",
+      "label_en": "Tam Hiep Underpass & Roundabout",
+      "sector_id": "seg_02b_tamhiep_daugiay",
+      "s_m": 9005.0,
+      "s_start": 8950.0,
+      "s_end": 9495.0,
+      "lateral_offset_m": 4.5,
+      "speed_limit_kmh": 60,
+      "selectable": true
+    },
+    "tram_xang_suoi_linh": {
+      "label_vi": "Trạm Xăng Dầu Suối Linh",
+      "label_en": "Suoi Linh Fuel Station",
+      "sector_id": "seg_02b_tamhiep_daugiay",
+      "s_m": 9415.0,
+      "s_start": 9415.0,
+      "s_end": 9415.0,
+      "lateral_offset_m": 0.0,
+      "speed_limit_kmh": 20,
+      "selectable": false,
+      "spawn_edge_id": "apron_suoi_linh_fuel_e",
+      "edge_id": "apron_suoi_linh_fuel_e",
+      "spawn_s_m": 56.0,
+      "edge_s_m": 56.0,
+      "spawn_pos": [
+        5884.04,
+        17.0,
+        -6632.86
+      ],
+      "spawn_forward": [
+        0.1791,
+        0.0,
+        -0.9838
+      ]
+    },
+    "cau_suoi_linh": {
+      "label_vi": "Cầu Suối Linh - QL.1A",
+      "label_en": "Suoi Linh Bridge - QL.1A",
+      "sector_id": "seg_02b_tamhiep_daugiay",
+      "s_m": 9548.0,
+      "s_start": 9495.0,
+      "s_end": 9650.0,
       "lateral_offset_m": 4.5,
       "speed_limit_kmh": 60,
       "selectable": false
@@ -525,14 +583,54 @@
       "zone_id": "nga_tu_bon_nuoc"
     },
     {
-      "id": "poi_seg02_km02_turnaround",
+      "id": "poi_ben_xe_dong_nai",
       "kind": "terminal",
-      "label_vi": "Ngã Tư Bồn Nước (Quay Đầu Km 8.0)",
-      "label_en": "Bon Nuoc Intersection (Km 8.0 Turnaround)",
-      "s_m": 7990.0,
-      "x": 5609.71,
-      "z": -5234.51,
-      "zone_id": "nga_tu_bon_nuoc"
+      "label_vi": "Bến Xe Đồng Nai",
+      "label_en": "Dong Nai Bus Terminal",
+      "s_m": 8814.0,
+      "x": 5710.43,
+      "z": -6052.65,
+      "zone_id": "ben_xe_dong_nai"
+    },
+    {
+      "id": "poi_ham_chui_tam_hiep",
+      "kind": "pass",
+      "label_vi": "Hầm Chui & Vòng Xoay Tam Hiệp",
+      "label_en": "Tam Hiep Underpass & Roundabout",
+      "s_m": 9270.0,
+      "x": 5827.99,
+      "z": -6495.69,
+      "zone_id": "ham_chui_tam_hiep"
+    },
+    {
+      "id": "poi_tram_xang_suoi_linh",
+      "kind": "fuel",
+      "label_vi": "Trạm Xăng Dầu Suối Linh",
+      "label_en": "Suoi Linh Fuel Station",
+      "s_m": 9415.0,
+      "x": 5884.04,
+      "z": -6632.86,
+      "zone_id": "tram_xang_suoi_linh"
+    },
+    {
+      "id": "poi_cau_suoi_linh",
+      "kind": "pass",
+      "label_vi": "Cầu Suối Linh (32m)",
+      "label_en": "Suoi Linh Bridge (32m)",
+      "s_m": 9548.0,
+      "x": 5876.37,
+      "z": -6769.4,
+      "zone_id": "cau_suoi_linh"
+    },
+    {
+      "id": "poi_seg02b_km03_turnaround",
+      "kind": "terminal",
+      "label_vi": "Cầu Suối Linh (Quay Đầu Km 9.65)",
+      "label_en": "Suoi Linh (Km 9.65 Turnaround)",
+      "s_m": 9640.0,
+      "x": 5891.23,
+      "z": -6860.19,
+      "zone_id": "cau_suoi_linh"
     }
   ],
   "control_points": [
@@ -3743,6 +3841,534 @@
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "nga_tu_bon_nuoc"
+    },
+    {
+      "x": 5617.04,
+      "y": 16.23,
+      "z": -5268.74,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5622.29,
+      "y": 16.25,
+      "z": -5293.18,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5627.14,
+      "y": 16.28,
+      "z": -5317.7,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5631.34,
+      "y": 16.31,
+      "z": -5342.35,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5635.55,
+      "y": 16.34,
+      "z": -5366.99,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5639.75,
+      "y": 16.36,
+      "z": -5391.64,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5643.95,
+      "y": 16.39,
+      "z": -5416.28,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5648.15,
+      "y": 16.42,
+      "z": -5440.92,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5652.35,
+      "y": 16.45,
+      "z": -5465.57,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5656.55,
+      "y": 16.48,
+      "z": -5490.21,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5660.74,
+      "y": 16.5,
+      "z": -5514.86,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5664.93,
+      "y": 16.53,
+      "z": -5539.51,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5669.1,
+      "y": 16.56,
+      "z": -5564.16,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5673.27,
+      "y": 16.59,
+      "z": -5588.81,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5677.45,
+      "y": 16.61,
+      "z": -5613.45,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5681.62,
+      "y": 16.64,
+      "z": -5638.1,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5685.8,
+      "y": 16.67,
+      "z": -5662.75,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5689.98,
+      "y": 16.7,
+      "z": -5687.4,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5694.17,
+      "y": 16.72,
+      "z": -5712.05,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5698.36,
+      "y": 16.75,
+      "z": -5736.69,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5702.55,
+      "y": 16.76,
+      "z": -5761.34,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5706.79,
+      "y": 16.77,
+      "z": -5785.98,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5711.09,
+      "y": 16.78,
+      "z": -5810.6,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5715.44,
+      "y": 16.8,
+      "z": -5835.22,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5719.79,
+      "y": 16.81,
+      "z": -5859.84,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5724.13,
+      "y": 16.82,
+      "z": -5884.46,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5728.47,
+      "y": 16.83,
+      "z": -5909.08,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5732.76,
+      "y": 16.84,
+      "z": -5933.71,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5736.97,
+      "y": 16.85,
+      "z": -5958.35,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5741.22,
+      "y": 16.86,
+      "z": -5982.99,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5745.52,
+      "y": 16.88,
+      "z": -6007.62,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5749.69,
+      "y": 16.89,
+      "z": -6032.27,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5753.63,
+      "y": 16.9,
+      "z": -6056.96,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5757.43,
+      "y": 16.91,
+      "z": -6081.66,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5761.26,
+      "y": 16.92,
+      "z": -6106.37,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5765.27,
+      "y": 16.93,
+      "z": -6131.05,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5769.46,
+      "y": 16.94,
+      "z": -6155.69,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ben_xe_dong_nai"
+    },
+    {
+      "x": 5773.72,
+      "y": 16.95,
+      "z": -6180.33,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5778.0,
+      "y": 16.97,
+      "z": -6204.96,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5782.27,
+      "y": 16.98,
+      "z": -6229.59,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5786.55,
+      "y": 16.99,
+      "z": -6254.22,
+      "width_m": 21.37,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5790.82,
+      "y": 17.0,
+      "z": -6278.85,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5795.1,
+      "y": 16.51,
+      "z": -6303.48,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5799.37,
+      "y": 15.54,
+      "z": -6328.12,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5803.65,
+      "y": 14.56,
+      "z": -6352.75,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5807.92,
+      "y": 13.59,
+      "z": -6377.38,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5812.2,
+      "y": 12.61,
+      "z": -6402.01,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5816.46,
+      "y": 11.64,
+      "z": -6426.64,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5820.67,
+      "y": 11.15,
+      "z": -6451.29,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5824.77,
+      "y": 11.15,
+      "z": -6475.95,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5828.79,
+      "y": 11.15,
+      "z": -6500.62,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5832.86,
+      "y": 11.15,
+      "z": -6525.29,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5837.1,
+      "y": 11.24,
+      "z": -6549.93,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5841.51,
+      "y": 12.16,
+      "z": -6574.54,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5845.98,
+      "y": 13.29,
+      "z": -6599.13,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5850.46,
+      "y": 14.41,
+      "z": -6623.73,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5854.93,
+      "y": 15.54,
+      "z": -6648.33,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5859.39,
+      "y": 16.64,
+      "z": -6672.93,
+      "width_m": 16.4,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5863.78,
+      "y": 16.91,
+      "z": -6697.54,
+      "width_m": 17.57,
+      "bank_deg": 0.0,
+      "zone": "ham_chui_tam_hiep"
+    },
+    {
+      "x": 5868.13,
+      "y": 15.99,
+      "z": -6722.14,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5872.45,
+      "y": 14.95,
+      "z": -6746.74,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5876.71,
+      "y": 14.8,
+      "z": -6771.37,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5880.92,
+      "y": 14.77,
+      "z": -6796.01,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5885.05,
+      "y": 14.72,
+      "z": -6820.67,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5888.96,
+      "y": 14.66,
+      "z": -6845.36,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
+    },
+    {
+      "x": 5892.73,
+      "y": 14.6,
+      "z": -6870.08,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "cau_suoi_linh"
     }
   ],
   "sectors": [
@@ -3817,6 +4443,53 @@
         ],
         "yaw_rad": -0.2117,
         "yaw_deg": -12.13,
+        "profile": "express_6lane",
+        "width_m": 22.6
+      }
+    },
+    {
+      "id": "seg_02b_tamhiep_daugiay",
+      "index": 2,
+      "s_start_m": 8000.0,
+      "s_end_m": 9650.0,
+      "data_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02b_tamhiep_daugiay.json",
+      "json_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_02b_tamhiep_daugiay.json",
+      "baked_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_02b_tamhiep_daugiay.scn",
+      "connector_in": {
+        "node_id": "n_ml_8000",
+        "edge_id": "ml_ql1a_bh_km02",
+        "s_m": 8000.0,
+        "pos": [
+          5611.784,
+          16.2,
+          -5244.295
+        ],
+        "tangent": [
+          0.2102,
+          0.0,
+          -0.9777
+        ],
+        "yaw_rad": -0.2117,
+        "yaw_deg": -12.13,
+        "profile": "express_6lane",
+        "width_m": 22.6
+      },
+      "connector_out": {
+        "node_id": "n_ml_9650",
+        "edge_id": "ml_ql1a_km03_north",
+        "s_m": 9650.0,
+        "pos": [
+          5892.731,
+          14.6,
+          -6870.078
+        ],
+        "tangent": [
+          0.1502,
+          0.0,
+          -0.9887
+        ],
+        "yaw_rad": -0.1507,
+        "yaw_deg": -8.63,
         "profile": "express_6lane",
         "width_m": 22.6
       }

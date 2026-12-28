@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.10",
+  "base_version": "0.2.11",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.10",
-      "min_base_version": "0.2.10",
-      "bytes": 35880156,
-      "sha256": "01b7340d8f9adbd40295b5724f9176969d4ab8403d10b6f4c0f11b91c9c8afe5",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.10/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.11",
+      "min_base_version": "0.2.11",
+      "bytes": 38665668,
+      "sha256": "94f3cfebb8752dbadbf3406c3702a7445a3a610461ff19a39e36ae2a3821a39b",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.11/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Ngã Tư Bồn Nước (8.0 km)",
-      "title_en": "Real-World HCMC - Bien Hoa - Bon Nuoc (8.0 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Hầm Chui Tam Hiệp (9.7 km)",
+      "title_en": "Real-World HCMC - Bien Hoa - Tam Hiep Underpass (9.7 km)",
       "depends_on": []
     }
   ]

@@ -412,24 +412,25 @@ func _sync_bus_road_zone(zone_id: String) -> void:
 
 
 func _zone_label_localized(zone_id: String) -> String:
-	if Localization != null:
-		return Localization.get_zone_label(zone_id)
-	match zone_id.strip_edges().to_lower():
-		"bumps":
-			return "Đường Lồi Lõm"
-		"mountain":
-			return "Dốc Đèo 10%"
-		"highway":
-			return "Quốc Lộ 4 Làn"
-		_:
-			return "Sân Bến Xe"
-
+	var zid: String = zone_id.strip_edges().to_lower()
+	if _active_route_id != "rt00_test_corridor" and _world_streamer != null and is_instance_valid(_world_streamer):
+		var zones: Dictionary = _world_streamer.get_zones_info()
+		var zm_v: Variant = zones.get(zid, zones.get(zone_id, null))
+		if not (zm_v is Dictionary):
+			for zv: Variant in zones.values():
+				if zv is Dictionary and str((zv as Dictionary).get("id", "")).strip_edges().to_lower() == zid: zm_v = zv; break
+		if zm_v is Dictionary:
+			var zm: Dictionary = zm_v as Dictionary
+			var is_en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
+			var lbl: String = str(zm.get("label_en" if is_en else "label_vi", "")).strip_edges()
+			if lbl.is_empty(): lbl = str(zm.get("label_vi" if is_en else "label_en", zm.get("label", ""))).strip_edges()
+			if not lbl.is_empty(): return lbl
+	if Localization != null: return Localization.get_zone_label(zone_id)
+	return {"bumps": "Đường Lồi Lõm", "mountain": "Dốc Đèo 10%", "highway": "Quốc Lộ 4 Làn"}.get(zid, "Sân Bến Xe")
 
 func _on_sandbox_teleport_requested(zone_id: String) -> void:
-	if _world_streamer == null or not is_instance_valid(_world_streamer):
-		return
-	if _bus_controller == null or not is_instance_valid(_bus_controller):
-		return
+	if _world_streamer == null or not is_instance_valid(_world_streamer): return
+	if _bus_controller == null or not is_instance_valid(_bus_controller): return
 	_reset_world_origin_if_needed()
 	var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(zone_id)
 	_bus_controller.teleport_to_transform(spawn_xf)
@@ -447,25 +448,17 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 		var prefix: String = "Teleport: " if (Localization != null and Localization.get_language() == Localization.LANG_EN) else "Dịch chuyển: "
 		_driving_hud.show_toast(prefix + _zone_label_localized(zone_id), 1.8)
 
-
 func _on_sandbox_rescue_requested() -> void:
-	if _rescue_helper != null:
-		_rescue_helper.perform_rescue(self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
-
+	if _rescue_helper != null: _rescue_helper.perform_rescue(self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
 
 func _on_emergency_service_requested(service_kind: String) -> void:
-	if _rescue_helper != null:
-		_rescue_helper.perform_emergency_service(service_kind, self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
-
+	if _rescue_helper != null: _rescue_helper.perform_emergency_service(service_kind, self, _world_streamer, _bus_controller, _driving_hud, _trip_tracker, _initial_spawn_zone)
 
 func _update_smart_stuck_detector(phys: _VehiclePhysicsScript, offroad_dist_m: float, step_dt: float) -> void:
-	if _rescue_helper != null:
-		_rescue_helper.update_smart_stuck_detector(phys, offroad_dist_m, step_dt)
-
+	if _rescue_helper != null: _rescue_helper.update_smart_stuck_detector(phys, offroad_dist_m, step_dt)
 
 func _reset_stuck_state() -> void:
-	if _rescue_helper != null:
-		_rescue_helper.reset_stuck_state()
+	if _rescue_helper != null: _rescue_helper.reset_stuck_state()
 
 
 func _persist_bus_state(save_to_disk: bool = false) -> void:

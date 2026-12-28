@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.10
-Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 (`assets/world_vn/`).
+Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.11
+Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 + v0.2.11 seg_02b Km 03 (`assets/world_vn/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.2.
 Verifies ALL 59 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas + 2 Bon Nuoc Regional Trim/QCVN, <= 30.00 MB VRAM)
-and ALL 171 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit + 2 v0.2.10 Rev 6.2 Belt 2-3 Kit,
+and ALL 176 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit + 2 v0.2.10 Rev 6.2 Belt 2-3 Kit + 5 v0.2.11 seg_02b_km03 Tam Hiep Heroes,
 total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness (forbidding pure white & neon foliage),
@@ -313,6 +313,13 @@ EXPECTED_GLBS = {
     # --- v0.2.10 ADR-0008 REV 6.2 BELT 2-3 DEPTH KIT: 2 NEW GLBs (+0 PBRs, Physical Albedo & Softness Gate) ---
     "foliage/forest_vn_bamboo_grove.glb":                {"max_tris": 240, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 10},
     "buildings/kit_vn_corrugated_lot_fence.glb":         {"max_tris": 220, "max_mats": 2, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 10},
+
+    # --- v0.2.11 seg_02b_tamhiep_daugiay KM 03 (TAM HIEP) REV 6.1/6.2 HEROES: 5 NEW GLBs (+0 PBRs) ---
+    "heroes/hero_tamhiep_roundabout_island.glb":         {"max_tris": 3200, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 11},
+    "heroes/hero_tamhiep_portal_gantry.glb":             {"max_tris": 2600, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 11},
+    "heroes/hero_tamhiep_welcome_arch.glb":              {"max_tris": 2600, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 11},
+    "heroes/hero_ben_xe_dong_nai_terminal.glb":          {"max_tris": 4500, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 11},
+    "heroes/hero_tram_xang_suoi_linh.glb":               {"max_tris": 3400, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 11},
 }
 
 
@@ -809,7 +816,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 5 seg_02b Km 03 Heroes) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -830,6 +837,8 @@ def main() -> int:
     s9_tris = 0
     s10_bytes = 0
     s10_tris = 0
+    s11_bytes = 0
+    s11_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -871,6 +880,9 @@ def main() -> int:
         elif spec.get("stage") == 10:
             s10_bytes += fsize
             s10_tris += tris
+        elif spec.get("stage") == 11:
+            s11_bytes += fsize
+            s11_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1254,6 +1266,40 @@ def main() -> int:
             if min_clear < 6.60:
                 errors.append(f"[CLEAR] Bon Nuoc QCVN Gantry overhead clearance {min_clear:.2f}m < 6.60m")
             extra_note += f" | span_W={span_w:.1f}m clear_W>=24.4m clear_H={min_clear:.2f}m"
+        # --- v0.2.11 seg_02b KM 03 (TAM HIEP) STRICT DRIVE-THROUGH & CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_tamhiep_portal_gantry.glb":
+            span_w = ax[1] - ax[0]
+            if abs(span_w - 20.00) > 0.30:
+                errors.append(f"[GANTRY] Tam Hiep Portal Gantry width {span_w:.2f}m != 20.00m")
+            blockers = [p for p in pts if abs(p[0]) <= 9.10 and p[1] < 5.40]
+            over = [p[1] for p in pts if abs(p[0]) <= 9.10]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tam Hiep Portal Gantry drive-through |X|<=9.10 Y<5.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.40:
+                errors.append(f"[CLEAR] Tam Hiep Portal Gantry overhead clearance {min_clear:.2f}m < 5.40m")
+            extra_note += f" | span_W={span_w:.1f}m clear_W>=18.2m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tamhiep_welcome_arch.glb":
+            span_w = ax[1] - ax[0]
+            if abs(span_w - 22.00) > 0.30:
+                errors.append(f"[ARCH] Tam Hiep Welcome Arch width {span_w:.2f}m != 22.00m")
+            blockers = [p for p in pts if abs(p[0]) <= 9.35 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) <= 9.35]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tam Hiep Welcome Arch drive-through |X|<=9.35 Y<6.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Tam Hiep Welcome Arch overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note += f" | span_W={span_w:.1f}m clear_W>=18.7m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tram_xang_suoi_linh.glb":
+            blockers = [p for p in pts if (1.00 <= p[2] <= 6.80) and p[1] < 5.10]
+            over = [p[1] for p in pts if (1.00 <= p[2] <= 5.40)]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Suoi Linh Fuel Station front lane Z in [1.0..6.8] Y<5.10 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.10:
+                errors.append(f"[CLEAR] Suoi Linh Fuel Station canopy clearance {min_clear:.2f}m < 5.10m")
+            extra_note += f" | lane_Z=[1.0..6.8] clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1287,7 +1333,8 @@ def main() -> int:
     s8_mb = s8_bytes / (1024.0 * 1024.0)
     s9_mb = s9_bytes / (1024.0 * 1024.0)
     s10_mb = s10_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 World Kit Payload Summary ===")
+    s11_mb = s11_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11 seg_02b Km 03 Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -1300,6 +1347,7 @@ def main() -> int:
         f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
         f"v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs: {s9_mb:.2f} MB <= 2.40 MB ({s9_tris:,d} tris <= 18,000) | "
         f"v0.2.10 Rev 6.2 Belt 2-3 2 GLBs: {s10_mb:.2f} MB <= 0.40 MB ({s10_tris:,d} tris <= 460) | "
+        f"v0.2.11 seg_02b Km 03 5 Heroes: {s11_mb:.2f} MB <= 1.50 MB ({s11_tris:,d} tris <= 16,300) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -1338,6 +1386,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.10 Rev 6.2 Belt 2-3 2 GLBs total {s10_tris:,d} tris exceeds 460 cap!")
     if s10_mb > 0.40:
         errors.append(f"[SIZE] v0.2.10 Rev 6.2 Belt 2-3 2 GLBs disk {s10_mb:.2f} MB exceeds 0.40 MB cap!")
+    if s11_tris > 16300:
+        errors.append(f"[POLY] v0.2.11 seg_02b Km 03 5 Heroes total {s11_tris:,d} tris exceeds 16,300 cap!")
+    if s11_mb > 1.50:
+        errors.append(f"[SIZE] v0.2.11 seg_02b Km 03 5 Heroes disk {s11_mb:.2f} MB exceeds 1.50 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

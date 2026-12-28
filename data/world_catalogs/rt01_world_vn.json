@@ -53,6 +53,11 @@
     "hero_kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
     "hero_bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
     "hero_bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
+    "hero_tamhiep_roundabout_island": "res://assets/world_vn/heroes/hero_tamhiep_roundabout_island.glb",
+    "hero_tamhiep_portal_gantry": "res://assets/world_vn/heroes/hero_tamhiep_portal_gantry.glb",
+    "hero_tamhiep_welcome_arch": "res://assets/world_vn/heroes/hero_tamhiep_welcome_arch.glb",
+    "hero_ben_xe_dong_nai_terminal": "res://assets/world_vn/heroes/hero_ben_xe_dong_nai_terminal.glb",
+    "hero_tram_xang_suoi_linh": "res://assets/world_vn/heroes/hero_tram_xang_suoi_linh.glb",
     "kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
     "kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
     "kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -228,10 +233,18 @@
     "bon_nuoc_reservoir_drum": "res://assets/world_vn/heroes/hero_bon_nuoc_reservoir_drum.glb",
     "kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
     "bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
-    "bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb"
+    "bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
+    "tamhiep_roundabout_island": "res://assets/world_vn/heroes/hero_tamhiep_roundabout_island.glb",
+    "tamhiep_portal_gantry": "res://assets/world_vn/heroes/hero_tamhiep_portal_gantry.glb",
+    "tamhiep_welcome_arch": "res://assets/world_vn/heroes/hero_tamhiep_welcome_arch.glb",
+    "ben_xe_dong_nai_terminal": "res://assets/world_vn/heroes/hero_ben_xe_dong_nai_terminal.glb",
+    "tram_xang_suoi_linh": "res://assets/world_vn/heroes/hero_tram_xang_suoi_linh.glb"
   },
   "batch_glb_map": {},
   "hero_pad_rules": [
+    ["tamhiep_roundabout_island", 20.0],
+    ["ben_xe_dong_nai_terminal", 38.0],
+    ["tram_xang_suoi_linh", 26.0],
     ["bon_nuoc_water_tower", 16.0],
     ["bon_nuoc_reservoir_drum", 18.0],
     ["kcn_bh2_mushroom_tower", 14.0],
@@ -404,9 +417,19 @@
     ["gantry_bon_nuoc_qcvn", 520.0],
     ["shrub_vn_toe3_conical_topiary", 180.0],
     ["forest_vn_bamboo_grove", 340.0],
-    ["kit_vn_corrugated_lot_fence", 240.0]
+    ["kit_vn_corrugated_lot_fence", 240.0],
+    ["tamhiep_roundabout_island", 560.0],
+    ["tamhiep_portal_gantry", 520.0],
+    ["tamhiep_welcome_arch", 560.0],
+    ["ben_xe_dong_nai_terminal", 620.0],
+    ["tram_xang_suoi_linh", 520.0]
   ],
   "vis_range_hero_rules": [
+    ["tamhiep_roundabout_island", 560.0],
+    ["tamhiep_portal_gantry", 520.0],
+    ["tamhiep_welcome_arch", 560.0],
+    ["ben_xe_dong_nai_terminal", 620.0],
+    ["tram_xang_suoi_linh", 520.0],
     ["westbank_twin_towers", 900.0],
     ["metro_suoi_tien", 720.0],
     ["ung_buou", 600.0],
@@ -437,6 +460,10 @@
     ["forest", 360.0]
   ],
   "custom_box_colliders": [
+    ["tamhiep_portal_gantry", [["th_portal_gantry_col", [1.0, 7.0, 1.7], [-9.6, 3.5, 0.0]], ["th_portal_gantry_col", [1.0, 7.0, 1.7], [9.6, 3.5, 0.0]]]],
+    ["tamhiep_welcome_arch", [["th_welcome_arch_pier", [1.7, 9.0, 2.6], [-10.22, 4.5, 0.0]], ["th_welcome_arch_pier", [1.7, 9.0, 2.6], [10.22, 4.5, 0.0]]]],
+    ["ben_xe_dong_nai_terminal", [["bxdn_terminal_hall", [33.4, 15.6, 10.4], [0.0, 7.8, -1.6]]]],
+    ["tram_xang_suoi_linh", [["suoilinh_office", [15.8, 4.2, 3.2], [0.0, 2.1, -5.5]], ["suoilinh_island_l", [5.4, 5.3, 1.15], [-3.65, 2.65, 0.2]], ["suoilinh_island_r", [5.4, 5.3, 1.15], [3.65, 2.65, 0.2]], ["suoilinh_pylon", [1.5, 6.85, 0.8], [9.85, 3.42, -5.2]]]],
     ["kcn_bienhoa2_arch_gate", [["bh2_arch_center_pier", [1.8, 7.2, 2.2], [0.0, 3.6, 0.0]], ["bh2_arch_left_pier", [2.4, 8.6, 4.4], [-11.7, 4.3, 0.0]], ["bh2_arch_right_pylon", [3.0, 12.6, 5.2], [12.2, 6.3, 0.0]]]],
     ["vungtau_qcvn_gantry", [["vt_gantry_col", [1.4, 8.0, 1.8], [-13.1, 4.0, 0.0]], ["vt_gantry_col", [1.4, 8.0, 1.8], [13.1, 4.0, 0.0]]]],
     ["vungtau_flyover_pier", [["vt_flyover_pier", [1.8, 7.4, 2.6], [-5.4, 3.7, 0.0]], ["vt_flyover_pier", [1.8, 7.4, 2.6], [5.4, 3.7, 0.0]]]],
@@ -460,9 +487,11 @@
     ["underbridge_clearance_sign", [["underbridge_sign_leg", [0.5, 5.2, 0.5], [-5.5, 2.6, 0.0]], ["underbridge_sign_leg", [0.5, 5.2, 0.5], [5.5, 2.6, 0.0]]]]
   ],
   "custom_cyl_colliders": [
+    ["tamhiep_roundabout_island", "th_roundabout_island", 17.5, 1.8, 0.9],
     ["vungtau_roundabout_park", "vt_roundabout_park", 11.5, 2.5, 1.25]
   ],
   "hero_aabb_box_specs": [
+    ["ben_xe_dong_nai_terminal", [34.0, 15.6, 10.6]],
     ["bon_nuoc_water_tower", [10.0, 22.0, 10.0]],
     ["bon_nuoc_reservoir_drum", [16.0, 10.0, 16.0]],
     ["kcn_bh2_mushroom_tower", [8.0, 26.0, 8.0]],
@@ -482,6 +511,9 @@
     ["eastbank_port_colonnade", [18.0, 12.0, 14.0]]
   ],
   "hero_lamp_rules": [
+    ["tamhiep_portal_gantry", [[-4.8, 8.4, 1.2], [4.8, 8.4, 1.2]]],
+    ["ben_xe_dong_nai_terminal", [[-7.0, 4.1, 5.4], [0.0, 4.1, 5.4], [7.0, 4.1, 5.4]]],
+    ["tram_xang_suoi_linh", [[-5.2, 5.2, 2.8], [0.0, 5.2, 2.8], [5.2, 5.2, 2.8]]],
     ["bon_nuoc_ne_park_gateway", [[0.0, 5.2, 4.0]]],
     ["kcn_bienhoa2_arch_gate", [[-5.5, 7.0, 0.0], [5.5, 7.0, 0.0]]],
     ["tram_xang_bienhoa_dong", [[-6.0, 5.2, -3.8], [0.0, 5.2, -3.8], [6.0, 5.2, -3.8]]],

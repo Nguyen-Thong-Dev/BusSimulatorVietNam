@@ -10,7 +10,7 @@ extends RefCounted
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher := preload("res://world/map/DemTerrainMesher.gd")
 const _Catalog := preload("res://world/map/SectorAssetCatalog.gd"); const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd")
-const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
+const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd")
 
 const DEFAULT_TYPES: PackedStringArray = ["grass_vn_toe3_verge_tuft_a", "grass_vn_toe3_verge_tuft_b", "shrub_vn_toe3_verge_weed_c"]
 const VERGE_PALETTE: Array[Color] = [
@@ -125,8 +125,9 @@ func _validate_ground_y(x: float, z: float, rg: _RoadGraph, dem: _DemMesher, fil
 	if bool(nr.get("found", false)) and not bool(nr.get("bridge", false)):
 		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + ROAD_CLEAR_PAD_M: return INF
 	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return INF
+	if _Underpass.pt_in_padded_trough(filters["up_troughs"] as Array, pt2, 4.0): return INF
 	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return INF
-	if _in_poly_list(pt2, filters["paved_lots"] as Array, 0.78) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return INF
+	if _in_poly_list(pt2, filters["paved_lots"] as Array, 1.50) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return INF
 	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return INF
 	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return INF
 	return gy
@@ -308,7 +309,8 @@ func _build_filters(sector_id: String, sector_data: Dictionary, rg: _RoadGraph, 
 	return {
 		"raw_edges": raw_edges, "sw_segs": sw_segs, "bldg_cores": bldg_cores, "water_y": dem.get_water_y_m(),
 		"apron_zones": _JunctionMesher.parse_apron_zones(sector_data),
-		"paved_lots": _parse_polys(sector_data.get("paved_lots", []), 0.85),
+		"up_troughs": _Underpass.build_trough_records(sector_data, rg),
+		"paved_lots": _parse_polys(sector_data.get("paved_lots", []), 1.55),
 		"landuse_zones": _parse_landuse_zones(sector_data),
 		"river_polys": _parse_polys(sector_data.get("river_polygons", sector_data.get("water_features", [])), 1.5),
 		"scenic_segs": _parse_scenic_segs(sector_data), "clips": _parse_clips(sector_id, sector_data, rg),

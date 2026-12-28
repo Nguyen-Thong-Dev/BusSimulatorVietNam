@@ -133,7 +133,7 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 	var saved_prof: Dictionary = ps.call("to_dictionary") as Dictionary if (ps != null and ps.has_method("to_dictionary")) else {}
 
 	if ps != null:
-		ps.set("pending_launch_config", {"route_id": "rt01_saigon_dalat", "spawn_zone": "kcn_bien_hoa_seg02", "time_preset": 0})
+		ps.set("pending_launch_config", {"route_id": "rt01_saigon_dalat", "zone_id": "kcn_bien_hoa_seg02", "time_preset": 0})
 
 	var rebase_events: Array = []
 	var cb: Callable = func(d: Vector3, tot: Vector3) -> void:
@@ -170,6 +170,16 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 	var detail_s: String = ""
 
 	if setup_ok:
+		var is_headless: bool = DisplayServer.get_name().to_lower().contains("headless")
+		# Wait for neighbor sectors (seg_01 & seg_02b) threaded loads to finish before measuring 1-frame rebase invariance
+		for _w: int in range(80):
+			var st0: Dictionary = ws.call("get_world_stats") as Dictionary
+			if int(st0.get("pending_sector_loads", 0)) == 0:
+				break
+			await process_frame
+		# Pump 4 warmup frames so Vulkan GPU uploads settle before moving & measuring post-rebase camera continuity
+		for _wu: int in range(4):
+			await process_frame
 		# Ensure Live Vulkan unfocused window auto-pause (NOTIFICATION_APPLICATION_FOCUS_OUT) does not stall Main._process()
 		var pmenu: Node = main_inst.get("_pause_menu") as Node
 		if pmenu != null and pmenu.has_method("is_open") and bool(pmenu.call("is_open")):
@@ -195,8 +205,12 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 			main_cam.global_position = far_route_pos + cam_rel_before
 		trip.call("reset_trip", "kcn_bien_hoa_seg02", far_route_pos, 200.0, 1.0)
 
-		# Step 1 live frame: Main._process() calls WorldStreamer.check_and_rebase_origin() -> _apply_live_origin_rebase()!
-		await process_frame
+		# Step the rebase frame: Main._process() triggers _apply_live_origin_rebase() & CameraRig._process() syncs on this frame.
+		# On Live Vulkan, measure at frame_post_draw so zero extra physics ticks advance before CameraRig syncs!
+		if is_headless:
+			await process_frame
+		else:
+			await RenderingServer.frame_post_draw
 
 		var total_off: Vector3 = ws.call("get_route_world_offset") as Vector3
 		var rebased_pos: Vector3 = phys.global_position

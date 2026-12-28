@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.9` | **Owners:** `eng-world-traffic`, `ld-route-designer`
+> **Active Version:** `0.2.11` | **Owners:** `eng-world-traffic`, `ld-route-designer`
 
 ---
 
@@ -110,3 +110,9 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - `SectorAssetCatalog.gd` (`<= 250` L) loads and merges all `*.json` manifests under `res://data/world_catalogs/` via PCK-safe `ResourceLoader.list_directory()` (`base_props.json` in Base + per-route `rt01_world_vn.json`, `rt02_world_vn.json`, ... shipped inside each route `.pck`).
   - Exposes static cached query API (`get_asset_catalog()`, `get_hero_glb_map()`, `get_batch_glb_map()`, `get_hero_pad_rules()`, `get_building_keywords()`, `get_no_collider_keywords()`, `get_batch_skip_collider_keywords()`, `get_bridge_river_vis_keywords()`, `get_vis_range_overrides()`, `get_vis_range_hero_rules()`, `get_vis_range_batch_rules()`, `get_custom_box_colliders()`, `get_custom_cyl_colliders()`, `get_hero_aabb_box_specs()`, `get_hero_lamp_rules()`, `reload_catalogs()`, `get_loaded_catalog_paths()`) and refreshes automatically on `DataCatalog.reload_all()` / `DLC_MOUNTED`.
   - Adding `rt02..rt04` DLC packs never requires modifying Base GDScript.
+
+---
+
+## 8. `v0.2.11` Reusable 2-Level Sunken Underpass Contract (`world/map/UnderpassBuilder.gd`)
+- **Optional Sector JSON Array (`sector_data["underpasses"]`):** Each entry specifies `{ "id": String, "edge_id": String, "s_start_m": float, "s_end_m": float, "roof_s_start_m": float, "roof_s_end_m": float, "surface_y_m": float, "clearance_m": float (>= 4.75), "width_m": float, "wall_thickness_m": float, "parapet_h_m": float, "roof_thickness_m": float, "ceiling_lights": bool }`, using `s_local` along `edge_id` (matching `bridge_spans`).
+- **Watertight Geometry, Zero Dynamic Lights & DEM Carve:** `UnderpassBuilder.gd` (`393` L, `<= 3` DC, `SHADOW_CASTING_SETTING_OFF`, `0` dynamic lights) builds concrete U-trough walls (`0.35 m` inner safety curb plinth, outer open-ramp parapets + steel rails), covered roof slab (`surface_y_m - 0.02 m` top deck on `LAYER_ROAD_TERRAIN`, `>= clearance_m` soffit + QCVN yellow-black chevron portals on `LAYER_STATIC_PROPS`), and unshaded ceiling LED strips. `DemTerrainMesher.gd` (`496` L) marks sunken trough segments `_gnd_elev = 2` (zero surface funnel), skips near DEM quads inside the open/covered trough (`0` DEM pokes), and blends exterior DEM cleanly to `surface_y_m`. `SectorBuilder.gd` (`499` L) suppresses standard curbs/guardrails/outer-dividers inside trough spans.
