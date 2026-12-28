@@ -1,7 +1,7 @@
-# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline & TOE3 Asset/DLC Standard (`v0.2.x` — Rev 6.1)
+# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline, TOE3 Asset/DLC, PBR Normal & Hybrid 3D Vehicle Standard (`v0.2.x` — Rev 6.4)
 
-- **Date:** 2026-12-27 (Original: 2026-12-25)
-- **Status:** Accepted (Founder-Locked — **Revision 6.1**)
+- **Date:** 2026-12-28 (Original: 2026-12-25)
+- **Status:** Accepted (Founder-Locked — **Revision 6.4**)
 - **Supersedes / Extends:** Extends `ADR-0001`, `ADR-0002`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0007`. Historical Revisions 1–4 (`v0.2.0`–`v0.2.1` clean-slate evolution) are archived in `docs/studio/ARCHIVE/ADR0008_REV1_REV4_HISTORY.md`.
 
 ---
@@ -87,4 +87,37 @@ Scaling `rt01_saigon_dalat` across `seg_02 -> seg_09` (`~32.8 km` total to `TP. 
 ### Pillar E — Roadside Scenery, Dual-Mode Road-Edge Softening & Locked `seg_02+` Mobile Budgets
 1. **TOE3 Roadside Verge Grass/Weed Scatter (`RoadsideVergeScatter.gd`):** Dedicated `512x512` `vn_verge_grass_atlas_rgba.png` (`~0.17 MB` ETC2, `alpha_dilated`) + `3` TOE3 grass/weed tuft GLBs (`grass_vn_toe3_verge_tuft_a/b`, `shrub_vn_toe3_verge_weed_c`, spherical normals, `meshes/generate_lods=false` on ALL `stage >= 8` foliage `.glb.import`). `RoadsideVergeScatter.gd` bakes `<= 2-4 DC` non-colliding, shadowless MultiMeshes on `VISUAL_LAYER_WORLD_DETAIL` (full on `seg_02+`, conservative on `seg_01`, `0` asphalt intrusion). `static_audit.py` enforces mandatory `"verge_clutter"` (or `>= 10` verge tufts) on every `seg_02+` sector JSON (`seg_01` exempt).
 2. **Dual-Mode Road-Edge Weathering & Ground Contact Depth:** `vn_road_asphalt.gdshader` reads inverted vertex `COLOR.a` (`raw_edge = 1.0 - COLOR.a`: `COLOR.a = 1.00` clean interior/bridges/plazas/legacy `rt00`; `0.55` -> `raw_edge 0.45` urban curbed gutter grime `0.3-0.6 m`; `0.05` -> `raw_edge 0.95` open shoulder laterite/gravel transition `0.8-1.4 m`); `BuildingPlinthMesher.gd` emits Ground Contact AO Skirts; vegetation uses **3-tier organic variation** (`scale 0.85..1.18`, `tilt 1-4 deg`, random yaw, `tint_rgb [0.72..1.18]`).
-3. **Locked Live Vulkan `medium` Performance & Visual QA Gates:** `seg_01` strictly **`<= 270 DC` / `<= 290k` 1P Prims**, `seg_02+` **`<= 290 DC` / `<= 310k` 1P Prims** (`< 350 DC` / `<= 360k` hard ceiling, `<= 230 MB` VRAM, `0` leaks, `0` self-culling). Pillar 2 (`qa-gameplay-tester`) grades beveled highlights, ground contact depth, 3D recessed glass, and soft road-edge transitions via `read_file` on every `seg_02+` release.
+3. **Locked Live Vulkan `medium` Performance & Visual QA Gates (Superseded by Rev 6.3-6.4 Ceilings Below):** Baseline Rev 6.1 established `seg_01 <= 270 DC / <= 290k` Prims and `seg_02+ <= 290 DC / <= 310k` Prims (`< 350 DC` / `<= 360k` hard ceiling, `<= 230 MB` VRAM, `0` leaks, `0` self-culling), with Pillar 2 (`qa-gameplay-tester`) grading beveled highlights, ground contact depth, 3D recessed glass, and soft road-edge transitions via `read_file`.
+
+---
+
+## Revisions 6.2 & 6.3 Summary (2026-12-28 — `v0.2.10` & `v0.2.14`, Permanently Locked)
+
+- **Revision 6.2 (`v0.2.10` Look-Dev, Physical Albedo & Belt 2-3 Depth):** Shared per-owner `16x16x16` RGB8 `EnvColorLut` 3D LUT (`G=0.000` shadow lift -> `0` cockpit green cast across Driving & Garage 3D), Physical Albedo cap (`sRGB <= 0.85`, no pure white, no neon grass `mean HSV sat <= 0.62`, matte roughness `>= 0.45`), Belt 2-3 bamboo/fence kit (`+0 B` VRAM), outer DEM horizon berms strictly outside `|lat| >= 115 m`, and `[REV62_HORIZON]` / `[REV62_BELT23]` / `[LOOKDEV_INVARIANT]` CI gates.
+- **Revision 6.3 (`v0.2.14` Visual Realism Overhaul):** Real-time Belt-1 roadside shadows on `medium` (`bsvn_belt_tier == 1`, `medium` PSSM `100 m`, `shadow_blur = 0.95 >= 0.85`), crisp Day (`sun 2.30 / sky_c 0.48 / amb 0.26 / op 0.94`) & Sunset (`2.25 / 0.45 / 0.90`) keeping `SSAO=false` & 5-state Night invariants, contiguous 20-24 m shophouse rows + VN street chaos props, weathered `paved_lots` concrete shader (`COLOR.a = 0.15`), deepened Contact AO collars, 3-layer riverbanks (`[REV63_RIVERBANK]`: `RiverbankRevetmentBuilder.gd` arc-length stone rip-rap + `>= 4` reeds/hyacinth + wave-rippled shoreline canopy reflection), `>= 4` 3D 5-18F verticality clusters/sector (`[REV63_VERTICALITY]`), `HorizonMidRibbon >= 600 m` / `haze_factor >= 0.65`, and 4-frame cross-sector Vulkan GPU retire window (`<= 230 MB` VRAM every frame).
+
+---
+
+## Revision 6.4 Mandate (2026-12-28 — `v0.2.15` Build `41`, Permanent Studio Lock)
+
+### Pillar F — Anti-Crumpled-Paper Architectural PBR Normals (`[REV64_PBR_NORMAL]`, CI-Enforced)
+1. **Ban Raw Albedo Luminance Derivative Normals (`strength > 1.0`):** Raw Sobel/Scharr luminance conversion on painted stucco/plaster photos converts paint blotches, rain streaks, and JPEG grain into lumpy "crumpled paper" relief under oblique sunlight. All architectural `*_normal.png` maps MUST pass through **bilateral / edge-aware filtering (`strength 0.6 - 0.9`, `mean_slope <= 0.08`)** that flattens surface stains/grain and preserves only crisp architectural grooves, window reveals, mortar seams, and corrugated metal ribs.
+2. **Architectural `normalTexture.scale` Hard Cap:** Enforce **`normalTexture.scale <= 0.45`** on architectural plaster and painted walls (`0.25 - 0.40` plaster/paint walls, `0.45 - 0.55` corrugated roofs/brick; natural stone/bark exempted up to `0.65`).
+3. **Subtle `UV2`-Gated Micro-Detail Normal:** Keep `vn_detail_micro_normal.png` soft (**`mean_slope <= 0.05`**) and **FORBID** attaching `detail_normal` (`SectorAssetBatcher.apply_shared_detail_normal()`) to any atlas-mapped (`albedo_texture != null`) surface lacking `UV2` (`TEXCOORD_1`) so a `256x256` micro-normal NEVER stretches 1:1 across a whole building facade.
+4. **High-Quality Normal Map Compression (`compress/high_quality=true`):** Override the global `high_quality=false` ETC2 default strictly for tangent-space normal maps: ALL `*_normal.png.import` files in `assets/world_vn/textures/` and `assets/models/traffic/` MUST set **`compress/high_quality=true`** to eliminate 4x4 ETC2 oblique-sun block artifacts.
+5. **Large-Wall Anti-Stretch UV Audit:** Audit all large architectural walls (**`>= 7 m`** wide) against stretched `< 256 px` atlas patches; remap wide walls onto metric UVs or clean subdivided architectural panels.
+
+### Pillar G — Hybrid 3D Vehicles, Heavy Machinery & Vessels (`[REV64_VEHICLE_QUALITY]`, CI-Enforced)
+1. **Ban `200 - 500` Tri BMesh Box Vehicles/Machinery/Barges Forever:** Every road vehicle, construction machine, port crane, and river barge MUST be built as **Hybrid 3D (`1,200 - 3,800` tris/mesh; target `1,500 - 3,500` tris; multi-bike parked row `2,000 - 3,200` tris; compound yards `<= 7,500` tris)** with Smooth/Weighted Normals and **`meshes/generate_lods=true`** in `.glb.import`.
+2. **Strict Vehicle/Machinery PBR Material Isolation:** **FORBID** vehicles, heavy machinery, cranes, and vessels from reusing building/concrete/industrial wall atlases (`mat_km02_industrial`, `mat_km03_port_logistics`, `mat_facades_*`, etc.) or architectural wall normal maps (`normal_scale <= 0.15` or `0.0` on painted bodies). Mandate dedicated automotive/marine PBR materials:
+   - Glossy body paint (`roughness 0.20 - 0.38`, `COLOR_0` white for `0 byte` MultiMesh `tint_rgb` color variation),
+   - Dark sky-reflective glass (`roughness <= 0.12`),
+   - Matte rubber tires (`roughness >= 0.80`),
+   - Chrome/metallic trim, emissive headlights/taillights, and original brand-free Vietnamese white/yellow license plates (`ADR-0006`).
+3. **Shared `v0.3.0`-Ready Base Traffic Fleet (`assets/models/traffic/`):** Store the `7` core road vehicles (`traffic_vn_motorbike.glb`, `traffic_vn_sedan.glb`, `traffic_vn_suv_pickup.glb`, `traffic_vn_box_truck.glb`, `traffic_vn_flatbed_truck.glb`, `traffic_vn_container_tractor.glb`, `traffic_vn_coach_45.glb`) inside Base (`< 100 MB GREEN`, registered in `data/world_catalogs/base_props.json`), rigged with separate `Body` + `Wheel_*` axle-pivot child nodes and `-Z` forward orientation for direct reuse in `v0.3.0` Traffic AI across `rt00` and `rt01..rt04` (eliminating duplicate static copies in `assets/world_vn/props/`).
+4. **Tiered Parked `vis_range` & Locked Rev 6.4 Mobile Budgets:** Apply tiered visibility ranges on static parked MultiMeshes (`120 m` small vehicles/bikes, `200 m` trucks & coaches, `380 m` cranes & barges), holding Live Forward Mobile Vulkan `medium` targets at **`<= 305 DC` / `<= 335k` 1P Prims** (`< 350 DC` / `<= 360k` hard ceiling, `high <= 400 DC`, `<= 230 MB` VRAM, `0` leaks).
+
+### Pillar H — Thin Facade `Main.gd <= 400 L`, Proactive SSOT Archival & Close-Up Visual QA Mandate
+1. **Thin Facade `scenes/Main.gd <= 400` L Hard Cap:** Lock `scenes/Main.gd <= 400` lines (`GameConstants.MAIN_FACADE_MAX_LINES = 400`), delegating to `scenes/main/*` (`<= 500` L each). All `v0.3.0+` Traffic AI and Economy orchestration MUST live in `scenes/main/`, `world/traffic/`, and `world/economy/`.
+2. **Proactive SSOT Archive Discipline:** Emit proactive archival warnings whenever Tier-1 fast-boot docs (`PROJECT_STATE`, `ARCHITECTURE_MAP`, `MAP_PRODUCTION_STANDARD`) exceed **`14 KB`**, `BUG_LEDGER.md` exceeds **`22 KB`**, or `SPRINT_BOARD.md` exceeds **`30 KB`** (retiring older history cleanly into `docs/studio/ARCHIVE/` well before the `40 KB` hard CI cap).
+3. **Mandatory Close-Up Wall & Vehicle Live Vulkan Visual QA (`P1 BLOCK` Gate):** Every release's Live Forward Mobile Vulkan PNG proof set MUST include dedicated **`1280x720` oblique sunlit close-ups** of Belt-1 shophouse/warehouse walls AND parked cars/trucks/motorbikes/excavators/cranes/river barges, dual-inspected via `read_file` by BOTH `qa-gameplay-tester` and Executive Producer. Crumpled-paper walls or box-mesh vehicles trigger an **automatic `P1 BLOCK`**.

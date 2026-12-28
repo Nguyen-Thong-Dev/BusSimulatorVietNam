@@ -1,4 +1,4 @@
-"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.3).
+"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.4).
 
 Submodules:
   - geometry  : VerticalProfile, CorridorFrame, natural horizon berms & conditioned DEM heightfields
@@ -47,12 +47,17 @@ from .scenery import (
     DEFAULT_VERGE_TYPES,
     FOLIAGE_PALETTES,
     REV63_ROOFTOP_SLABS,
+    VN_CAR_TINTS,
+    VN_COACH_TINTS,
+    VN_TRUCK_TINTS,
     build_open_lot_horizon_breakers,
     fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
     fill_belt25_verticality,
     make_qcvn_traffic_light,
     make_verge_clutter_config,
+    pick_parked_car_type_and_tint,
+    pick_parked_truck_type_and_tint,
     place_organic_foliage,
     place_real_footprints,
     scatter_riverbank_reeds,
@@ -71,6 +76,9 @@ __all__ = [
     "NEUTRALITY_RE",
     "REV63_ROOFTOP_SLABS",
     "RoadClearanceIndex",
+    "VN_CAR_TINTS",
+    "VN_COACH_TINTS",
+    "VN_TRUCK_TINTS",
     "VerticalProfile",
     "audit_text_neutrality_and_emoji",
     "build_dem_heightfield",
@@ -90,6 +98,8 @@ __all__ = [
     "min_edge_turn_radius",
     "obb_corners_xz",
     "obb_overlap_sat",
+    "pick_parked_car_type_and_tint",
+    "pick_parked_truck_type_and_tint",
     "place_organic_foliage",
     "place_real_footprints",
     "point_in_polygon_xz",

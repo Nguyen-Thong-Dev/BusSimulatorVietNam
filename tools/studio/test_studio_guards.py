@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.3)."""
+"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2..Rev 6.4)."""
 
 import hashlib
 import importlib.util
@@ -19,6 +19,7 @@ WRAPPER_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps1")
 STATIC_AUDIT_PY = os.path.join(REPO_ROOT, "tools", "ci", "static_audit.py")
 BUILD_DLC_PY = os.path.join(REPO_ROOT, "tools", "pipeline", "build_dlc_packs.py")
 VERIFY_WORLD_VN_PY = os.path.join(REPO_ROOT, "tools", "blender", "world_vn", "verify_world_vn_assets.py")
+RUN_TESTS_PY = os.path.join(REPO_ROOT, "tools", "ci", "run_tests.py")
 
 
 def run_hook(payload: dict, repo_root_override: str = None) -> dict:
@@ -113,6 +114,107 @@ def _load_verify_world_vn():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _load_run_tests():
+    spec = importlib.util.spec_from_file_location("bsvn_run_tests", RUN_TESTS_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _make_synthetic_traffic_gltf(
+    tri_count: int = 1500,
+    node_names: list = None,
+    paint_rough: float = 0.26,
+    glass_rough: float = 0.08,
+    rubber_rough: float = 0.86,
+    extra_mat_name: str = "",
+    wheel_ty: float = 0.35,
+    wheel_r: float = 0.35,
+    with_color0: bool = True,
+) -> tuple:
+    """Build an in-memory glTF dict + binary buffer for verify_rev64_traffic_glb unit tests."""
+    if node_names is None:
+        node_names = ["Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]
+    # Build tri_count triangles on Body (y in [0.4..1.5]) and 1 tri on Wheel_FL (local y=-wheel_r, node ty=wheel_ty -> world y=0.0)
+    body_verts = [(0.0, 0.5, 0.0), (1.0, 0.5, 0.0), (0.0, 1.5, 0.0)]
+    wheel_verts = [(0.0, -wheel_r, 0.0), (0.2, -wheel_r, 0.0), (0.0, wheel_r, 0.0)]
+    body_idx = [0, 1, 2] * max(1, tri_count - 1)
+    wheel_idx = [0, 1, 2]
+    buf = bytearray()
+    bvs = []
+    accs = []
+
+    def _add_bv(raw: bytes) -> int:
+        while len(buf) % 4 != 0:
+            buf.append(0)
+        off = len(buf)
+        buf.extend(raw)
+        bvs.append({"buffer": 0, "byteOffset": off, "byteLength": len(raw)})
+        return len(bvs) - 1
+
+    def _add_vec3(pts: list) -> int:
+        raw = b"".join(struct.pack("<fff", *p) for p in pts)
+        bv = _add_bv(raw)
+        accs.append({"bufferView": bv, "byteOffset": 0, "componentType": 5126, "count": len(pts), "type": "VEC3"})
+        return len(accs) - 1
+
+    def _add_col4(cnt: int) -> int:
+        raw = b"".join(struct.pack("<ffff", 1.0, 1.0, 1.0, 1.0) for _ in range(cnt))
+        bv = _add_bv(raw)
+        accs.append({"bufferView": bv, "byteOffset": 0, "componentType": 5126, "count": cnt, "type": "VEC4"})
+        return len(accs) - 1
+
+    def _add_idx(inds: list) -> int:
+        raw = b"".join(struct.pack("<H", i) for i in inds)
+        bv = _add_bv(raw)
+        accs.append({"bufferView": bv, "byteOffset": 0, "componentType": 5123, "count": len(inds), "type": "SCALAR"})
+        return len(accs) - 1
+
+    bp_acc = _add_vec3(body_verts)
+    bc_acc = _add_col4(len(body_verts))
+    bi_acc = _add_idx(body_idx)
+    wp_acc = _add_vec3(wheel_verts)
+    wc_acc = _add_col4(len(wheel_verts))
+    wi_acc = _add_idx(wheel_idx)
+
+    mats = [
+        {"name": "mat_veh_paint", "pbrMetallicRoughness": {"roughnessFactor": paint_rough, "metallicFactor": 0.1}},
+        {"name": "mat_veh_glass", "pbrMetallicRoughness": {"roughnessFactor": glass_rough, "metallicFactor": 0.0}},
+        {"name": "mat_veh_rubber", "pbrMetallicRoughness": {"roughnessFactor": rubber_rough, "metallicFactor": 0.0}},
+    ]
+    if extra_mat_name:
+        mats.append({"name": extra_mat_name, "pbrMetallicRoughness": {"roughnessFactor": 0.85}})
+
+    b_attrs = {"POSITION": bp_acc}
+    w_attrs = {"POSITION": wp_acc}
+    if with_color0:
+        b_attrs["COLOR_0"] = bc_acc
+        w_attrs["COLOR_0"] = wc_acc
+
+    nodes = []
+    for nname in node_names:
+        if nname == "Body":
+            nodes.append({"name": nname, "mesh": 0})
+        elif nname.startswith("Wheel_"):
+            nodes.append({"name": nname, "mesh": 1 if nname == node_names[1] else 1, "translation": [0.0, wheel_ty, 0.0]})
+        else:
+            nodes.append({"name": nname})
+
+    gltf = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(buf)}],
+        "bufferViews": bvs,
+        "accessors": accs,
+        "materials": mats,
+        "meshes": [
+            {"primitives": [{"attributes": b_attrs, "indices": bi_acc, "material": 0}]},
+            {"primitives": [{"attributes": w_attrs, "indices": wi_acc, "material": 2}]},
+        ],
+        "nodes": nodes,
+    }
+    return gltf, bytes(buf)
 
 
 def _make_synthetic_color0_gltf(
@@ -1361,6 +1463,193 @@ func cleanup() -> void:
             ld_cnt == 3 and len(ld_sb_errs) == 0,
             f"cnt={ld_cnt} errs={ld_sb_errs}",
         )
+
+    # 5.6. ADR-0008 Rev 6.4 Hard CI Gates Unit Tests ([REV64_PBR_NORMAL], [REV64_VEHICLE_QUALITY], [THIN_FACADE], [SSOT_BUDGET])
+    # 5.6a. verify_world_vn_assets.py [REV64_PBR_NORMAL] normal map mean_slope, HQ import & normalTexture.scale
+    if vw.Image is not None:
+        with tempfile.TemporaryDirectory() as tmp_nrm:
+            flat_im = vw.Image.new("RGB", (16, 16), (128, 128, 255))
+            noisy_im = vw.Image.new("RGB", (16, 16), (180, 180, 220))
+            for fn in vw.REV64_ARCH_NORMAL_MAPS:
+                flat_im.save(os.path.join(tmp_nrm, fn))
+                open(os.path.join(tmp_nrm, fn + ".import"), "w", encoding="utf-8").write("compress/high_quality=true\n")
+            flat_im.save(os.path.join(tmp_nrm, "vn_detail_micro_normal.png"))
+            open(os.path.join(tmp_nrm, "vn_detail_micro_normal.png.import"), "w", encoding="utf-8").write("compress/high_quality=true\n")
+
+            n_errs_ok = []
+            vw.verify_rev64_normal_maps(tmp_nrm, n_errs_ok)
+            check(
+                "World VN Verifier (Rev 6.4): PASS clean normal maps (slope<=0.08/0.05) + HQ .import",
+                len(n_errs_ok) == 0,
+                str(n_errs_ok),
+            )
+
+            noisy_im.save(os.path.join(tmp_nrm, "vn_facades_res_normal.png"))
+            noisy_im.save(os.path.join(tmp_nrm, "vn_detail_micro_normal.png"))
+            open(os.path.join(tmp_nrm, "vn_facades_com_normal.png.import"), "w", encoding="utf-8").write("compress/high_quality=false\n")
+            n_errs_bad = []
+            vw.verify_rev64_normal_maps(tmp_nrm, n_errs_bad)
+            check(
+                "World VN Verifier (Rev 6.4): FAIL noisy arch/micro normal slope & high_quality=false ([REV64_PBR_NORMAL])",
+                len(n_errs_bad) == 3 and all("[REV64_PBR_NORMAL]" in e for e in n_errs_bad),
+                str(n_errs_bad),
+            )
+
+    sc_errs_bad = []
+    vw.verify_rev64_glb_normal_scales(
+        {"materials": [{"name": "mat_facades_res", "normalTexture": {"index": 0, "scale": 0.85}}]},
+        "buildings/kit_bad_wall.glb",
+        {},
+        sc_errs_bad,
+    )
+    sc_errs_ok = []
+    vw.verify_rev64_glb_normal_scales(
+        {
+            "materials": [
+                {"name": "mat_facades_res", "normalTexture": {"index": 0, "scale": 0.34}},
+                {"name": "mat_riverbank_stone", "normalTexture": {"index": 0, "scale": 0.60}},
+            ]
+        },
+        "buildings/kit_good_wall.glb",
+        {},
+        sc_errs_ok,
+    )
+    check(
+        "World VN Verifier (Rev 6.4): FAIL wall normalTexture.scale=0.85 > 0.45 & PASS 0.34/0.60 special",
+        any("[REV64_PBR_NORMAL]" in e for e in sc_errs_bad) and len(sc_errs_ok) == 0,
+        f"bad={sc_errs_bad} ok={sc_errs_ok}",
+    )
+
+    # 5.6b. verify_world_vn_assets.py [REV64_VEHICLE_QUALITY] Base traffic & machinery GLBs
+    with tempfile.TemporaryDirectory() as tmp_veh:
+        good_fp = os.path.join(tmp_veh, "traffic_vn_sedan.glb")
+        open(good_fp + ".import", "w", encoding="utf-8").write("meshes/generate_lods=true\n")
+        g_ok, b_ok = _make_synthetic_traffic_gltf(tri_count=1800)
+        v_errs_ok = []
+        vw.verify_rev64_traffic_glb(
+            g_ok, b_ok, good_fp, "traffic_vn_sedan.glb",
+            vw.EXPECTED_TRAFFIC_GLBS["traffic_vn_sedan.glb"], v_errs_ok, pre_import_mode=False,
+        )
+        check(
+            "World VN Verifier (Rev 6.4): PASS valid Hybrid 3D traffic GLB (1800 tris, Body+Wheels, glossy paint, LODs)",
+            len(v_errs_ok) == 0,
+            str(v_errs_ok),
+        )
+
+        bad_fp = os.path.join(tmp_veh, "traffic_vn_bad.glb")
+        open(bad_fp + ".import", "w", encoding="utf-8").write("meshes/generate_lods=false\n")
+        g_bad, b_bad = _make_synthetic_traffic_gltf(
+            tri_count=400, node_names=["Body", "Wheel_FL"], paint_rough=0.80,
+            glass_rough=0.45, rubber_rough=0.40, extra_mat_name="mat_km02_industrial",
+        )
+        v_errs_bad = []
+        vw.verify_rev64_traffic_glb(
+            g_bad, b_bad, bad_fp, "traffic_vn_sedan.glb",
+            vw.EXPECTED_TRAFFIC_GLBS["traffic_vn_sedan.glb"], v_errs_bad, pre_import_mode=False,
+        )
+        check(
+            "World VN Verifier (Rev 6.4): FAIL boxy traffic GLB (400 tris, missing wheels, wall atlas, bad PBR, LODs=false)",
+            len(v_errs_bad) >= 6 and all("[REV64_VEHICLE_QUALITY]" in e for e in v_errs_bad),
+            str(v_errs_bad),
+        )
+
+        m_errs_bad = []
+        vw.verify_rev64_machinery_glb(
+            {"materials": [{"name": "mat_km03_port_logistics"}], "meshes": [{"primitives": [{"attributes": {"COLOR_0": 0}}]}]},
+            bad_fp, "props/prop_vn_reach_stacker_port.glb",
+            {"rev64_machinery": True, "rev64_pure_machinery": True}, m_errs_bad, pre_import_mode=False,
+        )
+        check(
+            "World VN Verifier (Rev 6.4): FAIL pure machinery GLB with wall atlas & meshes/generate_lods=false",
+            len(m_errs_bad) >= 2 and all("[REV64_VEHICLE_QUALITY]" in e for e in m_errs_bad),
+            str(m_errs_bad),
+        )
+
+    # 5.6c. static_audit.py [THIN_FACADE], [REV64_PBR_NORMAL], [REV64_VEHICLE_QUALITY] & [SSOT_BUDGET]
+    with tempfile.TemporaryDirectory() as tmp_r64:
+        # [THIN_FACADE]: Main.gd > 400 L -> FAIL; <= 400 L -> PASS
+        os.makedirs(os.path.join(tmp_r64, "scenes"), exist_ok=True)
+        open(os.path.join(tmp_r64, "scenes", "Main.gd"), "w", encoding="utf-8").write("extends Node\n" + "# x\n" * 410)
+        tf_errs_bad = []
+        sa._check_thin_facades(tf_errs_bad, repo_root=tmp_r64)
+        open(os.path.join(tmp_r64, "scenes", "Main.gd"), "w", encoding="utf-8").write("extends Node\n" + "# x\n" * 350)
+        tf_errs_ok = []
+        sa._check_thin_facades(tf_errs_ok, repo_root=tmp_r64)
+        check(
+            "Static Audit (Rev 6.4): FAIL Main.gd > 400 L & PASS Main.gd <= 400 L ([THIN_FACADE])",
+            any("[THIN_FACADE]" in e for e in tf_errs_bad) and len(tf_errs_ok) == 0,
+            f"bad={tf_errs_bad} ok={tf_errs_ok}",
+        )
+
+        # [REV64_PBR_NORMAL]: HQ normal import + SectorAssetBatcher UV2 + derive_normal_from_albedo strength <= 1.0
+        os.makedirs(os.path.join(tmp_r64, "assets", "world_vn", "textures"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_r64, "world", "map"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_r64, "tools", "blender", "world_vn"), exist_ok=True)
+        open(os.path.join(tmp_r64, "assets", "world_vn", "textures", "vn_facades_res_normal.png.import"), "w", encoding="utf-8").write("compress/high_quality=false\n")
+        open(os.path.join(tmp_r64, "world", "map", "SectorAssetBatcher.gd"), "w", encoding="utf-8").write("extends RefCounted\nfunc apply_shared_detail_normal(): pass\n")
+        open(os.path.join(tmp_r64, "tools", "blender", "world_vn", "compile_km02_pbr_textures.py"), "w", encoding="utf-8").write("derive_normal_from_albedo(src, 512, strength=2.5)\n")
+        pbr_errs_bad = []
+        sa._check_rev64_pbr_normal_gate(pbr_errs_bad, repo_root=tmp_r64)
+
+        open(os.path.join(tmp_r64, "assets", "world_vn", "textures", "vn_facades_res_normal.png.import"), "w", encoding="utf-8").write("compress/high_quality=true\n")
+        open(os.path.join(tmp_r64, "world", "map", "SectorAssetBatcher.gd"), "w", encoding="utf-8").write("extends RefCounted\nvar ok = Mesh.ARRAY_FORMAT_TEX_UV2\n")
+        open(os.path.join(tmp_r64, "tools", "blender", "world_vn", "compile_km02_pbr_textures.py"), "w", encoding="utf-8").write("# derive_normal_from_albedo(src, 512, strength=2.5)\nderive_normal_from_albedo(src, 512, strength=0.75)\n")
+        pbr_errs_ok = []
+        sa._check_rev64_pbr_normal_gate(pbr_errs_ok, repo_root=tmp_r64)
+        check(
+            "Static Audit (Rev 6.4): FAIL bad normal import/UV2/raw strength>1.0 & PASS compliant ([REV64_PBR_NORMAL])",
+            len(pbr_errs_bad) == 3 and all("[REV64_PBR_NORMAL]" in e for e in pbr_errs_bad) and len(pbr_errs_ok) == 0,
+            f"bad={pbr_errs_bad} ok={pbr_errs_ok}",
+        )
+
+        # [REV64_VEHICLE_QUALITY]: 7 Base Traffic GLBs + .import LODs + base_props.json registration
+        t_dir = os.path.join(tmp_r64, "assets", "models", "traffic")
+        os.makedirs(t_dir, exist_ok=True)
+        os.makedirs(os.path.join(tmp_r64, "data", "world_catalogs"), exist_ok=True)
+        open(os.path.join(tmp_r64, "data", "world_catalogs", "base_props.json"), "w", encoding="utf-8").write(json.dumps({"asset_catalog": {}}))
+        open(os.path.join(t_dir, "traffic_vn_sedan.glb.import"), "w", encoding="utf-8").write("meshes/generate_lods=false\n")
+        veh_errs_bad = []
+        sa._check_rev64_vehicle_quality_gate(veh_errs_bad, repo_root=tmp_r64)
+
+        acat_ok = {}
+        for fn in sa.REV64_REQUIRED_TRAFFIC_GLBS:
+            open(os.path.join(t_dir, fn), "wb").write(b"glTF\x02\x00\x00\x00")
+            open(os.path.join(t_dir, fn + ".import"), "w", encoding="utf-8").write("meshes/generate_lods=true\n")
+            acat_ok[fn[:-4]] = f"res://assets/models/traffic/{fn}"
+        open(os.path.join(tmp_r64, "data", "world_catalogs", "base_props.json"), "w", encoding="utf-8").write(json.dumps({"asset_catalog": acat_ok}))
+        veh_errs_ok = []
+        sa._check_rev64_vehicle_quality_gate(veh_errs_ok, repo_root=tmp_r64)
+        check(
+            "Static Audit (Rev 6.4): FAIL missing traffic GLBs/LODs/base_props & PASS full 7-model contract ([REV64_VEHICLE_QUALITY])",
+            len(veh_errs_bad) >= 8 and all("[REV64_VEHICLE_QUALITY]" in e for e in veh_errs_bad) and len(veh_errs_ok) == 0,
+            f"bad={len(veh_errs_bad)} ok={veh_errs_ok}",
+        )
+
+        # [SSOT_BUDGET]: Non-blocking proactive archive warnings (>14KB Tier-1, >22KB BUG_LEDGER, >30KB SPRINT_BOARD)
+        os.makedirs(os.path.join(tmp_r64, "docs", "studio"), exist_ok=True)
+        open(os.path.join(tmp_r64, "docs", "studio", "PROJECT_STATE.md"), "w", encoding="utf-8").write("a" * 15000)
+        open(os.path.join(tmp_r64, "docs", "studio", "BUG_LEDGER.md"), "w", encoding="utf-8").write("b" * 23000)
+        open(os.path.join(tmp_r64, "docs", "studio", "SPRINT_BOARD.md"), "w", encoding="utf-8").write("c" * 31000)
+        ssot_errs, ssot_warns = [], []
+        sa._check_context_freshness("", ssot_errs, warnings=ssot_warns, repo_root=tmp_r64)
+        check(
+            "Static Audit (Rev 6.4): WARN [SSOT_BUDGET] non-blocking on >14KB/>22KB/>30KB SSOT docs (0 errors)",
+            len(ssot_errs) == 0 and len(ssot_warns) == 3 and all("[SSOT_BUDGET]" in w for w in ssot_warns),
+            f"errs={ssot_errs} warns={ssot_warns}",
+        )
+
+    # 5.6d. run_tests.py smart impact mapping for assets/models/traffic/ & scenes/main/
+    rt = _load_run_tests()
+    avail = rt.get_available_suites(REPO_ROOT)
+    sel_t, _ = rt.map_changed_files_to_suites(["assets/models/traffic/traffic_vn_sedan.glb"], avail, REPO_ROOT)
+    sel_m, _ = rt.map_changed_files_to_suites(["scenes/main/MainWorldSession.gd"], avail, REPO_ROOT)
+    check(
+        "CI Runner (Rev 6.4): 31st suite test_v0215_rev64_pbr_vehicles.gd registered & impact-mapped for traffic/ and scenes/main/",
+        len(avail["all"]) >= 31
+        and "tests/domains/test_v0215_rev64_pbr_vehicles.gd" in sel_t
+        and "tests/domains/test_v0215_rev64_pbr_vehicles.gd" in sel_m,
+        f"total={len(avail['all'])} in_t={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_t} in_m={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_m}",
+    )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):

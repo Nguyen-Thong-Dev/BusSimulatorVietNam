@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwerlkdse8j3f"
-path.s3tc="res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.s3tc.ctex"
-path.etc2="res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.etc2.ctex"
+path.bptc="res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.bptc.ctex"
+path.astc="res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/world_vn/textures/vn_facades_res_normal.png"
-dest_files=["res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.s3tc.ctex", "res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.etc2.ctex"]
+dest_files=["res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.bptc.ctex", "res://.godot/imported/vn_facades_res_normal.png-1362663b043e4df819191d9362564b78.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

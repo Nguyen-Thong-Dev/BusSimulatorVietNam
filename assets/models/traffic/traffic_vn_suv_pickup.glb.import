@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bfpnh8usfnoyk"
-path="res://.godot/imported/prop_vn_parked_coach.glb-d765004ff92d4578874e71019f59881b.scn"
+uid="uid://5p42spyml63l"
+path="res://.godot/imported/traffic_vn_suv_pickup.glb-3c5f4c67fe8d8743c6e8b0b6fd66b788.scn"
 
 [deps]
 
-source_file="res://assets/world_vn/props/prop_vn_parked_coach.glb"
-dest_files=["res://.godot/imported/prop_vn_parked_coach.glb-d765004ff92d4578874e71019f59881b.scn"]
+source_file="res://assets/models/traffic/traffic_vn_suv_pickup.glb"
+dest_files=["res://.godot/imported/traffic_vn_suv_pickup.glb-3c5f4c67fe8d8743c6e8b0b6fd66b788.scn"]
 
 [params]
 

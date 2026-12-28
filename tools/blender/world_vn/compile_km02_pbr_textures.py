@@ -18,6 +18,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from compile_pbr_textures_v2 import derive_clean_architectural_normal
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", ".."))
 SRC_DIR = os.path.join(REPO_ROOT, "_staging", "world_vn_pbr_src")
 PH_DIR = os.path.join(SRC_DIR, "polyhaven")
@@ -69,24 +72,16 @@ def save_png(im: Image.Image, name: str) -> str:
     return p
 
 
-def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 2.6) -> Image.Image:
-    g = np.asarray(im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("L"), dtype=np.float32) / 255.0
-    gx = np.zeros_like(g)
-    gy = np.zeros_like(g)
-    gx[:, 1:-1] = (g[:, 2:] - g[:, :-2]) * 0.5
-    gy[1:-1, :] = (g[2:, :] - g[:-2, :]) * 0.5
-    nx = -gx * strength
-    ny = gy * strength
-    nz = np.ones_like(g)
-    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
-    rgb = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
-    return Image.fromarray(np.clip(rgb * 255.0, 0, 255).astype(np.uint8), mode="RGB")
+def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 0.75, flat_thresh: float = 0.022) -> Image.Image:
+    return derive_clean_architectural_normal(im_rgb, dim=dim, strength=strength, flat_thresh=flat_thresh)
 
 
-def compile_industrial_sheet() -> None:
+def compile_industrial_sheet(normals_only: bool = False) -> None:
     src = load_rgb(os.path.join(SRC_DIR, "pbr_vn_km02_industrial_kit.jpg"), 1024)
+    save_png(derive_clean_architectural_normal(src, 512, strength=0.80, flat_thresh=0.022), "vn_km02_industrial_normal.png")
+    if normals_only:
+        return
     save_jpg(src, "vn_km02_industrial_albedo.jpg", q=88)
-    save_png(derive_normal_from_albedo(src, 512, strength=2.8), "vn_km02_industrial_normal.png")
 
     arr = np.asarray(src.resize((256, 256), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
@@ -124,10 +119,12 @@ def compile_industrial_sheet() -> None:
     save_png(emi_img, "vn_km02_industrial_emissive.png")
 
 
-def compile_suburban_sheet() -> None:
+def compile_suburban_sheet(normals_only: bool = False) -> None:
     src = load_rgb(os.path.join(SRC_DIR, "pbr_vn_km02_suburban_shops.jpg"), 1024)
+    save_png(derive_clean_architectural_normal(src, 512, strength=0.72, flat_thresh=0.025), "vn_km02_suburban_normal.png")
+    if normals_only:
+        return
     save_jpg(src, "vn_km02_suburban_albedo.jpg", q=88)
-    save_png(derive_normal_from_albedo(src, 512, strength=2.6), "vn_km02_suburban_normal.png")
 
     arr = np.asarray(src.resize((256, 256), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
@@ -331,9 +328,11 @@ def compile_signs_props_sheet() -> None:
 
 
 def main() -> int:
-    compile_industrial_sheet()
-    compile_suburban_sheet()
-    compile_signs_props_sheet()
+    normals_only = "--normals-only" in sys.argv
+    compile_industrial_sheet(normals_only=normals_only)
+    compile_suburban_sheet(normals_only=normals_only)
+    if not normals_only:
+        compile_signs_props_sheet()
 
     names = [
         "vn_km02_industrial_albedo.jpg",

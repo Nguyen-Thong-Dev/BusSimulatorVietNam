@@ -47715,12 +47715,17 @@
       "yaw_rad": -0.8116,
       "yaw_deg": -46.5,
       "s_m": 5405.0,
-      "lateral_m": 72.0
+      "lateral_m": 72.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         4207.85,
         10.99,
@@ -47729,7 +47734,12 @@
       "yaw_rad": 2.33,
       "yaw_deg": 133.5,
       "s_m": 5745.0,
-      "lateral_m": 72.0
+      "lateral_m": 72.0,
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -47743,12 +47753,17 @@
       "yaw_rad": 2.33,
       "yaw_deg": 133.5,
       "s_m": 5715.0,
-      "lateral_m": -80.0
+      "lateral_m": -80.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3923.56,
         9.65,
@@ -47757,7 +47772,12 @@
       "yaw_rad": 0.7592,
       "yaw_deg": 43.5,
       "s_m": 5355.0,
-      "lateral_m": 70.0
+      "lateral_m": 70.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
       "asset": "prop_vn_roadwork_barrier",
@@ -50043,7 +50063,12 @@
       "yaw_rad": -0.8116,
       "yaw_deg": -46.5,
       "s_m": 6420.0,
-      "lateral_m": 70.0
+      "lateral_m": 70.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -50057,12 +50082,17 @@
       "yaw_rad": 2.33,
       "yaw_deg": 133.5,
       "s_m": 6760.0,
-      "lateral_m": 70.0
+      "lateral_m": 70.0,
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         5244.98,
         14.48,
@@ -50071,7 +50101,12 @@
       "yaw_rad": -0.8084,
       "yaw_deg": -46.32,
       "s_m": 7180.01,
-      "lateral_m": 68.0
+      "lateral_m": 68.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -50085,21 +50120,31 @@
       "yaw_rad": -0.5649,
       "yaw_deg": -32.37,
       "s_m": 7559.97,
-      "lateral_m": 66.0
+      "lateral_m": 66.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
-        5646.92,
-        15.89,
-        -5114.26
+        5646.0,
+        16.11,
+        -5135.0
       ],
-      "yaw_rad": 1.2854,
-      "yaw_deg": 73.65,
-      "s_m": 7884.97,
-      "lateral_m": 66.0
+      "yaw_rad": 2.8863,
+      "yaw_deg": 165.37,
+      "s_m": 7904.09,
+      "lateral_m": 59.4,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_roadwork_barrier",
@@ -50911,7 +50956,12 @@
         1.0,
         1.0
       ],
-      "rev63_tag": "v0214_rev63"
+      "rev63_tag": "v0214_rev63",
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
       "asset": "prop_vn_yard_guard_booth_cones",
@@ -50955,20 +51005,25 @@
       "asset": "prop_vn_parking_car_sedan",
       "asset_type": "prop_vn_parking_car_sedan",
       "pos": [
-        5649.92,
-        15.9,
-        -5121.01
+        5649.0,
+        16.11,
+        -5144.0
       ],
-      "yaw_rad": -1.8505,
-      "s_m": 7892.07,
-      "lateral_m": 67.0,
+      "yaw_rad": 2.8863,
+      "s_m": 7913.12,
+      "lateral_m": 59.89,
       "belt": 1,
       "scale": [
         1.0,
         1.0,
         1.0
       ],
-      "rev63_tag": "v0214_rev63"
+      "rev63_tag": "v0214_rev63",
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_motorbike_row",

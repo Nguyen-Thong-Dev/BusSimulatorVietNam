@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.11` | **Owners:** `eng-world-traffic`, `ld-route-designer`
+> **Active Version:** `0.2.15` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
 
 ---
 
@@ -135,3 +135,23 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - Contiguous 20-24 m multi-house shophouse row kits (`kit_vn_shophouse_row_*`), sidewalk/rooftop/yard chaos props (`prop_vn_sidewalk_*`, `prop_vn_rooftop_tank_ac_cluster`, `prop_vn_yard_guard_booth_cones`), riverbank reeds/hyacinth (`foliage_vn_river_reeds_clump`, `foliage_vn_water_hyacinth_patch`), and ultra-light 3D verticality clusters (`kit_vn_midrise_cluster_6f`, `kit_vn_skyline_cluster_15f`, `kit_vn_kcn_vertical_silhouette` at `110-340 m`, `VIS 750-900 m`, `SHADOW_OFF`).
   - `HorizonMidRibbon` pushed to `>= 600 m` (`650-750 m` target, `AUTO_RIBBON_MARGIN_M = 680.0`) with `haze_factor >= 0.65` (`0.68-0.78` target), enforced by `static_audit.py` (`[REV63_HORIZON]`, `[REV63_VERTICALITY]`).
   - `assets/world_vn/textures/` cap expanded cleanly from `30.00 -> 36.00 MB` (`+5` targeted PBRs -> `64` PBRs, disk `<= 38.00 MB`), while live 720p VRAM remains strictly `<= 230 MB` and Base `assets/` remains `< 100 MB GREEN`.
+
+---
+
+## 10. `v0.2.15` PBR Normal Quality, Hybrid 3D Vehicles & Machinery Contract (`ADR-0008 Rev 6.4`)
+- **Anti-Crumpled-Paper PBR Normals (`[REV64_PBR_NORMAL]`, Hard CI Enforced):**
+  - All 10 architectural `*_normal.png` maps MUST be compiled with bilateral/edge-aware noise suppression (`strength <= 0.9`, `mean_slope <= 0.08`), flattening paint blotches, rain stains, and JPEG grain while keeping only crisp architectural grooves, window reveals, and metal ribs.
+  - Architectural wall GLB materials enforce `normalTexture.scale <= 0.45` (`0.25-0.40` plaster/paint walls, `0.45-0.55` corrugated roofs/brick; natural stone/bark exempted up to `0.65`).
+  - `vn_detail_micro_normal.png` is kept subtle (`mean_slope <= 0.05`) and `SectorAssetBatcher.apply_shared_detail_normal()` MUST skip any atlas-mapped surface (`albedo_texture != null`) lacking `UV2` (`TEXCOORD_1`) so a `256x256` micro-normal NEVER stretches 1:1 over a full building.
+  - All `*_normal.png.import` files in `assets/world_vn/textures/` and `assets/models/traffic/` MUST set `compress/high_quality=true` to eliminate 4x4 ETC2 oblique-sun block artifacts.
+  - Stretched large-wall UVs (`>= 8 m` wide using `< 256 px` atlas patches, e.g. Suoi Linh corridor & Bon Nuoc warehouse `QA-V0210-P2-02`) are audited and remapped to metric UVs or clean subdivided panels.
+- **Shared Base Traffic Vehicles (`assets/models/traffic/` — 7 Core `v0.3.0`-Ready Models in Base, `< 100 MB GREEN`):**
+  - `traffic_vn_motorbike.glb`, `traffic_vn_sedan.glb`, `traffic_vn_suv_pickup.glb`, `traffic_vn_box_truck.glb`, `traffic_vn_flatbed_truck.glb`, `traffic_vn_container_tractor.glb`, `traffic_vn_coach_45.glb`.
+  - Every model MUST use Hybrid 3D (`1,200 - 3,800` tris; target `1,500 - 3,500` tris), `-Z` forward convention, separate `Body` + `Wheel_*` axle-pivot child nodes for `v0.3.0` wheel rotation, `meshes/generate_lods=true`, and **dedicated automotive PBR materials** (gloss paint `roughness 0.20-0.38`, `normal_scale <= 0.15` or `0.0`, `COLOR_0` white for MultiMesh `tint_rgb` color variation; dark reflective glass `roughness <= 0.12`; matte rubber tires `roughness >= 0.80`; chrome trim; emissive headlights/taillights; brand-free VN white/yellow plates; ZERO reuse of wall/concrete/industrial building atlases).
+  - Registered in `data/world_catalogs/base_props.json` (Base) and referenced cleanly by `rt01_world_vn.json` (`prop_vn_parking_car_sedan`, `prop_vn_parking_suv_pickup`, `prop_vn_parked_box_truck`, `prop_vn_parked_flatbed_truck`, `prop_vn_parked_chassis_flatbed`, `prop_vn_parked_container_tractor`, `prop_vn_port_trailer_convoy`, `prop_vn_parked_coach`) with zero duplicate static copies in `assets/world_vn/props/`.
+- **DLC Heavy Machinery, Port Cranes, Embedded Yards & 3 Dong Nai River Barges (`assets/world_vn/`):**
+  - `prop_vn_motorbike_row.glb` (3 parked bikes ~`2,600-3,000` tris from `traffic_vn_motorbike`), `prop_vn_reach_stacker_port.glb`, `prop_vn_tower_crane.glb`, `hero_port_jib_crane_yellow.glb`, `hero_port_jib_crane_pair.glb`, `hero_rtg_gantry_crane_orange.glb`, `kit_vn_excavator_yard_orange.glb`, `kit_vn_excavator_yard_teal.glb`, `kit_vn_truck_showroom_lot.glb`, `kit_vn_warehouse_rusty_crane.glb`, `hero_river_barge_cargo.glb`, `hero_river_crane_barge.glb`, and `hero_river_tug_barge.glb` ALL meet `>= 1,200` tris (`<= 3,800` tris/vehicle or machinery GLB; compound yards `<= 7,500` tris), `meshes/generate_lods=true`, and clean painted-steel/hydraulic/marine/glass/rubber materials (zero concrete wall normals on machinery/hulls).
+- **MultiMesh Vehicle Tinting, Tiered `vis_range` & `v0.3.0` Prims Headroom:**
+  - `SectorAssetBatcher.gd` supports `tint_rgb` for parked vehicle MultiMeshes (skipping glass/rubber/chrome/lights via `_is_vcol_skip_mat`), uses `vis_range` `120 m` (small vehicles/bikes) / `200 m` (trucks/coaches) / `380 m` (cranes/barges), and holds `seg_01`/`seg_02`/`seg_02b` `medium` at `<= 335k` Prims (`<= 360k` hard ceiling, `< 350 DC`, `<= 230 MB` VRAM).
+- **Thin Facade `scenes/Main.gd` (`<= 400` L Hard Cap):**
+  - `scenes/Main.gd` stays `<= 400` lines, delegating to `scenes/main/{MainRescueAndTrip,MainWorldSession,MainModalCoordinator}.gd` (`<= 500` L each) with 100% public API preservation. All future `v0.3.0` Traffic AI & Economy glue enters `scenes/main/` + `world/traffic/` + `world/economy/`.

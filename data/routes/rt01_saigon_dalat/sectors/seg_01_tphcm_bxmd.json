@@ -57018,7 +57018,11 @@
       "yaw_rad": -1.2043,
       "yaw_deg": -69.0,
       "s_m": 3322.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_parked_chassis_flatbed.glb"
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -57032,7 +57036,11 @@
       "yaw_rad": -1.2043,
       "yaw_deg": -69.0,
       "s_m": 3264.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_parked_flatbed_truck.glb"
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -57046,12 +57054,16 @@
       "yaw_rad": -1.2043,
       "yaw_deg": -69.0,
       "s_m": 3378.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_parked_container_tractor.glb"
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         2207.65,
         12.03,
@@ -57059,7 +57071,12 @@
       ],
       "yaw_rad": 1.9373,
       "yaw_deg": 111.0,
-      "s_m": 3374.0
+      "s_m": 3374.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "kit_vn_dongnai_toll_canopy",
@@ -57774,8 +57791,12 @@
       "yaw_rad": -0.8116,
       "yaw_deg": -46.5,
       "s_m": 5100.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_parked_coach.glb",
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.93,
+        0.94,
+        0.95
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57789,7 +57810,12 @@
       "yaw_rad": -1.1827,
       "yaw_deg": -67.76,
       "s_m": 66.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.22,
+        0.56,
+        0.42
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57803,7 +57829,12 @@
       "yaw_rad": -1.1827,
       "yaw_deg": -67.76,
       "s_m": 134.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.22,
+        0.56,
+        0.42
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57817,7 +57848,12 @@
       "yaw_rad": -1.1827,
       "yaw_deg": -67.76,
       "s_m": 146.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.22,
+        0.56,
+        0.42
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57831,7 +57867,12 @@
       "yaw_rad": -0.0657,
       "yaw_deg": -3.76,
       "s_m": 68.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.86,
+        0.4,
+        0.22
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57845,7 +57886,12 @@
       "yaw_rad": -0.0657,
       "yaw_deg": -3.76,
       "s_m": 132.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.26,
+        0.54,
+        0.82
+      ]
     },
     {
       "asset": "prop_vn_parked_coach",
@@ -57859,7 +57905,12 @@
       "yaw_rad": -0.0657,
       "yaw_deg": -3.76,
       "s_m": 144.0,
-      "in_terminal_bay": true
+      "in_terminal_bay": true,
+      "tint_rgb": [
+        0.26,
+        0.54,
+        0.82
+      ]
     },
     {
       "asset": "prop_vn_billboard_truss",
@@ -57919,13 +57970,13 @@
       "asset_type": "prop_vn_tower_crane",
       "prop_type": "prop_vn_tower_crane",
       "pos": [
-        218.0,
-        6.8,
-        -645.93
+        224.0,
+        6.27,
+        -653.93
       ],
       "yaw_rad": -0.1355,
       "yaw_deg": -7.76,
-      "s_m": 740.0,
+      "s_m": 750.23,
       "asset_path": "res://assets/world_vn/props/prop_vn_tower_crane.glb"
     },
     {
@@ -57933,26 +57984,26 @@
       "asset_type": "prop_vn_tower_crane",
       "prop_type": "prop_vn_tower_crane",
       "pos": [
-        880.68,
-        2.53,
-        -1518.09
+        890.68,
+        2.55,
+        -1530.09
       ],
       "yaw_rad": -1.2351,
       "yaw_deg": -70.76,
-      "s_m": 1835.0
+      "s_m": 1850.76
     },
     {
       "asset": "prop_vn_tower_crane",
       "asset_type": "prop_vn_tower_crane",
       "prop_type": "prop_vn_tower_crane",
       "pos": [
-        946.92,
-        3.03,
-        -1630.59
+        934.92,
+        3.33,
+        -1634.59
       ],
       "yaw_rad": 0.2834,
       "yaw_deg": 16.24,
-      "s_m": 1965.0
+      "s_m": 1961.41
     },
     {
       "asset": "prop_vn_bus_stop_shelter",
@@ -58004,7 +58055,12 @@
       ],
       "yaw_rad": 2.5174,
       "yaw_deg": 144.24,
-      "s_m": 1118.0
+      "s_m": 1118.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -58017,7 +58073,12 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 1522.0
+      "s_m": 1522.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -58030,12 +58091,17 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 1558.0
+      "s_m": 1558.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         865.3,
         3.02,
@@ -58043,7 +58109,12 @@
       ],
       "yaw_rad": 2.5174,
       "yaw_deg": 144.24,
-      "s_m": 1684.0
+      "s_m": 1684.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -58056,7 +58127,12 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 1842.0
+      "s_m": 1842.0,
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -58069,7 +58145,12 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 2038.0
+      "s_m": 2038.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_billboard_safety_mono",
@@ -58270,7 +58351,12 @@
       ],
       "yaw_rad": -0.7631,
       "yaw_deg": -43.72,
-      "s_m": 2298.0
+      "s_m": 2298.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -58283,7 +58369,12 @@
       ],
       "yaw_rad": -1.1384,
       "yaw_deg": -65.23,
-      "s_m": 2614.0
+      "s_m": 2614.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -58296,7 +58387,12 @@
       ],
       "yaw_rad": -1.2026,
       "yaw_deg": -68.9,
-      "s_m": 2714.0
+      "s_m": 2714.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -58309,7 +58405,12 @@
       ],
       "yaw_rad": 1.9373,
       "yaw_deg": 111.0,
-      "s_m": 2756.0
+      "s_m": 2756.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
       "asset": "prop_vn_parked_container_tractor",
@@ -58322,7 +58423,12 @@
       ],
       "yaw_rad": -1.2043,
       "yaw_deg": -69.0,
-      "s_m": 2888.0
+      "s_m": 2888.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_bus_stop_shelter",
@@ -63852,13 +63958,13 @@
       "asset_type": "prop_vn_motorbike_row",
       "prop_type": "prop_vn_motorbike_row",
       "pos": [
-        -4.46,
-        19.54,
-        36.79
+        0.95,
+        19.31,
+        29.26
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 56.0,
+      "s_m": 65.3,
       "asset_path": "res://assets/world_vn/props/prop_vn_motorbike_row.glb"
     },
     {
@@ -64050,11 +64156,11 @@
       "pos": [
         456.7,
         3.22,
-        -690.91
+        -692.91
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 916.0
+      "s_m": 917.8
     },
     {
       "asset": "prop_vn_motorbike_row",
@@ -64225,12 +64331,16 @@
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
       "s_m": 62.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_parking_car_sedan.glb"
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         -2.13,
         20.11,
@@ -64238,7 +64348,12 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 69.0
+      "s_m": 69.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64251,12 +64366,17 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 96.0
+      "s_m": 96.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         17.74,
         19.27,
@@ -64264,7 +64384,12 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 103.0
+      "s_m": 103.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64277,7 +64402,12 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 130.0
+      "s_m": 130.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64290,12 +64420,17 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 137.0
+      "s_m": 137.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         159.44,
         15.08,
@@ -64303,7 +64438,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 376.0
+      "s_m": 376.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64316,12 +64456,17 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 408.0
+      "s_m": 408.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         338.01,
         4.54,
@@ -64329,7 +64474,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 710.0
+      "s_m": 710.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64342,12 +64492,17 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 716.0
+      "s_m": 716.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         408.14,
         3.8,
@@ -64355,7 +64510,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 830.0
+      "s_m": 830.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -64368,12 +64528,17 @@
       ],
       "yaw_rad": -1.4969,
       "yaw_deg": -85.77,
-      "s_m": 285.0
+      "s_m": 285.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         136.92,
         18.07,
@@ -64381,7 +64546,12 @@
       ],
       "yaw_rad": -1.4969,
       "yaw_deg": -85.77,
-      "s_m": 285.0
+      "s_m": 285.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_lamp_single_curved",
@@ -65187,7 +65357,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1154.0
+      "s_m": 1154.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65200,12 +65375,17 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1160.0
+      "s_m": 1160.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         628.62,
         2.99,
@@ -65213,7 +65393,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1201.0
+      "s_m": 1201.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65226,12 +65411,17 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1206.5
+      "s_m": 1206.5,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         728.67,
         3.14,
@@ -65239,12 +65429,17 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 1502.0
+      "s_m": 1502.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         733.34,
         3.14,
@@ -65252,7 +65447,12 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 1510.0
+      "s_m": 1510.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65265,7 +65465,12 @@
       ],
       "yaw_rad": 0.9466,
       "yaw_deg": 54.24,
-      "s_m": 1536.0
+      "s_m": 1536.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65278,7 +65483,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1472.0
+      "s_m": 1472.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65291,12 +65501,17 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1522.0
+      "s_m": 1522.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         1070.0,
         3.07,
@@ -65304,7 +65519,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1934.0
+      "s_m": 1934.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65317,7 +65537,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1940.0
+      "s_m": 1940.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -65330,7 +65555,12 @@
       ],
       "yaw_rad": -2.195,
       "yaw_deg": -125.76,
-      "s_m": 1984.0
+      "s_m": 1984.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
       "asset": "prop_vn_utility_cabinet",
@@ -65359,9 +65589,9 @@
       "s_m": 1920.0
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         712.25,
         3.14,
@@ -65369,12 +65599,17 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 1476.0
+      "s_m": 1476.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
-      "asset": "prop_vn_parked_flatbed_truck",
-      "asset_type": "prop_vn_parked_flatbed_truck",
-      "prop_type": "prop_vn_parked_flatbed_truck",
+      "asset": "prop_vn_parked_box_truck",
+      "asset_type": "prop_vn_parked_box_truck",
+      "prop_type": "prop_vn_parked_box_truck",
       "pos": [
         919.82,
         2.95,
@@ -65382,7 +65617,12 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 1802.0
+      "s_m": 1802.0,
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
       "asset": "prop_vn_parked_flatbed_truck",
@@ -65395,7 +65635,12 @@
       ],
       "yaw_rad": -0.6242,
       "yaw_deg": -35.76,
-      "s_m": 2024.0
+      "s_m": 2024.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "prop_vn_port_quay_bollard_fender",
@@ -65801,7 +66046,11 @@
       "yaw_rad": 0.4578,
       "yaw_deg": 26.23,
       "s_m": 2592.0,
-      "asset_path": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb"
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -65814,7 +66063,12 @@
       ],
       "yaw_rad": 1.9566,
       "yaw_deg": 112.1,
-      "s_m": 2666.0
+      "s_m": 2666.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -65827,7 +66081,12 @@
       ],
       "yaw_rad": -1.2036,
       "yaw_deg": -68.96,
-      "s_m": 2724.0
+      "s_m": 2724.0,
+      "tint_rgb": [
+        0.84,
+        0.58,
+        0.22
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -65840,7 +66099,12 @@
       ],
       "yaw_rad": 1.9373,
       "yaw_deg": 111.0,
-      "s_m": 2792.0
+      "s_m": 2792.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -65853,7 +66117,12 @@
       ],
       "yaw_rad": 1.9373,
       "yaw_deg": 111.0,
-      "s_m": 2848.0
+      "s_m": 2848.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -65866,7 +66135,12 @@
       ],
       "yaw_rad": 1.9509,
       "yaw_deg": 111.78,
-      "s_m": 2676.0
+      "s_m": 2676.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "prop_vn_highmast_floodlight",
@@ -66363,9 +66637,9 @@
       "s_m": 3132.0
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         1377.58,
         3.01,
@@ -66373,7 +66647,12 @@
       ],
       "yaw_rad": -2.4862,
       "yaw_deg": -142.45,
-      "s_m": 2426.0
+      "s_m": 2426.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -66386,12 +66665,17 @@
       ],
       "yaw_rad": -2.4945,
       "yaw_deg": -142.93,
-      "s_m": 2433.0
+      "s_m": 2433.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         1404.79,
         3.01,
@@ -66399,12 +66683,17 @@
       ],
       "yaw_rad": -2.5291,
       "yaw_deg": -144.9,
-      "s_m": 2462.0
+      "s_m": 2462.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         1719.9,
         3.47,
@@ -66412,7 +66701,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 2816.0
+      "s_m": 2816.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -66425,7 +66719,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 2823.0
+      "s_m": 2823.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -66438,12 +66737,17 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 2988.0
+      "s_m": 2988.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         1891.74,
         8.39,
@@ -66451,7 +66755,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3016.0
+      "s_m": 3016.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -66464,7 +66773,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3138.0
+      "s_m": 3138.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_utility_cabinet",
@@ -67050,7 +67364,12 @@
       ],
       "yaw_rad": 1.9373,
       "yaw_deg": 111.0,
-      "s_m": 3648.0
+      "s_m": 3648.0,
+      "tint_rgb": [
+        0.92,
+        0.93,
+        0.94
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -67063,7 +67382,12 @@
       ],
       "yaw_rad": 0.3665,
       "yaw_deg": 21.0,
-      "s_m": 3722.0
+      "s_m": 3722.0,
+      "tint_rgb": [
+        0.24,
+        0.52,
+        0.56
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -67076,7 +67400,12 @@
       ],
       "yaw_rad": 0.3665,
       "yaw_deg": 21.0,
-      "s_m": 4138.0
+      "s_m": 4138.0,
+      "tint_rgb": [
+        0.74,
+        0.77,
+        0.8
+      ]
     },
     {
       "asset": "prop_vn_port_trailer_convoy",
@@ -67089,7 +67418,12 @@
       ],
       "yaw_rad": -1.2043,
       "yaw_deg": -69.0,
-      "s_m": 4178.0
+      "s_m": 4178.0,
+      "tint_rgb": [
+        0.3,
+        0.52,
+        0.78
+      ]
     },
     {
       "asset": "prop_vn_motorbike_row",
@@ -67209,9 +67543,9 @@
       "s_m": 3412.0
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         2108.3,
         10.85,
@@ -67219,7 +67553,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3252.0
+      "s_m": 3252.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -67232,7 +67571,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3260.0
+      "s_m": 3260.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -67245,7 +67589,12 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3368.0
+      "s_m": 3368.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -67258,12 +67607,17 @@
       ],
       "yaw_rad": -2.7751,
       "yaw_deg": -159.0,
-      "s_m": 3438.0
+      "s_m": 3438.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         2967.1,
         4.45,
@@ -67271,7 +67625,12 @@
       ],
       "yaw_rad": 0.3665,
       "yaw_deg": 21.0,
-      "s_m": 4198.0
+      "s_m": 4198.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -67284,7 +67643,12 @@
       ],
       "yaw_rad": 0.3665,
       "yaw_deg": 21.0,
-      "s_m": 4214.0
+      "s_m": 4214.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
       "asset": "prop_vn_roadwork_barrier",
@@ -68089,12 +68453,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4864.0
+      "s_m": 4864.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3556.68,
         6.54,
@@ -68102,7 +68471,12 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4872.0
+      "s_m": 4872.0,
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68115,12 +68489,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4880.0
+      "s_m": 4880.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3590.05,
         6.54,
@@ -68128,7 +68507,12 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4918.0
+      "s_m": 4918.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68141,7 +68525,12 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4926.0
+      "s_m": 4926.0,
+      "tint_rgb": [
+        0.22,
+        0.3,
+        0.48
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68154,12 +68543,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 4934.0
+      "s_m": 4934.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3487.33,
         6.25,
@@ -68167,7 +68561,12 @@
       ],
       "yaw_rad": 0.7592,
       "yaw_deg": 43.5,
-      "s_m": 4858.0
+      "s_m": 4858.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68180,7 +68579,12 @@
       ],
       "yaw_rad": 0.7592,
       "yaw_deg": 43.5,
-      "s_m": 4866.0
+      "s_m": 4866.0,
+      "tint_rgb": [
+        0.46,
+        0.49,
+        0.53
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68193,12 +68597,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 5114.0
+      "s_m": 5114.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3736.65,
         9.02,
@@ -68206,12 +68615,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 5122.0
+      "s_m": 5122.0,
+      "tint_rgb": [
+        0.76,
+        0.78,
+        0.81
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3745.36,
         9.02,
@@ -68219,7 +68633,12 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 5134.0
+      "s_m": 5134.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68232,12 +68651,17 @@
       ],
       "yaw_rad": -2.3824,
       "yaw_deg": -136.5,
-      "s_m": 5142.0
+      "s_m": 5142.0,
+      "tint_rgb": [
+        0.82,
+        0.78,
+        0.68
+      ]
     },
     {
-      "asset": "prop_vn_parking_car_sedan",
-      "asset_type": "prop_vn_parking_car_sedan",
-      "prop_type": "prop_vn_parking_car_sedan",
+      "asset": "prop_vn_parking_suv_pickup",
+      "asset_type": "prop_vn_parking_suv_pickup",
+      "prop_type": "prop_vn_parking_suv_pickup",
       "pos": [
         3159.97,
         6.88,
@@ -68245,7 +68669,12 @@
       ],
       "yaw_rad": -2.6436,
       "yaw_deg": -151.46,
-      "s_m": 4378.0
+      "s_m": 4378.0,
+      "tint_rgb": [
+        0.22,
+        0.23,
+        0.25
+      ]
     },
     {
       "asset": "prop_vn_parking_car_sedan",
@@ -68258,7 +68687,12 @@
       ],
       "yaw_rad": 0.5479,
       "yaw_deg": 31.39,
-      "s_m": 4418.0
+      "s_m": 4418.0,
+      "tint_rgb": [
+        0.58,
+        0.19,
+        0.19
+      ]
     },
     {
       "asset": "prop_vn_motorbike_row",
@@ -69728,7 +70162,12 @@
         1.0,
         1.0
       ],
-      "rev63_tag": "v0214_rev63"
+      "rev63_tag": "v0214_rev63",
+      "tint_rgb": [
+        0.94,
+        0.94,
+        0.92
+      ]
     }
   ],
   "interact_zones": [

@@ -124,7 +124,39 @@ Applies permanently to **ALL** future 3D assets built by the studio — sleeper 
   3. **Beveled Silhouettes & Spherical Canopy Normals:** Apply `apply_bevel_weighted_normals()` on architectural/structural edges and `apply_spherical_normals()` (`>= 85%` `dot >= 0.65`) + tight octagonal leaf cards (`build_tight_leaf_card_verts`) on foliage clusters.
 - **CI-Enforced Rev 6.2 Gate & Ultra-Light Belt 2-3 Depth Kit:**
   - `tools/blender/world_vn/verify_world_vn_assets.py` enforces `verify_physical_albedo_and_softness()` on all `stage >= 10` GLBs (`baseColorFactor` max linear `<= 0.86` textured / `<= 0.70` untextured, effective `p95 sRGB <= 0.85`, non-neon foliage saturation, matte roughness floor `>= 0.45`).
-  - Belt 2-3 depth assets (`forest_vn_bamboo_grove.glb` `<= 240` tris, `kit_vn_corrugated_lot_fence.glb` `<= 220` tris, `0` physics colliders, built via `tools/blender/world_vn/build_v0210_rev62_belt23_kit.py`) reuse existing `assets/world_vn/textures/` via external `../textures/` URIs (`+0 B` texture VRAM, keeping total library at `171` GLBs + `59` PBRs).
+  - Belt 2-3 depth assets (`forest_vn_bamboo_grove.glb` `<= 240` tris, `kit_vn_corrugated_lot_fence.glb` `<= 220` tris, `0` physics colliders, built via `tools/blender/world_vn/build_v0210_rev62_belt23_kit.py`) reuse existing `assets/world_vn/textures/` via external `../textures/` URIs (`+0 B` texture VRAM).
+
+---
+
+## 11. `v0.2.15` Anti-Crumpled-Paper PBR Normals & Hybrid 3D Vehicles, Heavy Machinery & Vessels Standard (`ADR-0008 Rev 6.4`, Permanent Mandatory Gate)
+Applies permanently to **ALL** architectural PBR sheets, world GLBs, static parked vehicles, `v0.3.0+` AI traffic vehicles, construction machinery, port cranes, and river vessels across Base (`assets/models/traffic/`) and Route DLC packs (`assets/world_vn/`):
+
+### 11.1 Anti-Crumpled-Paper Architectural PBR Normals (`[REV64_PBR_NORMAL]`, CI-Enforced)
+- **Ban Raw Albedo Luminance Derivative Normals (`strength > 1.0`):** Never run naive high-strength Sobel/Scharr conversion on painted plaster, stucco, or photo-sourced wall atlases (paint stains, rain streaks, and JPEG grain turn into lumpy "crumpled paper" shading under oblique sunlight). Compile ALL architectural `*_normal.png` maps with **bilateral / edge-aware noise suppression (`strength 0.6 - 0.9`, `mean_slope <= 0.08`)** that flattens surface blotches while preserving sharp architectural grooves, window reveals, panel seams, and metal ribs.
+- **Material `normalTexture.scale` Ceilings:**
+  - Architectural plaster / painted / stucco walls: **`0.25 - 0.40`** (hard CI cap **`<= 0.45`**).
+  - Corrugated zinc roofs / brick masonry: **`0.45 - 0.55`**.
+  - Natural fractured stone / rip-rap / tree bark: up to **`0.65`**.
+  - Painted vehicle / machinery / barge hulls: **`<= 0.15`** (or `0.0`, clean panel bevels & smooth normals).
+- **Subtle `UV2`-Gated Micro-Detail Normal:** Keep `vn_detail_micro_normal.png` subtle (**`mean_slope <= 0.05`**) and **FORBID** binding `detail_normal` onto any atlas-mapped (`albedo_texture != null`) material that lacks a dedicated `UV2` (`TEXCOORD_1`) channel, preventing `256x256` micro-noise from stretching 1:1 over entire building facades.
+- **High-Quality Normal Map `.import` Lock:** Set **`compress/high_quality=true`** on EVERY normal map `.import` file (`assets/world_vn/textures/*_normal.png.import` and `assets/models/traffic/*_normal.png.import`) to eliminate 4x4 ETC2 oblique-sunlight blockiness while keeping opaque sRGB albedos/ORMs at `compress/mode=2, high_quality=false` (ETC2 `4.82 bpp`).
+- **Large-Wall Anti-Stretch UV Audit:** Audit all architectural walls **`>= 7 m`** wide against stretched `< 256 px` atlas crops; use true metric Trim-Sheet UVs or clean subdivided architectural panels so close-up oblique walls read crisp at `1280x720`.
+
+### 11.2 Hybrid 3D Vehicles, Heavy Machinery & Vessels (`[REV64_VEHICLE_QUALITY]`, CI-Enforced)
+- **Ban `200 - 500` Tri BMesh Box Vehicles/Machinery/Barges Forever:** Every car, motorbike, truck, coach, excavator, crane, and river barge MUST be built as **Hybrid 3D** with Smooth/Weighted Normals, sculpted contours, wheel arches/undercarriages, and **`meshes/generate_lods=true`**:
+  - Individual road vehicle, crane, excavator, or river barge GLB: **`1,200 - 3,800` tris** (target **`1,500 - 3,500` tris**).
+  - Multi-bike parked row (`prop_vn_motorbike_row.glb`, 3 bikes): **`2,000 - 3,200` tris** (target `2,600 - 3,000`).
+  - Compound showroom / excavator / port machinery yards: **`<= 7,500` tris** combined.
+- **Strict PBR Material Separation (ZERO Wall Atlases on Vehicles/Machinery/Vessels):**
+  - **FORBID** vehicles, heavy machinery, cranes, and barges from reusing building/concrete/industrial wall atlases (`mat_km02_industrial`, `mat_km03_port_logistics`, `mat_facades_*`, etc.) or architectural wall normal maps.
+  - Mandate dedicated automotive/industrial/marine PBR materials:
+    - Glossy body / hull paint: **`roughness 0.20 - 0.38`**, `normal_scale <= 0.15` (or `0.0`), neutral `COLOR_0 = white` so MultiMesh `tint_rgb` yields `0 byte` fleet color diversity (Physical Albedo `sRGB <= 0.85`).
+    - Dark sky-reflective cabin/windshield glass: **`roughness <= 0.12`** (skipped by MultiMesh `tint_rgb`).
+    - Matte vulcanized rubber tires / treads: **`roughness >= 0.80`**.
+    - Satin chrome / hydraulic steel trim, emissive headlights/taillights/beacons, and 100% original brand-free Vietnamese white/yellow license plates (`ADR-0006`).
+- **Shared `v0.3.0`-Ready Base Traffic Fleet (`assets/models/traffic/`):**
+  - The `7` core road vehicles (`traffic_vn_motorbike.glb`, `traffic_vn_sedan.glb`, `traffic_vn_suv_pickup.glb`, `traffic_vn_box_truck.glb`, `traffic_vn_flatbed_truck.glb`, `traffic_vn_container_tractor.glb`, `traffic_vn_coach_45.glb`) live in Base (`< 100 MB GREEN`), rigged with separate `Body` + `Wheel_*` axle-pivot child nodes and Godot `-Z` forward orientation for direct reuse in `v0.3.0` Traffic AI across `rt00` and `rt01..rt04`.
+  - Parked world placements use tiered `vis_range` (`120 m` small vehicles/bikes, `200 m` trucks & coaches, `380 m` cranes & barges), holding Live Forward Mobile Vulkan `medium` at **`<= 335k` 1P Prims** (`<= 360k` hard ceiling).
 
 
 

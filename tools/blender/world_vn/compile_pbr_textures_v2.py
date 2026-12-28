@@ -16,6 +16,7 @@ Outputs (22 Square PoT maps, ~10.50 MB estimated 8bpp BPTC/ASTC + mips VRAM):
   - vn_sidewalk_brick_{albedo.jpg(512), normal.png(256)}
 """
 
+import math
 import os
 import sys
 import numpy as np
@@ -73,29 +74,95 @@ def save_png(im: Image.Image, name: str) -> str:
     return p
 
 
-def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 2.6) -> Image.Image:
-    """Derive crisp OpenGL tangent-space Normal map from photorealistic albedo luminance."""
-    g = np.asarray(im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("L"), dtype=np.float32) / 255.0
-    # Subtle micro-noise denoise while preserving mortar/panel/window edges
-    gx = np.zeros_like(g)
-    gy = np.zeros_like(g)
-    gx[:, 1:-1] = (g[:, 2:] - g[:, :-2]) * 0.5
-    gy[1:-1, :] = (g[2:, :] - g[:-2, :]) * 0.5
-    nx = -gx * strength
-    ny = gy * strength  # OpenGL +Y up
-    nz = np.ones_like(g)
+def _bilateral_filter_gray(
+    img: np.ndarray,
+    radius: int = 2,
+    sigma_s: float = 1.5,
+    sigma_r: float = 0.06,
+    passes: int = 2,
+) -> np.ndarray:
+    """Edge-preserving bilateral filter (pure NumPy) that flattens paint stains & JPEG grain
+    while keeping crisp window reveals, masonry joints & corrugated ribs."""
+    out = img.astype(np.float32, copy=True)
+    inv_2s2 = 1.0 / (2.0 * sigma_s * sigma_s)
+    inv_2r2 = 1.0 / (2.0 * sigma_r * sigma_r)
+    h, w = out.shape
+    for _ in range(passes):
+        pad = np.pad(out, radius, mode="edge")
+        num = np.zeros_like(out)
+        den = np.zeros_like(out)
+        for dy in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                ws = math.exp(-(dx * dx + dy * dy) * inv_2s2)
+                nb = pad[radius + dy : radius + dy + h, radius + dx : radius + dx + w]
+                diff = nb - out
+                wr = np.exp(-(diff * diff) * inv_2r2)
+                wt = ws * wr
+                num += nb * wt
+                den += wt
+        out = num / np.maximum(den, 1e-8)
+    return out
+
+
+def derive_clean_architectural_normal(
+    im_rgb: Image.Image,
+    dim: int = 512,
+    strength: float = 0.75,
+    flat_thresh: float = 0.022,
+    max_slope: float = 0.34,
+) -> Image.Image:
+    """Rev 6.4 edge-preserving noise-suppressed OpenGL tangent-space architectural normal compiler.
+
+    Flattens flat-wall paint blotches, rain stains & JPEG grain to smooth (128,128,255) while
+    preserving bounded crisp relief on window reveals, masonry joints & corrugated ribs.
+    """
+    rgb = np.asarray(im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("RGB"), dtype=np.float32) / 255.0
+    g = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+    gf = _bilateral_filter_gray(g, radius=2, sigma_s=1.5, sigma_r=0.06, passes=2)
+    p = np.pad(gf, 1, mode="edge")
+    gx = ((p[:-2, 2:] + 2.0 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[1:-1, :-2] + p[2:, :-2])) * 0.25
+    gy = ((p[2:, :-2] + 2.0 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[:-2, 1:-1] + p[:-2, 2:])) * 0.25
+    mag = np.hypot(gx, gy)
+    eff_mag = np.maximum(0.0, mag - flat_thresh)
+    ratio = eff_mag / np.maximum(mag, 1e-8)
+    sx = -gx * ratio * strength
+    sy = gy * ratio * strength  # OpenGL +Y up
+    smag = np.hypot(sx, sy)
+    scapped = max_slope * np.tanh(smag / max_slope)
+    sscale = scapped / np.maximum(smag, 1e-8)
+    nx = sx * sscale
+    ny = sy * sscale
+    nz = np.ones_like(nx)
     inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
-    rgb = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
-    return Image.fromarray(np.clip(rgb * 255.0, 0, 255).astype(np.uint8), mode="RGB")
+    rgb_out = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
+    return Image.fromarray(np.rint(np.clip(rgb_out * 255.0, 0.0, 255.0)).astype(np.uint8), mode="RGB")
+
+
+def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 0.75, flat_thresh: float = 0.022) -> Image.Image:
+    """Backward-compatible wrapper invoking Rev 6.4 clean edge-preserving normal derivation."""
+    return derive_clean_architectural_normal(im_rgb, dim=dim, strength=strength, flat_thresh=flat_thresh)
+
+
+def damp_scanned_normal(im_rgb: Image.Image, dim: int, slope_gain: float = 0.55, max_slope: float = 0.34) -> Image.Image:
+    """Calibrate Poly Haven CC0 scanned OpenGL normal slopes with smooth tanh clamping."""
+    im = im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("RGB")
+    arr = np.asarray(im, dtype=np.float32) / 255.0 * 2.0 - 1.0
+    nz0 = np.maximum(arr[:, :, 2], 0.15)
+    sx = (arr[:, :, 0] / nz0) * slope_gain
+    sy = (arr[:, :, 1] / nz0) * slope_gain
+    smag = np.hypot(sx, sy)
+    scapped = max_slope * np.tanh(smag / max_slope)
+    sscale = scapped / np.maximum(smag, 1e-8)
+    nx = sx * sscale
+    ny = sy * sscale
+    nz = np.ones_like(nx)
+    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    out = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
+    return Image.fromarray(np.rint(np.clip(out * 255.0, 0.0, 255.0)).astype(np.uint8), mode="RGB")
 
 
 def renormalize_normal(im_rgb: Image.Image, dim: int) -> Image.Image:
-    im = im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("RGB")
-    arr = np.asarray(im, dtype=np.float32) / 255.0 * 2.0 - 1.0
-    arr[:, :, 2] = np.maximum(arr[:, :, 2], 0.08)
-    inv = 1.0 / np.sqrt(np.sum(arr * arr, axis=-1, keepdims=True) + 1e-8)
-    out = np.clip((arr * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
-    return Image.fromarray(out, mode="RGB")
+    return damp_scanned_normal(im_rgb, dim, slope_gain=0.85, max_slope=0.38)
 
 
 def derive_facade_orm_emissive(im_rgb: Image.Image, orm_dim: int, emi_dim: int, mode: str) -> tuple:
@@ -354,102 +421,100 @@ def compile_signs_props_sheet(dim: int = 1024) -> tuple:
 
 
 def main():
-    print("=== COMPILING 22 PHOTOREALISTIC MOBILE PBR TEXTURES (ADR-0008 Rev 4) ===")
+    normals_only = "--normals-only" in sys.argv
+    print("=== COMPILING PHOTOREALISTIC MOBILE PBR TEXTURES (ADR-0008 Rev 6.4) ===")
 
     # 1-4: Residential Shophouse Photorealistic PBR
     res_alb = load_rgb(os.path.join(SRC_DIR, "pbr_vn_shophouse_facades.jpg"), 1024)
-    save_jpg(res_alb, "vn_facades_res_albedo.jpg", 88)
-    save_png(derive_normal_from_albedo(res_alb, 512, 2.8), "vn_facades_res_normal.png")
-    res_orm, res_emi = derive_facade_orm_emissive(res_alb, 256, 256, "res")
-    save_png(res_orm, "vn_facades_res_orm.png")
-    save_png(res_emi, "vn_facades_res_emissive.png")
+    save_png(derive_clean_architectural_normal(res_alb, 512, strength=0.75, flat_thresh=0.022), "vn_facades_res_normal.png")
+    if not normals_only:
+        save_jpg(res_alb, "vn_facades_res_albedo.jpg", 88)
+        res_orm, res_emi = derive_facade_orm_emissive(res_alb, 256, 256, "res")
+        save_png(res_orm, "vn_facades_res_orm.png")
+        save_png(res_emi, "vn_facades_res_emissive.png")
 
     # 5-8: Commercial / Hospital / Corner Cafe / Workshop Photorealistic PBR
     com_alb = load_rgb(os.path.join(SRC_DIR, "pbr_vn_commercial_facades_b.jpg"), 1024)
-    save_jpg(com_alb, "vn_facades_com_albedo.jpg", 88)
-    save_png(derive_normal_from_albedo(com_alb, 512, 2.8), "vn_facades_com_normal.png")
-    com_orm, com_emi = derive_facade_orm_emissive(com_alb, 256, 256, "com")
-    save_png(com_orm, "vn_facades_com_orm.png")
-    save_png(com_emi, "vn_facades_com_emissive.png")
+    save_png(derive_clean_architectural_normal(com_alb, 512, strength=0.75, flat_thresh=0.022), "vn_facades_com_normal.png")
+    if not normals_only:
+        save_jpg(com_alb, "vn_facades_com_albedo.jpg", 88)
+        com_orm, com_emi = derive_facade_orm_emissive(com_alb, 256, 256, "com")
+        save_png(com_orm, "vn_facades_com_orm.png")
+        save_png(com_emi, "vn_facades_com_emissive.png")
 
     # 9-12: Transit Architecture (BXMD White Alu, Curtain Glass, Metro Blue+Louver, MSE Wall)
     tr_alb = load_rgb(os.path.join(SRC_DIR, "pbr_vn_metro_bxmd_arch.jpg"), 1024)
-    save_jpg(tr_alb, "vn_transit_arch_albedo.jpg", 89)
-    save_png(derive_normal_from_albedo(tr_alb, 512, 3.0), "vn_transit_arch_normal.png")
-    tr_orm, tr_emi = derive_facade_orm_emissive(tr_alb, 256, 256, "transit")
-    save_png(tr_orm, "vn_transit_arch_orm.png")
-    save_png(tr_emi, "vn_transit_arch_emissive.png")
+    save_png(derive_clean_architectural_normal(tr_alb, 512, strength=0.75, flat_thresh=0.022), "vn_transit_arch_normal.png")
+    if not normals_only:
+        save_jpg(tr_alb, "vn_transit_arch_albedo.jpg", 89)
+        tr_orm, tr_emi = derive_facade_orm_emissive(tr_alb, 256, 256, "transit")
+        save_png(tr_orm, "vn_transit_arch_orm.png")
+        save_png(tr_emi, "vn_transit_arch_emissive.png")
 
     # 13-15: 2x2 Poly Haven CC0 Scanned Roofs, Plaster, Corrugated Fences & Concrete
-    #   TL: painted_plaster_wall (side walls / trim)
-    #   TR: clay_roof_tiles_02 (real Vietnamese red terracotta roofs)
-    #   BL: left half weathered green corrugated iron fence + right half raw zinc corrugated iron
-    #   BR: top half concrete_wall_008 (viaduct/piers) + bottom half blue box_profile_metal_sheet (blue fence/roof)
-    mat_alb = Image.new("RGB", (1024, 1024))
     mat_nor = Image.new("RGB", (512, 512))
-    mat_orm = Image.new("RGB", (256, 256))
-
-    # TL
-    mat_alb.paste(load_ph("painted_plaster_wall", "diffuse", 512), (0, 0))
-    mat_nor.paste(renormalize_normal(load_ph("painted_plaster_wall", "nor_gl", 256), 256), (0, 0))
-    mat_orm.paste(load_ph("painted_plaster_wall", "arm", 128), (0, 0))
-    # TR
-    mat_alb.paste(load_ph("clay_roof_tiles_02", "diffuse", 512), (512, 0))
-    mat_nor.paste(renormalize_normal(load_ph("clay_roof_tiles_02", "nor_gl", 256), 256), (256, 0))
-    mat_orm.paste(load_ph("clay_roof_tiles_02", "arm", 128), (128, 0))
-    # BL (left half weathered green Metro corrugated fence, right half raw zinc corrugated)
-    corr_d = load_ph("corrugated_iron_02", "diffuse", 512)
-    corr_green = tint_image(corr_d, (0.34, 0.56, 0.44), 0.72)
-    bl_alb = Image.new("RGB", (512, 512))
-    bl_alb.paste(corr_green.crop((0, 0, 256, 512)), (0, 0))
-    bl_alb.paste(corr_d.crop((256, 0, 512, 512)), (256, 0))
-    mat_alb.paste(bl_alb, (0, 512))
-    mat_nor.paste(renormalize_normal(load_ph("corrugated_iron_02", "nor_gl", 256), 256), (0, 256))
-    mat_orm.paste(load_ph("corrugated_iron_02", "arm", 128), (0, 128))
-    # BR (top concrete_wall_008, bottom blue corrugated roof/fence)
-    conc_d = load_ph("concrete_wall_008", "diffuse", 512)
-    box_d = tint_image(load_ph("box_profile_metal_sheet", "diffuse", 512), (0.18, 0.44, 0.78), 0.78)
-    br_alb = Image.new("RGB", (512, 512))
-    br_alb.paste(conc_d.crop((0, 0, 512, 256)), (0, 0))
-    br_alb.paste(box_d.crop((0, 256, 512, 512)), (0, 256))
-    mat_alb.paste(br_alb, (512, 512))
+    mat_nor.paste(damp_scanned_normal(load_ph("painted_plaster_wall", "nor_gl", 256), 256, 0.55, 0.16), (0, 0))
+    mat_nor.paste(damp_scanned_normal(load_ph("clay_roof_tiles_02", "nor_gl", 256), 256, 0.18, 0.30), (256, 0))
+    mat_nor.paste(damp_scanned_normal(load_ph("corrugated_iron_02", "nor_gl", 256), 256, 0.34, 0.28), (0, 256))
     br_nor = Image.new("RGB", (256, 256))
-    br_nor.paste(renormalize_normal(load_ph("concrete_wall_008", "nor_gl", 256), 256).crop((0, 0, 256, 128)), (0, 0))
-    br_nor.paste(renormalize_normal(load_ph("box_profile_metal_sheet", "nor_gl", 256), 256).crop((0, 128, 256, 256)), (0, 128))
+    br_nor.paste(damp_scanned_normal(load_ph("concrete_wall_008", "nor_gl", 256), 256, 0.75, 0.16).crop((0, 0, 256, 128)), (0, 0))
+    br_nor.paste(damp_scanned_normal(load_ph("box_profile_metal_sheet", "nor_gl", 256), 256, 0.24, 0.28).crop((0, 128, 256, 256)), (0, 128))
     mat_nor.paste(br_nor, (256, 256))
-    br_orm = Image.new("RGB", (128, 128))
-    br_orm.paste(load_ph("concrete_wall_008", "arm", 128).crop((0, 0, 128, 64)), (0, 0))
-    br_orm.paste(load_ph("box_profile_metal_sheet", "arm", 128).crop((0, 64, 128, 128)), (0, 64))
-    mat_orm.paste(br_orm, (128, 128))
-
-    save_jpg(mat_alb, "vn_materials_roof_albedo.jpg", 88)
     save_png(mat_nor, "vn_materials_roof_normal.png")
-    save_png(mat_orm, "vn_materials_roof_orm.png")
 
-    # 16-17: Vietnamese Landmark & QCVN Signs Sheet
-    s_alb, s_emi = compile_signs_props_sheet(1024)
-    save_jpg(s_alb, "vn_signs_props_albedo.jpg", 88)
-    save_png(s_emi, "vn_signs_props_emissive.png")
+    if not normals_only:
+        mat_alb = Image.new("RGB", (1024, 1024))
+        mat_orm = Image.new("RGB", (256, 256))
+        mat_alb.paste(load_ph("painted_plaster_wall", "diffuse", 512), (0, 0))
+        mat_orm.paste(load_ph("painted_plaster_wall", "arm", 128), (0, 0))
+        mat_alb.paste(load_ph("clay_roof_tiles_02", "diffuse", 512), (512, 0))
+        mat_orm.paste(load_ph("clay_roof_tiles_02", "arm", 128), (128, 0))
+        corr_d = load_ph("corrugated_iron_02", "diffuse", 512)
+        corr_green = tint_image(corr_d, (0.34, 0.56, 0.44), 0.72)
+        bl_alb = Image.new("RGB", (512, 512))
+        bl_alb.paste(corr_green.crop((0, 0, 256, 512)), (0, 0))
+        bl_alb.paste(corr_d.crop((256, 0, 512, 512)), (256, 0))
+        mat_alb.paste(bl_alb, (0, 512))
+        mat_orm.paste(load_ph("corrugated_iron_02", "arm", 128), (0, 128))
+        conc_d = load_ph("concrete_wall_008", "diffuse", 512)
+        box_d = tint_image(load_ph("box_profile_metal_sheet", "diffuse", 512), (0.18, 0.44, 0.78), 0.78)
+        br_alb = Image.new("RGB", (512, 512))
+        br_alb.paste(conc_d.crop((0, 0, 512, 256)), (0, 0))
+        br_alb.paste(box_d.crop((0, 256, 512, 512)), (0, 256))
+        mat_alb.paste(br_alb, (512, 512))
+        br_orm = Image.new("RGB", (128, 128))
+        br_orm.paste(load_ph("concrete_wall_008", "arm", 128).crop((0, 0, 128, 64)), (0, 0))
+        br_orm.paste(load_ph("box_profile_metal_sheet", "arm", 128).crop((0, 64, 128, 128)), (0, 64))
+        mat_orm.paste(br_orm, (128, 128))
+        save_jpg(mat_alb, "vn_materials_roof_albedo.jpg", 88)
+        save_png(mat_orm, "vn_materials_roof_orm.png")
 
-    # 18: Photorealistic Tropical Foliage Atlas (RGBA MASK, zero magenta halo)
-    fol_rgba = compile_foliage_atlas(os.path.join(SRC_DIR, "pbr_vn_tropical_foliage.jpg"), 1024)
-    save_png(fol_rgba, "vn_foliage_atlas_rgba.png")
+        # 16-17: Vietnamese Landmark & QCVN Signs Sheet
+        s_alb, s_emi = compile_signs_props_sheet(1024)
+        save_jpg(s_alb, "vn_signs_props_albedo.jpg", 88)
+        save_png(s_emi, "vn_signs_props_emissive.png")
+
+        # 18: Photorealistic Tropical Foliage Atlas (RGBA MASK, zero magenta halo)
+        fol_rgba = compile_foliage_atlas(os.path.join(SRC_DIR, "pbr_vn_tropical_foliage.jpg"), 1024)
+        save_png(fol_rgba, "vn_foliage_atlas_rgba.png")
 
     # 19-20: Poly Haven CC0 Scanned Tropical Bark (Platanus + Palm)
-    bk_alb = Image.new("RGB", (512, 512))
-    bk_alb.paste(load_ph("bark_platanus", "diffuse", 512).crop((0, 0, 256, 512)), (0, 0))
-    bk_alb.paste(load_ph("palm_tree_bark", "diffuse", 512).crop((0, 0, 256, 512)), (256, 0))
-    save_jpg(bk_alb, "vn_foliage_bark_albedo.jpg", 86)
     bk_nor = Image.new("RGB", (256, 256))
-    bk_nor.paste(renormalize_normal(load_ph("bark_platanus", "nor_gl", 256), 256).crop((0, 0, 128, 256)), (0, 0))
-    bk_nor.paste(renormalize_normal(load_ph("palm_tree_bark", "nor_gl", 256), 256).crop((0, 0, 128, 256)), (128, 0))
+    bk_nor.paste(damp_scanned_normal(load_ph("bark_platanus", "nor_gl", 256), 256, 0.65, 0.55).crop((0, 0, 128, 256)), (0, 0))
+    bk_nor.paste(damp_scanned_normal(load_ph("palm_tree_bark", "nor_gl", 256), 256, 0.65, 0.55).crop((0, 0, 128, 256)), (128, 0))
     save_png(bk_nor, "vn_foliage_bark_normal.png")
+    if not normals_only:
+        bk_alb = Image.new("RGB", (512, 512))
+        bk_alb.paste(load_ph("bark_platanus", "diffuse", 512).crop((0, 0, 256, 512)), (0, 0))
+        bk_alb.paste(load_ph("palm_tree_bark", "diffuse", 512).crop((0, 0, 256, 512)), (256, 0))
+        save_jpg(bk_alb, "vn_foliage_bark_albedo.jpg", 86)
 
     # 21-22: Saigon Pink-Terracotta Interlocking Sidewalk Bricks (gach con sau do hong)
-    sw_d = tint_image(load_ph("brick_pavement_03", "diffuse", 512), (0.78, 0.48, 0.44), 0.52)
-    sw_d = ImageEnhance.Contrast(sw_d).enhance(1.06)
-    save_jpg(sw_d, "vn_sidewalk_brick_albedo.jpg", 88)
-    save_png(renormalize_normal(load_ph("brick_pavement_03", "nor_gl", 256), 256), "vn_sidewalk_brick_normal.png")
+    save_png(damp_scanned_normal(load_ph("brick_pavement_03", "nor_gl", 256), 256, 0.90, 0.34), "vn_sidewalk_brick_normal.png")
+    if not normals_only:
+        sw_d = tint_image(load_ph("brick_pavement_03", "diffuse", 512), (0.78, 0.48, 0.44), 0.52)
+        sw_d = ImageEnhance.Contrast(sw_d).enhance(1.06)
+        save_jpg(sw_d, "vn_sidewalk_brick_albedo.jpg", 88)
 
     # Summary & VRAM calculation (8bpp BPTC/ASTC + 1.333x mipmaps)
     files = sorted(f for f in os.listdir(OUT_DIR) if f.endswith((".jpg", ".png")))

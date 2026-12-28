@@ -278,20 +278,23 @@ func _run_check_5_toe3_and_glass() -> void:
 		if sc <= 0: bad_load.append(k)
 	var cat_ok: bool = cat_map.size() >= 171
 	var batcher: _Batcher = _Batcher.new(); var wall_mesh: Mesh = batcher._extract_glb_mesh(FACADE_WALL_GLB, false)
-	var wall_bound: int = batcher.apply_shared_detail_normal(wall_mesh, 6.0) if wall_mesh != null else -1; var wall_ok: bool = false
-	if wall_mesh != null and wall_bound >= 1:
-		for si: int in range(wall_mesh.get_surface_count()):
-			var wm: StandardMaterial3D = wall_mesh.surface_get_material(si) as StandardMaterial3D
-			if wm != null and wm.detail_enabled and wm.uv1_scale.is_equal_approx(Vector3.ONE) and wm.uv2_scale.is_equal_approx(Vector3.ONE) and wm.normal_scale <= 0.751: wall_ok = true; break
+	var wall_bound: int = batcher.apply_shared_detail_normal(wall_mesh, 6.0) if wall_mesh != null else -1
+	var uv2_mesh: ArrayMesh = ArrayMesh.new(); var st_u2: SurfaceTool = SurfaceTool.new(); st_u2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for vi: int in range(3): st_u2.set_uv(Vector2(float(vi & 1), float(vi >> 1))); st_u2.set_uv2(Vector2(float(vi & 1), float(vi >> 1))); st_u2.add_vertex([Vector3.ZERO, Vector3.RIGHT, Vector3.UP][vi])
+	st_u2.commit(uv2_mesh); var m_u2: StandardMaterial3D = StandardMaterial3D.new()
+	m_u2.albedo_texture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGB8)); m_u2.normal_scale = 0.75; uv2_mesh.surface_set_material(0, m_u2)
+	var uv2_bound: int = batcher.apply_shared_detail_normal(uv2_mesh, 6.0)
+	var wm: StandardMaterial3D = uv2_mesh.surface_get_material(0) as StandardMaterial3D
+	var wall_ok: bool = wall_mesh != null and wall_bound == 0 and uv2_bound == 1 and wm != null and wm.detail_enabled and wm.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2 and wm.normal_scale <= 0.451
 	var glass_mesh: ArrayMesh = ArrayMesh.new()
 	for sp_v: Variant in [["mat_window_glass", "s0", 0.0, 0.15], ["plain_panel", "glass_pane", 0.0, 0.2], ["facade_glaze", "s2", 0.0, 0.3], ["windshield_front", "s3", 0.0, 0.1], ["chrome_mirror", "s4", 0.85, 0.20]]:
 		var sp: Array = sp_v as Array; var st: SurfaceTool = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.add_vertex(Vector3.ZERO); st.add_vertex(Vector3.RIGHT); st.add_vertex(Vector3.UP)
 		var si: int = glass_mesh.get_surface_count(); st.commit(glass_mesh); var mat: StandardMaterial3D = StandardMaterial3D.new()
 		mat.resource_name = str(sp[0]); mat.metallic = float(sp[2]); mat.roughness = float(sp[3]); glass_mesh.surface_set_material(si, mat); glass_mesh.surface_set_name(si, str(sp[1]))
 	var glass_bound: int = batcher.apply_shared_detail_normal(glass_mesh, 6.0); batcher.clear()
-	_check("Check 5: 169-GLB catalog (incl. 3 verge tufts), Arch Gate COLOR_0 Baked AO & glass detail-normal skip (Rev 6.1)",
+	_check("Check 5: Catalog (incl. 3 verge tufts), Arch Gate COLOR_0 Baked AO & Rev 6.4 UV2-gated detail-normal / glass skip",
 		cat_ok and missing.is_empty() and bad_load.is_empty() and arch_vcol_surfs >= 1 and wall_ok and glass_bound == 0,
-		"cat=%d missing=%s bad=%s arch_ao=%d wall_ok=%s(b=%d) glass_bound=%d" % [cat_map.size(), str(missing), str(bad_load), arch_vcol_surfs, str(wall_ok), wall_bound, glass_bound])
+		"cat=%d missing=%s bad=%s arch_ao=%d wall_ok=%s(uv1=%d,uv2=%d) glass_bound=%d" % [cat_map.size(), str(missing), str(bad_load), arch_vcol_surfs, str(wall_ok), wall_bound, uv2_bound, glass_bound])
 
 func _run_suite() -> void:
 	print("=== BSVN DOMAIN SUITE [24/24]: MULTI-SECTOR seg_02_bienhoa_daugay Km 01 ===")

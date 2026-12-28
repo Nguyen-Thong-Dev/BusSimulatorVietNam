@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://gx6lvgmcbo26"
-path="res://.godot/imported/prop_vn_parking_car_sedan.glb-c1fec5cfb3e56d5e7b7c7c6987d5a3f1.scn"
+uid="uid://dfxeq8e2mdy77"
+path="res://.godot/imported/traffic_vn_box_truck.glb-f7852b9bb508f7f912b253fb9e5e7b81.scn"
 
 [deps]
 
-source_file="res://assets/world_vn/props/prop_vn_parking_car_sedan.glb"
-dest_files=["res://.godot/imported/prop_vn_parking_car_sedan.glb-c1fec5cfb3e56d5e7b7c7c6987d5a3f1.scn"]
+source_file="res://assets/models/traffic/traffic_vn_box_truck.glb"
+dest_files=["res://.godot/imported/traffic_vn_box_truck.glb-f7852b9bb508f7f912b253fb9e5e7b81.scn"]
 
 [params]
 

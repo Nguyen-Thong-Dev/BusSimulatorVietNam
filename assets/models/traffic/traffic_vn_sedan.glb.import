@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://coevkrpph4c2c"
-path="res://.godot/imported/prop_vn_parked_chassis_flatbed.glb-324c77df765e29971da8267bd75731f4.scn"
+uid="uid://c1h7rvhbqs2xg"
+path="res://.godot/imported/traffic_vn_sedan.glb-df9be3476a84a01bbc5522fad5858c7b.scn"
 
 [deps]
 
-source_file="res://assets/world_vn/props/prop_vn_parked_chassis_flatbed.glb"
-dest_files=["res://.godot/imported/prop_vn_parked_chassis_flatbed.glb-324c77df765e29971da8267bd75731f4.scn"]
+source_file="res://assets/models/traffic/traffic_vn_sedan.glb"
+dest_files=["res://.godot/imported/traffic_vn_sedan.glb-df9be3476a84a01bbc5522fad5858c7b.scn"]
 
 [params]
 

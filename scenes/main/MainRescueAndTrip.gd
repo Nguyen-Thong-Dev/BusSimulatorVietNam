@@ -143,3 +143,25 @@ func perform_emergency_service(
 		else:
 			var free_msg: String = Localization.t("hud_emergency_service_free") if Localization != null else "Cứu hộ & tiếp dầu/vá xe khẩn cấp hoàn tất"
 			hud.call("show_toast", free_msg, 2.2)
+
+
+func reset_bus_for_restart(bus: Node, spawn_xf: Transform3D) -> void:
+	if bus == null or not is_instance_valid(bus):
+		return
+	bus.call("set_control_inputs", 0.0, 0.0, 0.0)
+	bus.call("teleport_to_transform", spawn_xf)
+	bus.call("stop_engine")
+	bus.call("set_auto_gear", GameConstants.AutoGear.PARK)
+	bus.call("set_parking_brake", true)
+	bus.call("set_retarder_level", 0)
+	bus.call("set_front_door_open", false)
+	bus.call("set_luggage_doors_mode", GameConstants.LuggageDoorMode.CLOSED)
+	bus.call("set_kneeling", false)
+	bus.call("set_headlights", false)
+	bus.call("set_high_beam", false)
+	bus.call("set_flash_high_beam", false)
+	bus.call("set_cabin_light_mode", 0)
+	bus.call("set_turn_signal", 0)
+	if bool(bus.call("is_hazard_on")):
+		bus.call("toggle_hazard")
+	bus.call("set_wiper_level", 0)

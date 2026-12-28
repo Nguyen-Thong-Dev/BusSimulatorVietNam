@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.14
-Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 + v0.2.11-v0.2.13 seg_02b Km 03-05 + v0.2.14 Rev 6.3 World Kit (`assets/world_vn/`).
+Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
+for Bus Simulator Viet Nam v0.2.15 (`assets/world_vn/` + `assets/models/traffic/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.3.
-Verifies ALL 64 Square PoT PBR textures (59 prior + 5 Rev 6.3 Street Chaos / Riverbank Stone / River Reeds, <= 36.00 MB VRAM)
-and ALL 196 GLBs (184 prior + 12 v0.2.14 Rev 6.3 Stage-14 GLBs, plus 5 remodeled large-wall GLBs,
-total assets/world_vn/ <= 38.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
-stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
-stage >= 10 Rev 6.2 Physical Albedo & Natural Softness (forbidding pure white & neon foliage),
-and foliage `meshes/generate_lods=false`.
+Authority: ADR-0008 Rev 4..Rev 6.4.
+Verifies ALL 64 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 190 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
+TOE3 Spherical Normals, stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
+stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage `meshes/generate_lods=false`,
+Hard CI Gate `[REV64_PBR_NORMAL]` (architectural normal mean_slope <= 0.08, micro normal <= 0.05,
+15/15 `compress/high_quality=true`, wall `normalTexture.scale <= 0.45`), and
+Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 13 rebuilt machinery/crane/barge/yard/motorbike-row GLBs).
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -28,6 +29,96 @@ except ImportError:
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 WORLD_DIR = os.path.join(REPO_ROOT, "assets", "world_vn")
 TEX_DIR = os.path.join(WORLD_DIR, "textures")
+TRAFFIC_DIR = os.path.join(REPO_ROOT, "assets", "models", "traffic")
+
+# ADR-0008 Rev 6.4 PBR Normal & Hybrid 3D Vehicle Hard CI Gate Constants
+REV64_ARCH_NORMAL_MAPS = (
+    "vn_facades_res_normal.png",
+    "vn_facades_com_normal.png",
+    "vn_transit_arch_normal.png",
+    "vn_materials_roof_normal.png",
+    "vn_km02_industrial_normal.png",
+    "vn_km02_suburban_normal.png",
+    "vn_km03_port_logistics_normal.png",
+    "vn_km03_tanvan_urban_normal.png",
+    "vn_km04_bridge_river_normal.png",
+    "vn_km05_vungtau_bienhoa_normal.png",
+)
+REV64_ARCH_MEAN_SLOPE_MAX = 0.08
+REV64_MICRO_MEAN_SLOPE_MAX = 0.05
+REV64_WALL_NORMAL_SCALE_MAX = 0.45
+REV64_SPECIAL_NORMAL_SCALE_MAX = 0.65
+REV64_FOLIAGE_BARK_NORMAL_SCALE_MAX = 0.95
+
+REV64_TRAFFIC_MIN_TRIS = 1200
+REV64_TRAFFIC_MAX_TRIS = 3800
+REV64_PAINT_ROUGH_MIN = 0.20
+REV64_PAINT_ROUGH_MAX = 0.38
+REV64_PAINT_NORMAL_SCALE_MAX = 0.15
+REV64_VEH_GLASS_ROUGH_MAX = 0.12
+REV64_VEH_RUBBER_ROUGH_MIN = 0.80
+
+REV64_FORBIDDEN_TRAFFIC_MAT_TOKENS = (
+    "mat_km02_",
+    "mat_km03_",
+    "mat_km04_",
+    "mat_km05_",
+    "mat_facades_",
+    "mat_transit_arch",
+)
+REV64_FORBIDDEN_MACHINERY_MAT_TOKENS = (
+    "mat_km02_industrial",
+    "mat_km03_port_logistics",
+    "mat_km04_bridge_river",
+    "mat_km05_vungtau_bienhoa",
+    "mat_facades_",
+    "mat_transit_arch",
+)
+
+EXPECTED_TRAFFIC_GLBS = {
+    "traffic_vn_motorbike.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_F", "Wheel_R"),
+        "require_glass": False,
+    },
+    "traffic_vn_sedan.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+    "traffic_vn_suv_pickup.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+    "traffic_vn_box_truck.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+    "traffic_vn_flatbed_truck.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+    "traffic_vn_container_tractor.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+    "traffic_vn_coach_45.glb": {
+        "min_tris": REV64_TRAFFIC_MIN_TRIS,
+        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
+        "require_glass": True,
+    },
+}
 
 EXPECTED_TEX_DIMS = {
     # Stage 1 (22 Square PoT PBR maps)
@@ -112,7 +203,7 @@ ALPHA_DILATED_TEX = {
 }
 
 EXPECTED_GLBS = {
-    # --- STAGE 1: 24 GLBs (7 Landmarks, 7 Buildings, 4 Foliage, 6 Props) ---
+    # --- STAGE 1: 23 GLBs (7 Landmarks, 7 Buildings, 4 Foliage, 5 Props; parked_coach moved to Base traffic/) ---
     "landmarks/hero_bxmd_moi_terminal.glb":   {"max_tris": 8000, "ground_y": (0.0, 0.05), "stage": 1},
     "landmarks/hero_bxmd_gate.glb":           {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
     "landmarks/hero_metro_suoi_tien.glb":     {"max_tris": 7000, "ground_y": (0.0, 0.05), "stage": 1},
@@ -135,10 +226,9 @@ EXPECTED_GLBS = {
     "props/prop_vn_lamp_y_arm.glb":           {"max_tris": 380,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
     "props/prop_vn_lamp_single_curved.glb":   {"max_tris": 320,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
     "props/prop_vn_utility_pole.glb":         {"max_tris": 480,  "ground_y": (0.0, 0.05), "stage": 1},
-    "props/prop_vn_parked_coach.glb":         {"max_tris": 520,  "ground_y": (0.0, 0.05), "stage": 1},
     "props/prop_vn_roadwork_barrier.glb":     {"max_tris": 300,  "ground_y": (0.0, 0.05), "stage": 1},
 
-    # --- STAGE 2: 28 NEW GLBs (8 Landmarks, 12 Buildings, 3 Foliage, 5 Props) ---
+    # --- STAGE 2: 27 GLBs (8 Landmarks, 12 Buildings, 3 Foliage, 4 Props; flatbed moved to Base traffic/) ---
     # 8 Stage-2 Landmarks
     "landmarks/hero_den_hung_gate.glb":          {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
     "landmarks/hero_tram_xang_hiep_phu.glb":     {"max_tris": 2600, "ground_y": (-0.08, 0.04), "stage": 2},
@@ -149,12 +239,12 @@ EXPECTED_GLBS = {
     "landmarks/hero_tong_kho_dai_an.glb":        {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
     "landmarks/hero_kcn_factory_blue_white.glb": {"max_tris": 2200, "ground_y": (-0.08, 0.04), "stage": 2},
     # 12 Stage-2 Buildings / Yards / Belt-3
-    "buildings/kit_vn_truck_showroom_lot.glb":    {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_truck_showroom_lot.glb":    {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
     "buildings/kit_vn_hydraulic_shop_yellow.glb": {"max_tris": 1600, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_crimson_metal_hall.glb":    {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
-    "buildings/kit_vn_excavator_yard_orange.glb": {"max_tris": 2400, "ground_y": (-0.08, 0.04), "stage": 2},
-    "buildings/kit_vn_excavator_yard_teal.glb":   {"max_tris": 2600, "ground_y": (-0.08, 0.04), "stage": 2},
-    "buildings/kit_vn_warehouse_rusty_crane.glb": {"max_tris": 2000, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_excavator_yard_orange.glb": {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
+    "buildings/kit_vn_excavator_yard_teal.glb":   {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
+    "buildings/kit_vn_warehouse_rusty_crane.glb": {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
     "buildings/kit_vn_corner_house_concrete.glb": {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_shophouse_1f_tin.glb":      {"max_tris": 1500, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_house_2f_thai_roof.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
@@ -165,23 +255,22 @@ EXPECTED_GLBS = {
     "foliage/tree_vn_coconut_palm.glb":           {"max_tris": 260,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
     "foliage/tree_vn_banyan_dense.glb":           {"max_tris": 340,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
     "foliage/forest_vn_hill_grove.glb":           {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
-    # 5 Stage-2 Highway Props
+    # 4 Stage-2 Highway Props
     "props/prop_vn_billboard_truss.glb":          {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 2},
-    "props/prop_vn_tower_crane.glb":              {"max_tris": 320,  "ground_y": (-0.08, 0.04), "stage": 2},
+    "props/prop_vn_tower_crane.glb":              {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 2},
     "props/prop_vn_gantry_lane_blue.glb":         {"max_tris": 600,  "ground_y": (-0.08, 0.04), "stage": 2},
     "props/prop_vn_bus_stop_shelter.glb":         {"max_tris": 750,  "ground_y": (-0.08, 0.04), "stage": 2},
-    "props/prop_vn_parked_flatbed_truck.glb":     {"max_tris": 450,  "ground_y": (-0.08, 0.04), "stage": 2},
 
-    # --- STAGE 3: 28 NEW GLBs (8 Landmarks, 12 Buildings, 2 Foliage, 6 Props) ---
+    # --- STAGE 3: 27 GLBs (8 Landmarks, 12 Buildings, 2 Foliage, 5 Props; container_tractor moved to Base traffic/) ---
     # 8 Stage-3 Landmarks
     "landmarks/hero_tan_van_overpass_gantry.glb":   {"max_tris": 950,  "ground_y": (-0.08, 0.04), "stage": 3},
     "landmarks/hero_tram_xang_nam_dong.glb":        {"max_tris": 1400, "ground_y": (-0.08, 0.04), "stage": 3},
     "landmarks/hero_port_gate_tan_phuc.glb":        {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
     "landmarks/hero_tan_van_terracotta_villa.glb":  {"max_tris": 1400, "ground_y": (-0.08, 0.04), "stage": 3},
     "landmarks/hero_port_admin_hiproof.glb":        {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
-    "landmarks/hero_port_jib_crane_pair.glb":       {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_port_jib_crane_pair.glb":       {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 3},
     "landmarks/hero_port_warehouse_dock.glb":       {"max_tris": 1150, "ground_y": (-0.08, 0.04), "stage": 3},
-    "landmarks/hero_river_barge_cargo.glb":         {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "landmarks/hero_river_barge_cargo.glb":         {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 3},
     # 12 Stage-3 Buildings / Container Stacks / Yards / Belt-3
     "buildings/kit_vn_container_stack_4h_a.glb":       {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
     "buildings/kit_vn_container_stack_4h_b.glb":       {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
@@ -198,25 +287,24 @@ EXPECTED_GLBS = {
     # 2 Stage-3 Foliage GLBs
     "foliage/tree_vn_tamarind_overhang.glb":        {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
     "foliage/shrub_vn_highway_hedge.glb":           {"max_tris": 140,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
-    # 6 Stage-3 Highway & Port Props
+    # 5 Stage-3 Highway & Port Props
     "props/prop_vn_billboard_frame_bare.glb":       {"max_tris": 360,  "ground_y": (-0.08, 0.04), "stage": 3},
     "props/prop_vn_billboard_safety_mono.glb":      {"max_tris": 450,  "ground_y": (-0.08, 0.04), "stage": 3},
     "props/prop_vn_telecom_tower_lattice.glb":      {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
     "props/prop_vn_sign_urban_zone.glb":            {"max_tris": 280,  "ground_y": (-0.08, 0.04), "stage": 3},
-    "props/prop_vn_reach_stacker_port.glb":         {"max_tris": 420,  "ground_y": (-0.08, 0.04), "stage": 3},
-    "props/prop_vn_parked_container_tractor.glb":   {"max_tris": 460,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "props/prop_vn_reach_stacker_port.glb":         {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 3},
 
-    # --- STAGE 4: 27 NEW GLBs (10 Heroes, 10 Buildings, 1 Foliage, 6 Props) ---
+    # --- STAGE 4: 26 GLBs (10 Heroes, 10 Buildings, 1 Foliage, 5 Props; chassis_flatbed moved to Base traffic/) ---
     # 10 Stage-4 Heroes (assets/world_vn/heroes/)
     "heroes/hero_dong_nai_bridge_pier.glb":         {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 4},
     "heroes/hero_bridge_dongnai_parapet_span.glb":  {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
     "heroes/hero_bridge_abutment_wing.glb":         {"max_tris": 320,  "ground_y": (-0.05, 0.04), "stage": 4},
     "heroes/hero_bridge_entry_gantry.glb":          {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
     "heroes/hero_westbank_twin_towers.glb":         {"max_tris": 680,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "heroes/hero_rtg_gantry_crane_orange.glb":      {"max_tris": 650,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "heroes/hero_port_jib_crane_yellow.glb":        {"max_tris": 580,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "heroes/hero_river_crane_barge.glb":            {"max_tris": 540,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "heroes/hero_river_tug_barge.glb":              {"max_tris": 560,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "heroes/hero_rtg_gantry_crane_orange.glb":      {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.05, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 4},
+    "heroes/hero_port_jib_crane_yellow.glb":        {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.05, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 4},
+    "heroes/hero_river_crane_barge.glb":            {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.05, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 4},
+    "heroes/hero_river_tug_barge.glb":              {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.05, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 4},
     "heroes/hero_eastbank_port_colonnade.glb":      {"max_tris": 540,  "ground_y": (-0.05, 0.04), "stage": 4},
     # 10 Stage-4 Buildings / Yards / Riverbank
     "buildings/kit_vn_lube_parts_shop.glb":         {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
@@ -231,13 +319,12 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_river_seawall_wharf.glb":     {"max_tris": 220,  "ground_y": (-1.05, -0.95), "stage": 4},
     # 1 Stage-4 Foliage
     "foliage/kit_vn_riverbank_treeline_grove.glb":  {"max_tris": 320,  "ground_y": (-0.05, 0.04), "foliage": True, "stage": 4},
-    # 6 Stage-4 Bridge / River / Highway Props
+    # 5 Stage-4 Bridge / River / Highway Props
     "props/prop_vn_highmast_floodlight.glb":        {"max_tris": 260,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
     "props/prop_vn_bridge_lamp_single.glb":         {"max_tris": 160,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
     "props/prop_vn_bridge_camera_arm.glb":          {"max_tris": 200,  "ground_y": (-0.05, 0.04), "stage": 4},
     "props/prop_vn_twin_billboard_eastbank.glb":    {"max_tris": 340,  "ground_y": (-0.05, 0.04), "stage": 4},
     "props/prop_vn_river_buoy_marker.glb":          {"max_tris": 140,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "props/prop_vn_parked_chassis_flatbed.glb":     {"max_tris": 360,  "ground_y": (-0.05, 0.04), "stage": 4},
 
     # --- STAGE 5: 26 NEW GLBs (10 Heroes, 10 Buildings, 1 Foliage, 5 Props) ---
     # 10 Stage-5 Heroes (assets/world_vn/heroes/)
@@ -271,22 +358,20 @@ EXPECTED_GLBS = {
     "props/prop_vn_solar_median_lamp.glb":               {"max_tris": 260, "ground_y": (-0.05, 0.04), "lamp": True, "stage": 5},
     "props/prop_vn_gantry_ql1_ql51_sign.glb":            {"max_tris": 340, "ground_y": (-0.05, 0.04), "stage": 5},
 
-    # --- v0.2.2 KM 01 REALISM UPGRADE: 8 NEW URBAN LIFE GLBs (3 Buildings, 5 Street Props; +0 VRAM!) ---
+    # --- v0.2.2 KM 01 REALISM UPGRADE: 7 URBAN LIFE GLBs (3 Buildings, 4 Props; sedan moved to Base traffic/) ---
     "buildings/kit_vn_alley_shophouse_row_a.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
     "buildings/kit_vn_alley_shophouse_row_b.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
     "buildings/kit_vn_belt2_neighborhood_block.glb":     {"max_tris": 420,  "ground_y": (-0.02, 0.02), "stage": 6},
-    "props/prop_vn_motorbike_row.glb":                   {"max_tris": 380,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "props/prop_vn_motorbike_row.glb":                   {"min_tris": 2000, "max_tris": 3200, "ground_y": (-0.02, 0.02), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 6},
     "props/prop_vn_sidewalk_cafe_set.glb":               {"max_tris": 280,  "ground_y": (-0.02, 0.02), "stage": 6},
     "props/prop_vn_tree_planter_curb.glb":               {"max_tris": 60,   "ground_y": (-0.02, 0.02), "stage": 6},
     "props/prop_vn_utility_cabinet.glb":                 {"max_tris": 120,  "ground_y": (-0.02, 0.02), "stage": 6},
-    "props/prop_vn_parking_car_sedan.glb":               {"max_tris": 320,  "ground_y": (-0.02, 0.02), "stage": 6},
 
-    # --- v0.2.2 KM 03 LIVING RIVER PORT & UNDER-BRIDGE KIT: 6 NEW GLBs (2 Buildings, 4 Props; <=1-2 mats, +0 VRAM!) ---
+    # --- v0.2.2 KM 03 LIVING RIVER PORT & UNDER-BRIDGE KIT: 5 GLBs (trailer_convoy moved to Base traffic/) ---
     "buildings/kit_vn_port_container_canyon_5h.glb":     {"max_tris": 420,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
     "buildings/kit_vn_port_weighbridge_booth.glb":       {"max_tris": 320,  "max_mats": 2, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_port_quay_bollard_fender.glb":        {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_port_cargo_stack.glb":                {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
-    "props/prop_vn_port_trailer_convoy.glb":             {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_underbridge_clearance_sign.glb":      {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
 
     # --- v0.2.6 TOE3 SAMPLE MODULAR ARCHITECTURE & SPHERICAL-NORMAL FOLIAGE KIT: 5 NEW GLBs (+0 albedo VRAM!) ---
@@ -750,6 +835,356 @@ def verify_alpha_dilated_rgba(png_path: str, fn: str, errors: list) -> None:
             )
 
 
+def measure_normal_mean_slope(png_path: str) -> float:
+    """Measure mean tangent-space slope sqrt(nx^2 + ny^2) on an RGB OpenGL normal map PNG."""
+    if Image is None:
+        raise RuntimeError("Pillow (PIL) is required to measure normal map slope")
+    with Image.open(png_path) as im_src:
+        raw = im_src.convert("RGB").tobytes()
+    n_px = max(1, len(raw) // 3)
+    slope_sum = 0.0
+    inv1275 = 2.0 / 255.0
+    for i in range(0, len(raw), 3):
+        nx = raw[i] * inv1275 - 1.0
+        ny = raw[i + 1] * inv1275 - 1.0
+        slope_sum += math.hypot(nx, ny)
+    return slope_sum / float(n_px)
+
+
+def verify_rev64_normal_maps(tex_dir: str, errors: list) -> dict:
+    """ADR-0008 Rev 6.4 Hard CI Gate [REV64_PBR_NORMAL] for normal maps & .import high-quality compression."""
+    slopes = {}
+    for fn in REV64_ARCH_NORMAL_MAPS:
+        fp = os.path.join(tex_dir, fn)
+        if not os.path.isfile(fp):
+            errors.append(f"[REV64_PBR_NORMAL] Missing architectural normal map: {fn}")
+            continue
+        ms = measure_normal_mean_slope(fp)
+        slopes[fn] = ms
+        if ms > REV64_ARCH_MEAN_SLOPE_MAX:
+            errors.append(
+                f"[REV64_PBR_NORMAL] Architectural normal '{fn}' mean_slope={ms:.4f} > {REV64_ARCH_MEAN_SLOPE_MAX:.2f} "
+                f"(ADR-0008 Rev 6.4 requires bilateral edge-aware normals to prevent crumpled-paper walls)"
+            )
+
+    micro_fn = "vn_detail_micro_normal.png"
+    micro_fp = os.path.join(tex_dir, micro_fn)
+    if not os.path.isfile(micro_fp):
+        errors.append(f"[REV64_PBR_NORMAL] Missing micro detail normal map: {micro_fn}")
+    else:
+        ms_micro = measure_normal_mean_slope(micro_fp)
+        slopes[micro_fn] = ms_micro
+        if ms_micro > REV64_MICRO_MEAN_SLOPE_MAX:
+            errors.append(
+                f"[REV64_PBR_NORMAL] Detail micro normal '{micro_fn}' mean_slope={ms_micro:.4f} > {REV64_MICRO_MEAN_SLOPE_MAX:.2f} "
+                f"(ADR-0008 Rev 6.4 requires soft micro plaster grain)"
+            )
+
+    normal_pngs = sorted(
+        fn for fn in os.listdir(tex_dir)
+        if fn.endswith("_normal.png") and os.path.isfile(os.path.join(tex_dir, fn))
+    ) if os.path.isdir(tex_dir) else []
+    hq_checked = 0
+    for nfn in normal_pngs:
+        imp_fp = os.path.join(tex_dir, nfn + ".import")
+        if not os.path.isfile(imp_fp):
+            errors.append(f"[REV64_PBR_NORMAL] Missing .import for normal map '{nfn}' (requires compress/high_quality=true)")
+            continue
+        hq_checked += 1
+        try:
+            imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+        except OSError as exc:
+            errors.append(f"[REV64_PBR_NORMAL] Failed reading {nfn}.import: {exc}")
+            continue
+        if "compress/high_quality=true" not in imp_txt:
+            errors.append(
+                f"[REV64_PBR_NORMAL] Normal map '{nfn}.import' missing 'compress/high_quality=true' "
+                f"(ADR-0008 Rev 6.4 requires HQ ETC2/BPTC normal compression)"
+            )
+
+    return {"slopes": slopes, "hq_checked": hq_checked, "normal_count": len(normal_pngs)}
+
+
+def verify_rev64_glb_normal_scales(gltf: dict, rel: str, spec: dict, errors: list) -> float:
+    """ADR-0008 Rev 6.4 Hard CI Gate [REV64_PBR_NORMAL] enforcing wall normalTexture.scale <= 0.45."""
+    texs = gltf.get("textures", [])
+    imgs = gltf.get("images", [])
+    is_fol = bool(spec.get("foliage", False))
+    max_scale_seen = 0.0
+    for mat in gltf.get("materials", []):
+        nt = mat.get("normalTexture")
+        if not isinstance(nt, dict):
+            continue
+        sc = float(nt.get("scale", 1.0))
+        if sc > max_scale_seen:
+            max_scale_seen = sc
+        mname = str(mat.get("name") or "")
+        ml = mname.lower()
+        uri_l = ""
+        ti = nt.get("index", -1)
+        if 0 <= ti < len(texs):
+            si = texs[ti].get("source", -1)
+            if 0 <= si < len(imgs):
+                uri_l = str(imgs[si].get("uri") or "").lower()
+        is_special = ("riverbank_stone" in ml) or ("riverbank_stone" in uri_l) or ("bark" in ml) or ("foliage_bark" in uri_l)
+        is_fol_trunk = is_fol and (is_special or ("bamboo" in ml))
+        cap = (
+            REV64_FOLIAGE_BARK_NORMAL_SCALE_MAX if is_fol_trunk
+            else (REV64_SPECIAL_NORMAL_SCALE_MAX if is_special else REV64_WALL_NORMAL_SCALE_MAX)
+        )
+        if sc > cap + 1e-4:
+            errors.append(
+                f"[REV64_PBR_NORMAL] {rel} material '{mname}' normalTexture.scale={sc:.3f} > {cap:.2f} "
+                f"(ADR-0008 Rev 6.4 caps wall normalTexture.scale <= {REV64_WALL_NORMAL_SCALE_MAX:.2f})"
+            )
+    return max_scale_seen
+
+
+def _mat4_mul(a: list, b: list) -> list:
+    return [
+        [
+            a[r][0] * b[0][c] + a[r][1] * b[1][c] + a[r][2] * b[2][c] + a[r][3] * b[3][c]
+            for c in range(4)
+        ]
+        for r in range(4)
+    ]
+
+
+def _node_local_mat4(node: dict) -> list:
+    if "matrix" in node and len(node["matrix"]) == 16:
+        m = node["matrix"]
+        return [[float(m[c * 4 + r]) for c in range(4)] for r in range(4)]
+    tx, ty, tz = [float(v) for v in node.get("translation", (0.0, 0.0, 0.0))]
+    qx, qy, qz, qw = [float(v) for v in node.get("rotation", (0.0, 0.0, 0.0, 1.0))]
+    sx, sy, sz = [float(v) for v in node.get("scale", (1.0, 1.0, 1.0))]
+    xx, yy, zz = qx * qx, qy * qy, qz * qz
+    xy, xz, yz = qx * qy, qx * qz, qy * qz
+    wx, wy, wz = qw * qx, qw * qy, qw * qz
+    return [
+        [(1.0 - 2.0 * (yy + zz)) * sx, 2.0 * (xy - wz) * sy,           2.0 * (xz + wy) * sz,           tx],
+        [2.0 * (xy + wz) * sx,         (1.0 - 2.0 * (xx + zz)) * sy,   2.0 * (yz - wx) * sz,           ty],
+        [2.0 * (xz - wy) * sx,         2.0 * (yz + wx) * sy,           (1.0 - 2.0 * (xx + yy)) * sz,   tz],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def count_tris_and_world_aabb(gltf: dict, bin_data: bytes):
+    """Count triangles and compute glTF node-world-transformed AABB (handles wheel node translations)."""
+    nodes = gltf.get("nodes", [])
+    parents = {}
+    for idx, nd in enumerate(nodes):
+        for ch in nd.get("children", []):
+            parents[ch] = idx
+    world_cache = {}
+
+    def _get_world(idx: int) -> list:
+        if idx in world_cache:
+            return world_cache[idx]
+        lm = _node_local_mat4(nodes[idx])
+        wm = _mat4_mul(_get_world(parents[idx]), lm) if idx in parents else lm
+        world_cache[idx] = wm
+        return wm
+
+    tris = 0
+    all_pts = []
+    visited_mesh_nodes = False
+    for idx, nd in enumerate(nodes):
+        if "mesh" not in nd:
+            continue
+        visited_mesh_nodes = True
+        wm = _get_world(idx)
+        mesh = gltf["meshes"][nd["mesh"]]
+        for prim in mesh.get("primitives", []):
+            pts = read_accessor_vec3(gltf, bin_data, prim["attributes"]["POSITION"])
+            for x, y, z in pts:
+                all_pts.append((
+                    wm[0][0] * x + wm[0][1] * y + wm[0][2] * z + wm[0][3],
+                    wm[1][0] * x + wm[1][1] * y + wm[1][2] * z + wm[1][3],
+                    wm[2][0] * x + wm[2][1] * y + wm[2][2] * z + wm[2][3],
+                ))
+            if "indices" in prim:
+                tris += gltf["accessors"][prim["indices"]]["count"] // 3
+            else:
+                tris += len(pts) // 3
+
+    if not visited_mesh_nodes:
+        return count_tris_and_aabb(gltf, bin_data)
+    xs = [p[0] for p in all_pts]
+    ys = [p[1] for p in all_pts]
+    zs = [p[2] for p in all_pts]
+    aabb = ((min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs)))
+    return tris, aabb, all_pts
+
+
+def verify_rev64_traffic_glb(
+    gltf: dict,
+    bin_data: bytes,
+    glb_fp: str,
+    fname: str,
+    spec: dict,
+    errors: list,
+    pre_import_mode: bool = False,
+) -> tuple:
+    """ADR-0008 Rev 6.4 Hard CI Gate [REV64_VEHICLE_QUALITY] for Base Traffic GLBs in assets/models/traffic/."""
+    tris, (ax, ay, az), pts = count_tris_and_world_aabb(gltf, bin_data)
+    min_t = int(spec.get("min_tris", REV64_TRAFFIC_MIN_TRIS))
+    max_t = int(spec.get("max_tris", REV64_TRAFFIC_MAX_TRIS))
+    if not (min_t <= tris <= max_t):
+        errors.append(
+            f"[REV64_VEHICLE_QUALITY] {fname}: {tris} tris outside Hybrid 3D budget [{min_t}..{max_t}]"
+        )
+    if not (-0.005 <= ay[0] <= 0.005):
+        errors.append(
+            f"[REV64_VEHICLE_QUALITY] {fname}: world ground_y={ay[0]:.4f} outside [-0.005..+0.005]"
+        )
+    for p in pts:
+        if any(c != c for c in p):
+            errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: contains NaN vertex coordinates")
+            break
+    if gltf.get("images"):
+        errors.append(
+            f"[REV64_VEHICLE_QUALITY] {fname}: embedded/external images forbidden on procedural Base traffic GLBs (found {len(gltf.get('images'))})"
+        )
+
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if "COLOR_0" not in prim.get("attributes", {}):
+                errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: primitive missing required COLOR_0 stream")
+                break
+
+    node_names = {str(n.get("name") or "") for n in gltf.get("nodes", [])}
+    missing_nodes = [rn for rn in spec.get("required_nodes", ()) if rn not in node_names]
+    if missing_nodes:
+        errors.append(
+            f"[REV64_VEHICLE_QUALITY] {fname}: missing required v0.3.0-ready node(s): {missing_nodes} (found {sorted(node_names)})"
+        )
+
+    mats = gltf.get("materials", [])
+    by_name = {}
+    for m in mats:
+        mname = str(m.get("name") or "")
+        ml = mname.lower()
+        by_name[ml] = m
+        if m.get("doubleSided", False):
+            errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: material '{mname}' has forbidden doubleSided=true")
+        if any(tok in ml for tok in REV64_FORBIDDEN_TRAFFIC_MAT_TOKENS):
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: forbidden wall/building atlas material '{mname}' on traffic vehicle"
+            )
+
+    paint_m = by_name.get("mat_veh_paint")
+    if paint_m is None:
+        errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: missing dedicated glossy 'mat_veh_paint' material")
+    else:
+        pbr = paint_m.get("pbrMetallicRoughness") or {}
+        rf = float(pbr.get("roughnessFactor", 1.0))
+        if not (REV64_PAINT_ROUGH_MIN - 1e-4 <= rf <= REV64_PAINT_ROUGH_MAX + 1e-4):
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: mat_veh_paint roughnessFactor={rf:.3f} outside [{REV64_PAINT_ROUGH_MIN:.2f}..{REV64_PAINT_ROUGH_MAX:.2f}]"
+            )
+        nt = paint_m.get("normalTexture")
+        if isinstance(nt, dict):
+            nsc = float(nt.get("scale", 1.0))
+            if nsc > REV64_PAINT_NORMAL_SCALE_MAX + 1e-4:
+                errors.append(
+                    f"[REV64_VEHICLE_QUALITY] {fname}: mat_veh_paint normalTexture.scale={nsc:.3f} > {REV64_PAINT_NORMAL_SCALE_MAX:.2f}"
+                )
+
+    glass_m = by_name.get("mat_veh_glass")
+    if spec.get("require_glass", True) and glass_m is None:
+        errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: missing reflective 'mat_veh_glass' material")
+    elif glass_m is not None:
+        grf = float((glass_m.get("pbrMetallicRoughness") or {}).get("roughnessFactor", 1.0))
+        if grf > REV64_VEH_GLASS_ROUGH_MAX + 1e-4:
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: mat_veh_glass roughnessFactor={grf:.3f} > {REV64_VEH_GLASS_ROUGH_MAX:.2f}"
+            )
+
+    rubber_m = by_name.get("mat_veh_rubber")
+    if rubber_m is None:
+        errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: missing matte 'mat_veh_rubber' material")
+    else:
+        rrf = float((rubber_m.get("pbrMetallicRoughness") or {}).get("roughnessFactor", 0.0))
+        if rrf < REV64_VEH_RUBBER_ROUGH_MIN - 1e-4:
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: mat_veh_rubber roughnessFactor={rrf:.3f} < {REV64_VEH_RUBBER_ROUGH_MIN:.2f}"
+            )
+
+    if not pre_import_mode:
+        imp_fp = glb_fp + ".import"
+        if not os.path.isfile(imp_fp):
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}.import missing (requires meshes/generate_lods=true; run Godot --import)"
+            )
+        else:
+            try:
+                imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+                if "meshes/generate_lods=true" not in imp_txt:
+                    errors.append(
+                        f"[REV64_VEHICLE_QUALITY] {fname}.import must set meshes/generate_lods=true (ADR-0008 Rev 6.4)"
+                    )
+            except OSError as exc:
+                errors.append(f"[REV64_VEHICLE_QUALITY] Failed reading {fname}.import: {exc}")
+
+    return tris, (ax, ay, az), len(mats)
+
+
+def verify_rev64_machinery_glb(
+    gltf: dict,
+    glb_fp: str,
+    rel: str,
+    spec: dict,
+    errors: list,
+    pre_import_mode: bool = False,
+) -> None:
+    """ADR-0008 Rev 6.4 Hard CI Gate [REV64_VEHICLE_QUALITY] for 13 rebuilt machinery/crane/barge/yard/motorbike-row GLBs."""
+    if spec.get("rev64_pure_machinery"):
+        for m in gltf.get("materials", []):
+            mname = str(m.get("name") or "")
+            ml = mname.lower()
+            if any(tok in ml for tok in REV64_FORBIDDEN_MACHINERY_MAT_TOKENS):
+                errors.append(
+                    f"[REV64_VEHICLE_QUALITY] {rel}: pure machinery/crane/barge GLB uses forbidden wall/building atlas '{mname}'"
+                )
+        for im_ent in gltf.get("images", []):
+            uri_l = str(im_ent.get("uri") or "").lower()
+            if any(
+                tok in uri_l
+                for tok in (
+                    "vn_km02_industrial",
+                    "vn_km03_port_logistics",
+                    "vn_km04_bridge_river",
+                    "vn_km05_vungtau_bienhoa",
+                    "vn_facades_",
+                    "vn_transit_arch",
+                )
+            ):
+                errors.append(
+                    f"[REV64_VEHICLE_QUALITY] {rel}: pure machinery/crane/barge GLB references forbidden wall/building texture '{uri_l}'"
+                )
+        for mesh in gltf.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                if "COLOR_0" not in prim.get("attributes", {}):
+                    errors.append(f"[REV64_VEHICLE_QUALITY] {rel}: rebuilt machinery GLB missing COLOR_0 stream")
+                    break
+
+    if not pre_import_mode:
+        imp_fp = glb_fp + ".import"
+        if not os.path.isfile(imp_fp):
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {rel}.import missing (rebuilt Rev 6.4 asset requires meshes/generate_lods=true)"
+            )
+        else:
+            try:
+                imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+                if "meshes/generate_lods=true" not in imp_txt:
+                    errors.append(
+                        f"[REV64_VEHICLE_QUALITY] {rel}.import must set meshes/generate_lods=true (ADR-0008 Rev 6.4)"
+                    )
+            except OSError as exc:
+                errors.append(f"[REV64_VEHICLE_QUALITY] Failed reading {rel}.import: {exc}")
+
+
 def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
     with open(jpg_path, "rb") as f:
         data = f.read()
@@ -850,7 +1285,16 @@ def main() -> int:
     if est_vram_mb > 36.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 36.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 13 seg_02b Km 03-05 + 12 v0.2.14 Rev 6.3 Kit) ===")
+    rev64_nrm = verify_rev64_normal_maps(TEX_DIR, errors)
+    arch_slopes = [rev64_nrm["slopes"][k] for k in REV64_ARCH_NORMAL_MAPS if k in rev64_nrm["slopes"]]
+    max_arch_slope = max(arch_slopes) if arch_slopes else 0.0
+    micro_slope = rev64_nrm["slopes"].get("vn_detail_micro_normal.png", 0.0)
+    print(
+        f"  [REV64_PBR_NORMAL] Arch10 max_mean_slope={max_arch_slope:.4f} (<=0.08) | "
+        f"micro_normal={micro_slope:.4f} (<=0.05) | HQ normal imports={rev64_nrm['hq_checked']}/{rev64_nrm['normal_count']}"
+    )
+
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic World VN GLBs (Rev 6.4 Calibrated Normals & Rebuilt Machinery/Barges) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -1006,8 +1450,12 @@ def main() -> int:
             if not has_c0:
                 errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3 tinting!")
 
-        # Specific clearance & contract checks (Stage 1..9 + TOE3 Spherical Normals + Rev 6.1 Baked AO & Glass)
+        # Specific clearance & contract checks (Stage 1..9 + TOE3 Spherical Normals + Rev 6.1 Baked AO & Glass + Rev 6.4 Normal Scale & Machinery)
         extra_note = ""
+        verify_rev64_glb_normal_scales(gltf, rel, spec, errors)
+        if spec.get("rev64_machinery"):
+            verify_rev64_machinery_glb(gltf, fp, rel, spec, errors, pre_import_mode=pre_import_mode)
+            extra_note += " | rev64_mach=OK"
         if spec.get("spherical_normals"):
             min_r = float(spec.get("spherical_min_ratio", 0.85))
             min_d = float(spec.get("spherical_min_dot", 0.65))
@@ -1428,6 +1876,41 @@ def main() -> int:
             f"W={ax[1]-ax[0]:4.1f} H={ay[1]-ay[0]:4.1f} D={az[1]-az[0]:4.1f}{extra_note}"
         )
 
+    # === 2B. Verify ALL 7 Hybrid 3D Base Traffic GLBs in assets/models/traffic/ ([REV64_VEHICLE_QUALITY]) ===
+    print(f"\n=== 2B. Verifying ALL {len(EXPECTED_TRAFFIC_GLBS)} Hybrid 3D Base Traffic GLBs in assets/models/traffic/ ([REV64_VEHICLE_QUALITY]) ===")
+    traffic_bytes = 0
+    traffic_tris = 0
+    if not os.path.isdir(TRAFFIC_DIR):
+        errors.append(f"[REV64_VEHICLE_QUALITY] Missing Base traffic directory: {TRAFFIC_DIR}")
+    else:
+        for tfn, tspec in EXPECTED_TRAFFIC_GLBS.items():
+            tfp = os.path.join(TRAFFIC_DIR, tfn)
+            if not os.path.isfile(tfp):
+                errors.append(f"[REV64_VEHICLE_QUALITY] Missing Base traffic GLB: assets/models/traffic/{tfn}")
+                continue
+            try:
+                tgltf, tbin, tsize = parse_glb(tfp)
+            except Exception as exc:
+                errors.append(f"[REV64_VEHICLE_QUALITY] Invalid Base traffic GLB {tfn}: {exc}")
+                continue
+            t_tris, (tax, tay, taz), t_mats = verify_rev64_traffic_glb(
+                tgltf, tbin, tfp, tfn, tspec, errors, pre_import_mode=pre_import_mode
+            )
+            traffic_bytes += tsize
+            traffic_tris += t_tris
+            imp_note = "import=SKIP(--pre-import)" if pre_import_mode else "import=LOD_OK"
+            print(
+                f"  OK traffic/{tfn:34s} | {t_tris:4d}/3800 tris | {tsize/1024:5.1f} KB | "
+                f"W={tax[1]-tax[0]:4.2f} H={tay[1]-tay[0]:4.2f} D={taz[1]-taz[0]:5.2f} | mats={t_mats} | {imp_note}"
+            )
+        extra_traffic = [
+            fn for fn in sorted(os.listdir(TRAFFIC_DIR))
+            if fn.endswith(".glb") and fn not in EXPECTED_TRAFFIC_GLBS
+        ]
+        if extra_traffic:
+            errors.append(f"[REV64_VEHICLE_QUALITY] Unexpected extra GLB(s) in assets/models/traffic/: {extra_traffic}")
+    traffic_mb = traffic_bytes / (1024.0 * 1024.0)
+
     # Check total disk payload (excluding .import)
     total_all = 0
     extra_glbs = []
@@ -1459,16 +1942,17 @@ def main() -> int:
     s12_mb = s12_bytes / (1024.0 * 1024.0)
     s13_mb = s13_bytes / (1024.0 * 1024.0)
     s14_mb = s14_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11-v0.2.13 seg_02b Km 03-05 + v0.2.14 Rev 6.3 Payload Summary ===")
+    print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.4) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
-        f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
-        f"S2 28 GLBs: {s2_mb:.2f} MB ({s2_tris:,d} tris) | "
-        f"S3 28 GLBs: {s3_mb:.2f} MB ({s3_tris:,d} tris) | "
-        f"S4 27 GLBs: {s4_mb:.2f} MB ({s4_tris:,d} tris) | "
+        f"{len(EXPECTED_GLBS)} World VN GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
+        f"{len(EXPECTED_TRAFFIC_GLBS)} Base Traffic GLBs: {traffic_mb:.2f} MB ({traffic_tris:,d} tris) | "
+        f"S2 27 GLBs: {s2_mb:.2f} MB <= 3.80 MB ({s2_tris:,d} tris <= 40,000) | "
+        f"S3 27 GLBs: {s3_mb:.2f} MB <= 3.00 MB ({s3_tris:,d} tris <= 22,000) | "
+        f"S4 26 GLBs: {s4_mb:.2f} MB <= 3.00 MB ({s4_tris:,d} tris <= 24,000) | "
         f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
-        f"v0.2.2 Urban 8 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 4,000) | "
-        f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
+        f"v0.2.2 Urban 7 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 6,500) | "
+        f"v0.2.2 Port/Bridge 5 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
         f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
         f"v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs: {s9_mb:.2f} MB <= 2.40 MB ({s9_tris:,d} tris <= 18,000) | "
         f"v0.2.10 Rev 6.2 Belt 2-3 2 GLBs: {s10_mb:.2f} MB <= 0.40 MB ({s10_tris:,d} tris <= 460) | "
@@ -1478,30 +1962,30 @@ def main() -> int:
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
-    if s2_tris > 18000:
-        errors.append(f"[POLY] Stage-2 28 GLBs total {s2_tris:,d} tris exceeds 18,000 cap!")
-    if s2_mb > 3.00:
-        errors.append(f"[SIZE] Stage-2 28 GLBs disk {s2_mb:.2f} MB exceeds 3.00 MB cap!")
-    if s3_tris > 16000:
-        errors.append(f"[POLY] Stage-3 28 GLBs total {s3_tris:,d} tris exceeds 16,000 cap!")
+    if s2_tris > 40000:
+        errors.append(f"[POLY] Stage-2 27 GLBs total {s2_tris:,d} tris exceeds 40,000 cap!")
+    if s2_mb > 3.80:
+        errors.append(f"[SIZE] Stage-2 27 GLBs disk {s2_mb:.2f} MB exceeds 3.80 MB cap!")
+    if s3_tris > 22000:
+        errors.append(f"[POLY] Stage-3 27 GLBs total {s3_tris:,d} tris exceeds 22,000 cap!")
     if s3_mb > 3.00:
-        errors.append(f"[SIZE] Stage-3 28 GLBs disk {s3_mb:.2f} MB exceeds 3.00 MB cap!")
-    if s4_tris > 16000:
-        errors.append(f"[POLY] Stage-4 27 GLBs total {s4_tris:,d} tris exceeds 16,000 cap!")
+        errors.append(f"[SIZE] Stage-3 27 GLBs disk {s3_mb:.2f} MB exceeds 3.00 MB cap!")
+    if s4_tris > 24000:
+        errors.append(f"[POLY] Stage-4 26 GLBs total {s4_tris:,d} tris exceeds 24,000 cap!")
     if s4_mb > 3.00:
-        errors.append(f"[SIZE] Stage-4 27 GLBs disk {s4_mb:.2f} MB exceeds 3.00 MB cap!")
+        errors.append(f"[SIZE] Stage-4 26 GLBs disk {s4_mb:.2f} MB exceeds 3.00 MB cap!")
     if s5_tris > 16000:
         errors.append(f"[POLY] Stage-5 26 GLBs total {s5_tris:,d} tris exceeds 16,000 cap!")
     if s5_mb > 3.00:
         errors.append(f"[SIZE] Stage-5 26 GLBs disk {s5_mb:.2f} MB exceeds 3.00 MB cap!")
-    if s6_tris > 4000:
-        errors.append(f"[POLY] v0.2.2 Urban 8 GLBs total {s6_tris:,d} tris exceeds 4,000 cap!")
+    if s6_tris > 6500:
+        errors.append(f"[POLY] v0.2.2 Urban 7 GLBs total {s6_tris:,d} tris exceeds 6,500 cap!")
     if s6_mb > 1.00:
-        errors.append(f"[SIZE] v0.2.2 Urban 8 GLBs disk {s6_mb:.2f} MB exceeds 1.00 MB cap!")
+        errors.append(f"[SIZE] v0.2.2 Urban 7 GLBs disk {s6_mb:.2f} MB exceeds 1.00 MB cap!")
     if s7_tris > 1800:
-        errors.append(f"[POLY] v0.2.2 Port/Bridge 6 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
+        errors.append(f"[POLY] v0.2.2 Port/Bridge 5 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
     if s7_mb > 0.50:
-        errors.append(f"[SIZE] v0.2.2 Port/Bridge 6 GLBs disk {s7_mb:.2f} MB exceeds 0.50 MB cap!")
+        errors.append(f"[SIZE] v0.2.2 Port/Bridge 5 GLBs disk {s7_mb:.2f} MB exceeds 0.50 MB cap!")
     if s8_tris > 2200:
         errors.append(f"[POLY] v0.2.6 TOE3 5 GLBs total {s8_tris:,d} tris exceeds 2,200 cap!")
     if s8_mb > 0.80:
@@ -1541,7 +2025,10 @@ def main() -> int:
             print("  -", e)
         return 1
 
-    print(f"\n[PASS] ALL {len(EXPECTED_GLBS)} GLBs + {len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF CHECKS!")
+    print(
+        f"\n[PASS] ALL {len(EXPECTED_GLBS)} WORLD VN GLBs + {len(EXPECTED_TRAFFIC_GLBS)} BASE TRAFFIC GLBs + "
+        f"{len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF REV 6.4 CHECKS!"
+    )
     return 0
 
 

@@ -19,6 +19,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+from compile_pbr_textures_v2 import derive_clean_architectural_normal
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", ".."))
 SRC_DIR = os.path.join(REPO_ROOT, "_staging", "world_vn_pbr_src")
 PH_DIR = os.path.join(SRC_DIR, "polyhaven")
@@ -70,18 +73,8 @@ def save_png(im: Image.Image, name: str) -> str:
     return p
 
 
-def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 2.7) -> Image.Image:
-    g = np.asarray(im_rgb.resize((dim, dim), Image.Resampling.LANCZOS).convert("L"), dtype=np.float32) / 255.0
-    gx = np.zeros_like(g)
-    gy = np.zeros_like(g)
-    gx[:, 1:-1] = (g[:, 2:] - g[:, :-2]) * 0.5
-    gy[1:-1, :] = (g[2:, :] - g[:-2, :]) * 0.5
-    nx = -gx * strength
-    ny = gy * strength
-    nz = np.ones_like(g)
-    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
-    rgb = np.stack([nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5], axis=-1)
-    return Image.fromarray(np.clip(rgb * 255.0, 0, 255).astype(np.uint8), mode="RGB")
+def derive_normal_from_albedo(im_rgb: Image.Image, dim: int, strength: float = 0.82, flat_thresh: float = 0.018) -> Image.Image:
+    return derive_clean_architectural_normal(im_rgb, dim=dim, strength=strength, flat_thresh=flat_thresh)
 
 
 def _blend_substrate(base: Image.Image, color: tuple, box: tuple, strength: float = 0.86) -> None:
@@ -102,10 +95,12 @@ def _draw_centered(draw: ImageDraw.ImageDraw, cx: int, cy: int, text: str, font,
     draw.text((cx - tw // 2, cy - th // 2 - bb[1]), text, font=font, fill=fill)
 
 
-def compile_bridge_river_sheet() -> None:
+def compile_bridge_river_sheet(normals_only: bool = False) -> None:
     src = load_rgb(os.path.join(SRC_DIR, "pbr_vn_km04_bridge_river.jpg"), 1024)
+    save_png(derive_clean_architectural_normal(src, 512, strength=0.82, flat_thresh=0.018), "vn_km04_bridge_river_normal.png")
+    if normals_only:
+        return
     save_jpg(src, "vn_km04_bridge_river_albedo.jpg", q=88)
-    save_png(derive_normal_from_albedo(src, 512, strength=2.9), "vn_km04_bridge_river_normal.png")
 
     arr = np.asarray(src.resize((256, 256), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
     lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
@@ -262,8 +257,10 @@ def compile_signs_props_sheet() -> None:
 
 
 def main() -> int:
-    compile_bridge_river_sheet()
-    compile_signs_props_sheet()
+    normals_only = "--normals-only" in sys.argv
+    compile_bridge_river_sheet(normals_only=normals_only)
+    if not normals_only:
+        compile_signs_props_sheet()
 
     names = [
         "vn_km04_bridge_river_albedo.jpg",

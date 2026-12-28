@@ -110,8 +110,8 @@ const FACADE_SPECS: Array[Dictionary] = [
 	{
 		"name": "Main",
 		"path": "res://scenes/Main.gd",
-		"methods": ["get_active_route_id", "get_photo_mode", "get_full_route_map", "get_trip_summary", "restart_trip", "open_photo_mode", "open_full_route_map"],
-		"submodules": ["res://scenes/main/MainRescueAndTrip.gd"],
+		"methods": ["get_active_route_id", "get_bus_controller", "get_world_streamer", "get_env_lighting", "get_driving_hud", "get_telemetry_overlay", "get_settings_modal", "get_pause_menu", "get_photo_mode", "get_full_route_map", "get_field_interact_controller", "get_trip_summary", "restart_trip", "open_photo_mode", "open_full_route_map"],
+		"submodules": ["res://scenes/main/MainWorldSession.gd", "res://scenes/main/MainModalCoordinator.gd", "res://scenes/main/MainRescueAndTrip.gd"],
 	},
 	{
 		"name": "WorldStreamer",
@@ -217,6 +217,7 @@ func _run_all() -> void:
 		"res://gameplay/CameraRig.gd", "res://gameplay/BusController.gd",
 		"res://gameplay/VehiclePhysics.gd", "res://ui/DrivingHUD.gd",
 		"res://ui/PauseMenu.gd", "res://ui/SettingsModal.gd", "res://scenes/MainMenu.gd",
+		"res://scenes/Main.gd",
 		"res://world/EnvironmentLighting.gd", "res://world/RoadBuilder.gd",
 		"res://world/WorldStreamer.gd", "res://world/AudioManager.gd",
 	]:

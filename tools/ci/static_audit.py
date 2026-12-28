@@ -43,6 +43,45 @@ GRANDFATHERED_LINE_CAPS = {}
 
 # ADR-0007 Living Context Active SSOT Max Byte Size (40 KB < 46 KB single-read cap)
 MAX_ACTIVE_SSOT_BYTES = 40960
+SSOT_PROACTIVE_WARN_CAPS = {
+    "docs/studio/PROJECT_STATE.md": 14336,
+    "docs/studio/ARCHITECTURE_MAP.md": 14336,
+    "docs/studio/MAP_PRODUCTION_STANDARD.md": 14336,
+    "docs/studio/BUG_LEDGER.md": 22528,
+    "docs/studio/SPRINT_BOARD.md": 30720,
+}
+
+# ADR-0007 + ADR-0008 Rev 6.4 Thin Facade Line Ceilings
+MAIN_FACADE_MAX_LINES = 400
+CORE_THIN_FACADE_MAX_LINES = 400
+CORE_THIN_FACADE_SCRIPTS = (
+    "scenes/Main.gd",
+    "scenes/MainMenu.gd",
+    "scenes/BootSplash.gd",
+    "gameplay/CameraRig.gd",
+    "gameplay/BusController.gd",
+    "gameplay/VehiclePhysics.gd",
+    "ui/DrivingHUD.gd",
+    "ui/PauseMenu.gd",
+    "ui/SettingsModal.gd",
+    "world/EnvironmentLighting.gd",
+    "world/RoadBuilder.gd",
+    "world/WorldStreamer.gd",
+    "world/AudioManager.gd",
+    "core/DataCatalog.gd",
+    "core/DLCManager.gd",
+)
+
+# ADR-0008 Rev 6.4 Hybrid 3D Base Traffic GLB Contract
+REV64_REQUIRED_TRAFFIC_GLBS = (
+    "traffic_vn_motorbike.glb",
+    "traffic_vn_sedan.glb",
+    "traffic_vn_suv_pickup.glb",
+    "traffic_vn_box_truck.glb",
+    "traffic_vn_flatbed_truck.glb",
+    "traffic_vn_container_tractor.glb",
+    "traffic_vn_coach_45.glb",
+)
 
 # ADR-0002 + ADR-0007 Three-Tier Mobile Size Traffic Light
 SIZE_GREEN_MAX_MB = 100.0
@@ -277,8 +316,13 @@ def _check_mobile_size_budget(errors: list, warnings: list) -> dict:
     }
 
 
-def _check_context_freshness(project_version: str, errors: list) -> int:
-    """Enforce ADR-0007 Living Context Freshness: active SSOT docs < 40 KB and version-synced."""
+def _check_context_freshness(
+    project_version: str,
+    errors: list,
+    warnings: list = None,
+    repo_root: str = REPO_ROOT,
+) -> int:
+    """Enforce ADR-0007 Living Context Freshness: active SSOT docs < 40 KB, version-synced & [SSOT_BUDGET] warnings."""
     ssot_docs = [
         "AGENTS.md",
         "ROADMAP.md",
@@ -293,7 +337,7 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
         "docs/studio/ART_BIBLE.md",
         ".agents/plugins/bsvn-studio/skills/vietnam-map-production/SKILL.md",
     ]
-    contracts_dir = os.path.join(REPO_ROOT, "docs", "studio", "contracts")
+    contracts_dir = os.path.join(repo_root, "docs", "studio", "contracts")
     if os.path.isdir(contracts_dir):
         for fn in sorted(os.listdir(contracts_dir)):
             if fn.endswith(".md"):
@@ -301,7 +345,7 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
 
     checked_docs = 0
     for rel in ssot_docs:
-        ap = os.path.join(REPO_ROOT, *rel.split("/"))
+        ap = os.path.join(repo_root, *rel.split("/"))
         if not os.path.isfile(ap):
             continue
         checked_docs += 1
@@ -311,9 +355,15 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
                 f"[CONTEXT_SIZE] Active SSOT doc '{rel}' is {sz} bytes (> {MAX_ACTIVE_SSOT_BYTES} B / 40 KB cap). "
                 "Shard or archive old history into docs/studio/ARCHIVE/ (ADR-0007)."
             )
+        elif warnings is not None and rel in SSOT_PROACTIVE_WARN_CAPS and sz > SSOT_PROACTIVE_WARN_CAPS[rel]:
+            cap_b = SSOT_PROACTIVE_WARN_CAPS[rel]
+            warnings.append(
+                f"[SSOT_BUDGET] Active SSOT doc '{rel}' is {sz} B ({sz/1024.0:.1f} KB > {cap_b // 1024} KB proactive archive threshold). "
+                "Archive older history into docs/studio/ARCHIVE/ (ADR-0007 / Rev 6.4)."
+            )
 
     if project_version:
-        ps_path = os.path.join(REPO_ROOT, "docs", "studio", "PROJECT_STATE.md")
+        ps_path = os.path.join(repo_root, "docs", "studio", "PROJECT_STATE.md")
         if os.path.isfile(ps_path):
             with open(ps_path, "r", encoding="utf-8") as f:
                 ps_text = f.read()
@@ -325,7 +375,7 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
                     f"!= project.godot ({project_version})"
                 )
 
-        rm_path = os.path.join(REPO_ROOT, "ROADMAP.md")
+        rm_path = os.path.join(repo_root, "ROADMAP.md")
         if os.path.isfile(rm_path):
             with open(rm_path, "r", encoding="utf-8") as f:
                 rm_text = f.read()
@@ -336,7 +386,7 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
                     f"[CONTEXT_SYNC] ROADMAP.md Active Version ({found_v}) != project.godot ({project_version})"
                 )
 
-        dlc_path = os.path.join(REPO_ROOT, "dlc_manifest.json")
+        dlc_path = os.path.join(repo_root, "dlc_manifest.json")
         if os.path.isfile(dlc_path):
             try:
                 with open(dlc_path, "r", encoding="utf-8") as f:
@@ -351,6 +401,249 @@ def _check_context_freshness(project_version: str, errors: list) -> int:
                 errors.append(f"[CONTEXT_SYNC] Failed parsing dlc_manifest.json: {exc}")
 
     return checked_docs
+
+
+def _check_thin_facades(errors: list, repo_root: str = REPO_ROOT) -> int:
+    """Enforce ADR-0007 + ADR-0008 Rev 6.4 [THIN_FACADE] Hard CI Fail (Main.gd <= 400 L, core facades < 400 L)."""
+    checked = 0
+    for rel in CORE_THIN_FACADE_SCRIPTS:
+        ap = os.path.join(repo_root, *rel.split("/"))
+        if not os.path.isfile(ap):
+            if rel == "scenes/Main.gd":
+                errors.append("[THIN_FACADE] Missing required Thin Facade script: scenes/Main.gd")
+            continue
+        checked += 1
+        try:
+            with open(ap, "r", encoding="utf-8") as f:
+                lcnt = len(f.read().splitlines())
+        except OSError as exc:
+            errors.append(f"[THIN_FACADE] Failed reading {rel}: {exc}")
+            continue
+        if rel == "scenes/Main.gd":
+            if lcnt > MAIN_FACADE_MAX_LINES:
+                errors.append(
+                    f"[THIN_FACADE] scenes/Main.gd has {lcnt} lines (> {MAIN_FACADE_MAX_LINES} hard ceiling; "
+                    "keep Main.gd <= 400 L and delegate to scenes/main/* per ADR-0008 Rev 6.4)."
+                )
+        elif lcnt >= CORE_THIN_FACADE_MAX_LINES:
+            errors.append(
+                f"[THIN_FACADE] Core Thin Facade '{rel}' has {lcnt} lines (>= {CORE_THIN_FACADE_MAX_LINES} cap; "
+                "extract domain logic into submodules per ADR-0007)."
+            )
+    return checked
+
+
+def _split_top_level_args(arg_str: str) -> list:
+    parts = []
+    depth = 0
+    in_q = ""
+    esc = False
+    start = 0
+    for i, ch in enumerate(arg_str):
+        if esc:
+            esc = False
+            continue
+        if in_q:
+            if ch == "\\":
+                esc = True
+            elif ch == in_q:
+                in_q = ""
+            continue
+        if ch in ("'", '"'):
+            in_q = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            parts.append(arg_str[start:i].strip())
+            start = i + 1
+    tail = arg_str[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _scan_pbr_compiler_derive_normal(py_text: str, rel: str, errors: list) -> None:
+    """Reject active non-comment calls to derive_normal_from_albedo(..., strength > 1.0)."""
+    clean_lines = [_strip_gd_comment(ln) for ln in py_text.splitlines()]
+    clean_code = "\n".join(clean_lines)
+    pat = re.compile(r"\bderive_normal_from_albedo\s*\(")
+    for m in pat.finditer(clean_code):
+        prefix = clean_code[max(0, m.start() - 16):m.start()]
+        is_def = bool(re.search(r"\bdef\s+$", prefix))
+        # Extract balanced parenthesis body
+        i = m.end()
+        depth = 1
+        in_q = ""
+        esc = False
+        while i < len(clean_code) and depth > 0:
+            ch = clean_code[i]
+            if esc:
+                esc = False
+            elif in_q:
+                if ch == "\\":
+                    esc = True
+                elif ch == in_q:
+                    in_q = ""
+            else:
+                if ch in ("'", '"'):
+                    in_q = ch
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+            i += 1
+        inner = clean_code[m.end():max(m.end(), i - 1)]
+        lno = clean_code[:m.start()].count("\n") + 1
+
+        if is_def:
+            m_def = re.search(r"\bstrength\s*(?::\s*float)?\s*=\s*([-+]?\d+(?:\.\d+)?)", inner)
+            if m_def and float(m_def.group(1)) > 1.0:
+                errors.append(
+                    f"[REV64_PBR_NORMAL] {rel}:{lno} def derive_normal_from_albedo default strength={m_def.group(1)} > 1.0 "
+                    "(ADR-0008 Rev 6.4 bans raw high-strength luminance normals)"
+                )
+            continue
+
+        m_kw = re.search(r"\bstrength\s*=\s*([-+]?\d+(?:\.\d+)?)", inner)
+        if m_kw and float(m_kw.group(1)) > 1.0:
+            errors.append(
+                f"[REV64_PBR_NORMAL] {rel}:{lno} active call derive_normal_from_albedo(..., strength={m_kw.group(1)}) > 1.0 "
+                "(ADR-0008 Rev 6.4 bans raw high-strength luminance normals)"
+            )
+            continue
+        args = _split_top_level_args(inner)
+        if len(args) >= 3:
+            m_pos = re.match(r"^([-+]?\d+(?:\.\d+)?)$", args[2])
+            if m_pos and float(m_pos.group(1)) > 1.0:
+                errors.append(
+                    f"[REV64_PBR_NORMAL] {rel}:{lno} active call derive_normal_from_albedo(..., {m_pos.group(1)}) strength > 1.0 "
+                    "(ADR-0008 Rev 6.4 bans raw high-strength luminance normals)"
+                )
+
+
+def _check_rev64_pbr_normal_gate(errors: list, repo_root: str = REPO_ROOT) -> dict:
+    """Enforce ADR-0008 Rev 6.4 [REV64_PBR_NORMAL] Hard CI Fail across imports, SectorAssetBatcher & PBR compilers."""
+    hq_imports = 0
+    for scan_dir in (
+        os.path.join(repo_root, "assets", "world_vn", "textures"),
+        os.path.join(repo_root, "assets", "models", "traffic"),
+    ):
+        if not os.path.isdir(scan_dir):
+            continue
+        for root_dir, dirnames, filenames in os.walk(scan_dir):
+            dirnames.sort()
+            for fn in sorted(filenames):
+                if not fn.endswith("_normal.png.import"):
+                    continue
+                hq_imports += 1
+                fp = os.path.join(root_dir, fn)
+                rel = os.path.relpath(fp, repo_root).replace("\\", "/")
+                try:
+                    txt = open(fp, "r", encoding="utf-8").read()
+                except OSError as exc:
+                    errors.append(f"[REV64_PBR_NORMAL] Failed reading {rel}: {exc}")
+                    continue
+                if "compress/high_quality=true" not in txt:
+                    errors.append(
+                        f"[REV64_PBR_NORMAL] Normal map import missing compress/high_quality=true: {rel} (ADR-0008 Rev 6.4)"
+                    )
+
+    batcher_path = os.path.join(repo_root, "world", "map", "SectorAssetBatcher.gd")
+    if not os.path.isfile(batcher_path):
+        errors.append("[REV64_PBR_NORMAL] Missing world/map/SectorAssetBatcher.gd for UV2 detail-normal gate check")
+    else:
+        try:
+            b_code = _strip_gd_comments(open(batcher_path, "r", encoding="utf-8").read())
+            if "ARRAY_FORMAT_TEX_UV2" not in b_code:
+                errors.append(
+                    "[REV64_PBR_NORMAL] world/map/SectorAssetBatcher.gd must gate detail_normal using ARRAY_FORMAT_TEX_UV2 "
+                    "(ADR-0008 Rev 6.4 forbids detail_normal on UV1-only textured atlases)"
+                )
+        except OSError as exc:
+            errors.append(f"[REV64_PBR_NORMAL] Failed reading world/map/SectorAssetBatcher.gd: {exc}")
+
+    compilers_checked = 0
+    wvn_tools = os.path.join(repo_root, "tools", "blender", "world_vn")
+    if os.path.isdir(wvn_tools):
+        for fn in sorted(os.listdir(wvn_tools)):
+            if fn == "compile_pbr_textures_v2.py" or re.match(r"^compile_km0\d+_pbr_textures\.py$", fn):
+                compilers_checked += 1
+                fp = os.path.join(wvn_tools, fn)
+                rel = os.path.relpath(fp, repo_root).replace("\\", "/")
+                try:
+                    _scan_pbr_compiler_derive_normal(open(fp, "r", encoding="utf-8").read(), rel, errors)
+                except OSError as exc:
+                    errors.append(f"[REV64_PBR_NORMAL] Failed reading {rel}: {exc}")
+
+    return {"hq_imports": hq_imports, "compilers": compilers_checked}
+
+
+def _check_rev64_vehicle_quality_gate(errors: list, repo_root: str = REPO_ROOT) -> dict:
+    """Enforce ADR-0008 Rev 6.4 [REV64_VEHICLE_QUALITY] Hard CI Fail on 7 Base Traffic GLBs, imports & base_props.json."""
+    traffic_dir = os.path.join(repo_root, "assets", "models", "traffic")
+    valid_glbs = 0
+    imports_checked = 0
+
+    for fname in REV64_REQUIRED_TRAFFIC_GLBS:
+        fp = os.path.join(traffic_dir, fname)
+        rel = f"assets/models/traffic/{fname}"
+        if not os.path.isfile(fp):
+            errors.append(f"[REV64_VEHICLE_QUALITY] Missing required Base traffic GLB: {rel}")
+            continue
+        try:
+            with open(fp, "rb") as bf:
+                magic = bf.read(4)
+            if magic != b"glTF":
+                errors.append(f"[REV64_VEHICLE_QUALITY] Invalid glTF magic header in {rel}")
+            else:
+                valid_glbs += 1
+        except OSError as exc:
+            errors.append(f"[REV64_VEHICLE_QUALITY] Failed reading {rel}: {exc}")
+
+    if os.path.isdir(traffic_dir):
+        for fn in sorted(os.listdir(traffic_dir)):
+            if not fn.endswith(".glb.import"):
+                continue
+            imports_checked += 1
+            imp_fp = os.path.join(traffic_dir, fn)
+            rel = f"assets/models/traffic/{fn}"
+            try:
+                imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+            except OSError as exc:
+                errors.append(f"[REV64_VEHICLE_QUALITY] Failed reading {rel}: {exc}")
+                continue
+            if "meshes/generate_lods=true" not in imp_txt:
+                errors.append(
+                    f"[REV64_VEHICLE_QUALITY] Traffic GLB import must set meshes/generate_lods=true: {rel}"
+                )
+
+    bp_path = os.path.join(repo_root, "data", "world_catalogs", "base_props.json")
+    registered = 0
+    if not os.path.isfile(bp_path):
+        errors.append("[REV64_VEHICLE_QUALITY] Missing data/world_catalogs/base_props.json")
+    else:
+        try:
+            bp_data = json.load(open(bp_path, "r", encoding="utf-8"))
+            acat = bp_data.get("asset_catalog") if isinstance(bp_data, dict) else None
+            if not isinstance(acat, dict):
+                errors.append("[REV64_VEHICLE_QUALITY] data/world_catalogs/base_props.json missing asset_catalog object")
+            else:
+                for fname in REV64_REQUIRED_TRAFFIC_GLBS:
+                    stem = fname[:-4]
+                    expected_res = f"res://assets/models/traffic/{fname}"
+                    val = str(acat.get(stem) or "").strip()
+                    if val != expected_res:
+                        errors.append(
+                            f"[REV64_VEHICLE_QUALITY] base_props.json asset_catalog['{stem}']={val!r} != {expected_res!r}"
+                        )
+                    else:
+                        registered += 1
+        except Exception as exc:
+            errors.append(f"[REV64_VEHICLE_QUALITY] Failed parsing data/world_catalogs/base_props.json: {exc}")
+
+    return {"valid_glbs": valid_glbs, "imports_checked": imports_checked, "registered": registered}
 
 
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -2116,6 +2409,10 @@ def main() -> int:
         "scenes/MainMenu.tscn",
         "scenes/MainMenu.gd",
         "scenes/Main.tscn",
+        "scenes/Main.gd",
+        "scenes/main/MainWorldSession.gd",
+        "scenes/main/MainModalCoordinator.gd",
+        "scenes/main/MainRescueAndTrip.gd",
         "assets/routes_baked/rt00_test_corridor.scn",
         "tools/pipeline/bake_route_cache.gd",
         "tools/pipeline/verify_bus_asset.py",
@@ -2300,9 +2597,12 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
 
-    # Run ADR-0007 + ADR-0008 Rev 6.2 + v0.2.10 Global Look-Dev mechanical gates
+    # Run ADR-0007 + ADR-0008 Rev 6.2..6.4 + v0.2.10 Global Look-Dev mechanical gates
     size_stats = _check_mobile_size_budget(errors, warnings)
-    ssot_checked = _check_context_freshness(project_version, errors)
+    ssot_checked = _check_context_freshness(project_version, errors, warnings=warnings)
+    thin_facades_checked = _check_thin_facades(errors)
+    rev64_pbr_stats = _check_rev64_pbr_normal_gate(errors)
+    rev64_veh_stats = _check_rev64_vehicle_quality_gate(errors)
     map_sectors_checked = _check_real_map_standard(errors)
     world_catalogs_checked = _check_world_catalogs_and_dlc_policy(errors)
     lookdev_checked = _check_lookdev_invariants(errors)
@@ -2314,8 +2614,10 @@ def main() -> int:
     print(
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
-        f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
-        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.3, "
+        f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, {thin_facades_checked} Thin Facades <=400L, "
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.4, "
+        f"{rev64_pbr_stats['hq_imports']} HQ normal imports/{rev64_pbr_stats['compilers']} PBR compilers, "
+        f"{rev64_veh_stats['valid_glbs']}/7 Base Traffic GLBs, "
         f"{world_catalogs_checked} world catalog(s), {lookdev_checked} Look-Dev script(s), "
         f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )

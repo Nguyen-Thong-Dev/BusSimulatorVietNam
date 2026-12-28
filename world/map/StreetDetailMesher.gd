@@ -134,16 +134,16 @@ func _build_fences(root: Node3D, sector_data: Dictionary, dem: RefCounted, acc: 
 		_emit_fence_post(_get_st(target_chunks, _tile_key(last2.x, last2.y)), Vector3(last2.x, end_y, last2.y), Vector3(-end_dir.y, 0.0, end_dir.x), Vector3(end_dir.x, 0.0, end_dir.y), kind, h_m, has_ind, acc)
 	if not chunks.is_empty():
 		var mat_fence: StandardMaterial3D = _make_pbr_atlas_mat(TEX_ROOF_ALB, TEX_ROOF_NRM, TEX_ROOF_ORM, 0.72, 0.16, 0.85)
-		_commit_chunks(chunks, mat_fence, "street_fences", "StreetFences", root, VIS_FENCES_M, mat_fence.normal_enabled, stats)
+		_commit_chunks(chunks, mat_fence, "street_fences", "StreetFences", root, VIS_FENCES_M, mat_fence.normal_enabled, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	if not ind_chunks.is_empty():
 		var mat_ind: StandardMaterial3D = _make_pbr_atlas_mat(TEX_IND_ALB, TEX_IND_NRM, TEX_IND_ORM, 0.66, 0.24, 0.85)
-		_commit_chunks(ind_chunks, mat_ind, "street_fences_km02", "StreetFencesKm02", root, VIS_FENCES_M, mat_ind.normal_enabled, stats)
+		_commit_chunks(ind_chunks, mat_ind, "street_fences_km02", "StreetFencesKm02", root, VIS_FENCES_M, mat_ind.normal_enabled, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	if not chev_chunks.is_empty():
 		var mat_chev: StandardMaterial3D = _make_pbr_atlas_mat(TEX_SIGNS_ALB, "", "", 0.62, 0.14, 0.0)
-		_commit_chunks(chev_chunks, mat_chev, "street_fences_chev", "StreetFencesChevron", root, VIS_FENCES_M, false, stats)
+		_commit_chunks(chev_chunks, mat_chev, "street_fences_chev", "StreetFencesChevron", root, VIS_FENCES_M, false, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	if not tv_chunks.is_empty():
 		var mat_tv: StandardMaterial3D = _make_pbr_atlas_mat(TEX_TV_ALB, TEX_TV_NRM, TEX_TV_ORM, 0.68, 0.20, 0.85)
-		_commit_chunks(tv_chunks, mat_tv, "street_fences_km03", "StreetFencesKm03", root, VIS_FENCES_M, mat_tv.normal_enabled, stats)
+		_commit_chunks(tv_chunks, mat_tv, "street_fences_km03", "StreetFencesKm03", root, VIS_FENCES_M, mat_tv.normal_enabled, stats, _GC.VISUAL_LAYER_WORLD_DETAIL)
 	if col_fences.size() >= 3: _Mesher.add_concave_collision_body(root, "StreetFenceCollision", col_fences, _GC.LAYER_STATIC_PROPS)
 
 func _emit_fence_span(st: SurfaceTool, st_ch: SurfaceTool, pa: Vector3, pb: Vector3, perp: Vector3, fwd: Vector3, seg_len: float, kind: String, h_m: float, has_ind: bool, has_sgn: bool, has_tv: bool, acc: Dictionary) -> void:

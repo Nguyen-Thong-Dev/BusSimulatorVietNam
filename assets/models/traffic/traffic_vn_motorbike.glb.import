@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://qwjgudhr6urx"
-path="res://.godot/imported/prop_vn_parked_flatbed_truck.glb-f721c5cd2a3c528de0cd58724881b57e.scn"
+uid="uid://di518604odwhc"
+path="res://.godot/imported/traffic_vn_motorbike.glb-f3fc4d1eb4c0b979e310e45d7799823d.scn"
 
 [deps]
 
-source_file="res://assets/world_vn/props/prop_vn_parked_flatbed_truck.glb"
-dest_files=["res://.godot/imported/prop_vn_parked_flatbed_truck.glb-f721c5cd2a3c528de0cd58724881b57e.scn"]
+source_file="res://assets/models/traffic/traffic_vn_motorbike.glb"
+dest_files=["res://.godot/imported/traffic_vn_motorbike.glb-f3fc4d1eb4c0b979e310e45d7799823d.scn"]
 
 [params]
 

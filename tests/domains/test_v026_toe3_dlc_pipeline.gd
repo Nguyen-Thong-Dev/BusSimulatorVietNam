@@ -209,7 +209,7 @@ func _run_checks_3_and_4_batcher() -> void:
 	var t_colors: Dictionary = {}; var t_rng_ok: bool = true; var fol_detail_off: bool = true
 	var oil_cnt: int = 0; var oil_untinted_ok: bool = true
 	var b_cnt: int = 0; var b_use_col: bool = true; var b_vcol_mat: bool = true; var b_colors: Dictionary = {}
-	var wall_detail_ok: bool = false; var wall_detail_sz: Vector2i = Vector2i.ZERO
+	var wall_uv1_skipped: bool = true
 
 	for mmi: MultiMeshInstance3D in mms:
 		var mm: MultiMesh = mmi.multimesh
@@ -247,9 +247,8 @@ func _run_checks_3_and_4_batcher() -> void:
 					if not is_glass and not bm.vertex_color_use_as_albedo: b_vcol_mat = false
 					if mmi.name.begins_with("MM_kit_toe3_facade_wall_4m_") and bm is StandardMaterial3D:
 						var std: StandardMaterial3D = bm as StandardMaterial3D
-						if std.detail_enabled and std.detail_normal != null and std.detail_blend_mode == BaseMaterial3D.BLEND_MODE_MUL and std.detail_uv_layer == BaseMaterial3D.DETAIL_UV_1 and not std.uv1_triplanar:
-							wall_detail_sz = Vector2i(std.detail_normal.get_width(), std.detail_normal.get_height())
-							if wall_detail_sz == Vector2i(256, 256): wall_detail_ok = true
+						if std.albedo_texture != null and (mm.mesh.surface_get_format(si) & Mesh.ARRAY_FORMAT_TEX_UV2) == 0 and std.detail_enabled:
+							wall_uv1_skipped = false
 
 	var col_body: StaticBody3D = host.find_child("SectorPropsCollision", true, false) as StaticBody3D
 	var col_cnt: int = col_body.get_child_count() if col_body != null else -1
@@ -264,6 +263,28 @@ func _run_checks_3_and_4_batcher() -> void:
 		]
 	)
 
+	var dummy_tex: ImageTexture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGB8))
+	var uv2_mesh: ArrayMesh = ArrayMesh.new()
+	var st_u2: SurfaceTool = SurfaceTool.new(); st_u2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for vi: int in range(3):
+		var vpos: Vector3 = [Vector3.ZERO, Vector3.RIGHT, Vector3.UP][vi]
+		st_u2.set_uv(Vector2(float(vi & 1), float(vi >> 1))); st_u2.set_uv2(Vector2(float(vi & 1), float(vi >> 1))); st_u2.add_vertex(vpos)
+	st_u2.commit(uv2_mesh)
+	var m_u2: StandardMaterial3D = StandardMaterial3D.new(); m_u2.albedo_texture = dummy_tex; m_u2.normal_scale = 0.75
+	uv2_mesh.surface_set_material(0, m_u2)
+	var u2_bound: int = batcher.apply_shared_detail_normal(uv2_mesh)
+	var rm_u2: StandardMaterial3D = uv2_mesh.surface_get_material(0) as StandardMaterial3D
+	var uv2_detail_sz: Vector2i = Vector2i(rm_u2.detail_normal.get_width(), rm_u2.detail_normal.get_height()) if (rm_u2 != null and rm_u2.detail_normal != null) else Vector2i.ZERO
+	var uv2_ok: bool = u2_bound == 1 and rm_u2 != null and rm_u2.detail_enabled and rm_u2.detail_uv_layer == BaseMaterial3D.DETAIL_UV_2 and rm_u2.normal_scale <= 0.451 and uv2_detail_sz == Vector2i(256, 256)
+
+	var untex_mesh: ArrayMesh = ArrayMesh.new()
+	var st_ut: SurfaceTool = SurfaceTool.new(); st_ut.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st_ut.add_vertex(Vector3.ZERO); st_ut.add_vertex(Vector3.RIGHT); st_ut.add_vertex(Vector3.UP)
+	st_ut.commit(untex_mesh); untex_mesh.surface_set_material(0, StandardMaterial3D.new())
+	var ut_bound: int = batcher.apply_shared_detail_normal(untex_mesh)
+	var rm_ut: StandardMaterial3D = untex_mesh.surface_get_material(0) as StandardMaterial3D
+	var untex_ok: bool = ut_bound == 1 and rm_ut != null and rm_ut.detail_enabled and rm_ut.detail_uv_layer == BaseMaterial3D.DETAIL_UV_1
+
 	var guard_mesh: ArrayMesh = ArrayMesh.new()
 	for gi: int in range(2):
 		var st: SurfaceTool = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -275,10 +296,10 @@ func _run_checks_3_and_4_batcher() -> void:
 		guard_mesh.surface_set_material(gi, gm)
 	var guard_bound: int = batcher.apply_shared_detail_normal(guard_mesh)
 	_check(
-		"Check 4: Shared 256x256 micro-detail normal bound on kit_toe3_facade_wall_4m & excluded from foliage/lamp mats",
-		wall_detail_ok and fol_detail_off and guard_bound == 0,
-		"wall_detail=%s(%dx%d) fol_off=%s guard_bound=%d" % [
-			str(wall_detail_ok), wall_detail_sz.x, wall_detail_sz.y, str(fol_detail_off), guard_bound
+		"Check 4: Rev 6.4 UV2-gated 256x256 micro-detail normal (UV1 atlas skipped, UV2->DETAIL_UV_2, untextured->DETAIL_UV_1, foliage/lamp excluded)",
+		wall_uv1_skipped and uv2_ok and untex_ok and fol_detail_off and guard_bound == 0,
+		"uv1_skip=%s uv2=%s(%dx%d) untex=%s fol_off=%s guard_bound=%d" % [
+			str(wall_uv1_skipped), str(uv2_ok), uv2_detail_sz.x, uv2_detail_sz.y, str(untex_ok), str(fol_detail_off), guard_bound
 		]
 	)
 
@@ -301,7 +322,7 @@ func _run_check_5_dlc_contract() -> void:
 			var rver: String = str(rt01.get("version", ""))
 			manifest_ok = (
 				bool(md.get("asset_only", false)) and not rt01.is_empty()
-				and (rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
+				and (rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
 				and sha.length() == 64 and bsz > 0 and bsz <= max_b
 				and str(rt01.get("url_stage_a", "")).begins_with("https://")
 			)
