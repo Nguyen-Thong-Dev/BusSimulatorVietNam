@@ -5,11 +5,11 @@ const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
-const MAX_POOLED_NIGHT_LAMPS: int = 3; const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 540.0
-const VIS_RANGE_VIADUCT_M: float = 440.0; const VIS_RANGE_FOREST_M: float = 360.0; const VIS_RANGE_BUILDINGS_M: float = 325.0; const VIS_RANGE_TALL_ASSET_M: float = 290.0; const VIS_RANGE_FINE_ASSET_M: float = 175.0
-const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = ["belt3", "alley_shophouse_row", "belt2_neighborhood_block", "forest_vn_hill_grove", "forest_vn_bamboo_grove", "riverbank_treeline_grove", "corrugated_lot_fence", "utility_pole", "lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single", "parking_car_sedan", "port_trailer_convoy", "motorbike_row", "sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil", "shrub_", "flower_", "grass_vn_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole"]
-const SHADOW_NEVER_KEYWORDS: PackedStringArray = ["belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "grass_vn_", "alley_shophouse", "river_barge", "buoy", "motorbike", "cafe_set", "planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall", "sign_ped", "sign_urban", "clearance_sign", "billboard_frame", "billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm"]
-const SHADOW_HIGH_KEYWORDS: PackedStringArray = ["shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "fuel_canopy", "toll_canopy", "port_office", "container_stack", "service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "gantry_bon_nuoc", "bus_stop_shelter"]
+const MAX_POOLED_NIGHT_LAMPS: int = 3; const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_MIDRISE_M: float = 780.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 480.0
+const VIS_RANGE_VIADUCT_M: float = 360.0; const VIS_RANGE_FOREST_M: float = 320.0; const VIS_RANGE_BUILDINGS_M: float = 265.0; const VIS_RANGE_TALL_ASSET_M: float = 250.0; const VIS_RANGE_FINE_ASSET_M: float = 140.0
+const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = ["belt3", "alley_shophouse_row", "belt2_neighborhood_block", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette", "forest_vn_hill_grove", "forest_vn_bamboo_grove", "riverbank_treeline_grove", "river_reeds", "water_hyacinth", "corrugated_lot_fence", "utility_pole", "lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single", "parking_car_sedan", "port_trailer_convoy", "motorbike_row", "sidewalk_cafe_set", "sidewalk_clutter", "sidewalk_awning", "rooftop_tank", "guard_booth", "tree_planter_curb", "utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil", "roadwork_barrier", "orange_white_barrier", "palm", "shrub_", "flower_", "grass_vn_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole"]
+const SHADOW_NEVER_KEYWORDS: PackedStringArray = ["belt3", "belt2", "highrise", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette", "forest", "treeline", "river_reeds", "water_hyacinth", "shrub_", "grass_vn_", "river_barge", "buoy", "motorbike", "cafe_set", "planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall", "sign_ped", "sign_urban", "clearance_sign", "billboard_frame", "billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm", "sidewalk_clutter", "sidewalk_awning", "rooftop_tank", "guard_booth", "corrugated_lot_fence", "aggregate_yard_fence"]
+const SHADOW_BELT1_KEYWORDS: PackedStringArray = ["shophouse", "townhouse", "house_", "terrace", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "kcn_factory", "warehouse", "garage", "machinery_yard", "steel_depot", "fuel_canopy", "toll_canopy", "port_office", "container_stack", "service_canopy", "weighbridge", "gantry_", "bus_stop_shelter", "alley_shophouse", "commercial_2f", "parts_shop", "metal_hall", "port_shed", "yard_office", "ochre_compound", "excavator_yard"]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
 var lamp_positions: PackedVector3Array = PackedVector3Array()
 var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
@@ -113,17 +113,22 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		var t_lo: float = 0.72 if is_fol else 0.80; var t_hi: float = 1.18 if is_fol else 1.12
 		var maabb: AABB = mesh.get_aabb()
 		if maabb.size.length_squared() <= 1e-6: maabb = AABB(Vector3(-1.0, 0.0, -1.0), Vector3(2.0, 4.0, 2.0))
-		var vis_r: float = _resolve_vis_range(atype); var sh_m: GeometryInstance3D.ShadowCastingSetting = resolve_batch_shadow_mode(atype, "high")
-		var tspan: float = 100.0 if sh_m == GeometryInstance3D.SHADOW_CASTING_SETTING_ON else _resolve_chunk_span(vis_r)
-		var span_m: float = clampf(vis_r * 0.72 * 1.10 - maxf(maabb.size.x, maabb.size.z), 80.0, tspan) if vis_r > 0.0 else tspan
+		var vis_r: float = _resolve_vis_range(atype); var can_b1_sh: bool = (resolve_batch_shadow_mode(atype, "high", 1) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		var base_span: float = _resolve_chunk_span(vis_r); var safe_vis: float = (vis_r * 0.72 * 1.10 - maxf(maabb.size.x, maabb.size.z)) if vis_r > 0.0 else 0.0
+		var span_m: float = clampf(safe_vis, 80.0, base_span) if vis_r > 0.0 else base_span; var span_b1: float = clampf(safe_vis, 75.0, 95.0) if vis_r > 0.0 else 95.0; var span_b2: float = clampf(safe_vis, 80.0, clampf(base_span, 180.0, 220.0)) if vis_r > 0.0 else 200.0
 		var max_hd: float = vis_r * 0.72 * 0.90 if vis_r > 0.0 else 0.0; var chunks: Dictionary = {}
 		for i: int in range(items.size()):
-			var item_d: Dictionary = items[i] as Dictionary
-			var xf: Transform3D = _resolve_transform(item_d, rg, dem)
+			var item_d: Dictionary = items[i] as Dictionary; var xf: Transform3D = _resolve_transform(item_d, rg, dem)
 			if atype.contains("palm") or atype.begins_with("tree_") or atype.contains("treeline"): xf.origin.y -= 0.18
 			elif atype.begins_with("shrub_"): xf.origin.y -= 0.05
-			var ck: String = "t%d_%d" % [int(floor(xf.origin.x / span_m)), int(floor(xf.origin.z / span_m))]
-			if not chunks.has(ck): chunks[ck] = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": false}
+			var is_b1: bool = false
+			if can_b1_sh:
+				var nq: Dictionary = rg.query_nearest_drivable_surface(Vector2(xf.origin.x, xf.origin.z))
+				var tag_b1: bool = (int(item_d["belt"]) <= 1) if item_d.has("belt") else (absf(float(item_d.get("lateral_m", 0.0))) <= 42.0)
+				is_b1 = tag_b1 and bool(nq.get("found", false)) and float(nq.get("dist_m", INF)) <= float(nq.get("half_w", 11.0)) + 22.0
+			var use_sp: float = (span_b1 if is_b1 else span_b2) if can_b1_sh else span_m
+			var ck: String = ("b%d_t%d_%d" % [1 if is_b1 else 2, int(floor(xf.origin.x / use_sp)), int(floor(xf.origin.z / use_sp))]) if can_b1_sh else ("t%d_%d" % [int(floor(xf.origin.x / use_sp)), int(floor(xf.origin.z / use_sp))])
+			if not chunks.has(ck): chunks[ck] = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": false, "bt": (1 if is_b1 else 2) if can_b1_sh else 2}
 			var ch: Dictionary = chunks[ck] as Dictionary; (ch["xfs"] as Array).append(xf)
 			if is_tinted:
 				var tr: Variant = item_d.get("tint_rgb", null); var col: Color = Color.WHITE
@@ -151,30 +156,24 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 					buf[o + 0] = xf.basis.x.x; buf[o + 1] = xf.basis.y.x; buf[o + 2] = xf.basis.z.x; buf[o + 3] = xf.origin.x
 					buf[o + 4] = xf.basis.x.y; buf[o + 5] = xf.basis.y.y; buf[o + 6] = xf.basis.z.y; buf[o + 7] = xf.origin.y
 					buf[o + 8] = xf.basis.x.z; buf[o + 9] = xf.basis.y.z; buf[o + 10] = xf.basis.z.z; buf[o + 11] = xf.origin.z
-				var mm: MultiMesh = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-				if use_cols: mm.use_colors = true
-				if is_tlight: mm.use_custom_data = true
-				mm.mesh = mesh; mm.instance_count = cnt; mm.custom_aabb = waabb
+				var mm: MultiMesh = MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = use_cols; mm.use_custom_data = is_tlight; mm.mesh = mesh; mm.instance_count = cnt; mm.custom_aabb = waabb
 				if use_cols or is_tlight:
 					for j: int in range(cnt):
 						mm.set_instance_transform(j, xfs[j] as Transform3D)
 						if use_cols: mm.set_instance_color(j, cols[j])
 						if is_tlight: mm.set_instance_custom_data(j, Color(customs[j * 4], 0.0, 0.0, 0.0))
 				else: mm.buffer = buf
-				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new(); var ch_bt: int = int(ch.get("bt", 1))
 				mmi.name = ("MM_%s_%s" % [atype, ck_s]) if subs.size() == 1 else ("MM_%s_%s_%d" % [atype, ck_s, si_sub])
-				mmi.multimesh = mm; _Mats.configure_geometry_lod(mmi, vis_r, sh_m)
-				if _is_mirror_culled_batch(atype, vis_r): mmi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
-				mmi.set_meta("bsvn_prop_type", atype); mmi.set_meta("bsvn_mm_buffer", buf); mmi.set_meta("bsvn_mm_aabb", waabb)
+				mmi.multimesh = mm; _Mats.configure_geometry_lod(mmi, vis_r, resolve_batch_shadow_mode(atype, "high", ch_bt))
+				if _is_mirror_culled_batch(atype, vis_r) or (can_b1_sh and ch_bt >= 2): mmi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
+				mmi.set_meta("bsvn_prop_type", atype); mmi.set_meta("bsvn_belt_tier", ch_bt); mmi.set_meta("bsvn_mm_buffer", buf); mmi.set_meta("bsvn_mm_aabb", waabb)
 				if use_cols: mmi.set_meta("bsvn_mm_colors", cols)
 				if is_tlight: mmi.set_meta("bsvn_mm_custom", customs); mmi.set_meta("bsvn_countdown_mat", true)
 				mm_root.add_child(mmi); total_inst += cnt; total_mm += 1
 				stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + maxi(1, mesh.get_surface_count())
 	stats["prop_instances"] = int(stats.get("prop_instances", 0)) + total_inst; stats["prop_multimeshes"] = int(stats.get("prop_multimeshes", 0)) + total_mm
-static func _resolve_chunk_span(vis_r: float) -> float:
-	if vis_r > 0.0 and vis_r < 165.0: return 100.0
-	if vis_r > 0.0 and vis_r <= 240.0: return 120.0
-	return 200.0 if (vis_r > 0.0 and vis_r <= 360.0) else 320.0
+static func _resolve_chunk_span(vis_r: float) -> float: return 100.0 if (vis_r > 0.0 and vis_r < 165.0) else (120.0 if (vis_r > 0.0 and vis_r <= 240.0) else (200.0 if (vis_r > 0.0 and vis_r <= 360.0) else 320.0))
 static func _compute_chunk_aabb(xfs: Array, maabb: AABB) -> AABB:
 	var waabb: AABB = AABB(); var has_b: bool = false
 	for j: int in range(xfs.size()):
@@ -193,8 +192,8 @@ static func _split_safe_chunk(ch: Dictionary, maabb: AABB, max_hd: float, depth:
 		var c: float = (xfs[j] as Transform3D).origin.x if use_x else (xfs[j] as Transform3D).origin.z
 		mn = minf(mn, c); mx = maxf(mx, c)
 	var mid: float = 0.5 * (mn + mx); var cols: PackedColorArray = ch["cols"] as PackedColorArray; var cust: PackedFloat32Array = ch["customs"] as PackedFloat32Array
-	var la: Dictionary = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": bool(ch["has_col"])}
-	var ra: Dictionary = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": bool(ch["has_col"])}
+	var la: Dictionary = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": bool(ch["has_col"]), "bt": int(ch.get("bt", 1))}
+	var ra: Dictionary = {"xfs": [], "cols": PackedColorArray(), "customs": PackedFloat32Array(), "has_col": bool(ch["has_col"]), "bt": int(ch.get("bt", 1))}
 	for j: int in range(cnt):
 		var xf: Transform3D = xfs[j] as Transform3D; var c: float = xf.origin.x if use_x else xf.origin.z
 		var dst: Dictionary = la if ((c <= mid) if (mx - mn > 0.1) else (j < cnt / 2)) else ra
@@ -466,13 +465,14 @@ static func _match_rule_float(n: String, rules: Array) -> float:
 	for rl_v: Variant in rules:
 		if n.contains(str((rl_v as Array)[0])): return float((rl_v as Array)[1])
 	return -1.0
-static func _is_foliage_type(atype: String) -> bool: return atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("grass_") or atype.begins_with("forest_") or atype.contains("palm") or atype.contains("treeline")
+static func _is_foliage_type(atype: String) -> bool: return atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("grass_") or atype.begins_with("forest_") or atype.begins_with("foliage_vn_") or atype.contains("palm") or atype.contains("treeline")
 static func _is_building_type(atype: String) -> bool: return false if (atype.contains("parked_") or atype.begins_with("prop_") or _is_foliage_type(atype)) else _matches_any(atype, _Catalog.get_building_keywords())
 static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.get_no_collider_keywords())
-static func resolve_batch_shadow_mode(atype: String, shadow_tier: String) -> GeometryInstance3D.ShadowCastingSetting:
+static func resolve_batch_shadow_mode(atype: String, shadow_tier: String, belt_tier: int = 1) -> GeometryInstance3D.ShadowCastingSetting:
+	if belt_tier >= 2: return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var tier: String = shadow_tier.strip_edges().to_lower(); var k: String = atype.strip_edges().to_lower()
 	if (tier != "high" and tier != "medium") or k.is_empty() or _matches_any(k, SHADOW_NEVER_KEYWORDS): return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (k.begins_with("tree_") or k.contains("palm") or (tier == "high" and _matches_any(k, SHADOW_HIGH_KEYWORDS))) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (k.begins_with("tree_") or k.contains("palm") or _matches_any(k, SHADOW_BELT1_KEYWORDS)) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 static func _is_mirror_culled_batch(atype: String, vis_r: float) -> bool: return is_equal_approx(vis_r, VIS_RANGE_BELT3_M) or _matches_any(atype, MIRROR_CULLED_BATCH_KEYWORDS)
 static func _is_bridge_river_vis(n: String) -> bool: return _matches_any(n, _Catalog.get_bridge_river_vis_keywords())
 static func _resolve_hero_lod(kind: String) -> float:
@@ -487,12 +487,13 @@ static func _resolve_existing_glb_path(p: String) -> String:
 static func _resolve_vis_range(atype: String) -> float:
 	var ov: float = _match_rule_float(atype, _Catalog.get_vis_range_overrides())
 	if ov > 0.0: return ov
-	if atype.contains("highrise") or atype.contains("westbank_twin_towers"): return VIS_RANGE_HIGHRISE_M
+	if atype.contains("highrise") or atype.contains("westbank_twin_towers") or atype.contains("skyline_cluster"): return VIS_RANGE_HIGHRISE_M
+	if atype.contains("midrise_cluster") or atype.contains("kcn_vertical_silhouette"): return VIS_RANGE_MIDRISE_M
+	if atype.contains("river_reeds") or atype.contains("water_hyacinth"): return VIS_RANGE_FINE_ASSET_M
 	if _is_bridge_river_vis(atype): return VIS_RANGE_BRIDGE_RIVER_M
 	if atype.contains("belt3") or atype.contains("tower_crane") or atype.contains("jib_crane") or atype.contains("telecom_tower") or atype.contains("river_barge") or atype.contains("billboard_frame_bare"): return VIS_RANGE_BELT3_M
 	var br: float = _match_rule_float(atype, _Catalog.get_vis_range_batch_rules())
-	if br > 0.0: return br
-	return VIS_RANGE_FOREST_M if atype.contains("forest") else (VIS_RANGE_BUILDINGS_M if _is_building_type(atype) else (VIS_RANGE_TALL_ASSET_M if (atype.contains("tree") or atype.contains("palm") or atype.contains("billboard") or atype.contains("gantry") or atype.contains("pole")) else VIS_RANGE_FINE_ASSET_M))
+	return br if br > 0.0 else (VIS_RANGE_FOREST_M if atype.contains("forest") else (VIS_RANGE_BUILDINGS_M if _is_building_type(atype) else (VIS_RANGE_TALL_ASSET_M if (atype.contains("tree") or atype.contains("palm") or atype.contains("billboard") or atype.contains("gantry") or atype.contains("pole")) else VIS_RANGE_FINE_ASSET_M)))
 static func _set_node_lod(node: Node, range_end: float) -> void:
 	if not node.scene_file_path.is_empty(): node.scene_file_path = ""
 	if node is GeometryInstance3D: _Mats.configure_geometry_lod(node as GeometryInstance3D, range_end, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)

@@ -239,7 +239,7 @@ func sync_cockpit_day_fill(night_factor: float) -> void:
 		_cockpit_day_fill.light_energy = 0.0; _cockpit_day_fill.visible = false
 		return
 	var t: float = clampf((nf - 0.25) / maxf(GameConstants.NIGHT_SHADOW_OFF_THRESHOLD - 0.25, 0.001), 0.0, 1.0)
-	var fill_e: float = lerpf(0.28, 0.0, t)
+	var fill_e: float = lerpf(0.322, 0.0, t)
 	_cockpit_day_fill.light_energy = fill_e; _cockpit_day_fill.visible = (fill_e > 0.005)
 
 func setup_windshield_fx(physics: Node3D, bus_visual: Node3D) -> MeshInstance3D:

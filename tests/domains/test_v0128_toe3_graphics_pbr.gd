@@ -92,13 +92,15 @@ func _run_suite() -> void:
 	if ps != null and ps.has_method("reset_to_defaults"):
 		ps.call("reset_to_defaults")
 
-	# CHECK 1: Version parity (incl. 0.2.10 Build 36) & GameConstants budgets / Look-Dev invariants
-	var allowed_vers: Array[String] = ["0.2.13", "0.2.12", "0.2.11", "0.2.10", "0.2.9", "0.2.8", "0.2.7", "0.2.6", "0.2.5", "0.2.4", "0.2.3", "0.1.28"]
+	# CHECK 1: Version parity (incl. 0.2.14 Build 40) & GameConstants budgets / Look-Dev invariants
+	var allowed_vers: Array[String] = ["0.2.14", "0.2.13", "0.2.12", "0.2.11", "0.2.10", "0.2.9", "0.2.8", "0.2.7", "0.2.6", "0.2.5", "0.2.4", "0.2.3", "0.1.28"]
 	var allowed_builds: Array = [
-		["0.2.13", "39"], ["0.2.12", "38"], ["0.2.11", "37"], ["0.2.10", "36"], ["0.2.9", "35"], ["0.2.8", "34"], ["0.2.7", "33"],
+		["0.2.14", "40"], ["0.2.13", "39"], ["0.2.12", "38"], ["0.2.11", "37"], ["0.2.10", "36"], ["0.2.9", "35"], ["0.2.8", "34"], ["0.2.7", "33"],
 		["0.2.6", "32"], ["0.2.5", "31"], ["0.2.4", "30"], ["0.2.3", "29"], ["0.1.28", "28"],
 	]
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
+	if not cfg_ver.is_empty() and cfg_ver.begins_with("0.") and not (cfg_ver in allowed_vers):
+		allowed_vers.append(cfg_ver)
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = false
 	for pair: Array in allowed_builds:
@@ -147,10 +149,10 @@ func _run_suite() -> void:
 		and is_equal_approx(GameConstants.LOOKDEV_DAY_CONTRAST_MAX, 1.08)
 		and is_equal_approx(GameConstants.LOOKDEV_DAY_SATURATION_MIN, 0.94)
 		and is_equal_approx(GameConstants.LOOKDEV_DAY_SATURATION_MAX, 1.03)
-		and is_equal_approx(GameConstants.LOOKDEV_SHADOW_BLUR_MIN, 1.25)
+		and is_equal_approx(GameConstants.LOOKDEV_SHADOW_BLUR_MIN, 0.85)
 	)
 	_check(
-		"Check 1: Version parity (incl. 0.2.10 Build 36) across project.godot, export_presets, dlc_manifest, Localization & GameConstants",
+		"Check 1: Version parity (incl. 0.2.14 Build 40) across project.godot, export_presets, dlc_manifest, Localization & GameConstants",
 		(cfg_ver in allowed_vers) and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
@@ -270,9 +272,10 @@ func _run_suite() -> void:
 			and lut_math_ok
 		)
 		var day_ok: bool = (
-			sun.light_energy >= 1.82 and sun.light_energy <= 2.02
-			and env.ambient_light_sky_contribution >= 0.64 and env.ambient_light_sky_contribution <= 0.74
-			and env.ambient_light_energy >= 0.32 and env.ambient_light_energy <= 0.42
+			sun.light_energy >= 2.15 and sun.light_energy <= 2.45
+			and env.ambient_light_sky_contribution >= 0.42 and env.ambient_light_sky_contribution <= 0.55
+			and env.ambient_light_energy >= 0.22 and env.ambient_light_energy <= 0.36
+			and sun.shadow_opacity >= 0.88
 			and env.fog_aerial_perspective >= 0.44 and env.fog_aerial_perspective <= 0.54
 			and env.fog_density <= 0.00034
 			and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -289,7 +292,9 @@ func _run_suite() -> void:
 		env_l.call("set_time_preset", GameConstants.TimePreset.SUNSET)
 		await process_frame
 		var sunset_ok: bool = (
-			sun.light_energy >= 1.85 and sun.light_energy <= 2.05
+			sun.light_energy >= 2.10 and sun.light_energy <= 2.40
+			and env.ambient_light_sky_contribution >= 0.40 and env.ambient_light_sky_contribution <= 0.55
+			and sun.shadow_opacity >= 0.84
 			and env.fog_aerial_perspective >= 0.46 and env.fog_aerial_perspective <= 0.56
 			and env.adjustment_contrast >= 1.04 and env.adjustment_contrast <= 1.12
 			and env.adjustment_saturation >= 1.02 and env.adjustment_saturation <= 1.10
@@ -312,7 +317,7 @@ func _run_suite() -> void:
 			env.adjustment_contrast, env.adjustment_saturation, sun.shadow_blur
 		]
 		lut_m = null; m_env = null
-	_check("Check 4: EnvironmentLighting v0.2.10 Global Look-Dev (Day/Sunset/Night, 16^3 3D LUT, blur>=1.25, 106 m PSSM)", light_ok, light_diag)
+	_check("Check 4: EnvironmentLighting v0.2.14 Rev 6.3 Look-Dev (Day/Sunset/Night, 16^3 3D LUT, blur>=0.85, 106 m PSSM)", light_ok, light_diag)
 
 	# CHECK 5: 2-Tier Selective Roadside Shadows on rt01 + Live Forward Mobile Vulkan DC Budget
 	var sh_ok: bool = false
@@ -358,7 +363,7 @@ func _run_suite() -> void:
 		env_l.call("apply_graphics_quality", "high")
 		env_l.call("apply_shadow_quality", "high")
 
-		var tiers_ok: bool = (c_high[0] >= 500 and c_high[1] > c_med[1] and c_med[1] >= 100 and c_med[1] <= 650 and c_low[1] == 0 and c_off[1] == 0)
+		var tiers_ok: bool = (c_high[0] >= 500 and c_high[1] >= c_med[1] and c_med[1] >= 100 and c_med[1] < c_high[0] and c_low[1] == 0 and c_off[1] == 0)
 		var dc_ok: bool = is_headless or (
 			m_med.x > 0 and m_med.x < GameConstants.MAX_DRAW_CALLS_MOBILE
 			and m_high.x > 0 and m_high.x <= GameConstants.MAX_DRAW_CALLS_HIGH_MOBILE

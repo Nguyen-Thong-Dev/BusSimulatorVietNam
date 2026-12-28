@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.7 Forward Mobile Tiered)
+// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.14 Rev 6.3 Forward Mobile Tiered)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 // - Physical low grazing specular (dry_spec 0.26/0.24) eliminating silvery washout
 // - Procedural lane wheel-track rutting, polished bitumen sheen & warm curb-gutter dust
 // - Dual-mode vertex COLOR.a road-edge weathering (inverted: 1.0=clean, 0.55=curb gutter, 0.05=open shoulder)
+// - Weathered concrete yards (Med & High, 0 extra taps): 4.5 m irregular expansion-joint slabs,
+//   domain-warped oil/tire grime patches, hairline cracks (<35 m) & COLOR.a perimeter moss/dust
 // - quality_tier >= 2 (High): multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal
 // - quality_tier == 1 (Medium): 3-tap fast path (albedo + rough_puddle + normal) + procedural hash macro variation
 // - High-contrast porous wet darkening & crisp mirror puddles collecting in ruts
@@ -47,6 +49,7 @@ void fragment() {
 	float edge_dust = 0.0;
 	float gutter_m = 0.0;
 	float open_m = 0.0;
+	float lot_edge_m = 0.0;
 
 	// Incommensurate rotation matrices prevent harmonic grid beating against orthogonal UVs
 	mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
@@ -132,57 +135,100 @@ void fragment() {
 			alb = mix(alb, edge_blend_col, open_m * 0.68);
 		}
 	} else {
-		// Terminal concrete apron: multi-scale rotated macro anti-tiling on High (tier >= 2),
-		// procedural slab + patina variation on Medium (tier == 1, saves 4 texture taps)
-		if (quality_tier >= 2) {
-			float far_blend = smoothstep(22.0, 95.0, view_dist);
-			vec2 slab_uv = UV * 2.0;
-			vec2 slab_f = fract(slab_uv);
+		// Terminal & forecourt concrete apron (v0.2.14 Rev 6.3, +0 DC, +0 extra texture taps):
+		// Upgraded on BOTH High (tier >= 2) and Medium (tier == 1) with irregular 4.5 m expansion-joint
+		// slabs (slab_uv = UV * 1.22 matching 1/5.5 UV scale), domain-warped oil/tire grime patches,
+		// fine hairline concrete cracks (<35 m), and COLOR.a perimeter moss/dust weathering.
+		if (quality_tier >= 1) {
+			vec2 slab_uv = UV * 1.22;
+			vec2 slab_fw = fwidth(slab_uv);
+			float slab_fw_max = max(slab_fw.x, slab_fw.y);
+			float slab_lod_seam = 1.0 - smoothstep(0.06, 0.30, slab_fw_max);
+			float slab_lod_tone = 1.0 - smoothstep(0.18, 0.65, slab_fw_max);
+
+			// Staggered pour-lane transverse seams create irregular realistic 4.5 m slab layout
+			float row_shift = hash_slab(vec2(floor(slab_uv.y), 13.7)) * 0.48;
+			vec2 j_uv = vec2(slab_uv.x + row_shift, slab_uv.y);
+			vec2 slab_id = floor(j_uv);
+			vec2 slab_f = fract(j_uv);
 			float seam_d = min(min(slab_f.x, 1.0 - slab_f.x), min(slab_f.y, 1.0 - slab_f.y));
-			// Keep orthogonal expansion joints crisp while blending macro mottling across slab faces
+			float joint_jit = value_noise(slab_uv * 4.7 + vec2(2.1, 5.3));
+			float joint_line = (1.0 - smoothstep(0.004, 0.017, seam_d - joint_jit * 0.003)) * slab_lod_seam;
 			float slab_interior = smoothstep(0.014, 0.055, seam_d);
-			vec2 slab_fw = fwidth(slab_uv);
-			float slab_lod_fade = 1.0 - smoothstep(0.15, 0.55, max(slab_fw.x, slab_fw.y));
-			float slab_h = mix(0.5, hash_slab(floor(slab_uv)), slab_lod_fade);
+			float slab_h = hash_slab(slab_id);
+			float slab_tone = mix(1.0, mix(0.92, 1.06, slab_h), slab_lod_tone);
 
-			vec2 yard_uv_a = rot_a * UV * 0.13 + vec2(0.23, 0.61);
-			vec2 yard_uv_b = rot_b * UV * 0.053 + vec2(0.67, 0.19);
-			// Positive mip bias averages thin rotated seams in macro taps into smooth concrete mottling
-			vec3 alb_macro_a = texture(albedo_tex, yard_uv_a, 3.5).rgb;
-			vec3 alb_macro_b = texture(albedo_tex, yard_uv_b, 4.0).rgb;
-			vec3 rp_macro_a = texture(rough_puddle_tex, yard_uv_a * 1.15 + vec2(0.11, 0.37)).rgb;
-			vec3 rp_macro_b = texture(rough_puddle_tex, yard_uv_b * 1.35 + vec2(0.43, 0.17)).rgb;
+			float wear_a = 0.5;
+			float wear_b = 0.5;
+			if (quality_tier >= 2) {
+				float far_blend = smoothstep(22.0, 95.0, view_dist);
+				vec2 yard_uv_a = rot_a * UV * 0.13 + vec2(0.23, 0.61);
+				vec2 yard_uv_b = rot_b * UV * 0.053 + vec2(0.67, 0.19);
+				// Positive mip bias averages thin rotated seams in macro taps into smooth concrete mottling
+				vec3 alb_macro_a = texture(albedo_tex, yard_uv_a, 3.5).rgb;
+				vec3 alb_macro_b = texture(albedo_tex, yard_uv_b, 4.0).rgb;
+				vec3 rp_macro_a = texture(rough_puddle_tex, yard_uv_a * 1.15 + vec2(0.11, 0.37)).rgb;
+				vec3 rp_macro_b = texture(rough_puddle_tex, yard_uv_b * 1.35 + vec2(0.43, 0.17)).rgb;
 
-			float wear_a = clamp((rp_macro_a.b - 0.76) * 4.16, 0.0, 1.0);
-			float wear_b = clamp((rp_macro_b.b - 0.76) * 4.16, 0.0, 1.0);
-			float patina = mix(wear_a, wear_b, 0.45);
-			float rain_wash = mix(rp_macro_a.g, rp_macro_b.g, 0.50);
+				wear_a = clamp((rp_macro_a.b - 0.76) * 4.16, 0.0, 1.0);
+				wear_b = clamp((rp_macro_b.b - 0.76) * 4.16, 0.0, 1.0);
+				float patina = mix(wear_a, wear_b, 0.45);
+				float rain_wash = mix(rp_macro_a.g, rp_macro_b.g, 0.50);
 
-			vec3 alb_macro = mix(alb_macro_a, alb_macro_b, 0.44);
-			alb = mix(alb_primary, alb_macro, mix(0.24, 0.36, far_blend) * slab_interior);
+				vec3 alb_macro = mix(alb_macro_a, alb_macro_b, 0.44);
+				alb = mix(alb_primary, alb_macro, mix(0.22, 0.34, far_blend) * slab_interior);
+				alb *= mix(0.92, 1.06, patina) * mix(0.96, 1.04, rain_wash) * slab_tone;
+			} else {
+				vec2 yard_uv_a = rot_a * UV * 0.32 + vec2(0.23, 0.61);
+				vec2 yard_uv_b = rot_b * UV * 0.14 + vec2(0.67, 0.19);
+				wear_a = value_noise(yard_uv_a);
+				wear_b = value_noise(yard_uv_b);
+				float patina = mix(wear_a, wear_b, 0.45);
+				alb = alb_primary * mix(0.93, 1.05, patina) * slab_tone;
+			}
 
-			float tone_mod = mix(0.88, 1.10, patina) * mix(0.945, 1.05, rain_wash) * mix(0.955, 1.045, slab_h);
-			alb *= tone_mod;
-			// Subtle warm/cool cement batch shift per slab + broad depot sun-bleach
-			float warm_shift = (slab_h - 0.5) * 0.028 + (wear_b - 0.5) * 0.020;
+			// Crisp saw-cut concrete expansion joints
+			alb *= mix(1.0, 0.66, joint_line * mix(0.75, 1.0, joint_jit));
+
+			// Domain-warped oil & tire-scuff grime patches (0..22% darkening + warm/cool weathering)
+			vec2 grime_p = rot_a * UV * 0.42 + vec2(0.73, 0.19);
+			vec2 grime_warp = vec2(
+				value_noise(grime_p * 1.35 + vec2(4.1, 1.7)),
+				value_noise(grime_p * 1.35 + vec2(9.3, 6.2))
+			) - 0.5;
+			float grime_n1 = value_noise(grime_p + grime_warp * 1.15);
+			float grime_n2 = value_noise(rot_b * UV * 1.05 + grime_warp * 0.85 + vec2(2.7, 5.4));
+			float grime_mask = smoothstep(0.48, 0.82, grime_n1 * 0.62 + grime_n2 * 0.38);
+			alb *= mix(vec3(1.0), vec3(0.78, 0.77, 0.75), grime_mask);
+
+			// Subtle warm/cool cement batch shift per slab + broad depot weathering
+			float warm_shift = (slab_h - 0.5) * 0.024 * slab_lod_tone + (wear_b - 0.5) * 0.018 + (grime_n2 - 0.5) * 0.022;
 			alb *= vec3(1.0 + warm_shift, 1.0 + warm_shift * 0.35, 1.0 - warm_shift * 0.85);
-			macro_rough_delta = (wear_a - 0.5) * 0.070 + (wear_b - 0.5) * 0.050 + (slab_h - 0.5) * 0.035;
-		} else if (quality_tier == 1) {
-			vec2 slab_uv = UV * 2.0;
-			vec2 slab_fw = fwidth(slab_uv);
-			float slab_lod_fade = 1.0 - smoothstep(0.15, 0.55, max(slab_fw.x, slab_fw.y));
-			float slab_h = mix(0.5, hash_slab(floor(slab_uv)), slab_lod_fade);
-			vec2 yard_uv_a = rot_a * UV * 0.32 + vec2(0.23, 0.61);
-			vec2 yard_uv_b = rot_b * UV * 0.14 + vec2(0.67, 0.19);
-			float wear_a = value_noise(yard_uv_a);
-			float wear_b = value_noise(yard_uv_b);
-			float patina = mix(wear_a, wear_b, 0.45);
+			macro_rough_delta = (wear_a - 0.5) * 0.062 + (wear_b - 0.5) * 0.044 + (slab_h - 0.5) * 0.032 * slab_lod_tone + joint_line * 0.08 + grime_mask * 0.035;
 
-			float tone_mod = mix(0.90, 1.09, patina) * mix(0.955, 1.045, slab_h);
-			alb = alb_primary * tone_mod;
-			float warm_shift = (slab_h - 0.5) * 0.028 + (wear_b - 0.5) * 0.020;
-			alb *= vec3(1.0 + warm_shift, 1.0 + warm_shift * 0.35, 1.0 - warm_shift * 0.85);
-			macro_rough_delta = (wear_a - 0.5) * 0.065 + (wear_b - 0.5) * 0.045 + (slab_h - 0.5) * 0.035;
+			// Fine hairline concrete cracks (value_noise ridge near 0.5, smoothly faded beyond 35 m)
+			float crack_lod = 1.0 - smoothstep(14.0, 35.0, view_dist);
+			if (crack_lod > 0.01) {
+				vec2 cr_uv = rot_b * UV * 1.85 + grime_warp * 0.48 + vec2(3.1, 7.9);
+				float cr_n = value_noise(cr_uv);
+				float cr_ridge = 1.0 - smoothstep(0.008, 0.036, abs(cr_n - 0.5));
+				float cr_gate = smoothstep(0.54, 0.76, value_noise(rot_a * UV * 0.55 + vec2(6.4, 2.3)));
+				float crack_mask = cr_ridge * cr_gate * crack_lod;
+				alb *= mix(1.0, 0.68, crack_mask);
+				macro_rough_delta += crack_mask * 0.08;
+			}
+
+			// Perimeter edge moss & dust weathering driven by inverted COLOR.a
+			// (1.0 = clean interior, 0.15 = outer paved_lot perimeter from UrbanGroundLotMesher)
+			float raw_lot_edge = clamp(1.0 - COLOR.a, 0.0, 1.0);
+			if (raw_lot_edge > 0.01) {
+				float le_n1 = value_noise(rot_a * UV * 1.15 + vec2(1.9, 4.3));
+				float le_n2 = value_noise(rot_b * UV * 2.80 + vec2(7.1, 2.6));
+				float le_noise = mix(le_n1, le_n2, 0.40);
+				lot_edge_m = smoothstep(0.18, 0.82, raw_lot_edge + (le_noise - 0.5) * 0.28);
+				vec3 edge_moss_dust = vec3(0.11, 0.11, 0.08) * mix(0.86, 1.14, le_n2);
+				alb = mix(alb, edge_moss_dust, lot_edge_m * 0.78);
+			}
 		}
 	}
 
@@ -205,6 +251,9 @@ void fragment() {
 		} else {
 			puddle_w = smoothstep(0.46, 0.68, rp.g) * w_clamped;
 		}
+		if (is_concrete_yard >= 0.5 && lot_edge_m > 0.001) {
+			puddle_w *= (1.0 - lot_edge_m * 0.65);
+		}
 	}
 
 	// Deep porous wet bitumen/concrete darkening (zero milky washed-out wet road)
@@ -220,6 +269,8 @@ void fragment() {
 		dry_rough = mix(dry_rough, track_rough, track_mask);
 		dry_rough = mix(dry_rough, 0.90, clamp(edge_dust * 0.75 + gutter_m * 0.65, 0.0, 1.0));
 		dry_rough = mix(dry_rough, 0.92, open_m * 0.85);
+	} else {
+		dry_rough = mix(dry_rough, 0.92, lot_edge_m * 0.88);
 	}
 	float rough_norm = clamp((dry_rough - 0.58) / 0.32, 0.0, 1.0);
 	float wet_damp_rough = mix(0.20, 0.32, rough_norm);
@@ -231,7 +282,7 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = final_rough;
 	float dry_spec = mix(0.26, 0.24, is_yard);
-	dry_spec = mix(dry_spec, 0.12, open_m * 0.65);
+	dry_spec = mix(dry_spec, 0.12, max(open_m * 0.65, lot_edge_m * 0.60));
 	float damp_spec = mix(dry_spec, 0.56, w_clamped);
 	SPECULAR = mix(damp_spec, 0.88, puddle_w);
 

@@ -337,7 +337,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		(cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
+		(cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -451,10 +451,10 @@ func _run_all() -> void:
 	var day_env_ok: bool = (
 		env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and env.ambient_light_sky_contribution >= 0.45
-		and env.ambient_light_sky_contribution <= 0.72
+		and env.ambient_light_sky_contribution >= 0.42
+		and env.ambient_light_sky_contribution <= 0.65
 		and day_amb_neutral_ok
-		and env.ambient_light_energy >= 0.24
+		and env.ambient_light_energy >= 0.22
 		and env.ambient_light_energy <= 0.46
 		and env.fog_enabled
 		and env.fog_aerial_perspective >= 0.35
@@ -466,7 +466,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2a: DAY (high) AgX, Crisp Sky+Fill Ambient (sky_c [0.45..0.72], neutral-cool color, energy [0.24..0.46]), Fog AP [0.35..0.65], Look-Dev Adjustments, Screen Glow",
+		"Check 2a: DAY (high) AgX, Crisp Sky+Fill Ambient (sky_c [0.42..0.65], neutral-cool color, energy [0.22..0.46]), Fog AP [0.35..0.65], Look-Dev Adjustments, Screen Glow",
 		day_env_ok,
 		"tm=%d amb_src=%d sky_c=%.2f amb_col=(%.2f,%.2f,%.2f) amb_e=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -528,8 +528,8 @@ func _run_all() -> void:
 	var sunset_ok: bool = (
 		env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and env.ambient_light_sky_contribution >= 0.55
-		and env.ambient_light_sky_contribution <= 0.75
+		and env.ambient_light_sky_contribution >= 0.42
+		and env.ambient_light_sky_contribution <= 0.65
 		and env.fog_enabled
 		and env.fog_aerial_perspective >= 0.40
 		and env.fog_aerial_perspective <= 0.65
@@ -540,7 +540,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2c: SUNSET AgX, Sky Ambient (sky_c [0.55..0.75]), Fog AP [0.40..0.65], Adjustments>=1.05, Screen Glow",
+		"Check 2c: SUNSET AgX, Sky Ambient (sky_c [0.42..0.65]), Fog AP [0.40..0.65], Adjustments>=1.05, Screen Glow",
 		sunset_ok,
 		"tm=%d amb_src=%d sky_c=%.2f fog=%s ap=%.2f adj=%s c=%.2f s=%.2f glow=%s/%d i=%.2f b=%.3f thr=%.2f" % [
 			env.tonemap_mode, env.ambient_light_source, env.ambient_light_sky_contribution,
@@ -616,8 +616,8 @@ func _run_all() -> void:
 		wet_active
 		and env.tonemap_mode == Environment.TONE_MAPPER_AGX
 		and env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
-		and env.ambient_light_sky_contribution >= 0.45
-		and env.ambient_light_sky_contribution <= 0.72
+		and env.ambient_light_sky_contribution >= 0.42
+		and env.ambient_light_sky_contribution <= 0.65
 		and env.fog_enabled
 		and env.fog_aerial_perspective >= 0.35
 		and env.fog_aerial_perspective <= 0.65
@@ -628,7 +628,7 @@ func _run_all() -> void:
 		and _env_has_heavy_postfx_disabled(env)
 	)
 	_check(
-		"Check 2f: wet_after_rain preserves AgX, Balanced Sky Ambient [0.45..0.72], Fog AP [0.35..0.65], Adjustments & Screen Glow",
+		"Check 2f: wet_after_rain preserves AgX, Balanced Sky Ambient [0.42..0.65], Fog AP [0.35..0.65], Adjustments & Screen Glow",
 		wet_env_ok,
 		"wet=%s tm=%d sky_c=%.2f fog=%s ap=%.2f c=%.2f s=%.2f glow=%s" % [
 			str(wet_active), env.tonemap_mode, env.ambient_light_sky_contribution,

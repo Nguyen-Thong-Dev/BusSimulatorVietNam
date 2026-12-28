@@ -10,7 +10,7 @@ extends RefCounted
 
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
-const _RoadGraph := preload("res://world/map/RoadGraph.gd")
+const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Revetments := preload("res://world/map/RiverbankRevetmentBuilder.gd")
 
 const DEFAULT_BRIDGE_GLB: String = ""; const DEFAULT_WATER_Y_M: float = 1.8
 const ALLUVIAL_TINT: Color = Color(0.24, 0.28, 0.20, 0.0); const TURQUOISE_TINT: Color = Color(0.11, 0.36, 0.40, 0.0)
@@ -23,10 +23,11 @@ const ABUTMENT_FLARE_RAD: float = 0.55850536 # 32 deg
 func build_rivers_and_bridges(
 	parent: Node3D, sector_id: String, sector_data: Dictionary,
 	road_graph: _RoadGraph, road_mats: _Mats, mat_river_water: Material,
-	out_lamps: PackedVector3Array, stats: Dictionary
+	out_lamps: PackedVector3Array, stats: Dictionary, dem_mesher: RefCounted = null
 ) -> PackedVector3Array:
 	var root_node: Node3D = Node3D.new(); root_node.name = "RiversAndBridges"; parent.add_child(root_node)
 	_build_river_water_meshes(root_node, sector_data, mat_river_water, stats)
+	var rev_b: _Revetments = _Revetments.new(); rev_b.build_revetments(root_node, sector_id, sector_data, road_graph, road_mats, stats, dem_mesher)
 	return _build_bridges(root_node, sector_id, sector_data, road_graph, road_mats, out_lamps, stats)
 
 

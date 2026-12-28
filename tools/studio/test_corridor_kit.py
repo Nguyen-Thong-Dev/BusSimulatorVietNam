@@ -29,6 +29,7 @@ for _p in (MAP_PIPELINE_DIR, CI_DIR):
 
 import corridor_kit  # noqa: E402
 from corridor_kit import (  # noqa: E402
+    BELT23_FOOTPRINTS,
     CorridorFrame,
     FacadeDiversityTracker,
     KmSlice,
@@ -39,7 +40,9 @@ from corridor_kit import (  # noqa: E402
     build_km_survey_evidence,
     build_open_lot_horizon_breakers,
     compute_sha256,
+    fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
+    fill_belt25_verticality,
     load_sector_prefix_and_strip_frontier,
     make_natural_horizon_berm_fn,
     make_qcvn_traffic_light,
@@ -51,6 +54,8 @@ from corridor_kit import (  # noqa: E402
     place_organic_foliage,
     place_real_footprints,
     point_in_polygon_xz,
+    scatter_riverbank_reeds,
+    scatter_vn_street_clutter,
     sync_route_manifests,
     validate_sector_payload,
     verify_qcvn_traffic_lights,
@@ -382,6 +387,133 @@ def test_scenery_module() -> None:
         and lu_clear_ok
         and open_obb_overlaps == 0,
         f"l1={len(groves_l1)} l2={len(groves_l2)} lu={len(open_res['landuse_zones'])} fences={len(open_res['buildings'])} pylons={len(open_res['props'])} ov={open_obb_overlaps}",
+    )
+
+    # ADR-0008 Rev 6.3 Stage-14 footprints + 4 reusable visual-realism helpers
+    stage14_expected = {
+        "kit_vn_shophouse_row_3u_a", "kit_vn_shophouse_row_3u_b", "kit_vn_shophouse_row_4u_low",
+        "prop_vn_sidewalk_clutter_pots", "prop_vn_sidewalk_awning_stall",
+        "prop_vn_rooftop_tank_ac_cluster", "prop_vn_yard_guard_booth_cones",
+        "foliage_vn_river_reeds_clump", "foliage_vn_water_hyacinth_patch",
+        "kit_vn_midrise_cluster_6f", "kit_vn_skyline_cluster_15f", "kit_vn_kcn_vertical_silhouette",
+    }
+    check(
+        "BELT23_FOOTPRINTS registers all 12 Rev 6.3 stage-14 asset footprints",
+        stage14_expected.issubset(set(BELT23_FOOTPRINTS.keys())),
+        f"matched={len(stage14_expected & set(BELT23_FOOTPRINTS.keys()))}/12",
+    )
+
+    # (1) fill_belt1_contiguous_frontage
+    iz_test = [{"id": "iz_fuel_test", "kind": "fuel", "pos": [26.0, 16.2, -100.0]}]
+    b1_obbs: list = []
+    b1_rows = fill_belt1_contiguous_frontage(
+        cor, ridx23, b1_obbs, random.Random(303), s_range=(8010.0, 8390.0),
+        lat_range=(22.0, 34.0), step_m=30.0, max_count=12,
+        river_polygons=river_specs, interact_zones=iz_test,
+    )
+    b1_face_ok = all(
+        # +Z = (sin(yaw), cos(yaw)) must point toward road (-side, 0) on straight -Z corridor!
+        math.sin(it["yaw_rad"]) * (-1.0 if it["lateral_m"] > 0 else 1.0) >= 0.99
+        for it in b1_rows
+    )
+    b1_clear_ok = all(
+        it["belt"] == 1
+        and it["use_detail_normal"] is True
+        and len(it["tint_rgb"]) == 3
+        and ridx23.min_sidewalk_clearance(it["pos"][0], it["pos"][2]) >= 1.0
+        and not point_in_polygon_xz(it["pos"][0], it["pos"][2], river_poly)
+        and math.hypot(it["pos"][0] - 26.0, it["pos"][2] - (-100.0)) >= 20.0
+        for it in b1_rows
+    )
+    b1_ov = sum(1 for i in range(len(b1_obbs)) for j in range(i + 1, len(b1_obbs)) if obb_overlap_sat(b1_obbs[i], b1_obbs[j], pad=0.0))
+    check(
+        "fill_belt1_contiguous_frontage places road-facing Belt-1 shophouse rows with 0 collisions",
+        len(b1_rows) >= 6 and b1_face_ok and b1_clear_ok and b1_ov == 0,
+        f"rows={len(b1_rows)} face_ok={b1_face_ok} ov={b1_ov}",
+    )
+
+    # (2) scatter_vn_street_clutter (sidewalk pots/awnings + flat rooftop tank/AC + yard guard booth w/ POI guard)
+    yard_cands = [
+        {"asset": "prop_vn_yard_guard_booth_cones", "s_m": 8100.0, "lat_m": 26.0},   # inside iz_fuel_test -> rejected!
+        {"asset": "prop_vn_yard_guard_booth_cones", "s_m": 8040.0, "lat_m": -42.0},  # clean forecourt -> placed!
+    ]
+    clutter = scatter_vn_street_clutter(
+        cor, ridx23, b1_rows, random.Random(404), s_range=(8010.0, 8390.0),
+        interact_zones=iz_test, river_polygons=river_specs, placed_obbs=list(b1_obbs),
+        yard_spots=yard_cands, max_sidewalk=10, max_rooftop=10, min_road_gap=1.9, min_interact_gap=16.0,
+    )
+    sw_items = [c for c in clutter if c["asset"] in ("prop_vn_sidewalk_clutter_pots", "prop_vn_sidewalk_awning_stall")]
+    rf_items = [c for c in clutter if c["asset"] == "prop_vn_rooftop_tank_ac_cluster"]
+    yd_items = [c for c in clutter if c["asset"] == "prop_vn_yard_guard_booth_cones"]
+    clutter_clear_ok = all(
+        (c["asset"] == "prop_vn_rooftop_tank_ac_cluster" and c["pos"][1] >= 22.0)
+        or (
+            ridx23.min_clearance(c["pos"][0], c["pos"][2]) >= 1.85
+            and math.hypot(c["pos"][0] - 26.0, c["pos"][2] - (-100.0)) >= 16.0
+        )
+        for c in clutter
+    )
+    check(
+        "scatter_vn_street_clutter emits sidewalk, rooftop & yard props while rejecting POI conflicts",
+        len(sw_items) >= 2 and len(rf_items) >= 4 and len(yd_items) == 1 and clutter_clear_ok,
+        f"sw={len(sw_items)} roof={len(rf_items)} yard={len(yd_items)}",
+    )
+
+    # (3) scatter_riverbank_reeds (bank toes + floating water hyacinth, skipping flat_terrace quays & bridges)
+    stream_poly = [(-160.0, -310.0), (160.0, -310.0), (160.0, -345.0), (-160.0, -345.0)]
+    stream_spec = [{"id": "stream_test", "bank_style": "mossy_rip_rap", "water_y_m": 10.6, "points_xz": [[x, z] for x, z in stream_poly]}]
+    quay_lots = [{"id": "quay_test", "flat_terrace": True, "points_xz": [[-160.0, -308.0], [-40.0, -308.0], [-40.0, -280.0], [-160.0, -280.0]]}]
+    reed_fol = scatter_riverbank_reeds(
+        cor, ridx23, stream_spec, random.Random(505), paved_lots=quay_lots,
+        default_water_y=10.6, max_road_dist_m=150.0, reed_step_m=9.0, hyacinth_step_m=12.0,
+    )
+    reeds = [f for f in reed_fol if f["asset"] == "foliage_vn_river_reeds_clump"]
+    hyas = [f for f in reed_fol if f["asset"] == "foliage_vn_water_hyacinth_patch"]
+    reeds_ok = all(
+        10.50 <= f["pos"][1] <= 10.90
+        and not point_in_polygon_xz(f["pos"][0], f["pos"][2], stream_poly)
+        and not (-162.0 <= f["pos"][0] <= -38.0 and -310.5 <= f["pos"][2] <= -279.0)
+        and ridx23.min_sidewalk_clearance(f["pos"][0], f["pos"][2]) >= 2.0
+        for f in reeds
+    )
+    hyas_ok = all(
+        abs(f["pos"][1] - 10.58) <= 0.02
+        and point_in_polygon_xz(f["pos"][0], f["pos"][2], stream_poly)
+        and ridx23.min_sidewalk_clearance(f["pos"][0], f["pos"][2]) >= 2.5
+        for f in hyas
+    )
+    check(
+        "scatter_riverbank_reeds places bank reeds & water hyacinth while skipping quays & bridges",
+        len(reeds) >= 8 and len(hyas) >= 6 and reeds_ok and hyas_ok,
+        f"reeds={len(reeds)} hyacinth={len(hyas)}",
+    )
+
+    # (4) fill_belt25_verticality (108-330 m staggered urban/KCN vertical clusters, belt=3)
+    v_obbs: list = []
+    v_cor = CorridorFrame.from_straight(8000.0, 9600.0, (0.0, 16.0, 0.0), 0.0, vp.y_at)
+    v_main = {"id": "ml_vert", "width_m": 22.6, "profile": "express_6lane", "is_mainline": True, "control_points": [[0.0, 16.0, 0.0, 0.0], [0.0, 16.8, -1600.0, 0.0]]}
+    v_ridx = RoadClearanceIndex([v_main], [], [])
+    v_items = fill_belt25_verticality(
+        v_cor, v_ridx, v_obbs, random.Random(606), s_range=(8040.0, 9560.0),
+        zone_mode="mixed", step_m=220.0, max_count=12, river_polygons=river_specs,
+    )
+    v_assets = {it["asset"] for it in v_items}
+    v_ok = all(
+        it["belt"] == 3
+        and abs(it["lateral_m"]) >= 105.0
+        and 0.90 <= it["scale"][0] <= 1.15
+        and v_ridx.min_clearance(it["pos"][0], it["pos"][2]) >= 8.0
+        and not point_in_polygon_xz(it["pos"][0], it["pos"][2], river_poly)
+        for it in v_items
+    )
+    v_ov = sum(1 for i in range(len(v_obbs)) for j in range(i + 1, len(v_obbs)) if obb_overlap_sat(v_obbs[i], v_obbs[j], pad=0.0))
+    check(
+        "fill_belt25_verticality places staggered 3D midrise/skyline/KCN clusters (>=105m, belt=3, 0 overlap)",
+        len(v_items) >= 8
+        and {"kit_vn_midrise_cluster_6f", "kit_vn_skyline_cluster_15f", "kit_vn_kcn_vertical_silhouette"}.issubset(v_assets)
+        and v_ok
+        and v_ov == 0,
+        f"clusters={len(v_items)} types={len(v_assets)} ov={v_ov}",
     )
 
 

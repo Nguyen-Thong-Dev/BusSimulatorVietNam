@@ -206,7 +206,7 @@ func _run_all() -> void:
 
 	_check(
 		"Check 1a: project.godot version >= 0.1.28/0.2.x, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		(cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		(cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +481,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = ((cfg_ver == "0.2.13" and splash_sub_txt.contains("v0.2.13")) or (cfg_ver == "0.2.12" and splash_sub_txt.contains("v0.2.12")) or (cfg_ver == "0.2.11" and splash_sub_txt.contains("v0.2.11")) or (cfg_ver == "0.2.10" and splash_sub_txt.contains("v0.2.10")) or (cfg_ver == "0.2.9" and splash_sub_txt.contains("v0.2.9")) or (cfg_ver == "0.2.8" and splash_sub_txt.contains("v0.2.8")) or (cfg_ver == "0.2.7" and splash_sub_txt.contains("v0.2.8") or splash_sub_txt.contains("v0.2.7")) or (cfg_ver == "0.2.6" and splash_sub_txt.contains("v0.2.6")) or (cfg_ver == "0.2.5" and splash_sub_txt.contains("v0.2.5")) or (cfg_ver == "0.2.4" and splash_sub_txt.contains("v0.2.4")) or (cfg_ver == "0.2.3" and splash_sub_txt.contains("v0.2.3")) or (cfg_ver == "0.1.28" and splash_sub_txt.contains("v0.1.28")) or (cfg_ver == "0.2.2" and splash_sub_txt.contains("v0.2.2")) or (cfg_ver == "0.2.1" and splash_sub_txt.contains("v0.2.1")) or (cfg_ver == "0.2.0" and splash_sub_txt.contains("v0.2.0")))
+				splash_sub_ok = ((cfg_ver == "0.2.14" and splash_sub_txt.contains("v0.2.14")) or (cfg_ver == "0.2.13" and splash_sub_txt.contains("v0.2.13")) or (cfg_ver == "0.2.12" and splash_sub_txt.contains("v0.2.12")) or (cfg_ver == "0.2.11" and splash_sub_txt.contains("v0.2.11")) or (cfg_ver == "0.2.10" and splash_sub_txt.contains("v0.2.10")) or (cfg_ver == "0.2.9" and splash_sub_txt.contains("v0.2.9")) or (cfg_ver == "0.2.8" and splash_sub_txt.contains("v0.2.8")) or (cfg_ver == "0.2.7" and splash_sub_txt.contains("v0.2.8") or splash_sub_txt.contains("v0.2.7")) or (cfg_ver == "0.2.6" and splash_sub_txt.contains("v0.2.6")) or (cfg_ver == "0.2.5" and splash_sub_txt.contains("v0.2.5")) or (cfg_ver == "0.2.4" and splash_sub_txt.contains("v0.2.4")) or (cfg_ver == "0.2.3" and splash_sub_txt.contains("v0.2.3")) or (cfg_ver == "0.1.28" and splash_sub_txt.contains("v0.1.28")) or (cfg_ver == "0.2.2" and splash_sub_txt.contains("v0.2.2")) or (cfg_ver == "0.2.1" and splash_sub_txt.contains("v0.2.1")) or (cfg_ver == "0.2.0" and splash_sub_txt.contains("v0.2.0")))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")

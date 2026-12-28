@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.13 29th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.14 30th suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -57,6 +57,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg02b_km03_tam_hiep.gd",
     "tests/domains/test_seg02b_km04_amata.gd",
     "tests/domains/test_seg02b_km05_dau_giay.gd",
+    "tests/domains/test_v0214_visual_realism_rev63.gd",
 )
 
 SUITE_LABELS = {
@@ -89,6 +90,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg02b_km03_tam_hiep.gd": "Domain: v0.2.11 seg_02b Km 03 Ham Chui & Vong Xoay Tam Hiep",
     "tests/domains/test_seg02b_km04_amata.gd": "Domain: v0.2.12 seg_02b Km 04 Nga Tu Amata & Cong KCN Amata",
     "tests/domains/test_seg02b_km05_dau_giay.gd": "Domain: v0.2.13 seg_02b Km 05 BOT Trang Bom & Nga Tu Dau Giay -> QL.20",
+    "tests/domains/test_v0214_visual_realism_rev63.gd": "Domain: v0.2.14 ADR-0008 Rev 6.3 Visual Realism, Belt-1 Shadows & Riverbanks",
 }
 
 MAP_SCALING_SUITES = (
@@ -102,6 +104,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg02b_km03_tam_hiep.gd",
     "tests/domains/test_seg02b_km04_amata.gd",
     "tests/domains/test_seg02b_km05_dau_giay.gd",
+    "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -112,6 +115,7 @@ ROAD_LEGACY_SUITES = (
     "tests/domains/test_v024_seamless_terrain_junctions.gd",
     "tests/domains/test_v025_mobile_perf_lighting.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
+    "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -150,6 +154,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_v0122_settings_daynight_dlc.gd",
     "tests/domains/test_v0128_toe3_graphics_pbr.gd",
     "tests/domains/test_v025_mobile_perf_lighting.gd",
+    "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

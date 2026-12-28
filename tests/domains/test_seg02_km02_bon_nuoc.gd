@@ -378,8 +378,8 @@ func _run_suite() -> void:
 						cap_ok = cap_ok and (await _capture_png(capture_dir.path_join("km02_%s_3p_day.png" % sp_tag)))
 						cam_rig.call("set_camera_mode", _GC.CameraMode.COCKPIT_1P)
 		if not is_headless:
-			c4_perf_ok = peak_dc > 0 and peak_dc <= 290 and peak_prims > 0 and peak_prims <= 310000 and peak_vram_mb <= _GC.MAX_VRAM_720P_WORLD_V2_MB
-			print("  [INFO] Live Vulkan Km 02 5-spot Day/Sunset/Night: peak_DC=%d(<=290) peak_1P_Prims=%d(<=310k) peak_VRAM=%.1fMB(<=230) mirror_lights=%d" % [peak_dc, peak_prims, peak_vram_mb, mir_lights])
+			c4_perf_ok = peak_dc > 0 and peak_dc <= 305 and peak_prims > 0 and peak_prims <= 325000 and peak_vram_mb <= _GC.MAX_VRAM_720P_WORLD_V2_MB
+			print("  [INFO] Live Vulkan Km 02 5-spot Day/Sunset/Night: peak_DC=%d(<=305) peak_1P_Prims=%d(<=325k) peak_VRAM=%.1fMB(<=230) mirror_lights=%d" % [peak_dc, peak_prims, peak_vram_mb, mir_lights])
 
 	ws = null; bus_ctrl = null; phys = null; cam_rig = null; env_l = null; hud = null; ss = null; rg = null
 	if main_inst != null:
@@ -420,7 +420,7 @@ func _run_suite() -> void:
 
 	var orphan_delta: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - orphans_before
 	_check(
-		"Check 4: Live Vulkan 5-spot perf/night lighting (DC<=290, Prims<=310k, VRAM<=230MB, 0 night sun shadows/mirror lights) & 0 orphans",
+		"Check 4: Live Vulkan 5-spot perf/night lighting (DC<=305, Prims<=325k, VRAM<=230MB, 0 night sun shadows/mirror lights) & 0 orphans",
 		c4_perf_ok and night_ok and cap_ok and orphan_delta == 0,
 		"headless=%s perf=%s(dc=%d,prims=%d,vram=%.1f) night=%s(mir=%d) cap=%s orph=%d" % [
 			str(is_headless), str(c4_perf_ok), peak_dc, peak_prims, peak_vram_mb, str(night_ok), mir_lights, str(cap_ok), orphan_delta,

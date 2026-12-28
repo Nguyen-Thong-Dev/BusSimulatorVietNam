@@ -12,13 +12,13 @@ const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _SectorBuilde
 const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd"); const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
 const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 
-const FOCUS_MIN_DIST_SQ: float = 36.0; const NEIGHBOR_PRELOAD_DIST_M: float = 1150.0; const NEIGHBOR_UNLOAD_DIST_M: float = 1350.0
+const FOCUS_MIN_DIST_SQ: float = 36.0; const NEIGHBOR_PRELOAD_DIST_M: float = 1150.0; const NEIGHBOR_UNLOAD_DIST_M: float = 1350.0; const CROSS_SECTOR_RETIRE_FRAMES: int = 4
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const MAT_COUNTDOWN_NAME: String = "mat_traffic_countdown_live"
 
 var route_world_offset: Vector3 = Vector3.ZERO
 var _route_id: String = ""; var _force_procedural: bool = false; var _active_zone_id: String = ""
 var _active_sector_id: String = ""; var _active_sector_idx: int = -1; var _active_s_m: float = 0.0; var _has_focus_s: bool = false
-var _shadow_mode: String = "high"; var _shadow_tier: String = "high"; var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
+var _shadow_mode: String = "high"; var _shadow_tier: String = "high"; var _last_focus_pos: Vector3 = Vector3(INF, INF, INF); var _deferred_mount_sid: String = ""; var _vram_retire_frames: int = 0
 
 var _road_graph: _RoadGraph = _RoadGraph.new(); var _road_mats: _Mats = _Mats.new()
 var _sector_builder: _SectorBuilder = _SectorBuilder.new(); var _map_mats: Dictionary = {}
@@ -33,6 +33,14 @@ func _ready() -> void: _ensure_containers()
 func _exit_tree() -> void: _clear_state(false)
 
 func _process(_delta: float) -> void:
+	if _vram_retire_frames > 0:
+		_vram_retire_frames -= 1
+		if _vram_retire_frames > 0: return
+		if not _deferred_mount_sid.is_empty():
+			var dsid: String = _deferred_mount_sid; _deferred_mount_sid = ""
+			if _is_sector_in_window(dsid) and not _loaded_sectors.has(dsid) and _mount_sector_sync(dsid):
+				_request_window_neighbors(_active_sector_idx); _enforce_window_limit(); _rebuild_combined_lamps(); _refresh_pooled_lamps()
+			_emit_sector_changed()
 	if _pending_loads.is_empty(): return
 	var done_ids: Array[String] = []; var fail_ids: Array[String] = []
 	for sid_v: Variant in _pending_loads.keys():
@@ -95,11 +103,20 @@ func update_focus_position(world_pos: Vector3, force: bool = false) -> void:
 	if target_idx < 0: target_idx = 0; target_sid = _road_graph.get_sector_ids()[0]
 	var switched: bool = (target_idx != _active_sector_idx) or (not _loaded_sectors.has(target_sid))
 	_active_sector_idx = target_idx; _active_sector_id = target_sid
-	var changed: bool = _unload_out_of_window_sectors() or switched
-	if not _loaded_sectors.has(target_sid) and _mount_sector_sync(target_sid): changed = true
-	if _request_window_neighbors(target_idx): changed = true
-	if changed:
-		_enforce_window_limit(); _rebuild_combined_lamps(); _emit_sector_changed()
+	var unloaded: bool = _unload_out_of_window_sectors()
+	var changed: bool = unloaded or switched
+	var deferred: bool = false
+	if not _loaded_sectors.has(target_sid):
+		if (unloaded or _vram_retire_frames > 0) and (not _force_procedural) and (not DisplayServer.get_name().to_lower().contains("headless")):
+			if unloaded: _vram_retire_frames = CROSS_SECTOR_RETIRE_FRAMES
+			_deferred_mount_sid = target_sid; deferred = true; changed = true
+		else:
+			_deferred_mount_sid = ""; _vram_retire_frames = 0
+			if _mount_sector_sync(target_sid): changed = true
+	else:
+		_deferred_mount_sid = ""; _vram_retire_frames = 0
+	if not deferred and _request_window_neighbors(target_idx): changed = true
+	if changed: _enforce_window_limit(); _rebuild_combined_lamps(); _emit_sector_changed()
 	_refresh_pooled_lamps(); _sync_far_horizon_rings()
 
 func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
@@ -120,7 +137,6 @@ func reset_world_origin() -> Vector3:
 	_apply_origin_offset_uniforms(); _sync_far_horizon_rings()
 	return delta
 
-
 func get_route_world_offset() -> Vector3: return route_world_offset
 func get_wetness() -> float: return _road_mats.get_wetness()
 func get_draw_distance_mode() -> String: return _road_mats.get_draw_distance_mode()
@@ -132,39 +148,24 @@ func get_loaded_sector_ids() -> PackedStringArray: return PackedStringArray(_loa
 func get_road_graph() -> RefCounted: return _road_graph
 
 static func resolve_effective_shadow_tier(graphics_quality: String, shadow_mode: String) -> String:
-	var gq: String = graphics_quality.strip_edges().to_lower()
-	var sm: String = shadow_mode.strip_edges().to_lower()
-	if sm == "off" or sm == "low" or gq == "low": return "low"
-	if gq == "medium" or sm == "medium": return "medium"
-	return "high"
-
-func set_wetness(wet: float) -> void:
-	_road_mats.set_wetness(wet); _apply_all_material_uniforms()
-
-func set_graphics_quality(quality: String) -> void:
-	_road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows(); _refresh_pooled_lamps()
-
+	var gq: String = graphics_quality.strip_edges().to_lower(); var sm: String = shadow_mode.strip_edges().to_lower()
+	return "low" if (sm == "off" or sm == "low" or gq == "low") else ("medium" if (gq == "medium" or sm == "medium") else "high")
+func set_wetness(wet: float) -> void: _road_mats.set_wetness(wet); _apply_all_material_uniforms()
+func set_graphics_quality(quality: String) -> void: _road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows(); _refresh_pooled_lamps()
 func set_shadow_quality(shadow_mode: String) -> void:
 	var clean: String = shadow_mode.strip_edges().to_lower()
-	_shadow_mode = clean if (clean == "off" or clean == "low" or clean == "medium") else "high"
-	_refresh_selective_shadows()
-
+	_shadow_mode = clean if (clean == "off" or clean == "low" or clean == "medium") else "high"; _refresh_selective_shadows()
 func _refresh_selective_shadows() -> void:
 	_shadow_tier = resolve_effective_shadow_tier(_road_mats.graphics_quality, _shadow_mode)
-	if _sectors_container != null and is_instance_valid(_sectors_container):
-		_apply_selective_shadows_to_tree(_sectors_container)
-
+	if _sectors_container != null and is_instance_valid(_sectors_container): _apply_selective_shadows_to_tree(_sectors_container)
 func _apply_selective_shadows_to_tree(node: Node) -> void:
 	if node == null or not is_instance_valid(node): return
 	if node is MultiMeshInstance3D:
 		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
 		if mmi.has_meta("bsvn_prop_type"):
-			mmi.cast_shadow = _AssetBatcher.resolve_batch_shadow_mode(str(mmi.get_meta("bsvn_prop_type", "")), _shadow_tier)
+			mmi.cast_shadow = _AssetBatcher.resolve_batch_shadow_mode(str(mmi.get_meta("bsvn_prop_type", "")), _shadow_tier, int(mmi.get_meta("bsvn_belt_tier", 1)))
 	for ch: Node in node.get_children(): _apply_selective_shadows_to_tree(ch)
-
-func set_draw_distance_mode(mode: String) -> void:
-	_road_mats.set_draw_distance_mode(mode, _sectors_container)
-
+func set_draw_distance_mode(mode: String) -> void: _road_mats.set_draw_distance_mode(mode, _sectors_container)
 func set_time_lighting_factor(night_val: float) -> void:
 	_road_mats.set_time_lighting_factor(night_val, _pooled_lamps)
 	_LampPools.set_lamp_pools_visible(_sectors_container, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
@@ -205,7 +206,7 @@ func get_world_stats() -> Dictionary:
 		"total_length_m": _road_graph.get_route_total_length(), "active_zone_id": _active_zone_id,
 		"active_sector_id": _active_sector_id, "active_sector_idx": _active_sector_idx,
 		"total_sectors": _road_graph.get_sector_ids().size(), "loaded_sectors": _loaded_order.size(),
-		"loaded_sector_ids": get_loaded_sector_ids(), "pending_sector_loads": _pending_loads.size(),
+		"loaded_sector_ids": get_loaded_sector_ids(), "pending_sector_loads": _pending_loads.size() + (1 if not _deferred_mount_sid.is_empty() else 0),
 		"draw_distance_mode": _road_mats.get_draw_distance_mode(), "loaded_from_baked_cache": any_baked,
 		"prop_instances": inst, "prop_multimeshes": mm, "estimated_world_draw_calls": dc,
 		"route_world_offset": route_world_offset,
@@ -492,4 +493,4 @@ func _clear_state(free_nodes: bool) -> void:
 	_combined_lamps = PackedVector3Array(); _map_mats.clear()
 	_road_mats.clear_materials(); _road_graph.clear()
 	_route_id = ""; _active_sector_id = ""; _active_sector_idx = -1; _active_zone_id = ""; _active_s_m = 0.0; _has_focus_s = false
-	_last_focus_pos = Vector3(INF, INF, INF); route_world_offset = Vector3.ZERO
+	_last_focus_pos = Vector3(INF, INF, INF); route_world_offset = Vector3.ZERO; _deferred_mount_sid = ""; _vram_retire_frames = 0

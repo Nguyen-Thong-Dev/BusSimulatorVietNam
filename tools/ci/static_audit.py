@@ -994,14 +994,14 @@ def _check_seamless_v2_geometry(sd: dict, rel: str, errors: list) -> None:
                 )
 
 
-# ADR-0008 Rev 6.2 Horizon Blending, Belt 2-3 Depth & v0.2.10 Global Look-Dev Constants
+# ADR-0008 Rev 6.2 / Rev 6.3 Horizon Blending, Belt 2-3 Depth, Verticality, Riverbanks & Look-Dev Constants
 REV62_HORIZON_VALID_BANDS = frozenset({
     "urban", "industrial", "river_forest", "forest", "mountain", "rural",
 })
-REV62_HORIZON_MIN_HAZE = 0.55
+REV62_HORIZON_MIN_HAZE = 0.65
 REV62_HORIZON_MAX_HAZE = 0.90
-REV62_HORIZON_TARGET_CLEARANCE_M = 400.0
-REV62_HORIZON_MIN_CLEARANCE_M = 395.0  # 400.0 m spec with 5.0 m spline/rounding tolerance
+REV62_HORIZON_TARGET_CLEARANCE_M = 650.0
+REV62_HORIZON_MIN_CLEARANCE_M = 595.0  # 600.0 m spec with 5.0 m spline/rounding tolerance
 
 REV62_BELT23_BLDG_PREFIXES = (
     "kit_vn_belt2_",
@@ -1012,6 +1012,9 @@ REV62_BELT23_BLDG_PREFIXES = (
 REV62_BELT23_BLDG_EXACT = frozenset({
     "kit_vn_corrugated_lot_fence",
     "kit_vn_aggregate_yard_fence",
+    "kit_vn_midrise_cluster_6f",
+    "kit_vn_skyline_cluster_15f",
+    "kit_vn_kcn_vertical_silhouette",
 })
 REV62_BELT23_GROVE_EXACT = frozenset({
     "forest_vn_hill_grove",
@@ -1020,11 +1023,31 @@ REV62_BELT23_GROVE_EXACT = frozenset({
 })
 REV62_BELT23_MIN_PER_KM = 35.0
 
+REV63_VERTICALITY_ASSETS = frozenset({
+    "kit_vn_midrise_cluster_6f",
+    "kit_vn_skyline_cluster_15f",
+    "kit_vn_kcn_vertical_silhouette",
+    "kit_vn_highrise_tower",
+    "kit_vn_highrise_bienhoa_grey",
+})
+REV63_VERTICALITY_MIN_CLUSTERS = 4
+
+REV63_RIVERBANK_VALID_STYLES = frozenset({
+    "mossy_rip_rap",
+    "concrete_seawall",
+    "none",
+})
+REV63_RIVERBANK_FOLIAGE_ASSETS = frozenset({
+    "foliage_vn_river_reeds_clump",
+    "foliage_vn_water_hyacinth_patch",
+})
+REV63_RIVERBANK_MIN_FOLIAGE = 4
+
 LOOKDEV_DAY_CONTRAST_MIN = 1.02
 LOOKDEV_DAY_CONTRAST_MAX = 1.08
 LOOKDEV_DAY_SATURATION_MIN = 0.94
 LOOKDEV_DAY_SATURATION_MAX = 1.03
-LOOKDEV_PSSM_SHADOW_BLUR_MIN = 1.25
+LOOKDEV_PSSM_SHADOW_BLUR_MIN = 0.85
 
 GD_NUM_CONST_RE = re.compile(
     r"^\s*const\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*(?:float|int))?\s*=\s*([-+]?\d+(?:\.\d+)?)\b"
@@ -1045,7 +1068,7 @@ def _pt_seg_dist_xz(px: float, pz: float, ax: float, az: float, bx: float, bz: f
 
 
 def _check_rev62_horizon_ribbons(sd: dict, rel: str, errors: list) -> None:
-    """Enforce ADR-0008 Rev 6.2 horizon_25d_ribbons haze, band, and >=400m mainline clearance."""
+    """Enforce ADR-0008 Rev 6.3 horizon_25d_ribbons haze (>=0.65), band, and >=600m mainline clearance."""
     raw_ribbons = sd.get("horizon_25d_ribbons")
     if raw_ribbons is None:
         return
@@ -1098,7 +1121,7 @@ def _check_rev62_horizon_ribbons(sd: dict, rel: str, errors: list) -> None:
         ):
             errors.append(
                 f"[REV62_HORIZON] Ribbon '{rid}' in {rel} has invalid haze_factor={hf!r} "
-                f"(ADR-0008 Rev 6.2 requires {REV62_HORIZON_MIN_HAZE:.2f} <= haze_factor <= {REV62_HORIZON_MAX_HAZE:.2f})."
+                f"(ADR-0008 Rev 6.3 requires {REV62_HORIZON_MIN_HAZE:.2f} <= haze_factor <= {REV62_HORIZON_MAX_HAZE:.2f})."
             )
 
         band_raw = rv.get("band")
@@ -1149,7 +1172,7 @@ def _check_rev62_horizon_ribbons(sd: dict, rel: str, errors: list) -> None:
                 errors.append(
                     f"[REV62_HORIZON] Ribbon '{rid}' in {rel} violates mainline lateral clearance: "
                     f"{min_d:.2f} m < {REV62_HORIZON_TARGET_CLEARANCE_M:.1f} m "
-                    f"(min {REV62_HORIZON_MIN_CLEARANCE_M:.1f} m with tolerance; ADR-0008 Rev 6.2)."
+                    f"(min {REV62_HORIZON_MIN_CLEARANCE_M:.1f} m with tolerance; ADR-0008 Rev 6.3)."
                 )
 
 
@@ -1244,6 +1267,73 @@ def _check_rev62_belt23_depth(sd: dict, rel: str, errors: list) -> dict:
     }
 
 
+def _check_rev63_verticality(sd: dict, rel: str, errors: list) -> int:
+    """Enforce ADR-0008 Rev 6.3 3D midrise/skyline verticality (>=4 clusters/sector)."""
+    count = 0
+    for list_key in ("buildings", "props", "hero_placements"):
+        items = sd.get(list_key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            atype = str(item.get("asset_type") or item.get("asset") or item.get("kind") or "").strip().lower()
+            if atype in REV63_VERTICALITY_ASSETS:
+                count += 1
+    if count < REV63_VERTICALITY_MIN_CLUSTERS:
+        errors.append(
+            f"[REV63_VERTICALITY] Sector {rel} has only {count} 3D verticality cluster(s) "
+            f"(< {REV63_VERTICALITY_MIN_CLUSTERS}; ADR-0008 Rev 6.3 requires >= {REV63_VERTICALITY_MIN_CLUSTERS} "
+            f"from {sorted(REV63_VERTICALITY_ASSETS)})."
+        )
+    return count
+
+
+def _check_rev63_riverbank(sd: dict, rel: str, errors: list) -> dict:
+    """Enforce ADR-0008 Rev 6.3 explicit bank_style & >=4 riverbank reeds/hyacinth on sectors with river_polygons."""
+    raw_rivers = sd.get("river_polygons")
+    if raw_rivers is None:
+        return {"river_polygons": 0, "reeds_count": 0}
+    if not isinstance(raw_rivers, list):
+        errors.append(f"[REV63_RIVERBANK] Sector {rel} river_polygons must be a JSON array.")
+        return {"river_polygons": 0, "reeds_count": 0}
+    if not raw_rivers:
+        return {"river_polygons": 0, "reeds_count": 0}
+
+    for idx, rp in enumerate(raw_rivers):
+        if not isinstance(rp, dict):
+            errors.append(f"[REV63_RIVERBANK] Sector {rel} river_polygons[{idx}] must be an object.")
+            continue
+        rid = str(rp.get("id") or f"river_{idx}").strip()
+        bstyle_raw = rp.get("bank_style")
+        bstyle = bstyle_raw.strip().lower() if isinstance(bstyle_raw, str) else ""
+        if not bstyle or bstyle not in REV63_RIVERBANK_VALID_STYLES:
+            errors.append(
+                f"[REV63_RIVERBANK] River polygon '{rid}' in {rel} missing/invalid bank_style={bstyle_raw!r} "
+                f"(ADR-0008 Rev 6.3 requires one of {sorted(REV63_RIVERBANK_VALID_STYLES)})."
+            )
+
+    reeds_count = 0
+    for list_key in ("foliage", "props"):
+        items = sd.get(list_key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            atype = str(item.get("asset_type") or item.get("asset") or "").strip().lower()
+            if atype in REV63_RIVERBANK_FOLIAGE_ASSETS:
+                reeds_count += 1
+
+    if reeds_count < REV63_RIVERBANK_MIN_FOLIAGE:
+        errors.append(
+            f"[REV63_RIVERBANK] Sector {rel} has {len(raw_rivers)} river_polygon(s) but only {reeds_count} "
+            f"riverbank reeds/hyacinth instance(s) (< {REV63_RIVERBANK_MIN_FOLIAGE}; ADR-0008 Rev 6.3 requires "
+            f">= {REV63_RIVERBANK_MIN_FOLIAGE} from {sorted(REV63_RIVERBANK_FOLIAGE_ASSETS)})."
+        )
+    return {"river_polygons": len(raw_rivers), "reeds_count": reeds_count}
+
+
 def _strip_gd_comment(line: str) -> str:
     in_quote = ""
     escaped = False
@@ -1284,7 +1374,7 @@ def _resolve_gd_scalar(token: str, consts: dict):
     m_num = re.match(r"^([-+]?\d+(?:\.\d+)?)\b", s)
     if m_num:
         return float(m_num.group(1))
-    m_id = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\b", s)
+    m_id = re.match(r"^([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\b", s)
     if m_id and m_id.group(1) in consts:
         return consts[m_id.group(1)]
     return None
@@ -1431,11 +1521,14 @@ def _check_lookdev_sources(
     env_quality_text: str,
     garage_text: str,
     errors: list,
+    extra_consts: dict = None,
 ) -> None:
-    """Enforce v0.2.10 Global Look-Dev invariants on EnvSkyPresets, EnvQualityAA & Garage3DTurntable sources."""
+    """Enforce v0.2.10/v0.2.14 Global Look-Dev invariants on EnvSkyPresets, EnvQualityAA & Garage3DTurntable sources."""
+    base_consts = dict(extra_consts) if isinstance(extra_consts, dict) else {}
     if env_sky_text is not None:
         sky_code = _strip_gd_comments(env_sky_text)
-        sky_consts = _parse_gd_numeric_consts(sky_code)
+        sky_consts = dict(base_consts)
+        sky_consts.update(_parse_gd_numeric_consts(sky_code))
         if not GD_LUT_BIND_RE.search(sky_code):
             errors.append(
                 "[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd must bind non-null adjustment_color_correction (shared 3D LUT)."
@@ -1470,7 +1563,8 @@ def _check_lookdev_sources(
 
     if env_quality_text is not None:
         qa_code = _strip_gd_comments(env_quality_text)
-        qa_consts = _parse_gd_numeric_consts(qa_code)
+        qa_consts = dict(base_consts)
+        qa_consts.update(_parse_gd_numeric_consts(qa_code))
         blurs = _extract_pssm_shadow_blurs(qa_code, qa_consts)
         if not blurs:
             errors.append(
@@ -1487,6 +1581,16 @@ def _check_lookdev_sources(
 
 def _check_lookdev_invariants(errors: list, repo_root: str = REPO_ROOT) -> int:
     """Run permanent Global Look-Dev static checks against EnvSkyPresets, EnvQualityAA & Garage3DTurntable."""
+    extra_consts = {}
+    gc_path = os.path.join(repo_root, "core", "GameConstants.gd")
+    if os.path.isfile(gc_path):
+        try:
+            with open(gc_path, "r", encoding="utf-8") as gcf:
+                gc_consts = _parse_gd_numeric_consts(_strip_gd_comments(gcf.read()))
+            for k, v in gc_consts.items():
+                extra_consts[f"GameConstants.{k}"] = v
+        except OSError:
+            pass
     targets = (
         ("world/env/EnvSkyPresets.gd", "sky"),
         ("world/env/EnvQualityAA.gd", "qa"),
@@ -1505,12 +1609,12 @@ def _check_lookdev_invariants(errors: list, repo_root: str = REPO_ROOT) -> int:
             checked += 1
         except OSError as exc:
             errors.append(f"[LOOKDEV_INVARIANT] Failed reading {rel}: {exc}")
-    _check_lookdev_sources(loaded["sky"], loaded["qa"], loaded["garage"], errors)
+    _check_lookdev_sources(loaded["sky"], loaded["qa"], loaded["garage"], errors, extra_consts=extra_consts)
     return checked
 
 
 def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
-    """Enforce ADR-0008 Rev 5.2..6.2 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
+    """Enforce ADR-0008 Rev 5.2..6.3 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
     checked_sectors = 0
     routes_dir = os.path.join(repo_root, "data", "routes")
     if os.path.isdir(routes_dir):
@@ -1547,6 +1651,8 @@ def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
                 if seam_ver >= 2:
                     _check_rev62_horizon_ribbons(sd, rel, errors)
                     _check_rev62_belt23_depth(sd, rel, errors)
+                    _check_rev63_verticality(sd, rel, errors)
+                    _check_rev63_riverbank(sd, rel, errors)
                 # ADR-0008 Rev 6.1: Mandatory roadside edge-softening proof on seg_02+ (seg_01 exempt)
                 sector_id = str(sd.get("sector_id") or "").strip().lower()
                 seg_num = _extract_seg_num(sector_id, rel)
@@ -2209,7 +2315,7 @@ def main() -> int:
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
-        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.2, "
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.3, "
         f"{world_catalogs_checked} world catalog(s), {lookdev_checked} Look-Dev script(s), "
         f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )

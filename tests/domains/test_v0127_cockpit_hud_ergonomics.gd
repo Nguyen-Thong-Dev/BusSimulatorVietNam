@@ -84,6 +84,11 @@ func _run_all() -> void:
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
 		(
+			exp_txt.contains("short_version=\"0.2.14\"") and exp_txt.contains("version=\"40\"")
+			and exp_txt.contains("version/name=\"0.2.14\"") and exp_txt.contains("version/code=40")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.14-arm64.apk")
+		)
+		or (
 			exp_txt.contains("short_version=\"0.2.13\"") and exp_txt.contains("version=\"39\"")
 			and exp_txt.contains("version/name=\"0.2.13\"") and exp_txt.contains("version/code=39")
 			and exp_txt.contains("BusSimulatorVietNam-0.2.13-arm64.apk")
@@ -172,7 +177,7 @@ func _run_all() -> void:
 		var b_inst: Control = boot_ps.instantiate() as Control
 		b_inst.set_process(false); root.add_child(b_inst); await process_frame
 		var sub_lbl: Label = b_inst.find_child("SubtitleLabel", true, false) as Label
-		boot_sub_ok = (sub_lbl != null and (sub_lbl.text.contains("v0.2.13") or sub_lbl.text.contains("v0.2.12") or sub_lbl.text.contains("v0.2.11") or sub_lbl.text.contains("v0.2.10") or sub_lbl.text.contains("v0.2.9") or sub_lbl.text.contains("v0.2.8") or sub_lbl.text.contains("v0.2.7") or sub_lbl.text.contains("v0.2.6") or sub_lbl.text.contains("v0.2.5") or sub_lbl.text.contains("v0.2.4") or sub_lbl.text.contains("v0.2.3") or sub_lbl.text.contains("v0.1.28") or sub_lbl.text.contains("v0.2.2") or sub_lbl.text.contains("v0.2.1") or sub_lbl.text.contains("v0.2.0") or sub_lbl.text.contains("v0.1.27")))
+		boot_sub_ok = (sub_lbl != null and (sub_lbl.text.contains("v0.2.14") or sub_lbl.text.contains("v0.2.13") or sub_lbl.text.contains("v0.2.12") or sub_lbl.text.contains("v0.2.11") or sub_lbl.text.contains("v0.2.10") or sub_lbl.text.contains("v0.2.9") or sub_lbl.text.contains("v0.2.8") or sub_lbl.text.contains("v0.2.7") or sub_lbl.text.contains("v0.2.6") or sub_lbl.text.contains("v0.2.5") or sub_lbl.text.contains("v0.2.4") or sub_lbl.text.contains("v0.2.3") or sub_lbl.text.contains("v0.1.28") or sub_lbl.text.contains("v0.2.2") or sub_lbl.text.contains("v0.2.1") or sub_lbl.text.contains("v0.2.0") or sub_lbl.text.contains("v0.1.27")))
 		sub_lbl = null; root.remove_child(b_inst); b_inst.queue_free(); b_inst = null
 		for _bf: int in range(4): await process_frame
 	boot_ps = null
@@ -192,7 +197,7 @@ func _run_all() -> void:
 		loc_ok = sub_vi == "Xe Khách 45 Chỗ - v0.1.27" and sub_en.contains("0.1.27") and gc_vi.contains("CC") and gc_en.contains("CC") and gcp_vi.contains("LED") and gcp_en.contains("LED")
 	_check(
 		"Check 1: Version >= 0.1.27 parity across project.godot, export_presets, dlc_manifest, BootSplash & Localization",
-		(cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27") and exp_ok and (man_ver == "0.2.13" or man_ver == "0.2.12" or man_ver == "0.2.11" or man_ver == "0.2.10" or man_ver == "0.2.9" or man_ver == "0.2.8" or man_ver == "0.2.7" or man_ver == "0.2.6" or man_ver == "0.2.5" or man_ver == "0.2.4" or man_ver == "0.2.3" or man_ver == "0.1.28" or man_ver == "0.2.2" or man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27") and boot_sub_ok and boot_orph_ok and loc_ok,
+		(cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0" or cfg_ver == "0.1.27") and exp_ok and (man_ver == "0.2.14" or man_ver == "0.2.13" or man_ver == "0.2.12" or man_ver == "0.2.11" or man_ver == "0.2.10" or man_ver == "0.2.9" or man_ver == "0.2.8" or man_ver == "0.2.7" or man_ver == "0.2.6" or man_ver == "0.2.5" or man_ver == "0.2.4" or man_ver == "0.2.3" or man_ver == "0.1.28" or man_ver == "0.2.2" or man_ver == "0.2.1" or man_ver == "0.2.0" or man_ver == "0.1.27") and boot_sub_ok and boot_orph_ok and loc_ok,
 		"ver=%s exp=%s man=%s boot=%s(orph=%s) loc=%s sub=[%s|%s]" % [cfg_ver, str(exp_ok), man_ver, str(boot_sub_ok), str(boot_orph_ok), str(loc_ok), sub_vi, sub_en]
 	)
 

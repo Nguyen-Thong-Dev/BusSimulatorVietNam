@@ -1,5 +1,5 @@
 extends RefCounted
-# Vietnamese Tropical AgX Lighting Presets, Dynamic Day/Night, Global 3D LUT, Night Shadow Fade & Mirror Sync (v0.2.10).
+# Vietnamese Tropical AgX Lighting Presets, Dynamic Day/Night, Global 3D LUT, Night Shadow Fade & Mirror Sync (v0.2.14 Rev 6.3).
 const _EnvColorLut := preload("res://world/env/EnvColorLut.gd")
 const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
@@ -28,7 +28,7 @@ func ensure_resources(world_env: WorldEnvironment) -> void:
 		_env.sky = _sky
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		_env.ambient_light_color = Color(0.84, 0.87, 0.92, 1.0)
-		_env.ambient_light_sky_contribution = 0.68
+		_env.ambient_light_sky_contribution = 0.48
 		_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		_env.tonemap_white = 6.5
 		_env.adjustment_enabled = true
@@ -410,13 +410,13 @@ func _apply_fallback_sky_material(state: Dictionary) -> void:
 
 
 func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> Dictionary:
-	# Natural Neutral TOE3/ETS2 Vietnamese Tropical Day (09:45) - soft shadow fill, 3D LUT, zero white clip
+	# Natural Neutral TOE3/ETS2 Vietnamese Tropical Day (09:45) - crisp sunlit depth, 3D LUT, zero white clip (v0.2.14 Rev 6.3)
 	var horizon_col: Color = Color(0.46, 0.66, 0.89, 1.0).lerp(Color(0.44, 0.50, 0.57, 1.0), wet * 0.58)
 	var def_grade: bool = (_custom_hdri_tex == null)
 	return {
 		"sun_rot": Vector3(-38.0, -36.0, 0.0),
 		"sun_color": Color("#FFF3DC").lerp(Color(0.84, 0.90, 0.96, 1.0), wet * 0.28),
-		"sun_energy": 1.92 * w_sun, "shadow_opacity": 0.83 * w_sh, "horizon_col": horizon_col,
+		"sun_energy": 2.30 * w_sun, "shadow_opacity": 0.94 * w_sh, "horizon_col": horizon_col,
 		"drift_speed": 0.0022, "yaw_offset": 0.30 if def_grade else 0.0,
 		"sky_energy": lerpf(1.12, 0.80, wet),
 		"sky_tint": Color(0.99, 0.995, 1.01, 1.0) if def_grade else Color(1.0, 1.0, 1.0, 1.0),
@@ -424,14 +424,14 @@ func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> D
 		"zenith_tint_str": 0.22 if def_grade else 0.0, "sky_vibrancy": 1.18 if def_grade else 1.08,
 		"haze_strength": 0.12, "sun_disc_col": Color(1.0, 0.95, 0.84, 1.0),
 		"sun_disc_sz": 0.016, "sun_halo_str": 0.28,
-		"cubemap_ground_col": Color(0.24, 0.23, 0.21, 1.0), "cubemap_blue_bal": 0.26,
+		"cubemap_ground_col": Color(0.17, 0.16, 0.15, 1.0), "cubemap_blue_bal": 0.26,
 		"fb_sky_top": Color(0.10, 0.42, 0.86, 1.0), "fb_sky_curve": 0.13, "fb_sky_energy": 1.08,
 		"fb_ground_bottom": Color(0.24, 0.23, 0.21, 1.0), "fb_ground_horizon": Color(0.32, 0.31, 0.29, 1.0),
 		"fb_ground_curve": 0.04, "fb_ground_energy": 0.78, "fb_sun_angle_max": 14.0, "fb_sun_curve": 0.07,
-		"tonemap_exposure": lerpf(1.02, 0.96, wet), "adjustment_contrast": 1.05,
+		"tonemap_exposure": lerpf(1.00, 0.95, wet), "adjustment_contrast": 1.05,
 		"adjustment_saturation": lerpf(0.98, 0.92, wet),
 		"ambient_light_color": Color(0.84, 0.87, 0.92, 1.0),
-		"ambient_light_sky_contribution": 0.68, "ambient_light_energy": lerpf(0.36, 0.42, wet),
+		"ambient_light_sky_contribution": 0.48, "ambient_light_energy": lerpf(0.26, 0.34, wet),
 		"fog_aerial_perspective": 0.48, "fog_light_energy": 0.88,
 		"fog_density": 0.00029 * lerpf(1.0, 2.15, wet), "fog_sky_affect": 0.08,
 		"glow_intensity": 0.34, "hour_of_day": 9.75,
@@ -439,24 +439,24 @@ func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> D
 
 
 func _build_sunset_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> Dictionary:
-	# Dramatic TOE3 Golden Hour (17:20) - low raking warm sun harmonized with 3D LUT
+	# Dramatic TOE3 Golden Hour (17:20) - punchy raking warm sun harmonized with 3D LUT (v0.2.14 Rev 6.3)
 	var horizon_col: Color = Color(0.86, 0.52, 0.30, 1.0).lerp(Color(0.56, 0.46, 0.42, 1.0), wet * 0.36)
 	return {
 		"sun_rot": Vector3(-14.0, -68.0, 0.0),
 		"sun_color": Color(1.0, 0.64, 0.34, 1.0).lerp(Color(0.84, 0.66, 0.54, 1.0), wet * 0.24),
-		"sun_energy": 1.95 * w_sun, "shadow_opacity": 0.80 * w_sh, "horizon_col": horizon_col,
+		"sun_energy": 2.25 * w_sun, "shadow_opacity": 0.90 * w_sh, "horizon_col": horizon_col,
 		"drift_speed": 0.0020, "yaw_offset": 0.0, "sky_energy": lerpf(1.10, 0.82, wet),
 		"sky_tint": Color(1.0, 0.98, 0.95, 1.0), "zenith_tint": Color(1.0, 1.0, 1.0, 1.0),
 		"zenith_tint_str": 0.0, "sky_vibrancy": 1.14, "haze_strength": 0.20,
 		"sun_disc_col": Color(1.0, 0.68, 0.36, 1.0), "sun_disc_sz": 0.020, "sun_halo_str": 0.42,
-		"cubemap_ground_col": Color(0.32, 0.26, 0.21, 1.0), "cubemap_blue_bal": 0.26,
+		"cubemap_ground_col": Color(0.22, 0.18, 0.15, 1.0), "cubemap_blue_bal": 0.26,
 		"fb_sky_top": Color(0.14, 0.26, 0.54, 1.0), "fb_sky_curve": 0.15, "fb_sky_energy": 1.02,
 		"fb_ground_bottom": Color(0.18, 0.16, 0.14, 1.0), "fb_ground_horizon": Color(0.54, 0.36, 0.24, 1.0),
 		"fb_ground_curve": 0.05, "fb_ground_energy": 0.80, "fb_sun_angle_max": 18.0, "fb_sun_curve": 0.09,
 		"tonemap_exposure": lerpf(1.08, 1.00, wet), "adjustment_contrast": 1.08,
 		"adjustment_saturation": lerpf(1.06, 0.98, wet),
 		"ambient_light_color": Color(0.95, 0.84, 0.72, 1.0),
-		"ambient_light_sky_contribution": 0.55, "ambient_light_energy": lerpf(0.50, 0.60, wet),
+		"ambient_light_sky_contribution": 0.45, "ambient_light_energy": lerpf(0.36, 0.44, wet),
 		"fog_aerial_perspective": 0.50, "fog_light_energy": 0.88,
 		"fog_density": 0.00034 * lerpf(1.0, 1.8, wet), "fog_sky_affect": 0.14,
 		"glow_intensity": 0.34, "hour_of_day": 17.33,

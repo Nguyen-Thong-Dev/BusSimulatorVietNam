@@ -20,30 +20,37 @@ const CAP_TUCK_M: float = 0.04
 const GROUND_EMBED_M: float = 1.20
 const MAX_PLINTH_HEIGHT_M: float = 9.0
 const UV_SCALE: float = 0.25
-const AO_COLLAR_HEIGHT_M: float = 0.16
-const AO_COLLAR_FLARE_M: float = 0.28
+const AO_COLLAR_HEIGHT_M: float = 0.22
+const AO_COLLAR_FLARE_M: float = 0.45
 const AO_GROUND_LIFT_M: float = 0.03
 const GUARDRAIL_AO_WIDTH_M: float = 0.45
 const GUARDRAIL_AO_LIFT_M: float = 0.025
 
 const COL_TOP: Color = Color(0.56, 0.55, 0.52, 1.0)
 const COL_BOT: Color = Color(0.42, 0.41, 0.39, 1.0)
-const COL_AO_INNER: Color = Color(0.24, 0.23, 0.21, 1.0)
-const COL_AO_OUTER: Color = Color(0.46, 0.45, 0.42, 1.0)
+const COL_AO_INNER: Color = Color(0.14, 0.135, 0.125, 1.0)
+const COL_AO_OUTER: Color = Color(0.34, 0.33, 0.31, 1.0)
 const COL_GUARDRAIL_AO: Color = Color(0.26, 0.25, 0.23, 1.0)
 
 const SKIP_KEYWORDS: PackedStringArray = [
-	"highrise", "belt3", "gantry", "viaduct", "pier", "xbrace", "crane",
-	"barge", "buoy", "canopy", "roundabout_park", "roundabout_island", "parapet", "tower",
-	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "welcome_arch", "gateway", "gatehouse", "toll_gate",
-	"bot_plaza", "toll_plaza", "hero_bot_", "bot_trangbom",
+	"highrise", "belt3", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette",
+	"gantry", "viaduct", "pier", "xbrace", "crane", "barge", "buoy", "canopy",
+	"roundabout_park", "roundabout_island", "parapet", "tower",
+	"gate", "arch_", "welcome_arch", "bot_plaza", "toll_plaza", "hero_bot_", "bot_trangbom",
 	"kit_toe3_roof", "kit_toe3_awning", "kit_toe3_balcony", "grass_vn_",
-	"pole", "lamp", "sign", "tree", "palm", "shrub", "forest", "parked_",
-	"reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",
+	"river_reeds", "water_hyacinth", "rooftop_tank", "sidewalk_", "guard_booth",
+	"lot_fence", "yard_fence", "pole", "lamp", "sign", "tree", "palm", "shrub", "forest",
+	"parked_", "reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",
 	"billboard", "bollard", "cargo_stack", "utility_cabinet", "planter_curb",
 	# Drive-through / open-bay / elevated-concourse heroes on flat paved aprons:
 	"tram_xang", "gas_station", "gara_binh_an", "repair_garage", "garage_bay", "tram_dung",
-	"tong_kho_dai_an", "bxmd_moi_terminal", "metro_suoi_tien", "pedestrian_overpass",
+	"tong_kho_dai_an", "metro_suoi_tien", "pedestrian_overpass",
+]
+
+# Solid terminal buildings on flat plazas: skip tall foundation box plinths (0 driveway risk),
+# while still receiving the low 0.22 m Ground Contact AO collar around their perimeter.
+const SKIP_PLINTH_BOX_ONLY_KEYWORDS: PackedStringArray = [
+	"bxmd_moi_terminal", "ben_xe_dong_nai_terminal",
 ]
 
 var _tiles: Dictionary = {}
@@ -95,7 +102,7 @@ func add_footprint(xf: Transform3D, local_aabb: AABB, dem: _DemMesher, kind: Str
 	var tk: String = "t%d_%d" % [int(floor(center.x / TILE_SIZE_M)), int(floor(center.z / TILE_SIZE_M))]
 	var st: SurfaceTool = _get_tile_st(tk)
 
-	if (base_y - min_gy) > FLUSH_TOLERANCE_M:
+	if (not _should_skip_plinth_box_only(kind)) and (base_y - min_gy) > FLUSH_TOLERANCE_M:
 		var top_y: float = base_y + TOP_TUCK_M
 		var bot_y: float = maxf(min_gy - GROUND_EMBED_M, top_y - MAX_PLINTH_HEIGHT_M)
 		var h: float = top_y - bot_y
@@ -253,6 +260,16 @@ static func _should_skip_kind(kind: String) -> bool:
 	if k.is_empty():
 		return false
 	for kw: String in SKIP_KEYWORDS:
+		if k.contains(kw):
+			return true
+	return false
+
+
+static func _should_skip_plinth_box_only(kind: String) -> bool:
+	var k: String = kind.strip_edges().to_lower()
+	if k.is_empty():
+		return false
+	for kw: String in SKIP_PLINTH_BOX_ONLY_KEYWORDS:
 		if k.contains(kw):
 			return true
 	return false

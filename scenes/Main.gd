@@ -51,8 +51,8 @@ var _route_progress_accum: float = 0.0
 var _state_save_accum: float = 0.0
 var _last_probe_update_pos: Vector3 = Vector3.ZERO
 var _has_probe_update_pos: bool = false
-var _last_road_zone_id: String = ""
-var _returning_to_garage: bool = false
+var _last_road_zone_id: String = ""; var _returning_to_garage: bool = false
+var _pending_tp_xf: Transform3D = Transform3D.IDENTITY; var _has_pending_tp: bool = false
 
 
 func _ready() -> void:
@@ -82,9 +82,8 @@ func _exit_tree() -> void:
 	if _field_interact != null and is_instance_valid(_field_interact):
 		_field_interact.clear_all_triggers()
 	_photo_mode = null; _full_route_map = null; _field_interact = null; _loaded_interact_sectors = PackedStringArray()
-	_last_road_zone_id = ""
-	if is_inside_tree() and get_tree() != null:
-		get_tree().paused = false
+	_last_road_zone_id = ""; _has_pending_tp = false
+	if is_inside_tree() and get_tree() != null: get_tree().paused = false
 
 
 func _notification(what: int) -> void:
@@ -192,46 +191,39 @@ func _initialize_world() -> void:
 		if not prof_bus.is_empty():
 			bus_id = prof_bus
 
+	var init_spawn_xf: Transform3D = Transform3D.IDENTITY; var has_init_xf: bool = false
 	if _bus_controller != null:
 		_bus_controller.initialize_bus(bus_id)
 		if _env_lighting != null:
 			if _env_lighting.has_method("register_bus_reflection_probe") and _bus_controller.has_method("get_reflection_probe"):
 				var bus_probe: ReflectionProbe = _bus_controller.call("get_reflection_probe") as ReflectionProbe
-				if bus_probe != null:
-					_env_lighting.call("register_bus_reflection_probe", bus_probe)
+				if bus_probe != null: _env_lighting.call("register_bus_reflection_probe", bus_probe)
 			if _env_lighting.has_method("get_mirror_environment"):
 				var cam_rig: Node3D = _bus_controller.get_camera_rig()
 				if cam_rig != null and cam_rig.has_method("set_mirror_environment"):
 					var mirror_env: Environment = _env_lighting.call("get_mirror_environment") as Environment
-					if mirror_env != null:
-						cam_rig.call("set_mirror_environment", mirror_env)
+					if mirror_env != null: cam_rig.call("set_mirror_environment", mirror_env)
 		if _world_streamer != null:
-			var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(spawn_zone)
-			_bus_controller.teleport_to_transform(spawn_xf)
+			init_spawn_xf = _world_streamer.get_zone_spawn_transform(spawn_zone); has_init_xf = true
+			_bus_controller.teleport_to_transform(init_spawn_xf)
 			_bus_controller.set_wetness(_world_streamer.get_wetness())
 			_sync_bus_road_zone(spawn_zone)
 
-	if _driving_hud != null:
-		_driving_hud.bind_context(_bus_controller, _world_streamer, _env_lighting, _active_route_id)
-	if _telemetry_overlay != null:
-		_telemetry_overlay.bind_bus(_bus_controller)
-	if _settings_modal != null:
-		_settings_modal.set_in_game_mode(true)
-		_settings_modal.bind_bus(_bus_controller)
-	if _photo_mode != null:
-		_photo_mode.bind_context(_bus_controller, _env_lighting, _world_streamer)
-	if _full_route_map != null:
-		_full_route_map.bind_context(_bus_controller, _active_route_id)
+	if _driving_hud != null: _driving_hud.bind_context(_bus_controller, _world_streamer, _env_lighting, _active_route_id)
+	if _telemetry_overlay != null: _telemetry_overlay.bind_bus(_bus_controller)
+	if _settings_modal != null: _settings_modal.set_in_game_mode(true); _settings_modal.bind_bus(_bus_controller)
+	if _photo_mode != null: _photo_mode.bind_context(_bus_controller, _env_lighting, _world_streamer)
+	if _full_route_map != null: _full_route_map.bind_context(_bus_controller, _active_route_id)
 	_init_field_interact_controller()
 
 	var bus_pos: Vector3 = _get_bus_world_position()
 	_reset_trip_tracker(bus_pos)
 	if _world_streamer != null:
 		_world_streamer.update_focus_position(bus_pos)
+		if has_init_xf: _arm_deferred_tp(init_spawn_xf)
 		var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
 		_sync_bus_road_zone(str(progress.get("zone_id", spawn_zone)))
-		if _driving_hud != null:
-			_driving_hud.update_route_progress(progress)
+		if _driving_hud != null: _driving_hud.update_route_progress(progress)
 	_update_reflection_probe(bus_pos, true)
 
 
@@ -346,8 +338,8 @@ func _apply_live_origin_rebase(delta: Vector3) -> void:
 			cam_rig.call("apply_origin_shift", delta)
 	if _trip_tracker != null and _trip_tracker.has_method("shift_origin"):
 		_trip_tracker.call("shift_origin", delta)
-	if _has_probe_update_pos:
-		_last_probe_update_pos += delta
+	if _has_probe_update_pos: _last_probe_update_pos += delta
+	if _has_pending_tp: _pending_tp_xf.origin += delta
 	var total_off: Vector3 = _world_streamer.get_route_world_offset() if (_world_streamer != null and is_instance_valid(_world_streamer)) else Vector3.ZERO
 	if _field_interact != null and is_instance_valid(_field_interact):
 		_field_interact.set_world_origin_offset(total_off)
@@ -439,7 +431,7 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 
 	var bus_pos: Vector3 = _get_bus_world_position()
 	if _trip_tracker != null: _trip_tracker.notify_teleport(bus_pos)
-	_world_streamer.update_focus_position(bus_pos)
+	_world_streamer.update_focus_position(bus_pos, true); _arm_deferred_tp(spawn_xf)
 	_update_reflection_probe(bus_pos, true)
 	var progress: Dictionary = _world_streamer.get_nearest_route_progress(bus_pos)
 	_sync_bus_road_zone(str(progress.get("zone_id", zone_id)))
@@ -653,7 +645,7 @@ func restart_trip() -> void:
 	_sync_bus_wetness()
 	_sync_bus_road_zone(_initial_spawn_zone)
 	var bus_pos: Vector3 = _get_bus_world_position()
-	_world_streamer.update_focus_position(bus_pos, true)
+	_world_streamer.update_focus_position(bus_pos, true); _arm_deferred_tp(spawn_xf)
 	_update_reflection_probe(bus_pos, true)
 	_reset_trip_tracker(bus_pos)
 	if _driving_hud != null and is_instance_valid(_driving_hud):
@@ -743,9 +735,24 @@ func _sync_field_interact_zones(_sector_id: String = "") -> void:
 	_loaded_interact_sectors = next_sectors.duplicate()
 
 
-func _on_world_sector_changed(route_id: String, sector_id: String, _loaded_sectors: PackedStringArray) -> void:
+func _arm_deferred_tp(spawn_xf: Transform3D) -> void:
+	var phys: _VehiclePhysicsScript = _bus_controller.get_physics() if (_bus_controller != null and is_instance_valid(_bus_controller)) else null
+	var st: Dictionary = _world_streamer.get_world_stats() if (_world_streamer != null and is_instance_valid(_world_streamer) and _world_streamer.is_sector_mode()) else {}
+	var act: String = str(st.get("active_sector_id", "")); var retiring: bool = (not act.is_empty()) and not (st.get("loaded_sector_ids", PackedStringArray()) as PackedStringArray).has(act)
+	_has_pending_tp = retiring
+	if retiring: _pending_tp_xf = spawn_xf
+	if phys != null and is_instance_valid(phys): phys.freeze = retiring
+
+func _on_world_sector_changed(route_id: String, sector_id: String, loaded_sectors: PackedStringArray) -> void:
 	if not route_id.is_empty() and route_id != _active_route_id: return
 	_sync_field_interact_zones(sector_id)
+	var ready: bool = (not sector_id.is_empty()) and loaded_sectors.has(sector_id)
+	if _has_pending_tp and (ready or _world_streamer == null or not is_instance_valid(_world_streamer) or int(_world_streamer.get_world_stats().get("pending_sector_loads", 0)) == 0):
+		_has_pending_tp = false
+		if _bus_controller != null and is_instance_valid(_bus_controller):
+			var phys: _VehiclePhysicsScript = _bus_controller.get_physics()
+			if phys != null and is_instance_valid(phys): phys.freeze = false
+			if ready: _bus_controller.teleport_to_transform(_pending_tp_xf)
 
 
 func _on_field_interact_completed(_trigger_id: String, kind: String, summary: Dictionary) -> void:

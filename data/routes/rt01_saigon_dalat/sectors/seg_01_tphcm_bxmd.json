@@ -15631,7 +15631,8 @@
           1555.33,
           -1741.86
         ]
-      ]
+      ],
+      "bank_style": "mossy_rip_rap"
     },
     {
       "id": "river_dong_nai_main_channel",
@@ -15807,7 +15808,8 @@
           1885.01,
           -4508.66
         ]
-      ]
+      ],
+      "bank_style": "mossy_rip_rap"
     }
   ],
   "bridge_spans": [
@@ -35279,6 +35281,1031 @@
         1.06
       ],
       "rev62_tag": "v0210_belt23"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        390.77,
+        4.44,
+        -560.72
+      ],
+      "yaw_rad": -2.2033,
+      "s_m": 772.0,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.1,
+        1.05
+      ],
+      "tint_rgb": [
+        1.03,
+        1.04,
+        0.91
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        427.73,
+        3.43,
+        -612.03
+      ],
+      "yaw_rad": -2.1934,
+      "s_m": 835.24,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.0,
+        0.99,
+        1.0
+      ],
+      "tint_rgb": [
+        0.9,
+        1.05,
+        0.91
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        460.34,
+        2.9,
+        -657.29
+      ],
+      "yaw_rad": -2.199,
+      "s_m": 891.03,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.99,
+        1.04,
+        0.99
+      ],
+      "tint_rgb": [
+        1.04,
+        0.89,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        521.35,
+        2.53,
+        -759.12
+      ],
+      "yaw_rad": -2.1821,
+      "s_m": 1009.31,
+      "lateral_m": 38.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.98,
+        0.95
+      ],
+      "tint_rgb": [
+        1.02,
+        0.91,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        494.78,
+        2.5,
+        -843.71
+      ],
+      "yaw_rad": 0.9673,
+      "s_m": 1062.44,
+      "lateral_m": -33.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.03,
+        1.05
+      ],
+      "tint_rgb": [
+        0.9,
+        0.95,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        549.55,
+        2.5,
+        -806.82
+      ],
+      "yaw_rad": -2.1888,
+      "s_m": 1064.48,
+      "lateral_m": 33.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.92,
+        0.95
+      ],
+      "tint_rgb": [
+        0.93,
+        1.04,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        593.96,
+        2.55,
+        -842.82
+      ],
+      "yaw_rad": -2.213,
+      "s_m": 1119.66,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.01,
+        1.05,
+        1.01
+      ],
+      "tint_rgb": [
+        0.97,
+        1.0,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        549.2,
+        2.83,
+        -944.94
+      ],
+      "yaw_rad": 0.9349,
+      "s_m": 1176.37,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.0,
+        1.03
+      ],
+      "tint_rgb": [
+        0.99,
+        0.96,
+        1.05
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        654.31,
+        2.53,
+        -1090.86
+      ],
+      "yaw_rad": 0.9448,
+      "s_m": 1356.19,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.04,
+        1.05
+      ],
+      "tint_rgb": [
+        0.88,
+        0.92,
+        1.05
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        798.37,
+        2.57,
+        -1126.63
+      ],
+      "yaw_rad": -2.2048,
+      "s_m": 1469.43,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.92,
+        0.95
+      ],
+      "tint_rgb": [
+        1.04,
+        0.92,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        1498.87,
+        2.94,
+        -2042.43
+      ],
+      "yaw_rad": 0.4434,
+      "s_m": 2622.99,
+      "lateral_m": -38.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.97,
+        0.94,
+        0.97
+      ],
+      "tint_rgb": [
+        0.94,
+        1.05,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        1562.26,
+        2.5,
+        -2079.56
+      ],
+      "yaw_rad": 0.3617,
+      "s_m": 2693.68,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.99,
+        1.0,
+        0.99
+      ],
+      "tint_rgb": [
+        0.95,
+        0.9,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        1619.63,
+        3.73,
+        -2101.69
+      ],
+      "yaw_rad": 0.3488,
+      "s_m": 2754.9,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.02,
+        1.03
+      ],
+      "tint_rgb": [
+        1.01,
+        0.89,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        1677.02,
+        3.45,
+        -2123.72
+      ],
+      "yaw_rad": 0.357,
+      "s_m": 2816.38,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.06,
+        1.03
+      ],
+      "tint_rgb": [
+        1.02,
+        1.0,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        1741.66,
+        3.57,
+        -2148.53
+      ],
+      "yaw_rad": 0.353,
+      "s_m": 2885.62,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.97,
+        1.01,
+        0.97
+      ],
+      "tint_rgb": [
+        0.95,
+        0.9,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        1800.77,
+        6.54,
+        -2155.16
+      ],
+      "yaw_rad": 0.3459,
+      "s_m": 2943.17,
+      "lateral_m": -33.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.04,
+        1.05
+      ],
+      "tint_rgb": [
+        0.94,
+        0.95,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        3227.92,
+        6.37,
+        -2739.81
+      ],
+      "yaw_rad": 0.6673,
+      "s_m": 4498.4,
+      "lateral_m": -37.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.92,
+        0.95
+      ],
+      "tint_rgb": [
+        0.93,
+        0.98,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        3261.28,
+        6.06,
+        -2766.55
+      ],
+      "yaw_rad": 0.7236,
+      "s_m": 4543.25,
+      "lateral_m": -37.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.97,
+        0.94,
+        0.97
+      ],
+      "tint_rgb": [
+        0.94,
+        0.89,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        3612.54,
+        8.83,
+        -3077.12
+      ],
+      "yaw_rad": 0.781,
+      "s_m": 5014.0,
+      "lateral_m": -22.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.94,
+        0.95
+      ],
+      "tint_rgb": [
+        1.04,
+        0.95,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        3642.83,
+        8.91,
+        -3045.2
+      ],
+      "yaw_rad": -2.3723,
+      "s_m": 5014.0,
+      "lateral_m": 22.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "tint_rgb": [
+        0.9,
+        0.97,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        3650.26,
+        8.74,
+        -3112.9
+      ],
+      "yaw_rad": 0.757,
+      "s_m": 5066.0,
+      "lateral_m": -22.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.0,
+        0.98,
+        1.0
+      ],
+      "tint_rgb": [
+        0.96,
+        0.91,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        0.66,
+        7.4,
+        -389.35
+      ],
+      "yaw_rad": -2.202,
+      "s_m": 404.89,
+      "lateral_m": -168.4,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.92,
+        0.94,
+        0.92
+      ],
+      "tint_rgb": [
+        1.01,
+        0.87,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        405.8,
+        18.29,
+        -188.95
+      ],
+      "yaw_rad": -2.2199,
+      "s_m": 479.03,
+      "lateral_m": 277.47,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ],
+      "tint_rgb": [
+        0.9,
+        0.92,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        69.56,
+        7.15,
+        -643.0
+      ],
+      "yaw_rad": -2.354,
+      "s_m": 651.0,
+      "lateral_m": -260.74,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.92,
+        0.9,
+        0.92
+      ],
+      "tint_rgb": [
+        1.02,
+        1.08,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        462.08,
+        7.42,
+        -444.59
+      ],
+      "yaw_rad": 0.8266,
+      "s_m": 719.47,
+      "lateral_m": 173.72,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        1.07,
+        1.02
+      ],
+      "tint_rgb": [
+        0.95,
+        0.88,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        710.02,
+        8.4,
+        -571.98
+      ],
+      "yaw_rad": 1.081,
+      "s_m": 967.73,
+      "lateral_m": 300.47,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        1.02,
+        0.95
+      ],
+      "tint_rgb": [
+        0.88,
+        0.99,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        309.06,
+        6.83,
+        -1042.29
+      ],
+      "yaw_rad": -1.9989,
+      "s_m": 1115.02,
+      "lateral_m": -299.76,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.14,
+        1.2,
+        1.14
+      ],
+      "tint_rgb": [
+        0.98,
+        1.07,
+        0.88
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        975.08,
+        7.17,
+        -955.83
+      ],
+      "yaw_rad": 1.0347,
+      "s_m": 1434.13,
+      "lateral_m": 291.21,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.93,
+        0.95,
+        0.93
+      ],
+      "tint_rgb": [
+        1.02,
+        0.87,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        640.14,
+        0.42,
+        -1510.09
+      ],
+      "yaw_rad": 0.8843,
+      "s_m": 1688.11,
+      "lateral_m": -304.51,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        1.04,
+        1.02
+      ],
+      "tint_rgb": [
+        0.87,
+        0.97,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        876.89,
+        2.4,
+        -1631.85
+      ],
+      "yaw_rad": 0.9683,
+      "s_m": 1925.27,
+      "lateral_m": -183.56,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.06,
+        1.03
+      ],
+      "tint_rgb": [
+        0.98,
+        0.92,
+        0.91
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        1313.09,
+        6.29,
+        -1546.15
+      ],
+      "yaw_rad": -2.228,
+      "s_m": 2110.64,
+      "lateral_m": 220.48,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.08,
+        1.05
+      ],
+      "tint_rgb": [
+        0.88,
+        0.98,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        1084.89,
+        2.47,
+        -1936.22
+      ],
+      "yaw_rad": 0.8408,
+      "s_m": 2272.43,
+      "lateral_m": -199.51,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.08,
+        1.14,
+        1.08
+      ],
+      "tint_rgb": [
+        0.94,
+        0.87,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        1406.82,
+        6.29,
+        -1656.29
+      ],
+      "yaw_rad": -2.3069,
+      "s_m": 2282.15,
+      "lateral_m": 227.01,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        1.02,
+        0.95
+      ],
+      "tint_rgb": [
+        1.01,
+        0.91,
+        0.86
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        1281.85,
+        3.84,
+        -2191.24
+      ],
+      "yaw_rad": -2.6523,
+      "s_m": 2518.96,
+      "lateral_m": -271.06,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.13,
+        1.15,
+        1.13
+      ],
+      "tint_rgb": [
+        1.08,
+        1.02,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        1797.28,
+        4.11,
+        -2345.79
+      ],
+      "yaw_rad": -2.8634,
+      "s_m": 3008.16,
+      "lateral_m": -212.22,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.93,
+        1.0,
+        0.93
+      ],
+      "tint_rgb": [
+        1.02,
+        1.07,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        3001.01,
+        4.62,
+        -2714.81
+      ],
+      "yaw_rad": -2.9521,
+      "s_m": 4265.32,
+      "lateral_m": -125.26,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.99,
+        0.94,
+        0.99
+      ],
+      "tint_rgb": [
+        0.98,
+        0.91,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        3167.75,
+        8.27,
+        -2377.11
+      ],
+      "yaw_rad": -2.8008,
+      "s_m": 4292.29,
+      "lateral_m": 250.29,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.14,
+        1.17,
+        1.14
+      ],
+      "tint_rgb": [
+        0.96,
+        0.98,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        3089.6,
+        2.11,
+        -2906.39
+      ],
+      "yaw_rad": -2.5492,
+      "s_m": 4484.07,
+      "lateral_m": -253.21,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.11,
+        1.08,
+        1.11
+      ],
+      "tint_rgb": [
+        0.93,
+        1.06,
+        1.05
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        3467.39,
+        3.65,
+        -2637.26
+      ],
+      "yaw_rad": -2.2205,
+      "s_m": 4606.52,
+      "lateral_m": 197.18,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.98,
+        0.95,
+        0.98
+      ],
+      "tint_rgb": [
+        0.89,
+        1.02,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        3608.77,
+        2.04,
+        -2662.48
+      ],
+      "yaw_rad": 0.7724,
+      "s_m": 4725.79,
+      "lateral_m": 276.17,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.98,
+        1.0,
+        0.98
+      ],
+      "tint_rgb": [
+        1.05,
+        0.87,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        3431.28,
+        3.44,
+        -3196.86
+      ],
+      "yaw_rad": -2.5901,
+      "s_m": 4964.85,
+      "lateral_m": -233.63,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.94,
+        0.98,
+        0.94
+      ],
+      "tint_rgb": [
+        1.02,
+        0.91,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "foliage": [
@@ -53431,6 +54458,1566 @@
       "lateral_m": 109.18,
       "belt": 3,
       "rev62_tag": "v0210_belt23"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.68,
+      "s_m": 4100.29,
+      "lateral_m": -126.31,
+      "belt": 1,
+      "pos": [
+        2848.71,
+        1.87,
+        -2657.37
+      ],
+      "tilt_x_deg": 1.14,
+      "tilt_z_deg": 1.06,
+      "scale": [
+        0.97,
+        1.07,
+        0.97
+      ],
+      "tint_rgb": [
+        1.12,
+        1.06,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.516,
+      "s_m": 2940.28,
+      "lateral_m": 242.8,
+      "belt": 1,
+      "pos": [
+        1897.98,
+        2.0,
+        -1897.05
+      ],
+      "tilt_x_deg": -0.37,
+      "tilt_z_deg": 0.63,
+      "scale": [
+        0.99,
+        0.91,
+        0.99
+      ],
+      "tint_rgb": [
+        1.04,
+        1.02,
+        0.77
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.44,
+      "s_m": 4099.82,
+      "lateral_m": 242.06,
+      "belt": 1,
+      "pos": [
+        2979.99,
+        1.91,
+        -2312.97
+      ],
+      "tilt_x_deg": -0.49,
+      "tilt_z_deg": -1.12,
+      "scale": [
+        0.95,
+        0.9,
+        0.95
+      ],
+      "tint_rgb": [
+        0.99,
+        1.0,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.785,
+      "s_m": 3759.69,
+      "lateral_m": -202.83,
+      "belt": 1,
+      "pos": [
+        2501.2,
+        1.97,
+        -2605.71
+      ],
+      "tilt_x_deg": 0.89,
+      "tilt_z_deg": 1.45,
+      "scale": [
+        0.93,
+        0.95,
+        0.93
+      ],
+      "tint_rgb": [
+        0.89,
+        1.01,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.525,
+      "s_m": 2520.39,
+      "lateral_m": 143.12,
+      "belt": 1,
+      "pos": [
+        1496.4,
+        1.8,
+        -1836.97
+      ],
+      "tilt_x_deg": 0.29,
+      "tilt_z_deg": 0.61,
+      "scale": [
+        0.92,
+        0.93,
+        0.92
+      ],
+      "tint_rgb": [
+        0.85,
+        0.87,
+        0.84
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.585,
+      "s_m": 4098.36,
+      "lateral_m": -212.66,
+      "belt": 1,
+      "pos": [
+        2815.93,
+        1.87,
+        -2737.49
+      ],
+      "tilt_x_deg": 1.39,
+      "tilt_z_deg": 0.98,
+      "scale": [
+        0.92,
+        0.96,
+        0.92
+      ],
+      "tint_rgb": [
+        0.88,
+        0.95,
+        0.86
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.237,
+      "s_m": 4100.29,
+      "lateral_m": -173.16,
+      "belt": 1,
+      "pos": [
+        2831.81,
+        2.05,
+        -2701.06
+      ],
+      "tilt_x_deg": 0.06,
+      "tilt_z_deg": -0.29,
+      "scale": [
+        1.09,
+        1.03,
+        1.09
+      ],
+      "tint_rgb": [
+        1.1,
+        0.98,
+        0.83
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -3.089,
+      "s_m": 2940.27,
+      "lateral_m": 149.02,
+      "belt": 1,
+      "pos": [
+        1863.67,
+        2.01,
+        -1984.33
+      ],
+      "tilt_x_deg": 1.04,
+      "tilt_z_deg": 0.22,
+      "scale": [
+        0.87,
+        0.92,
+        0.87
+      ],
+      "tint_rgb": [
+        0.85,
+        1.07,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.832,
+      "s_m": 2940.27,
+      "lateral_m": 187.91,
+      "belt": 1,
+      "pos": [
+        1877.69,
+        1.77,
+        -1948.06
+      ],
+      "tilt_x_deg": -0.15,
+      "tilt_z_deg": 0.27,
+      "scale": [
+        1.15,
+        1.08,
+        1.15
+      ],
+      "tint_rgb": [
+        0.82,
+        0.86,
+        0.83
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.566,
+      "s_m": 4100.29,
+      "lateral_m": -181.24,
+      "belt": 1,
+      "pos": [
+        2828.89,
+        1.95,
+        -2708.6
+      ],
+      "tilt_x_deg": 0.9,
+      "tilt_z_deg": -1.2,
+      "scale": [
+        1.08,
+        1.21,
+        1.08
+      ],
+      "tint_rgb": [
+        1.12,
+        1.1,
+        0.83
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.946,
+      "s_m": 3760.35,
+      "lateral_m": 194.42,
+      "belt": 1,
+      "pos": [
+        2644.12,
+        1.91,
+        -2235.28
+      ],
+      "tilt_x_deg": -0.66,
+      "tilt_z_deg": -0.42,
+      "scale": [
+        1.07,
+        1.2,
+        1.07
+      ],
+      "tint_rgb": [
+        0.96,
+        0.99,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.826,
+      "s_m": 3760.21,
+      "lateral_m": -163.64,
+      "belt": 1,
+      "pos": [
+        2516.11,
+        1.98,
+        -2569.67
+      ],
+      "tilt_x_deg": -0.78,
+      "tilt_z_deg": 0.61,
+      "scale": [
+        1.11,
+        1.11,
+        1.11
+      ],
+      "tint_rgb": [
+        0.81,
+        0.93,
+        0.84
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.925,
+      "s_m": 3760.33,
+      "lateral_m": 164.48,
+      "belt": 1,
+      "pos": [
+        2633.36,
+        1.79,
+        -2263.22
+      ],
+      "tilt_x_deg": 0.36,
+      "tilt_z_deg": 0.52,
+      "scale": [
+        1.02,
+        1.1,
+        1.02
+      ],
+      "tint_rgb": [
+        0.99,
+        1.07,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.869,
+      "s_m": 3760.2,
+      "lateral_m": -174.62,
+      "belt": 1,
+      "pos": [
+        2511.66,
+        1.77,
+        -2579.74
+      ],
+      "tilt_x_deg": -0.99,
+      "tilt_z_deg": 0.3,
+      "scale": [
+        1.07,
+        1.1,
+        1.07
+      ],
+      "tint_rgb": [
+        0.84,
+        0.94,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -3.103,
+      "s_m": 3760.2,
+      "lateral_m": -185.79,
+      "belt": 1,
+      "pos": [
+        2508.03,
+        1.87,
+        -2590.3
+      ],
+      "tilt_x_deg": -0.82,
+      "tilt_z_deg": -0.35,
+      "scale": [
+        1.14,
+        1.24,
+        1.14
+      ],
+      "tint_rgb": [
+        0.94,
+        1.06,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.727,
+      "s_m": 2520.48,
+      "lateral_m": 212.34,
+      "belt": 1,
+      "pos": [
+        1532.14,
+        1.85,
+        -1777.69
+      ],
+      "tilt_x_deg": 0.52,
+      "tilt_z_deg": -1.35,
+      "scale": [
+        0.91,
+        0.9,
+        0.91
+      ],
+      "tint_rgb": [
+        0.92,
+        1.04,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -3.021,
+      "s_m": 2940.27,
+      "lateral_m": 196.82,
+      "belt": 1,
+      "pos": [
+        1881.18,
+        1.97,
+        -1939.86
+      ],
+      "tilt_x_deg": 1.33,
+      "tilt_z_deg": 0.98,
+      "scale": [
+        1.1,
+        1.18,
+        1.1
+      ],
+      "tint_rgb": [
+        0.85,
+        0.88,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.344,
+      "s_m": 4100.29,
+      "lateral_m": -162.6,
+      "belt": 1,
+      "pos": [
+        2835.68,
+        1.99,
+        -2691.24
+      ],
+      "tilt_x_deg": 1.06,
+      "tilt_z_deg": 1.1,
+      "scale": [
+        1.14,
+        1.22,
+        1.14
+      ],
+      "tint_rgb": [
+        0.8,
+        0.95,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.444,
+      "s_m": 2940.27,
+      "lateral_m": 179.14,
+      "belt": 1,
+      "pos": [
+        1874.83,
+        1.85,
+        -1956.35
+      ],
+      "tilt_x_deg": 0.55,
+      "tilt_z_deg": 1.49,
+      "scale": [
+        1.03,
+        1.01,
+        1.03
+      ],
+      "tint_rgb": [
+        0.94,
+        1.06,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.423,
+      "s_m": 4099.99,
+      "lateral_m": -201.97,
+      "belt": 1,
+      "pos": [
+        2820.7,
+        1.94,
+        -2727.76
+      ],
+      "tilt_x_deg": -1.33,
+      "tilt_z_deg": 0.88,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "tint_rgb": [
+        0.85,
+        0.86,
+        0.88
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.597,
+      "s_m": 3760.36,
+      "lateral_m": 223.38,
+      "belt": 1,
+      "pos": [
+        2654.59,
+        1.86,
+        -2208.28
+      ],
+      "tilt_x_deg": 0.16,
+      "tilt_z_deg": 0.77,
+      "scale": [
+        1.05,
+        1.13,
+        1.05
+      ],
+      "tint_rgb": [
+        0.99,
+        1.02,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.639,
+      "s_m": 4100.29,
+      "lateral_m": -153.01,
+      "belt": 1,
+      "pos": [
+        2839.15,
+        1.78,
+        -2682.3
+      ],
+      "tilt_x_deg": 1.39,
+      "tilt_z_deg": 0.22,
+      "scale": [
+        0.99,
+        1.0,
+        0.99
+      ],
+      "tint_rgb": [
+        0.89,
+        1.09,
+        0.83
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.561,
+      "s_m": 2520.47,
+      "lateral_m": 203.82,
+      "belt": 1,
+      "pos": [
+        1527.79,
+        1.92,
+        -1785.01
+      ],
+      "tilt_x_deg": -0.37,
+      "tilt_z_deg": -0.01,
+      "scale": [
+        1.17,
+        1.24,
+        1.17
+      ],
+      "tint_rgb": [
+        0.86,
+        0.99,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.616,
+      "s_m": 2520.4,
+      "lateral_m": 153.01,
+      "belt": 1,
+      "pos": [
+        1502.22,
+        1.93,
+        -1828.93
+      ],
+      "tilt_x_deg": -1.07,
+      "tilt_z_deg": -1.49,
+      "scale": [
+        1.01,
+        0.97,
+        1.01
+      ],
+      "tint_rgb": [
+        1.11,
+        0.99,
+        0.81
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.66,
+      "s_m": 3760.21,
+      "lateral_m": -144.79,
+      "belt": 1,
+      "pos": [
+        2522.78,
+        1.75,
+        -2552.05
+      ],
+      "tilt_x_deg": 0.14,
+      "tilt_z_deg": -0.89,
+      "scale": [
+        0.95,
+        1.02,
+        0.95
+      ],
+      "tint_rgb": [
+        0.96,
+        1.08,
+        0.89
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -3.082,
+      "s_m": 2940.27,
+      "lateral_m": 205.71,
+      "belt": 1,
+      "pos": [
+        1884.49,
+        1.94,
+        -1931.6
+      ],
+      "tilt_x_deg": -0.4,
+      "tilt_z_deg": 1.17,
+      "scale": [
+        0.88,
+        0.85,
+        0.88
+      ],
+      "tint_rgb": [
+        0.81,
+        0.91,
+        0.77
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.798,
+      "s_m": 3760.34,
+      "lateral_m": 184.18,
+      "belt": 1,
+      "pos": [
+        2640.95,
+        1.8,
+        -2245.03
+      ],
+      "tilt_x_deg": 0.29,
+      "tilt_z_deg": -0.98,
+      "scale": [
+        0.89,
+        0.93,
+        0.89
+      ],
+      "tint_rgb": [
+        1.02,
+        1.06,
+        0.77
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.69,
+      "s_m": 2940.27,
+      "lateral_m": 168.69,
+      "belt": 1,
+      "pos": [
+        1871.48,
+        2.04,
+        -1966.26
+      ],
+      "tilt_x_deg": -0.14,
+      "tilt_z_deg": 1.0,
+      "scale": [
+        1.13,
+        1.21,
+        1.13
+      ],
+      "tint_rgb": [
+        0.83,
+        1.09,
+        0.88
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -3.032,
+      "s_m": 3760.2,
+      "lateral_m": -195.53,
+      "belt": 1,
+      "pos": [
+        2504.86,
+        1.97,
+        -2599.52
+      ],
+      "tilt_x_deg": 0.15,
+      "tilt_z_deg": -1.26,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "tint_rgb": [
+        0.85,
+        0.85,
+        0.82
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.808,
+      "s_m": 3760.35,
+      "lateral_m": 203.38,
+      "belt": 1,
+      "pos": [
+        2647.51,
+        2.01,
+        -2226.99
+      ],
+      "tilt_x_deg": -1.44,
+      "tilt_z_deg": -1.34,
+      "scale": [
+        1.09,
+        1.08,
+        1.09
+      ],
+      "tint_rgb": [
+        0.94,
+        1.08,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.638,
+      "s_m": 3760.33,
+      "lateral_m": 154.44,
+      "belt": 1,
+      "pos": [
+        2630.33,
+        2.03,
+        -2272.82
+      ],
+      "tilt_x_deg": -0.34,
+      "tilt_z_deg": -1.33,
+      "scale": [
+        0.99,
+        1.0,
+        0.99
+      ],
+      "tint_rgb": [
+        0.87,
+        1.02,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.405,
+      "s_m": 2520.44,
+      "lateral_m": 183.21,
+      "belt": 1,
+      "pos": [
+        1517.44,
+        1.83,
+        -1802.84
+      ],
+      "tilt_x_deg": -0.77,
+      "tilt_z_deg": -1.37,
+      "scale": [
+        0.87,
+        0.89,
+        0.87
+      ],
+      "tint_rgb": [
+        0.83,
+        0.95,
+        0.81
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.628,
+      "s_m": 4100.3,
+      "lateral_m": 157.66,
+      "belt": 1,
+      "pos": [
+        2950.3,
+        1.77,
+        -2392.19
+      ],
+      "tilt_x_deg": 1.09,
+      "tilt_z_deg": 1.42,
+      "scale": [
+        0.89,
+        0.86,
+        0.89
+      ],
+      "tint_rgb": [
+        1.1,
+        1.03,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.924,
+      "s_m": 3760.36,
+      "lateral_m": 234.19,
+      "belt": 1,
+      "pos": [
+        2658.35,
+        2.02,
+        -2198.15
+      ],
+      "tilt_x_deg": 0.08,
+      "tilt_z_deg": 0.49,
+      "scale": [
+        1.15,
+        1.13,
+        1.15
+      ],
+      "tint_rgb": [
+        0.91,
+        1.06,
+        0.86
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": 0.827,
+      "s_m": 4097.13,
+      "lateral_m": -220.87,
+      "belt": 1,
+      "pos": [
+        2811.85,
+        1.86,
+        -2744.72
+      ],
+      "tilt_x_deg": -0.68,
+      "tilt_z_deg": -0.35,
+      "scale": [
+        1.16,
+        1.14,
+        1.16
+      ],
+      "tint_rgb": [
+        0.8,
+        0.9,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_river_reeds_clump",
+      "asset_type": "foliage_vn_river_reeds_clump",
+      "yaw_rad": -2.914,
+      "s_m": 2940.27,
+      "lateral_m": 216.74,
+      "belt": 1,
+      "pos": [
+        1888.02,
+        1.96,
+        -1921.14
+      ],
+      "tilt_x_deg": 1.39,
+      "tilt_z_deg": 0.16,
+      "scale": [
+        0.91,
+        0.97,
+        0.91
+      ],
+      "tint_rgb": [
+        0.94,
+        0.98,
+        0.84
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -1.962,
+      "s_m": 4095.93,
+      "lateral_m": -228.74,
+      "belt": 1,
+      "pos": [
+        2803.69,
+        1.78,
+        -2749.24
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.1,
+        1.04,
+        1.1
+      ],
+      "tint_rgb": [
+        1.12,
+        1.02,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 3.138,
+      "s_m": 4100.29,
+      "lateral_m": -46.74,
+      "belt": 1,
+      "pos": [
+        2874.64,
+        1.78,
+        -2582.1
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.11,
+        1.03,
+        1.11
+      ],
+      "tint_rgb": [
+        0.83,
+        1.02,
+        0.89
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 0.753,
+      "s_m": 4100.29,
+      "lateral_m": -117.27,
+      "belt": 1,
+      "pos": [
+        2847.76,
+        1.78,
+        -2647.32
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.14,
+        1.08,
+        1.14
+      ],
+      "tint_rgb": [
+        0.82,
+        0.98,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 2.807,
+      "s_m": 4100.3,
+      "lateral_m": 171.11,
+      "belt": 1,
+      "pos": [
+        2952.25,
+        1.78,
+        -2378.53
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.04,
+        0.98,
+        1.04
+      ],
+      "tint_rgb": [
+        0.88,
+        0.87,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -1.3,
+      "s_m": 3756.64,
+      "lateral_m": -220.33,
+      "belt": 1,
+      "pos": [
+        2495.12,
+        1.78,
+        -2622.78
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.14,
+        1.13,
+        1.14
+      ],
+      "tint_rgb": [
+        0.91,
+        1.05,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -2.314,
+      "s_m": 3760.33,
+      "lateral_m": 161.76,
+      "belt": 1,
+      "pos": [
+        2635.29,
+        1.78,
+        -2266.88
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.95,
+        0.91,
+        0.95
+      ],
+      "tint_rgb": [
+        0.88,
+        1.02,
+        0.88
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 0.532,
+      "s_m": 4100.3,
+      "lateral_m": 104.65,
+      "belt": 1,
+      "pos": [
+        2926.94,
+        1.78,
+        -2440.01
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.9,
+        0.87,
+        0.9
+      ],
+      "tint_rgb": [
+        0.93,
+        0.96,
+        0.86
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 2.382,
+      "s_m": 3760.33,
+      "lateral_m": 147.44,
+      "belt": 1,
+      "pos": [
+        2631.54,
+        1.78,
+        -2280.78
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.11,
+        1.24,
+        1.11
+      ],
+      "tint_rgb": [
+        0.85,
+        0.99,
+        0.89
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -0.437,
+      "s_m": 3760.28,
+      "lateral_m": 20.6,
+      "belt": 1,
+      "pos": [
+        2586.05,
+        1.78,
+        -2399.18
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.92,
+        0.99,
+        0.92
+      ],
+      "tint_rgb": [
+        0.9,
+        0.96,
+        0.85
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 2.453,
+      "s_m": 3760.34,
+      "lateral_m": 176.06,
+      "belt": 1,
+      "pos": [
+        2642.16,
+        1.78,
+        -2254.2
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.97,
+        0.98,
+        0.97
+      ],
+      "tint_rgb": [
+        0.92,
+        1.05,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 2.268,
+      "s_m": 4094.04,
+      "lateral_m": -241.2,
+      "belt": 1,
+      "pos": [
+        2799.18,
+        1.78,
+        -2761.17
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.93,
+        0.98,
+        0.93
+      ],
+      "tint_rgb": [
+        0.92,
+        1.0,
+        0.82
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -0.286,
+      "s_m": 2520.5,
+      "lateral_m": 226.15,
+      "belt": 1,
+      "pos": [
+        1543.29,
+        1.78,
+        -1768.28
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.9,
+        0.95,
+        0.9
+      ],
+      "tint_rgb": [
+        1.07,
+        1.04,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 1.545,
+      "s_m": 3760.23,
+      "lateral_m": -104.77,
+      "belt": 1,
+      "pos": [
+        2541.47,
+        1.78,
+        -2516.36
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.97,
+        1.0,
+        0.97
+      ],
+      "tint_rgb": [
+        0.88,
+        1.07,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -2.359,
+      "s_m": 2940.27,
+      "lateral_m": 152.75,
+      "belt": 1,
+      "pos": [
+        1862.23,
+        1.78,
+        -1979.78
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.09,
+        1.14,
+        1.09
+      ],
+      "tint_rgb": [
+        0.83,
+        0.86,
+        0.81
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -1.899,
+      "s_m": 2520.52,
+      "lateral_m": 239.99,
+      "belt": 1,
+      "pos": [
+        1550.86,
+        1.78,
+        -1756.68
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.9,
+        0.85,
+        0.9
+      ],
+      "tint_rgb": [
+        1.07,
+        1.11,
+        0.89
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 1.724,
+      "s_m": 2520.41,
+      "lateral_m": 160.69,
+      "belt": 1,
+      "pos": [
+        1508.02,
+        1.78,
+        -1823.46
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.99,
+        1.02,
+        0.99
+      ],
+      "tint_rgb": [
+        0.83,
+        1.05,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 1.43,
+      "s_m": 2520.43,
+      "lateral_m": 176.58,
+      "belt": 1,
+      "pos": [
+        1517.18,
+        1.78,
+        -1810.42
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.14,
+        1.15,
+        1.14
+      ],
+      "tint_rgb": [
+        0.84,
+        1.08,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 1.504,
+      "s_m": 2520.39,
+      "lateral_m": 145.07,
+      "belt": 1,
+      "pos": [
+        1500.58,
+        1.78,
+        -1837.21
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.02,
+        1.14,
+        1.02
+      ],
+      "tint_rgb": [
+        1.06,
+        1.01,
+        0.8
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 3.043,
+      "s_m": 3760.35,
+      "lateral_m": 189.84,
+      "belt": 1,
+      "pos": [
+        2645.11,
+        1.78,
+        -2240.58
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.11,
+        1.23,
+        1.11
+      ],
+      "tint_rgb": [
+        0.91,
+        0.98,
+        0.91
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 1.878,
+      "s_m": 3760.26,
+      "lateral_m": -30.64,
+      "belt": 1,
+      "pos": [
+        2567.91,
+        1.78,
+        -2447.1
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.12,
+        1.21,
+        1.12
+      ],
+      "tint_rgb": [
+        0.91,
+        1.02,
+        0.78
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": 0.752,
+      "s_m": 3760.24,
+      "lateral_m": -77.03,
+      "belt": 1,
+      "pos": [
+        2551.27,
+        1.78,
+        -2490.4
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        1.0,
+        1.07,
+        1.0
+      ],
+      "tint_rgb": [
+        0.84,
+        0.98,
+        0.83
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -0.063,
+      "s_m": 3760.31,
+      "lateral_m": 116.54,
+      "belt": 1,
+      "pos": [
+        2620.73,
+        1.78,
+        -2309.73
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.93,
+        0.91,
+        0.93
+      ],
+      "tint_rgb": [
+        0.78,
+        0.91,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -0.721,
+      "s_m": 2940.27,
+      "lateral_m": 216.12,
+      "belt": 1,
+      "pos": [
+        1884.17,
+        1.78,
+        -1920.33
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.99,
+        0.98,
+        0.99
+      ],
+      "tint_rgb": [
+        0.88,
+        0.95,
+        0.81
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "foliage_vn_water_hyacinth_patch",
+      "asset_type": "foliage_vn_water_hyacinth_patch",
+      "yaw_rad": -1.547,
+      "s_m": 3754.23,
+      "lateral_m": -234.13,
+      "belt": 1,
+      "pos": [
+        2487.99,
+        1.78,
+        -2634.83
+      ],
+      "tilt_x_deg": 0.0,
+      "tilt_z_deg": 0.0,
+      "scale": [
+        0.85,
+        0.89,
+        0.85
+      ],
+      "tint_rgb": [
+        0.99,
+        1.06,
+        0.79
+      ],
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "props": [
@@ -65945,6 +68532,1203 @@
       "yaw_rad": 2.33,
       "yaw_deg": 133.5,
       "s_m": 4856.0
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        411.52,
+        3.25,
+        -629.24
+      ],
+      "yaw_rad": -2.2573,
+      "s_m": 839.74,
+      "lateral_m": 24.78,
+      "belt": 1,
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        387.0,
+        19.16,
+        -553.71
+      ],
+      "yaw_rad": -2.2033,
+      "s_m": 772.0,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        -18.68,
+        30.0,
+        -127.57
+      ],
+      "yaw_rad": -2.1813,
+      "s_m": 180.98,
+      "lateral_m": -30.43,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        170.64,
+        21.57,
+        -390.48
+      ],
+      "yaw_rad": 0.9387,
+      "s_m": 504.79,
+      "lateral_m": -30.72,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        176.29,
+        10.48,
+        -384.81
+      ],
+      "yaw_rad": 0.9542,
+      "s_m": 503.83,
+      "lateral_m": -23.24,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        269.67,
+        17.29,
+        -421.72
+      ],
+      "yaw_rad": 0.9243,
+      "s_m": 588.1,
+      "lateral_m": 30.5,
+      "belt": 1,
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        264.68,
+        9.8,
+        -428.2
+      ],
+      "yaw_rad": -2.1914,
+      "s_m": 590.71,
+      "lateral_m": 23.12,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1895.49,
+        6.77,
+        -2184.47
+      ],
+      "yaw_rad": 0.3707,
+      "s_m": 3042.11,
+      "lateral_m": -26.43,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1641.02,
+        15.34,
+        -2094.61
+      ],
+      "yaw_rad": -2.7491,
+      "s_m": 2772.24,
+      "lateral_m": -33.0,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        1644.1,
+        4.09,
+        -2087.28
+      ],
+      "yaw_rad": 0.3295,
+      "s_m": 2772.58,
+      "lateral_m": -25.77,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        982.24,
+        2.53,
+        -1505.46
+      ],
+      "yaw_rad": 0.8858,
+      "s_m": 1884.29,
+      "lateral_m": -24.21,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1605.53,
+        11.38,
+        -2080.29
+      ],
+      "yaw_rad": -2.7935,
+      "s_m": 2734.22,
+      "lateral_m": -32.5,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        1607.57,
+        3.37,
+        -2072.69
+      ],
+      "yaw_rad": 0.3569,
+      "s_m": 2733.23,
+      "lateral_m": -25.25,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        930.09,
+        3.26,
+        -1345.93
+      ],
+      "yaw_rad": -2.1943,
+      "s_m": 1724.36,
+      "lateral_m": 26.7,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        842.74,
+        2.75,
+        -1227.15
+      ],
+      "yaw_rad": -2.2494,
+      "s_m": 1576.92,
+      "lateral_m": 25.25,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        326.53,
+        5.71,
+        -512.88
+      ],
+      "yaw_rad": -2.1771,
+      "s_m": 695.62,
+      "lateral_m": 23.83,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1747.63,
+        17.08,
+        -2151.74
+      ],
+      "yaw_rad": -2.7886,
+      "s_m": 2885.62,
+      "lateral_m": -48.0,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        426.55,
+        10.24,
+        -609.07
+      ],
+      "yaw_rad": -0.6226,
+      "s_m": 835.24,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        714.2,
+        2.54,
+        -1132.35
+      ],
+      "yaw_rad": 0.9111,
+      "s_m": 1424.88,
+      "lateral_m": -23.64,
+      "belt": 1,
+      "scale": [
+        1.08,
+        1.08,
+        1.08
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1230.07,
+        10.88,
+        -1847.16
+      ],
+      "yaw_rad": 0.8264,
+      "s_m": 2302.16,
+      "lateral_m": -31.99,
+      "belt": 1,
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1235.61,
+        2.54,
+        -1841.0
+      ],
+      "yaw_rad": 0.8697,
+      "s_m": 2301.6,
+      "lateral_m": -24.29,
+      "belt": 1,
+      "scale": [
+        0.99,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1782.92,
+        16.5,
+        -2148.53
+      ],
+      "yaw_rad": 1.9264,
+      "s_m": 2924.24,
+      "lateral_m": -33.0,
+      "belt": 1,
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        1786.84,
+        5.21,
+        -2142.11
+      ],
+      "yaw_rad": 0.4337,
+      "s_m": 2925.5,
+      "lateral_m": -25.81,
+      "belt": 1,
+      "scale": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        309.73,
+        12.55,
+        -617.4
+      ],
+      "yaw_rad": -0.7989,
+      "s_m": 770.81,
+      "lateral_m": -50.43,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        840.63,
+        14.48,
+        -1321.7
+      ],
+      "yaw_rad": 2.5428,
+      "s_m": 1652.18,
+      "lateral_m": -31.0,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        834.87,
+        2.62,
+        -1299.98
+      ],
+      "yaw_rad": 1.0043,
+      "s_m": 1631.42,
+      "lateral_m": -23.7,
+      "belt": 1,
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3260.51,
+        18.64,
+        -2767.09
+      ],
+      "yaw_rad": -2.418,
+      "s_m": 4543.26,
+      "lateral_m": -37.01,
+      "belt": 1,
+      "scale": [
+        1.08,
+        1.08,
+        1.08
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        3265.35,
+        6.08,
+        -2760.54
+      ],
+      "yaw_rad": 0.6714,
+      "s_m": 4542.43,
+      "lateral_m": -29.79,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1547.81,
+        14.3,
+        -2057.75
+      ],
+      "yaw_rad": 1.9741,
+      "s_m": 2672.19,
+      "lateral_m": -32.5,
+      "belt": 1,
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        1552.36,
+        2.53,
+        -2051.2
+      ],
+      "yaw_rad": 0.3293,
+      "s_m": 2674.34,
+      "lateral_m": -25.27,
+      "belt": 1,
+      "scale": [
+        0.99,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        550.12,
+        14.81,
+        -805.91
+      ],
+      "yaw_rad": 0.9528,
+      "s_m": 1064.49,
+      "lateral_m": 33.0,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        541.69,
+        2.52,
+        -808.64
+      ],
+      "yaw_rad": -2.1787,
+      "s_m": 1061.37,
+      "lateral_m": 25.56,
+      "belt": 1,
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        140.48,
+        26.23,
+        -346.39
+      ],
+      "yaw_rad": 0.9111,
+      "s_m": 451.81,
+      "lateral_m": -29.73,
+      "belt": 1,
+      "scale": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1249.87,
+        2.53,
+        -1855.97
+      ],
+      "yaw_rad": 0.716,
+      "s_m": 2321.68,
+      "lateral_m": -24.66,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3245.09,
+        21.7,
+        -2755.47
+      ],
+      "yaw_rad": -2.4623,
+      "s_m": 4522.34,
+      "lateral_m": -38.5,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1902.39,
+        8.05,
+        -2131.42
+      ],
+      "yaw_rad": -2.7907,
+      "s_m": 3029.54,
+      "lateral_m": 25.57,
+      "belt": 1,
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3174.87,
+        16.96,
+        -2700.59
+      ],
+      "yaw_rad": 2.1342,
+      "s_m": 4432.3,
+      "lateral_m": -34.0,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        3184.24,
+        6.61,
+        -2696.51
+      ],
+      "yaw_rad": 0.5865,
+      "s_m": 4435.29,
+      "lateral_m": -26.42,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3210.75,
+        14.77,
+        -2726.73
+      ],
+      "yaw_rad": 2.2057,
+      "s_m": 4476.28,
+      "lateral_m": -36.5,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        1403.63,
+        14.16,
+        -1985.62
+      ],
+      "yaw_rad": -2.5786,
+      "s_m": 2516.15,
+      "lateral_m": -32.0,
+      "belt": 1,
+      "scale": [
+        1.03,
+        1.03,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1406.46,
+        2.58,
+        -1978.28
+      ],
+      "yaw_rad": 0.5295,
+      "s_m": 2515.19,
+      "lateral_m": -24.36,
+      "belt": 1,
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        1958.48,
+        10.66,
+        -2152.5
+      ],
+      "yaw_rad": -2.8313,
+      "s_m": 3089.47,
+      "lateral_m": 26.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        266.9,
+        18.05,
+        -525.42
+      ],
+      "yaw_rad": 2.5519,
+      "s_m": 671.14,
+      "lateral_m": -31.32,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        273.27,
+        7.42,
+        -520.48
+      ],
+      "yaw_rad": 0.9077,
+      "s_m": 670.64,
+      "lateral_m": -23.83,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        984.81,
+        2.54,
+        -1424.6
+      ],
+      "yaw_rad": -2.202,
+      "s_m": 1820.17,
+      "lateral_m": 25.14,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        696.91,
+        10.19,
+        -1122.61
+      ],
+      "yaw_rad": 0.9466,
+      "s_m": 1408.2,
+      "lateral_m": -30.5,
+      "belt": 1,
+      "scale": [
+        1.08,
+        1.08,
+        1.08
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        895.45,
+        14.39,
+        -1397.71
+      ],
+      "yaw_rad": 2.5235,
+      "s_m": 1746.2,
+      "lateral_m": -31.0,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        115.14,
+        13.82,
+        -303.08
+      ],
+      "yaw_rad": 0.9635,
+      "s_m": 401.73,
+      "lateral_m": -25.1,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3616.74,
+        21.41,
+        -3082.84
+      ],
+      "yaw_rad": -2.3606,
+      "s_m": 5014.0,
+      "lateral_m": -22.01,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        3617.0,
+        8.86,
+        -3071.62
+      ],
+      "yaw_rad": 0.7827,
+      "s_m": 5013.45,
+      "lateral_m": -14.95,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        544.84,
+        2.54,
+        -897.26
+      ],
+      "yaw_rad": 0.9516,
+      "s_m": 1135.14,
+      "lateral_m": -23.67,
+      "belt": 1,
+      "scale": [
+        0.99,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        1053.19,
+        2.53,
+        -1604.1
+      ],
+      "yaw_rad": 0.8898,
+      "s_m": 2005.79,
+      "lateral_m": -24.29,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        349.42,
+        3.87,
+        -543.63
+      ],
+      "yaw_rad": -2.1161,
+      "s_m": 733.96,
+      "lateral_m": 24.43,
+      "belt": 1,
+      "scale": [
+        0.99,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        765.71,
+        2.53,
+        -1121.05
+      ],
+      "yaw_rad": -2.1325,
+      "s_m": 1445.82,
+      "lateral_m": 24.76,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        579.77,
+        2.53,
+        -863.05
+      ],
+      "yaw_rad": -2.1569,
+      "s_m": 1127.78,
+      "lateral_m": 24.66,
+      "belt": 1,
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        214.39,
+        9.34,
+        -438.65
+      ],
+      "yaw_rad": 0.9921,
+      "s_m": 569.8,
+      "lateral_m": -23.79,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_yard_guard_booth_cones",
+      "asset_type": "prop_vn_yard_guard_booth_cones",
+      "pos": [
+        93.05,
+        19.32,
+        -31.0
+      ],
+      "yaw_rad": -2.195,
+      "s_m": 168.0,
+      "lateral_m": 116.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_motorbike_row",
+      "asset_type": "prop_vn_motorbike_row",
+      "pos": [
+        86.04,
+        19.32,
+        -21.27
+      ],
+      "yaw_rad": -2.195,
+      "s_m": 156.0,
+      "lateral_m": 116.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_yard_guard_booth_cones",
+      "asset_type": "prop_vn_yard_guard_booth_cones",
+      "pos": [
+        1133.72,
+        2.43,
+        -1595.64
+      ],
+      "yaw_rad": -2.1951,
+      "s_m": 2046.0,
+      "lateral_m": 46.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_yard_guard_booth_cones",
+      "asset_type": "prop_vn_yard_guard_booth_cones",
+      "pos": [
+        3763.95,
+        9.05,
+        -3132.56
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5162.0,
+      "lateral_m": 42.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_motorbike_row",
+      "asset_type": "prop_vn_motorbike_row",
+      "pos": [
+        3762.27,
+        9.05,
+        -3122.7
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5154.0,
+      "lateral_m": 48.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_cafe_set",
+      "asset_type": "prop_vn_sidewalk_cafe_set",
+      "pos": [
+        3762.05,
+        9.05,
+        -3114.22
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5148.0,
+      "lateral_m": 54.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_parking_car_sedan",
+      "asset_type": "prop_vn_parking_car_sedan",
+      "pos": [
+        3773.58,
+        9.05,
+        -3122.41
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5162.0,
+      "lateral_m": 56.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "interact_zones": [
@@ -85773,57 +89557,57 @@
       "id": "horizon_km01_thuduc_nw",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          -561.25,
-          34.29
+          -783.24,
+          32.74
         ],
         [
-          -536.78,
-          -109.32
+          -747.24,
+          -175.19
         ],
         [
-          -469.02,
-          -238.74
+          -662.72,
+          -346.72
         ],
         [
-          -392.58,
-          -344.21
+          -575.96,
+          -468.88
         ],
         [
-          -322.19,
-          -443.47
+          -502.84,
+          -572.5
         ],
         [
-          -252.06,
-          -540.84
+          -432.23,
+          -670.53
         ],
         [
-          -181.92,
-          -638.21
+          -362.06,
+          -767.96
         ],
         [
-          -111.79,
-          -735.58
+          -291.98,
+          -865.26
         ],
         [
-          -41.66,
-          -832.95
+          -222.34,
+          -961.94
         ],
         [
-          27.54,
-          -929.02
+          -154.82,
+          -1055.68
         ],
         [
-          91.12,
-          -1017.3
+          -92.26,
+          -1142.55
         ],
         [
-          145.34,
-          -1092.58
+          -34.85,
+          -1222.25
         ]
       ]
     },
@@ -85831,57 +89615,57 @@
       "id": "horizon_km01_thuduc_se",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          56.69,
-          472.4
+          131.63,
+          681.37
         ],
         [
-          182.57,
-          402.97
+          313.11,
+          580.73
         ],
         [
-          280.96,
-          299.27
+          445.47,
+          447.87
         ],
         [
-          355.96,
-          194.6
+          532.65,
+          328.58
         ],
         [
-          427.58,
-          96.55
+          607.29,
+          226.89
         ],
         [
-          497.71,
-          -0.81
+          677.81,
+          128.99
         ],
         [
-          567.84,
-          -98.18
+          747.97,
+          31.58
         ],
         [
-          637.97,
-          -195.55
+          818.07,
+          -65.75
         ],
         [
-          708.1,
-          -292.92
+          887.72,
+          -162.44
         ],
         [
-          777.3,
-          -388.99
+          955.23,
+          -256.18
         ],
         [
-          840.89,
-          -477.28
+          1017.81,
+          -343.07
         ],
         [
-          895.13,
-          -552.58
+          1075.27,
+          -422.83
         ]
       ]
     },
@@ -85889,45 +89673,45 @@
       "id": "horizon_km01_saigon_sw_cap",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 90.0,
+      "height_m": 108.0,
       "tile_m": 260.0,
-      "haze_factor": 0.64,
+      "haze_factor": 0.76,
       "points_xz": [
         [
-          -571.52,
-          133.93
+          -741.34,
+          338.2
         ],
         [
-          -554.43,
-          197.43
+          -704.55,
+          400.77
         ],
         [
-          -520.7,
-          271.79
+          -658.15,
+          470.52
         ],
         [
-          -461.78,
-          354.41
+          -592.19,
+          544.34
         ],
         [
-          -376.56,
-          431.15
+          -508.52,
+          614.03
         ],
         [
-          -275.74,
-          484.99
+          -415.17,
+          670.01
         ],
         [
-          -179.83,
-          517.04
+          -324.01,
+          707.85
         ],
         [
-          -98.76,
-          523.56
+          -243.52,
+          728.56
         ],
         [
-          -33.5,
-          515.01
+          -173.22,
+          742.65
         ]
       ]
     },
@@ -85935,45 +89719,45 @@
       "id": "horizon_km02_kcn_dian_nw",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          145.33,
-          -1092.56
+          -34.86,
+          -1222.24
         ],
         [
-          215.48,
-          -1189.97
+          35.32,
+          -1319.69
         ],
         [
-          285.62,
-          -1287.36
+          105.48,
+          -1417.1
         ],
         [
-          355.76,
-          -1384.73
+          175.64,
+          -1514.5
         ],
         [
-          425.89,
-          -1482.1
+          246.06,
+          -1612.28
         ],
         [
-          496.49,
-          -1580.12
+          318.01,
+          -1712.18
         ],
         [
-          570.83,
-          -1683.34
+          394.78,
+          -1818.76
         ],
         [
-          655.93,
-          -1801.49
+          480.11,
+          -1937.24
         ],
         [
-          753.17,
-          -1936.51
+          573.04,
+          -2066.26
         ]
       ]
     },
@@ -85981,45 +89765,45 @@
       "id": "horizon_km02_doi_den_hung_se",
       "band": "river_forest",
       "y_base": -18.0,
-      "height_m": 82.0,
+      "height_m": 92.0,
       "tile_m": 280.0,
-      "haze_factor": 0.58,
+      "haze_factor": 0.7,
       "points_xz": [
         [
-          895.14,
-          -552.59
+          1075.28,
+          -422.85
         ],
         [
-          965.25,
-          -649.95
+          1145.38,
+          -520.19
         ],
         [
-          1035.39,
-          -747.34
+          1215.53,
+          -617.59
         ],
         [
-          1105.54,
-          -844.72
+          1285.71,
+          -715.02
         ],
         [
-          1175.66,
-          -942.08
+          1356.1,
+          -812.75
         ],
         [
-          1246.25,
-          -1040.09
+          1428.03,
+          -912.62
         ],
         [
-          1320.6,
-          -1143.32
+          1504.81,
+          -1019.22
         ],
         [
-          1405.71,
-          -1261.49
+          1590.16,
+          -1137.72
         ],
         [
-          1502.94,
-          -1396.49
+          1683.08,
+          -1266.74
         ]
       ]
     },
@@ -86027,41 +89811,41 @@
       "id": "horizon_km03_04_tanvan_nw",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          753.18,
-          -1936.52
+          573.04,
+          -2066.27
         ],
         [
-          865.99,
-          -2083.77
+          708.63,
+          -2239.05
         ],
         [
-          1016.76,
-          -2234.3
+          886.51,
+          -2412.85
         ],
         [
-          1221.47,
-          -2376.4
+          1115.79,
+          -2569.93
         ],
         [
-          1463.08,
-          -2484.51
+          1370.77,
+          -2685.26
         ],
         [
-          1697.92,
-          -2574.51
+          1611.83,
+          -2779.23
         ],
         [
-          1918.4,
-          -2659.83
+          1835.29,
+          -2865.72
         ],
         [
-          2129.76,
-          -2740.97
+          2050.22,
+          -2948.22
         ]
       ]
     },
@@ -86069,33 +89853,33 @@
       "id": "horizon_km03_icd_farbank_se",
       "band": "river_forest",
       "y_base": -18.0,
-      "height_m": 82.0,
+      "height_m": 92.0,
       "tile_m": 280.0,
-      "haze_factor": 0.58,
+      "haze_factor": 0.7,
       "points_xz": [
         [
-          1502.94,
-          -1396.49
+          1683.08,
+          -1266.74
         ],
         [
-          1578.86,
-          -1483.68
+          1735.31,
+          -1329.22
         ],
         [
-          1663.11,
-          -1552.63
+          1791.39,
+          -1374.09
         ],
         [
-          1777.58,
-          -1611.76
+          1876.66,
+          -1414.52
         ],
         [
-          1918.08,
-          -1669.53
+          1996.83,
+          -1462.24
         ],
         [
-          2050.11,
-          -1720.65
+          2129.66,
+          -1513.39
         ]
       ]
     },
@@ -86103,41 +89887,41 @@
       "id": "horizon_km05_bienhoa_nw",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          2873.87,
-          -3026.66
+          2792.18,
+          -3233.09
         ],
         [
-          2955.24,
-          -3078.44
+          2843.22,
+          -3267.7
         ],
         [
-          3047.98,
-          -3157.73
+          2916.27,
+          -3330.51
         ],
         [
-          3159.81,
-          -3265.34
+          3019.8,
+          -3427.36
         ],
         [
-          3291.51,
-          -3382.61
+          3148.75,
+          -3546.77
         ],
         [
-          3433.28,
-          -3512.9
+          3299.42,
+          -3689.78
         ],
         [
-          3597.12,
-          -3620.19
+          3505.05,
+          -3820.87
         ],
         [
-          3744.55,
-          -3702.82
+          3738.45,
+          -3873.07
         ]
       ]
     },
@@ -86145,41 +89929,41 @@
       "id": "horizon_km05_bienhoa_se",
       "band": "urban",
       "y_base": -18.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          3199.44,
-          -2161.87
+          3279.5,
+          -1954.81
         ],
         [
-          3450.0,
-          -2287.31
+          3557.55,
+          -2094.45
         ],
         [
-          3648.86,
-          -2445.09
+          3777.78,
+          -2263.8
         ],
         [
-          3801.46,
-          -2579.42
+          3941.54,
+          -2417.52
         ],
         [
-          3931.17,
-          -2708.79
+          4085.1,
+          -2555.23
         ],
         [
-          4069.37,
-          -2844.08
+          4239.39,
+          -2701.54
         ],
         [
-          4185.63,
-          -3004.27
+          4382.06,
+          -2903.47
         ],
         [
-          4267.7,
-          -3151.54
+          4445.01,
+          -3138.2
         ]
       ]
     }

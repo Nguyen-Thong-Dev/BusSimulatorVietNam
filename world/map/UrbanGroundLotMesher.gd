@@ -63,6 +63,7 @@ func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictio
 		var skirt_m: float = maxf(3.5, float(d.get("skirt_m", 3.5))) if is_flat else LOT_CONFORM_SKIRT_DROP_M
 		var top_y: float = (float(d["y"]) if d.has("y") else _resolve_lot_top_y(poly, dem)) if is_flat else 0.0
 		var surf_c: Dictionary = conc_c; var uv_sc: float = 1.0 / 5.5; var top_col: Color = Color(0.96, 0.96, 0.95, 1.0)
+		var edge_grime: bool = (kind == "concrete_forecourt" or kind == "port_quay")
 		if kind == "brick_apron": surf_c = brick_c; uv_sc = 1.0; top_col = Color(0.98, 0.96, 0.95, 1.0)
 		elif kind == "commercial_plaza": surf_c = brick_c; uv_sc = 1.0; top_col = Color(0.96, 0.95, 0.92, 1.0)
 		elif kind == "asphalt_yard": surf_c = asph_c; uv_sc = 0.25; top_col = Color(0.96, 0.96, 0.96, 1.0)
@@ -71,7 +72,7 @@ func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictio
 		if tris_idx.size() < 3: continue
 		var y_cache: Dictionary = {}; var ti: int = 0
 		while ti + 2 < tris_idx.size():
-			_emit_lot_top_tri(surf_c, flat_col_faces, poly[tris_idx[ti]], poly[tris_idx[ti + 1]], poly[tris_idx[ti + 2]], is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, 0)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, poly[tris_idx[ti]], poly[tris_idx[ti + 1]], poly[tris_idx[ti + 2]], is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, 0)
 			ti += 3
 		var out_sign: float = 1.0 if _poly_signed_area2(poly) >= 0.0 else -1.0
 		_emit_lot_skirt(surf_c, poly, is_flat, kind == "port_quay", top_y, skirt_m, uv_sc, top_col, out_sign, dem, y_cache, acc)
@@ -79,34 +80,49 @@ func _build_paved_lots(sector_data: Dictionary, dem: RefCounted, buckets: Dictio
 		elif marking == "parking_bays": _emit_parking_bay_markings(mark_c, poly, is_flat, top_y + MARK_LIFT_M, out_sign, dem, acc)
 		elif marking == "curb_border": _emit_lot_curb_border(curb_c, mark_c, poly, is_flat, top_y, out_sign, dem, acc)
 
-func _emit_lot_top_tri(surf_c: Dictionary, flat_col_faces: PackedVector3Array, a2: Vector2, b2: Vector2, c2: Vector2, is_flat: bool, top_y: float, dem: RefCounted, y_cache: Dictionary, uv_sc: float, top_col: Color, acc: Dictionary, depth: int) -> void:
+func _emit_lot_top_tri(surf_c: Dictionary, flat_col_faces: PackedVector3Array, poly: PackedVector2Array, a2: Vector2, b2: Vector2, c2: Vector2, is_flat: bool, edge_grime: bool, top_y: float, dem: RefCounted, y_cache: Dictionary, uv_sc: float, top_col: Color, acc: Dictionary, depth: int) -> void:
+	if is_flat and depth == 0:
+		var fa: Vector3 = Vector3(a2.x, top_y, a2.y); var fb: Vector3 = Vector3(b2.x, top_y, b2.y); var fc: Vector3 = Vector3(c2.x, top_y, c2.y)
+		if (fa - fc).cross(fa - fb).dot(Vector3.UP) >= 0.0: flat_col_faces.append(fa); flat_col_faces.append(fb); flat_col_faces.append(fc)
+		else: flat_col_faces.append(fa); flat_col_faces.append(fc); flat_col_faces.append(fb)
 	var lab: float = a2.distance_to(b2); var lbc: float = b2.distance_to(c2); var lca: float = c2.distance_to(a2)
 	var max_edge: float = maxf(lab, maxf(lbc, lca))
-	if depth < (4 if is_flat else 8) and max_edge > (LOT_TRI_SUBDIV_M if is_flat else LOT_CONFORM_SUBDIV_M):
+	var need_split: bool = depth < (4 if is_flat else 8) and max_edge > (LOT_TRI_SUBDIV_M if is_flat else LOT_CONFORM_SUBDIV_M)
+	var da: float = 0.0; var db: float = 0.0; var dc: float = 0.0
+	if edge_grime:
+		da = _dist_to_poly_edges(a2, poly); db = _dist_to_poly_edges(b2, poly); dc = _dist_to_poly_edges(c2, poly)
+		if (not need_split) and depth < (5 if is_flat else 8) and max_edge > 5.5:
+			var mn_d: float = minf(da, minf(db, dc)); var mx_d: float = maxf(da, maxf(db, dc))
+			if (mn_d < 2.2 and mx_d >= 2.2): need_split = true
+			elif mx_d < 2.2:
+				var lm: Vector2 = ((a2 + b2) if (lab >= lbc and lab >= lca) else ((b2 + c2) if lbc >= lca else (c2 + a2))) * 0.5
+				if _dist_to_poly_edges(lm, poly) > 0.35: need_split = true
+	if need_split:
 		if lab >= lbc and lab >= lca:
 			var m: Vector2 = (a2 + b2) * 0.5
-			_emit_lot_top_tri(surf_c, flat_col_faces, a2, m, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
-			_emit_lot_top_tri(surf_c, flat_col_faces, m, b2, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, a2, m, c2, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, m, b2, c2, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
 		elif lbc >= lca:
 			var m: Vector2 = (b2 + c2) * 0.5
-			_emit_lot_top_tri(surf_c, flat_col_faces, a2, b2, m, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
-			_emit_lot_top_tri(surf_c, flat_col_faces, a2, m, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, a2, b2, m, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, a2, m, c2, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
 		else:
 			var m: Vector2 = (c2 + a2) * 0.5
-			_emit_lot_top_tri(surf_c, flat_col_faces, a2, b2, m, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
-			_emit_lot_top_tri(surf_c, flat_col_faces, m, b2, c2, is_flat, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, a2, b2, m, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
+			_emit_lot_top_tri(surf_c, flat_col_faces, poly, m, b2, c2, is_flat, edge_grime, top_y, dem, y_cache, uv_sc, top_col, acc, depth + 1)
 		return
 	var st: SurfaceTool = _get_st(surf_c, _tile_key((a2.x + b2.x + c2.x) / 3.0, (a2.y + b2.y + c2.y) / 3.0))
 	var ya: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, a2.x, a2.y) + LOT_CONFORM_LIFT_M)
 	var yb: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, b2.x, b2.y) + LOT_CONFORM_LIFT_M)
 	var yc: float = top_y if is_flat else (_sample_ground_cached(dem, y_cache, c2.x, c2.y) + LOT_CONFORM_LIFT_M)
 	var va: Vector3 = Vector3(a2.x, ya, a2.y); var vb: Vector3 = Vector3(b2.x, yb, b2.y); var vc: Vector3 = Vector3(c2.x, yc, c2.y)
+	var ca: Color = Color(top_col.r, top_col.g, top_col.b, clampf(da / 2.2, 0.15, 1.0)) if edge_grime else top_col
+	var cb: Color = Color(top_col.r, top_col.g, top_col.b, clampf(db / 2.2, 0.15, 1.0)) if edge_grime else top_col
+	var cc: Color = Color(top_col.r, top_col.g, top_col.b, clampf(dc / 2.2, 0.15, 1.0)) if edge_grime else top_col
 	if (va - vc).cross(va - vb).dot(Vector3.UP) >= 0.0:
-		_Mesher.push_tri_st(st, va, vb, vc, a2 * uv_sc, b2 * uv_sc, c2 * uv_sc, top_col, top_col, top_col)
-		if is_flat: flat_col_faces.append(va); flat_col_faces.append(vb); flat_col_faces.append(vc)
+		_Mesher.push_tri_st(st, va, vb, vc, a2 * uv_sc, b2 * uv_sc, c2 * uv_sc, ca, cb, cc)
 	else:
-		_Mesher.push_tri_st(st, va, vc, vb, a2 * uv_sc, c2 * uv_sc, b2 * uv_sc, top_col, top_col, top_col)
-		if is_flat: flat_col_faces.append(va); flat_col_faces.append(vc); flat_col_faces.append(vb)
+		_Mesher.push_tri_st(st, va, vc, vb, a2 * uv_sc, c2 * uv_sc, b2 * uv_sc, ca, cc, cb)
 	_expand_pt(acc, va); _expand_pt(acc, vb); _expand_pt(acc, vc); acc["tris"] = int(acc["tris"]) + 1
 
 func _emit_lot_skirt(surf_c: Dictionary, poly: PackedVector2Array, is_flat: bool, is_quay: bool, top_y: float, skirt_m: float, uv_sc: float, top_col: Color, out_sign: float, dem: RefCounted, y_cache: Dictionary, acc: Dictionary) -> void:
@@ -371,6 +387,12 @@ static func _compute_polyline_rights(pts: PackedVector3Array) -> PackedVector3Ar
 			r *= (1.0 / clampf(r.dot(d0.cross(Vector3.UP).normalized()), 0.74, 1.0))
 		out[i] = r
 	return out
+
+static func _dist_to_poly_edges(pt: Vector2, poly: PackedVector2Array) -> float:
+	var best_sq: float = INF; var n: int = poly.size()
+	for i: int in range(n):
+		best_sq = minf(best_sq, pt.distance_squared_to(Geometry2D.get_closest_point_to_segment(pt, poly[i], poly[(i + 1) % n])))
+	return sqrt(best_sq)
 
 static func _poly_signed_area2(poly: PackedVector2Array) -> float:
 	var n: int = poly.size(); var s: float = 0.0

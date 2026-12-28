@@ -29,7 +29,7 @@ func build_sector(road_graph: _RoadGraph, sector_id: String, sector_data: Dictio
 	var road_aabb: AABB = _build_road_network(sector_root, road_graph, edges, sector_data, road_mats, plinths, stats)
 	var junc_mesher: _JunctionMesher = _JunctionMesher.new(); var junc_aabb: AABB = junc_mesher.build_junctions_and_approaches(sector_root, sector_id, sector_data, road_graph, dem_mesher, road_mats, stats); junc_mesher.clear()
 	var terrain_aabb: AABB = dem_mesher.build_sector_terrain(sector_root, sector_id, sector_data, road_graph, map_mats.get("terrain_4l", road_mats.mat_terrain) as Material, stats)
-	var rb_builder: _RiverBridge = _RiverBridge.new(); var lamps: PackedVector3Array = rb_builder.build_rivers_and_bridges(sector_root, sector_id, sector_data, road_graph, road_mats, map_mats.get("river_water", null) as Material, PackedVector3Array(), stats)
+	var rb_builder: _RiverBridge = _RiverBridge.new(); var lamps: PackedVector3Array = rb_builder.build_rivers_and_bridges(sector_root, sector_id, sector_data, road_graph, road_mats, map_mats.get("river_water", null) as Material, PackedVector3Array(), stats, dem_mesher)
 	var underpass_aabb: AABB = _run_optional_mesher(PATH_UNDERPASS_MESHER, "build_underpasses", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats, road_graph)
 	var city_aabb: AABB = _run_optional_mesher(PATH_CITY_MESHER, "build_city_layers", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)
 	var street_aabb: AABB = _run_optional_mesher(PATH_STREET_MESHER, "build_street_details", sector_root, sector_id, sector_data, dem_mesher, road_mats, stats)

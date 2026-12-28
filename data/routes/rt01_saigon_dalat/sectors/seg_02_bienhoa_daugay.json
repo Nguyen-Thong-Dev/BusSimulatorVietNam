@@ -27383,6 +27383,806 @@
         1.01
       ],
       "rev62_tag": "v0210_belt23"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        3858.12,
+        9.64,
+        -3312.93
+      ],
+      "yaw_rad": 0.7603,
+      "s_m": 5354.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.96,
+        0.94,
+        0.96
+      ],
+      "tint_rgb": [
+        0.99,
+        1.05,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        3927.03,
+        10.08,
+        -3378.32
+      ],
+      "yaw_rad": 0.7612,
+      "s_m": 5449.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.04,
+        1.03
+      ],
+      "tint_rgb": [
+        0.93,
+        1.04,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        3995.94,
+        10.44,
+        -3443.72
+      ],
+      "yaw_rad": 0.7724,
+      "s_m": 5544.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.05,
+        1.04,
+        1.05
+      ],
+      "tint_rgb": [
+        1.01,
+        0.91,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        4064.85,
+        11.0,
+        -3509.11
+      ],
+      "yaw_rad": 0.7826,
+      "s_m": 5639.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.01,
+        1.04,
+        1.01
+      ],
+      "tint_rgb": [
+        0.89,
+        0.92,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        4133.76,
+        11.01,
+        -3574.5
+      ],
+      "yaw_rad": 0.7816,
+      "s_m": 5734.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.96,
+        0.97,
+        0.96
+      ],
+      "tint_rgb": [
+        0.93,
+        0.97,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        4202.67,
+        11.35,
+        -3639.9
+      ],
+      "yaw_rad": 0.7761,
+      "s_m": 5829.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        1.04,
+        1.02
+      ],
+      "tint_rgb": [
+        0.97,
+        1.02,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        4271.58,
+        11.79,
+        -3705.29
+      ],
+      "yaw_rad": 0.754,
+      "s_m": 5924.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        1.04,
+        1.02
+      ],
+      "tint_rgb": [
+        0.92,
+        0.91,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        4340.49,
+        11.9,
+        -3770.69
+      ],
+      "yaw_rad": 0.7796,
+      "s_m": 6019.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        1.03,
+        1.02
+      ],
+      "tint_rgb": [
+        0.96,
+        0.94,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        3905.67,
+        9.7,
+        -3291.88
+      ],
+      "yaw_rad": -2.3842,
+      "s_m": 5374.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.04,
+        1.08,
+        1.04
+      ],
+      "tint_rgb": [
+        1.03,
+        0.95,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        3981.84,
+        10.25,
+        -3364.15
+      ],
+      "yaw_rad": -2.4008,
+      "s_m": 5479.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.98,
+        1.01,
+        0.98
+      ],
+      "tint_rgb": [
+        0.89,
+        0.92,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        4058.0,
+        10.56,
+        -3436.43
+      ],
+      "yaw_rad": -2.3956,
+      "s_m": 5584.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.99,
+        0.96,
+        0.99
+      ],
+      "tint_rgb": [
+        0.91,
+        0.89,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        4134.16,
+        10.84,
+        -3508.71
+      ],
+      "yaw_rad": -2.39,
+      "s_m": 5689.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.02,
+        0.99,
+        1.02
+      ],
+      "tint_rgb": [
+        0.92,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        4210.32,
+        11.14,
+        -3580.99
+      ],
+      "yaw_rad": -2.3596,
+      "s_m": 5794.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "tint_rgb": [
+        0.94,
+        0.96,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_4u_low",
+      "asset_type": "kit_vn_shophouse_row_4u_low",
+      "pos": [
+        4286.49,
+        11.51,
+        -3653.27
+      ],
+      "yaw_rad": -2.3625,
+      "s_m": 5899.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.0,
+        0.97,
+        1.0
+      ],
+      "tint_rgb": [
+        0.97,
+        0.96,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_b",
+      "asset_type": "kit_vn_shophouse_row_3u_b",
+      "pos": [
+        4362.65,
+        11.85,
+        -3725.54
+      ],
+      "yaw_rad": -2.3737,
+      "s_m": 6004.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.04,
+        1.0,
+        1.04
+      ],
+      "tint_rgb": [
+        1.03,
+        1.05,
+        0.9
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_shophouse_row_3u_a",
+      "asset_type": "kit_vn_shophouse_row_3u_a",
+      "pos": [
+        4438.81,
+        12.21,
+        -3797.82
+      ],
+      "yaw_rad": -2.3683,
+      "s_m": 6109.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "use_detail_normal": true,
+      "scale": [
+        1.06,
+        1.07,
+        1.06
+      ],
+      "tint_rgb": [
+        0.9,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        3711.22,
+        9.7,
+        -3439.57
+      ],
+      "yaw_rad": 0.8163,
+      "s_m": 5334.62,
+      "lateral_m": -216.99,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.07,
+        1.13,
+        1.07
+      ],
+      "tint_rgb": [
+        0.86,
+        0.92,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        4084.08,
+        9.97,
+        -3252.97
+      ],
+      "yaw_rad": 0.6809,
+      "s_m": 5476.63,
+      "lateral_m": 175.03,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.93,
+        0.92,
+        0.93
+      ],
+      "tint_rgb": [
+        0.88,
+        0.87,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        3907.03,
+        10.47,
+        -3584.33
+      ],
+      "yaw_rad": -2.2386,
+      "s_m": 5576.3,
+      "lateral_m": -187.2,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.1,
+        1.07,
+        1.1
+      ],
+      "tint_rgb": [
+        0.88,
+        1.06,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        4288.6,
+        10.99,
+        -3393.49
+      ],
+      "yaw_rad": -2.3227,
+      "s_m": 5721.71,
+      "lateral_m": 213.89,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.1,
+        1.16,
+        1.1
+      ],
+      "tint_rgb": [
+        0.89,
+        0.91,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        4034.61,
+        14.32,
+        -3775.52
+      ],
+      "yaw_rad": 0.8177,
+      "s_m": 5800.45,
+      "lateral_m": -238.06,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.97,
+        1.03,
+        0.97
+      ],
+      "tint_rgb": [
+        1.04,
+        1.05,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        4363.94,
+        11.19,
+        -3494.98
+      ],
+      "yaw_rad": -2.3002,
+      "s_m": 5846.22,
+      "lateral_m": 192.13,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.94,
+        0.91,
+        0.94
+      ],
+      "tint_rgb": [
+        0.93,
+        0.98,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        4263.24,
+        11.67,
+        -3837.69
+      ],
+      "yaw_rad": -2.3941,
+      "s_m": 6009.08,
+      "lateral_m": -125.78,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.03,
+        1.06,
+        1.03
+      ],
+      "tint_rgb": [
+        1.07,
+        1.04,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        4589.14,
+        12.5,
+        -3723.03
+      ],
+      "yaw_rad": 0.6856,
+      "s_m": 6166.55,
+      "lateral_m": 181.73,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.95,
+        0.99,
+        0.95
+      ],
+      "tint_rgb": [
+        1.05,
+        0.88,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        4410.24,
+        12.49,
+        -4039.29
+      ],
+      "yaw_rad": 0.9486,
+      "s_m": 6254.47,
+      "lateral_m": -170.82,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.91,
+        0.88,
+        0.91
+      ],
+      "tint_rgb": [
+        0.86,
+        1.0,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_kcn_vertical_silhouette",
+      "asset_type": "kit_vn_kcn_vertical_silhouette",
+      "pos": [
+        4787.87,
+        13.19,
+        -3887.21
+      ],
+      "yaw_rad": -2.5464,
+      "s_m": 6423.74,
+      "lateral_m": 199.43,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.13,
+        1.1,
+        1.13
+      ],
+      "tint_rgb": [
+        0.93,
+        1.03,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        5039.18,
+        14.36,
+        -4658.81
+      ],
+      "yaw_rad": -2.4903,
+      "s_m": 7138.45,
+      "lateral_m": -185.78,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.99,
+        0.95,
+        0.99
+      ],
+      "tint_rgb": [
+        0.93,
+        0.96,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        5425.42,
+        15.14,
+        -4446.67
+      ],
+      "yaw_rad": 0.939,
+      "s_m": 7270.71,
+      "lateral_m": 234.17,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.01,
+        0.97,
+        1.01
+      ],
+      "tint_rgb": [
+        1.05,
+        1.07,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        5079.07,
+        15.28,
+        -4882.74
+      ],
+      "yaw_rad": 0.8496,
+      "s_m": 7344.11,
+      "lateral_m": -318.8,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.04,
+        1.11,
+        1.04
+      ],
+      "tint_rgb": [
+        0.99,
+        1.06,
+        0.91
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        5530.41,
+        14.92,
+        -4682.75
+      ],
+      "yaw_rad": 1.0206,
+      "s_m": 7483.1,
+      "lateral_m": 157.0,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.96,
+        0.93,
+        0.96
+      ],
+      "tint_rgb": [
+        0.94,
+        0.99,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_midrise_cluster_6f",
+      "asset_type": "kit_vn_midrise_cluster_6f",
+      "pos": [
+        5295.96,
+        15.14,
+        -4952.62
+      ],
+      "yaw_rad": 0.9501,
+      "s_m": 7577.9,
+      "lateral_m": -188.57,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        1.08,
+        1.16,
+        1.08
+      ],
+      "tint_rgb": [
+        1.04,
+        1.0,
+        0.94
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "kit_vn_skyline_cluster_15f",
+      "asset_type": "kit_vn_skyline_cluster_15f",
+      "pos": [
+        5749.67,
+        15.91,
+        -4787.88
+      ],
+      "yaw_rad": 0.8828,
+      "s_m": 7658.77,
+      "lateral_m": 287.09,
+      "belt": 3,
+      "use_detail_normal": true,
+      "scale": [
+        0.93,
+        0.94,
+        0.93
+      ],
+      "tint_rgb": [
+        1.0,
+        0.87,
+        0.87
+      ],
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "foliage": [
@@ -49447,6 +50247,1488 @@
         1.0
       ],
       "rev62_tag": "v0210_belt23"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4066.05,
+        18.16,
+        -3511.89
+      ],
+      "yaw_rad": -2.359,
+      "s_m": 5639.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4071.9,
+        10.62,
+        -3505.51
+      ],
+      "yaw_rad": 0.8374,
+      "s_m": 5641.63,
+      "lateral_m": -16.54,
+      "belt": 1,
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4129.74,
+        24.09,
+        -3502.76
+      ],
+      "yaw_rad": -0.8192,
+      "s_m": 5689.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4129.16,
+        10.78,
+        -3514.77
+      ],
+      "yaw_rad": -2.3648,
+      "s_m": 5689.54,
+      "lateral_m": 16.16,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4439.09,
+        26.53,
+        -3796.78
+      ],
+      "yaw_rad": 0.7733,
+      "s_m": 6109.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4431.72,
+        12.19,
+        -3802.33
+      ],
+      "yaw_rad": -2.3519,
+      "s_m": 6106.96,
+      "lateral_m": 15.85,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4731.39,
+        22.43,
+        -4174.42
+      ],
+      "yaw_rad": 2.3287,
+      "s_m": 6580.61,
+      "lateral_m": -48.12,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3925.95,
+        24.0,
+        -3379.0
+      ],
+      "yaw_rad": 2.332,
+      "s_m": 5449.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        3932.85,
+        9.97,
+        -3373.62
+      ],
+      "yaw_rad": 0.6889,
+      "s_m": 5449.98,
+      "lateral_m": -16.59,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3859.73,
+        16.11,
+        -3315.91
+      ],
+      "yaw_rad": -2.3813,
+      "s_m": 5354.0,
+      "lateral_m": -24.01,
+      "belt": 1,
+      "scale": [
+        0.99,
+        0.99,
+        0.99
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        3860.41,
+        9.62,
+        -3306.18
+      ],
+      "yaw_rad": 0.8004,
+      "s_m": 5351.01,
+      "lateral_m": -17.53,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4273.6,
+        18.95,
+        -3708.18
+      ],
+      "yaw_rad": 2.3248,
+      "s_m": 5924.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        4277.86,
+        11.66,
+        -3701.75
+      ],
+      "yaw_rad": 0.8367,
+      "s_m": 5926.12,
+      "lateral_m": -17.11,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3900.66,
+        24.15,
+        -3286.36
+      ],
+      "yaw_rad": -2.3842,
+      "s_m": 5374.0,
+      "lateral_m": 23.99,
+      "belt": 1,
+      "scale": [
+        1.06,
+        1.06,
+        1.06
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        3902.39,
+        9.71,
+        -3299.02
+      ],
+      "yaw_rad": -2.3705,
+      "s_m": 5376.53,
+      "lateral_m": 16.56,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4056.34,
+        17.16,
+        -3434.15
+      ],
+      "yaw_rad": -0.8248,
+      "s_m": 5584.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4052.6,
+        10.43,
+        -3441.37
+      ],
+      "yaw_rad": -2.4067,
+      "s_m": 5583.48,
+      "lateral_m": 16.71,
+      "belt": 1,
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4133.15,
+        23.99,
+        -3575.41
+      ],
+      "yaw_rad": 0.7816,
+      "s_m": 5734.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        4140.73,
+        10.94,
+        -3571.25
+      ],
+      "yaw_rad": 0.7038,
+      "s_m": 5736.81,
+      "lateral_m": -16.84,
+      "belt": 1,
+      "scale": [
+        1.01,
+        1.01,
+        1.01
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4284.76,
+        18.18,
+        -3650.3
+      ],
+      "yaw_rad": -0.7917,
+      "s_m": 5899.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        1.03,
+        1.03,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        4283.42,
+        11.5,
+        -3659.94
+      ],
+      "yaw_rad": -2.4194,
+      "s_m": 5901.37,
+      "lateral_m": 17.05,
+      "belt": 1,
+      "scale": [
+        1.07,
+        1.07,
+        1.07
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4340.2,
+        25.68,
+        -3771.1
+      ],
+      "yaw_rad": 0.7796,
+      "s_m": 6019.0,
+      "lateral_m": -24.0,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4347.47,
+        11.9,
+        -3766.32
+      ],
+      "yaw_rad": 0.8355,
+      "s_m": 6021.06,
+      "lateral_m": -16.03,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        3982.68,
+        23.76,
+        -3363.68
+      ],
+      "yaw_rad": -2.4008,
+      "s_m": 5479.0,
+      "lateral_m": 24.01,
+      "belt": 1,
+      "scale": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        3974.09,
+        10.08,
+        -3367.41
+      ],
+      "yaw_rad": -2.3398,
+      "s_m": 5475.62,
+      "lateral_m": 16.3,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        5496.14,
+        22.25,
+        -5041.27
+      ],
+      "yaw_rad": -1.2179,
+      "s_m": 7767.13,
+      "lateral_m": -51.98,
+      "belt": 1,
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4357.85,
+        25.23,
+        -3719.69
+      ],
+      "yaw_rad": -0.8029,
+      "s_m": 6004.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        1.08,
+        1.08,
+        1.08
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4355.51,
+        11.84,
+        -3729.74
+      ],
+      "yaw_rad": -2.401,
+      "s_m": 6001.71,
+      "lateral_m": 16.04,
+      "belt": 1,
+      "scale": [
+        0.96,
+        0.96,
+        0.96
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_rooftop_tank_ac_cluster",
+      "asset_type": "prop_vn_rooftop_tank_ac_cluster",
+      "pos": [
+        4210.59,
+        24.25,
+        -3579.96
+      ],
+      "yaw_rad": 0.782,
+      "s_m": 5794.0,
+      "lateral_m": 24.0,
+      "belt": 1,
+      "scale": [
+        1.04,
+        1.04,
+        1.04
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        4207.37,
+        11.15,
+        -3588.25
+      ],
+      "yaw_rad": -2.3372,
+      "s_m": 5796.86,
+      "lateral_m": 16.7,
+      "belt": 1,
+      "scale": [
+        1.03,
+        1.03,
+        1.03
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_clutter_pots",
+      "asset_type": "prop_vn_sidewalk_clutter_pots",
+      "pos": [
+        4210.01,
+        11.3,
+        -3636.63
+      ],
+      "yaw_rad": 0.7525,
+      "s_m": 5832.08,
+      "lateral_m": -16.58,
+      "belt": 1,
+      "scale": [
+        0.93,
+        0.93,
+        0.93
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_sidewalk_awning_stall",
+      "asset_type": "prop_vn_sidewalk_awning_stall",
+      "pos": [
+        4000.49,
+        10.28,
+        -3436.89
+      ],
+      "yaw_rad": 0.7394,
+      "s_m": 5542.6,
+      "lateral_m": -15.92,
+      "belt": 1,
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_yard_guard_booth_cones",
+      "asset_type": "prop_vn_yard_guard_booth_cones",
+      "pos": [
+        3813.91,
+        9.25,
+        -3191.01
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5238.0,
+      "lateral_m": 34.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_motorbike_row",
+      "asset_type": "prop_vn_motorbike_row",
+      "pos": [
+        3842.92,
+        9.39,
+        -3218.54
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5278.0,
+      "lateral_m": 34.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_parking_car_sedan",
+      "asset_type": "prop_vn_parking_car_sedan",
+      "pos": [
+        3852.17,
+        9.42,
+        -3220.42
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5286.0,
+      "lateral_m": 39.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_yard_guard_booth_cones",
+      "asset_type": "prop_vn_yard_guard_booth_cones",
+      "pos": [
+        5076.41,
+        14.01,
+        -4342.44
+      ],
+      "yaw_rad": -2.3767,
+      "s_m": 6946.0,
+      "lateral_m": 68.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_motorbike_row",
+      "asset_type": "prop_vn_motorbike_row",
+      "pos": [
+        5082.21,
+        14.03,
+        -4348.0
+      ],
+      "yaw_rad": -2.3761,
+      "s_m": 6954.0,
+      "lateral_m": 68.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_parking_car_sedan",
+      "asset_type": "prop_vn_parking_car_sedan",
+      "pos": [
+        5649.92,
+        15.9,
+        -5121.01
+      ],
+      "yaw_rad": -1.8505,
+      "s_m": 7892.07,
+      "lateral_m": 67.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_motorbike_row",
+      "asset_type": "prop_vn_motorbike_row",
+      "pos": [
+        5663.62,
+        15.97,
+        -5151.63
+      ],
+      "yaw_rad": -1.8336,
+      "s_m": 7924.03,
+      "lateral_m": 72.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        3861.41,
+        9.53,
+        -3260.07
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5320.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        3951.35,
+        9.97,
+        -3345.43
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5444.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        3996.33,
+        10.24,
+        -3388.11
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5506.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4041.3,
+        10.47,
+        -3430.79
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5568.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4086.27,
+        10.59,
+        -3473.46
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5630.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4131.24,
+        10.81,
+        -3516.14
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5692.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4176.22,
+        11.02,
+        -3558.82
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5754.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4221.19,
+        11.23,
+        -3601.5
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5816.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4266.16,
+        11.45,
+        -3644.18
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5878.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4311.13,
+        11.65,
+        -3686.86
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 5940.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4401.08,
+        12.07,
+        -3772.21
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6064.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4446.05,
+        12.27,
+        -3814.89
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6126.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4491.02,
+        12.48,
+        -3857.57
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6188.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4535.99,
+        12.62,
+        -3900.25
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6250.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4580.97,
+        12.74,
+        -3942.92
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6312.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4625.94,
+        12.88,
+        -3985.6
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6374.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4670.92,
+        13.02,
+        -4028.28
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6436.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4715.89,
+        13.11,
+        -4070.95
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6498.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4760.87,
+        13.24,
+        -4113.63
+      ],
+      "yaw_rad": -2.3823,
+      "s_m": 6560.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4805.84,
+        13.4,
+        -4156.31
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6622.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4850.81,
+        13.6,
+        -4198.99
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6684.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4895.79,
+        13.61,
+        -4241.66
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6746.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        4940.76,
+        13.74,
+        -4284.34
+      ],
+      "yaw_rad": -2.3824,
+      "s_m": 6808.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5065.34,
+        14.08,
+        -4403.1
+      ],
+      "yaw_rad": -2.3754,
+      "s_m": 6980.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5110.01,
+        14.2,
+        -4446.09
+      ],
+      "yaw_rad": -2.3753,
+      "s_m": 7042.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5154.68,
+        14.33,
+        -4489.09
+      ],
+      "yaw_rad": -2.3753,
+      "s_m": 7104.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5199.35,
+        14.45,
+        -4532.04
+      ],
+      "yaw_rad": -2.377,
+      "s_m": 7166.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5244.19,
+        14.58,
+        -4574.7
+      ],
+      "yaw_rad": -2.3838,
+      "s_m": 7228.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5289.27,
+        14.74,
+        -4617.59
+      ],
+      "yaw_rad": -2.3703,
+      "s_m": 7290.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5332.78,
+        14.86,
+        -4663.23
+      ],
+      "yaw_rad": -2.3061,
+      "s_m": 7352.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5374.01,
+        14.98,
+        -4710.38
+      ],
+      "yaw_rad": -2.2676,
+      "s_m": 7414.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5412.88,
+        15.07,
+        -4759.92
+      ],
+      "yaw_rad": -2.2083,
+      "s_m": 7476.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5449.06,
+        15.28,
+        -4811.24
+      ],
+      "yaw_rad": -2.1607,
+      "s_m": 7538.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5482.41,
+        15.35,
+        -4864.58
+      ],
+      "yaw_rad": -2.1051,
+      "s_m": 7600.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5513.17,
+        15.44,
+        -4919.2
+      ],
+      "yaw_rad": -2.0637,
+      "s_m": 7662.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5541.69,
+        15.57,
+        -4975.3
+      ],
+      "yaw_rad": -2.0067,
+      "s_m": 7724.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5566.21,
+        15.69,
+        -5033.31
+      ],
+      "yaw_rad": -1.9477,
+      "s_m": 7786.0,
+      "lateral_m": 16.6,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5556.69,
+        15.86,
+        -5123.45
+      ],
+      "yaw_rad": 1.265,
+      "s_m": 7868.0,
+      "lateral_m": -23.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "asset": "prop_vn_utility_pole",
+      "asset_type": "prop_vn_utility_pole",
+      "pos": [
+        5568.77,
+        15.94,
+        -5164.86
+      ],
+      "yaw_rad": 1.3021,
+      "s_m": 7912.0,
+      "lateral_m": -23.0,
+      "belt": 1,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "interact_zones": [],
@@ -50672,6 +52954,566 @@
       "sag_m": 0.58,
       "bundle": true,
       "mode": "pole_span"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5539.72,
+        15.75,
+        -5074.62
+      ],
+      "p1": [
+        5556.69,
+        15.86,
+        -5123.45
+      ],
+      "sag_m": 0.67,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5556.69,
+        15.86,
+        -5123.45
+      ],
+      "p1": [
+        5568.77,
+        15.94,
+        -5164.86
+      ],
+      "sag_m": 0.56,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        3951.35,
+        9.97,
+        -3345.43
+      ],
+      "p1": [
+        3996.33,
+        10.24,
+        -3388.11
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        3996.33,
+        10.24,
+        -3388.11
+      ],
+      "p1": [
+        4041.3,
+        10.47,
+        -3430.79
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4041.3,
+        10.47,
+        -3430.79
+      ],
+      "p1": [
+        4086.27,
+        10.59,
+        -3473.46
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4086.27,
+        10.59,
+        -3473.46
+      ],
+      "p1": [
+        4131.24,
+        10.81,
+        -3516.14
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4131.24,
+        10.81,
+        -3516.14
+      ],
+      "p1": [
+        4176.22,
+        11.02,
+        -3558.82
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4176.22,
+        11.02,
+        -3558.82
+      ],
+      "p1": [
+        4221.19,
+        11.23,
+        -3601.5
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4221.19,
+        11.23,
+        -3601.5
+      ],
+      "p1": [
+        4266.16,
+        11.45,
+        -3644.18
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4266.16,
+        11.45,
+        -3644.18
+      ],
+      "p1": [
+        4311.13,
+        11.65,
+        -3686.86
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4401.08,
+        12.07,
+        -3772.21
+      ],
+      "p1": [
+        4446.05,
+        12.27,
+        -3814.89
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4446.05,
+        12.27,
+        -3814.89
+      ],
+      "p1": [
+        4491.02,
+        12.48,
+        -3857.57
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4491.02,
+        12.48,
+        -3857.57
+      ],
+      "p1": [
+        4535.99,
+        12.62,
+        -3900.25
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4535.99,
+        12.62,
+        -3900.25
+      ],
+      "p1": [
+        4580.97,
+        12.74,
+        -3942.92
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4580.97,
+        12.74,
+        -3942.92
+      ],
+      "p1": [
+        4625.94,
+        12.88,
+        -3985.6
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4625.94,
+        12.88,
+        -3985.6
+      ],
+      "p1": [
+        4670.92,
+        13.02,
+        -4028.28
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4670.92,
+        13.02,
+        -4028.28
+      ],
+      "p1": [
+        4715.89,
+        13.11,
+        -4070.95
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4715.89,
+        13.11,
+        -4070.95
+      ],
+      "p1": [
+        4760.87,
+        13.24,
+        -4113.63
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4760.87,
+        13.24,
+        -4113.63
+      ],
+      "p1": [
+        4805.84,
+        13.4,
+        -4156.31
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4805.84,
+        13.4,
+        -4156.31
+      ],
+      "p1": [
+        4850.81,
+        13.6,
+        -4198.99
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4850.81,
+        13.6,
+        -4198.99
+      ],
+      "p1": [
+        4895.79,
+        13.61,
+        -4241.66
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        4895.79,
+        13.61,
+        -4241.66
+      ],
+      "p1": [
+        4940.76,
+        13.74,
+        -4284.34
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5065.34,
+        14.08,
+        -4403.1
+      ],
+      "p1": [
+        5110.01,
+        14.2,
+        -4446.09
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5110.01,
+        14.2,
+        -4446.09
+      ],
+      "p1": [
+        5154.68,
+        14.33,
+        -4489.09
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5154.68,
+        14.33,
+        -4489.09
+      ],
+      "p1": [
+        5199.35,
+        14.45,
+        -4532.04
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5199.35,
+        14.45,
+        -4532.04
+      ],
+      "p1": [
+        5244.19,
+        14.58,
+        -4574.7
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5244.19,
+        14.58,
+        -4574.7
+      ],
+      "p1": [
+        5289.27,
+        14.74,
+        -4617.59
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5289.27,
+        14.74,
+        -4617.59
+      ],
+      "p1": [
+        5332.78,
+        14.86,
+        -4663.23
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5332.78,
+        14.86,
+        -4663.23
+      ],
+      "p1": [
+        5374.01,
+        14.98,
+        -4710.38
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5374.01,
+        14.98,
+        -4710.38
+      ],
+      "p1": [
+        5412.88,
+        15.07,
+        -4759.92
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5412.88,
+        15.07,
+        -4759.92
+      ],
+      "p1": [
+        5449.06,
+        15.28,
+        -4811.24
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5449.06,
+        15.28,
+        -4811.24
+      ],
+      "p1": [
+        5482.41,
+        15.35,
+        -4864.58
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5482.41,
+        15.35,
+        -4864.58
+      ],
+      "p1": [
+        5513.17,
+        15.44,
+        -4919.2
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5513.17,
+        15.44,
+        -4919.2
+      ],
+      "p1": [
+        5541.69,
+        15.57,
+        -4975.3
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
+    },
+    {
+      "mode": "pole_span",
+      "bundle": true,
+      "p0": [
+        5541.69,
+        15.57,
+        -4975.3
+      ],
+      "p1": [
+        5566.21,
+        15.69,
+        -5033.31
+      ],
+      "sag_m": 0.72,
+      "rev63_tag": "v0214_rev63"
     }
   ],
   "fences": [
@@ -58719,105 +61561,105 @@
       "id": "horizon_seg02_bh1_nw",
       "band": "industrial",
       "y_base": -12.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          3354.17,
-          -3404.8
+          3157.75,
+          -3508.25
         ],
         [
-          3463.06,
-          -3541.16
+          3289.87,
+          -3680.77
         ],
         [
-          3574.75,
-          -3646.5
+          3416.88,
+          -3802.08
         ],
         [
-          3677.03,
-          -3744.91
+          3523.43,
+          -3905.19
         ],
         [
-          3778.58,
-          -3841.28
+          3625.71,
+          -4002.25
         ],
         [
-          3880.13,
-          -3937.65
+          3727.32,
+          -4098.68
         ],
         [
-          3981.68,
-          -4034.02
+          3828.87,
+          -4195.05
         ],
         [
-          4083.24,
-          -4130.4
+          3930.43,
+          -4291.43
         ],
         [
-          4184.81,
-          -4226.78
+          4031.99,
+          -4387.81
         ],
         [
-          4286.38,
-          -4323.16
+          4133.56,
+          -4484.19
         ],
         [
-          4387.94,
-          -4419.54
+          4235.11,
+          -4580.55
         ],
         [
-          4489.46,
-          -4515.88
+          4336.54,
+          -4676.81
         ],
         [
-          4590.71,
-          -4612.02
+          4437.61,
+          -4772.78
         ],
         [
-          4691.41,
-          -4707.95
+          4537.72,
+          -4868.15
         ],
         [
-          4791.21,
-          -4803.55
+          4635.04,
+          -4961.34
         ],
         [
-          4885.26,
-          -4894.55
+          4723.41,
+          -5046.44
         ],
         [
-          4963.74,
-          -4974.56
+          4793.7,
+          -5116.77
         ],
         [
-          5025.01,
-          -5047.64
+          4844.23,
+          -5175.2
         ],
         [
-          5073.24,
-          -5120.38
+          4880.85,
+          -5229.41
         ],
         [
-          5111.52,
-          -5197.06
+          4909.94,
+          -5289.17
         ],
         [
-          5147.24,
-          -5290.39
+          4943.25,
+          -5377.85
         ],
         [
-          5183.71,
-          -5416.74
+          4989.17,
+          -5522.64
         ],
         [
-          5265.94,
-          -5549.86
+          5099.3,
+          -5694.28
         ],
         [
-          5377.01,
-          -5642.2
+          5264.2,
+          -5833.4
         ]
       ]
     },
@@ -58825,105 +61667,105 @@
       "id": "horizon_seg02_bh2_se",
       "band": "industrial",
       "y_base": -12.0,
-      "height_m": 86.0,
+      "height_m": 98.0,
       "tile_m": 260.0,
-      "haze_factor": 0.6,
+      "haze_factor": 0.72,
       "points_xz": [
         [
-          3956.54,
-          -2770.03
+          4049.57,
+          -2568.46
         ],
         [
-          4098.42,
-          -2871.64
+          4228.77,
+          -2691.39
         ],
         [
-          4209.45,
-          -2977.67
+          4356.57,
+          -2811.88
         ],
         [
-          4313.08,
-          -3074.66
+          4465.11,
+          -2912.89
         ],
         [
-          4414.63,
-          -3171.03
+          4567.39,
+          -3009.95
         ],
         [
-          4516.18,
-          -3267.41
+          4669.0,
+          -3106.38
         ],
         [
-          4617.73,
-          -3363.78
+          4770.55,
+          -3202.75
         ],
         [
-          4719.29,
-          -3460.16
+          4872.11,
+          -3299.13
         ],
         [
-          4820.86,
-          -3556.54
+          4973.67,
+          -3395.51
         ],
         [
-          4922.42,
-          -3652.92
+          5075.23,
+          -3491.88
         ],
         [
-          5023.97,
-          -3749.28
+          5176.8,
+          -3588.27
         ],
         [
-          5125.56,
-          -3845.68
+          5278.48,
+          -3684.75
         ],
         [
-          5227.35,
-          -3942.35
+          5380.46,
+          -3781.59
         ],
         [
-          5329.39,
-          -4039.55
+          5483.06,
+          -3879.34
         ],
         [
-          5431.76,
-          -4137.73
+          5587.79,
+          -3979.81
         ],
         [
-          5538.29,
-          -4242.03
+          5699.86,
+          -4089.85
         ],
         [
-          5657.83,
-          -4359.41
+          5827.02,
+          -4217.73
         ],
         [
-          5774.98,
-          -4501.41
+          5955.2,
+          -4374.33
         ],
         [
-          5879.51,
-          -4662.44
+          6071.89,
+          -4554.64
         ],
         [
-          5966.9,
-          -4837.61
+          6170.29,
+          -4752.42
         ],
         [
-          6031.38,
-          -5020.14
+          6244.54,
+          -4963.6
         ],
         [
-          6071.54,
-          -5204.2
+          6291.74,
+          -5191.55
         ],
         [
-          6053.27,
-          -5378.74
+          6267.45,
+          -5431.97
         ],
         [
-          5989.32,
-          -5510.58
+          6170.74,
+          -5638.54
         ]
       ]
     }

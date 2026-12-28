@@ -1,12 +1,12 @@
 extends RefCounted
 
-# 2.5D Layered Horizon & Panoramic Skyline Backdrop Builder (v0.2.10 — ADR-0008 Rev 6.2).
+# 2.5D Layered Horizon & Panoramic Skyline Backdrop Builder (v0.2.14 — ADR-0008 Rev 6.3).
 # Builds 2 ultra-light unshaded alpha-scissor meshes under "Horizon25DBackdrop"
 # (strictly 2 Draw Calls total, 0 physics cost, SHADOW_CASTING_SETTING_OFF, VIS_RANGE_INFINITE_M):
 #   (A) HorizonMidRibbon : Optional sector_data.horizon_25d_ribbons polylines, or auto-generated
-#                          rounded outer perimeter ~500 m beyond bbox_metric_xz (COLOR.g [0.55..0.85]).
+#                          rounded outer perimeter ~680 m beyond bbox_metric_xz (COLOR.g [0.65..0.90]).
 #   (B) HorizonFarRing360: Seamless 48-segment 360-deg panoramic horizon ring centered on
-#                          sector bbox (radius 1350m camera-tracked, COLOR.g = 0.82).
+#                          sector bbox (radius 1350m camera-tracked, COLOR.g = 0.86, 195-245m ridge).
 
 const _GC := preload("res://core/GameConstants.gd")
 const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
@@ -17,16 +17,16 @@ const TEX_HORIZON_ALBEDO: String = "res://assets/world_vn/textures/vn_horizon_25
 const MAT_KEY_HORIZON: String = "horizon_25d"
 const MAT_HORIZON_NAME: String = "mat_horizon_25d_live"
 
-const HAZE_MID_RIBBON: float = 0.60
-const HAZE_MID_MIN: float = 0.55
-const HAZE_MID_MAX: float = 0.85
-const HAZE_FAR_RING: float = 0.82
+const HAZE_MID_RIBBON: float = 0.72
+const HAZE_MID_MIN: float = 0.65
+const HAZE_MID_MAX: float = 0.90
+const HAZE_FAR_RING: float = 0.86
 const GLOW_URBAN: float = 1.0
 const GLOW_RIVER_FOREST: float = 0.15
 
-const AUTO_RIBBON_MARGIN_M: float = 500.0
+const AUTO_RIBBON_MARGIN_M: float = 680.0
 const AUTO_RIBBON_Y_BASE: float = -18.0
-const AUTO_RIBBON_HEIGHT_M: float = 72.0
+const AUTO_RIBBON_HEIGHT_M: float = 84.0
 const AUTO_RIBBON_TILE_M: float = 260.0
 const AUTO_RIBBON_SEG_MAX_M: float = 320.0
 const AUTO_RIBBON_CORNER_SEGS: int = 5
@@ -35,6 +35,8 @@ const FAR_RING_SEGMENTS: int = 48
 const FAR_RING_RADIUS_M: float = 1350.0
 const FAR_RING_Y_BASE: float = -42.0
 const FAR_RING_HEIGHT_M: float = 205.0
+const FAR_RING_HEIGHT_MIN_M: float = 195.0
+const FAR_RING_HEIGHT_MAX_M: float = 245.0
 const FAR_RING_TILE_REPEAT: float = 8.0
 
 
@@ -190,8 +192,10 @@ func _build_far_ring_360(
 
 		var b0: Vector3 = Vector3(c0 * radius, FAR_RING_Y_BASE, s0 * radius)
 		var b1: Vector3 = Vector3(c1 * radius, FAR_RING_Y_BASE, s1 * radius)
-		var t0: Vector3 = b0 + Vector3(0.0, FAR_RING_HEIGHT_M, 0.0)
-		var t1: Vector3 = b1 + Vector3(0.0, FAR_RING_HEIGHT_M, 0.0)
+		var h0: float = _far_ring_height_at_angle(a0)
+		var h1: float = _far_ring_height_at_angle(a1)
+		var t0: Vector3 = b0 + Vector3(0.0, h0, 0.0)
+		var t1: Vector3 = b1 + Vector3(0.0, h1, 0.0)
 
 		var u0: float = FAR_RING_TILE_REPEAT * float(i) / float(FAR_RING_SEGMENTS)
 		var u1: float = FAR_RING_TILE_REPEAT * float(i + 1) / float(FAR_RING_SEGMENTS)
@@ -215,6 +219,15 @@ func _build_far_ring_360(
 	if ring_mi != null:
 		ring_mi.position = Vector3(center_xz.x, 0.0, center_xz.y)
 		ring_mi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
+
+
+static func _far_ring_height_at_angle(ang: float) -> float:
+	# Smooth 360-deg ridge modulation: 195m urban W/S plain -> 245m gentle E/N Dong Nai / QL.20 hills.
+	var ne_w: float = clampf(0.5 + 0.5 * (0.70710678 * cos(ang) - 0.70710678 * sin(ang)), 0.0, 1.0)
+	var ridge_w: float = 0.5 + 0.5 * sin(ang * 3.0 + 0.65)
+	var sub_w: float = 0.5 + 0.5 * cos(ang * 5.0 - 0.40)
+	var h: float = lerpf(FAR_RING_HEIGHT_MIN_M, FAR_RING_HEIGHT_MAX_M, ne_w) + (ridge_w - 0.5) * 16.0 * ne_w + (sub_w - 0.5) * 8.0
+	return clampf(h, FAR_RING_HEIGHT_MIN_M, FAR_RING_HEIGHT_MAX_M)
 
 
 static func _emit_ribbon_polyline(

@@ -1,9 +1,10 @@
-"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.2).
+"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.3).
 
 Submodules:
   - geometry  : VerticalProfile, CorridorFrame, natural horizon berms & conditioned DEM heightfields
   - clearance : OBB SAT, 1-/2-sided sidewalk RoadClearanceIndex, turn radius & FacadeDiversityTracker
-  - scenery   : Real footprints, 3-tier foliage, Belt 2-3 sightlines, open-lot breakers & QCVN lights
+  - scenery   : Real footprints, 3-tier foliage, Belt 2-3 sightlines, open-lot breakers, QCVN lights
+                & Rev 6.3 contiguous frontage, VN street clutter, riverbank reeds & 3D verticality
   - packaging : NFKD neutrality/0-Emoji audit, SHA-256 survey evidence, KmSlice merge & manifest sync
 """
 
@@ -45,12 +46,17 @@ from .scenery import (
     BELT23_FOOTPRINTS,
     DEFAULT_VERGE_TYPES,
     FOLIAGE_PALETTES,
+    REV63_ROOFTOP_SLABS,
     build_open_lot_horizon_breakers,
+    fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
+    fill_belt25_verticality,
     make_qcvn_traffic_light,
     make_verge_clutter_config,
     place_organic_foliage,
     place_real_footprints,
+    scatter_riverbank_reeds,
+    scatter_vn_street_clutter,
     verify_qcvn_traffic_lights,
 )
 
@@ -63,6 +69,7 @@ __all__ = [
     "FacadeDiversityTracker",
     "KmSlice",
     "NEUTRALITY_RE",
+    "REV63_ROOFTOP_SLABS",
     "RoadClearanceIndex",
     "VerticalProfile",
     "audit_text_neutrality_and_emoji",
@@ -71,7 +78,9 @@ __all__ = [
     "build_open_lot_horizon_breakers",
     "clamp",
     "compute_sha256",
+    "fill_belt1_contiguous_frontage",
     "fill_belt23_sightlines",
+    "fill_belt25_verticality",
     "fold_vietnamese_diacritics",
     "load_sector_prefix_and_strip_frontier",
     "make_natural_horizon_berm_fn",
@@ -86,6 +95,8 @@ __all__ = [
     "point_in_polygon_xz",
     "r2",
     "r3",
+    "scatter_riverbank_reeds",
+    "scatter_vn_street_clutter",
     "smoothstep",
     "sync_route_manifests",
     "validate_sector_payload",

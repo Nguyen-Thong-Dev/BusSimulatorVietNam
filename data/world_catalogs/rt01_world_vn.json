@@ -130,6 +130,12 @@
     "kit_toe3_kcn_silo_mega_plant": "res://assets/world_vn/buildings/kit_toe3_kcn_silo_mega_plant.glb",
     "kit_toe3_bon_nuoc_shophouse_3f": "res://assets/world_vn/buildings/kit_toe3_bon_nuoc_shophouse_3f.glb",
     "kit_vn_corrugated_lot_fence": "res://assets/world_vn/buildings/kit_vn_corrugated_lot_fence.glb",
+    "kit_vn_shophouse_row_3u_a": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_a.glb",
+    "kit_vn_shophouse_row_3u_b": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_b.glb",
+    "kit_vn_shophouse_row_4u_low": "res://assets/world_vn/buildings/kit_vn_shophouse_row_4u_low.glb",
+    "kit_vn_midrise_cluster_6f": "res://assets/world_vn/buildings/kit_vn_midrise_cluster_6f.glb",
+    "kit_vn_skyline_cluster_15f": "res://assets/world_vn/buildings/kit_vn_skyline_cluster_15f.glb",
+    "kit_vn_kcn_vertical_silhouette": "res://assets/world_vn/buildings/kit_vn_kcn_vertical_silhouette.glb",
     "tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
     "tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
     "shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -149,6 +155,8 @@
     "shrub_vn_toe3_verge_weed_c": "res://assets/world_vn/foliage/shrub_vn_toe3_verge_weed_c.glb",
     "shrub_vn_toe3_conical_topiary": "res://assets/world_vn/foliage/shrub_vn_toe3_conical_topiary.glb",
     "forest_vn_bamboo_grove": "res://assets/world_vn/foliage/forest_vn_bamboo_grove.glb",
+    "foliage_vn_river_reeds_clump": "res://assets/world_vn/foliage/foliage_vn_river_reeds_clump.glb",
+    "foliage_vn_water_hyacinth_patch": "res://assets/world_vn/foliage/foliage_vn_water_hyacinth_patch.glb",
     "prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
     "prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
     "prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -187,7 +195,11 @@
     "prop_vn_port_trailer_convoy": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb",
     "prop_vn_underbridge_clearance_sign": "res://assets/world_vn/props/prop_vn_underbridge_clearance_sign.glb",
     "prop_vn_hv_lattice_pylon": "res://assets/world_vn/props/prop_vn_hv_lattice_pylon.glb",
-    "prop_vn_gantry_bon_nuoc_qcvn": "res://assets/world_vn/props/prop_vn_gantry_bon_nuoc_qcvn.glb"
+    "prop_vn_gantry_bon_nuoc_qcvn": "res://assets/world_vn/props/prop_vn_gantry_bon_nuoc_qcvn.glb",
+    "prop_vn_sidewalk_clutter_pots": "res://assets/world_vn/props/prop_vn_sidewalk_clutter_pots.glb",
+    "prop_vn_sidewalk_awning_stall": "res://assets/world_vn/props/prop_vn_sidewalk_awning_stall.glb",
+    "prop_vn_rooftop_tank_ac_cluster": "res://assets/world_vn/props/prop_vn_rooftop_tank_ac_cluster.glb",
+    "prop_vn_yard_guard_booth_cones": "res://assets/world_vn/props/prop_vn_yard_guard_booth_cones.glb"
   },
   "hero_glb_map": {
     "bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
@@ -256,7 +268,20 @@
     "daugiay_qcvn_gantry": "res://assets/world_vn/heroes/hero_daugiay_qcvn_gantry.glb",
     "tram_dung_dau_giay": "res://assets/world_vn/heroes/hero_tram_dung_dau_giay.glb"
   },
-  "batch_glb_map": {},
+  "batch_glb_map": {
+    "shophouse_row_3u_a": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_a.glb",
+    "shophouse_row_3u_b": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_b.glb",
+    "shophouse_row_4u_low": "res://assets/world_vn/buildings/kit_vn_shophouse_row_4u_low.glb",
+    "sidewalk_clutter_pots": "res://assets/world_vn/props/prop_vn_sidewalk_clutter_pots.glb",
+    "sidewalk_awning_stall": "res://assets/world_vn/props/prop_vn_sidewalk_awning_stall.glb",
+    "rooftop_tank_ac_cluster": "res://assets/world_vn/props/prop_vn_rooftop_tank_ac_cluster.glb",
+    "yard_guard_booth_cones": "res://assets/world_vn/props/prop_vn_yard_guard_booth_cones.glb",
+    "river_reeds_clump": "res://assets/world_vn/foliage/foliage_vn_river_reeds_clump.glb",
+    "water_hyacinth_patch": "res://assets/world_vn/foliage/foliage_vn_water_hyacinth_patch.glb",
+    "midrise_cluster_6f": "res://assets/world_vn/buildings/kit_vn_midrise_cluster_6f.glb",
+    "skyline_cluster_15f": "res://assets/world_vn/buildings/kit_vn_skyline_cluster_15f.glb",
+    "kcn_vertical_silhouette": "res://assets/world_vn/buildings/kit_vn_kcn_vertical_silhouette.glb"
+  },
   "hero_pad_rules": [
     ["daugiay_roundabout_island", 18.0],
     ["tram_dung_dau_giay", 32.0],
@@ -329,7 +354,10 @@
     "barge",
     "neighborhood_block",
     "shophouse_row",
-    "kit_toe3"
+    "kit_toe3",
+    "midrise_cluster",
+    "skyline_cluster",
+    "kcn_vertical"
   ],
   "no_collider_keywords": [
     "bridge_pier",
@@ -366,7 +394,15 @@
     "grass_vn_",
     "gantry_bon_nuoc_qcvn",
     "forest_vn_bamboo_grove",
-    "corrugated_lot_fence"
+    "corrugated_lot_fence",
+    "river_reeds",
+    "water_hyacinth",
+    "rooftop_tank",
+    "sidewalk_clutter",
+    "sidewalk_awning_stall",
+    "midrise_cluster",
+    "skyline_cluster",
+    "kcn_vertical_silhouette"
   ],
   "batch_skip_collider_keywords": [
     "shrub",
@@ -376,7 +412,15 @@
     "forest",
     "tower_crane",
     "grass_vn_",
-    "corrugated_lot_fence"
+    "corrugated_lot_fence",
+    "river_reeds",
+    "water_hyacinth",
+    "rooftop_tank",
+    "sidewalk_clutter",
+    "sidewalk_awning_stall",
+    "midrise_cluster",
+    "skyline_cluster",
+    "kcn_vertical_silhouette"
   ],
   "bridge_river_vis_keywords": [
     "bridge_pier",
@@ -390,7 +434,9 @@
     "riverbank_treeline",
     "highmast_floodlight",
     "bridge_lamp_single",
-    "twin_billboard_eastbank"
+    "twin_billboard_eastbank",
+    "river_reeds",
+    "water_hyacinth"
   ],
   "vis_range_overrides": [
     ["bienhoa_wave_glass_tower", 720.0],
@@ -450,7 +496,17 @@
     ["bot_trangbom_plaza", 620.0],
     ["daugiay_roundabout_island", 560.0],
     ["daugiay_qcvn_gantry", 560.0],
-    ["tram_dung_dau_giay", 540.0]
+    ["tram_dung_dau_giay", 540.0],
+    ["kit_vn_shophouse_row_", 320.0],
+    ["prop_vn_sidewalk_clutter_pots", 155.0],
+    ["prop_vn_sidewalk_awning_stall", 185.0],
+    ["prop_vn_rooftop_tank_ac_cluster", 240.0],
+    ["prop_vn_yard_guard_booth_cones", 240.0],
+    ["foliage_vn_river_reeds_clump", 240.0],
+    ["foliage_vn_water_hyacinth_patch", 220.0],
+    ["kit_vn_midrise_cluster_6f", 750.0],
+    ["kit_vn_skyline_cluster_15f", 900.0],
+    ["kit_vn_kcn_vertical_silhouette", 820.0]
   ],
   "vis_range_hero_rules": [
     ["bot_trangbom_plaza", 620.0],
@@ -483,6 +539,9 @@
   ],
   "vis_range_batch_rules": [
     ["highrise", 900.0],
+    ["skyline_cluster", 900.0],
+    ["kcn_vertical_silhouette", 820.0],
+    ["midrise_cluster", 750.0],
     ["westbank_twin_towers", 900.0],
     ["belt3", 460.0],
     ["tower_crane", 460.0],

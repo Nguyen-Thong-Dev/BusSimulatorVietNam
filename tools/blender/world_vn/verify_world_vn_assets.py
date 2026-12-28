@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.12
-Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 + v0.2.11-v0.2.12 seg_02b Km 03-04 (`assets/world_vn/`).
+Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.14
+Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 + v0.2.11-v0.2.13 seg_02b Km 03-05 + v0.2.14 Rev 6.3 World Kit (`assets/world_vn/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.2.
-Verifies ALL 59 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas + 2 Bon Nuoc Regional Trim/QCVN, <= 30.00 MB VRAM)
-and ALL 180 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit + 2 v0.2.10 Rev 6.2 Belt 2-3 Kit + 5 v0.2.11 seg_02b_km03 Tam Hiep Heroes + 4 v0.2.12 seg_02b_km04 Amata Heroes,
-total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
+Authority: ADR-0008 Rev 4..Rev 6.3.
+Verifies ALL 64 Square PoT PBR textures (59 prior + 5 Rev 6.3 Street Chaos / Riverbank Stone / River Reeds, <= 36.00 MB VRAM)
+and ALL 196 GLBs (184 prior + 12 v0.2.14 Rev 6.3 Stage-14 GLBs, plus 5 remodeled large-wall GLBs,
+total assets/world_vn/ <= 38.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness (forbidding pure white & neon foliage),
 and foliage `meshes/generate_lods=false`.
@@ -98,10 +98,17 @@ EXPECTED_TEX_DIMS = {
     # v0.2.8 seg_02_km02 Nga Tu Bon Nuoc Regional Trim-Sheet & QCVN 41:2019 Sign Atlas (2 Square PoT JPEGs, 0 brands)
     "vn_bonnuoc_architectural_trim_albedo.jpg": 512,
     "vn_bonnuoc_qcvn_signs_albedo.jpg":         512,
+    # v0.2.14 ADR-0008 Rev 6.3 Street Chaos Trim, Seamless Riverbank Rip-Rap Stone & River Reeds/Hyacinth RGBA (5 Square PoT PBRs)
+    "vn_rev63_street_chaos_albedo.jpg":         1024,
+    "vn_rev63_street_chaos_normal.png":          512,
+    "vn_rev63_riverbank_stone_albedo.jpg":       512,
+    "vn_rev63_riverbank_stone_normal.png":       512,
+    "vn_rev63_river_reeds_rgba.png":             512,
 }
 
 ALPHA_DILATED_TEX = {
     "vn_verge_grass_atlas_rgba.png",
+    "vn_rev63_river_reeds_rgba.png",
 }
 
 EXPECTED_GLBS = {
@@ -152,7 +159,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_shophouse_1f_tin.glb":      {"max_tris": 1500, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_house_2f_thai_roof.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_house_3f_shutter.glb":      {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
-    "buildings/kit_vn_kcn_warehouse_twin.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_kcn_warehouse_twin.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 2},
     "buildings/kit_vn_belt3_cluster_urban.glb":   {"max_tris": 220,  "ground_y": (-0.08, 0.04), "stage": 2},
     # 3 Stage-2 Foliage / Forest
     "foliage/tree_vn_coconut_palm.glb":           {"max_tris": 260,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
@@ -218,7 +225,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_cafe_2f_green.glb":           {"max_tris": 480,  "ground_y": (-0.05, 0.04), "stage": 4},
     "buildings/kit_vn_westbank_yard_office.glb":    {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
     "buildings/kit_vn_port_office_2f_grey.glb":     {"max_tris": 420,  "ground_y": (-0.05, 0.04), "stage": 4},
-    "buildings/kit_vn_eastbank_warehouse_teal.glb": {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
+    "buildings/kit_vn_eastbank_warehouse_teal.glb": {"max_tris": 1200,  "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 4},
     "buildings/kit_vn_eastbank_ochre_compound.glb": {"max_tris": 400,  "ground_y": (-0.05, 0.04), "stage": 4},
     "buildings/kit_vn_eastbank_port_shed.glb":      {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
     "buildings/kit_vn_river_seawall_wharf.glb":     {"max_tris": 220,  "ground_y": (-1.05, -0.95), "stage": 4},
@@ -249,7 +256,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_bienhoa_shophouse_4f_cream.glb":   {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
     "buildings/kit_vn_vungtau_fuel_canopy_nw.glb":       {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
     "buildings/kit_vn_kcn_showroom_white_blue.glb":      {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_kcn_factory_white_tall.glb":       {"max_tris": 540, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_kcn_factory_white_tall.glb":       {"max_tris": 1500, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
     "buildings/kit_vn_kcn_solar_factory_silos.glb":      {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
     "buildings/kit_vn_bienhoa_shop_striped_awning.glb":  {"max_tris": 480, "ground_y": (-0.05, 0.04), "stage": 5},
     "buildings/kit_vn_bienhoa_terrace_3f_balcony.glb":   {"max_tris": 580, "ground_y": (-0.05, 0.04), "stage": 5},
@@ -332,6 +339,20 @@ EXPECTED_GLBS = {
     "heroes/hero_daugiay_roundabout_island.glb":         {"max_tris": 2800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
     "heroes/hero_daugiay_qcvn_gantry.glb":               {"max_tris": 1800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
     "heroes/hero_tram_dung_dau_giay.glb":                {"max_tris": 3200, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
+
+    # --- v0.2.14 ADR-0008 REV 6.3 WORLD KIT: 12 NEW STAGE-14 GLBs (+5 Rev 6.3 PBRs, +5 Large-Wall Remodels) ---
+    "buildings/kit_vn_shophouse_row_3u_a.glb":           {"max_tris": 4500, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "buildings/kit_vn_shophouse_row_3u_b.glb":           {"max_tris": 4500, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "buildings/kit_vn_shophouse_row_4u_low.glb":         {"max_tris": 4200, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "props/prop_vn_sidewalk_clutter_pots.glb":           {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "props/prop_vn_sidewalk_awning_stall.glb":           {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "props/prop_vn_rooftop_tank_ac_cluster.glb":         {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "props/prop_vn_yard_guard_booth_cones.glb":          {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "foliage/foliage_vn_river_reeds_clump.glb":          {"max_tris": 500,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "foliage/foliage_vn_water_hyacinth_patch.glb":       {"max_tris": 350,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "buildings/kit_vn_midrise_cluster_6f.glb":           {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "buildings/kit_vn_skyline_cluster_15f.glb":          {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "buildings/kit_vn_kcn_vertical_silhouette.glb":      {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
 }
 
 
@@ -799,11 +820,11 @@ def main() -> int:
                 errors.append(f"[TEX] Dimension mismatch for {fn}: got {w}x{h}, expected {exp_dim}x{exp_dim}")
             if fn.lower().endswith((".jpg", ".jpeg")):
                 check_jpeg_baseline_no_icc(fp, errors)
-            if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png", "vn_verge_grass_atlas_rgba.png") and mode != "RGBA":
+            if fn in ("vn_foliage_atlas_rgba.png", "vn_horizon_25d_albedo.png", "vn_verge_grass_atlas_rgba.png", "vn_rev63_river_reeds_rgba.png") and mode != "RGBA":
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             if fn in ALPHA_DILATED_TEX and mode == "RGBA":
                 verify_alpha_dilated_rgba(fp, fn, errors)
-            if fn == "vn_detail_micro_normal.png":
+            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png"):
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
                 else:
@@ -813,7 +834,8 @@ def main() -> int:
                     mr = sum(raw[0::3]) / n_px
                     mg = sum(raw[1::3]) / n_px
                     mb = sum(raw[2::3]) / n_px
-                    if not (120.0 <= mr <= 136.0 and 120.0 <= mg <= 136.0 and mb >= 235.0):
+                    min_b = 235.0 if fn == "vn_detail_micro_normal.png" else 210.0
+                    if not (120.0 <= mr <= 136.0 and 120.0 <= mg <= 136.0 and mb >= min_b):
                         errors.append(f"[TEX] {fn} unbalanced OpenGL normal mean=({mr:.1f},{mg:.1f},{mb:.1f})")
             vram_mb = (w * h * 1.0 * 1.3333) / (1024.0 * 1024.0)
             est_vram_mb += vram_mb
@@ -822,13 +844,13 @@ def main() -> int:
             if req_fn not in found_tex:
                 errors.append(f"[TEX] Missing required texture: {req_fn}")
 
-    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 30.00 MB)")
+    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 36.00 MB)")
     if len(found_tex) != len(EXPECTED_TEX_DIMS):
         errors.append(f"[TEX] Expected exactly {len(EXPECTED_TEX_DIMS)} textures, found {len(found_tex)}")
-    if est_vram_mb > 30.00:
-        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
+    if est_vram_mb > 36.00:
+        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 36.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 5 seg_02b Km 03 + 4 seg_02b Km 04 + 4 seg_02b Km 05 Heroes) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 13 seg_02b Km 03-05 + 12 v0.2.14 Rev 6.3 Kit) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -855,6 +877,8 @@ def main() -> int:
     s12_tris = 0
     s13_bytes = 0
     s13_tris = 0
+    s14_bytes = 0
+    s14_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -905,6 +929,9 @@ def main() -> int:
         elif spec.get("stage") == 13:
             s13_bytes += fsize
             s13_tris += tris
+        elif spec.get("stage") == 14:
+            s14_bytes += fsize
+            s14_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -939,6 +966,7 @@ def main() -> int:
         # Foliage MASK vs Opaque CULL_BACK checks
         if spec.get("foliage"):
             found_mask = False
+            co_lo, co_hi = spec.get("alpha_cutoff_range", (0.35, 0.50))
             for m in mats:
                 am = m.get("alphaMode", "OPAQUE")
                 if am == "BLEND":
@@ -946,8 +974,8 @@ def main() -> int:
                 if am == "MASK":
                     found_mask = True
                     co = float(m.get("alphaCutoff", 0.5))
-                    if not (0.35 <= co <= 0.50):
-                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [0.35..0.50]")
+                    if not (co_lo <= co <= co_hi):
+                        errors.append(f"[FOLIAGE] {rel} alphaCutoff={co} outside [{co_lo:.2f}..{co_hi:.2f}]")
                     if not m.get("doubleSided", False):
                         errors.append(f"[FOLIAGE] {rel} MASK material missing doubleSided=true")
             if not found_mask:
@@ -1430,9 +1458,10 @@ def main() -> int:
     s11_mb = s11_bytes / (1024.0 * 1024.0)
     s12_mb = s12_bytes / (1024.0 * 1024.0)
     s13_mb = s13_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11-v0.2.13 seg_02b Km 03-05 Payload Summary ===")
+    s14_mb = s14_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11-v0.2.13 seg_02b Km 03-05 + v0.2.14 Rev 6.3 Payload Summary ===")
     print(
-        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
+        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
         f"S2 28 GLBs: {s2_mb:.2f} MB ({s2_tris:,d} tris) | "
         f"S3 28 GLBs: {s3_mb:.2f} MB ({s3_tris:,d} tris) | "
@@ -1446,7 +1475,8 @@ def main() -> int:
         f"v0.2.11 seg_02b Km 03 5 Heroes: {s11_mb:.2f} MB <= 1.50 MB ({s11_tris:,d} tris <= 16,300) | "
         f"v0.2.12 seg_02b Km 04 4 Heroes: {s12_mb:.2f} MB <= 1.20 MB ({s12_tris:,d} tris <= 9,400) | "
         f"v0.2.13 seg_02b Km 05 4 Heroes: {s13_mb:.2f} MB <= 1.50 MB ({s13_tris:,d} tris <= 11,600) | "
-        f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
+        f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
+        f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 18000:
         errors.append(f"[POLY] Stage-2 28 GLBs total {s2_tris:,d} tris exceeds 18,000 cap!")
@@ -1496,10 +1526,14 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.13 seg_02b Km 05 4 Heroes total {s13_tris:,d} tris exceeds 11,600 cap!")
     if s13_mb > 1.50:
         errors.append(f"[SIZE] v0.2.13 seg_02b Km 05 4 Heroes disk {s13_mb:.2f} MB exceeds 1.50 MB cap!")
-    if glb_mb > 16.00:
-        errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
-    if total_mb > 30.00:
-        errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds 30.00 MB cap!")
+    if s14_tris > 18900:
+        errors.append(f"[POLY] v0.2.14 Rev 6.3 Kit 12 GLBs total {s14_tris:,d} tris exceeds 18,900 cap!")
+    if s14_mb > 2.50:
+        errors.append(f"[SIZE] v0.2.14 Rev 6.3 Kit 12 GLBs disk {s14_mb:.2f} MB exceeds 2.50 MB cap!")
+    if glb_mb > 18.00:
+        errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
+    if total_mb > 38.00:
+        errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds 38.00 MB cap!")
 
     if errors:
         print("\n[FAIL] Verification Errors:")

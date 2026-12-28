@@ -136,3 +136,18 @@
   - **Natural Tropical Day Balance (`EnvSkyPresets.gd`):** `sun_energy = 1.92`, `shadow_opacity = 0.83`, `ambient_light_sky_contribution = 0.68`, `ambient_light_energy = 0.36..0.42`, `ambient_light_color = Color(0.84, 0.87, 0.92)`, `cubemap_blue_bal = 0.26`, `fog_aerial_perspective = 0.48` (Sunset `0.50`), `fog_density = 0.00029`, `tonemap_exposure = 1.02..0.96`.
   - **Unified Garage 3D Look-Dev (`Garage3DTurntable.gd`):** Shared `EnvColorLut` 3D LUT + `adjustment_contrast = 1.05`, `adjustment_saturation = 0.99`, `ambient_light_energy = 0.35`, `KeyLight = 1.42`, `RimLight = 0.72` (`< 80` DC preserved, zero white coach clipping).
   - **Surface Realism Invariant:** Zero pure-white (`> 0.92` unweathered) road markings or plastic highlights and zero oversaturated neon golf-course grass across all maps and weather presets.
+
+---
+
+## 10. Frozen `v0.2.14` Visual Realism, Crisp Tropical Sunlight, Belt-1 Shadows & Water/Horizon Contract (`ADR-0008 Rev 6.3`)
+- **Version & Build Bump:** `application/config/version = "0.2.14"`, iOS `short_version = "0.2.14"` / `version = "40"`, Android `version/name = "0.2.14"` / `version/code = 40`, `dlc_manifest.json` `base_version = "0.2.14"`, `pack_rt01_saigon_dalat` `version = "0.2.14"`.
+- **Crisp Sunlit Depth Without SSAO (`world/env/{EnvSkyPresets,EnvQualityAA}.gd`, `gameplay/vehicle/BusMaterialCalibrator.gd`):**
+  - Strictly preserves `SSAO/SSIL/SDFGI/Volumetric Fog = false` on Forward Mobile, preserves `v0.2.10` `EnvColorLut.gd` neutral 3D LUT (`contrast 1.05`, `sat 0.98`) and `v0.2.5` Night invariants (`SunMoonLight.shadow_enabled == false`, `mirror_lights == 0`, streetlamp `1/2/3`).
+  - **Day (`09:45`):** `sun_energy = 2.30 * w_sun`, `shadow_opacity = 0.94 * w_sh`, `ambient_light_sky_contribution = 0.48`, `ambient_light_energy = lerpf(0.26, 0.34, wet)`, `cubemap_ground_col = Color(0.17, 0.16, 0.15)`, `tonemap_exposure = lerpf(1.00, 0.95, wet)`.
+  - **Sunset (`17:20`):** `sun_energy = 2.25 * w_sun`, `shadow_opacity = 0.90 * w_sh`, `ambient_light_sky_contribution = 0.45`, `ambient_light_energy = lerpf(0.36, 0.44, wet)`, `cubemap_ground_col = Color(0.22, 0.18, 0.15)`.
+  - **PSSM Crispness (`EnvQualityAA.gd`):** `medium` PSSM `directional_shadow_max_distance = 100.0` (`REV63_PSSM_MEDIUM_MAX_DIST_M`, `split_1 = 0.25`), `high` stays `106.0` (`split_1 = 0.24`), `shadow_blur = 0.95` (`>= LOOKDEV_SHADOW_BLUR_MIN = 0.85`).
+  - **1P Cockpit Anti-Crush:** `CockpitDayFillLight` daytime energy boosted ~`+15%` (`VISUAL_LAYER_COCKPIT` only, strictly `0.0` at night).
+- **Weathered `paved_lots`, Bank-Reflected Water & Soft Horizon Shaders (`shaders/vn_{road_asphalt,river_water,horizon_25d}.gdshader`):**
+  - `vn_road_asphalt.gdshader` (`is_concrete_yard >= 0.5`): both `medium` & `high` render irregular `4.5 m` concrete expansion joints, oil/tire grime patches, micro-cracks, and edge moss/dust driven by vertex `COLOR.a` (`+0` DC, `+0` extra textures).
+  - `vn_river_water.gdshader`: synthesizes wave-rippled dark-green riverbank treeline reflection along `COLOR.a` (`0` SubViewports, `+0` DC, glossy Fresnel `ROUGHNESS 0.06..0.14` preserved).
+  - `vn_horizon_25d.gdshader`: soft top silhouette haze feather + stronger bottom foot melt into `sky_fog_color` (`haze >= 0.65`, `>= 600 m` clearance, `2` DC total, strictly monotonic `smoothstep` edges for iOS Metal).
