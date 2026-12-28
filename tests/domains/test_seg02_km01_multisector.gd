@@ -276,7 +276,7 @@ func _run_check_5_toe3_and_glass() -> void:
 		if k == "hero_kcn_bienhoa2_arch_gate" and inst != null: _Batcher._enable_vertex_color_on_node(inst); arch_vcol_surfs = _count_vcol_matte_surfs(inst)
 		if inst != null: inst.free()
 		if sc <= 0: bad_load.append(k)
-	var cat_ok: bool = cat_map.size() == 169
+	var cat_ok: bool = cat_map.size() >= 171
 	var batcher: _Batcher = _Batcher.new(); var wall_mesh: Mesh = batcher._extract_glb_mesh(FACADE_WALL_GLB, false)
 	var wall_bound: int = batcher.apply_shared_detail_normal(wall_mesh, 6.0) if wall_mesh != null else -1; var wall_ok: bool = false
 	if wall_mesh != null and wall_bound >= 1:

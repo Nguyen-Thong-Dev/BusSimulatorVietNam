@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-// 2.5D Layered Horizon & Panoramic Skyline Shader (v0.1.28 TOE3 Overhaul — Forward Mobile safe).
+// 2.5D Layered Horizon & Panoramic Skyline Shader (v0.2.10 ADR-0008 Rev 6.2 — Forward Mobile safe).
 // Dual-band alpha-scissor backdrop (0 transparent overdraw, 0 extra textures for night glow):
 //   COLOR.r = band selector (0.0 = top urban/KCN skyline v[0.02..0.48], 1.0 = bottom riverbank/forest v[0.52..0.98])
-//   COLOR.g = atmospheric haze depth factor (0.38 Mid-Far Ribbon ~380m, 0.68 Far 360 Ring ~1350m+)
+//   COLOR.g = atmospheric haze depth factor (>=0.55..0.85 Mid-Far Ribbon ~500m, 0.82 Far 360 Ring ~1350m+)
 //   COLOR.b = night window glow strength (1.0 urban skyline, 0.15 riverbank/forest)
 
 uniform sampler2D horizon_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -13,6 +13,8 @@ uniform float night_factor = 0.0;
 uniform float sunset_factor = 0.0;
 uniform float wetness = 0.0;
 uniform vec3 world_origin_offset = vec3(0.0);
+uniform vec3 sky_fog_color = vec3(0.54, 0.70, 0.88);
+uniform float use_sky_fog_color = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -72,7 +74,7 @@ void fragment() {
 	float w = clamp(wetness, 0.0, 1.0);
 
 	float is_forest = step(0.5, COLOR.r);
-	float haze_depth = clamp(COLOR.g, 0.0, 0.95);
+	float haze_depth = clamp(max(COLOR.g, 0.55), 0.55, 0.95);
 	float win_strength = clamp(COLOR.b, 0.0, 1.0);
 	float v_local = clamp(UV.y, 0.0, 1.0);
 	float h_up = 1.0 - v_local;
@@ -97,16 +99,20 @@ void fragment() {
 	lit_col = mix(lit_col, sunset_lit, sf * (1.0 - nf * 0.45));
 	lit_col *= mix(1.0, 0.76, w);
 
-	// Distance-calibrated Day / Sunset / Night azure-sky atmospheric perspective haze
-	vec3 haze_day = mix(vec3(0.46, 0.66, 0.88), vec3(0.42, 0.48, 0.55), w * 0.58);
-	vec3 haze_sunset = mix(vec3(0.86, 0.50, 0.28), vec3(0.54, 0.40, 0.32), w * 0.48);
-	vec3 haze_night = vec3(0.03, 0.05, 0.10) * mix(1.0, 0.82, w);
+	// Distance-calibrated Day / Sunset / Night atmospheric perspective haze (v0.2.10 matched to EnvSkyPresets)
+	vec3 haze_day = mix(vec3(0.52, 0.69, 0.88), vec3(0.44, 0.50, 0.57), w * 0.58);
+	vec3 haze_sunset = mix(vec3(0.86, 0.54, 0.34), vec3(0.54, 0.42, 0.34), w * 0.48);
+	vec3 haze_night = vec3(0.035, 0.055, 0.105) * mix(1.0, 0.82, w);
 	vec3 haze_col = mix(haze_day, haze_night, nf);
 	haze_col = mix(haze_col, haze_sunset, sf * (1.0 - nf * 0.35));
+	haze_col = mix(haze_col, sky_fog_color, clamp(use_sky_fog_color, 0.0, 1.0));
 
-	float low_mist = 0.10 * (1.0 - smoothstep(0.0, 0.45, h_up));
-	float haze_amt = clamp(haze_depth * 0.78 + low_mist * 0.65 + w * 0.16, 0.0, 0.82);
+	// Soften bottom foot of every 2.5D ribbon so base melts smoothly into ground-level haze
+	float low_mist = 1.0 - smoothstep(0.0, 0.52, h_up);
+	float foot_melt = (1.0 - smoothstep(0.0, 0.35, h_up)) * (1.0 - smoothstep(0.35, 0.80, nf) * 0.65);
+	float haze_amt = clamp(mix(haze_depth * 0.86, 0.94, low_mist * 0.55) + w * 0.14, 0.0, 0.94);
 	vec3 col = mix(lit_col, haze_col, haze_amt);
+	col = mix(col, haze_col, foot_melt * 0.48);
 
 	// Crisp procedural distant Saigon/Bien Hoa city window micro-lights at night
 	if (nf > 0.15 && win_strength > 0.01) {
@@ -124,7 +130,7 @@ void fragment() {
 
 		float tint_rnd = hash21(cid + vec2(17.3, 41.9));
 		vec3 win_col = mix(vec3(1.32, 0.86, 0.36), vec3(0.92, 1.00, 1.26), step(0.62, tint_rnd));
-		float dist_glow = mix(1.02, 0.58, haze_depth) * mix(1.0, 0.80, w);
+		float dist_glow = mix(1.08, 0.66, haze_depth) * mix(1.0, 0.80, w);
 		col += win_col * is_lit * win_night * h_band * edge_guard * dist_glow;
 	}
 

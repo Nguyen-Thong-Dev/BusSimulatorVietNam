@@ -116,13 +116,20 @@ void fragment() {
 		// 0.55 = urban curbed gutter grime, 0.05 = open grass/gravel laterite shoulder feather)
 		float raw_edge = clamp(1.0 - COLOR.a, 0.0, 1.0);
 		if (quality_tier >= 1 && raw_edge > 0.01) {
-			float edge_noise = value_noise(vec2(UV.y * 0.42, UV.x * 1.15));
+			float edge_n1 = value_noise(vec2(UV.y * 0.36, UV.x * 1.05));
+			float edge_n2 = value_noise(vec2(UV.y * 1.15 + 3.7, UV.x * 2.40 - 1.9));
+			float edge_noise = mix(edge_n1, edge_n2, 0.38);
 			float curb_band = 1.0 - smoothstep(0.48, 0.58, raw_edge);
-			gutter_m = smoothstep(0.18, 0.46, raw_edge + (edge_noise - 0.5) * 0.14) * curb_band;
-			alb *= mix(vec3(1.0), vec3(0.84, 0.81, 0.75), gutter_m * 0.65);
-			float open_gate = smoothstep(0.47, 0.55, raw_edge);
-			open_m = smoothstep(0.50, 0.92, raw_edge + (edge_noise - 0.5) * 0.22) * open_gate;
-			alb = mix(alb, vec3(0.36, 0.31, 0.24), open_m * 0.52);
+			gutter_m = smoothstep(0.16, 0.45, raw_edge + (edge_noise - 0.5) * 0.16) * curb_band;
+			alb *= mix(vec3(1.0), vec3(0.80, 0.77, 0.70), gutter_m * 0.72);
+			float open_gate = smoothstep(0.47, 0.56, raw_edge);
+			open_m = smoothstep(0.46, 0.88, raw_edge + (edge_noise - 0.5) * 0.28) * open_gate;
+			// Linear-calibrated sandy-laterite dust (sRGB ~0.39, 0.35, 0.27) + dry olive-verge grass lip
+			vec3 sandy_soil = vec3(0.126, 0.099, 0.056);
+			vec3 olive_verge = vec3(0.068, 0.076, 0.034);
+			float outer_verge_w = smoothstep(0.68, 0.95, raw_edge) * mix(0.25, 0.72, edge_n1);
+			vec3 edge_blend_col = mix(sandy_soil, olive_verge, outer_verge_w);
+			alb = mix(alb, edge_blend_col, open_m * 0.68);
 		}
 	} else {
 		// Terminal concrete apron: multi-scale rotated macro anti-tiling on High (tier >= 2),

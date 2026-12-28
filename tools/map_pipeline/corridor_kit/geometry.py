@@ -1,7 +1,7 @@
-"""Corridor geometry, vertical profile lock, and conditioned DEM utilities (ADR-0008 Rev 6.1).
+"""Corridor geometry, vertical profile lock, and conditioned DEM utilities (ADR-0008 Rev 6.2).
 
 Provides straight & curved arc-length parameterized corridor frames, piecewise-linear
-vertical profile locks (enforcing dy = 0.000 m), and conditioned DEM heightfield generation.
+vertical profile locks (enforcing dy = 0.000 m), soft outer DEM horizon berms, and DEM conditioning.
 """
 
 from __future__ import annotations
@@ -405,16 +405,70 @@ class CorridorFrame:
         return self._build_connector(self.samples[-1], node_id, edge_id, profile, width_m)
 
 
+def make_natural_horizon_berm_fn(
+    start_lat_m: float = 115.0,
+    peak_lat_m: float = 215.0,
+    min_h: float = 4.0,
+    max_h: float = 12.0,
+    seed: int = 0,
+) -> Callable[[float, float], float]:
+    """Create a multi-frequency organic outer DEM horizon berm strictly outside |lat| >= start_lat_m.
+
+    Returns 0.0 m everywhere inside |lat| <= start_lat_m (0 road / Belt 1-2 DEM pokes),
+    then smoothly lifts outer terrain toward organic hills in [min_h, max_h] by peak_lat_m.
+    """
+    s_lat = max(0.0, float(start_lat_m))
+    p_lat = max(s_lat + 1.0, float(peak_lat_m))
+    lo_h = max(0.0, float(min_h))
+    hi_h = max(lo_h, float(max_h))
+    ph = float(seed) * 1.61803398875
+
+    def _berm_fn(s_m: float, lat_m: float) -> float:
+        a_lat = abs(float(lat_m))
+        if a_lat <= s_lat:
+            return 0.0
+        ramp = smoothstep(s_lat, p_lat, a_lat)
+        sv = float(s_m)
+        side_ph = 0.0 if float(lat_m) >= 0.0 else 2.39996323
+        u1 = math.sin(sv * 0.0085 + ph + side_ph + a_lat * 0.011)
+        u2 = math.sin(sv * 0.0215 - ph * 0.7 + side_ph * 1.3 + a_lat * 0.019)
+        u3 = math.cos(sv * 0.0430 + ph * 1.3 - side_ph * 0.8 + a_lat * 0.029)
+        hill_t = clamp(0.5 + 0.5 * (0.55 * u1 + 0.30 * u2 + 0.15 * u3), 0.0, 1.0)
+        return ramp * (lo_h + (hi_h - lo_h) * hill_t)
+
+    return _berm_fn
+
+
 def build_dem_heightfield(
     corridor: CorridorFrame, s_start_m: float, s_end_m: float,
     berm_fn: Callable[[float, float], float] | None = None,
     lat_margin_m: float = 300.0, s_pad_m: float = 160.0, nx: int = 120, nz: int = 120,
     road_drop_m: float = 0.08, water_y_m: float = 1.8, clamp_berm_inner_lat_m: float = 28.0,
     s_override_fn: Callable[[float, float], float] | None = None,
+    outer_berm_enabled: bool = False,
+    outer_berm_start_lat_m: float = 115.0,
+    outer_berm_peak_lat_m: float = 215.0,
+    outer_berm_height_m: float = 7.5,
 ) -> tuple[dict[str, float], dict[str, Any]]:
-    """Build conditioned DEM heightfield strictly below road centerline with outer-only berms."""
+    """Build conditioned DEM heightfield strictly below road centerline with optional outer horizon berms."""
     s0, s1 = float(s_start_m), float(s_end_m)
     drop, inner_lat = max(float(road_drop_m), 0.02), max(float(clamp_berm_inner_lat_m), 0.0)
+    eff_berm_fn = berm_fn
+    if outer_berm_enabled and float(outer_berm_height_m) > 0.0:
+        ob_h = float(outer_berm_height_m)
+        ob_start = max(float(outer_berm_start_lat_m), inner_lat)
+        ob_fn = make_natural_horizon_berm_fn(
+            start_lat_m=ob_start,
+            peak_lat_m=max(float(outer_berm_peak_lat_m), ob_start + 1.0),
+            min_h=max(0.0, ob_h * 0.55),
+            max_h=max(0.0, ob_h * 1.45),
+        )
+        if berm_fn is None:
+            eff_berm_fn = ob_fn
+        else:
+            base_berm = berm_fn
+            eff_berm_fn = lambda sm, lm: float(base_berm(sm, lm)) + float(ob_fn(sm, lm))
+
     scan_s0, scan_s1 = s0 - float(s_pad_m), s1 + float(s_pad_m)
     n_scan = max(2, int(math.ceil((scan_s1 - scan_s0) / 80.0)))
     xs, zs = [], []
@@ -431,7 +485,7 @@ def build_dem_heightfield(
     for iz in range(nz_i):
         z = z_max - (z_max - z_min) * (iz / float(nz_i - 1))
         row = [
-            r2(corridor.sample_dem_y(x_min + (x_max - x_min) * (ix / float(nx_i - 1)), z, berm_fn, drop, inner_lat, s_bounds, s_override_fn))
+            r2(corridor.sample_dem_y(x_min + (x_max - x_min) * (ix / float(nx_i - 1)), z, eff_berm_fn, drop, inner_lat, s_bounds, s_override_fn))
             for ix in range(nx_i)
         ]
         h_min, h_max = min(h_min, min(row)), max(h_max, max(row))

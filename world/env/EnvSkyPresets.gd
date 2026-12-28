@@ -1,62 +1,48 @@
 extends RefCounted
-
-# Vietnamese Tropical AgX Lighting Presets, Continuous Dynamic Day/Night Blending,
-# Night Shadow Smooth Fade, Smart HDR Glow, Sky Shader & Mirror Sync (v0.2.5, ADR-0007).
-
+# Vietnamese Tropical AgX Lighting Presets, Dynamic Day/Night, Global 3D LUT, Night Shadow Fade & Mirror Sync (v0.2.10).
+const _EnvColorLut := preload("res://world/env/EnvColorLut.gd")
 const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
 const SKY_TEX_SUNSET_PATH: String = "res://assets/textures/sky/sky_vn_sunset.jpg"
 const SKY_TEX_NIGHT_PATH: String = "res://assets/textures/sky/sky_vn_night.jpg"
-
-const PRESET_HOUR_DAY: float = 9.75
-const PRESET_HOUR_SUNSET: float = 17.33
-const PRESET_HOUR_NIGHT: float = 21.50
-
-var _env: Environment = null
-var _mirror_env: Environment = null
-var _sky: Sky = null
-var _sky_shader: Shader = null
-var _sky_shader_mat: ShaderMaterial = null
-var _fallback_sky_mat: ProceduralSkyMaterial = null
-var _active_sky_tex: Texture2D = null
-var _bound_sky_tex: Texture2D = null
-var _custom_hdri_tex: Texture2D = null
-var _active_sky_preset: int = -1
-
+const PRESET_HOUR_DAY: float = 9.75; const PRESET_HOUR_SUNSET: float = 17.33; const PRESET_HOUR_NIGHT: float = 21.50
+var _env: Environment = null; var _mirror_env: Environment = null; var _lut_3d: ImageTexture3D = null
+var _sky: Sky = null; var _sky_shader: Shader = null; var _sky_shader_mat: ShaderMaterial = null
+var _fallback_sky_mat: ProceduralSkyMaterial = null; var _active_sky_tex: Texture2D = null
+var _bound_sky_tex: Texture2D = null; var _custom_hdri_tex: Texture2D = null; var _active_sky_preset: int = -1
 
 func ensure_resources(world_env: WorldEnvironment) -> void:
 	_load_sky_assets()
-	if _fallback_sky_mat == null:
-		_fallback_sky_mat = ProceduralSkyMaterial.new()
+	if _fallback_sky_mat == null: _fallback_sky_mat = ProceduralSkyMaterial.new()
 	if _sky_shader != null and _sky_shader_mat == null:
-		_sky_shader_mat = ShaderMaterial.new()
-		_sky_shader_mat.shader = _sky_shader
-
+		_sky_shader_mat = ShaderMaterial.new(); _sky_shader_mat.shader = _sky_shader
 	if _sky == null:
 		_sky = Sky.new()
 		_sky.sky_material = _sky_shader_mat if _sky_shader_mat != null else _fallback_sky_mat
 		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	if _lut_3d == null: _lut_3d = _EnvColorLut.create_filmic_toe3_lut_3d()
 
 	if _env == null:
 		_env = Environment.new()
 		_env.background_mode = Environment.BG_SKY
 		_env.sky = _sky
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		_env.ambient_light_color = Color(0.86, 0.84, 0.80, 1.0)
-		_env.ambient_light_sky_contribution = 0.52
+		_env.ambient_light_color = Color(0.84, 0.87, 0.92, 1.0)
+		_env.ambient_light_sky_contribution = 0.68
 		_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		_env.tonemap_white = 6.5
 		_env.adjustment_enabled = true
 		_env.adjustment_brightness = 1.0
-		_env.adjustment_contrast = 1.14
-		_env.adjustment_saturation = 1.13
+		_env.adjustment_contrast = 1.05
+		_env.adjustment_saturation = 0.98
+		_env.adjustment_color_correction = _lut_3d
 		_env.ssao_enabled = false
 		_env.ssil_enabled = false
 		_env.sdfgi_enabled = false
 		_env.volumetric_fog_enabled = false
 		_env.fog_enabled = true
 		_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		_env.fog_aerial_perspective = 0.42
+		_env.fog_aerial_perspective = 0.48
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		_env.glow_hdr_threshold = 1.02
 		_env.glow_bloom = 0.05
@@ -159,10 +145,11 @@ func sync_mirror_environment() -> void:
 	_mirror_env.ambient_light_color = _env.ambient_light_color
 	_mirror_env.ambient_light_sky_contribution = _env.ambient_light_sky_contribution
 	_mirror_env.ambient_light_energy = _env.ambient_light_energy
-	# Strictly strip all expensive post-FX & fog from live side mirrors
+	# Strictly strip all expensive post-FX, 3D LUT & fog from live side mirrors
 	_mirror_env.glow_enabled = false
 	_mirror_env.fog_enabled = false
 	_mirror_env.adjustment_enabled = false
+	_mirror_env.adjustment_color_correction = null
 	_mirror_env.ssao_enabled = false
 	_mirror_env.ssil_enabled = false
 	_mirror_env.sdfgi_enabled = false
@@ -282,13 +269,16 @@ func apply_lighting_state(
 	if not _configure_sky_shader(sky_tex, state, wetness):
 		_apply_fallback_sky_material(state)
 
+	if _lut_3d == null:
+		_lut_3d = _EnvColorLut.create_filmic_toe3_lut_3d()
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = float(state["tonemap_exposure"])
 	_env.tonemap_white = 6.5
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.0
-	_env.adjustment_contrast = float(state.get("adjustment_contrast", 1.14))
+	_env.adjustment_contrast = float(state.get("adjustment_contrast", 1.05))
 	_env.adjustment_saturation = float(state["adjustment_saturation"])
+	_env.adjustment_color_correction = _lut_3d
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_color = state["ambient_light_color"] as Color
 	_env.ambient_light_sky_contribution = float(state["ambient_light_sky_contribution"])
@@ -323,9 +313,12 @@ func cleanup(world_env: WorldEnvironment) -> void:
 	if world_env != null and is_instance_valid(world_env):
 		world_env.environment = null
 	if _env != null:
+		_env.adjustment_color_correction = null
 		_env.sky = null
 	if _mirror_env != null:
+		_mirror_env.adjustment_color_correction = null
 		_mirror_env.sky = null
+	_lut_3d = null
 	if _sky != null:
 		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		_sky.sky_material = null
@@ -417,13 +410,13 @@ func _apply_fallback_sky_material(state: Dictionary) -> void:
 
 
 func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> Dictionary:
-	# Crisp Sunlit TOE3 Tropical Day (09:45) - high key-to-fill ratio, deep shadows, clear azure sky
+	# Natural Neutral TOE3/ETS2 Vietnamese Tropical Day (09:45) - soft shadow fill, 3D LUT, zero white clip
 	var horizon_col: Color = Color(0.46, 0.66, 0.89, 1.0).lerp(Color(0.44, 0.50, 0.57, 1.0), wet * 0.58)
 	var def_grade: bool = (_custom_hdri_tex == null)
 	return {
 		"sun_rot": Vector3(-38.0, -36.0, 0.0),
 		"sun_color": Color("#FFF3DC").lerp(Color(0.84, 0.90, 0.96, 1.0), wet * 0.28),
-		"sun_energy": 2.15 * w_sun, "shadow_opacity": 0.90 * w_sh, "horizon_col": horizon_col,
+		"sun_energy": 1.92 * w_sun, "shadow_opacity": 0.83 * w_sh, "horizon_col": horizon_col,
 		"drift_speed": 0.0022, "yaw_offset": 0.30 if def_grade else 0.0,
 		"sky_energy": lerpf(1.12, 0.80, wet),
 		"sky_tint": Color(0.99, 0.995, 1.01, 1.0) if def_grade else Color(1.0, 1.0, 1.0, 1.0),
@@ -431,22 +424,22 @@ func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> D
 		"zenith_tint_str": 0.22 if def_grade else 0.0, "sky_vibrancy": 1.18 if def_grade else 1.08,
 		"haze_strength": 0.12, "sun_disc_col": Color(1.0, 0.95, 0.84, 1.0),
 		"sun_disc_sz": 0.016, "sun_halo_str": 0.28,
-		"cubemap_ground_col": Color(0.24, 0.23, 0.21, 1.0), "cubemap_blue_bal": 0.30,
+		"cubemap_ground_col": Color(0.24, 0.23, 0.21, 1.0), "cubemap_blue_bal": 0.26,
 		"fb_sky_top": Color(0.10, 0.42, 0.86, 1.0), "fb_sky_curve": 0.13, "fb_sky_energy": 1.08,
 		"fb_ground_bottom": Color(0.24, 0.23, 0.21, 1.0), "fb_ground_horizon": Color(0.32, 0.31, 0.29, 1.0),
 		"fb_ground_curve": 0.04, "fb_ground_energy": 0.78, "fb_sun_angle_max": 14.0, "fb_sun_curve": 0.07,
-		"tonemap_exposure": lerpf(1.04, 0.96, wet), "adjustment_contrast": 1.14,
-		"adjustment_saturation": lerpf(1.13, 1.03, wet),
-		"ambient_light_color": Color(0.86, 0.84, 0.80, 1.0),
-		"ambient_light_sky_contribution": 0.52, "ambient_light_energy": lerpf(0.28, 0.36, wet),
-		"fog_aerial_perspective": 0.42, "fog_light_energy": 0.88,
-		"fog_density": 0.00026 * lerpf(1.0, 2.15, wet), "fog_sky_affect": 0.08,
+		"tonemap_exposure": lerpf(1.02, 0.96, wet), "adjustment_contrast": 1.05,
+		"adjustment_saturation": lerpf(0.98, 0.92, wet),
+		"ambient_light_color": Color(0.84, 0.87, 0.92, 1.0),
+		"ambient_light_sky_contribution": 0.68, "ambient_light_energy": lerpf(0.36, 0.42, wet),
+		"fog_aerial_perspective": 0.48, "fog_light_energy": 0.88,
+		"fog_density": 0.00029 * lerpf(1.0, 2.15, wet), "fog_sky_affect": 0.08,
 		"glow_intensity": 0.34, "hour_of_day": 9.75,
 	}
 
 
 func _build_sunset_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> Dictionary:
-	# Dramatic TOE3 Golden Hour (17:20) - low raking warm sun + crisp cockpit-readable contrast
+	# Dramatic TOE3 Golden Hour (17:20) - low raking warm sun harmonized with 3D LUT
 	var horizon_col: Color = Color(0.86, 0.52, 0.30, 1.0).lerp(Color(0.56, 0.46, 0.42, 1.0), wet * 0.36)
 	return {
 		"sun_rot": Vector3(-14.0, -68.0, 0.0),
@@ -460,11 +453,11 @@ func _build_sunset_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -
 		"fb_sky_top": Color(0.14, 0.26, 0.54, 1.0), "fb_sky_curve": 0.15, "fb_sky_energy": 1.02,
 		"fb_ground_bottom": Color(0.18, 0.16, 0.14, 1.0), "fb_ground_horizon": Color(0.54, 0.36, 0.24, 1.0),
 		"fb_ground_curve": 0.05, "fb_ground_energy": 0.80, "fb_sun_angle_max": 18.0, "fb_sun_curve": 0.09,
-		"tonemap_exposure": lerpf(1.08, 1.00, wet), "adjustment_contrast": 1.12,
-		"adjustment_saturation": lerpf(1.14, 1.05, wet),
+		"tonemap_exposure": lerpf(1.08, 1.00, wet), "adjustment_contrast": 1.08,
+		"adjustment_saturation": lerpf(1.06, 0.98, wet),
 		"ambient_light_color": Color(0.95, 0.84, 0.72, 1.0),
 		"ambient_light_sky_contribution": 0.55, "ambient_light_energy": lerpf(0.50, 0.60, wet),
-		"fog_aerial_perspective": 0.48, "fog_light_energy": 0.88,
+		"fog_aerial_perspective": 0.50, "fog_light_energy": 0.88,
 		"fog_density": 0.00034 * lerpf(1.0, 1.8, wet), "fog_sky_affect": 0.14,
 		"glow_intensity": 0.34, "hour_of_day": 17.33,
 	}
@@ -484,7 +477,7 @@ func _build_night_state(wet: float, w_sun: float, w_sh: float, w_fog: float) -> 
 		"fb_sky_top": Color(0.02, 0.045, 0.11, 1.0), "fb_sky_curve": 0.20, "fb_sky_energy": 0.72,
 		"fb_ground_bottom": Color(0.05, 0.06, 0.08, 1.0), "fb_ground_horizon": Color(0.06, 0.09, 0.15, 1.0),
 		"fb_ground_curve": 0.06, "fb_ground_energy": 0.62, "fb_sun_angle_max": 8.0, "fb_sun_curve": 0.04,
-		"tonemap_exposure": 1.12, "adjustment_contrast": 1.10, "adjustment_saturation": 1.08,
+		"tonemap_exposure": 1.12, "adjustment_contrast": 1.08, "adjustment_saturation": 1.04,
 		"ambient_light_color": Color(0.36, 0.44, 0.58, 1.0),
 		"ambient_light_sky_contribution": 0.64, "ambient_light_energy": 0.30,
 		"fog_aerial_perspective": 0.38, "fog_light_energy": 0.60,

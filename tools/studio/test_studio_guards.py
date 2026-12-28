@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.1)."""
+"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2 / Rev 6.2)."""
 
 import hashlib
 import importlib.util
@@ -1008,6 +1008,266 @@ def main() -> int:
         len(seam_errs) == 0,
         str(seam_errs),
     )
+
+    # 5.5. static_audit.py ADR-0008 Rev 6.2 Horizon, Belt 2-3 Depth & Global Look-Dev Unit Tests
+    def _make_rev62_horizon_sector(ribbons: list) -> dict:
+        return {
+            "sector_id": "seg_test_rev62",
+            "seam_audit_version": 2,
+            "road_graph": {
+                "edges": [
+                    {
+                        "id": "e_main_01",
+                        "is_mainline": True,
+                        "width_m": 22.6,
+                        "control_points": [[0.0, 10.0, 0.0, 0.0], [0.0, 10.0, -500.0, 0.0], [0.0, 10.0, -1000.0, 0.0]],
+                    },
+                    {
+                        "id": "e_side_01",
+                        "is_mainline": False,
+                        "width_m": 9.0,
+                        "control_points": [[12.0, 10.0, -500.0, 0.0], [260.0, 10.0, -500.0, 0.0]],
+                    },
+                ],
+            },
+            "horizon_25d_ribbons": ribbons,
+        }
+
+    # 5.5a. [REV62_HORIZON]: FAIL when haze_factor = 0.38 < 0.55 (and > 0.90)
+    h_errs_low = []
+    sa._check_rev62_horizon_ribbons(
+        _make_rev62_horizon_sector([
+            {"id": "rib_low_haze", "band": "urban", "haze_factor": 0.38, "points_xz": [[430.0, 0.0], [430.0, -1000.0]]},
+        ]),
+        "test_haze_low.json",
+        h_errs_low,
+    )
+    h_errs_high = []
+    sa._check_rev62_horizon_ribbons(
+        _make_rev62_horizon_sector([
+            {"id": "rib_high_haze", "band": "urban", "haze_factor": 0.95, "points_xz": [[430.0, 0.0], [430.0, -1000.0]]},
+        ]),
+        "test_haze_high.json",
+        h_errs_high,
+    )
+    check(
+        "Static Audit Rev 6.2 Horizon: FAIL when haze_factor < 0.55 (0.38) or > 0.90 (0.95) ([REV62_HORIZON])",
+        any("[REV62_HORIZON]" in e and "haze_factor" in e for e in h_errs_low)
+        and any("[REV62_HORIZON]" in e and "haze_factor" in e for e in h_errs_high),
+        f"low={h_errs_low} high={h_errs_high}",
+    )
+
+    # 5.5b. [REV62_HORIZON]: FAIL when ribbon sits at 320 m < 400 m from mainline
+    h_errs_close = []
+    sa._check_rev62_horizon_ribbons(
+        _make_rev62_horizon_sector([
+            {"id": "rib_too_close", "band": "industrial", "haze_factor": 0.62, "points_xz": [[320.0, 0.0], [320.0, -1000.0]]},
+        ]),
+        "test_close.json",
+        h_errs_close,
+    )
+    check(
+        "Static Audit Rev 6.2 Horizon: FAIL when ribbon sits at 320 m < 400 m from mainline ([REV62_HORIZON])",
+        any("[REV62_HORIZON]" in e and "clearance" in e.lower() for e in h_errs_close),
+        str(h_errs_close),
+    )
+
+    # 5.5c. [REV62_HORIZON]: FAIL when band is invalid or empty
+    h_errs_band = []
+    sa._check_rev62_horizon_ribbons(
+        _make_rev62_horizon_sector([
+            {"id": "rib_empty_band", "band": "", "haze_factor": 0.60, "points_xz": [[425.0, 0.0], [425.0, -1000.0]]},
+            {"id": "rib_bad_band", "band": "cyberpunk", "haze_factor": 0.60, "points_xz": [[-425.0, 0.0], [-425.0, -1000.0]]},
+        ]),
+        "test_band.json",
+        h_errs_band,
+    )
+    check(
+        "Static Audit Rev 6.2 Horizon: FAIL when band is empty or invalid ([REV62_HORIZON])",
+        len(h_errs_band) == 2 and all("[REV62_HORIZON]" in e and "band" in e for e in h_errs_band),
+        str(h_errs_band),
+    )
+
+    # 5.5d. [REV62_HORIZON]: PASS when haze_factor = 0.60, lateral >= 420 m & end-cap at s_end + 420 m, valid band
+    h_errs_ok = []
+    sa._check_rev62_horizon_ribbons(
+        _make_rev62_horizon_sector([
+            {"id": "rib_west_ok", "band": "urban", "haze_factor": 0.60, "points_xz": [[-420.0, 0.0], [-420.0, -1000.0]]},
+            {"id": "rib_east_ok", "band": "river_forest", "haze_factor": 0.65, "points_xz": [[440.0, 0.0], [440.0, -1000.0]]},
+            {"id": "rib_endcap_ok", "band": "mountain", "haze_factor": 0.72, "points_xz": [[-350.0, -1420.0], [0.0, -1420.0], [350.0, -1420.0]]},
+        ]),
+        "test_horizon_ok.json",
+        h_errs_ok,
+    )
+    check(
+        "Static Audit Rev 6.2 Horizon: PASS when haze_factor >= 0.55, clearance >= 420 m (incl. end-cap), valid band",
+        len(h_errs_ok) == 0,
+        str(h_errs_ok),
+    )
+
+    # 5.5e. [REV62_BELT23]: FAIL when a 2.0 km sector has sparse Belt 2-3 density (< 35/km)
+    b23_errs_sparse = []
+    sa._check_rev62_belt23_depth(
+        {
+            "sector_id": "seg_test_sparse",
+            "seam_audit_version": 2,
+            "total_length_m": 2000.0,
+            "buildings": [{"asset_type": "kit_vn_belt3_kcn_industrial_cluster"} for _ in range(30)],
+            "foliage": [{"asset_type": "forest_vn_hill_grove"} for _ in range(20)],
+            "landuse_zones": [{"kind": "urban"} for _ in range(12)],
+        },
+        "test_belt23_sparse.json",
+        b23_errs_sparse,
+    )
+    check(
+        "Static Audit Rev 6.2 Belt 2-3: FAIL when 2.0 km sector has sparse Belt 2-3 density (50 < 70) ([REV62_BELT23])",
+        any("[REV62_BELT23]" in e and "sparse" in e.lower() for e in b23_errs_sparse),
+        str(b23_errs_sparse),
+    )
+
+    # 5.5f. [REV62_BELT23]: FAIL when a 2.0 km sector has too few landuse_zones (< max(6, int(km * 5)) = 10)
+    b23_errs_lu = []
+    sa._check_rev62_belt23_depth(
+        {
+            "sector_id": "seg_test_low_lu",
+            "seam_audit_version": 2,
+            "total_length_m": 2000.0,
+            "buildings": [{"asset_type": "kit_vn_belt2_neighborhood_block"} for _ in range(45)],
+            "foliage": [{"asset_type": "forest_vn_hill_grove"} for _ in range(35)],
+            "landuse_zones": [{"kind": "urban"} for _ in range(5)],
+        },
+        "test_belt23_lu.json",
+        b23_errs_lu,
+    )
+    check(
+        "Static Audit Rev 6.2 Belt 2-3: FAIL when 2.0 km sector has insufficient landuse_zones (5 < 10) ([REV62_BELT23])",
+        any("[REV62_BELT23]" in e and "landuse_zones" in e for e in b23_errs_lu),
+        str(b23_errs_lu),
+    )
+
+    # 5.5g. [REV62_BELT23]: PASS when dense Belt 2-3 clusters + bamboo/lot_fence + landuse_zones are present
+    b23_errs_ok = []
+    b23_stats = sa._check_rev62_belt23_depth(
+        {
+            "sector_id": "seg_test_dense",
+            "seam_audit_version": 2,
+            "total_length_m": 2000.0,
+            "buildings": (
+                [{"asset_type": "kit_vn_belt2_neighborhood_block"} for _ in range(20)]
+                + [{"asset_type": "kit_vn_belt3_cluster_urban"} for _ in range(15)]
+                + [{"asset_type": "kit_vn_corrugated_lot_fence"} for _ in range(8)]
+                + [{"asset_type": "kit_vn_aggregate_yard_fence"} for _ in range(4)]
+            ),
+            "foliage": (
+                [{"asset_type": "forest_vn_hill_grove"} for _ in range(15)]
+                + [{"asset_type": "forest_vn_bamboo_grove"} for _ in range(12)]
+                + [{"asset_type": "kit_vn_riverbank_treeline_grove"} for _ in range(6)]
+            ),
+            "landuse_zones": [{"kind": "green"} for _ in range(12)],
+        },
+        "test_belt23_ok.json",
+        b23_errs_ok,
+    )
+    check(
+        "Static Audit Rev 6.2 Belt 2-3: PASS when dense Belt 2-3 clusters + bamboo/lot_fence (80 >= 70) + 12 landuse_zones",
+        len(b23_errs_ok) == 0 and b23_stats.get("total_depth") == 80 and b23_stats.get("landuse_zones") == 12,
+        f"errs={b23_errs_ok} stats={b23_stats}",
+    )
+
+    # 5.5h-l. [LOOKDEV_INVARIANT]: Positive & Negative Global Look-Dev Static Checks
+    compliant_sky_gd = """extends RefCounted
+func ensure_resources() -> void:
+\t_env.adjustment_enabled = true
+\t_env.adjustment_color_correction = _lut_3d
+func _build_day_state(wet: float) -> Dictionary:
+\treturn {
+\t\t"sun_color": Color("#FFF3DC"),
+\t\t"tonemap_exposure": lerpf(1.02, 0.96, wet), "adjustment_contrast": 1.05,
+\t\t"adjustment_saturation": lerpf(0.98, 0.92, wet),
+\t}
+func _build_sunset_state(wet: float) -> Dictionary:
+\treturn {"adjustment_contrast": 1.08, "adjustment_saturation": lerpf(1.06, 0.98, wet)}
+"""
+    compliant_qa_gd = """extends RefCounted
+func apply_shadow_hardware(sun_light: DirectionalLight3D) -> void:
+\tif use_low_shadows:
+\t\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+\t\tsun_light.shadow_blur = 1.05
+\telse:
+\t\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+\t\tsun_light.shadow_blur = 1.40
+func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
+\tif sun_light == null:
+\t\treturn
+\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+\tsun_light.shadow_blur = 1.40
+"""
+    compliant_garage_gd = """extends RefCounted
+func _build_layer1_3d_turntable() -> void:
+\t_env_res.adjustment_enabled = true
+\t_env_res.adjustment_color_correction = _lut_3d
+func cleanup() -> void:
+\t_env_res.adjustment_color_correction = null
+"""
+
+    # 5.5h. FAIL on harsh Day contrast 1.14 / saturation 1.13
+    ld_errs_harsh = []
+    harsh_sky_gd = compliant_sky_gd.replace('"adjustment_contrast": 1.05', '"adjustment_contrast": 1.14').replace(
+        '"adjustment_saturation": lerpf(0.98, 0.92, wet)', '"adjustment_saturation": lerpf(1.13, 1.03, wet)'
+    )
+    sa._check_lookdev_sources(harsh_sky_gd, compliant_qa_gd, compliant_garage_gd, ld_errs_harsh)
+    check(
+        "Static Audit Look-Dev: FAIL on harsh Day contrast 1.14 & saturation 1.13 ([LOOKDEV_INVARIANT])",
+        any("[LOOKDEV_INVARIANT]" in e and "adjustment_contrast" in e for e in ld_errs_harsh)
+        and any("[LOOKDEV_INVARIANT]" in e and "adjustment_saturation" in e for e in ld_errs_harsh),
+        str(ld_errs_harsh),
+    )
+
+    # 5.5i. FAIL on missing (or null-only) adjustment_color_correction in EnvSkyPresets & Garage3DTurntable
+    ld_errs_nolut = []
+    nolut_sky = compliant_sky_gd.replace("_env.adjustment_color_correction = _lut_3d", "# _env.adjustment_color_correction = _lut_3d")
+    nolut_gar = compliant_garage_gd.replace("_env_res.adjustment_color_correction = _lut_3d", "")
+    sa._check_lookdev_sources(nolut_sky, compliant_qa_gd, nolut_gar, ld_errs_nolut)
+    check(
+        "Static Audit Look-Dev: FAIL on missing/null-only adjustment_color_correction ([LOOKDEV_INVARIANT])",
+        any("EnvSkyPresets.gd" in e and "adjustment_color_correction" in e for e in ld_errs_nolut)
+        and any("Garage3DTurntable.gd" in e and "adjustment_color_correction" in e for e in ld_errs_nolut),
+        str(ld_errs_nolut),
+    )
+
+    # 5.5j. FAIL on PSSM shadow_blur = 0.95 < 1.25
+    ld_errs_blur = []
+    low_blur_qa = compliant_qa_gd.replace("sun_light.shadow_blur = 1.40", "sun_light.shadow_blur = 0.95")
+    sa._check_lookdev_sources(compliant_sky_gd, low_blur_qa, compliant_garage_gd, ld_errs_blur)
+    check(
+        "Static Audit Look-Dev: FAIL on PSSM shadow_blur = 0.95 < 1.25 ([LOOKDEV_INVARIANT])",
+        any("[LOOKDEV_INVARIANT]" in e and "shadow_blur" in e for e in ld_errs_blur),
+        str(ld_errs_blur),
+    )
+
+    # 5.5k. PASS on compliant v0.2.10 Look-Dev snippets (contrast 1.05, saturation 0.98, 3D LUT, shadow_blur 1.40)
+    ld_errs_ok = []
+    sa._check_lookdev_sources(compliant_sky_gd, compliant_qa_gd, compliant_garage_gd, ld_errs_ok)
+    check(
+        "Static Audit Look-Dev: PASS on compliant v0.2.10 Look-Dev snippets (contrast 1.05, sat 0.98, LUT, blur 1.40)",
+        len(ld_errs_ok) == 0,
+        str(ld_errs_ok),
+    )
+
+    # 5.5l. PASS via _check_lookdev_invariants sandbox repo loader (3 files)
+    with tempfile.TemporaryDirectory() as tmp_ld:
+        os.makedirs(os.path.join(tmp_ld, "world", "env"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ld, "ui", "menu"), exist_ok=True)
+        open(os.path.join(tmp_ld, "world", "env", "EnvSkyPresets.gd"), "w", encoding="utf-8").write(compliant_sky_gd)
+        open(os.path.join(tmp_ld, "world", "env", "EnvQualityAA.gd"), "w", encoding="utf-8").write(compliant_qa_gd)
+        open(os.path.join(tmp_ld, "ui", "menu", "Garage3DTurntable.gd"), "w", encoding="utf-8").write(compliant_garage_gd)
+        ld_sb_errs = []
+        ld_cnt = sa._check_lookdev_invariants(ld_sb_errs, repo_root=tmp_ld)
+        check(
+            "Static Audit Look-Dev: PASS _check_lookdev_invariants end-to-end file check (3 files, 0 errors)",
+            ld_cnt == 3 and len(ld_sb_errs) == 0,
+            f"cnt={ld_cnt} errs={ld_sb_errs}",
+        )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):

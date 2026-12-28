@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit test suite for Bus Simulator Viet Nam v0.2.9 Modular Map Pipeline:
+"""Unit test suite for Bus Simulator Viet Nam v0.2.10 Modular Map Pipeline (ADR-0008 Rev 6.2):
 - tools/map_pipeline/corridor_kit/{geometry,clearance,scenery,packaging}.py
 - tools/map_pipeline/scouting_v6/archive_streetview.py
 - tools/ci/run_tests.py (smart tiered impact mapper)
@@ -37,8 +37,11 @@ from corridor_kit import (  # noqa: E402
     audit_text_neutrality_and_emoji,
     build_dem_heightfield,
     build_km_survey_evidence,
+    build_open_lot_horizon_breakers,
     compute_sha256,
+    fill_belt23_sightlines,
     load_sector_prefix_and_strip_frontier,
+    make_natural_horizon_berm_fn,
     make_qcvn_traffic_light,
     make_verge_clutter_config,
     merge_km_slices,
@@ -47,6 +50,7 @@ from corridor_kit import (  # noqa: E402
     obb_overlap_sat,
     place_organic_foliage,
     place_real_footprints,
+    point_in_polygon_xz,
     sync_route_manifests,
     validate_sector_payload,
     verify_qcvn_traffic_lights,
@@ -138,6 +142,48 @@ def test_geometry_module() -> None:
         "DEM heightfield clamps inner berms (|lat|<28m) -> 0 DEM pokes",
         dem_hf["nx"] == 40 and dem_hf["nz"] == 40 and max_poke <= -0.02 and bbox["x_max"] > bbox["x_min"],
         f"max_poke={max_poke:+.3f}m",
+    )
+
+    # ADR-0008 Rev 6.2 soft outer DEM natural horizon berm (0.0m inside |lat|<=115m, +4..12m outer hills)
+    berm_fn = make_natural_horizon_berm_fn(start_lat_m=115.0, peak_lat_m=215.0, min_h=4.0, max_h=12.0, seed=7)
+    inner_vals = [
+        berm_fn(sv, lv)
+        for sv in (8000.0, 8450.0, 9100.0)
+        for lv in (-115.0, -114.5, -60.0, 0.0, 42.0, 114.9, 115.0)
+    ]
+    mid_vals = [berm_fn(sv, lv) for sv in (8100.0, 8600.0, 9000.0) for lv in (-120.0, 120.0, -165.0, 165.0)]
+    peak_vals = [berm_fn(sv, lv) for sv in range(8000, 9201, 60) for lv in (-220.0, -215.0, 215.0, 220.0)]
+    lr_asym = any(abs(berm_fn(sv, 215.0) - berm_fn(sv, -215.0)) > 0.25 for sv in (8100.0, 8500.0, 8900.0))
+    check(
+        "make_natural_horizon_berm_fn strictly 0.0m at |lat|<=115m",
+        all(abs(v) <= 1e-9 for v in inner_vals),
+        f"max_inner={max(abs(v) for v in inner_vals):.6f}m",
+    )
+    check(
+        "make_natural_horizon_berm_fn lifts smoothly at 120..220m with +4..12m organic hills",
+        all(v > 0.0 for v in mid_vals)
+        and all(4.0 <= v <= 12.0 for v in peak_vals)
+        and (max(peak_vals) - min(peak_vals)) > 1.5
+        and lr_asym,
+        f"mid_min={min(mid_vals):.3f}m, peak=[{min(peak_vals):.2f}..{max(peak_vals):.2f}]m",
+    )
+
+    _, dem_flat = build_dem_heightfield(cor, s_start_m=8000.0, s_end_m=9200.0, nx=48, nz=48, outer_berm_enabled=False)
+    _, dem_berm = build_dem_heightfield(
+        cor, s_start_m=8000.0, s_end_m=9200.0, nx=48, nz=48,
+        outer_berm_enabled=True, outer_berm_start_lat_m=115.0, outer_berm_peak_lat_m=215.0, outer_berm_height_m=7.5,
+    )
+    max_berm_poke = max(
+        cor.sample_dem_y(*cor.xz(float(sv), lat_t), berm_fn=berm_fn, clamp_berm_inner_lat_m=28.0) - vp.y_at(float(sv))
+        for sv in range(8000, 9201, 100)
+        for lat_t in (-80.0, -20.0, 0.0, 20.0, 80.0)
+    )
+    check(
+        "build_dem_heightfield(outer_berm_enabled=True) lifts outer rim with 0 inner/road pokes",
+        dem_berm["elev_max_m"] >= dem_flat["elev_max_m"] + 4.0
+        and dem_berm["elev_max_m"] <= dem_flat["elev_max_m"] + 12.5
+        and max_berm_poke <= -0.02,
+        f"flat_max={dem_flat['elev_max_m']}m -> berm_max={dem_berm['elev_max_m']}m, max_inner_poke={max_berm_poke:+.3f}m",
     )
 
 
@@ -261,6 +307,82 @@ def test_scenery_module() -> None:
 
     vc = make_verge_clutter_config()
     check("make_verge_clutter_config enables 3 Rev 6.1 tuft types", vc["enabled"] is True and len(vc["types"]) == 3)
+
+    # ADR-0008 Rev 6.2 fill_belt23_sightlines: staggered Belt 2-3 with 0 road/river/OBB collisions
+    side_edge = {
+        "id": "sr_cross_8200",
+        "width_m": 10.0,
+        "profile": "side_road",
+        "control_points": [[-170.0, 16.4, -200.0, 0.0], [170.0, 16.4, -200.0, 0.0]],
+    }
+    ridx23 = RoadClearanceIndex([main_edge, side_edge], [], [])
+    river_poly = [(40.0, -260.0), (175.0, -260.0), (175.0, -360.0), (40.0, -360.0)]
+    river_specs = [{"id": "riv_test", "points_xz": [[x, z] for x, z in river_poly]}]
+    b23_obbs: list = [obb_corners_xz(62.0, -80.0, 24.0, 18.0, 0.0)]
+    b23_res = fill_belt23_sightlines(
+        cor, ridx23, b23_obbs, random.Random(101),
+        s_range=(8010.0, 8390.0), zone_mode="mixed", max_gap_m=42.0, river_polygons=river_specs,
+    )
+    b23_all = b23_res["buildings"] + b23_res["foliage"]
+    b2_items = [it for it in b23_all if it.get("belt") == 2]
+    b3_items = [it for it in b23_all if it.get("belt") == 3]
+    b23_road_ok = all(ridx23.min_clearance(it["pos"][0], it["pos"][2]) >= 3.5 for it in b23_all)
+    b23_river_ok = all(not point_in_polygon_xz(it["pos"][0], it["pos"][2], river_poly) for it in b23_all)
+    b23_obb_overlaps = sum(
+        1 for i in range(len(b23_obbs)) for j in range(i + 1, len(b23_obbs))
+        if obb_overlap_sat(b23_obbs[i], b23_obbs[j], pad=0.0)
+    )
+    check(
+        "fill_belt23_sightlines places staggered Belt 2-3 with 0 road/river/OBB collisions",
+        len(b2_items) >= 4
+        and len(b3_items) >= 4
+        and len(b23_res["buildings"]) >= 4
+        and len(b23_res["foliage"]) >= 2
+        and b23_road_ok
+        and b23_river_ok
+        and b23_obb_overlaps == 0,
+        f"b2={len(b2_items)} b3={len(b3_items)} bldgs={len(b23_res['buildings'])} fol={len(b23_res['foliage'])} ov={b23_obb_overlaps}",
+    )
+
+    # ADR-0008 Rev 6.2 build_open_lot_horizon_breakers: 2-layer groves + micro-landuse + 25-85m props
+    open_obbs: list = [obb_corners_xz(-35.0, -100.0, 14.0, 12.0, 0.0)]
+    open_res = build_open_lot_horizon_breakers(
+        cor, ridx23, open_obbs, random.Random(202),
+        s_range=(8010.0, 8390.0), river_polygons=river_specs,
+    )
+    groves_l1 = [it for it in open_res["foliage"] if it.get("belt") == 3 and 95.0 <= abs(it["lateral_m"]) <= 128.5]
+    groves_l2 = [it for it in open_res["foliage"] if it.get("belt") == 3 and 131.5 <= abs(it["lateral_m"]) <= 170.5]
+    lu_kinds_seen = {z["kind"] for z in open_res["landuse_zones"]}
+    fence_assets = {it["asset"] for it in open_res["buildings"]}
+    pylon_assets = {it["asset"] for it in open_res["props"]}
+    shrub_assets = {it["asset"] for it in open_res["foliage"] if it.get("belt") == 1}
+    open_all_pts = [it["pos"] for k in ("buildings", "foliage", "props") for it in open_res[k]]
+    open_clear_ok = all(
+        ridx23.min_sidewalk_clearance(p[0], p[2]) >= 0.8 and not point_in_polygon_xz(p[0], p[2], river_poly)
+        for p in open_all_pts
+    )
+    lu_clear_ok = all(
+        len(z["polygon_xz"]) >= 4
+        and all(not point_in_polygon_xz(pt[0], pt[1], river_poly) and ridx23.min_clearance(pt[0], pt[1]) >= 2.0 for pt in z["polygon_xz"])
+        for z in open_res["landuse_zones"]
+    )
+    open_obb_overlaps = sum(
+        1 for i in range(len(open_obbs)) for j in range(i + 1, len(open_obbs))
+        if obb_overlap_sat(open_obbs[i], open_obbs[j], pad=0.0)
+    )
+    check(
+        "build_open_lot_horizon_breakers emits 2-layer groves, micro-landuse & 25-85m fences/shrubs/pylons",
+        len(groves_l1) >= 4
+        and len(groves_l2) >= 4
+        and {"laterite_dirt", "dry_meadow", "gravel_yard"}.issubset(lu_kinds_seen)
+        and {"kit_vn_corrugated_lot_fence", "kit_vn_aggregate_yard_fence"}.issubset(fence_assets)
+        and len(shrub_assets) >= 2
+        and {"prop_vn_hv_lattice_pylon", "prop_vn_telecom_tower_lattice"}.issubset(pylon_assets)
+        and open_clear_ok
+        and lu_clear_ok
+        and open_obb_overlaps == 0,
+        f"l1={len(groves_l1)} l2={len(groves_l2)} lu={len(open_res['landuse_zones'])} fences={len(open_res['buildings'])} pylons={len(open_res['props'])} ov={open_obb_overlaps}",
+    )
 
 
 def test_packaging_module() -> None:
@@ -526,7 +648,7 @@ def test_archive_streetview_and_ci_runner() -> None:
 
 
 def main() -> int:
-    print("=== BSVN v0.2.9 CORRIDOR KIT, STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
+    print("=== BSVN v0.2.10 CORRIDOR KIT (REV 6.2), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
     test_geometry_module()
     test_clearance_module()
     test_scenery_module()

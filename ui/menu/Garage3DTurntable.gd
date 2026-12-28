@@ -5,6 +5,7 @@ extends RefCounted
 # Preserves MultiMesh seat/curtain batching (< 80 DC), ContactShadowAO grounding, AgX hangar
 # lighting, iOS DEVICE_ID_EMULATION drag guard, live door/luggage/lights animations, and 0 leaks.
 
+const _EnvColorLut := preload("res://world/env/EnvColorLut.gd")
 const DEFAULT_CONTACT_AO_PATH: String = "res://assets/textures/vehicles/bus_contact_ao.png"
 const HERO_YAW_DEG: float = -32.0
 const CURBSIDE_DOOR_YAW_DEG: float = 36.0
@@ -51,6 +52,7 @@ var _emblem_tex: Texture2D = null
 var _viewport_container: SubViewportContainer = null
 var _world_env: WorldEnvironment = null
 var _env_res: Environment = null
+var _lut_3d: ImageTexture3D = null
 var _garage_sky: Sky = null
 var _garage_sky_mat: ProceduralSkyMaterial = null
 var _camera: Camera3D = null
@@ -276,9 +278,11 @@ func cleanup() -> void:
 	if _world_env != null and is_instance_valid(_world_env):
 		_world_env.environment = null
 	if _env_res != null:
+		_env_res.adjustment_color_correction = null
 		_env_res.sky = null
 	if _garage_sky != null:
 		_garage_sky.sky_material = null
+	_lut_3d = null
 	_garage_sky = null
 	_garage_sky_mat = null
 	_env_res = null
@@ -362,6 +366,7 @@ func _build_layer1_3d_turntable(bus_spec: Dictionary) -> void:
 	_garage_sky.sky_material = _garage_sky_mat
 	_garage_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 
+	_lut_3d = _EnvColorLut.create_filmic_toe3_lut_3d()
 	_env_res = Environment.new()
 	_env_res.background_mode = Environment.BG_CLEAR_COLOR
 	_env_res.sky = _garage_sky
@@ -370,10 +375,11 @@ func _build_layer1_3d_turntable(bus_spec: Dictionary) -> void:
 	_env_res.tonemap_exposure = 1.00
 	_env_res.tonemap_white = 6.5
 	_env_res.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env_res.ambient_light_energy = 0.32
+	_env_res.ambient_light_energy = 0.35
 	_env_res.adjustment_enabled = true
-	_env_res.adjustment_contrast = 1.08
-	_env_res.adjustment_saturation = 1.08
+	_env_res.adjustment_contrast = 1.05
+	_env_res.adjustment_saturation = 0.99
+	_env_res.adjustment_color_correction = _lut_3d
 	_env_res.glow_enabled = false
 	_env_res.ssao_enabled = false
 	_env_res.ssil_enabled = false
@@ -386,9 +392,9 @@ func _build_layer1_3d_turntable(bus_spec: Dictionary) -> void:
 	world_root.add_child(_world_env)
 
 	for spec: Array in [
-		["KeyLight", Color(1.0, 0.96, 0.90, 1.0), 1.56, Vector3(-36.0, 146.0, 0.0)],
+		["KeyLight", Color(1.0, 0.96, 0.90, 1.0), 1.42, Vector3(-36.0, 146.0, 0.0)],
 		["FillLight", Color(0.90, 0.95, 1.0, 1.0), 0.44, Vector3(-16.0, -138.0, 0.0)],
-		["RimLight", Color(1.0, 0.97, 0.92, 1.0), 0.85, Vector3(-28.0, 22.0, 0.0)],
+		["RimLight", Color(1.0, 0.97, 0.92, 1.0), 0.72, Vector3(-28.0, 22.0, 0.0)],
 	]:
 		var dl: DirectionalLight3D = DirectionalLight3D.new()
 		dl.name = str(spec[0])

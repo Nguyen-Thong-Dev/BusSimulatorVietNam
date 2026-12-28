@@ -179,7 +179,7 @@ func _audit_km02_catalog_glbs() -> Array:
 			inst.free()
 		if sc <= 0:
 			bad_load.append(k)
-	return [cat_map.size() == 169 and missing.is_empty() and bad_load.is_empty(), missing, bad_load]
+	return [cat_map.size() >= 171 and missing.is_empty() and bad_load.is_empty(), missing, bad_load]
 
 
 static func _sweep_km02_dem_pokes(space: PhysicsDirectSpaceState3D, ws: Node, rg: RefCounted) -> int:

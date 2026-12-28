@@ -994,8 +994,523 @@ def _check_seamless_v2_geometry(sd: dict, rel: str, errors: list) -> None:
                 )
 
 
+# ADR-0008 Rev 6.2 Horizon Blending, Belt 2-3 Depth & v0.2.10 Global Look-Dev Constants
+REV62_HORIZON_VALID_BANDS = frozenset({
+    "urban", "industrial", "river_forest", "forest", "mountain", "rural",
+})
+REV62_HORIZON_MIN_HAZE = 0.55
+REV62_HORIZON_MAX_HAZE = 0.90
+REV62_HORIZON_TARGET_CLEARANCE_M = 400.0
+REV62_HORIZON_MIN_CLEARANCE_M = 395.0  # 400.0 m spec with 5.0 m spline/rounding tolerance
+
+REV62_BELT23_BLDG_PREFIXES = (
+    "kit_vn_belt2_",
+    "kit_vn_belt3_",
+    "kit_toe3_belt2_",
+    "kit_toe3_belt3_",
+)
+REV62_BELT23_BLDG_EXACT = frozenset({
+    "kit_vn_corrugated_lot_fence",
+    "kit_vn_aggregate_yard_fence",
+})
+REV62_BELT23_GROVE_EXACT = frozenset({
+    "forest_vn_hill_grove",
+    "forest_vn_bamboo_grove",
+    "kit_vn_riverbank_treeline_grove",
+})
+REV62_BELT23_MIN_PER_KM = 35.0
+
+LOOKDEV_DAY_CONTRAST_MIN = 1.02
+LOOKDEV_DAY_CONTRAST_MAX = 1.08
+LOOKDEV_DAY_SATURATION_MIN = 0.94
+LOOKDEV_DAY_SATURATION_MAX = 1.03
+LOOKDEV_PSSM_SHADOW_BLUR_MIN = 1.25
+
+GD_NUM_CONST_RE = re.compile(
+    r"^\s*const\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*(?:float|int))?\s*=\s*([-+]?\d+(?:\.\d+)?)\b"
+)
+GD_LUT_BIND_RE = re.compile(
+    r"\badjustment_color_correction\s*=\s*(?!null\b)[A-Za-z_0-9(]"
+    r"|\.set\(\s*[\"']adjustment_color_correction[\"']\s*,\s*(?!null\b)"
+)
+
+
+def _pt_seg_dist_xz(px: float, pz: float, ax: float, az: float, bx: float, bz: float) -> float:
+    abx, abz = bx - ax, bz - az
+    l2 = abx * abx + abz * abz
+    if l2 < 1e-9:
+        return math.hypot(px - ax, pz - az)
+    t = max(0.0, min(1.0, ((px - ax) * abx + (pz - az) * abz) / l2))
+    return math.hypot(px - (ax + abx * t), pz - (az + abz * t))
+
+
+def _check_rev62_horizon_ribbons(sd: dict, rel: str, errors: list) -> None:
+    """Enforce ADR-0008 Rev 6.2 horizon_25d_ribbons haze, band, and >=400m mainline clearance."""
+    raw_ribbons = sd.get("horizon_25d_ribbons")
+    if raw_ribbons is None:
+        return
+    if not isinstance(raw_ribbons, list):
+        errors.append(f"[REV62_HORIZON] Sector {rel} horizon_25d_ribbons must be a JSON array.")
+        return
+    if not raw_ribbons:
+        return
+
+    rg = sd.get("road_graph")
+    edges = (rg.get("edges") if isinstance(rg, dict) else None) or []
+    main_segs = []
+    if isinstance(edges, list):
+        for e in edges:
+            if not isinstance(e, dict) or e.get("is_mainline") is not True:
+                continue
+            raw_cps = e.get("control_points") or []
+            pts_xz = []
+            for cp in raw_cps:
+                if (
+                    isinstance(cp, (list, tuple))
+                    and len(cp) >= 3
+                    and isinstance(cp[0], (int, float))
+                    and not isinstance(cp[0], bool)
+                    and isinstance(cp[2], (int, float))
+                    and not isinstance(cp[2], bool)
+                    and math.isfinite(float(cp[0]))
+                    and math.isfinite(float(cp[2]))
+                ):
+                    pts_xz.append((float(cp[0]), float(cp[2])))
+            if len(pts_xz) == 1:
+                main_segs.append((pts_xz[0][0], pts_xz[0][1], pts_xz[0][0], pts_xz[0][1]))
+            else:
+                for i in range(len(pts_xz) - 1):
+                    main_segs.append((pts_xz[i][0], pts_xz[i][1], pts_xz[i + 1][0], pts_xz[i + 1][1]))
+
+    for idx, rv in enumerate(raw_ribbons):
+        if not isinstance(rv, dict):
+            errors.append(f"[REV62_HORIZON] Sector {rel} horizon_25d_ribbons[{idx}] must be an object.")
+            continue
+        rid = str(rv.get("id") or f"ribbon_{idx}").strip()
+
+        hf = rv.get("haze_factor")
+        if (
+            not isinstance(hf, (int, float))
+            or isinstance(hf, bool)
+            or not math.isfinite(float(hf))
+            or float(hf) < REV62_HORIZON_MIN_HAZE
+            or float(hf) > REV62_HORIZON_MAX_HAZE
+        ):
+            errors.append(
+                f"[REV62_HORIZON] Ribbon '{rid}' in {rel} has invalid haze_factor={hf!r} "
+                f"(ADR-0008 Rev 6.2 requires {REV62_HORIZON_MIN_HAZE:.2f} <= haze_factor <= {REV62_HORIZON_MAX_HAZE:.2f})."
+            )
+
+        band_raw = rv.get("band")
+        band = band_raw.strip().lower() if isinstance(band_raw, str) else ""
+        if not band or band not in REV62_HORIZON_VALID_BANDS:
+            errors.append(
+                f"[REV62_HORIZON] Ribbon '{rid}' in {rel} has invalid/empty band={band_raw!r} "
+                f"(expected one of {sorted(REV62_HORIZON_VALID_BANDS)})."
+            )
+
+        raw_pts = rv.get("points_xz")
+        rpts = []
+        if isinstance(raw_pts, list):
+            for pv in raw_pts:
+                if (
+                    isinstance(pv, (list, tuple))
+                    and len(pv) >= 2
+                    and isinstance(pv[0], (int, float))
+                    and not isinstance(pv[0], bool)
+                    and isinstance(pv[1], (int, float))
+                    and not isinstance(pv[1], bool)
+                    and math.isfinite(float(pv[0]))
+                    and math.isfinite(float(pv[1]))
+                ):
+                    rpts.append((float(pv[0]), float(pv[1])))
+                elif (
+                    isinstance(pv, dict)
+                    and isinstance(pv.get("x"), (int, float))
+                    and not isinstance(pv.get("x"), bool)
+                    and isinstance(pv.get("z"), (int, float))
+                    and not isinstance(pv.get("z"), bool)
+                    and math.isfinite(float(pv["x"]))
+                    and math.isfinite(float(pv["z"]))
+                ):
+                    rpts.append((float(pv["x"]), float(pv["z"])))
+        if len(rpts) < 2:
+            errors.append(
+                f"[REV62_HORIZON] Ribbon '{rid}' in {rel} requires points_xz with >= 2 finite [x, z] points."
+            )
+            continue
+
+        if main_segs:
+            min_d = min(
+                min(_pt_seg_dist_xz(px, pz, ax, az, bx, bz) for ax, az, bx, bz in main_segs)
+                for px, pz in rpts
+            )
+            if min_d < REV62_HORIZON_MIN_CLEARANCE_M:
+                errors.append(
+                    f"[REV62_HORIZON] Ribbon '{rid}' in {rel} violates mainline lateral clearance: "
+                    f"{min_d:.2f} m < {REV62_HORIZON_TARGET_CLEARANCE_M:.1f} m "
+                    f"(min {REV62_HORIZON_MIN_CLEARANCE_M:.1f} m with tolerance; ADR-0008 Rev 6.2)."
+                )
+
+
+def _check_rev62_belt23_depth(sd: dict, rel: str, errors: list) -> dict:
+    """Enforce ADR-0008 Rev 6.2 Belt 2-3 sightline depth density (>=35/km) and micro-landuse breakup."""
+    raw_len = sd.get("total_length_m")
+    length_m = None
+    if (
+        isinstance(raw_len, (int, float))
+        and not isinstance(raw_len, bool)
+        and math.isfinite(float(raw_len))
+        and float(raw_len) > 0.0
+    ):
+        length_m = float(raw_len)
+    else:
+        s0 = sd.get("s_start_m")
+        s1 = sd.get("s_end_m")
+        if (
+            isinstance(s0, (int, float))
+            and not isinstance(s0, bool)
+            and isinstance(s1, (int, float))
+            and not isinstance(s1, bool)
+            and math.isfinite(float(s0))
+            and math.isfinite(float(s1))
+            and float(s1) > float(s0)
+        ):
+            length_m = float(s1) - float(s0)
+    if length_m is None or length_m <= 0.0:
+        errors.append(
+            f"[REV62_BELT23] Sector {rel} missing positive total_length_m for Belt 2-3 depth audit."
+        )
+        return {}
+
+    km = length_m / 1000.0
+    bldg_depth = 0
+    for list_key in ("buildings", "props"):
+        items = sd.get(list_key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            atype = str(item.get("asset_type") or item.get("asset") or "").strip().lower()
+            if atype.startswith(REV62_BELT23_BLDG_PREFIXES) or atype in REV62_BELT23_BLDG_EXACT:
+                bldg_depth += 1
+
+    grove_depth = 0
+    fol_items = sd.get("foliage")
+    if isinstance(fol_items, list):
+        for item in fol_items:
+            if not isinstance(item, dict):
+                continue
+            atype = str(item.get("asset_type") or item.get("asset") or "").strip().lower()
+            if (
+                atype in REV62_BELT23_GROVE_EXACT
+                or atype.startswith("forest_vn_")
+                or atype.endswith("_grove")
+            ):
+                grove_depth += 1
+
+    total_depth = bldg_depth + grove_depth
+    min_depth = int(math.ceil(km * REV62_BELT23_MIN_PER_KM - 1e-9))
+    per_km = total_depth / km
+    if total_depth < min_depth:
+        errors.append(
+            f"[REV62_BELT23] Sector {rel} ({km:.2f} km) Belt 2-3 depth density too sparse: "
+            f"{total_depth} clusters/groves ({bldg_depth} belt2/3 kits + {grove_depth} groves = "
+            f"{per_km:.1f}/km < {REV62_BELT23_MIN_PER_KM:.1f}/km; need >= {min_depth})."
+        )
+
+    raw_lu = sd.get("landuse_zones")
+    if raw_lu is not None and not isinstance(raw_lu, list):
+        errors.append(f"[REV62_BELT23] Sector {rel} landuse_zones must be a JSON array.")
+        lu_count = 0
+    else:
+        lu_count = len(raw_lu or [])
+    min_lu = max(6, int(km * 5.0))
+    if lu_count < min_lu:
+        errors.append(
+            f"[REV62_BELT23] Sector {rel} ({km:.2f} km) has insufficient landuse_zones for ground breakup: "
+            f"{lu_count} < {min_lu} (ADR-0008 Rev 6.2 requires >= max(6, int(km * 5)))."
+        )
+
+    return {
+        "km": km,
+        "bldg_depth": bldg_depth,
+        "grove_depth": grove_depth,
+        "total_depth": total_depth,
+        "min_depth": min_depth,
+        "landuse_zones": lu_count,
+        "min_landuse_zones": min_lu,
+    }
+
+
+def _strip_gd_comment(line: str) -> str:
+    in_quote = ""
+    escaped = False
+    for idx, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if in_quote:
+            if ch == "\\":
+                escaped = True
+            elif ch == in_quote:
+                in_quote = ""
+        else:
+            if ch in ("'", '"'):
+                in_quote = ch
+            elif ch == "#":
+                return line[:idx]
+    return line
+
+
+def _strip_gd_comments(text: str) -> str:
+    return "\n".join(_strip_gd_comment(ln) for ln in text.splitlines())
+
+
+def _parse_gd_numeric_consts(code_no_comments: str) -> dict:
+    consts = {}
+    for ln in code_no_comments.splitlines():
+        m = GD_NUM_CONST_RE.match(ln)
+        if m:
+            consts[m.group(1)] = float(m.group(2))
+    return consts
+
+
+def _resolve_gd_scalar(token: str, consts: dict):
+    s = token.strip()
+    if not s:
+        return None
+    m_num = re.match(r"^([-+]?\d+(?:\.\d+)?)\b", s)
+    if m_num:
+        return float(m_num.group(1))
+    m_id = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\b", s)
+    if m_id and m_id.group(1) in consts:
+        return consts[m_id.group(1)]
+    return None
+
+
+def _extract_gd_first_arg(expr: str) -> str:
+    s = expr.strip()
+    m_call = re.match(r"^(?:lerpf|clampf|maxf|minf|float)\s*\((.*)\)\s*$", s)
+    if not m_call:
+        m_call = re.match(r"^(?:lerpf|clampf|maxf|minf|float)\s*\((.*)$", s)
+    if not m_call:
+        return s
+    inner = m_call.group(1)
+    depth = 0
+    for i, ch in enumerate(inner):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                return inner[:i].strip()
+            depth -= 1
+        elif ch == "," and depth == 0:
+            return inner[:i].strip()
+    return inner.strip()
+
+
+def _extract_gd_day_param(code_no_comments: str, param_name: str, consts: dict):
+    m_day = re.search(
+        r"(?m)^(?:static\s+)?func\s+_build_day_state\b.*?(?=^(?:static\s+)?func\b|\Z)",
+        code_no_comments,
+        re.DOTALL,
+    )
+    scope = m_day.group(0) if m_day else code_no_comments
+    pat = re.compile(
+        r"""(?:["']""" + re.escape(param_name) + r"""["']\s*:|\b""" + re.escape(param_name) + r"""\s*=)\s*([^\n}]+)"""
+    )
+    for m in pat.finditer(scope):
+        raw_rhs = m.group(1).strip()
+        depth = 0
+        end_i = len(raw_rhs)
+        for i, ch in enumerate(raw_rhs):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth = max(0, depth - 1)
+            elif ch == "," and depth == 0:
+                end_i = i
+                break
+        expr = raw_rhs[:end_i].strip()
+        val = _resolve_gd_scalar(_extract_gd_first_arg(expr), consts)
+        if val is not None:
+            return val
+    return None
+
+
+def _extract_gd_rhs_values(expr: str, consts: dict) -> list:
+    s = expr.strip()
+    if not s:
+        return []
+    m_tern = re.match(r"^(.+?)\s+if\s+.+?\s+else\s+(.+)$", s)
+    if m_tern:
+        return _extract_gd_rhs_values(m_tern.group(1), consts) + _extract_gd_rhs_values(m_tern.group(2), consts)
+    m_lerp = re.match(r"^lerpf\s*\((.+)\)\s*$", s)
+    if m_lerp:
+        parts = []
+        depth = 0
+        start = 0
+        inner = m_lerp.group(1)
+        for i, ch in enumerate(inner):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth = max(0, depth - 1)
+            elif ch == "," and depth == 0:
+                parts.append(inner[start:i].strip())
+                start = i + 1
+        parts.append(inner[start:].strip())
+        vals = []
+        for p in parts[:2]:
+            v = _resolve_gd_scalar(_extract_gd_first_arg(p), consts)
+            if v is not None:
+                vals.append(v)
+        return vals
+    v = _resolve_gd_scalar(_extract_gd_first_arg(s), consts)
+    return [v] if v is not None else []
+
+
+def _extract_pssm_shadow_blurs(code_no_comments: str, consts: dict) -> list:
+    pssm_vals = []
+    fallback_vals = []
+    stack = [{"indent": -1, "mode": None, "blurs": []}]
+
+    def _effective_mode() -> str:
+        for sc in reversed(stack):
+            if sc["mode"] is not None:
+                return sc["mode"]
+        return ""
+
+    def _pop_one():
+        mode = _effective_mode()
+        sc = stack.pop()
+        if not sc["blurs"]:
+            return
+        if mode == "pssm":
+            pssm_vals.extend(sc["blurs"])
+        elif mode != "orthogonal":
+            fallback_vals.extend(sc["blurs"])
+
+    def _pop_to(indent: int):
+        while len(stack) > 1 and stack[-1]["indent"] >= indent:
+            _pop_one()
+
+    def _flush_all():
+        while stack:
+            _pop_one()
+
+    for raw_ln in code_no_comments.splitlines():
+        stripped = raw_ln.strip()
+        if not stripped:
+            continue
+        indent = len(raw_ln) - len(raw_ln.lstrip(" \t"))
+        if re.match(r"^(?:static\s+)?func\b", stripped):
+            _flush_all()
+            stack.append({"indent": -1, "mode": None, "blurs": []})
+            continue
+        if re.match(r"^(?:if|elif)\b.*:\s*$", stripped) or re.match(r"^else\s*:\s*$", stripped):
+            _pop_to(indent)
+            stack.append({"indent": indent, "mode": None, "blurs": []})
+            continue
+        _pop_to(indent)
+        if re.search(r"\bdirectional_shadow_mode\s*=.*SHADOW_ORTHOGONAL\b", stripped):
+            stack[-1]["mode"] = "orthogonal"
+        elif re.search(r"\bdirectional_shadow_mode\s*=.*SHADOW_PARALLEL_", stripped):
+            stack[-1]["mode"] = "pssm"
+        for m in re.finditer(r"\bshadow_blur\s*=\s*([^\n;]+)", stripped):
+            stack[-1]["blurs"].extend(_extract_gd_rhs_values(m.group(1), consts))
+
+    _flush_all()
+    return pssm_vals if pssm_vals else fallback_vals
+
+
+def _check_lookdev_sources(
+    env_sky_text: str,
+    env_quality_text: str,
+    garage_text: str,
+    errors: list,
+) -> None:
+    """Enforce v0.2.10 Global Look-Dev invariants on EnvSkyPresets, EnvQualityAA & Garage3DTurntable sources."""
+    if env_sky_text is not None:
+        sky_code = _strip_gd_comments(env_sky_text)
+        sky_consts = _parse_gd_numeric_consts(sky_code)
+        if not GD_LUT_BIND_RE.search(sky_code):
+            errors.append(
+                "[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd must bind non-null adjustment_color_correction (shared 3D LUT)."
+            )
+        day_contrast = _extract_gd_day_param(sky_code, "adjustment_contrast", sky_consts)
+        if day_contrast is None:
+            errors.append(
+                "[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd missing parseable Day adjustment_contrast."
+            )
+        elif not (LOOKDEV_DAY_CONTRAST_MIN <= day_contrast <= LOOKDEV_DAY_CONTRAST_MAX):
+            errors.append(
+                f"[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd Day adjustment_contrast={day_contrast:.3f} "
+                f"outside [{LOOKDEV_DAY_CONTRAST_MIN:.2f}, {LOOKDEV_DAY_CONTRAST_MAX:.2f}]."
+            )
+        day_sat = _extract_gd_day_param(sky_code, "adjustment_saturation", sky_consts)
+        if day_sat is None:
+            errors.append(
+                "[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd missing parseable Day adjustment_saturation."
+            )
+        elif not (LOOKDEV_DAY_SATURATION_MIN <= day_sat <= LOOKDEV_DAY_SATURATION_MAX):
+            errors.append(
+                f"[LOOKDEV_INVARIANT] world/env/EnvSkyPresets.gd Day adjustment_saturation={day_sat:.3f} "
+                f"outside [{LOOKDEV_DAY_SATURATION_MIN:.2f}, {LOOKDEV_DAY_SATURATION_MAX:.2f}]."
+            )
+
+    if garage_text is not None:
+        gar_code = _strip_gd_comments(garage_text)
+        if not GD_LUT_BIND_RE.search(gar_code):
+            errors.append(
+                "[LOOKDEV_INVARIANT] ui/menu/Garage3DTurntable.gd must bind non-null adjustment_color_correction (shared global LUT)."
+            )
+
+    if env_quality_text is not None:
+        qa_code = _strip_gd_comments(env_quality_text)
+        qa_consts = _parse_gd_numeric_consts(qa_code)
+        blurs = _extract_pssm_shadow_blurs(qa_code, qa_consts)
+        if not blurs:
+            errors.append(
+                "[LOOKDEV_INVARIANT] world/env/EnvQualityAA.gd missing parseable PSSM shadow_blur setting."
+            )
+        else:
+            min_blur = min(blurs)
+            if min_blur < LOOKDEV_PSSM_SHADOW_BLUR_MIN:
+                errors.append(
+                    f"[LOOKDEV_INVARIANT] world/env/EnvQualityAA.gd PSSM shadow_blur={min_blur:.3f} "
+                    f"< {LOOKDEV_PSSM_SHADOW_BLUR_MIN:.2f} minimum."
+                )
+
+
+def _check_lookdev_invariants(errors: list, repo_root: str = REPO_ROOT) -> int:
+    """Run permanent Global Look-Dev static checks against EnvSkyPresets, EnvQualityAA & Garage3DTurntable."""
+    targets = (
+        ("world/env/EnvSkyPresets.gd", "sky"),
+        ("world/env/EnvQualityAA.gd", "qa"),
+        ("ui/menu/Garage3DTurntable.gd", "garage"),
+    )
+    loaded = {"sky": None, "qa": None, "garage": None}
+    checked = 0
+    for rel, key in targets:
+        ap = os.path.join(repo_root, *rel.split("/"))
+        if not os.path.isfile(ap):
+            errors.append(f"[LOOKDEV_INVARIANT] Missing required Look-Dev script: {rel}")
+            continue
+        try:
+            with open(ap, "r", encoding="utf-8") as f:
+                loaded[key] = f.read()
+            checked += 1
+        except OSError as exc:
+            errors.append(f"[LOOKDEV_INVARIANT] Failed reading {rel}: {exc}")
+    _check_lookdev_sources(loaded["sky"], loaded["qa"], loaded["garage"], errors)
+    return checked
+
+
 def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
-    """Enforce ADR-0008 Rev 5.2..6.1 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
+    """Enforce ADR-0008 Rev 5.2..6.2 Real-World Vietnam Map Standard mechanically across all v2 sectors & world_vn assets."""
     checked_sectors = 0
     routes_dir = os.path.join(repo_root, "data", "routes")
     if os.path.isdir(routes_dir):
@@ -1026,8 +1541,12 @@ def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
                         f"(found {len(sd.get('treeline_curtains') or [])}; must be [])."
                     )
                 _check_survey_evidence(sd, rel, repo_root, errors)
-                if int(sd.get("seam_audit_version", 0) or 0) >= 2 or bool(sd.get("junction_aprons")):
+                seam_ver = int(sd.get("seam_audit_version", 0) or 0)
+                if seam_ver >= 2 or bool(sd.get("junction_aprons")):
                     _check_seamless_v2_geometry(sd, rel, errors)
+                if seam_ver >= 2:
+                    _check_rev62_horizon_ribbons(sd, rel, errors)
+                    _check_rev62_belt23_depth(sd, rel, errors)
                 # ADR-0008 Rev 6.1: Mandatory roadside edge-softening proof on seg_02+ (seg_01 exempt)
                 sector_id = str(sd.get("sector_id") or "").strip().lower()
                 seg_num = _extract_seg_num(sector_id, rel)
@@ -1675,11 +2194,12 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
 
-    # Run ADR-0007 + ADR-0008 Rev 6.1 mechanical gates
+    # Run ADR-0007 + ADR-0008 Rev 6.2 + v0.2.10 Global Look-Dev mechanical gates
     size_stats = _check_mobile_size_budget(errors, warnings)
     ssot_checked = _check_context_freshness(project_version, errors)
     map_sectors_checked = _check_real_map_standard(errors)
     world_catalogs_checked = _check_world_catalogs_and_dlc_policy(errors)
+    lookdev_checked = _check_lookdev_invariants(errors)
     i18n_keys, i18n_tips = _check_localization_parity(
         os.path.join(REPO_ROOT, "core", "Localization.gd"), errors
     )
@@ -1689,8 +2209,9 @@ def main() -> int:
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
-        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.1, "
-        f"{world_catalogs_checked} world catalog(s), {i18n_keys} VI/EN keys + {i18n_tips} tips)."
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.2, "
+        f"{world_catalogs_checked} world catalog(s), {lookdev_checked} Look-Dev script(s), "
+        f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
     print(
         f"[SIZE] Exported Base mobile assets={size_stats['exported_mb']:.2f} MB | "

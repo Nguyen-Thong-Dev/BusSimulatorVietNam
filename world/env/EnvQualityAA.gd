@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Graphics Quality Hardware Controller, Live 4-Mode Anti-Aliasing, Granular Shadows,
-# Night Directional Shadow Suppression, Resolution Scale & BusReflectionProbe Gating (v0.2.5, ADR-0007).
+# Graphics Quality Hardware Controller, Live 4-Mode Anti-Aliasing, Soft Natural Shadows,
+# Night Directional Shadow Suppression, Resolution Scale & BusReflectionProbe Gating (v0.2.10, ADR-0007).
 
 const WET_ACTIVE_THRESHOLD: float = 0.15
 const VALID_QUALITIES: Array[String] = ["low", "medium", "high"]
@@ -170,7 +170,7 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 	if use_low_shadows:
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else 62.0
-		sun_light.shadow_blur = 0.75
+		sun_light.shadow_blur = 1.05
 	else:
 		# Both "medium" (mobile default) and "high" run PSSM 2-splits across all platforms.
 		# "medium" caps Split 2 at 80 m (Split 1 ~22.4 m) to keep seg_01 <= 270 DC / <= 290k 1P Prims;
@@ -181,7 +181,7 @@ func apply_shadow_hardware(sun_light: DirectionalLight3D, mode: String = "") -> 
 		sun_light.directional_shadow_split_1 = 0.28 if is_medium_tier else 0.24
 		sun_light.directional_shadow_max_distance = _shadow_distance_override if _shadow_distance_override > 0.0 else default_max_d
 		sun_light.directional_shadow_blend_splits = true
-		sun_light.shadow_blur = 0.95
+		sun_light.shadow_blur = 1.40
 
 
 func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
@@ -198,7 +198,7 @@ func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
 	sun_light.directional_shadow_fade_start = 0.84
 	sun_light.shadow_bias = 0.035
 	sun_light.shadow_normal_bias = 1.25
-	sun_light.shadow_blur = 0.95
+	sun_light.shadow_blur = 1.40
 
 
 func apply_anti_aliasing_hardware(vp: Viewport, mode: String = "") -> void:

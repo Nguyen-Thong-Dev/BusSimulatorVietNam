@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Automatic Roadside Grass Tufts & Verge Weeds Scatter Module for Real-World Map Engine v2 (v0.2.7 — ADR-0008 Rev 6.1).
-# Deterministically scatters Vietnamese verge grass/weed MultiMeshes (<= 3 asset types) along
+# Automatic Roadside Grass Tufts & Verge Weeds Scatter Module for Real-World Map Engine v2 (v0.2.10 — ADR-0008 Rev 6.2).
+# Deterministically scatters organic 2-4 tuft Vietnamese verge micro-clumps (<= 3 asset types) along
 # road-grass seams, brick-sidewalk outer edges, utility poles/lamps/HV pylons, and Belt-1 wall feet.
 # Strict anti-intrusion filters guarantee 0 grass on carriageways, medians, sidewalks, aprons,
 # paved lots, scenic roads, rivers, or neighbor sectors. Zero self-culling on Near (0.72x),
@@ -14,36 +14,28 @@ const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
 
 const DEFAULT_TYPES: PackedStringArray = ["grass_vn_toe3_verge_tuft_a", "grass_vn_toe3_verge_tuft_b", "shrub_vn_toe3_verge_weed_c"]
 const VERGE_PALETTE: Array[Color] = [
-	Color(0.62, 0.78, 0.54, 1.0), Color(0.56, 0.72, 0.50, 1.0),
-	Color(0.72, 0.76, 0.52, 1.0), Color(0.76, 0.72, 0.54, 1.0), Color(0.66, 0.80, 0.56, 1.0),
+	Color(0.66, 0.70, 0.50, 1.0), Color(0.72, 0.72, 0.48, 1.0),
+	Color(0.76, 0.69, 0.50, 1.0), Color(0.60, 0.66, 0.46, 1.0), Color(0.68, 0.73, 0.52, 1.0),
 ]
-const MAX_GROUPS: int = 3; const MIN_TINT: float = 0.52; const MAX_TINT: float = 0.86
-const GROUND_EMBED_M: float = 0.04; const ROAD_CLEAR_PAD_M: float = 0.25; const WATER_CLEAR_M: float = 0.35
+const MAX_GROUPS: int = 3; const MIN_TINT: float = 0.44; const MAX_TINT: float = 0.88
+const GROUND_EMBED_M: float = 0.09; const ROAD_CLEAR_PAD_M: float = 0.25; const WATER_CLEAR_M: float = 0.35
 const BLDG_CORE_EXCL_M: float = 2.80; const SW_RADIUS_PAD_M: float = 0.80; const SELF_CULL_SAFETY: float = 0.72 * 0.85
 
 var _mesh_cache: Dictionary = {}
 
+func clear() -> void: _mesh_cache.clear()
 
-func clear() -> void:
-	_mesh_cache.clear()
-
-
-func build_verge_clutter(
-	parent: Node3D, sector_id: String, sector_data: Dictionary,
-	rg: _RoadGraph, dem: _DemMesher, _road_mats: _Mats, stats: Dictionary
-) -> AABB:
+func build_verge_clutter(parent: Node3D, sector_id: String, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, _road_mats: _Mats, stats: Dictionary) -> AABB:
 	clear()
 	if parent == null or rg == null or dem == null: return AABB()
 	var raw_cfg: Variant = sector_data.get("verge_clutter", {})
 	if not (raw_cfg is Dictionary) or (raw_cfg as Dictionary).is_empty(): return AABB()
 	var cfg: Dictionary = raw_cfg as Dictionary
 	if not bool(cfg.get("enabled", false)): return AABB()
-
 	var density_scale: float = clampf(float(cfg.get("density_scale", 1.0)), 0.15, 3.0)
 	var vis_range_m: float = clampf(float(cfg.get("vis_range_m", 98.0)), 40.0, 220.0)
 	var max_instances: int = clampi(int(cfg.get("max_instances", 900)), 0, 2500)
 	if max_instances <= 0: return AABB()
-
 	var loaded_types: Array[String] = []; var loaded_meshes: Array[Mesh] = []; var loaded_aabbs: Array[AABB] = []
 	for atype: String in _parse_types(cfg.get("types", [])):
 		var m: Mesh = _load_verge_mesh(atype)
@@ -53,28 +45,20 @@ func build_verge_clutter(
 		loaded_aabbs.append(ma if ma.size.length_squared() > 1e-6 else AABB(Vector3(-0.35, 0.0, -0.35), Vector3(0.70, 0.55, 0.70)))
 		if loaded_types.size() >= MAX_GROUPS: break
 	if loaded_types.is_empty(): return AABB()
-
 	var filters: Dictionary = _build_filters(sector_id, sector_data, rg, dem)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = (sector_id.hash() ^ 0x56455247) & 0x7FFFFFFF
-
-	var cands: Array = []
-	_gather_roadside_candidates(cands, sector_id, rg, dem, filters, density_scale, loaded_types.size(), rng)
-	_gather_prop_base_candidates(cands, sector_data, rg, dem, filters, loaded_types.size(), rng)
-	_gather_building_foot_candidates(cands, sector_data, rg, dem, filters, loaded_types.size(), rng)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new(); rng.seed = (sector_id.hash() ^ 0x56455247) & 0x7FFFFFFF
+	var clumps: Array = []
+	_gather_roadside_candidates(clumps, sector_id, rg, dem, filters, density_scale, loaded_types.size(), rng)
+	_gather_prop_base_candidates(clumps, sector_data, rg, dem, filters, loaded_types.size(), rng)
+	_gather_building_foot_candidates(clumps, sector_data, rg, dem, filters, loaded_types.size(), rng)
+	if clumps.is_empty(): return AABB()
+	var cands: Array = _flatten_clumps_to_budget(clumps, max_instances, rng)
 	if cands.is_empty(): return AABB()
-	if cands.size() > max_instances:
-		_shuffle_seeded(cands, rng)
-		cands.resize(max_instances)
 	return _emit_multimeshes(parent, cands, loaded_types, loaded_meshes, loaded_aabbs, vis_range_m, stats)
 
-
-func _gather_roadside_candidates(
-	cands: Array, sector_id: String, rg: _RoadGraph, dem: _DemMesher,
-	filters: Dictionary, density_scale: float, n_types: int, rng: RandomNumberGenerator
-) -> void:
+func _gather_roadside_candidates(clumps: Array, sector_id: String, rg: _RoadGraph, dem: _DemMesher, filters: Dictionary, density_scale: float, n_types: int, rng: RandomNumberGenerator) -> void:
 	var raw_edges: Dictionary = filters["raw_edges"] as Dictionary
-	var step_m: float = clampf(6.0 / maxf(density_scale, 0.2), 2.5, 18.0)
+	var step_m: float = clampf(4.6 / maxf(density_scale, 0.2), 2.4, 14.0)
 	for ed: Dictionary in rg.get_sector_edges(sector_id):
 		var prof: String = str(ed.get("profile", "urban_4lane"))
 		if bool(ed.get("bridge", false)) or prof == "plaza_apron": continue
@@ -85,25 +69,21 @@ func _gather_roadside_candidates(
 		var outer_j: bool = (prof == "express_6lane") and bool(ed.get("outer_jersey", raw_ed.get("outer_jersey", true)))
 		for st: Dictionary in rg.generate_edge_stations(eid, step_m):
 			var p: Vector3 = st["pos"] as Vector3; var rv: Vector3 = st["right"] as Vector3; var fv: Vector3 = st["forward"] as Vector3
-			var hw: float = float(st["width_m"]) * 0.5
+			var fwd2: Vector2 = Vector2(fv.x, fv.z).normalized(); var hw: float = float(st["width_m"]) * 0.5
 			for side: float in [-1.0, 1.0]:
+				if rng.randf() > 0.72: continue
 				var side_curbed: bool = is_curb_prof and not ((sw_side == "left" and side > 0.0) or (sw_side == "right" and side < 0.0))
-				var lat_lo: float = hw + 0.35; var lat_hi: float = hw + 1.85
+				var lat_lo: float = hw + 0.32; var lat_hi: float = hw + 1.25
 				if side_curbed:
 					var sw_edge: float = hw + (2.48 if prof == "side_road" else 3.48)
-					lat_lo = sw_edge + 0.82; lat_hi = sw_edge + 2.05
+					lat_lo = sw_edge + 0.82; lat_hi = sw_edge + 1.55
 				elif outer_j:
-					lat_lo = hw + 1.50; lat_hi = hw + 2.65
-				var n_cl: int = 2 if rng.randf() < 0.45 else 1
-				for _ci: int in range(n_cl):
-					var wp: Vector3 = p + rv * (side * rng.randf_range(lat_lo, lat_hi)) + fv * rng.randf_range(-1.15, 1.15)
-					_try_add_candidate(cands, wp.x, wp.z, rg, dem, filters, n_types, rng)
+					lat_lo = hw + 1.48; lat_hi = hw + 2.25
+				var wp: Vector3 = p + rv * (side * rng.randf_range(lat_lo, lat_hi)) + fv * rng.randf_range(-1.40, 1.40)
+				_try_add_clump(clumps, wp.x, wp.z, rg, dem, filters, n_types, rng, fwd2, 3)
 
 
-func _gather_prop_base_candidates(
-	cands: Array, sector_data: Dictionary, rg: _RoadGraph,
-	dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator
-) -> void:
+func _gather_prop_base_candidates(clumps: Array, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator) -> void:
 	var raw_props: Variant = sector_data.get("props", [])
 	if not (raw_props is Array): return
 	for pv: Variant in (raw_props as Array):
@@ -114,16 +94,10 @@ func _gather_prop_base_candidates(
 		var xz: Vector2 = _resolve_item_xz(d, rg)
 		if not is_finite(xz.x): continue
 		var is_hv: bool = atype.contains("hv_lattice_pylon")
-		for _ci: int in range(2 if is_hv else 1):
-			var ang: float = rng.randf_range(0.0, TAU)
-			var rad: float = rng.randf_range(2.2, 4.2) if is_hv else rng.randf_range(0.55, 1.35)
-			_try_add_candidate(cands, xz.x + cos(ang) * rad, xz.y + sin(ang) * rad, rg, dem, filters, n_types, rng)
+		var ang: float = rng.randf_range(0.0, TAU); var rad: float = rng.randf_range(2.2, 4.0) if is_hv else rng.randf_range(0.55, 1.25)
+		_try_add_clump(clumps, xz.x + cos(ang) * rad, xz.y + sin(ang) * rad, rg, dem, filters, n_types, rng, Vector2.ZERO, 3 if is_hv else 2)
 
-
-func _gather_building_foot_candidates(
-	cands: Array, sector_data: Dictionary, rg: _RoadGraph,
-	dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator
-) -> void:
+func _gather_building_foot_candidates(clumps: Array, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator) -> void:
 	var raw_bldgs: Variant = sector_data.get("buildings", [])
 	if not (raw_bldgs is Array): return
 	for bv: Variant in (raw_bldgs as Array):
@@ -138,45 +112,81 @@ func _gather_building_foot_candidates(
 		var yaw: float = float(d["yaw_rad"]) if d.has("yaw_rad") else deg_to_rad(float(d.get("yaw_deg", 0.0)))
 		var fwd2: Vector2 = Vector2(-sin(yaw), -cos(yaw)); var rgt2: Vector2 = Vector2(cos(yaw), -sin(yaw))
 		var pt: Vector2 = xz + fwd2 * (rng.randf_range(3.6, 5.2) * (1.0 if rng.randf() < 0.5 else -1.0)) + rgt2 * rng.randf_range(-2.6, 2.6)
-		_try_add_candidate(cands, pt.x, pt.y, rg, dem, filters, n_types, rng)
+		_try_add_clump(clumps, pt.x, pt.y, rg, dem, filters, n_types, rng, rgt2, 2)
 
 
-func _try_add_candidate(
-	cands: Array, x: float, z: float, rg: _RoadGraph,
-	dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator
-) -> void:
-	if not _inside_clips(x, z, filters): return
+func _validate_ground_y(x: float, z: float, rg: _RoadGraph, dem: _DemMesher, filters: Dictionary) -> float:
+	if not _inside_clips(x, z, filters): return INF
 	var gy: float = dem.sample_ground_y(x, z)
-	if not is_finite(gy) or gy <= float(filters["water_y"]) + WATER_CLEAR_M: return
+	if not is_finite(gy) or gy <= float(filters["water_y"]) + WATER_CLEAR_M: return INF
 	var pt2: Vector2 = Vector2(x, z)
-	if _in_poly_list(pt2, filters["river_polys"] as Array): return
+	if _in_poly_list(pt2, filters["river_polys"] as Array): return INF
 	var nr: Dictionary = rg.query_nearest_drivable_surface(pt2)
 	if bool(nr.get("found", false)) and not bool(nr.get("bridge", false)):
-		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + ROAD_CLEAR_PAD_M: return
-	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return
-	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return
-	if _in_poly_list(pt2, filters["paved_lots"] as Array, 0.78) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return
-	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return
-	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return
+		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + ROAD_CLEAR_PAD_M: return INF
+	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return INF
+	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return INF
+	if _in_poly_list(pt2, filters["paved_lots"] as Array, 0.78) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return INF
+	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return INF
+	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return INF
+	return gy
 
-	var su: float = rng.randf_range(0.78, 1.26)
-	var sc: Vector3 = Vector3(su * rng.randf_range(0.92, 1.08), su * rng.randf_range(0.86, 1.14), su * rng.randf_range(0.92, 1.08))
+
+func _make_tuft_record(x: float, gy: float, z: float, is_anchor: bool, base_col: Color, n_types: int, rng: RandomNumberGenerator) -> Array:
+	var su: float = rng.randf_range(0.65, 0.95) if is_anchor else rng.randf_range(0.50, 0.78)
+	var sc: Vector3 = Vector3(su * rng.randf_range(1.20, 1.55), su * rng.randf_range(0.42, 0.68), su * rng.randf_range(1.20, 1.55)) if is_anchor else Vector3(su * rng.randf_range(1.25, 1.60), su * rng.randf_range(0.36, 0.58), su * rng.randf_range(1.25, 1.60))
 	var b: Basis = Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU))
-	b = b * Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-3.0, 3.0)), 0.0, deg_to_rad(rng.randf_range(-3.0, 3.0))))
+	b = b * Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-4.0, 4.0)), 0.0, deg_to_rad(rng.randf_range(-4.0, 4.0))))
 	var xf: Transform3D = Transform3D(b.scaled_local(sc), Vector3(x, gy - GROUND_EMBED_M, z))
-	var bc: Color = VERGE_PALETTE[rng.randi_range(0, VERGE_PALETTE.size() - 1)]
 	var col: Color = Color(
-		clampf(bc.r + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
-		clampf(bc.g + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
-		clampf(bc.b + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), 1.0
+		clampf(base_col.r + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
+		clampf(base_col.g + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
+		clampf(base_col.b + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), 1.0
 	)
-	cands.append([rng.randi_range(0, n_types - 1), xf, col])
+	var tidx: int = rng.randi_range(0, n_types - 1)
+	if not is_anchor and n_types >= 2 and rng.randf() < 0.78:
+		tidx = rng.randi_range(0, mini(1, n_types - 1))
+	return [tidx, xf, col]
 
 
-func _emit_multimeshes(
-	parent: Node3D, cands: Array, loaded_types: Array[String],
-	loaded_meshes: Array[Mesh], loaded_aabbs: Array[AABB], vis_range_m: float, stats: Dictionary
-) -> AABB:
+func _try_add_clump(clumps: Array, ax: float, az: float, rg: _RoadGraph, dem: _DemMesher, filters: Dictionary, n_types: int, rng: RandomNumberGenerator, fwd_xz: Vector2 = Vector2.ZERO, max_flanks: int = 3) -> void:
+	var gy0: float = _validate_ground_y(ax, az, rg, dem, filters)
+	if not is_finite(gy0): return
+	var base_col: Color = VERGE_PALETTE[rng.randi_range(0, VERGE_PALETTE.size() - 1)]
+	var clump: Array = [_make_tuft_record(ax, gy0, az, true, base_col, n_types, rng)]
+	var hi_f: int = clampi(max_flanks, 1, 3)
+	var n_flanks: int = rng.randi_range(mini(2, hi_f), hi_f)
+	var has_axis: bool = fwd_xz.length_squared() > 0.01
+	var perp_xz: Vector2 = Vector2(-fwd_xz.y, fwd_xz.x) if has_axis else Vector2.RIGHT
+	for fi: int in range(n_flanks):
+		var off: Vector2
+		if has_axis:
+			var sgn: float = 1.0 if (fi % 2 == 0) else -1.0
+			var along: float = sgn * rng.randf_range(0.28, 0.85)
+			off = fwd_xz * along + perp_xz * rng.randf_range(-0.24, 0.24)
+		else:
+			var ang: float = TAU * (float(fi) + rng.randf_range(0.18, 0.82)) / float(n_flanks)
+			var rad: float = rng.randf_range(0.28, 0.80)
+			off = Vector2(cos(ang) * rad, sin(ang) * rad)
+		var fx: float = ax + off.x; var fz: float = az + off.y; var fgy: float = _validate_ground_y(fx, fz, rg, dem, filters)
+		if is_finite(fgy): clump.append(_make_tuft_record(fx, fgy, fz, false, base_col, n_types, rng))
+	clumps.append(clump)
+
+static func _flatten_clumps_to_budget(clumps: Array, max_instances: int, rng: RandomNumberGenerator) -> Array:
+	var total: int = 0
+	for cv: Variant in clumps: total += (cv as Array).size()
+	if total > max_instances: _shuffle_seeded(clumps, rng)
+	var out: Array = []
+	for cv: Variant in clumps:
+		var cl: Array = cv as Array
+		if out.size() + cl.size() > max_instances and not out.is_empty(): continue
+		for rec: Variant in cl:
+			if out.size() >= max_instances: break
+			out.append(rec)
+		if out.size() >= max_instances: break
+	return out
+
+func _emit_multimeshes(parent: Node3D, cands: Array, loaded_types: Array[String], loaded_meshes: Array[Mesh], loaded_aabbs: Array[AABB], vis_range_m: float, stats: Dictionary) -> AABB:
 	var root: Node3D = Node3D.new(); root.name = "RoadsideVergeClutter"; parent.add_child(root)
 	var max_hd: float = vis_range_m * SELF_CULL_SAFETY; var span_m: float = clampf(max_hd * 1.30, 48.0, 96.0)
 	var grouped: Array = []
@@ -250,6 +260,7 @@ func _collect_foliage_surfaces(node: Node, px: Transform3D, sts: Dictionary, mat
 				var dup: BaseMaterial3D = (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 				if dup != null:
 					dup.vertex_color_use_as_albedo = true; dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+					dup.roughness = maxf(dup.roughness, 0.86); dup.metallic_specular = 0.16
 					if dup.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or dup.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH:
 						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					dup.alpha_scissor_threshold = 0.28; m = dup

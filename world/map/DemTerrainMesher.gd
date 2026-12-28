@@ -450,7 +450,7 @@ func _parse_landuse_zones(sector_data: Dictionary) -> void:
 		for lv: Variant in (raw_lu as Array):
 			if not (lv is Dictionary): continue
 			var ld: Dictionary = lv as Dictionary; var grp: String = str(ld.get("group", ld.get("kind", ""))).strip_edges().to_lower()
-			if grp in ["urban", "industrial", "green"]:
+			if grp in ["urban", "industrial", "green", "laterite_dirt", "dry_meadow", "gravel_yard"]:
 				var poly: PackedVector2Array = _parse_poly_2d(ld.get("polygon_xz", ld.get("points_xz", ld.get("xz", []))))
 				if poly.size() >= 3: var rect: Rect2 = _poly_rect(poly); _landuse_polys.append({"group": grp, "poly": poly, "rect": rect, "area": rect.get_area()})
 	if _landuse_polys.size() > 1: _landuse_polys.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["area"]) < float(b["area"]))
@@ -487,6 +487,9 @@ static func _eval_splat_color(pos: Vector3, d_edge: float, slope_up: float, near
 	var is_urb: bool = (landuse_grp == "urban" or landuse_grp == "industrial") and not near_river; var w_r: float = 0.04; var w_g: float = 0.10; var w_b: float = 0.0; var w_a: float = 0.86
 	if not is_urb:
 		var wave: float = 0.02 * sin(pos.x * 0.029 + pos.z * 0.023); w_r = 0.06 - wave * 0.4; w_g = 0.90 + wave; w_b = 0.0; w_a = 0.04
+		if landuse_grp == "laterite_dirt": w_r = 0.72; w_g = 0.24; w_a = 0.04
+		elif landuse_grp == "dry_meadow": w_r = 0.36; w_g = 0.58; w_a = 0.06
+		elif landuse_grp == "gravel_yard": w_r = 0.30; w_g = 0.14; w_b = 0.10; w_a = 0.46
 		if d_edge < 6.0: var sh_t: float = _smoothstep(6.0, 0.0, d_edge); w_a = lerpf(w_a, 0.65, sh_t); w_g *= (1.0 - 0.68 * sh_t)
 	var slope: float = sqrt(maxf(0.0, 1.0 - clampf(slope_up, 0.0, 1.0) * clampf(slope_up, 0.0, 1.0)))
 	if slope > 0.35: var rk_t: float = clampf((slope - 0.35) / 0.35, 0.0, 1.0); w_b = lerpf(w_b, 0.62, rk_t); w_r = lerpf(w_r, 0.28, rk_t); w_g *= (1.0 - 0.82 * rk_t); w_a *= (1.0 - 0.72 * rk_t)

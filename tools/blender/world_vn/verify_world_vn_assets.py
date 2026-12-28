@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.8
-Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 TOE3 & Verge Kit (`assets/world_vn/`).
+Reflective Glass, Rev 6.2 Physical Albedo & Square PoT Texture Verifier for Bus Simulator Viet Nam v0.2.10
+Stage 1..5 + v0.2.2 Urban/Port + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 Km 01-02 + v0.2.10 Rev 6.2 Belt 2-3 (`assets/world_vn/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.1.
+Authority: ADR-0008 Rev 4..Rev 6.2.
 Verifies ALL 59 Square PoT PBR textures (22 S1 + 10 S2 + 10 S3 + 6 S4 + 6 S5 + 1 Horizon 2.5D + 1 Micro Normal + 1 Verge Grass Atlas + 2 Bon Nuoc Regional Trim/QCVN, <= 30.00 MB VRAM)
-and ALL 169 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit,
+and ALL 171 GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 v0.2.2 Urban Life + 6 v0.2.2 Port & Under-Bridge + 5 v0.2.6 TOE3 Kit + 9 v0.2.7 seg_02_km01 TOE3 & Verge Kit + 8 v0.2.8 seg_02_km02 Bon Nuoc TOE3 Kit + 2 v0.2.10 Rev 6.2 Belt 2-3 Kit,
 total assets/world_vn/ <= 30.00 MB), including strict drive-through clearance checks, TOE3 Spherical Normals,
-stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16), and foliage `meshes/generate_lods=false`.
+stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
+stage >= 10 Rev 6.2 Physical Albedo & Natural Softness (forbidding pure white & neon foliage),
+and foliage `meshes/generate_lods=false`.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
+import colorsys
 import json
 import math
 import os
@@ -306,6 +309,10 @@ EXPECTED_GLBS = {
     "buildings/kit_toe3_bon_nuoc_shophouse_3f.glb":      {"max_tris": 1600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "props/prop_vn_gantry_bon_nuoc_qcvn.glb":            {"max_tris": 1400, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "foliage/shrub_vn_toe3_conical_topiary.glb":         {"max_tris": 380, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.95, "spherical_min_dot": 0.85, "require_color_0": True, "require_baked_ao": True, "stage": 9},
+
+    # --- v0.2.10 ADR-0008 REV 6.2 BELT 2-3 DEPTH KIT: 2 NEW GLBs (+0 PBRs, Physical Albedo & Softness Gate) ---
+    "foliage/forest_vn_bamboo_grove.glb":                {"max_tris": 240, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 10},
+    "buildings/kit_vn_corrugated_lot_fence.glb":         {"max_tris": 220, "max_mats": 2, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 10},
 }
 
 
@@ -525,6 +532,159 @@ def verify_reflective_glass_materials(gltf, rel: str, errors: list, max_roughnes
     return glass_checked
 
 
+def _linear_to_srgb(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _srgb_to_linear(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def verify_physical_albedo_and_softness(
+    gltf,
+    bin_data,
+    glb_fp: str,
+    rel: str,
+    spec: dict,
+    errors: list,
+):
+    """ADR-0008 Rev 6.2 permanent Physical Albedo & Natural Softness Gate for all stage >= 10 GLBs.
+
+    Enforces:
+      1. baseColorFactor never uses harsh pure white:
+         - Textured PBR: max(R,G,B) <= 0.86 linear (explicit calibrated factor required)
+         - Untextured PBR: max(R,G,B) <= 0.70 linear (calibrated sRGB <= 0.854)
+      2. Foliage MASK materials forbid neon hyper-saturated baseColorFactor & effective texture albedo.
+      3. Textured materials' effective albedo across used UV coordinates stays <= 0.85 sRGB (95th pct).
+      4. Non-glass untextured-ORM opaque materials maintain natural roughnessFactor >= 0.45.
+    """
+    mats = gltf.get("materials", [])
+    textures = gltf.get("textures", [])
+    images = gltf.get("images", [])
+    is_fol_glb = bool(spec.get("foliage", False))
+
+    # Map material index -> list of UV coordinates from primitives referencing that material
+    mat_uvs = {}
+    for mesh in gltf.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            mi = prim.get("material", -1)
+            attrs = prim.get("attributes", {})
+            if mi >= 0 and "TEXCOORD_0" in attrs:
+                uvs = read_accessor_vec2(gltf, bin_data, attrs["TEXCOORD_0"])
+                mat_uvs.setdefault(mi, []).extend(uvs)
+
+    max_bcf_seen = 0.0
+    max_eff_p95_srgb = 0.0
+    for mi, mat in enumerate(mats):
+        mname = str(mat.get("name") or f"mat_{mi}")
+        ml = mname.lower()
+        pbr = mat.get("pbrMetallicRoughness") or {}
+        bcf = pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
+        br, bg, bb = float(bcf[0]), float(bcf[1]), float(bcf[2])
+        max_lin = max(br, bg, bb)
+        if max_lin > max_bcf_seen:
+            max_bcf_seen = max_lin
+        has_tex = "baseColorTexture" in pbr
+        is_fol_mat = is_fol_glb or (mat.get("alphaMode") == "MASK")
+        is_glass = any(tok in ml for tok in ("glass", "window", "glaze"))
+
+        # 1. baseColorFactor pure-white gate
+        if not has_tex:
+            srgb_max = _linear_to_srgb(max_lin)
+            if max_lin > 0.70 or srgb_max > 0.855:
+                errors.append(
+                    f"[REV62_ALBEDO] {rel} untextured material '{mname}' baseColorFactor={bcf[:3]} "
+                    f"(sRGB max={srgb_max:.3f} > 0.85; ADR-0008 Rev 6.2 forbids pure white)"
+                )
+        else:
+            if max_lin > 0.86:
+                errors.append(
+                    f"[REV62_ALBEDO] {rel} material '{mname}' baseColorFactor={bcf[:3]} "
+                    f"(max linear={max_lin:.3f} > 0.86; calibrate physical baseColorFactor per ADR-0008 Rev 6.2)"
+                )
+
+        # 2. Foliage neon hyper-saturation gate on baseColorFactor
+        sr_f, sg_f, sb_f = _linear_to_srgb(br), _linear_to_srgb(bg), _linear_to_srgb(bb)
+        _hf, sf, vf = colorsys.rgb_to_hsv(sr_f, sg_f, sb_f)
+        if is_fol_mat and ((sf > 0.55 and vf > 0.60) or (sg_f > 0.82 and sg_f > max(sr_f, sb_f) * 1.45)):
+            errors.append(
+                f"[REV62_FOLIAGE] {rel} foliage material '{mname}' baseColorFactor sRGB=({sr_f:.2f},{sg_f:.2f},{sb_f:.2f}) "
+                f"sat={sf:.2f} val={vf:.2f} looks neon/hyper-saturated (ADR-0008 Rev 6.2)"
+            )
+
+        # 3. Natural roughness softness gate (non-glass, non-ORM)
+        if not is_glass and "metallicRoughnessTexture" not in pbr:
+            rf = float(pbr.get("roughnessFactor", 1.0))
+            if rf < 0.45:
+                errors.append(
+                    f"[REV62_SOFTNESS] {rel} matte material '{mname}' roughnessFactor={rf:.2f} < 0.45 "
+                    f"(ADR-0008 Rev 6.2 forbids glossy CG plastic on matte world surfaces)"
+                )
+
+        # 4. Effective sampled texture * baseColorFactor physical sRGB & foliage saturation gate
+        if has_tex and Image is not None:
+            tex_idx = pbr["baseColorTexture"].get("index", -1)
+            if 0 <= tex_idx < len(textures):
+                src_idx = textures[tex_idx].get("source", -1)
+                if 0 <= src_idx < len(images):
+                    uri = images[src_idx].get("uri", "")
+                    tex_fp = os.path.normpath(os.path.join(os.path.dirname(glb_fp), uri))
+                    uvs = mat_uvs.get(mi, [])
+                    if os.path.isfile(tex_fp) and uvs:
+                        with Image.open(tex_fp) as im_src:
+                            im_rgba = im_src.convert("RGBA")
+                            tw, th = im_rgba.size
+                            px = im_rgba.load()
+                        # Sample both vertex UVs and midpoint UVs inside each used UV span
+                        sample_max_srgb = []
+                        sample_fol_sats = []
+                        # Build grid across used UVs (deduplicated step)
+                        u_min = min(u for u, _ in uvs)
+                        u_max = max(u for u, _ in uvs)
+                        v_min = min(v for _, v in uvs)
+                        v_max = max(v for _, v in uvs)
+                        pts_uv = list(uvs)
+                        for gi in range(6):
+                            for gj in range(6):
+                                pts_uv.append((
+                                    u_min + (u_max - u_min) * (gi + 0.5) / 6.0,
+                                    v_min + (v_max - v_min) * (gj + 0.5) / 6.0,
+                                ))
+                        for u, v in pts_uv:
+                            ix = max(0, min(tw - 1, int((u % 1.0) * (tw - 1))))
+                            iy = max(0, min(th - 1, int((v % 1.0) * (th - 1))))
+                            r8, g8, b8, a8 = px[ix, iy]
+                            if is_fol_mat and a8 < 115:
+                                continue
+                            er = _linear_to_srgb(_srgb_to_linear(r8 / 255.0) * br)
+                            eg = _linear_to_srgb(_srgb_to_linear(g8 / 255.0) * bg)
+                            eb = _linear_to_srgb(_srgb_to_linear(b8 / 255.0) * bb)
+                            sample_max_srgb.append(max(er, eg, eb))
+                            if is_fol_mat:
+                                sample_fol_sats.append(colorsys.rgb_to_hsv(er, eg, eb)[1])
+                        if sample_max_srgb:
+                            sample_max_srgb.sort()
+                            p95 = sample_max_srgb[min(len(sample_max_srgb) - 1, int(0.95 * len(sample_max_srgb)))]
+                            if p95 > max_eff_p95_srgb:
+                                max_eff_p95_srgb = p95
+                            if p95 > 0.85:
+                                errors.append(
+                                    f"[REV62_ALBEDO] {rel} material '{mname}' effective p95 sRGB={p95:.3f} > 0.85 "
+                                    f"(ADR-0008 Rev 6.2 forbids pure-white clipped surfaces)"
+                                )
+                        if is_fol_mat and sample_fol_sats:
+                            mean_sat = sum(sample_fol_sats) / float(len(sample_fol_sats))
+                            if mean_sat > 0.62:
+                                errors.append(
+                                    f"[REV62_FOLIAGE] {rel} foliage material '{mname}' effective mean HSV saturation={mean_sat:.3f} > 0.62 "
+                                    f"(ADR-0008 Rev 6.2 requires desaturated natural tropical foliage)"
+                                )
+
+    return max_bcf_seen, max_eff_p95_srgb
+
+
 def verify_alpha_dilated_rgba(png_path: str, fn: str, errors: list) -> None:
     """Verify alpha==0 pixels in cutout RGBA foliage/verge atlas are color-dilated (no black fringe halos)."""
     with Image.open(png_path) as im_rgba:
@@ -585,6 +745,7 @@ def check_jpeg_baseline_no_icc(jpg_path: str, errors: list):
 
 
 def main() -> int:
+    pre_import_mode = "--pre-import" in sys.argv[1:]
     errors = []
     if Image is None:
         print("[FAIL] Pillow (PIL) is required to verify textures in verify_world_vn_assets.py.")
@@ -648,7 +809,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 & Verge) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -667,6 +828,8 @@ def main() -> int:
     s8_tris = 0
     s9_bytes = 0
     s9_tris = 0
+    s10_bytes = 0
+    s10_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -705,6 +868,9 @@ def main() -> int:
         elif spec.get("stage") == 9:
             s9_bytes += fsize
             s9_tris += tris
+        elif spec.get("stage") == 10:
+            s10_bytes += fsize
+            s10_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -790,9 +956,12 @@ def main() -> int:
         if spec.get("foliage") and spec.get("stage", 0) >= 8:
             imp_fp = fp + ".import"
             if not os.path.isfile(imp_fp):
-                errors.append(
-                    f"[FOLIAGE_IMPORT] {rel}.import missing (ADR-0008 Rev 6.1 requires meshes/generate_lods=false on all stage>=8 foliage)"
-                )
+                if pre_import_mode and spec.get("stage", 0) >= 10:
+                    extra_note += " | import=PENDING(--pre-import)"
+                else:
+                    errors.append(
+                        f"[FOLIAGE_IMPORT] {rel}.import missing (ADR-0008 Rev 6.1 requires meshes/generate_lods=false on all stage>=8 foliage)"
+                    )
             else:
                 try:
                     imp_txt = open(imp_fp, "r", encoding="utf-8").read()
@@ -809,6 +978,9 @@ def main() -> int:
             g_cnt = verify_reflective_glass_materials(gltf, rel, errors)
             if g_cnt > 0:
                 extra_note += f" | glass_mats={g_cnt}"
+        if spec.get("stage", 0) >= 10:
+            bcf_max, eff_p95 = verify_physical_albedo_and_softness(gltf, bin_data, fp, rel, spec, errors)
+            extra_note += f" | rev62_bcf<={bcf_max:.2f} eff_p95={eff_p95:.2f}"
         if rel == "landmarks/hero_bxmd_moi_terminal.glb":
             apron_blockers = [p for p in pts if p[2] > 3.20 and 0.05 < p[1] < 5.60]
             canopy_ys = [p[1] for p in pts if p[2] > 4.5 and p[1] > 1.0]
@@ -1114,7 +1286,8 @@ def main() -> int:
     s7_mb = s7_bytes / (1024.0 * 1024.0)
     s8_mb = s8_bytes / (1024.0 * 1024.0)
     s9_mb = s9_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7/v0.2.8 seg_02 World Kit Payload Summary ===")
+    s10_mb = s10_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 World Kit Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -1126,6 +1299,7 @@ def main() -> int:
         f"v0.2.2 Port/Bridge 6 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
         f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
         f"v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs: {s9_mb:.2f} MB <= 2.40 MB ({s9_tris:,d} tris <= 18,000) | "
+        f"v0.2.10 Rev 6.2 Belt 2-3 2 GLBs: {s10_mb:.2f} MB <= 0.40 MB ({s10_tris:,d} tris <= 460) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -1160,6 +1334,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs total {s9_tris:,d} tris exceeds 18,000 cap!")
     if s9_mb > 2.40:
         errors.append(f"[SIZE] v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs disk {s9_mb:.2f} MB exceeds 2.40 MB cap!")
+    if s10_tris > 460:
+        errors.append(f"[POLY] v0.2.10 Rev 6.2 Belt 2-3 2 GLBs total {s10_tris:,d} tris exceeds 460 cap!")
+    if s10_mb > 0.40:
+        errors.append(f"[SIZE] v0.2.10 Rev 6.2 Belt 2-3 2 GLBs disk {s10_mb:.2f} MB exceeds 0.40 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

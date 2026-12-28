@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.2.5` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`, `eng-vehicle-physics`
+> **Active Version:** `0.2.10` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`, `eng-vehicle-physics`
 
 ---
 
@@ -120,3 +120,19 @@
 - **`seg_01` Draw Call (`<= 270 DC`) & 1P Prims (`<= 290k`) Reduction (`world/map/*`):**
   - Static mesh merging (`world/map/SectorStaticMerger.gd`) by `(bsvn_mat_key, layers, cast_shadow, vis_bucket)`, adaptive VIS-matched MultiMesh tile spans (`120 m / 200 m / 320 m`, `0` self-culling on Near `0.72x`), Belt-2/alley/forest/pole/lamp mirror exclusion via `VISUAL_LAYER_WORLD_DETAIL`, conservative Belt 2-3 `VIS_RANGE` trim, and re-baked `rt00_test_corridor.scn` + `seg_01_tphcm_bxmd.scn` + repacked `pack_rt01_saigon_dalat.pck` `v0.2.5`.
   - Permanent CI suite `tests/domains/test_v025_mobile_perf_lighting.gd` + mandatory 5-state × 4-hotspot Live Vulkan FPS & Night-Lighting Gate in `qa-gameplay-tester` (`ADR-0004 Rev 2`).
+
+---
+
+## 9. Frozen `v0.2.10` Global Look-Dev, Natural Color Grading & Shared 3D LUT Contract (`ADR-0008 Rev 6.2`)
+- **Target Aesthetic:** Natural Neutral *TOE3 / ETS2* Vietnamese Tropical Daylight — eliminates harsh/plastic white highlight clipping, over-contrasted flat grey shadows, blown-out pure-white road markings, and neon golf-course grass while preserving 100% of Sunset golden-hour warmth, Night Bi-LED/streetlamp pop, and **`0` 1P cockpit green cast** (`v0.1.14` neutral dashboard/glass preserved).
+- **Zero Performance Regression:** `+0` Draw Calls, `~12 KB` (`0.012 MB`) VRAM (`16x16x16` RGB8 `ImageTexture3D`, `use_mipmaps = false`), `~0 ms` GPU, iOS Metal & Android Vulkan safe, `0` ObjectDB/Resource/Orphan leaks.
+- **Shared Procedural 3D LUT (`world/env/EnvColorLut.gd`):**
+  - Per-owner factory `create_filmic_toe3_lut_3d() -> ImageTexture3D` + deterministic `evaluate_filmic_toe3_color(rgb: Color) -> Color` (zero static GPU resource caches; owned and released on `_lut_3d = null` in `EnvSkyPresets.cleanup()` and `Garage3DTurntable.cleanup()`).
+  - Transform curve: C1-continuous filmic highlight shoulder above `0.78`, subtle warm sunlit highlights (`luma > 0.65`: `+0.018 R, +0.006 G, -0.014 B`), cool soft sky-tinted shadows (`luma < 0.28`: `-0.008 R, +0.000 G, +0.016 B` — **`G = 0.000`** strictly prevents 1P cockpit green cast; pure black `0.0` untouched), and neutral midtones (`luma 0.30..0.62`) with micro green-yellow excess taming (`0` shift on neutral grey or blue sky).
+  - Mandatory attachment to `Environment.adjustment_color_correction` in BOTH Driving World (`world/env/EnvSkyPresets.gd`) and 3D Garage (`ui/menu/Garage3DTurntable.gd`); strictly `null` (`adjustment_enabled = false`) on `_mirror_env` for zero MirrorCam cost.
+- **Locked Global Look-Dev & Soft Shadow Invariants (`core/GameConstants.gd`, `world/env/{EnvSkyPresets,EnvQualityAA}.gd`, `ui/menu/Garage3DTurntable.gd`):**
+  - **Contrast & Saturation Guardrails (Day Dry):** `adjustment_contrast` strictly in `[1.02, 1.08]` (`LOOKDEV_DAY_CONTRAST_MIN..MAX`, Day `1.05`, Sunset `1.08`, Night `1.08`, Garage `1.05`); `adjustment_saturation` strictly in `[0.94, 1.03]` (`LOOKDEV_DAY_SATURATION_MIN..MAX`, Day dry `0.98` / wet `0.92`, Sunset `1.06` / `0.98`, Night `1.04`, Garage `0.99`).
+  - **Soft Natural Shadow Penumbra (`EnvQualityAA.gd`):** PSSM `medium`/`high` `shadow_blur = 1.40` (`>= LOOKDEV_SHADOW_BLUR_MIN = 1.25`), `low` `shadow_blur = 1.05`; preserves `80 m` (`medium`) / `106 m` (`high`) PSSM splits, `shadow_bias = 0.035`, `shadow_normal_bias = 1.25`, and `v0.2.5` night directional shadow auto-off.
+  - **Natural Tropical Day Balance (`EnvSkyPresets.gd`):** `sun_energy = 1.92`, `shadow_opacity = 0.83`, `ambient_light_sky_contribution = 0.68`, `ambient_light_energy = 0.36..0.42`, `ambient_light_color = Color(0.84, 0.87, 0.92)`, `cubemap_blue_bal = 0.26`, `fog_aerial_perspective = 0.48` (Sunset `0.50`), `fog_density = 0.00029`, `tonemap_exposure = 1.02..0.96`.
+  - **Unified Garage 3D Look-Dev (`Garage3DTurntable.gd`):** Shared `EnvColorLut` 3D LUT + `adjustment_contrast = 1.05`, `adjustment_saturation = 0.99`, `ambient_light_energy = 0.35`, `KeyLight = 1.42`, `RimLight = 0.72` (`< 80` DC preserved, zero white coach clipping).
+  - **Surface Realism Invariant:** Zero pure-white (`> 0.92` unweathered) road markings or plastic highlights and zero oversaturated neon golf-course grass across all maps and weather presets.

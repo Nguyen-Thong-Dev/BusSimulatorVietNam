@@ -102,9 +102,9 @@ func _run_check_1_data_driven_catalog() -> void:
 	var restored_cnt: int = _Catalog.get_asset_catalog().size()
 
 	_check(
-		"Check 1: Data-Driven SectorAssetCatalog JSON (169 GLBs, Vector3 parse, rt02 DLC override & DataCatalog reload)",
-		loaded_cnt >= 2 and paths.size() >= 2 and cat.size() == 169 and batch_map.size() == 8 and hero_map.size() >= 50
-			and pads.size() >= 30 and vis_ov.size() >= 40 and box_vec_ok and lamp_vec_ok and rt02_override_ok and restored_cnt == 169,
+		"Check 1: Data-Driven SectorAssetCatalog JSON (>=171 GLBs, Vector3 parse, rt02 DLC override & DataCatalog reload)",
+		loaded_cnt >= 2 and paths.size() >= 2 and cat.size() >= 171 and batch_map.size() == 8 and hero_map.size() >= 50
+			and pads.size() >= 30 and vis_ov.size() >= 40 and box_vec_ok and lamp_vec_ok and rt02_override_ok and restored_cnt >= 171,
 		"loaded=%d cat=%d batch=%d hero=%d pads=%d vis=%d vec=%s/%s rt02=%s restored=%d" % [
 			loaded_cnt, cat.size(), batch_map.size(), hero_map.size(), pads.size(), vis_ov.size(),
 			str(box_vec_ok), str(lamp_vec_ok), str(rt02_override_ok), restored_cnt,

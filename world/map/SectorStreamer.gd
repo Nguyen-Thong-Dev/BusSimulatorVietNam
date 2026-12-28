@@ -428,8 +428,9 @@ func _apply_all_material_uniforms() -> void:
 	var hz: Material = _map_mats.get("horizon_25d", null) as Material
 	if hz is ShaderMaterial:
 		var hsm: ShaderMaterial = hz as ShaderMaterial; var nf: float = _road_mats.night_factor
-		var sf: float = clampf(1.0 - absf(nf - 0.35) / 0.35, 0.0, 1.0) if (nf > 0.05 and nf < 0.72) else 0.0
+		var sf: float = _Horizon25D.compute_sunset_factor(nf)
 		hsm.set_shader_parameter("night_factor", nf); hsm.set_shader_parameter("sunset_factor", sf); hsm.set_shader_parameter("wetness", _road_mats.wetness)
+		_Horizon25D.sync_horizon_sky_fog(hsm, self)
 	_apply_origin_offset_uniforms()
 
 func _apply_origin_offset_uniforms() -> void:

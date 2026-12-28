@@ -1,17 +1,18 @@
 extends SceneTree
 
-# Domain Regression Suite: v0.1.28 TOE3 Graphics, Lighting, Road Surface,
-# Selective Roadside Shadows, World PBR, 1P Windshield FX & Studio Garage IBL.
-# Verifies frozen contracts/ui_av.md Section 13 on BOTH --headless Dummy and Live Vulkan:
-#   1. Version 0.1.28 (Build 28) parity across project.godot, export_presets, dlc_manifest, Localization & GameConstants
-#   2. ShaderPrewarmer 73/73 Forward Mobile shaders (incl. vn_road_markings & vn_windshield_fx)
-#   3. EnvironmentLighting TOE3 Day/Sunset/Night/Wet presets & 106 m PSSM 2-Splits
-#   4. RoadMaterialsFactory weathered road markings shader + matte curb/brick/sidewalk PBR
+# Domain Regression Suite: v0.1.28 TOE3 Graphics + v0.2.10 Global Look-Dev, Natural Color Grading,
+# Shared 3D LUT, Soft Shadows, Road Surface, World PBR, 1P Windshield FX & Studio Garage IBL.
+# Verifies frozen contracts/ui_av.md Sections 7 & 9 on BOTH --headless Dummy and Live Vulkan:
+#   1. Version parity (incl. 0.2.10 Build 36) across project.godot, export_presets, dlc_manifest, Localization & GameConstants
+#   2. ShaderPrewarmer 75/75 Forward Mobile shaders (incl. vn_road_markings & vn_windshield_fx)
+#   3. RoadMaterialsFactory weathered road markings shader + matte curb/brick/sidewalk PBR
+#   4. EnvironmentLighting v0.2.10 Global Look-Dev Day/Sunset/Night + 16x16x16 3D LUT + Soft PSSM (shadow_blur >= 1.25)
 #   5. Selective Roadside Shadows 2-tier (high/medium/low/off) on rt01 + Live Vulkan DC (<350 med, <=400 high)
 #   6. Vehicle PBR, 1P CockpitDayFillLight, mat_cpv2_* untouched & 1P Curved WindshieldFxOverlay
-#   7. MainMenu Garage3DTurntable Studio Hangar Sky IBL (<80 DC on Live Vulkan, 0 leaks)
+#   7. MainMenu Garage3DTurntable Studio Hangar Sky IBL + shared 3D LUT parity (<80 DC on Live Vulkan, 0 leaks)
 #   8. Zero total orphan node leaks across rt01 Main + MainMenu lifecycle
 
+const _EnvColorLut := preload("res://world/env/EnvColorLut.gd")
 const ROUTE_RT01: String = "rt01_saigon_dalat"
 const PATH_PREWARMER: String = "res://scenes/boot/ShaderPrewarmer.gd"
 const PATH_ROAD_MATS: String = "res://world/road/RoadMaterialsFactory.gd"
@@ -91,67 +92,27 @@ func _run_suite() -> void:
 	if ps != null and ps.has_method("reset_to_defaults"):
 		ps.call("reset_to_defaults")
 
-	# CHECK 1: Version 0.2.3 (Build 29) / 0.1.28 (Build 28) & GameConstants budgets parity
+	# CHECK 1: Version parity (incl. 0.2.10 Build 36) & GameConstants budgets / Look-Dev invariants
+	var allowed_vers: Array[String] = ["0.2.10", "0.2.9", "0.2.8", "0.2.7", "0.2.6", "0.2.5", "0.2.4", "0.2.3", "0.1.28"]
+	var allowed_builds: Array = [
+		["0.2.10", "36"], ["0.2.9", "35"], ["0.2.8", "34"], ["0.2.7", "33"],
+		["0.2.6", "32"], ["0.2.5", "31"], ["0.2.4", "30"], ["0.2.3", "29"], ["0.1.28", "28"],
+	]
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var exp_ok: bool = (
-		(
-			exp_txt.contains("short_version=\"0.2.9\"")
-			and exp_txt.contains("version=\"35\"")
-			and exp_txt.contains("version/name=\"0.2.9\"")
-			and exp_txt.contains("version/code=35")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.9-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.8\"")
-			and exp_txt.contains("version=\"34\"")
-			and exp_txt.contains("version/name=\"0.2.8\"")
-			and exp_txt.contains("version/code=34")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.8-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.7\"")
-			and exp_txt.contains("version=\"33\"")
-			and exp_txt.contains("version/name=\"0.2.7\"")
-			and exp_txt.contains("version/code=33")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.7-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.6\"")
-			and exp_txt.contains("version=\"32\"")
-			and exp_txt.contains("version/name=\"0.2.6\"")
-			and exp_txt.contains("version/code=32")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.6-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.5\"")
-			and exp_txt.contains("version=\"31\"")
-			and exp_txt.contains("version/name=\"0.2.5\"")
-			and exp_txt.contains("version/code=31")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.5-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.4\"")
-			and exp_txt.contains("version=\"30\"")
-			and exp_txt.contains("version/name=\"0.2.4\"")
-			and exp_txt.contains("version/code=30")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.4-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.2.3\"")
-			and exp_txt.contains("version=\"29\"")
-			and exp_txt.contains("version/name=\"0.2.3\"")
-			and exp_txt.contains("version/code=29")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.3-arm64.apk")
-		)
-		or (
-			exp_txt.contains("short_version=\"0.1.28\"")
-			and exp_txt.contains("version=\"28\"")
-			and exp_txt.contains("version/name=\"0.1.28\"")
-			and exp_txt.contains("version/code=28")
-			and exp_txt.contains("BusSimulatorVietNam-0.1.28-arm64.apk")
-		)
-	)
+	var exp_ok: bool = false
+	for pair: Array in allowed_builds:
+		var v_str: String = str(pair[0])
+		var b_str: String = str(pair[1])
+		if (
+			exp_txt.contains("short_version=\"%s\"" % v_str)
+			and exp_txt.contains("version=\"%s\"" % b_str)
+			and exp_txt.contains("version/name=\"%s\"" % v_str)
+			and exp_txt.contains("version/code=%s" % b_str)
+			and exp_txt.contains("BusSimulatorVietNam-%s-arm64.apk" % v_str)
+		):
+			exp_ok = true
+			break
 	var man_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dlc_manifest.json"))
 	var man_ok: bool = false
 	if man_v is Dictionary:
@@ -166,9 +127,9 @@ func _run_suite() -> void:
 		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		var rver: String = str(rt01_p.get("version", ""))
 		man_ok = (
-			(mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5" or mbv == "0.2.4" or mbv == "0.2.3" or mbv == "0.1.28")
-			and (rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5" or rver == "0.2.4" or rver == "0.2.3")
-			and (rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5" or rmin == "0.2.4" or rmin == "0.2.3" or rmin == "0.1.28")
+			mbv in allowed_vers
+			and rver in allowed_vers and rver != "0.1.28"
+			and rmin in allowed_vers
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -182,10 +143,15 @@ func _run_suite() -> void:
 		GameConstants.MAX_DRAW_CALLS_MOBILE == 350
 		and GameConstants.MAX_DRAW_CALLS_HIGH_MOBILE == 400
 		and is_equal_approx(GameConstants.SHADOW_CASTER_NEAR_RANGE_M, 106.0)
+		and is_equal_approx(GameConstants.LOOKDEV_DAY_CONTRAST_MIN, 1.02)
+		and is_equal_approx(GameConstants.LOOKDEV_DAY_CONTRAST_MAX, 1.08)
+		and is_equal_approx(GameConstants.LOOKDEV_DAY_SATURATION_MIN, 0.94)
+		and is_equal_approx(GameConstants.LOOKDEV_DAY_SATURATION_MAX, 1.03)
+		and is_equal_approx(GameConstants.LOOKDEV_SHADOW_BLUR_MIN, 1.25)
 	)
 	_check(
-		"Check 1: Version 0.2.3 (Build 29) parity across project.godot, export_presets, dlc_manifest (rt01 v0.2.3), Localization & GameConstants",
-		(cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28") and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
+		"Check 1: Version parity (incl. 0.2.10 Build 36) across project.godot, export_presets, dlc_manifest, Localization & GameConstants",
+		(cfg_ver in allowed_vers) and exp_ok and man_ok and sub_vi.contains("v0.2.3") and sub_en.contains("v0.2.3") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 
@@ -278,7 +244,7 @@ func _run_suite() -> void:
 	var env: Environment = world_env.environment if world_env != null else null
 	var sun: DirectionalLight3D = env_l.get_node_or_null("SunMoonLight") as DirectionalLight3D if env_l != null else null
 
-	# CHECK 4: EnvironmentLighting v0.1.28 Crisp Sunlit TOE3 Presets & 106 m PSSM
+	# CHECK 4: EnvironmentLighting v0.2.10 Global Look-Dev Day/Sunset/Night, Shared 3D LUT & Soft PSSM
 	var light_ok: bool = false
 	var light_diag: String = "missing env/sun"
 	if env_l != null and env != null and sun != null:
@@ -286,30 +252,67 @@ func _run_suite() -> void:
 		env_l.call("apply_shadow_quality", "high")
 		env_l.call("set_time_preset", GameConstants.TimePreset.DAY)
 		await process_frame
+		var lut_m: ImageTexture3D = env.adjustment_color_correction as ImageTexture3D
+		var m_env: Environment = env_l.call("get_mirror_environment") as Environment
+		var c_blk: Color = _EnvColorLut.evaluate_filmic_toe3_color(Color(0.0, 0.0, 0.0, 1.0))
+		var c_dash: Color = _EnvColorLut.evaluate_filmic_toe3_color(Color(0.16, 0.16, 0.16, 1.0))
+		var c_mid: Color = _EnvColorLut.evaluate_filmic_toe3_color(Color(0.45, 0.45, 0.45, 1.0))
+		var c_wht: Color = _EnvColorLut.evaluate_filmic_toe3_color(Color(1.0, 1.0, 1.0, 1.0))
+		var lut_math_ok: bool = (
+			c_blk.r <= 0.001 and c_blk.g <= 0.001 and c_blk.b <= 0.001
+			and absf(c_dash.g - 0.16) <= 0.002 and c_dash.b > c_dash.r
+			and absf(c_mid.r - 0.45) <= 0.003 and absf(c_mid.g - 0.45) <= 0.003 and absf(c_mid.b - 0.45) <= 0.003
+			and c_wht.r < 0.995 and c_wht.r > c_wht.g and c_wht.g > c_wht.b
+		)
+		var lut_ok: bool = (
+			lut_m != null and lut_m.get_width() == 16 and lut_m.get_height() == 16 and lut_m.get_depth() == 16
+			and m_env != null and (not m_env.adjustment_enabled) and m_env.adjustment_color_correction == null
+			and lut_math_ok
+		)
 		var day_ok: bool = (
-			sun.light_energy >= 2.05 and sun.light_energy <= 2.25
-			and env.ambient_light_energy >= 0.25 and env.ambient_light_energy <= 0.32
-			and env.fog_aerial_perspective >= 0.36 and env.fog_aerial_perspective <= 0.48
-			and env.fog_density <= 0.00032
+			sun.light_energy >= 1.82 and sun.light_energy <= 2.02
+			and env.ambient_light_sky_contribution >= 0.64 and env.ambient_light_sky_contribution <= 0.74
+			and env.ambient_light_energy >= 0.32 and env.ambient_light_energy <= 0.42
+			and env.fog_aerial_perspective >= 0.44 and env.fog_aerial_perspective <= 0.54
+			and env.fog_density <= 0.00034
 			and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			and is_equal_approx(sun.directional_shadow_max_distance, 106.0)
 			and sun.directional_shadow_split_1 >= 0.20 and sun.directional_shadow_split_1 <= 0.28
 			and sun.shadow_bias >= 0.03 and sun.shadow_bias <= 0.04
-			and env.adjustment_contrast >= 1.10 and env.adjustment_saturation >= 1.10
+			and sun.shadow_blur >= GameConstants.LOOKDEV_SHADOW_BLUR_MIN
+			and env.adjustment_contrast >= GameConstants.LOOKDEV_DAY_CONTRAST_MIN
+			and env.adjustment_contrast <= GameConstants.LOOKDEV_DAY_CONTRAST_MAX
+			and env.adjustment_saturation >= GameConstants.LOOKDEV_DAY_SATURATION_MIN
+			and env.adjustment_saturation <= GameConstants.LOOKDEV_DAY_SATURATION_MAX
+			and lut_ok
 		)
 		env_l.call("set_time_preset", GameConstants.TimePreset.SUNSET)
 		await process_frame
-		var sunset_ok: bool = (sun.light_energy >= 1.85 and sun.light_energy <= 2.05 and env.fog_aerial_perspective <= 0.55)
+		var sunset_ok: bool = (
+			sun.light_energy >= 1.85 and sun.light_energy <= 2.05
+			and env.fog_aerial_perspective >= 0.46 and env.fog_aerial_perspective <= 0.56
+			and env.adjustment_contrast >= 1.04 and env.adjustment_contrast <= 1.12
+			and env.adjustment_saturation >= 1.02 and env.adjustment_saturation <= 1.10
+			and env.adjustment_color_correction is ImageTexture3D
+		)
 		env_l.call("set_time_preset", GameConstants.TimePreset.NIGHT)
 		await process_frame
-		var night_ok: bool = (sun.light_energy <= 0.32 and env.ambient_light_energy <= 0.34 and env.glow_intensity >= 0.40)
+		var night_ok: bool = (
+			sun.light_energy <= 0.32 and env.ambient_light_energy <= 0.34 and env.glow_intensity >= 0.40
+			and env.adjustment_contrast >= 1.04 and env.adjustment_contrast <= 1.12
+			and env.adjustment_saturation >= 1.00 and env.adjustment_saturation <= 1.08
+			and env.adjustment_color_correction is ImageTexture3D
+		)
 		env_l.call("set_time_preset", GameConstants.TimePreset.DAY)
 		await process_frame
 		light_ok = day_ok and sunset_ok and night_ok
-		light_diag = "day=%s sunset=%s night=%s sun_e=%.2f amb_e=%.2f ap=%.2f sh_d=%.1f" % [
-			str(day_ok), str(sunset_ok), str(night_ok), sun.light_energy, env.ambient_light_energy, env.fog_aerial_perspective, sun.directional_shadow_max_distance
+		light_diag = "day=%s sunset=%s night=%s lut=%s sun_e=%.2f sky_c=%.2f amb_e=%.2f c=%.2f s=%.2f blur=%.2f" % [
+			str(day_ok), str(sunset_ok), str(night_ok), str(lut_ok),
+			sun.light_energy, env.ambient_light_sky_contribution, env.ambient_light_energy,
+			env.adjustment_contrast, env.adjustment_saturation, sun.shadow_blur
 		]
-	_check("Check 4: EnvironmentLighting v0.1.28 Crisp Sunlit TOE3 presets (Day/Sunset/Night) & 106 m PSSM 2-Splits", light_ok, light_diag)
+		lut_m = null; m_env = null
+	_check("Check 4: EnvironmentLighting v0.2.10 Global Look-Dev (Day/Sunset/Night, 16^3 3D LUT, blur>=1.25, 106 m PSSM)", light_ok, light_diag)
 
 	# CHECK 5: 2-Tier Selective Roadside Shadows on rt01 + Live Forward Mobile Vulkan DC Budget
 	var sh_ok: bool = false
@@ -417,6 +420,10 @@ func _run_suite() -> void:
 				eb.emit_signal("weather_changed", "wet_after_rain", 0.85)
 			bus_ctrl.call("set_wiper_level", 2)
 			for _wf: int in range(10):
+				var pm_unp: Node = main_inst.find_child("PauseMenu", true, false)
+				if pm_unp != null and pm_unp.has_method("close_pause") and (pm_unp is CanvasItem and (pm_unp as CanvasItem).visible):
+					pm_unp.call("close_pause")
+				paused = false
 				await process_frame
 			var fx_wet: float = float(fx_sm.get_shader_parameter("wetness")) if fx_sm != null else -1.0
 			var fx_clr: float = float(fx_sm.get_shader_parameter("wiper_clear_mask")) if fx_sm != null else -1.0
@@ -447,7 +454,7 @@ func _run_suite() -> void:
 		await process_frame
 	await create_timer(0.10).timeout
 
-	# CHECK 7: MainMenu Garage3DTurntable Studio Hangar Sky IBL (<80 DC on Live Vulkan, 0 leaks)
+	# CHECK 7: MainMenu Garage3DTurntable Studio Hangar Sky IBL + v0.2.10 3D LUT parity (<80 DC, 0 leaks)
 	var gar_ok: bool = false
 	var gar_diag: String = "MainMenu.tscn failed"
 	var menu_ps: PackedScene = load("res://scenes/MainMenu.tscn") as PackedScene
@@ -458,6 +465,9 @@ func _run_suite() -> void:
 			await process_frame
 		var g_we: WorldEnvironment = menu_inst.find_child("GarageWorldEnv", true, false) as WorldEnvironment
 		var g_env: Environment = g_we.environment if g_we != null else null
+		var g_lut: ImageTexture3D = g_env.adjustment_color_correction as ImageTexture3D if g_env != null else null
+		var g_key: DirectionalLight3D = menu_inst.find_child("KeyLight", true, false) as DirectionalLight3D
+		var g_rim: DirectionalLight3D = menu_inst.find_child("RimLight", true, false) as DirectionalLight3D
 		var g_m: Vector2i = await _sample_live_dc_prims(4)
 		var env_ok: bool = (
 			g_env != null
@@ -466,13 +476,25 @@ func _run_suite() -> void:
 			and g_env.sky.sky_material is ProceduralSkyMaterial
 			and g_env.reflected_light_source == Environment.REFLECTION_SOURCE_SKY
 			and g_env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY
+			and g_env.ambient_light_energy >= 0.33 and g_env.ambient_light_energy <= 0.39
+			and g_env.adjustment_contrast >= GameConstants.LOOKDEV_DAY_CONTRAST_MIN
+			and g_env.adjustment_contrast <= GameConstants.LOOKDEV_DAY_CONTRAST_MAX
+			and g_env.adjustment_saturation >= GameConstants.LOOKDEV_DAY_SATURATION_MIN
+			and g_env.adjustment_saturation <= GameConstants.LOOKDEV_DAY_SATURATION_MAX
+			and g_lut != null and g_lut.get_width() == 16 and g_lut.get_height() == 16 and g_lut.get_depth() == 16
+			and g_key != null and g_key.light_energy <= 1.46
+			and g_rim != null and g_rim.light_energy <= 0.76
 		)
 		var dc_ok: bool = is_headless or (g_m.x > 0 and g_m.x < 80)
 		if not is_headless:
 			print("  [INFO] Live Vulkan MainMenu Garage IBL: draw_calls=%d (<80)" % g_m.x)
 		gar_ok = env_ok and dc_ok
-		gar_diag = "env=%s dc=%d(<80)" % [str(env_ok), g_m.x]
-		g_env = null; g_we = null
+		gar_diag = "env=%s lut=%s c=%.2f s=%.2f dc=%d(<80)" % [
+			str(env_ok), str(g_lut != null),
+			g_env.adjustment_contrast if g_env != null else -1.0,
+			g_env.adjustment_saturation if g_env != null else -1.0, g_m.x
+		]
+		g_lut = null; g_key = null; g_rim = null; g_env = null; g_we = null
 		root.remove_child(menu_inst)
 		menu_inst.queue_free()
 		menu_inst = null
@@ -480,7 +502,7 @@ func _run_suite() -> void:
 			await process_frame
 		await create_timer(0.10).timeout
 	menu_ps = null
-	_check("Check 7: MainMenu Garage3DTurntable Studio Hangar Sky IBL (BG_CLEAR_COLOR + Sky reflection, <80 DC)", gar_ok, gar_diag)
+	_check("Check 7: MainMenu Garage3DTurntable Studio Hangar Sky IBL + shared 3D LUT parity (<80 DC)", gar_ok, gar_diag)
 
 	# CHECK 8: ProfileState restore & Zero total leaked orphan nodes
 	if ps != null:

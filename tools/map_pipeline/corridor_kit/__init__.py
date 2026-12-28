@@ -1,9 +1,9 @@
-"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.1).
+"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.2).
 
 Submodules:
-  - geometry  : VerticalProfile, CorridorFrame, conditioned DEM heightfield & math helpers
+  - geometry  : VerticalProfile, CorridorFrame, natural horizon berms & conditioned DEM heightfields
   - clearance : OBB SAT, 1-/2-sided sidewalk RoadClearanceIndex, turn radius & FacadeDiversityTracker
-  - scenery   : Real footprint placement, 3-tier organic foliage, QCVN traffic lights & verge clutter
+  - scenery   : Real footprints, 3-tier foliage, Belt 2-3 sightlines, open-lot breakers & QCVN lights
   - packaging : NFKD neutrality/0-Emoji audit, SHA-256 survey evidence, KmSlice merge & manifest sync
 """
 
@@ -22,6 +22,7 @@ from .geometry import (
     VerticalProfile,
     build_dem_heightfield,
     clamp,
+    make_natural_horizon_berm_fn,
     r2,
     r3,
     smoothstep,
@@ -41,8 +42,11 @@ from .packaging import (
     validate_sector_payload,
 )
 from .scenery import (
+    BELT23_FOOTPRINTS,
     DEFAULT_VERGE_TYPES,
     FOLIAGE_PALETTES,
+    build_open_lot_horizon_breakers,
+    fill_belt23_sightlines,
     make_qcvn_traffic_light,
     make_verge_clutter_config,
     place_organic_foliage,
@@ -51,6 +55,7 @@ from .scenery import (
 )
 
 __all__ = [
+    "BELT23_FOOTPRINTS",
     "CorridorFrame",
     "DEFAULT_VERGE_TYPES",
     "EMOJI_RE",
@@ -63,10 +68,13 @@ __all__ = [
     "audit_text_neutrality_and_emoji",
     "build_dem_heightfield",
     "build_km_survey_evidence",
+    "build_open_lot_horizon_breakers",
     "clamp",
     "compute_sha256",
+    "fill_belt23_sightlines",
     "fold_vietnamese_diacritics",
     "load_sector_prefix_and_strip_frontier",
+    "make_natural_horizon_berm_fn",
     "make_qcvn_traffic_light",
     "make_verge_clutter_config",
     "merge_km_slices",

@@ -111,5 +111,21 @@ Promoted in `v0.1.6` (`BSVN-016`) as the studio's official production flagship (
 - **1P Cockpit Fill, 1P Curved Windshield FX & Studio Garage IBL (`shaders/vn_windshield_fx.gdshader`, `ui/menu/Garage3DTurntable.gd`):**
   - `mat_cpv2_*` stays 100% untouched; shadowless `CockpitDayFillLight` (`VISUAL_LAYER_COCKPIT`) prevents 1P dashboard shadow crush; `WindshieldFxOverlay` (`60` inner front glass tris, `VISUAL_LAYER_COCKPIT`, `0` DC in 3P/Mirrors) adds subtle dry Fresnel and procedural rain droplets/streaks cleared inside the Crossed-X wiper arc; `Garage3DTurntable` mounts a procedural Studio Hangar `Sky` (`BG_CLEAR_COLOR` transparent backdrop intact, `< 80 DC`, `< 1.5%` clip).
 
+---
+
+## 10. `v0.2.10` Physical Albedo, Natural Softness & Belt 2-3 Depth Standard (`ADR-0008 Rev 6.2`, Permanent Mandatory Gate)
+Applies permanently to **ALL** future 3D assets built by the studio — sleeper coaches, interiors, modular/hero buildings, street props, Belt 2-3 foliage/fences, and **`v0.3.0+` Vietnamese AI traffic vehicles** (motorbikes, sedans, trucks, buses):
+
+- **No Pure White (`sRGB <= 0.85` Hard Cap):** Strictly forbid harsh pure white (`sRGB > 0.85`, untextured linear `baseColorFactor > 0.70`) on exterior paint, plaster/concrete walls, road markings, QCVN sign backgrounds, curbs, utility poles, and vehicle body shells. Lock realistic Vietnamese daylight white strictly to **`sRGB 0.72 - 0.84`** with subtle warm, dusty, or sun-weathered tint so `AgX` daylight highlights never clip or look like synthetic CG plastic.
+- **No Neon Foliage or Grass:** Strictly forbid hyper-saturated neon/lime greens on roadside grass, verge tufts, bamboo groves, shrubs, and tree canopies (`effective mean HSV saturation <= 0.62`, no harsh green-dominant `baseColorFactor`). Use natural weathered Vietnamese tropical olive-green, sun-warmed bamboo ochre-green, and dusty deep understory greens, leaving upper canopy vertices softly neutral so `0 byte` MultiMesh `tint_rgb` (`[0.72..1.18]`) provides organic regional variety.
+- **Mandatory Surface Softness, Wear & Grounded Contact AO:** Every new asset MUST combine:
+  1. **Roughness Variation & Micro-Dust/Wear:** Avoid flat uniform roughness or glossy plastic sheen on dielectric surfaces (non-glass matte world materials strictly `roughnessFactor >= 0.45`; plaster/concrete `0.82 - 0.93`; weathered corrugated zinc/painted metal `0.48 - 0.68`; dedicated sky-reflective glazing strictly separated at `roughness <= 0.12`).
+  2. **Baked Vertex AO Contact Grime (`COLOR_0`):** Bake `0.0 - 0.8 m` ground splash/foot dirt (`0.62 -> 1.00`, warm earthy tint) and crevice occlusion (`span >= 0.08`, `min_luma <= 0.82`) directly into `COLOR_0` (+0 B texture VRAM) so walls, fences, poles, foliage bases, and vehicle wheel arches/underbodies ground firmly into terrain and asphalt.
+  3. **Beveled Silhouettes & Spherical Canopy Normals:** Apply `apply_bevel_weighted_normals()` on architectural/structural edges and `apply_spherical_normals()` (`>= 85%` `dot >= 0.65`) + tight octagonal leaf cards (`build_tight_leaf_card_verts`) on foliage clusters.
+- **CI-Enforced Rev 6.2 Gate & Ultra-Light Belt 2-3 Depth Kit:**
+  - `tools/blender/world_vn/verify_world_vn_assets.py` enforces `verify_physical_albedo_and_softness()` on all `stage >= 10` GLBs (`baseColorFactor` max linear `<= 0.86` textured / `<= 0.70` untextured, effective `p95 sRGB <= 0.85`, non-neon foliage saturation, matte roughness floor `>= 0.45`).
+  - Belt 2-3 depth assets (`forest_vn_bamboo_grove.glb` `<= 240` tris, `kit_vn_corrugated_lot_fence.glb` `<= 220` tris, `0` physics colliders, built via `tools/blender/world_vn/build_v0210_rev62_belt23_kit.py`) reuse existing `assets/world_vn/textures/` via external `../textures/` URIs (`+0 B` texture VRAM, keeping total library at `171` GLBs + `59` PBRs).
+
+
 
 

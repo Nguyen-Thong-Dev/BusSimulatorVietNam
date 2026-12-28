@@ -9,7 +9,7 @@ description: >-
   sleeper buses, interiors, traffic vehicles, or Vietnam props.
 ---
 
-# Blender 5.3 MCP -> Godot 4.7.2 Vehicle & TOE3 World Asset Pipeline SOP (`ADR-0008 Rev 6.1`)
+# Blender 5.3 MCP -> Godot 4.7.2 Vehicle & TOE3 World Asset Pipeline SOP (`ADR-0008 Rev 6.2`)
 
 Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — never run two Blender MCP sessions concurrently).
 
@@ -24,12 +24,13 @@ Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — ne
 3. **Interactive Node Hierarchy:** Name animated vehicle/cockpit sub-meshes cleanly (`Wheel_FL..RR`, `SteeringWheel`, `Wiper_L/R`, `Door_Front/Mid`, `Mirror_L/R`, `Needle_Speed/RPM`, `GearLever`).
 4. **Commercial IP & Neutrality (`ADR-0006` + `ADR-0008`):** Zero unlicensed real brands, zero political/government/military/flag elements.
 
-## Step 3: TOE3 Architectural Realism, Hybrid Organic Assets & Spherical-Normal Foliage (`ADR-0008 Rev 6.1`)
+## Step 3: TOE3 Architectural Realism, Rev 6.2 Physical Albedo, Hybrid Organic Assets & Spherical-Normal Foliage (`ADR-0008 Rev 6.2`)
 1. **70-80% Kit Reuse & Regional Trim-Sheets (`seg_02+`, Flexible Organic `.pck` Quality Policy):**
-   - Reuse existing `assets/world_vn/` PBR atlases & `161`-GLB library. Avoid redundant per-building textures while permitting organic `.pck` growth whenever regional detail, hero landmarks, modular kits, or trim-sheets elevate scenery realism (`< 1.8 GiB` `.pck`, Base `< 100 MB GREEN`).
-   - Build variety via **Modular Kit pieces** (`assets/world_vn/modular/kit_toe3_*`: walls, gable roofs, awnings, balconies) + shared `256x256` `vn_detail_micro_normal.png` (`~0.08 MB` VRAM) + **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`), using true metric Trim-Sheet UVs (no stretched UV boxes).
+   - Reuse existing `assets/world_vn/` PBR atlases & `171`-GLB library (`59` Square PoT PBRs). Avoid redundant per-building textures while permitting organic `.pck` growth whenever regional detail, hero landmarks, modular kits, or trim-sheets elevate scenery realism (`< 1.8 GiB` `.pck`, Base `< 100 MB GREEN`).
+   - Build variety via **Modular Kit pieces** (`assets/world_vn/modular/kit_toe3_*`: walls, gable roofs, awnings, balconies) + Belt 2-3 depth kit (`forest_vn_bamboo_grove.glb`, `kit_vn_corrugated_lot_fence.glb`) + shared `256x256` `vn_detail_micro_normal.png` (`~0.08 MB` VRAM) + **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`), using true metric Trim-Sheet UVs (no stretched UV boxes).
    - Export all world GLBs via `toe3_kit_utils.export_toe3_glb()` enforcing strictly external relative `../textures/*` URIs (never embedded image binaries!), `doubleSided=false` on opaque meshes, `Y = 0.0` ground-seating, and `COLOR_0` preservation.
-2. **Rev 6.1 Architectural Realism Standard (CI-Enforced on ALL `stage >= 8` Architectural/Hero/Modular GLBs; legacy `stage 1..7` exempt):**
+2. **Rev 6.1 Architectural Realism & Rev 6.2 Physical Albedo / Natural Softness Standard (CI-Enforced on ALL `stage >= 8` / `stage >= 10` GLBs AND ALL Future Coaches, Props & `v0.3.0+` AI Traffic):**
+   - **Physical Albedo & No Pure White (`ADR-0008 Rev 6.2`, `stage >= 10` CI-Enforced):** Strictly forbid pure white (`sRGB > 0.85` / untextured linear `> 0.70`) on paint, walls, signs, curbs, poles, and vehicle shells; lock realistic white to **`sRGB 0.72 - 0.84`** with subtle warm/dusty tint (calibrated `baseColorFactor <= 0.86` linear on textured / `<= 0.70` untextured, effective `p95 sRGB <= 0.85`). Strictly forbid neon high-saturation grass/foliage (`mean HSV saturation <= 0.62`; weathered olive/bamboo tones only). Mandate roughness variation + micro-dust/wear (`roughnessFactor >= 0.45` on non-glass matte surfaces) + Baked Vertex AO contact grime on ALL future 3D assets (coaches, buildings, props, `v0.3.0+` AI traffic vehicles), verified mechanically by `verify_world_vn_assets.py:verify_physical_albedo_and_softness()`.
    - **Baked Vertex AO & Ground Dirt (`bake_vertex_ao_and_dirt()`):** Bake `0.0-0.8 m` foot dirt gradient (`0.62 -> 1.00`) + interior/eave crevice AO into `COLOR_0` so buildings ground firmly into terrain/plinths with zero extra texture VRAM. Verified mechanically by `verify_world_vn_assets.py:verify_baked_vertex_ao()` (`span >= 0.08`, `min_luma <= 0.82`; flat `(1,1,1)` white meshes FAIL!).
    - **Beveled Silhouettes & Weighted Normals (`apply_bevel_weighted_normals()`):** Apply 1-segment Bevel (`1.5-4 cm`) + Blender 5.3 native Weighted Normals (`Modifier WEIGHTED_NORMAL` / split custom normals) on columns, roof cornices, walls, and arches to catch crisp sunlight highlights instead of razor-sharp 90-degree CG boxes.
    - **3D Recessed Windows & Reflective Glass (`build_recessed_window_cutout()` + `make_reflective_glass_mat()`):** Model real `12-18 cm` recessed openings with 3D frames & sills and assign a dedicated sky-reflective glass material (`roughnessFactor <= 0.12`, CI cap `<= 0.16` via `verify_reflective_glass_materials()`) strictly separated from matte plaster/concrete (`roughness >= 0.80`).

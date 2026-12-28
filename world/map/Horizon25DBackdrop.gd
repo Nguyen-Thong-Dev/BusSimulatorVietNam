@@ -1,12 +1,12 @@
 extends RefCounted
 
-# 2.5D Layered Horizon & Panoramic Skyline Backdrop Builder (v0.2.2 — ADR-0008).
+# 2.5D Layered Horizon & Panoramic Skyline Backdrop Builder (v0.2.10 — ADR-0008 Rev 6.2).
 # Builds 2 ultra-light unshaded alpha-scissor meshes under "Horizon25DBackdrop"
 # (strictly 2 Draw Calls total, 0 physics cost, SHADOW_CASTING_SETTING_OFF, VIS_RANGE_INFINITE_M):
 #   (A) HorizonMidRibbon : Optional sector_data.horizon_25d_ribbons polylines, or auto-generated
-#                          rounded outer perimeter ~380 m beyond bbox_metric_xz (COLOR.g = 0.38).
+#                          rounded outer perimeter ~500 m beyond bbox_metric_xz (COLOR.g [0.55..0.85]).
 #   (B) HorizonFarRing360: Seamless 48-segment 360-deg panoramic horizon ring centered on
-#                          sector bbox (radius max(1450m, half_diag + 420m), COLOR.g = 0.68).
+#                          sector bbox (radius 1350m camera-tracked, COLOR.g = 0.82).
 
 const _GC := preload("res://core/GameConstants.gd")
 const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
@@ -17,12 +17,14 @@ const TEX_HORIZON_ALBEDO: String = "res://assets/world_vn/textures/vn_horizon_25
 const MAT_KEY_HORIZON: String = "horizon_25d"
 const MAT_HORIZON_NAME: String = "mat_horizon_25d_live"
 
-const HAZE_MID_RIBBON: float = 0.38
-const HAZE_FAR_RING: float = 0.68
+const HAZE_MID_RIBBON: float = 0.60
+const HAZE_MID_MIN: float = 0.55
+const HAZE_MID_MAX: float = 0.85
+const HAZE_FAR_RING: float = 0.82
 const GLOW_URBAN: float = 1.0
 const GLOW_RIVER_FOREST: float = 0.15
 
-const AUTO_RIBBON_MARGIN_M: float = 380.0
+const AUTO_RIBBON_MARGIN_M: float = 500.0
 const AUTO_RIBBON_Y_BASE: float = -18.0
 const AUTO_RIBBON_HEIGHT_M: float = 72.0
 const AUTO_RIBBON_TILE_M: float = 260.0
@@ -62,11 +64,32 @@ static func create_horizon_material(night_val: float, wet: float) -> Material:
 		sm.set_shader_parameter("sunset_factor", compute_sunset_factor(nf))
 		sm.set_shader_parameter("wetness", clampf(wet, 0.0, 1.0))
 		sm.set_shader_parameter("world_origin_offset", Vector3.ZERO)
+		sm.set_shader_parameter("sky_fog_color", Vector3(0.52, 0.69, 0.88))
+		sm.set_shader_parameter("use_sky_fog_color", 0.0)
 		return sm
 	var fb: StandardMaterial3D = _Mats.make_simple_mat(Color(0.56, 0.66, 0.76, 1.0), 0.95, 0.0, true)
 	fb.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fb.resource_name = MAT_HORIZON_NAME
 	return fb
+
+
+static func sync_horizon_sky_fog(mat: Material, anchor_node: Node) -> void:
+	if not (mat is ShaderMaterial):
+		return
+	var sm: ShaderMaterial = mat as ShaderMaterial
+	var env: Environment = null
+	if anchor_node != null and is_instance_valid(anchor_node) and anchor_node.is_inside_tree():
+		var p1: Node = anchor_node.get_parent()
+		var p2: Node = p1.get_parent() if p1 != null else null
+		var we: WorldEnvironment = p2.get_node_or_null("EnvironmentLighting/WorldEnvironment") as WorldEnvironment if p2 != null else null
+		if we != null and we.environment != null:
+			env = we.environment
+	if env != null:
+		var fc: Color = env.fog_light_color
+		sm.set_shader_parameter("sky_fog_color", Vector3(fc.r, fc.g, fc.b))
+		sm.set_shader_parameter("use_sky_fog_color", 1.0)
+	else:
+		sm.set_shader_parameter("use_sky_fog_color", 0.0)
 
 
 func build_horizon_backdrop(
@@ -118,7 +141,7 @@ func _build_mid_ribbon(
 			var height_m: float = clampf(float(d.get("height_m", 78.0)), 8.0, 420.0)
 			var tile_m: float = maxf(20.0, float(d.get("tile_m", 260.0)))
 			var is_forest: bool = _is_river_forest_band(str(d.get("band", "urban")))
-			var haze_f: float = clampf(float(d.get("haze_factor", HAZE_MID_RIBBON)), 0.0, 0.95)
+			var haze_f: float = clampf(float(d.get("haze_factor", HAZE_MID_RIBBON)), HAZE_MID_MIN, HAZE_MID_MAX)
 			var vcol: Color = _make_band_color(is_forest, haze_f)
 			quads_emitted += _emit_ribbon_polyline(st, pts, y_base, height_m, tile_m, vcol, center_xz, acc)
 
