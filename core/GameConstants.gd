@@ -57,6 +57,14 @@ const SECTOR_MAX_LOADED_WINDOW: int = 3
 const ORIGIN_REBASE_THRESHOLD_M: float = 8000.0
 const FIELD_INTERACT_MAX_SPEED_KMH: float = 2.5
 const FIELD_BOT_TRIGGER_SPEED_KMH: float = 35.0
+# --- v0.3.0+ Dynamic Traffic AI & Economy Pooling / Spatial Streaming Budgets (v0.2.9 Lock) ---
+const TRAFFIC_MAX_POOLED_VEHICLES: int = 18
+const TRAFFIC_MAX_POOLED_MOTORBIKES: int = 28
+const TRAFFIC_SPAWN_RADIUS_M: float = 240.0
+const TRAFFIC_DESPAWN_RADIUS_M: float = 300.0
+const TRAFFIC_MAX_DRAW_CALLS: int = 24
+const TRAFFIC_AI_TICK_HZ: float = 20.0
+const PASSENGER_MAX_POOLED_ACTORS: int = 24
 const DLC_MAX_PACK_BYTES: int = 1932735283
 const DLC_STREAM_CHUNK_BYTES: int = 65536
 const DLC_HASH_CHUNK_BYTES: int = 1048576

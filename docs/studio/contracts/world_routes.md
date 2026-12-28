@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.4` | **Owners:** `eng-world-traffic`, `ld-route-designer`
+> **Active Version:** `0.2.9` | **Owners:** `eng-world-traffic`, `ld-route-designer`
 
 ---
 
@@ -46,9 +46,9 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
 ## 4. Frozen Runtime APIs & `v0.3.0` Traffic / Economy Extension Hooks
 - **`RoadBuilder` (`world/RoadBuilder.gd`, Thin Facade -> `world/road/*`):** `build_route(route_id)`, `set_graphics_quality(quality)`, `set_wetness(wetness)`, `get_wetness()`, `get_nearest_route_progress(world_pos)`, `sample_spline_frame(s_m)`, `get_clear_lane_transform(s_m, lateral_m)`.
 - **`WorldStreamer` (`world/WorldStreamer.gd`):** Streams active route (legacy `rt00` 16-subchunk mode + `v0.2.0` Async 3-Sector mode via `world/map/SectorStreamer.gd`), tracks player zone & wetness (`"wet_after_rain"` defaults to `0.85` when intensity `<= 0.0` per `AUDIT-V017-P2-02`), feeds `Main.gd` zone IDs for `VehiclePhysics.set_road_zone_id()`, and exposes route polyline to `DrivingHUD` 2D Mini-Map & `HudFullRouteMap`.
-- **`v0.3.0` Extension Hooks (`world/traffic/`, `world/economy/`):**
-  - `TrafficManager`, `MotorbikeAI`, `VehicleAI`, `TrafficLights` consume `RoadGraph` directional lane centerlines + physics layers `LAYER_TRAFFIC_VEHICLE` (`1<<3`) and `LAYER_MOTORBIKE_AI` (`1<<4`) while staying strictly under the `350` mobile Draw Call cap via `MultiMesh`/pooling.
-  - `TerminalBoarding`, `EconomyManager` consume `world/interact/` POI trigger zones (`LAYER_TOLL_AND_GATE`, `LAYER_INTERACT_TRIGGER`), `BusController.get_passenger_seat_anchors()`, and `EventBus` economy signals (`toll_paid`, `passengers_boarded`, `route_completed`).
+- **`v0.3.0` Extension Hooks & Locked Pooling Budgets (`world/traffic/`, `world/economy/`, locked in `v0.2.9`):**
+  - `TrafficManager`, `MotorbikeAI`, `VehicleAI`, `TrafficLights` consume `RoadGraph` directional lane centerlines + physics layers `LAYER_TRAFFIC_VEHICLE` (`1<<3`) and `LAYER_MOTORBIKE_AI` (`1<<4`) while strictly honoring `GameConstants` pooling & spatial-streaming ceilings: `TRAFFIC_MAX_POOLED_VEHICLES = 18`, `TRAFFIC_MAX_POOLED_MOTORBIKES = 28`, `TRAFFIC_SPAWN_RADIUS_M = 240.0`, `TRAFFIC_DESPAWN_RADIUS_M = 300.0`, `TRAFFIC_MAX_DRAW_CALLS = 24`, `TRAFFIC_AI_TICK_HZ = 20.0` (zero per-frame spawn/free allocations; subscribe to `EventBus.world_origin_rebased(delta, total_offset)`).
+  - `TerminalBoarding`, `EconomyManager` consume `world/interact/` POI trigger zones (`LAYER_TOLL_AND_GATE`, `LAYER_INTERACT_TRIGGER`), `BusController.get_passenger_seat_anchors()`, `PASSENGER_MAX_POOLED_ACTORS = 24`, and `EventBus` economy signals (`toll_paid`, `passengers_boarded`, `route_completed`).
 
 ---
 
@@ -98,3 +98,15 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
 - **Zero-Void Sealed Bridge Abutments (`world/map/RiverBridgeBuilder.gd` `491` L):** Emits closed trapezoidal box-girder start/end diaphragm caps, massive `8.5 m`-long 6-face solid concrete abutments with world-scaled metric UVs (`0.22/m`), and `10.5 m` 6-face wing-walls (auto `0 deg` U-return beside urban frontage roads, `32 deg` flare on riverbanks) overlapping MSE walls (`0%` reverse-angle skybox void).
 - **Batched Concrete Building Foundation Plinths (`world/map/BuildingPlinthMesher.gd` `168` L + `SectorAssetBatcher.gd` `498` L):** Automatically generates `480 m` tiled concrete foundation skirts (`-1.20 m` below uphill/downhill floor, `VISUAL_LAYER_COCKPIT`, `bsvn_mat_key = "median"`, `+0` VRAM, `0` physics cost, skipping drive-through canopies/gantries) sealing all sloped buildings.
 - **Permanent CI & Runtime Regression Gates:** `tools/ci/static_audit.py` (`_check_seamless_v2_geometry` `[MAP_SEAM]` — `0` same-grade road overlaps, `<= 25 mm` apron step, explicit `flat_terrace` booleans, unit-tested in `tools/studio/test_studio_guards.py` `37/37`) + `tests/domains/test_v024_seamless_terrain_junctions.gd` (`6/6` checks, `[21/21]` in `.github/workflows/qa-headless.yml`).
+
+---
+
+## 7. `v0.2.9` Scaling Hardening Contract: Live Floating-Origin Rebase & Data-Driven World Catalogs
+- **Live Floating-Origin Rebase (`> 8,000 m`, `GameConstants.ORIGIN_REBASE_THRESHOLD_M = 8000.0`):**
+  - `SectorStreamer.check_and_rebase_origin(focus_pos)` validates `focus_pos.is_finite()`, evaluates horizontal XZ distance (`Vector2(focus_pos.x, focus_pos.z).length() > ORIGIN_REBASE_THRESHOLD_M`), shifts `_sectors_container.position += delta` (`delta = Vector3(-focus_pos.x, 0.0, -focus_pos.z)`), accumulates `route_world_offset -= delta`, updates shader `world_origin_offset` uniforms (`terrain_4l`, `river_water`, `horizon_25d`, `road_markings`, `terrain_splat`), and returns `delta`. `SectorStreamer.reset_world_origin()` cleanly resets `route_world_offset`, `_sectors_container.position`, and all shader uniforms back to `Vector3.ZERO` on trip restart or zone teleport.
+  - `WorldStreamer` exposes `check_and_rebase_origin(focus_pos) -> Vector3`, `reset_world_origin() -> Vector3`, and `get_route_world_offset() -> Vector3`.
+  - `Main.gd` invokes rebase in `_process()`, applying non-destructive `delta` shifts to `BusController.apply_origin_shift(delta)` -> `VehiclePhysics.apply_origin_shift(delta)` (preserving linear/angular velocity, gear, RPM, ECAS suspension via `PhysicsServer3D.body_set_state` + `CruiseAndDamage.shift_origin(delta)`), `CameraRig.apply_origin_shift(delta)`, `TripSessionTracker.shift_origin(delta)` (zero odometer jump or step drop), `FieldInteractController.set_world_origin_offset(total_offset)`, `DrivingHUD.set_world_origin_offset(total_offset)` (`HudMiniMap2D` + `HudFullRouteMap`), `_last_probe_update_pos += delta`, and emits `EventBus.world_origin_rebased(delta, total_offset)`. Both `Main.restart_trip()` and `_on_sandbox_teleport_requested()` call `_reset_world_origin_if_needed()` before querying zone spawn transforms.
+- **Data-Driven World Asset Catalog (`res://data/world_catalogs/*.json` + `world/map/SectorAssetCatalog.gd`):**
+  - `SectorAssetCatalog.gd` (`<= 250` L) loads and merges all `*.json` manifests under `res://data/world_catalogs/` via PCK-safe `ResourceLoader.list_directory()` (`base_props.json` in Base + per-route `rt01_world_vn.json`, `rt02_world_vn.json`, ... shipped inside each route `.pck`).
+  - Exposes static cached query API (`get_asset_catalog()`, `get_hero_glb_map()`, `get_batch_glb_map()`, `get_hero_pad_rules()`, `get_building_keywords()`, `get_no_collider_keywords()`, `get_batch_skip_collider_keywords()`, `get_bridge_river_vis_keywords()`, `get_vis_range_overrides()`, `get_vis_range_hero_rules()`, `get_vis_range_batch_rules()`, `get_custom_box_colliders()`, `get_custom_cyl_colliders()`, `get_hero_aabb_box_specs()`, `get_hero_lamp_rules()`, `reload_catalogs()`, `get_loaded_catalog_paths()`) and refreshes automatically on `DataCatalog.reload_all()` / `DLC_MOUNTED`.
+  - Adding `rt02..rt04` DLC packs never requires modifying Base GDScript.

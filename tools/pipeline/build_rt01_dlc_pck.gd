@@ -1,11 +1,12 @@
 extends SceneTree
 
-# Native Godot 4.7.2 Asset-Only .pck DLC Pack Builder (ADR-0002 / ADR-0007 / ADR-0008 Rev 6.0)
-# Packs route manifest, route JSONs, baked sectors, assets/world_vn/ imports, and imported artifacts.
+# Native Godot 4.7.2 Asset-Only .pck DLC Pack Builder (ADR-0002 / ADR-0007 / ADR-0008 Rev 6.1)
+# Packs route manifest, route JSONs, route world_catalogs, baked sectors, assets/world_vn* imports, and imported artifacts.
 # CLI args:
-#   --mode <mobile|desktop-qa>  (default: mobile; strips PC .s3tc/.bptc & raw .glb/textures with valid imports)
-#   --route <route_id>          (default: rt01_saigon_dalat)
-#   --out <abs_or_res_path>     (default: res://dist/dlc/pack_<route_id>.pck or ..._desktop_qa.pck)
+#   --mode <mobile|desktop-qa>             (default: mobile; strips PC .s3tc/.bptc & raw .glb/textures with valid imports)
+#   --route <route_id>                     (default: rt01_saigon_dalat)
+#   --out <abs_or_res_path>                (default: res://dist/dlc/pack_<route_id>.pck or ..._desktop_qa.pck)
+#   --include-shared-world-vn <true|false> (default: true; always included for rt01 or when not "false")
 
 const DEFAULT_ROUTE_ID: String = "rt01_saigon_dalat"
 const DEFAULT_MODE: String = "mobile"
@@ -49,12 +50,22 @@ func _run_build() -> void:
 	if abs_out.is_empty():
 		_fail("Invalid output path: '%s'" % out_arg); return
 
+	var route_prefix: String = route_id.split("_")[0].strip_edges()
+	var route_prefix_low: String = route_prefix.to_lower()
+	var include_shared_arg: String = _parse_cli_arg("--include-shared-world-vn", "true").to_lower()
+	var include_shared_world_vn: bool = (route_prefix_low == "rt01") or (include_shared_arg != "false")
+
 	var route_manifest_res: String = "res://data/route_manifests/%s.json" % route_id
 	var include_dirs: Array[String] = [
 		"res://data/routes/%s" % route_id,
 		"res://assets/routes_baked/%s" % route_id,
-		"res://assets/world_vn",
 	]
+	if include_shared_world_vn:
+		include_dirs.append("res://assets/world_vn")
+	if not route_prefix.is_empty():
+		var scoped_world_dir: String = "res://assets/world_vn_%s" % route_prefix
+		if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(scoped_world_dir)):
+			include_dirs.append(scoped_world_dir)
 
 	var entries: Dictionary = {}
 	var import_files: Array[String] = []
@@ -62,6 +73,7 @@ func _run_build() -> void:
 
 	if FileAccess.file_exists(route_manifest_res):
 		entries[route_manifest_res] = ProjectSettings.globalize_path(route_manifest_res)
+	var world_catalogs_added: int = _collect_route_world_catalogs(route_id, route_prefix, entries, errors)
 	for dir_res: String in include_dirs:
 		_collect_dir_recursive(dir_res, entries, import_files, errors)
 
@@ -236,8 +248,8 @@ func _run_build() -> void:
 
 	var mb: float = 1048576.0
 	print(
-		"[RT01_PCK_INFO] mode=%s route=%s sources=%d imports=%d imported_artifacts=%d " % [
-			mode, route_id, source_count, import_files.size(), imported_added,
+		"[RT01_PCK_INFO] mode=%s route=%s sources=%d world_catalogs=%d imports=%d imported_artifacts=%d " % [
+			mode, route_id, source_count, world_catalogs_added, import_files.size(), imported_added,
 		]
 		+ "mobile_ctex_mb=%.2f pc_ctex_mb=%.2f baked_scn_mb=%.2f imported_scn_mb=%.2f " % [
 			float(mobile_ctex_bytes) / mb, float(pc_ctex_bytes) / mb,
@@ -286,6 +298,40 @@ func _resolve_abs_out(out_arg: String) -> String:
 	if clean.is_empty() or clean.contains(".."):
 		return ""
 	return ProjectSettings.globalize_path(clean) if (clean.begins_with("res://") or clean.begins_with("user://")) else clean
+
+func _collect_route_world_catalogs(route_id: String, route_prefix: String, entries: Dictionary, errors: Array[String]) -> int:
+	var dir_res: String = "res://data/world_catalogs"
+	var abs_dir: String = ProjectSettings.globalize_path(dir_res)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return 0
+	var da: DirAccess = DirAccess.open(abs_dir)
+	if da == null:
+		errors.append("Failed opening world catalogs directory: %s" % dir_res)
+		return 0
+	da.include_navigational = false
+	da.include_hidden = false
+	if da.list_dir_begin() != OK:
+		errors.append("Failed listing world catalogs directory: %s" % dir_res)
+		return 0
+	var files: Array[String] = []
+	var name_entry: String = da.get_next()
+	while not name_entry.is_empty():
+		if name_entry != "." and name_entry != ".." and not da.current_is_dir():
+			files.append(name_entry)
+		name_entry = da.get_next()
+	da.list_dir_end()
+	files.sort()
+	var prefix_match: String = route_prefix.to_lower() + "_"
+	var exact_match: String = route_id.to_lower() + ".json"
+	var added: int = 0
+	for fn: String in files:
+		var low: String = fn.to_lower()
+		if not low.ends_with(".json") or low == "base_props.json":
+			continue
+		if (not route_prefix.is_empty() and low.begins_with(prefix_match)) or low == exact_match:
+			entries["%s/%s" % [dir_res, fn]] = abs_dir.path_join(fn)
+			added += 1
+	return added
 
 func _collect_dir_recursive(dir_res: String, entries: Dictionary, import_files: Array[String], errors: Array[String]) -> void:
 	var clean_res: String = dir_res.trim_suffix("/")
@@ -379,7 +425,7 @@ func _is_raw_texture_path(path: String) -> bool:
 
 func _is_world_vn_texture(path: String) -> bool:
 	var low: String = path.to_lower()
-	return low.begins_with("res://assets/world_vn/") and _is_raw_texture_path(low)
+	return (low.begins_with("res://assets/world_vn/") or low.begins_with("res://assets/world_vn_")) and _is_raw_texture_path(low)
 
 func _is_forbidden_path(path: String) -> bool:
 	var low: String = path.to_lower()

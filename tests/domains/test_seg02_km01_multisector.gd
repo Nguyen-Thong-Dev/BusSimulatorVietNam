@@ -266,8 +266,9 @@ func _run_check_2_streamer(seg1: Dictionary) -> void:
 
 func _run_check_5_toe3_and_glass() -> void:
 	var missing: Array[String] = []; var bad_load: Array[String] = []; var arch_vcol_surfs: int = 0
+	var cat_map: Dictionary = _Catalog.get_asset_catalog()
 	for k: String in NEW_SEG02_GLBS:
-		var p: String = str(_Catalog.ASSET_CATALOG.get(k, "")).strip_edges()
+		var p: String = str(cat_map.get(k, "")).strip_edges()
 		if p.is_empty() or not ResourceLoader.exists(p): missing.append(k); continue
 		var res: Resource = ResourceLoader.load(p)
 		if not (res is PackedScene): bad_load.append(k); continue
@@ -275,7 +276,7 @@ func _run_check_5_toe3_and_glass() -> void:
 		if k == "hero_kcn_bienhoa2_arch_gate" and inst != null: _Batcher._enable_vertex_color_on_node(inst); arch_vcol_surfs = _count_vcol_matte_surfs(inst)
 		if inst != null: inst.free()
 		if sc <= 0: bad_load.append(k)
-	var cat_ok: bool = _Catalog.ASSET_CATALOG.size() == 169
+	var cat_ok: bool = cat_map.size() == 169
 	var batcher: _Batcher = _Batcher.new(); var wall_mesh: Mesh = batcher._extract_glb_mesh(FACADE_WALL_GLB, false)
 	var wall_bound: int = batcher.apply_shared_detail_normal(wall_mesh, 6.0) if wall_mesh != null else -1; var wall_ok: bool = false
 	if wall_mesh != null and wall_bound >= 1:
@@ -290,7 +291,7 @@ func _run_check_5_toe3_and_glass() -> void:
 	var glass_bound: int = batcher.apply_shared_detail_normal(glass_mesh, 6.0); batcher.clear()
 	_check("Check 5: 169-GLB catalog (incl. 3 verge tufts), Arch Gate COLOR_0 Baked AO & glass detail-normal skip (Rev 6.1)",
 		cat_ok and missing.is_empty() and bad_load.is_empty() and arch_vcol_surfs >= 1 and wall_ok and glass_bound == 0,
-		"cat=%d missing=%s bad=%s arch_ao=%d wall_ok=%s(b=%d) glass_bound=%d" % [_Catalog.ASSET_CATALOG.size(), str(missing), str(bad_load), arch_vcol_surfs, str(wall_ok), wall_bound, glass_bound])
+		"cat=%d missing=%s bad=%s arch_ao=%d wall_ok=%s(b=%d) glass_bound=%d" % [cat_map.size(), str(missing), str(bad_load), arch_vcol_surfs, str(wall_ok), wall_bound, glass_bound])
 
 func _run_suite() -> void:
 	print("=== BSVN DOMAIN SUITE [24/24]: MULTI-SECTOR seg_02_bienhoa_daugay Km 01 ===")

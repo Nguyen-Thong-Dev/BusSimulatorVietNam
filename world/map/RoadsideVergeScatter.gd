@@ -222,7 +222,7 @@ func _emit_multimeshes(
 
 func _load_verge_mesh(atype: String) -> Mesh:
 	if _mesh_cache.has(atype): return _mesh_cache[atype] as Mesh
-	var glb_path: String = str(_Catalog.ASSET_CATALOG.get(atype, "")).strip_edges()
+	var glb_path: String = str(_Catalog.get_asset_catalog().get(atype, "")).strip_edges()
 	if glb_path.is_empty() or not ResourceLoader.exists(glb_path): return null
 	var packed: Resource = ResourceLoader.load(glb_path)
 	if not (packed is PackedScene): return null

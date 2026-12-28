@@ -1,404 +1,247 @@
 extends RefCounted
 
-# Centralized Data Catalog for Real-World Vietnam Map Engine v2 (v0.2.8 seg_02 Km 02 Bon Nuoc TOE3 Kit, ADR-0008 Rev 6.1).
-# Holds all 169 photorealistic World VN GLBs (147 Rev 5.2 + 5 v0.2.6 TOE3 + 6 v0.2.7 seg_02_km01 TOE3 + 3 Rev 6.1 Verge Grass + 8 v0.2.8 seg_02_km02),
-# hero shorthand aliases, legacy batch fallbacks, DEM hero pad radii, static collider/lamp/VIS rules.
+# Data-Driven World Asset Catalog Loader for Real-World Vietnam Map Engine v2 (v0.2.9, ADR-0007 / ADR-0008).
+# Discovers and merges res://data/world_catalogs/*.json via PCK-safe ResourceLoader.list_directory()
+# sorted by (priority ascending, filename ascending) so Base stays route-agnostic while route DLC .pck
+# packs register their own GLB paths, DEM pads, colliders, VIS rules, and night lamps with zero code edits.
 
-# Complete 169-asset Photorealistic World VN GLB Catalog
-const ASSET_CATALOG: Dictionary = {
-	# --- Landmarks & Heroes: Stage 1 (7) + Stage 2 (8) + Stage 3 (8) + Stage 4 (10) + Stage 5 (10) + seg_02_km01 (1) + seg_02_km02 (5) = 49 ---
-	"hero_bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
-	"hero_bxmd_gate": "res://assets/world_vn/landmarks/hero_bxmd_gate.glb",
-	"hero_metro_suoi_tien": "res://assets/world_vn/landmarks/hero_metro_suoi_tien.glb",
-	"hero_metro_viaduct_span": "res://assets/world_vn/landmarks/hero_metro_viaduct_span.glb",
-	"hero_bv_ung_buou_cs2": "res://assets/world_vn/landmarks/hero_bv_ung_buou_cs2.glb",
-	"hero_red_showroom_corner": "res://assets/world_vn/landmarks/hero_red_showroom_corner.glb",
-	"hero_gantry_qcvn_km01": "res://assets/world_vn/landmarks/hero_gantry_qcvn_km01.glb",
-	"hero_den_hung_gate": "res://assets/world_vn/landmarks/hero_den_hung_gate.glb",
-	"hero_tram_xang_hiep_phu": "res://assets/world_vn/landmarks/hero_tram_xang_hiep_phu.glb",
-	"hero_tram_xang_binh_an": "res://assets/world_vn/landmarks/hero_tram_xang_binh_an.glb",
-	"hero_gara_binh_an": "res://assets/world_vn/landmarks/hero_gara_binh_an.glb",
-	"hero_nha_may_ngk_saigon": "res://assets/world_vn/landmarks/hero_nha_may_ngk_saigon.glb",
-	"hero_dai_ly_xe_tai_dongnam": "res://assets/world_vn/landmarks/hero_dai_ly_xe_tai_dongnam.glb",
-	"hero_tong_kho_dai_an": "res://assets/world_vn/landmarks/hero_tong_kho_dai_an.glb",
-	"hero_kcn_factory_blue_white": "res://assets/world_vn/landmarks/hero_kcn_factory_blue_white.glb",
-	"hero_tan_van_overpass_gantry": "res://assets/world_vn/landmarks/hero_tan_van_overpass_gantry.glb",
-	"hero_tram_xang_nam_dong": "res://assets/world_vn/landmarks/hero_tram_xang_nam_dong.glb",
-	"hero_port_gate_tan_phuc": "res://assets/world_vn/landmarks/hero_port_gate_tan_phuc.glb",
-	"hero_tan_van_terracotta_villa": "res://assets/world_vn/landmarks/hero_tan_van_terracotta_villa.glb",
-	"hero_port_admin_hiproof": "res://assets/world_vn/landmarks/hero_port_admin_hiproof.glb",
-	"hero_port_jib_crane_pair": "res://assets/world_vn/landmarks/hero_port_jib_crane_pair.glb",
-	"hero_port_warehouse_dock": "res://assets/world_vn/landmarks/hero_port_warehouse_dock.glb",
-	"hero_river_barge_cargo": "res://assets/world_vn/landmarks/hero_river_barge_cargo.glb",
-	"hero_dong_nai_bridge_pier": "res://assets/world_vn/heroes/hero_dong_nai_bridge_pier.glb",
-	"hero_bridge_dongnai_parapet_span": "res://assets/world_vn/heroes/hero_bridge_dongnai_parapet_span.glb",
-	"hero_bridge_abutment_wing": "res://assets/world_vn/heroes/hero_bridge_abutment_wing.glb",
-	"hero_bridge_entry_gantry": "res://assets/world_vn/heroes/hero_bridge_entry_gantry.glb",
-	"hero_westbank_twin_towers": "res://assets/world_vn/heroes/hero_westbank_twin_towers.glb",
-	"hero_rtg_gantry_crane_orange": "res://assets/world_vn/heroes/hero_rtg_gantry_crane_orange.glb",
-	"hero_port_jib_crane_yellow": "res://assets/world_vn/heroes/hero_port_jib_crane_yellow.glb",
-	"hero_river_crane_barge": "res://assets/world_vn/heroes/hero_river_crane_barge.glb",
-	"hero_river_tug_barge": "res://assets/world_vn/heroes/hero_river_tug_barge.glb",
-	"hero_eastbank_port_colonnade": "res://assets/world_vn/heroes/hero_eastbank_port_colonnade.glb",
-	"hero_vungtau_flyover_pier": "res://assets/world_vn/heroes/hero_vungtau_flyover_pier.glb",
-	"hero_vungtau_flyover_xbrace": "res://assets/world_vn/heroes/hero_vungtau_flyover_xbrace.glb",
-	"hero_vungtau_qcvn_gantry": "res://assets/world_vn/heroes/hero_vungtau_qcvn_gantry.glb",
-	"hero_bienhoa_wave_glass_tower": "res://assets/world_vn/heroes/hero_bienhoa_wave_glass_tower.glb",
-	"hero_bienhoa_plaza_wing": "res://assets/world_vn/heroes/hero_bienhoa_plaza_wing.glb",
-	"hero_tram_xang_bienhoa_dong": "res://assets/world_vn/heroes/hero_tram_xang_bienhoa_dong.glb",
-	"hero_tram_dung_bienhoa": "res://assets/world_vn/heroes/hero_tram_dung_bienhoa.glb",
-	"hero_vungtau_roundabout_park": "res://assets/world_vn/heroes/hero_vungtau_roundabout_park.glb",
-	"hero_vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
-	"hero_kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
-	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
-	"hero_bon_nuoc_water_tower": "res://assets/world_vn/heroes/hero_bon_nuoc_water_tower.glb",
-	"hero_bon_nuoc_reservoir_drum": "res://assets/world_vn/heroes/hero_bon_nuoc_reservoir_drum.glb",
-	"hero_kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
-	"hero_bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
-	"hero_bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
-	# --- Buildings: Stage 1-5 + v0.2.2 (56) + Modular/KCN/BonNuoc TOE3 (7) = 63 ---
-	"kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
-	"kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
-	"kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
-	"kit_vn_corner_cafe": "res://assets/world_vn/buildings/kit_vn_corner_cafe.glb",
-	"kit_vn_shop_steel_depot": "res://assets/world_vn/buildings/kit_vn_shop_steel_depot.glb",
-	"kit_vn_machinery_yard": "res://assets/world_vn/buildings/kit_vn_machinery_yard.glb",
-	"kit_vn_highrise_tower": "res://assets/world_vn/buildings/kit_vn_highrise_tower.glb",
-	"kit_vn_truck_showroom_lot": "res://assets/world_vn/buildings/kit_vn_truck_showroom_lot.glb",
-	"kit_vn_hydraulic_shop_yellow": "res://assets/world_vn/buildings/kit_vn_hydraulic_shop_yellow.glb",
-	"kit_vn_crimson_metal_hall": "res://assets/world_vn/buildings/kit_vn_crimson_metal_hall.glb",
-	"kit_vn_excavator_yard_orange": "res://assets/world_vn/buildings/kit_vn_excavator_yard_orange.glb",
-	"kit_vn_excavator_yard_teal": "res://assets/world_vn/buildings/kit_vn_excavator_yard_teal.glb",
-	"kit_vn_warehouse_rusty_crane": "res://assets/world_vn/buildings/kit_vn_warehouse_rusty_crane.glb",
-	"kit_vn_corner_house_concrete": "res://assets/world_vn/buildings/kit_vn_corner_house_concrete.glb",
-	"kit_vn_shophouse_1f_tin": "res://assets/world_vn/buildings/kit_vn_shophouse_1f_tin.glb",
-	"kit_vn_house_2f_thai_roof": "res://assets/world_vn/buildings/kit_vn_house_2f_thai_roof.glb",
-	"kit_vn_house_3f_shutter": "res://assets/world_vn/buildings/kit_vn_house_3f_shutter.glb",
-	"kit_vn_kcn_warehouse_twin": "res://assets/world_vn/buildings/kit_vn_kcn_warehouse_twin.glb",
-	"kit_vn_belt3_cluster_urban": "res://assets/world_vn/buildings/kit_vn_belt3_cluster_urban.glb",
-	"kit_vn_container_stack_4h_a": "res://assets/world_vn/buildings/kit_vn_container_stack_4h_a.glb",
-	"kit_vn_container_stack_4h_b": "res://assets/world_vn/buildings/kit_vn_container_stack_4h_b.glb",
-	"kit_vn_container_stack_3h_lshape": "res://assets/world_vn/buildings/kit_vn_container_stack_3h_lshape.glb",
-	"kit_vn_machinery_yard_accordion": "res://assets/world_vn/buildings/kit_vn_machinery_yard_accordion.glb",
-	"kit_vn_aggregate_yard_fence": "res://assets/world_vn/buildings/kit_vn_aggregate_yard_fence.glb",
-	"kit_vn_tire_rim_shop_tanvan": "res://assets/world_vn/buildings/kit_vn_tire_rim_shop_tanvan.glb",
-	"kit_vn_eatery_com_binh_dan": "res://assets/world_vn/buildings/kit_vn_eatery_com_binh_dan.glb",
-	"kit_vn_blue_tin_garage_shop": "res://assets/world_vn/buildings/kit_vn_blue_tin_garage_shop.glb",
-	"kit_vn_tanvan_townhouse_2f_balcony": "res://assets/world_vn/buildings/kit_vn_tanvan_townhouse_2f_balcony.glb",
-	"kit_vn_tanvan_shophouse_3f_glass": "res://assets/world_vn/buildings/kit_vn_tanvan_shophouse_3f_glass.glb",
-	"kit_vn_highrise_bienhoa_grey": "res://assets/world_vn/buildings/kit_vn_highrise_bienhoa_grey.glb",
-	"kit_vn_belt3_port_horizon": "res://assets/world_vn/buildings/kit_vn_belt3_port_horizon.glb",
-	"kit_vn_lube_parts_shop": "res://assets/world_vn/buildings/kit_vn_lube_parts_shop.glb",
-	"kit_vn_tire_eatery_row_west": "res://assets/world_vn/buildings/kit_vn_tire_eatery_row_west.glb",
-	"kit_vn_service_canopy_yellow": "res://assets/world_vn/buildings/kit_vn_service_canopy_yellow.glb",
-	"kit_vn_cafe_2f_green": "res://assets/world_vn/buildings/kit_vn_cafe_2f_green.glb",
-	"kit_vn_westbank_yard_office": "res://assets/world_vn/buildings/kit_vn_westbank_yard_office.glb",
-	"kit_vn_port_office_2f_grey": "res://assets/world_vn/buildings/kit_vn_port_office_2f_grey.glb",
-	"kit_vn_eastbank_warehouse_teal": "res://assets/world_vn/buildings/kit_vn_eastbank_warehouse_teal.glb",
-	"kit_vn_eastbank_ochre_compound": "res://assets/world_vn/buildings/kit_vn_eastbank_ochre_compound.glb",
-	"kit_vn_eastbank_port_shed": "res://assets/world_vn/buildings/kit_vn_eastbank_port_shed.glb",
-	"kit_vn_river_seawall_wharf": "res://assets/world_vn/buildings/kit_vn_river_seawall_wharf.glb",
-	"kit_vn_dongnai_toll_canopy": "res://assets/world_vn/buildings/kit_vn_dongnai_toll_canopy.glb",
-	"kit_vn_bienhoa_shophouse_4f_cream": "res://assets/world_vn/buildings/kit_vn_bienhoa_shophouse_4f_cream.glb",
-	"kit_vn_vungtau_fuel_canopy_nw": "res://assets/world_vn/buildings/kit_vn_vungtau_fuel_canopy_nw.glb",
-	"kit_vn_kcn_showroom_white_blue": "res://assets/world_vn/buildings/kit_vn_kcn_showroom_white_blue.glb",
-	"kit_vn_kcn_factory_white_tall": "res://assets/world_vn/buildings/kit_vn_kcn_factory_white_tall.glb",
-	"kit_vn_kcn_solar_factory_silos": "res://assets/world_vn/buildings/kit_vn_kcn_solar_factory_silos.glb",
-	"kit_vn_bienhoa_shop_striped_awning": "res://assets/world_vn/buildings/kit_vn_bienhoa_shop_striped_awning.glb",
-	"kit_vn_bienhoa_terrace_3f_balcony": "res://assets/world_vn/buildings/kit_vn_bienhoa_terrace_3f_balcony.glb",
-	"kit_vn_bienhoa_commercial_2f_corner": "res://assets/world_vn/buildings/kit_vn_bienhoa_commercial_2f_corner.glb",
-	"kit_vn_belt3_kcn_industrial_cluster": "res://assets/world_vn/buildings/kit_vn_belt3_kcn_industrial_cluster.glb",
-	"kit_vn_alley_shophouse_row_a": "res://assets/world_vn/buildings/kit_vn_alley_shophouse_row_a.glb",
-	"kit_vn_alley_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_alley_shophouse_row_b.glb",
-	"kit_vn_belt2_neighborhood_block": "res://assets/world_vn/buildings/kit_vn_belt2_neighborhood_block.glb",
-	"kit_vn_port_container_canyon_5h": "res://assets/world_vn/buildings/kit_vn_port_container_canyon_5h.glb",
-	"kit_vn_port_weighbridge_booth": "res://assets/world_vn/buildings/kit_vn_port_weighbridge_booth.glb",
-	# --- Modular TOE3 Building Kit: v0.2.6 (4) + seg_02_km01 TOE3 KCN (2) + seg_02_km02 (1) = 7 ---
-	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
-	"kit_toe3_roof_tin_gable": "res://assets/world_vn/modular/kit_toe3_roof_tin_gable.glb",
-	"kit_toe3_awning_corrugated": "res://assets/world_vn/modular/kit_toe3_awning_corrugated.glb",
-	"kit_toe3_balcony_rail": "res://assets/world_vn/modular/kit_toe3_balcony_rail.glb",
-	"kit_toe3_kcn_factory_wall_gate": "res://assets/world_vn/buildings/kit_toe3_kcn_factory_wall_gate.glb",
-	"kit_toe3_kcn_silo_mega_plant": "res://assets/world_vn/buildings/kit_toe3_kcn_silo_mega_plant.glb",
-	"kit_toe3_bon_nuoc_shophouse_3f": "res://assets/world_vn/buildings/kit_toe3_bon_nuoc_shophouse_3f.glb",
-	# --- Foliage: Stage 1-5 (11) + v0.2.6 TOE3 (1) + seg_02_km01 TOE3 (2) + Rev 6.1 Verge Grass (3) + seg_02_km02 TOE3 (1) = 18 ---
-	"tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
-	"tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
-	"shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
-	"shrub_vn_conical_bxmd": "res://assets/world_vn/foliage/shrub_vn_conical_bxmd.glb",
-	"tree_vn_coconut_palm": "res://assets/world_vn/foliage/tree_vn_coconut_palm.glb",
-	"tree_vn_banyan_dense": "res://assets/world_vn/foliage/tree_vn_banyan_dense.glb",
-	"forest_vn_hill_grove": "res://assets/world_vn/foliage/forest_vn_hill_grove.glb",
-	"tree_vn_tamarind_overhang": "res://assets/world_vn/foliage/tree_vn_tamarind_overhang.glb",
-	"shrub_vn_highway_hedge": "res://assets/world_vn/foliage/shrub_vn_highway_hedge.glb",
-	"kit_vn_riverbank_treeline_grove": "res://assets/world_vn/foliage/kit_vn_riverbank_treeline_grove.glb",
-	"tree_vn_terminalia_canopy": "res://assets/world_vn/foliage/tree_vn_terminalia_canopy.glb",
-	"tree_vn_toe3_spherical_canopy": "res://assets/world_vn/foliage/tree_vn_toe3_spherical_canopy.glb",
-	"tree_vn_toe3_frangipani_verge": "res://assets/world_vn/foliage/tree_vn_toe3_frangipani_verge.glb",
-	"tree_vn_toe3_ashoka_columnar": "res://assets/world_vn/foliage/tree_vn_toe3_ashoka_columnar.glb",
-	"grass_vn_toe3_verge_tuft_a": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_a.glb",
-	"grass_vn_toe3_verge_tuft_b": "res://assets/world_vn/foliage/grass_vn_toe3_verge_tuft_b.glb",
-	"shrub_vn_toe3_verge_weed_c": "res://assets/world_vn/foliage/shrub_vn_toe3_verge_weed_c.glb",
-	"shrub_vn_toe3_conical_topiary": "res://assets/world_vn/foliage/shrub_vn_toe3_conical_topiary.glb",
-	# --- Props: Stage 1 (6) + Stage 2 (5) + Stage 3 (6) + Stage 4 (6) + Stage 5 (5) + v0.2.2 (9) + seg_02_km01 (1) + seg_02_km02 (1) = 39 ---
-	"prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
-	"prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
-	"prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
-	"prop_vn_utility_pole": "res://assets/world_vn/props/prop_vn_utility_pole.glb",
-	"prop_vn_parked_coach": "res://assets/world_vn/props/prop_vn_parked_coach.glb",
-	"prop_vn_roadwork_barrier": "res://assets/world_vn/props/prop_vn_roadwork_barrier.glb",
-	"prop_vn_billboard_truss": "res://assets/world_vn/props/prop_vn_billboard_truss.glb",
-	"prop_vn_tower_crane": "res://assets/world_vn/props/prop_vn_tower_crane.glb",
-	"prop_vn_gantry_lane_blue": "res://assets/world_vn/props/prop_vn_gantry_lane_blue.glb",
-	"prop_vn_bus_stop_shelter": "res://assets/world_vn/props/prop_vn_bus_stop_shelter.glb",
-	"prop_vn_parked_flatbed_truck": "res://assets/world_vn/props/prop_vn_parked_flatbed_truck.glb",
-	"prop_vn_billboard_frame_bare": "res://assets/world_vn/props/prop_vn_billboard_frame_bare.glb",
-	"prop_vn_billboard_safety_mono": "res://assets/world_vn/props/prop_vn_billboard_safety_mono.glb",
-	"prop_vn_telecom_tower_lattice": "res://assets/world_vn/props/prop_vn_telecom_tower_lattice.glb",
-	"prop_vn_sign_urban_zone": "res://assets/world_vn/props/prop_vn_sign_urban_zone.glb",
-	"prop_vn_reach_stacker_port": "res://assets/world_vn/props/prop_vn_reach_stacker_port.glb",
-	"prop_vn_parked_container_tractor": "res://assets/world_vn/props/prop_vn_parked_container_tractor.glb",
-	"prop_vn_highmast_floodlight": "res://assets/world_vn/props/prop_vn_highmast_floodlight.glb",
-	"prop_vn_bridge_lamp_single": "res://assets/world_vn/props/prop_vn_bridge_lamp_single.glb",
-	"prop_vn_bridge_camera_arm": "res://assets/world_vn/props/prop_vn_bridge_camera_arm.glb",
-	"prop_vn_twin_billboard_eastbank": "res://assets/world_vn/props/prop_vn_twin_billboard_eastbank.glb",
-	"prop_vn_river_buoy_marker": "res://assets/world_vn/props/prop_vn_river_buoy_marker.glb",
-	"prop_vn_parked_chassis_flatbed": "res://assets/world_vn/props/prop_vn_parked_chassis_flatbed.glb",
-	"prop_vn_orange_white_barrier_row": "res://assets/world_vn/props/prop_vn_orange_white_barrier_row.glb",
-	"prop_vn_sidewalk_drink_stall": "res://assets/world_vn/props/prop_vn_sidewalk_drink_stall.glb",
-	"prop_vn_sign_pedestrian_vn": "res://assets/world_vn/props/prop_vn_sign_pedestrian_vn.glb",
-	"prop_vn_solar_median_lamp": "res://assets/world_vn/props/prop_vn_solar_median_lamp.glb",
-	"prop_vn_gantry_ql1_ql51_sign": "res://assets/world_vn/props/prop_vn_gantry_ql1_ql51_sign.glb",
-	"prop_vn_motorbike_row": "res://assets/world_vn/props/prop_vn_motorbike_row.glb",
-	"prop_vn_sidewalk_cafe_set": "res://assets/world_vn/props/prop_vn_sidewalk_cafe_set.glb",
-	"prop_vn_tree_planter_curb": "res://assets/world_vn/props/prop_vn_tree_planter_curb.glb",
-	"prop_vn_utility_cabinet": "res://assets/world_vn/props/prop_vn_utility_cabinet.glb",
-	"prop_vn_parking_car_sedan": "res://assets/world_vn/props/prop_vn_parking_car_sedan.glb",
-	"prop_vn_port_quay_bollard_fender": "res://assets/world_vn/props/prop_vn_port_quay_bollard_fender.glb",
-	"prop_vn_port_cargo_stack": "res://assets/world_vn/props/prop_vn_port_cargo_stack.glb",
-	"prop_vn_port_trailer_convoy": "res://assets/world_vn/props/prop_vn_port_trailer_convoy.glb",
-	"prop_vn_underbridge_clearance_sign": "res://assets/world_vn/props/prop_vn_underbridge_clearance_sign.glb",
-	"prop_vn_hv_lattice_pylon": "res://assets/world_vn/props/prop_vn_hv_lattice_pylon.glb",
-	"prop_vn_gantry_bon_nuoc_qcvn": "res://assets/world_vn/props/prop_vn_gantry_bon_nuoc_qcvn.glb",
-}
+const CATALOGS_DIR: String = "res://data/world_catalogs"
+const BASE_CATALOG_PATH: String = "res://data/world_catalogs/base_props.json"
 
-# Hero Shorthand Aliases (Stage 1..5 + seg_02 Km 01..02)
-const HERO_GLB_MAP: Dictionary = {
-	"bxmd_moi_terminal": "res://assets/world_vn/landmarks/hero_bxmd_moi_terminal.glb",
-	"bxmd_gate": "res://assets/world_vn/landmarks/hero_bxmd_gate.glb",
-	"metro_suoi_tien": "res://assets/world_vn/landmarks/hero_metro_suoi_tien.glb",
-	"metro_viaduct_span": "res://assets/world_vn/landmarks/hero_metro_viaduct_span.glb",
-	"bv_ung_buou_cs2": "res://assets/world_vn/landmarks/hero_bv_ung_buou_cs2.glb",
-	"red_showroom_corner": "res://assets/world_vn/landmarks/hero_red_showroom_corner.glb",
-	"gantry_qcvn_km01": "res://assets/world_vn/landmarks/hero_gantry_qcvn_km01.glb",
-	"hero_gantry_qcvn": "res://assets/world_vn/landmarks/hero_gantry_qcvn_km01.glb",
-	"gantry_qcvn": "res://assets/world_vn/landmarks/hero_gantry_qcvn_km01.glb",
-	"den_hung_gate": "res://assets/world_vn/landmarks/hero_den_hung_gate.glb",
-	"tram_xang_hiep_phu": "res://assets/world_vn/landmarks/hero_tram_xang_hiep_phu.glb",
-	"tram_xang_binh_an": "res://assets/world_vn/landmarks/hero_tram_xang_binh_an.glb",
-	"gara_binh_an": "res://assets/world_vn/landmarks/hero_gara_binh_an.glb",
-	"nha_may_ngk_saigon": "res://assets/world_vn/landmarks/hero_nha_may_ngk_saigon.glb",
-	"dai_ly_xe_tai_dongnam": "res://assets/world_vn/landmarks/hero_dai_ly_xe_tai_dongnam.glb",
-	"tong_kho_dai_an": "res://assets/world_vn/landmarks/hero_tong_kho_dai_an.glb",
-	"kcn_factory_blue_white": "res://assets/world_vn/landmarks/hero_kcn_factory_blue_white.glb",
-	"tan_van_overpass_gantry": "res://assets/world_vn/landmarks/hero_tan_van_overpass_gantry.glb",
-	"tram_xang_nam_dong": "res://assets/world_vn/landmarks/hero_tram_xang_nam_dong.glb",
-	"port_gate_tan_phuc": "res://assets/world_vn/landmarks/hero_port_gate_tan_phuc.glb",
-	"tan_van_terracotta_villa": "res://assets/world_vn/landmarks/hero_tan_van_terracotta_villa.glb",
-	"port_admin_hiproof": "res://assets/world_vn/landmarks/hero_port_admin_hiproof.glb",
-	"port_jib_crane_pair": "res://assets/world_vn/landmarks/hero_port_jib_crane_pair.glb",
-	"port_warehouse_dock": "res://assets/world_vn/landmarks/hero_port_warehouse_dock.glb",
-	"river_barge_cargo": "res://assets/world_vn/landmarks/hero_river_barge_cargo.glb",
-	"dong_nai_bridge_pier": "res://assets/world_vn/heroes/hero_dong_nai_bridge_pier.glb",
-	"bridge_dongnai_parapet_span": "res://assets/world_vn/heroes/hero_bridge_dongnai_parapet_span.glb",
-	"bridge_abutment_wing": "res://assets/world_vn/heroes/hero_bridge_abutment_wing.glb",
-	"bridge_entry_gantry": "res://assets/world_vn/heroes/hero_bridge_entry_gantry.glb",
-	"westbank_twin_towers": "res://assets/world_vn/heroes/hero_westbank_twin_towers.glb",
-	"rtg_gantry_crane_orange": "res://assets/world_vn/heroes/hero_rtg_gantry_crane_orange.glb",
-	"port_jib_crane_yellow": "res://assets/world_vn/heroes/hero_port_jib_crane_yellow.glb",
-	"river_crane_barge": "res://assets/world_vn/heroes/hero_river_crane_barge.glb",
-	"river_tug_barge": "res://assets/world_vn/heroes/hero_river_tug_barge.glb",
-	"eastbank_port_colonnade": "res://assets/world_vn/heroes/hero_eastbank_port_colonnade.glb",
-	"vungtau_flyover_pier": "res://assets/world_vn/heroes/hero_vungtau_flyover_pier.glb",
-	"vungtau_flyover_xbrace": "res://assets/world_vn/heroes/hero_vungtau_flyover_xbrace.glb",
-	"vungtau_qcvn_gantry": "res://assets/world_vn/heroes/hero_vungtau_qcvn_gantry.glb",
-	"bienhoa_wave_glass_tower": "res://assets/world_vn/heroes/hero_bienhoa_wave_glass_tower.glb",
-	"bienhoa_plaza_wing": "res://assets/world_vn/heroes/hero_bienhoa_plaza_wing.glb",
-	"tram_xang_bienhoa_dong": "res://assets/world_vn/heroes/hero_tram_xang_bienhoa_dong.glb",
-	"tram_dung_bienhoa": "res://assets/world_vn/heroes/hero_tram_dung_bienhoa.glb",
-	"vungtau_roundabout_park": "res://assets/world_vn/heroes/hero_vungtau_roundabout_park.glb",
-	"vungtau_office_tower_nw": "res://assets/world_vn/heroes/hero_vungtau_office_tower_nw.glb",
-	"kcn_bienhoa_gateway": "res://assets/world_vn/heroes/hero_kcn_bienhoa_gateway.glb",
-	"kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
-	"hero_kcn_bienhoa2_arch_gate": "res://assets/world_vn/heroes/hero_kcn_bienhoa2_arch_gate.glb",
-	"bon_nuoc_water_tower": "res://assets/world_vn/heroes/hero_bon_nuoc_water_tower.glb",
-	"bon_nuoc_reservoir_drum": "res://assets/world_vn/heroes/hero_bon_nuoc_reservoir_drum.glb",
-	"kcn_bh2_mushroom_tower": "res://assets/world_vn/heroes/hero_kcn_bh2_mushroom_tower.glb",
-	"bon_nuoc_showroom_se": "res://assets/world_vn/heroes/hero_bon_nuoc_showroom_se.glb",
-	"bon_nuoc_ne_park_gateway": "res://assets/world_vn/heroes/hero_bon_nuoc_ne_park_gateway.glb",
-}
-const HERO_ALIASES: Dictionary = HERO_GLB_MAP
+static var _loaded: bool = false
+static var _loaded_catalog_paths: PackedStringArray = PackedStringArray()
+static var _asset_catalog: Dictionary = {}
+static var _hero_glb_map: Dictionary = {}
+static var _batch_glb_map: Dictionary = {}
+static var _hero_pad_rules: Array = []
+static var _building_keywords: PackedStringArray = PackedStringArray()
+static var _no_collider_keywords: PackedStringArray = PackedStringArray()
+static var _batch_skip_collider_keywords: PackedStringArray = PackedStringArray()
+static var _bridge_river_vis_keywords: PackedStringArray = PackedStringArray()
+static var _vis_range_overrides: Array = []
+static var _vis_range_hero_rules: Array = []
+static var _vis_range_batch_rules: Array = []
+static var _custom_box_colliders: Array = []
+static var _custom_cyl_colliders: Array = []
+static var _hero_aabb_box_specs: Array = []
+static var _hero_lamp_rules: Array = []
 
-# Legacy / Shared Prop Batch Aliases
-const BATCH_GLB_MAP: Dictionary = {
-	"utility_pole": "res://assets/world_vn/props/prop_vn_utility_pole.glb",
-	"roadwork_barrier": "res://assets/world_vn/props/prop_vn_roadwork_barrier.glb",
-	"prop_palm_tree": "res://assets/models/props/prop_palm_tree.glb",
-	"palm_tree": "res://assets/models/props/prop_palm_tree.glb",
-	"street_lamp": "res://assets/models/props/prop_street_lamp.glb",
-	"slalom_cone": "res://assets/models/props/prop_slalom_cone.glb",
-	"qcvn_sign_curve": "res://assets/models/props/prop_qcvn_sign_curve.glb",
-	"qcvn_sign_steep": "res://assets/models/props/prop_qcvn_sign_steep.glb",
-}
 
-# DEM Terrain Flattening Pad Rules [substring_match, radius_m] (Stage 1..5 + seg_02 Heroes)
-const HERO_PAD_RULES: Array = [
-	["bon_nuoc_water_tower", 16.0], ["bon_nuoc_reservoir_drum", 18.0], ["kcn_bh2_mushroom_tower", 14.0],
-	["bon_nuoc_showroom_se", 28.0], ["bon_nuoc_ne_park_gateway", 20.0],
-	["kcn_bienhoa2_arch_gate", 20.0],
-	["tram_xang_bienhoa_dong", 20.0], ["tram_dung_bienhoa", 22.0], ["vungtau_roundabout_park", 19.0],
-	["bienhoa_wave_glass_tower", 24.0], ["bienhoa_plaza_wing", 28.0], ["vungtau_office_tower_nw", 18.0],
-	["eastbank_port_colonnade", 18.0], ["westbank_twin_towers", 26.0], ["tram_xang_nam_dong", 42.0],
-	["port_gate_tan_phuc", 34.0], ["tan_van_terracotta_villa", 30.0], ["port_admin_hiproof", 28.0],
-	["port_warehouse_dock", 44.0], ["tram_xang_hiep_phu", 42.0], ["tram_xang_binh_an", 32.0],
-	["gara_binh_an", 34.0], ["den_hung_gate", 38.0], ["nha_may_ngk_saigon", 48.0],
-	["kcn_factory_blue_white", 44.0], ["dai_ly_xe_tai_dongnam", 32.0], ["tong_kho_dai_an", 30.0],
-	["bxmd_moi_terminal", 88.0], ["metro_suoi_tien", 48.0], ["ung_buou", 36.0], ["hospital", 36.0],
-	["showroom", 20.0], ["gas_station", 28.0], ["repair_garage", 24.0], ["bxmd_gate", 18.0],
-]
+static func reload_catalogs(catalog_dir: String = CATALOGS_DIR) -> int:
+	return reload(catalog_dir)
 
-# Static Collider, Night Lamp & Visibility Range Rules (consumed by SectorAssetBatcher)
-const BUILDING_KEYWORDS: PackedStringArray = [
-	"house", "shop", "yard", "warehouse", "factory", "showroom", "hall", "belt3",
-	"gara", "tram_xang", "ngk", "cafe", "canopy", "compound", "highrise", "terrace",
-	"commercial", "corner_building", "apartment_midrise", "container", "eatery", "villa",
-	"port_", "dock", "barge", "neighborhood_block", "shophouse_row", "kit_toe3",
-]
-const NO_COLLIDER_KEYWORDS: PackedStringArray = [
-	"bridge_pier", "parapet_span", "abutment_wing", "westbank_twin_towers",
-	"rtg_gantry_crane", "jib_crane", "river_crane_barge", "river_tug_barge",
-	"river_barge", "seawall_wharf", "riverbank_treeline", "river_buoy",
-	"vungtau_flyover_xbrace", "dongnai_toll_canopy", "kcn_bienhoa_gateway",
-	"belt3_kcn_industrial_cluster", "gantry_ql1_ql51_sign", "solar_median_lamp",
-	"sign_pedestrian_vn", "belt2_neighborhood_block", "motorbike_row",
-	"sidewalk_cafe_set", "tree_planter_curb", "utility_cabinet",
-	"port_quay_bollard_fender", "port_cargo_stack", "port_trailer_convoy",
-	"port_weighbridge_booth",
-	"kit_toe3_awning_corrugated", "kit_toe3_balcony_rail", "kit_toe3_roof_tin_gable",
-	"grass_vn_", "gantry_bon_nuoc_qcvn",
-]
-const BATCH_SKIP_COLLIDER_KEYWORDS: PackedStringArray = [
-	"shrub", "banana", "highrise", "belt3", "forest", "tower_crane", "grass_vn_",
-]
-const BRIDGE_RIVER_VIS_KEYWORDS: PackedStringArray = [
-	"bridge_pier", "parapet_span", "abutment_wing", "rtg_gantry_crane",
-	"port_jib_crane_yellow", "river_crane_barge", "river_tug_barge",
-	"seawall_wharf", "riverbank_treeline", "highmast_floodlight",
-	"bridge_lamp_single", "twin_billboard_eastbank",
-]
 
-# Explicit Stage 5 & v0.2.2 VIS Overrides [substring_match, vis_range_m] (checked before generic rules)
-const VIS_RANGE_OVERRIDES: Array = [
-	["bienhoa_wave_glass_tower", 720.0], ["vungtau_office_tower_nw", 720.0],
-	["bienhoa_plaza_wing", 720.0], ["kcn_factory_white_tall", 720.0],
-	["kcn_solar_factory_silos", 720.0], ["belt3_kcn_industrial_cluster", 720.0],
-	["vungtau_flyover_pier", 520.0], ["vungtau_flyover_xbrace", 520.0],
-	["vungtau_qcvn_gantry", 520.0], ["vungtau_roundabout_park", 520.0],
-	["tram_xang_bienhoa_dong", 520.0], ["tram_dung_bienhoa", 520.0],
-	["kcn_bienhoa_gateway", 520.0], ["dongnai_toll_canopy", 520.0],
-	["alley_shophouse_row", 260.0], ["belt2_neighborhood_block", 380.0],
-	["utility_pole", 225.0], ["motorbike_row", 150.0], ["sidewalk_cafe_set", 150.0],
-	["tree_planter_curb", 150.0], ["utility_cabinet", 150.0],
-	["parking_car_sedan", 240.0], ["port_container_canyon_5h", 480.0],
-	["port_weighbridge_booth", 300.0], ["port_quay_bollard_fender", 340.0],
-	["port_cargo_stack", 240.0], ["port_trailer_convoy", 320.0],
-	["underbridge_clearance_sign", 260.0],
-	["kit_toe3_kcn_silo_mega_plant", 680.0], ["kcn_bienhoa2_arch_gate", 560.0],
-	["prop_vn_hv_lattice_pylon", 560.0], ["kit_toe3_", 300.0],
-	["tree_vn_toe3_spherical_canopy", 290.0], ["tree_vn_toe3_", 290.0],
-	["grass_vn_toe3_", 96.0], ["shrub_vn_toe3_verge_", 102.0],
-	["bon_nuoc_water_tower", 720.0], ["kcn_bh2_mushroom_tower", 720.0],
-	["bon_nuoc_reservoir_drum", 580.0], ["bon_nuoc_showroom_se", 560.0],
-	["bon_nuoc_ne_park_gateway", 520.0], ["gantry_bon_nuoc_qcvn", 520.0],
-	["shrub_vn_toe3_conical_topiary", 180.0],
-]
-const VIS_RANGE_HERO_RULES: Array = [
-	["westbank_twin_towers", 900.0], ["metro_suoi_tien", 720.0],
-	["ung_buou", 600.0], ["bxmd_moi_terminal", 600.0], ["nha_may_ngk", 600.0], ["kcn_factory", 600.0],
-	["viaduct", 480.0], ["overpass", 480.0], ["bridge_entry_gantry", 480.0],
-	["eastbank_port_colonnade", 480.0], ["showroom", 480.0], ["den_hung", 480.0],
-	["tram_xang", 480.0], ["gara_binh_an", 480.0],
-]
-const VIS_RANGE_BATCH_RULES: Array = [
-	["highrise", 900.0], ["westbank_twin_towers", 900.0],
-	["belt3", 460.0], ["tower_crane", 460.0], ["jib_crane", 460.0],
-	["telecom_tower", 460.0], ["river_barge", 460.0], ["billboard_frame_bare", 460.0],
-	["viaduct", 440.0], ["overpass_gantry", 440.0], ["bridge_entry_gantry", 440.0],
-	["forest", 360.0],
-]
+static func reload(catalog_dir: String = CATALOGS_DIR) -> int:
+	clear_cache()
+	var clean_dir: String = catalog_dir.strip_edges().trim_suffix("/")
+	var paths: PackedStringArray = _list_json_files(clean_dir)
+	var entries: Array[Dictionary] = []
+	for path: String in paths:
+		var doc: Dictionary = _load_json_dict(path)
+		if doc.is_empty():
+			continue
+		entries.append({
+			"path": path,
+			"priority": int(doc.get("priority", 0)),
+			"filename": path.get_file().to_lower(),
+			"doc": doc,
+		})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = int(a["priority"])
+		var pb: int = int(b["priority"])
+		return pa < pb if pa != pb else str(a["filename"]) < str(b["filename"])
+	)
+	var loaded_paths: Array[String] = []
+	var bldg_kw: Array[String] = []; var bldg_seen: Dictionary = {}
+	var nocol_kw: Array[String] = []; var nocol_seen: Dictionary = {}
+	var bskip_kw: Array[String] = []; var bskip_seen: Dictionary = {}
+	var brvis_kw: Array[String] = []; var brvis_seen: Dictionary = {}
+	for entry: Dictionary in entries:
+		loaded_paths.append(str(entry["path"]))
+		var doc: Dictionary = entry["doc"] as Dictionary
+		_merge_string_dict(_asset_catalog, doc.get("asset_catalog", null))
+		_merge_string_dict(_hero_glb_map, doc.get("hero_glb_map", null))
+		_merge_string_dict(_batch_glb_map, doc.get("batch_glb_map", null))
+		_merge_keywords(bldg_kw, bldg_seen, doc.get("building_keywords", null))
+		_merge_keywords(nocol_kw, nocol_seen, doc.get("no_collider_keywords", null))
+		_merge_keywords(bskip_kw, bskip_seen, doc.get("batch_skip_collider_keywords", null))
+		_merge_keywords(brvis_kw, brvis_seen, doc.get("bridge_river_vis_keywords", null))
+	_loaded_catalog_paths = PackedStringArray(loaded_paths)
+	_building_keywords = PackedStringArray(bldg_kw)
+	_no_collider_keywords = PackedStringArray(nocol_kw)
+	_batch_skip_collider_keywords = PackedStringArray(bskip_kw)
+	_bridge_river_vis_keywords = PackedStringArray(brvis_kw)
 
-# Drive-Through / Overhead-Open Multi-Box Collider Specs: [substring, [[shape_key, size, local_pos], ...]]
-const CUSTOM_BOX_COLLIDERS: Array = [
-	["kcn_bienhoa2_arch_gate", [["bh2_arch_center_pier", Vector3(1.8, 7.2, 2.2), Vector3(0.0, 3.6, 0.0)], ["bh2_arch_left_pier", Vector3(2.4, 8.6, 4.4), Vector3(-11.7, 4.3, 0.0)], ["bh2_arch_right_pylon", Vector3(3.0, 12.6, 5.2), Vector3(12.2, 6.3, 0.0)]]],
-	["vungtau_qcvn_gantry", [["vt_gantry_col", Vector3(1.4, 8.0, 1.8), Vector3(-13.1, 4.0, 0.0)], ["vt_gantry_col", Vector3(1.4, 8.0, 1.8), Vector3(13.1, 4.0, 0.0)]]],
-	["vungtau_flyover_pier", [["vt_flyover_pier", Vector3(1.8, 7.4, 2.6), Vector3(-5.4, 3.7, 0.0)], ["vt_flyover_pier", Vector3(1.8, 7.4, 2.6), Vector3(5.4, 3.7, 0.0)]]],
-	["tram_xang_bienhoa_dong", [["fuel_office_bh", Vector3(16.0, 4.4, 3.6), Vector3(0.0, 2.2, 6.5)], ["fuel_col_bh", Vector3(0.7, 5.4, 0.7), Vector3(-9.5, 2.7, 1.8)], ["fuel_col_bh", Vector3(0.7, 5.4, 0.7), Vector3(9.5, 2.7, 1.8)]]],
-	["tram_dung_bienhoa", [["rest_pavilion_bh", Vector3(20.0, 5.0, 4.4), Vector3(0.0, 2.5, 4.8)]]],
-	["bxmd_gate", [["bxmd_gate_guard", Vector3(2.6, 4.2, 4.4), Vector3(-8.9, 2.1, 0.0)], ["bxmd_gate_guard", Vector3(2.6, 4.2, 4.4), Vector3(8.9, 2.1, 0.0)]]],
-	["port_gate_tan_phuc", [["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(-8.8, 2.6, 0.0)], ["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(8.8, 2.6, 0.0)]]],
-	["den_hung_gate", [["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(-8.6, 2.6, 0.0)], ["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(8.6, 2.6, 0.0)]]],
-	["tong_kho_dai_an", [["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(-8.6, 2.6, 0.0)], ["portal_pillar_km02", Vector3(2.8, 5.2, 4.4), Vector3(8.6, 2.6, 0.0)]]],
-	["tram_xang_hiep_phu", [["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, -4.8)], ["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, 4.8)], ["fuel_office_km02", Vector3(16.0, 4.2, 3.6), Vector3(0.0, 2.1, -9.8)]]],
-	["tram_xang_binh_an", [["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, -4.8)], ["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, 4.8)], ["fuel_office_km02", Vector3(16.0, 4.2, 3.6), Vector3(0.0, 2.1, -9.8)]]],
-	["tram_xang_nam_dong", [["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, -4.8)], ["fuel_island_km02", Vector3(12.0, 2.2, 1.2), Vector3(0.0, 1.1, 4.8)], ["fuel_office_km02", Vector3(16.0, 4.2, 3.6), Vector3(0.0, 2.1, -9.8)]]],
-	["gara_binh_an", [["gara_binh_an_wall", Vector3(5.2, 6.4, 20.0), Vector3(-7.2, 3.2, 0.0)], ["gara_binh_an_wall", Vector3(5.2, 6.4, 20.0), Vector3(7.2, 3.2, 0.0)]]],
-	["viaduct_span", [["metro_viaduct_pier", Vector3(2.4, 8.5, 3.4), Vector3(0.0, 4.25, 0.0)]]],
-	["tan_van_overpass_gantry", [["tan_van_gantry_leg", Vector3(0.9, 8.0, 0.9), Vector3(-12.6, 4.0, 0.0)], ["tan_van_gantry_leg", Vector3(0.9, 8.0, 0.9), Vector3(12.6, 4.0, 0.0)]]],
-	["bridge_entry_gantry", [["tan_van_gantry_leg", Vector3(0.9, 8.0, 0.9), Vector3(-12.6, 4.0, 0.0)], ["tan_van_gantry_leg", Vector3(0.9, 8.0, 0.9), Vector3(12.6, 4.0, 0.0)]]],
-	["bxmd_moi_terminal", [["bxmd_hall", Vector3(52.0, 14.0, 13.6), Vector3(0.0, 7.0, -4.2)]]],
-	["gas_station", [["gas_island", Vector3(11.0, 2.2, 1.0), Vector3(0.0, 1.1, -1.95)], ["gas_island", Vector3(11.0, 2.2, 1.0), Vector3(0.0, 1.1, 6.25)], ["gas_kiosk", Vector3(14.0, 3.6, 3.1), Vector3(0.0, 1.8, -6.4)]]],
-	["pedestrian_overpass", [["ovp_stair", Vector3(2.2, 7.0, 3.6), Vector3(-16.0, 3.5, 0.0)], ["ovp_stair", Vector3(2.2, 7.0, 3.6), Vector3(16.0, 3.5, 0.0)]]],
-	["repair_garage", [["garage_wall", Vector3(6.8, 6.2, 18.6), Vector3(-8.4, 3.1, 0.0)], ["garage_wall", Vector3(6.8, 6.2, 18.6), Vector3(8.4, 3.1, 0.0)]]],
-	["underbridge_clearance_sign", [["underbridge_sign_leg", Vector3(0.5, 5.2, 0.5), Vector3(-5.5, 2.6, 0.0)], ["underbridge_sign_leg", Vector3(0.5, 5.2, 0.5), Vector3(5.5, 2.6, 0.0)]]],
-]
+	# Merge first-match rule arrays highest-priority catalog first (preserving exact internal order).
+	var seen_pad: Dictionary = {}; var seen_vo: Dictionary = {}; var seen_vh: Dictionary = {}; var seen_vb: Dictionary = {}
+	var seen_box: Dictionary = {}; var seen_cyl: Dictionary = {}; var seen_aabb: Dictionary = {}; var seen_lamp: Dictionary = {}
+	for i: int in range(entries.size() - 1, -1, -1):
+		var doc: Dictionary = entries[i]["doc"] as Dictionary
+		_merge_float_rules(_hero_pad_rules, seen_pad, doc.get("hero_pad_rules", null))
+		_merge_float_rules(_vis_range_overrides, seen_vo, doc.get("vis_range_overrides", null))
+		_merge_float_rules(_vis_range_hero_rules, seen_vh, doc.get("vis_range_hero_rules", null))
+		_merge_float_rules(_vis_range_batch_rules, seen_vb, doc.get("vis_range_batch_rules", null))
+		_merge_box_colliders(_custom_box_colliders, seen_box, doc.get("custom_box_colliders", null))
+		_merge_cyl_colliders(_custom_cyl_colliders, seen_cyl, doc.get("custom_cyl_colliders", null))
+		_merge_aabb_specs(_hero_aabb_box_specs, seen_aabb, doc.get("hero_aabb_box_specs", null))
+		_merge_lamp_rules(_hero_lamp_rules, seen_lamp, doc.get("hero_lamp_rules", null))
 
-# Solid Cylinder Hero Colliders: [substring, shape_key, radius_m, height_m, y_center_m]
-const CUSTOM_CYL_COLLIDERS: Array = [
-	["vungtau_roundabout_park", "vt_roundabout_park", 11.5, 2.5, 1.25],
-]
+	_loaded = true
+	return _loaded_catalog_paths.size()
 
-# Solid AABB-Fitted Landmark Hero Box Specs: [substring, fallback_size]
-const HERO_AABB_BOX_SPECS: Array = [
-	["bon_nuoc_water_tower", Vector3(10.0, 22.0, 10.0)], ["bon_nuoc_reservoir_drum", Vector3(16.0, 10.0, 16.0)],
-	["kcn_bh2_mushroom_tower", Vector3(8.0, 26.0, 8.0)], ["bon_nuoc_showroom_se", Vector3(30.0, 12.0, 20.0)],
-	["bon_nuoc_ne_park_gateway", Vector3(18.0, 6.0, 10.0)],
-	["bienhoa_wave_glass_tower", Vector3(24.0, 24.0, 18.0)], ["bienhoa_plaza_wing", Vector3(36.0, 10.0, 18.0)],
-	["vungtau_office_tower_nw", Vector3(18.0, 20.0, 16.0)], ["ung_buou", Vector3(34.0, 18.0, 18.0)],
-	["nha_may_ngk_saigon", Vector3(34.0, 18.0, 18.0)], ["kcn_factory_blue_white", Vector3(34.0, 18.0, 18.0)],
-	["port_warehouse_dock", Vector3(34.0, 18.0, 18.0)], ["showroom", Vector3(18.0, 12.0, 14.0)],
-	["dai_ly_xe_tai_dongnam", Vector3(18.0, 12.0, 14.0)], ["tan_van_terracotta_villa", Vector3(18.0, 12.0, 14.0)],
-	["port_admin_hiproof", Vector3(18.0, 12.0, 14.0)], ["eastbank_port_colonnade", Vector3(18.0, 12.0, 14.0)],
-]
 
-# Pooled Shadowless Night Accent Lamp Offsets per Hero: [substring, [Vector3 local_pos, ...]]
-const HERO_LAMP_RULES: Array = [
-	["bon_nuoc_ne_park_gateway", [Vector3(0.0, 5.2, 4.0)]],
-	["kcn_bienhoa2_arch_gate", [Vector3(-5.5, 7.0, 0.0), Vector3(5.5, 7.0, 0.0)]],
-	["tram_xang_bienhoa_dong", [Vector3(-6.0, 5.2, -3.8), Vector3(0.0, 5.2, -3.8), Vector3(6.0, 5.2, -3.8)]],
-	["tram_dung_bienhoa", [Vector3(-7.0, 5.2, -3.5), Vector3(0.0, 5.2, -3.5), Vector3(7.0, 5.2, -3.5)]],
-	["bxmd_moi_terminal", [Vector3(-18.0, 5.6, 7.5), Vector3(0.0, 5.6, 7.5), Vector3(18.0, 5.6, 7.5)]],
-	["bxmd_gate", [Vector3(-5.0, 6.4, 0.0), Vector3(5.0, 6.4, 0.0)]],
-	["den_hung_gate", [Vector3(-5.0, 6.4, 0.0), Vector3(5.0, 6.4, 0.0)]],
-	["port_gate_tan_phuc", [Vector3(-5.0, 6.4, 0.0), Vector3(5.0, 6.4, 0.0)]],
-	["metro_suoi_tien", [Vector3(0.0, 10.5, -24.0), Vector3(0.0, 10.5, 0.0), Vector3(0.0, 10.5, 24.0)]],
-	["ung_buou", [Vector3(0.0, 6.5, 8.0)]], ["showroom", [Vector3(0.0, 6.5, 8.0)]],
-	["dai_ly_xe_tai_dongnam", [Vector3(0.0, 6.5, 8.0)]], ["tan_van_terracotta_villa", [Vector3(0.0, 6.5, 8.0)]],
-	["port_warehouse_dock", [Vector3(-10.0, 6.8, 9.0), Vector3(10.0, 6.8, 9.0)]],
-	["eastbank_port_colonnade", [Vector3(-8.0, 6.2, 7.5), Vector3(8.0, 6.2, 7.5)]],
-	["tram_xang_hiep_phu", [Vector3(-6.0, 5.2, 0.0), Vector3(0.0, 5.2, 0.0), Vector3(6.0, 5.2, 0.0)]],
-	["tram_xang_binh_an", [Vector3(-6.0, 5.2, 0.0), Vector3(0.0, 5.2, 0.0), Vector3(6.0, 5.2, 0.0)]],
-	["tram_xang_nam_dong", [Vector3(-6.0, 5.2, 0.0), Vector3(0.0, 5.2, 0.0), Vector3(6.0, 5.2, 0.0)]],
-	["gara_binh_an", [Vector3(0.0, 5.8, -5.0), Vector3(0.0, 5.8, 5.0)]],
-	["repair_garage", [Vector3(0.0, 5.8, -5.0), Vector3(0.0, 5.8, 5.0)]],
-	["gas_station", [Vector3(-6.0, 4.9, 2.15), Vector3(0.0, 4.9, 2.15), Vector3(6.0, 4.9, 2.15)]],
-]
+static func clear_cache() -> void:
+	_loaded = false
+	_loaded_catalog_paths = PackedStringArray()
+	_asset_catalog.clear(); _hero_glb_map.clear(); _batch_glb_map.clear()
+	_hero_pad_rules.clear()
+	_building_keywords = PackedStringArray(); _no_collider_keywords = PackedStringArray()
+	_batch_skip_collider_keywords = PackedStringArray(); _bridge_river_vis_keywords = PackedStringArray()
+	_vis_range_overrides.clear(); _vis_range_hero_rules.clear(); _vis_range_batch_rules.clear()
+	_custom_box_colliders.clear(); _custom_cyl_colliders.clear()
+	_hero_aabb_box_specs.clear(); _hero_lamp_rules.clear()
+
+
+static func get_loaded_catalog_paths() -> PackedStringArray: _ensure_loaded(); return _loaded_catalog_paths
+static func get_asset_catalog() -> Dictionary: _ensure_loaded(); return _asset_catalog
+static func get_hero_glb_map() -> Dictionary: _ensure_loaded(); return _hero_glb_map
+static func get_batch_glb_map() -> Dictionary: _ensure_loaded(); return _batch_glb_map
+static func get_hero_pad_rules() -> Array: _ensure_loaded(); return _hero_pad_rules
+static func get_building_keywords() -> PackedStringArray: _ensure_loaded(); return _building_keywords
+static func get_no_collider_keywords() -> PackedStringArray: _ensure_loaded(); return _no_collider_keywords
+static func get_batch_skip_collider_keywords() -> PackedStringArray: _ensure_loaded(); return _batch_skip_collider_keywords
+static func get_bridge_river_vis_keywords() -> PackedStringArray: _ensure_loaded(); return _bridge_river_vis_keywords
+static func get_vis_range_overrides() -> Array: _ensure_loaded(); return _vis_range_overrides
+static func get_vis_range_hero_rules() -> Array: _ensure_loaded(); return _vis_range_hero_rules
+static func get_vis_range_batch_rules() -> Array: _ensure_loaded(); return _vis_range_batch_rules
+static func get_custom_box_colliders() -> Array: _ensure_loaded(); return _custom_box_colliders
+static func get_custom_cyl_colliders() -> Array: _ensure_loaded(); return _custom_cyl_colliders
+static func get_hero_aabb_box_specs() -> Array: _ensure_loaded(); return _hero_aabb_box_specs
+static func get_hero_lamp_rules() -> Array: _ensure_loaded(); return _hero_lamp_rules
+
+
+static func _ensure_loaded() -> void:
+	if not _loaded:
+		reload(CATALOGS_DIR)
+
+
+static func _to_vec3(raw: Variant) -> Vector3:
+	if raw is Vector3: return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return Vector3.ZERO
+
+
+static func _merge_string_dict(dst: Dictionary, raw: Variant) -> void:
+	if not (raw is Dictionary): return
+	for kv: Variant in (raw as Dictionary).keys():
+		var k: String = str(kv).strip_edges(); var v: String = str((raw as Dictionary)[kv]).strip_edges()
+		if not k.is_empty() and not v.is_empty(): dst[k] = v
+
+
+static func _merge_keywords(dst: Array[String], seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for v: Variant in (raw as Array):
+		var kw: String = str(v).strip_edges()
+		if not kw.is_empty() and not seen.has(kw): seen[kw] = true; dst.append(kw)
+
+
+static func _merge_float_rules(dst: Array, seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for rv: Variant in (raw as Array):
+		if not (rv is Array) or (rv as Array).size() < 2: continue
+		var a: Array = rv as Array; var k: String = str(a[0]).strip_edges()
+		if k.is_empty() or seen.has(k): continue
+		seen[k] = true; dst.append([k, float(a[1])])
+
+
+static func _merge_box_colliders(dst: Array, seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for rv: Variant in (raw as Array):
+		if not (rv is Array) or (rv as Array).size() < 2 or not ((rv as Array)[1] is Array): continue
+		var k: String = str((rv as Array)[0]).strip_edges()
+		if k.is_empty() or seen.has(k): continue
+		var boxes: Array = []
+		for bv: Variant in ((rv as Array)[1] as Array):
+			if bv is Array and (bv as Array).size() >= 3:
+				var b: Array = bv as Array
+				boxes.append([str(b[0]), _to_vec3(b[1]), _to_vec3(b[2])])
+		if not boxes.is_empty(): seen[k] = true; dst.append([k, boxes])
+
+
+static func _merge_cyl_colliders(dst: Array, seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for rv: Variant in (raw as Array):
+		if not (rv is Array) or (rv as Array).size() < 5: continue
+		var a: Array = rv as Array; var k: String = str(a[0]).strip_edges()
+		if k.is_empty() or seen.has(k): continue
+		seen[k] = true; dst.append([k, str(a[1]), float(a[2]), float(a[3]), float(a[4])])
+
+
+static func _merge_aabb_specs(dst: Array, seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for rv: Variant in (raw as Array):
+		if not (rv is Array) or (rv as Array).size() < 2: continue
+		var a: Array = rv as Array; var k: String = str(a[0]).strip_edges()
+		if k.is_empty() or seen.has(k): continue
+		seen[k] = true; dst.append([k, _to_vec3(a[1])])
+
+
+static func _merge_lamp_rules(dst: Array, seen: Dictionary, raw: Variant) -> void:
+	if not (raw is Array): return
+	for rv: Variant in (raw as Array):
+		if not (rv is Array) or (rv as Array).size() < 2 or not ((rv as Array)[1] is Array): continue
+		var k: String = str((rv as Array)[0]).strip_edges()
+		if k.is_empty() or seen.has(k): continue
+		var offs: Array = []
+		for ov: Variant in ((rv as Array)[1] as Array): offs.append(_to_vec3(ov))
+		if not offs.is_empty(): seen[k] = true; dst.append([k, offs])
+
+
+static func _load_json_dict(res_path: String) -> Dictionary:
+	if res_path.is_empty() or not FileAccess.file_exists(res_path): return {}
+	var f: FileAccess = FileAccess.open(res_path, FileAccess.READ)
+	if f == null: return {}
+	var raw_text: String = f.get_as_text(); f.close()
+	var parser := JSON.new()
+	if parser.parse(raw_text) != OK: return {}
+	return parser.data as Dictionary if parser.data is Dictionary else {}
+
+
+static func _list_json_files(dir_path: String) -> PackedStringArray:
+	var clean_dir: String = dir_path.strip_edges().trim_suffix("/")
+	if clean_dir.is_empty(): return PackedStringArray()
+	var seen: Dictionary = {}; var collected: Array[String] = []
+	if clean_dir.begins_with("res://"):
+		_collect_json_from_res_loader(clean_dir, seen, collected)
+	_collect_json_from_dir(clean_dir, clean_dir, seen, collected)
+	if clean_dir.begins_with("res://"):
+		var abs_dir: String = ProjectSettings.globalize_path(clean_dir).trim_suffix("/")
+		if not abs_dir.is_empty() and abs_dir != clean_dir:
+			_collect_json_from_dir(abs_dir, clean_dir, seen, collected)
+	if clean_dir == CATALOGS_DIR and not seen.has(BASE_CATALOG_PATH) and FileAccess.file_exists(BASE_CATALOG_PATH):
+		seen[BASE_CATALOG_PATH] = true; collected.append(BASE_CATALOG_PATH)
+	collected.sort()
+	return PackedStringArray(collected)
+
+
+static func _collect_json_from_res_loader(res_dir: String, seen: Dictionary, out: Array[String]) -> void:
+	for entry: String in ResourceLoader.list_directory(res_dir):
+		if entry.is_empty() or entry.ends_with("/"): continue
+		if entry.to_lower().ends_with(".json"):
+			var lp: String = "%s/%s" % [res_dir, entry]
+			if not seen.has(lp): seen[lp] = true; out.append(lp)
+
+
+static func _collect_json_from_dir(scan_dir: String, logical_prefix: String, seen: Dictionary, out: Array[String]) -> void:
+	if not scan_dir.begins_with("res://") and not DirAccess.dir_exists_absolute(scan_dir): return
+	var da: DirAccess = DirAccess.open(scan_dir)
+	if da == null or da.list_dir_begin() != OK: return
+	var entry: String = da.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != ".." and not da.current_is_dir() and entry.to_lower().ends_with(".json"):
+			var lp: String = "%s/%s" % [logical_prefix, entry]
+			if not seen.has(lp): seen[lp] = true; out.append(lp)
+		entry = da.get_next()
+	da.list_dir_end()

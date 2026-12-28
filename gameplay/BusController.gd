@@ -206,6 +206,9 @@ func teleport_to_transform(xf: Transform3D) -> void:
 func rescue_upright(safe_xf: Transform3D) -> void:
 	if _physics != null: _physics.rescue_upright(safe_xf)
 	if _camera_rig != null: _camera_rig.sync_immediate()
+func apply_origin_shift(delta: Vector3) -> void:
+	if _physics != null and is_instance_valid(_physics):
+		_physics.apply_origin_shift(delta)
 
 # Doors, Luggage, Kneeling, Lights, Cabin Lights, Wipers, Horn, Parking & Retarder
 func toggle_front_door() -> bool: return set_front_door_open(not _sys.front_door_open)

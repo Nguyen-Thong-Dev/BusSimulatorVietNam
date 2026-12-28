@@ -1183,6 +1183,178 @@ def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
     return checked_sectors
 
 
+DLC_PACK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+DLC_ROUTE_PREFIX_RE = re.compile(r"(?:^|_)(rt\d+)(?:_|$)", re.IGNORECASE)
+WORLD_CATALOG_PATH_MAPS = ("asset_catalog", "hero_glb_map", "batch_glb_map")
+
+
+def _validate_catalog_res_path(val: str, rel: str, ctx: str, errors: list) -> None:
+    s = val.strip()
+    if not s.startswith("res://") or len(s) <= 6:
+        errors.append(f"[WORLD_CATALOG] {rel} ({ctx}) must be a valid res:// asset path, got {val!r}.")
+        return
+    if ".." in s or "\\" in s:
+        errors.append(f"[WORLD_CATALOG] {rel} ({ctx}) contains unsafe path traversal/backslash: {val!r}.")
+        return
+    low = s.lower()
+    if any(low.endswith(ext) for ext in FORBIDDEN_DLC_EXTS):
+        errors.append(f"[WORLD_CATALOG] {rel} ({ctx}) references forbidden code/shader/binary asset: {val!r}.")
+
+
+def _scan_catalog_extra_paths(obj, rel: str, path_ctx: str, errors: list) -> None:
+    if isinstance(obj, str):
+        low = obj.strip().lower()
+        if low.startswith("res://"):
+            _validate_catalog_res_path(obj, rel, path_ctx, errors)
+        elif low.startswith("user://"):
+            errors.append(f"[WORLD_CATALOG] {rel} ({path_ctx}) cannot reference user:// path: {obj!r}.")
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            _scan_catalog_extra_paths(item, rel, f"{path_ctx}[{idx}]", errors)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _scan_catalog_extra_paths(v, rel, f"{path_ctx}.{k}", errors)
+
+
+def _check_world_catalogs_and_dlc_policy(errors: list, repo_root: str = REPO_ROOT) -> int:
+    """Enforce v0.2.9 Data-Driven World Catalogs, 1-Route-1-Pack DLC policy, and export exclusion."""
+    catalogs_checked = 0
+    wc_dir = os.path.join(repo_root, "data", "world_catalogs")
+    if os.path.isdir(wc_dir):
+        seen_catalog_ids = {}
+        for fn in sorted(os.listdir(wc_dir)):
+            if not fn.lower().endswith(".json"):
+                continue
+            fp = os.path.join(wc_dir, fn)
+            if not os.path.isfile(fp):
+                continue
+            rel = os.path.relpath(fp, repo_root).replace("\\", "/")
+            catalogs_checked += 1
+            try:
+                with open(fp, "r", encoding="utf-8") as cf:
+                    data = json.load(cf)
+            except Exception as exc:
+                errors.append(f"[WORLD_CATALOG] Failed parsing {rel}: {exc}")
+                continue
+            if not isinstance(data, dict):
+                errors.append(f"[WORLD_CATALOG] {rel} root JSON value must be an object.")
+                continue
+            sv = data.get("schema_version")
+            if not isinstance(sv, int) or isinstance(sv, bool) or sv < 1:
+                errors.append(f"[WORLD_CATALOG] {rel} requires integer schema_version >= 1 (got {sv!r}).")
+            cid = data.get("catalog_id")
+            if not isinstance(cid, str) or not cid.strip():
+                errors.append(f"[WORLD_CATALOG] {rel} missing non-empty string 'catalog_id'.")
+            else:
+                clean_cid = cid.strip()
+                if clean_cid in seen_catalog_ids:
+                    errors.append(
+                        f"[WORLD_CATALOG] Duplicate catalog_id '{clean_cid}' across {seen_catalog_ids[clean_cid]} and {rel}."
+                    )
+                else:
+                    seen_catalog_ids[clean_cid] = rel
+
+            for map_key in WORLD_CATALOG_PATH_MAPS:
+                if map_key not in data:
+                    continue
+                mp = data.get(map_key)
+                if not isinstance(mp, dict):
+                    errors.append(f"[WORLD_CATALOG] {rel} '{map_key}' must be a JSON object.")
+                    continue
+                for ak, av in mp.items():
+                    if not isinstance(ak, str) or not ak.strip():
+                        errors.append(f"[WORLD_CATALOG] {rel} '{map_key}' has empty/non-string key {ak!r}.")
+                    if not isinstance(av, str):
+                        errors.append(f"[WORLD_CATALOG] {rel} '{map_key}.{ak}' must be a res:// string path.")
+                    else:
+                        _validate_catalog_res_path(av, rel, f"{map_key}.{ak}", errors)
+
+            for k, v in data.items():
+                if k in WORLD_CATALOG_PATH_MAPS:
+                    continue
+                _scan_catalog_extra_paths(v, rel, str(k), errors)
+
+    # 1-route-1-pack & depends_on policy on dlc_manifest.json
+    dlc_path = os.path.join(repo_root, "dlc_manifest.json")
+    if os.path.isfile(dlc_path):
+        try:
+            with open(dlc_path, "r", encoding="utf-8") as df:
+                dlc_data = json.load(df)
+        except Exception as exc:
+            errors.append(f"[DLC_POLICY] Failed parsing dlc_manifest.json: {exc}")
+            dlc_data = None
+        if isinstance(dlc_data, dict):
+            packs = dlc_data.get("packs")
+            if not isinstance(packs, list):
+                errors.append("[DLC_POLICY] dlc_manifest.json 'packs' must be a JSON array.")
+            else:
+                seen_pack_ids = set()
+                seen_route_ids = set()
+                seen_route_keys = {}
+                for idx, p in enumerate(packs):
+                    if not isinstance(p, dict):
+                        errors.append(f"[DLC_POLICY] dlc_manifest.json packs[{idx}] must be an object.")
+                        continue
+                    pid = str(p.get("id") or "").strip()
+                    if not pid or not DLC_PACK_ID_RE.match(pid):
+                        errors.append(f"[DLC_POLICY] dlc_manifest.json packs[{idx}] has invalid pack id {pid!r}.")
+                        continue
+                    if pid in seen_pack_ids:
+                        errors.append(f"[DLC_POLICY] Duplicate pack id '{pid}' in dlc_manifest.json.")
+                    seen_pack_ids.add(pid)
+                    kind = str(p.get("kind") or "").strip().lower()
+                    if kind == "route":
+                        if pid in seen_route_ids:
+                            errors.append(f"[DLC_POLICY] Duplicate route pack id '{pid}' in dlc_manifest.json.")
+                        seen_route_ids.add(pid)
+                        rm = DLC_ROUTE_PREFIX_RE.search(pid)
+                        rkey = rm.group(1).lower() if rm else pid.lower()
+                        if rkey in seen_route_keys and seen_route_keys[rkey] != pid:
+                            errors.append(
+                                f"[DLC_POLICY] 1-route-1-pack violation in dlc_manifest.json: "
+                                f"route '{rkey}' has multiple packs ('{seen_route_keys[rkey]}', '{pid}')."
+                            )
+                        else:
+                            seen_route_keys[rkey] = pid
+                    if "depends_on" in p:
+                        raw_deps = p.get("depends_on")
+                        if not isinstance(raw_deps, list):
+                            errors.append(
+                                f"[DLC_POLICY] Pack '{pid}' in dlc_manifest.json has non-list depends_on: {raw_deps!r}."
+                            )
+                        else:
+                            for dep in raw_deps:
+                                if not isinstance(dep, str) or not DLC_PACK_ID_RE.match(dep):
+                                    errors.append(
+                                        f"[DLC_POLICY] Pack '{pid}' in dlc_manifest.json has invalid depends_on id: {dep!r}."
+                                    )
+                                elif dep == pid:
+                                    errors.append(
+                                        f"[DLC_POLICY] Pack '{pid}' in dlc_manifest.json cannot depend on itself."
+                                    )
+
+    # export_presets.cfg must exclude route world catalogs (data/world_catalogs/rt*.json) in iOS & Android
+    ep_path = os.path.join(repo_root, "export_presets.cfg")
+    if os.path.isfile(ep_path):
+        try:
+            with open(ep_path, "r", encoding="utf-8") as epf:
+                ep_lines = [ln.strip() for ln in epf.read().splitlines() if ln.strip()]
+            wc_excl_count = sum(
+                1
+                for ln in ep_lines
+                if ln.startswith("exclude_filter=") and "data/world_catalogs/rt*.json" in ln
+            )
+            if wc_excl_count < 2:
+                errors.append(
+                    f"[EXPORT_PRESETS] Expected 'data/world_catalogs/rt*.json' in both iOS & Android "
+                    f"exclude_filter lines (>=2), found {wc_excl_count}"
+                )
+        except OSError as exc:
+            errors.append(f"[EXPORT_PRESETS] Failed checking world_catalogs exclude_filter: {exc}")
+
+    return catalogs_checked
+
+
 def main() -> int:
     errors = []
     warnings = []
@@ -1327,6 +1499,7 @@ def main() -> int:
         "data/buses.json",
         "data/routes.json",
         "data/economy.json",
+        "data/world_catalogs/base_props.json",
         "assets/models/buses/vn_bluesky_45.glb",
         "assets/models/buses/staging/.gdignore",
         "assets/textures/liveries/vn_bluesky_45_default.png",
@@ -1391,6 +1564,7 @@ def main() -> int:
         ".agents/plugins/bsvn-studio/hooks/pre_tool_guard.py",
         ".agents/plugins/bsvn-studio/hooks/session_start.py",
         "tools/ci/run_godot_guarded.ps1",
+        "tools/ci/run_tests.py",
         "tools/studio/workflows/wave_dispatch.py",
     ]
     for rp in required_paths:
@@ -1505,6 +1679,7 @@ def main() -> int:
     size_stats = _check_mobile_size_budget(errors, warnings)
     ssot_checked = _check_context_freshness(project_version, errors)
     map_sectors_checked = _check_real_map_standard(errors)
+    world_catalogs_checked = _check_world_catalogs_and_dlc_policy(errors)
     i18n_keys, i18n_tips = _check_localization_parity(
         os.path.join(REPO_ROOT, "core", "Localization.gd"), errors
     )
@@ -1515,7 +1690,7 @@ def main() -> int:
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, "
         f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.1, "
-        f"{i18n_keys} VI/EN keys + {i18n_tips} tips)."
+        f"{world_catalogs_checked} world catalog(s), {i18n_keys} VI/EN keys + {i18n_tips} tips)."
     )
     print(
         f"[SIZE] Exported Base mobile assets={size_stats['exported_mb']:.2f} MB | "

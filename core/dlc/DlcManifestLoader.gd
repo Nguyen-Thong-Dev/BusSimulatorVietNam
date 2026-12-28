@@ -230,6 +230,21 @@ func validate_pack_entry(raw_entry: Variant, max_pack_bytes: int = 0) -> Diction
 		return {"ok": false, "reason": "invalid_url_stage_a", "pack": {}}
 	if not url_b.is_empty() and not is_valid_url(url_b, false):
 		return {"ok": false, "reason": "invalid_url_stage_b", "pack": {}}
+	var clean_deps: Array[String] = []
+	if entry.has("depends_on"):
+		var raw_deps: Variant = entry.get("depends_on")
+		if not (raw_deps is Array):
+			return {"ok": false, "reason": "invalid_depends_on", "pack": {}}
+		var seen_deps: Dictionary = {}
+		for dep_item: Variant in (raw_deps as Array):
+			if typeof(dep_item) != TYPE_STRING:
+				return {"ok": false, "reason": "invalid_depends_on", "pack": {}}
+			var dep_id: String = dep_item as String
+			if not is_valid_pack_id(dep_id) or dep_id == pid:
+				return {"ok": false, "reason": "invalid_depends_on", "pack": {}}
+			if not seen_deps.has(dep_id):
+				seen_deps[dep_id] = true
+				clean_deps.append(dep_id)
 	return {
 		"ok": true,
 		"reason": "ok",
@@ -241,6 +256,7 @@ func validate_pack_entry(raw_entry: Variant, max_pack_bytes: int = 0) -> Diction
 			"url_stage_a": url_a, "url_stage_b": url_b,
 			"title_vi": _safe_str(entry.get("title_vi", pid), pid),
 			"title_en": _safe_str(entry.get("title_en", pid), pid),
+			"depends_on": clean_deps,
 		},
 	}
 
@@ -277,6 +293,7 @@ func merge_manifests(bundled: Dictionary, remote: Dictionary) -> Dictionary:
 			for item: Variant in (src as Array):
 				if item is Dictionary:
 					var p: Dictionary = (item as Dictionary).duplicate(true)
+					p["depends_on"] = _copy_string_array(p.get("depends_on", []))
 					var pid: String = str(p.get("id", ""))
 					if not pid.is_empty() and int(p.get("bytes", 0)) <= max_b:
 						if not by_id.has(pid):
@@ -332,6 +349,14 @@ func _to_exact_int_or(v: Variant, fallback: int) -> int:
 
 func _safe_str(v: Variant, fallback: String) -> String:
 	return (v as String).strip_edges() if typeof(v) == TYPE_STRING else fallback
+
+func _copy_string_array(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if typeof(item) == TYPE_STRING:
+				out.append(item as String)
+	return out
 
 func _to_abs_path(path: String) -> String:
 	return ProjectSettings.globalize_path(path) if (path.begins_with("user://") or path.begins_with("res://")) else path

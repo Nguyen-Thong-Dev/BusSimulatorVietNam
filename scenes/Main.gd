@@ -308,8 +308,15 @@ func _process(delta: float) -> void:
 	var offroad_dist_m: float = 0.0
 	if _world_streamer != null and is_instance_valid(_world_streamer):
 		_world_streamer.update_focus_position(bus_pos)
-		var ss_off: Node = _world_streamer.call("get_sector_streamer") as Node if _world_streamer.has_method("get_sector_streamer") else null
-		if _field_interact != null and is_instance_valid(_field_interact) and ss_off != null and is_instance_valid(ss_off) and ss_off.has_method("get_route_world_offset"): _field_interact.set_world_origin_offset(ss_off.call("get_route_world_offset") as Vector3)
+		var rebase_delta: Vector3 = _world_streamer.check_and_rebase_origin(bus_pos)
+		if rebase_delta.length_squared() > 1e-8:
+			_apply_live_origin_rebase(rebase_delta)
+			bus_pos = phys.global_position
+		var roff: Vector3 = _world_streamer.get_route_world_offset()
+		if _field_interact != null and is_instance_valid(_field_interact):
+			_field_interact.set_world_origin_offset(roff)
+		if _driving_hud != null and is_instance_valid(_driving_hud):
+			_driving_hud.set_world_origin_offset(roff)
 
 		_route_progress_accum += dt
 		if _route_progress_accum >= ROUTE_PROGRESS_INTERVAL_SEC:
@@ -327,6 +334,39 @@ func _process(delta: float) -> void:
 		_persist_bus_state(false)
 
 	_update_reflection_probe(bus_pos, false)
+
+
+func _apply_live_origin_rebase(delta: Vector3) -> void:
+	if not delta.is_finite() or delta.length_squared() <= 1e-8:
+		return
+	if _bus_controller != null and is_instance_valid(_bus_controller):
+		_bus_controller.apply_origin_shift(delta)
+		var cam_rig: Node = _bus_controller.get_camera_rig()
+		if cam_rig != null and is_instance_valid(cam_rig) and cam_rig.has_method("apply_origin_shift"):
+			cam_rig.call("apply_origin_shift", delta)
+	if _trip_tracker != null and _trip_tracker.has_method("shift_origin"):
+		_trip_tracker.call("shift_origin", delta)
+	if _has_probe_update_pos:
+		_last_probe_update_pos += delta
+	var total_off: Vector3 = _world_streamer.get_route_world_offset() if (_world_streamer != null and is_instance_valid(_world_streamer)) else Vector3.ZERO
+	if _field_interact != null and is_instance_valid(_field_interact):
+		_field_interact.set_world_origin_offset(total_off)
+	if _driving_hud != null and is_instance_valid(_driving_hud):
+		_driving_hud.set_world_origin_offset(total_off)
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.has_method("set_world_origin_offset"):
+		_full_route_map.call("set_world_origin_offset", total_off)
+	if EventBus != null and EventBus.has_signal("world_origin_rebased"):
+		EventBus.world_origin_rebased.emit(delta, total_off)
+
+
+func _reset_world_origin_if_needed() -> void:
+	if _world_streamer == null or not is_instance_valid(_world_streamer): return
+	var reset_delta: Vector3 = _world_streamer.reset_world_origin()
+	if reset_delta.length_squared() <= 1e-8: return
+	if _field_interact != null and is_instance_valid(_field_interact): _field_interact.set_world_origin_offset(Vector3.ZERO)
+	if _driving_hud != null and is_instance_valid(_driving_hud): _driving_hud.set_world_origin_offset(Vector3.ZERO)
+	if _full_route_map != null and is_instance_valid(_full_route_map) and _full_route_map.has_method("set_world_origin_offset"): _full_route_map.call("set_world_origin_offset", Vector3.ZERO)
+	if EventBus != null and EventBus.has_signal("world_origin_rebased"): EventBus.world_origin_rebased.emit(reset_delta, Vector3.ZERO)
 
 
 func _get_bus_world_position() -> Vector3:
@@ -390,6 +430,7 @@ func _on_sandbox_teleport_requested(zone_id: String) -> void:
 		return
 	if _bus_controller == null or not is_instance_valid(_bus_controller):
 		return
+	_reset_world_origin_if_needed()
 	var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(zone_id)
 	_bus_controller.teleport_to_transform(spawn_xf)
 	_sync_bus_wetness()
@@ -596,6 +637,7 @@ func restart_trip() -> void:
 		_pause_menu.close_pause()
 	if is_inside_tree() and get_tree() != null:
 		get_tree().paused = false
+	_reset_world_origin_if_needed()
 	var spawn_xf: Transform3D = _world_streamer.get_zone_spawn_transform(_initial_spawn_zone)
 	_bus_controller.set_control_inputs(0.0, 0.0, 0.0)
 	_bus_controller.teleport_to_transform(spawn_xf)

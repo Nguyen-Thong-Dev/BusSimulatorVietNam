@@ -90,17 +90,24 @@ func clear_world() -> void:
 	_last_focus_pos = Vector3(INF, INF, INF)
 	_current_zone_id = "yard"; _current_subchunk_idx = 0
 
-func is_sector_mode() -> bool:
-	return _is_active_sector()
+func is_sector_mode() -> bool: return _is_active_sector()
+func get_sector_streamer() -> Node3D: return _sector_streamer if (_sector_streamer != null and is_instance_valid(_sector_streamer)) else null
+func get_active_interact_zones() -> Array: return _sector_streamer.get_active_interact_zones() if _is_active_sector() else []
+func get_loaded_sector_ids() -> PackedStringArray: return _sector_streamer.get_loaded_sector_ids() if _is_active_sector() else PackedStringArray()
 
-func get_sector_streamer() -> Node3D:
-	return _sector_streamer if (_sector_streamer != null and is_instance_valid(_sector_streamer)) else null
+func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
+	if not _is_active_sector():
+		return Vector3.ZERO
+	var delta: Vector3 = _sector_streamer.check_and_rebase_origin(focus_pos)
+	if delta != Vector3.ZERO and _last_focus_pos.is_finite(): _last_focus_pos += delta
+	return delta
 
-func get_active_interact_zones() -> Array:
-	return _sector_streamer.get_active_interact_zones() if _is_active_sector() else []
-
-func get_loaded_sector_ids() -> PackedStringArray:
-	return _sector_streamer.get_loaded_sector_ids() if _is_active_sector() else PackedStringArray()
+func reset_world_origin() -> Vector3:
+	if not _is_active_sector(): return Vector3.ZERO
+	var delta: Vector3 = _sector_streamer.reset_world_origin()
+	if delta != Vector3.ZERO and _last_focus_pos.is_finite(): _last_focus_pos += delta
+	return delta
+func get_route_world_offset() -> Vector3: return _sector_streamer.get_route_world_offset() if _is_active_sector() else Vector3.ZERO
 
 func get_zone_spawn_transform(zone_id: String) -> Transform3D:
 	if _is_active_sector():

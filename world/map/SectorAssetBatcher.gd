@@ -1,6 +1,6 @@
 extends RefCounted
 # Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), TOE3 Tint/COLOR_0/Detail-Normal & Tiered Night Lamps (v0.2.8).
-# Consumes 169 Rev 6.1 GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
+# Consumes data-driven World VN GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
@@ -11,7 +11,6 @@ const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = ["belt3", "alley_shophou
 const SHADOW_NEVER_KEYWORDS: PackedStringArray = ["belt3", "belt2", "highrise", "forest", "treeline", "shrub_", "grass_vn_", "alley_shophouse", "river_barge", "buoy", "motorbike", "cafe_set", "planter_curb", "utility_cabinet", "bollard", "cargo_stack", "roadwork_barrier", "orange_white_barrier", "drink_stall", "sign_ped", "sign_urban", "clearance_sign", "billboard_frame", "billboard_safety", "twin_billboard", "telecom_tower", "tower_crane", "jib_crane", "bridge_camera_arm"]
 const SHADOW_HIGH_KEYWORDS: PackedStringArray = ["shophouse", "corner_", "shop_", "cafe_2f", "eatery", "showroom", "fuel_canopy", "toll_canopy", "port_office", "container_stack", "service_canopy", "weighbridge", "gantry_lane", "gantry_ql1", "gantry_bon_nuoc", "bus_stop_shelter"]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
-const ASSET_CATALOG: Dictionary = _Catalog.ASSET_CATALOG; const HERO_GLB_MAP: Dictionary = _Catalog.HERO_GLB_MAP; const HERO_ALIASES: Dictionary = _Catalog.HERO_ALIASES; const BATCH_GLB_MAP: Dictionary = _Catalog.BATCH_GLB_MAP
 var lamp_positions: PackedVector3Array = PackedVector3Array()
 var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
 func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null; _detail_normal_tex = null
@@ -65,7 +64,7 @@ func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dicti
 		if not (hv is Dictionary): continue
 		var hd: Dictionary = hv as Dictionary
 		var kind: String = str(hd.get("asset_type", hd.get("asset", hd.get("kind", hd.get("type", ""))))).strip_edges()
-		var cat_p: String = str(ASSET_CATALOG.get(kind, HERO_GLB_MAP.get(kind, "")))
+		var cat_p: String = str(_Catalog.get_asset_catalog().get(kind, _Catalog.get_hero_glb_map().get(kind, "")))
 		var glb_path: String = _resolve_existing_glb_path(str(hd.get("asset_path", hd.get("glb_path", cat_p))).strip_edges())
 		var xf: Transform3D = _resolve_transform(hd, rg, dem)
 		var poi: Node3D = null
@@ -232,14 +231,14 @@ func _resolve_transform(item: Dictionary, rg: _RoadGraph, dem: _DemMesher) -> Tr
 	return Transform3D(b.scaled_local(sc), pos)
 func _try_add_custom_collider(col_body: StaticBody3D, kind: String, xf: Transform3D) -> bool:
 	var ob: Basis = xf.basis.orthonormalized()
-	for spec_v: Variant in _Catalog.CUSTOM_BOX_COLLIDERS:
+	for spec_v: Variant in _Catalog.get_custom_box_colliders():
 		var spec: Array = spec_v as Array
 		if kind.contains(str(spec[0])):
 			for bx_v: Variant in (spec[1] as Array):
 				var bx: Array = bx_v as Array
 				_add_col(col_body, _get_box(str(bx[0]), bx[1] as Vector3), Transform3D(ob, xf * (bx[2] as Vector3)))
 			return true
-	for cspec_v: Variant in _Catalog.CUSTOM_CYL_COLLIDERS:
+	for cspec_v: Variant in _Catalog.get_custom_cyl_colliders():
 		var cs: Array = cspec_v as Array
 		if kind.contains(str(cs[0])):
 			_add_col(col_body, _get_cyl(str(cs[1]), float(cs[2]), float(cs[3])), Transform3D(ob, xf * Vector3(0.0, float(cs[4]), 0.0)))
@@ -256,7 +255,7 @@ func _add_hero_colliders(col_body: StaticBody3D, kind: String, xf: Transform3D, 
 		var mc: Vector3 = local_aabb.get_center() if local_aabb.size.length_squared() > 1.0 else Vector3.ZERO
 		_add_col(col_body, _get_box("metro_station_box", sz), Transform3D(ob, xf * Vector3(mc.x, sz.y * 0.5, mc.z)))
 	else:
-		for hsp_v: Variant in _Catalog.HERO_AABB_BOX_SPECS:
+		for hsp_v: Variant in _Catalog.get_hero_aabb_box_specs():
 			var hsp: Array = hsp_v as Array
 			if kind.contains(str(hsp[0])):
 				var fb_sz: Vector3 = hsp[1] as Vector3
@@ -265,13 +264,13 @@ func _add_hero_colliders(col_body: StaticBody3D, kind: String, xf: Transform3D, 
 				_add_col(col_body, _get_box("hero_box_%s" % kind, sz), Transform3D(ob, xf * Vector3(mc.x, sz.y * 0.5, mc.z)))
 				return
 func _append_hero_lamps(kind: String, xf: Transform3D) -> void:
-	for rl_v: Variant in _Catalog.HERO_LAMP_RULES:
+	for rl_v: Variant in _Catalog.get_hero_lamp_rules():
 		var rl: Array = rl_v as Array
 		if kind.contains(str(rl[0])):
 			for off_v: Variant in (rl[1] as Array): lamp_positions.append(xf * (off_v as Vector3))
 			return
 func _add_batch_collider(col_body: StaticBody3D, atype: String, xf: Transform3D, maabb: AABB) -> void:
-	if _is_no_collider_asset(atype) or _matches_any(atype, _Catalog.BATCH_SKIP_COLLIDER_KEYWORDS): return
+	if _is_no_collider_asset(atype) or _matches_any(atype, _Catalog.get_batch_skip_collider_keywords()): return
 	var is_fol_col: bool = atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("forest_")
 	if not is_fol_col and _try_add_custom_collider(col_body, atype, xf): return
 	var ob: Basis = xf.basis.orthonormalized()
@@ -303,7 +302,7 @@ func _add_batch_collider(col_body: StaticBody3D, atype: String, xf: Transform3D,
 		_add_col(col_body, _get_cyl("cyl_%s" % atype, rad, 5.5), Transform3D(Basis.IDENTITY, xf.origin + Vector3(0.0, 2.75, 0.0)))
 func _get_or_load_batch_mesh(atype: String, hint_path: String, road_mats: _Mats) -> Mesh:
 	if _mesh_cache.has(atype): return _mesh_cache[atype] as Mesh
-	var raw_path: String = hint_path if not hint_path.is_empty() else str(ASSET_CATALOG.get(atype, BATCH_GLB_MAP.get(atype, "")))
+	var raw_path: String = hint_path if not hint_path.is_empty() else str(_Catalog.get_asset_catalog().get(atype, _Catalog.get_batch_glb_map().get(atype, "")))
 	var glb_path: String = _resolve_existing_glb_path(raw_path)
 	var mesh: Mesh = _extract_glb_mesh(glb_path, _is_foliage_type(atype)) if not glb_path.is_empty() else null
 	if mesh == null: mesh = _build_fallback_batch_mesh(atype, road_mats)
@@ -468,30 +467,30 @@ static func _match_rule_float(n: String, rules: Array) -> float:
 		if n.contains(str((rl_v as Array)[0])): return float((rl_v as Array)[1])
 	return -1.0
 static func _is_foliage_type(atype: String) -> bool: return atype.begins_with("tree_") or atype.begins_with("shrub_") or atype.begins_with("grass_") or atype.begins_with("forest_") or atype.contains("palm") or atype.contains("treeline")
-static func _is_building_type(atype: String) -> bool: return false if (atype.contains("parked_") or atype.begins_with("prop_") or _is_foliage_type(atype)) else _matches_any(atype, _Catalog.BUILDING_KEYWORDS)
-static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.NO_COLLIDER_KEYWORDS)
+static func _is_building_type(atype: String) -> bool: return false if (atype.contains("parked_") or atype.begins_with("prop_") or _is_foliage_type(atype)) else _matches_any(atype, _Catalog.get_building_keywords())
+static func _is_no_collider_asset(n: String) -> bool: return _matches_any(n, _Catalog.get_no_collider_keywords())
 static func resolve_batch_shadow_mode(atype: String, shadow_tier: String) -> GeometryInstance3D.ShadowCastingSetting:
 	var tier: String = shadow_tier.strip_edges().to_lower(); var k: String = atype.strip_edges().to_lower()
 	if (tier != "high" and tier != "medium") or k.is_empty() or _matches_any(k, SHADOW_NEVER_KEYWORDS): return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (k.begins_with("tree_") or k.contains("palm") or (tier == "high" and _matches_any(k, SHADOW_HIGH_KEYWORDS))) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 static func _is_mirror_culled_batch(atype: String, vis_r: float) -> bool: return is_equal_approx(vis_r, VIS_RANGE_BELT3_M) or _matches_any(atype, MIRROR_CULLED_BATCH_KEYWORDS)
-static func _is_bridge_river_vis(n: String) -> bool: return _matches_any(n, _Catalog.BRIDGE_RIVER_VIS_KEYWORDS)
+static func _is_bridge_river_vis(n: String) -> bool: return _matches_any(n, _Catalog.get_bridge_river_vis_keywords())
 static func _resolve_hero_lod(kind: String) -> float:
-	var ov: float = _match_rule_float(kind, _Catalog.VIS_RANGE_OVERRIDES)
+	var ov: float = _match_rule_float(kind, _Catalog.get_vis_range_overrides())
 	if ov > 0.0: return ov
-	var hr: float = _match_rule_float(kind, _Catalog.VIS_RANGE_HERO_RULES)
+	var hr: float = _match_rule_float(kind, _Catalog.get_vis_range_hero_rules())
 	return VIS_RANGE_BRIDGE_RIVER_M if _is_bridge_river_vis(kind) else (hr if hr > 0.0 else 460.0)
 static func _resolve_existing_glb_path(p: String) -> String:
 	if p.is_empty() or ResourceLoader.exists(p): return p
 	var alt: String = p.replace("/world_vn/heroes/", "/world_vn/landmarks/") if p.contains("/world_vn/heroes/") else p.replace("/world_vn/landmarks/", "/world_vn/heroes/")
 	return alt if ResourceLoader.exists(alt) else p
 static func _resolve_vis_range(atype: String) -> float:
-	var ov: float = _match_rule_float(atype, _Catalog.VIS_RANGE_OVERRIDES)
+	var ov: float = _match_rule_float(atype, _Catalog.get_vis_range_overrides())
 	if ov > 0.0: return ov
 	if atype.contains("highrise") or atype.contains("westbank_twin_towers"): return VIS_RANGE_HIGHRISE_M
 	if _is_bridge_river_vis(atype): return VIS_RANGE_BRIDGE_RIVER_M
 	if atype.contains("belt3") or atype.contains("tower_crane") or atype.contains("jib_crane") or atype.contains("telecom_tower") or atype.contains("river_barge") or atype.contains("billboard_frame_bare"): return VIS_RANGE_BELT3_M
-	var br: float = _match_rule_float(atype, _Catalog.VIS_RANGE_BATCH_RULES)
+	var br: float = _match_rule_float(atype, _Catalog.get_vis_range_batch_rules())
 	if br > 0.0: return br
 	return VIS_RANGE_FOREST_M if atype.contains("forest") else (VIS_RANGE_BUILDINGS_M if _is_building_type(atype) else (VIS_RANGE_TALL_ASSET_M if (atype.contains("tree") or atype.contains("palm") or atype.contains("billboard") or atype.contains("gantry") or atype.contains("pole")) else VIS_RANGE_FINE_ASSET_M))
 static func _set_node_lod(node: Node, range_end: float) -> void:

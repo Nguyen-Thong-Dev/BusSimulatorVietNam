@@ -118,12 +118,21 @@ func update_focus_position(world_pos: Vector3, force: bool = false) -> void:
 	_refresh_pooled_lamps(); _sync_far_horizon_rings()
 
 func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
-	if focus_pos.length() <= _GC.ORIGIN_REBASE_THRESHOLD_M: return Vector3.ZERO
+	if not focus_pos.is_finite() or Vector2(focus_pos.x, focus_pos.z).length() <= _GC.ORIGIN_REBASE_THRESHOLD_M: return Vector3.ZERO
 	var delta: Vector3 = Vector3(-focus_pos.x, 0.0, -focus_pos.z)
 	if _sectors_container != null and is_instance_valid(_sectors_container): _sectors_container.position += delta
 	route_world_offset -= delta
 	if _last_focus_pos.is_finite(): _last_focus_pos += delta
-	_apply_origin_offset_uniforms()
+	_apply_origin_offset_uniforms(); _sync_far_horizon_rings()
+	return delta
+
+func reset_world_origin() -> Vector3:
+	if route_world_offset.length_squared() <= 1e-8: return Vector3.ZERO
+	var delta: Vector3 = route_world_offset
+	if _sectors_container != null and is_instance_valid(_sectors_container): _sectors_container.position = Vector3.ZERO
+	route_world_offset = Vector3.ZERO
+	if _last_focus_pos.is_finite(): _last_focus_pos += delta
+	_apply_origin_offset_uniforms(); _sync_far_horizon_rings()
 	return delta
 
 

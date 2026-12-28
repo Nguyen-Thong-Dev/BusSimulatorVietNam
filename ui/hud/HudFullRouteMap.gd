@@ -16,17 +16,15 @@ const MOUSE_FINGER_ID: int = -100
 const DRAG_THRESHOLD_PX: float = 10.0
 const ZONE_ORDER: PackedStringArray = ["yard", "bumps", "mountain", "highway"]
 const ZONE_COLORS: Dictionary = {
-	"yard": Color(0.24, 0.84, 0.48, 1.0), "bumps": Color(0.96, 0.68, 0.18, 1.0),
-	"mountain": Color(0.95, 0.34, 0.18, 1.0), "highway": Color(0.26, 0.62, 0.98, 1.0),
-	"bxmd_moi": Color(0.22, 0.86, 0.52, 1.0), "xa_lo_ha_noi": Color(0.28, 0.66, 0.98, 1.0),
-	"binh_an_fuel": Color(0.98, 0.78, 0.20, 1.0), "tan_van": Color(0.96, 0.48, 0.20, 1.0),
-	"cau_dong_nai": Color(0.20, 0.86, 0.92, 1.0), "dong_nai_east": Color(0.68, 0.54, 0.98, 1.0),
+	"yard": Color(0.24, 0.84, 0.48, 1.0), "bumps": Color(0.96, 0.68, 0.18, 1.0), "mountain": Color(0.95, 0.34, 0.18, 1.0), "highway": Color(0.26, 0.62, 0.98, 1.0),
+	"bxmd_moi": Color(0.22, 0.86, 0.52, 1.0), "xa_lo_ha_noi": Color(0.28, 0.66, 0.98, 1.0), "binh_an_fuel": Color(0.98, 0.78, 0.20, 1.0),
+	"tan_van": Color(0.96, 0.48, 0.20, 1.0), "cau_dong_nai": Color(0.20, 0.86, 0.92, 1.0), "dong_nai_east": Color(0.68, 0.54, 0.98, 1.0),
 }
 const POI_COLORS: Dictionary = {"terminal": Color(0.22, 0.86, 0.46, 1.0), "fuel": Color(0.98, 0.80, 0.22, 1.0), "bot": Color(0.28, 0.64, 0.98, 1.0), "pass": Color(0.96, 0.40, 0.20, 1.0), "hazard": Color(0.96, 0.64, 0.16, 1.0)}
 
 var _bus: Node = null
 var _bus_phys: Node3D = null
-var _st: Dictionary = {"id": "", "name": "", "closed": true, "len_m": 0.0, "bmin": Vector2(-100.0, -100.0), "bmax": Vector2(100.0, 100.0), "center": Vector2.ZERO, "zoom": 1.0, "pan": Vector2.ZERO, "fit": 0.4, "pinch": -1.0, "arm": 0, "clean": false}
+var _st: Dictionary = {"id": "", "name": "", "closed": true, "len_m": 0.0, "bmin": Vector2(-100.0, -100.0), "bmax": Vector2(100.0, 100.0), "center": Vector2.ZERO, "zoom": 1.0, "pan": Vector2.ZERO, "fit": 0.4, "pinch": -1.0, "arm": 0, "clean": false, "woff": Vector2.ZERO}
 var _pts: PackedVector2Array = PackedVector2Array()
 var _pt_s: PackedFloat32Array = PackedFloat32Array()
 var _pt_zones: PackedStringArray = PackedStringArray()
@@ -47,8 +45,7 @@ var _atlases: Array[AtlasTexture] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP; visible = false
-	_ui["f_disp"] = GameTheme.get_font_display_bold(); _ui["f_body"] = GameTheme.get_font_body_semibold()
-	_init_styles(); _build_ui(); _wire_signals(true)
+	_ui["f_disp"] = GameTheme.get_font_display_bold(); _ui["f_body"] = GameTheme.get_font_body_semibold(); _init_styles(); _build_ui(); _wire_signals(true)
 	if _pts.is_empty(): load_route(str(_st["id"]))
 	apply_translations(); _apply_layout(get_viewport_rect().size)
 func _exit_tree() -> void: cleanup()
@@ -61,7 +58,7 @@ func _input(event: InputEvent) -> void:
 			close_map(); get_viewport().set_input_as_handled()
 func cleanup() -> void:
 	if bool(_st["clean"]): return
-	_st["clean"] = true; _st["arm"] = int(_st["arm"]) + 1
+	_st["clean"] = true; _st["arm"] = int(_st["arm"]) + 1; _st["woff"] = Vector2.ZERO
 	if visible:
 		visible = false
 		if is_inside_tree() and get_tree() != null: get_tree().paused = false
@@ -140,6 +137,10 @@ func get_zoom() -> float: return float(_st["zoom"])
 func get_pan_offset() -> Vector2: return _st["pan"] as Vector2
 func has_waypoint() -> bool: return bool(_wp["active"])
 func get_poi_count() -> int: return _pois.size()
+func set_world_origin_offset(offset: Vector3) -> void:
+	var nw: Vector2 = Vector2(offset.x, offset.z) if offset.is_finite() else Vector2.ZERO
+	var prev: Vector2 = _st.get("woff", Vector2.ZERO) as Vector2; _st["woff"] = nw
+	if visible and not nw.is_equal_approx(prev): _refresh_status_and_legend(); _queue_canvas_redraw()
 func toggle_map() -> void:
 	if visible: close_map()
 	else: open_map()
@@ -182,8 +183,7 @@ func pin_waypoint_at_world(world_xz: Vector2) -> bool:
 		var d: float = sxz.distance_to(Vector2(float(_pois[i]["x"]), float(_pois[i]["z"])))
 		if d < best_d: best_d = d; poi_idx = i
 	_wp = {"active": true, "world_xz": sxz, "s_m": float(snap["s_m"]), "distance_m": 0.0, "label": "", "zone_id": str(snap["zone_id"]), "poi_idx": poi_idx}
-	_wp["label"] = _resolve_waypoint_label()
-	_wp["distance_m"] = _compute_route_distance_m(float(_project_world_to_spline(_get_bus_world_xz())["s_m"]), float(_wp["s_m"]))
+	_wp["label"] = _resolve_waypoint_label(); _wp["distance_m"] = _compute_route_distance_m(float(_project_world_to_spline(_get_bus_world_xz())["s_m"]), float(_wp["s_m"]))
 	_refresh_status_and_legend(); GameTheme.emit_ui_sfx("ui_confirm")
 	if EventBus != null and EventBus.has_signal("route_waypoint_changed"): EventBus.route_waypoint_changed.emit(true, sxz, float(_wp["distance_m"]), str(_wp["label"]))
 	_queue_canvas_redraw(); return true
@@ -222,8 +222,7 @@ func _build_ui() -> void:
 	var div: ColorRect = ColorRect.new(); div.custom_minimum_size = Vector2(0.0, 2.0); div.color = Color(0.95, 0.56, 0.10, 0.72); div.mouse_filter = Control.MOUSE_FILTER_IGNORE; root_v.add_child(div)
 	var mf: PanelContainer = PanelContainer.new(); mf.name = "MapCanvasFrame"; mf.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mf.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mf.add_theme_stylebox_override("panel", _sb["inset"] as StyleBox); _panels.append(mf); root_v.add_child(mf)
-	_map_canvas = Control.new(); _map_canvas.name = "MapCanvas"; _map_canvas.clip_contents = true; _map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
-	_map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _map_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_map_canvas = Control.new(); _map_canvas.name = "MapCanvas"; _map_canvas.clip_contents = true; _map_canvas.mouse_filter = Control.MOUSE_FILTER_STOP; _map_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _map_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_map_canvas.draw.connect(_on_map_canvas_draw); _map_canvas.gui_input.connect(_on_map_canvas_gui_input); _map_canvas.resized.connect(_on_map_canvas_resized); mf.add_child(_map_canvas)
 	for zs: Array in [["zoom_in", "MapZoomInButton", "+", 1.25], ["zoom_out", "MapZoomOutButton", "-", 0.8]]:
 		var zb: Button = _make_btn(str(zs[2]), "steel", Vector2(44.0, 44.0), 22, true, _on_zoom_step.bind(float(zs[3])))
@@ -255,8 +254,7 @@ func _resolve_route_dict(cid: String) -> Dictionary:
 		var rm: Variant = DataCatalog.call("get_route_by_id", cid)
 		if rm is Dictionary: path = str((rm as Dictionary).get("detail_path", "")).strip_edges()
 	if path.is_empty() or not FileAccess.file_exists(path):
-		var p_man: String = "res://data/routes/%s/route_manifest.json" % cid
-		var p_flat: String = "res://data/routes/%s.json" % cid
+		var p_man: String = "res://data/routes/%s/route_manifest.json" % cid; var p_flat: String = "res://data/routes/%s.json" % cid
 		if not cid.is_empty() and FileAccess.file_exists(p_man): path = p_man
 		elif not cid.is_empty() and FileAccess.file_exists(p_flat): path = p_flat
 		else: path = DEFAULT_ROUTE_JSON_PATH
@@ -320,7 +318,7 @@ func _project_world_to_spline(world_xz: Vector2) -> Dictionary:
 func _compute_route_distance_m(from_s: float, to_s: float) -> float:
 	var tot: float = float(_st["len_m"])
 	return minf(fposmod(to_s - from_s, tot), tot - fposmod(to_s - from_s, tot)) if (bool(_st["closed"]) and tot > 1.0) else absf(to_s - from_s)
-func _get_bus_world_xz() -> Vector2: return Vector2(_bus_phys.global_position.x, _bus_phys.global_position.z) if (_bus_phys != null and is_instance_valid(_bus_phys)) else (_pts[0] if not _pts.is_empty() else Vector2.ZERO)
+func _get_bus_world_xz() -> Vector2: return (Vector2(_bus_phys.global_position.x, _bus_phys.global_position.z) + (_st.get("woff", Vector2.ZERO) as Vector2)) if (_bus_phys != null and is_instance_valid(_bus_phys)) else (_pts[0] if not _pts.is_empty() else Vector2.ZERO)
 func _get_bus_heading_xz() -> Vector2:
 	if _bus_phys != null and is_instance_valid(_bus_phys):
 		var f2: Vector2 = Vector2(-_bus_phys.global_transform.basis.z.x, -_bus_phys.global_transform.basis.z.z)
@@ -365,8 +363,7 @@ func _on_map_canvas_draw() -> void:
 	for pd: Dictionary in _pois:
 		var pc: Vector2 = _world_to_canvas(Vector2(float(pd["x"]), float(pd["z"]))); var pcol: Color = POI_COLORS.get(str(pd["kind"]), GameTheme.COL_AMBER_BRIGHT) as Color
 		b.push_disc(pc, 11.0, 12, Color(pcol.r, pcol.g, pcol.b, 0.28)); b.push_disc(pc, 7.2, 12, Color(0.98, 0.99, 1.0, 1.0)); b.push_disc(pc, 5.2, 12, pcol)
-		var ltxt: String = _poi_label(pd); var lsw: float = f_body.get_string_size(ltxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var tw: float = clampf(lsw + 14.0, 44.0, max_lbl_w)
+		var ltxt: String = _poi_label(pd); var lsw: float = f_body.get_string_size(ltxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x; var tw: float = clampf(lsw + 14.0, 44.0, max_lbl_w)
 		var bx: float = clampf(pc.x - tw * 0.5, 6.0, maxf(6.0, cs.x - tw - 6.0)); var by: float = clampf(pc.y - 28.0, 6.0, maxf(6.0, cs.y - 24.0))
 		var box: Rect2 = Rect2(bx, by, tw, 18.0)
 		b.push_quad(box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), Color(0.06, 0.075, 0.10, 0.86)); label_draws.append({"box": box, "txt": ltxt, "col": Color(0.96, 0.97, 0.99, 1.0), "sw": lsw})
@@ -375,8 +372,7 @@ func _on_map_canvas_draw() -> void:
 		b.push_disc(wc, 18.0, 18, Color(0.18, 0.94, 0.72, 0.24)); b.push_arc(wc, 14.5, 0.0, TAU, 18, 2.0, Color(0.32, 0.96, 0.80, 0.90))
 		for dm: Array in [[10.2, Color(0.98, 0.99, 1.0, 1.0)], [7.8, GameTheme.COL_AMBER_BRIGHT], [4.0, Color(0.18, 0.92, 0.68, 1.0)]]:
 			var dr: float = float(dm[0]); b.push_quad(wc + Vector2(0.0, -dr), wc + Vector2(dr, 0.0), wc + Vector2(0.0, dr), wc + Vector2(-dr, 0.0), dm[1] as Color)
-		var wtxt: String = str(_wp["label"]); var wsw: float = f_body.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var wtw: float = clampf(wsw + 14.0, 56.0, max_lbl_w)
+		var wtxt: String = str(_wp["label"]); var wsw: float = f_body.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x; var wtw: float = clampf(wsw + 14.0, 56.0, max_lbl_w)
 		var wx: float = clampf(wc.x - wtw * 0.5, 6.0, maxf(6.0, cs.x - wtw - 6.0)); var wy: float = clampf(wc.y + 15.0, 6.0, maxf(6.0, cs.y - 25.0))
 		var wbox: Rect2 = Rect2(wx, wy, wtw, 19.0)
 		b.push_quad(wbox.position, Vector2(wbox.end.x, wbox.position.y), wbox.end, Vector2(wbox.position.x, wbox.end.y), Color(0.06, 0.14, 0.13, 0.92)); label_draws.append({"box": wbox, "txt": wtxt, "col": Color(0.68, 1.0, 0.88, 1.0), "sw": wsw})
@@ -395,8 +391,7 @@ func _on_map_canvas_draw() -> void:
 func _on_map_canvas_gui_input(event: InputEvent) -> void:
 	if not visible or _map_canvas == null: return
 	if event is InputEventScreenTouch:
-		var tev: InputEventScreenTouch = event as InputEventScreenTouch
-		_on_ptr_btn(tev.index, tev.pressed, tev.position); _map_canvas.accept_event()
+		var tev: InputEventScreenTouch = event as InputEventScreenTouch; _on_ptr_btn(tev.index, tev.pressed, tev.position); _map_canvas.accept_event()
 	elif event is InputEventScreenDrag:
 		var dev: InputEventScreenDrag = event as InputEventScreenDrag
 		if _pointers.has(dev.index): _pointer_move(dev.index, dev.position, dev.relative)
@@ -480,9 +475,11 @@ func _wire_signals(do_conn: bool) -> void:
 	if do_conn and not resized.is_connected(_on_resized): resized.connect(_on_resized)
 	elif not do_conn and resized.is_connected(_on_resized): resized.disconnect(_on_resized)
 	if EventBus == null: return
-	for pair: Array in [[EventBus.language_changed, _on_language_changed], [EventBus.settings_changed, _on_settings_changed]]:
-		if do_conn and not (pair[0] as Signal).is_connected(pair[1] as Callable): (pair[0] as Signal).connect(pair[1] as Callable)
-		elif not do_conn and (pair[0] as Signal).is_connected(pair[1] as Callable): (pair[0] as Signal).disconnect(pair[1] as Callable)
+	for pair: Array in [["language_changed", _on_language_changed], ["settings_changed", _on_settings_changed], ["world_origin_rebased", _on_world_origin_rebased]]:
+		var sn: String = str(pair[0]); var cb: Callable = pair[1] as Callable
+		if not EventBus.has_signal(sn): continue
+		if do_conn and not EventBus.is_connected(sn, cb): EventBus.connect(sn, cb)
+		elif not do_conn and EventBus.is_connected(sn, cb): EventBus.disconnect(sn, cb)
 func _queue_canvas_redraw() -> void:
 	if _map_canvas != null and is_instance_valid(_map_canvas) and _map_canvas.is_inside_tree(): _map_canvas.queue_redraw()
 func _is_mph() -> bool: return ProfileState != null and ProfileState.speed_unit == "mph"
@@ -493,6 +490,7 @@ func _on_resized() -> void: _apply_layout(get_viewport_rect().size)
 func _on_map_canvas_resized() -> void: _layout_zoom_buttons(); _recompute_base_fit_scale(); _queue_canvas_redraw()
 func _on_language_changed(_lang: String) -> void: apply_translations()
 func _on_settings_changed() -> void: _refresh_status_and_legend(); _queue_canvas_redraw()
+func _on_world_origin_rebased(_d: Vector3, total_offset: Vector3) -> void: set_world_origin_offset(total_offset)
 func _on_zoom_step(mult: float) -> void: GameTheme.emit_ui_sfx("ui_click"); set_zoom(float(_st["zoom"]) * mult)
 func _on_action_btn(kind: String) -> void:
 	GameTheme.emit_ui_sfx("ui_click")

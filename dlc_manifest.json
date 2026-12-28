@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.8",
+  "base_version": "0.2.9",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,15 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.8",
-      "min_base_version": "0.2.8",
-      "bytes": 34257164,
-      "sha256": "24ef08c449b1bf0f9ee864ba7ec258d4b40c24a8e817e67a5a02501169b64d89",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.8/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.9",
+      "min_base_version": "0.2.9",
+      "bytes": 34290172,
+      "sha256": "04bcf018bc22eb9cb174b5a65d60fd13967af1be065b3816d30f4f8407073d14",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.9/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
       "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Ngã Tư Bồn Nước (8.0 km)",
-      "title_en": "Real-World HCMC - Bien Hoa - Bon Nuoc (8.0 km)"
+      "title_en": "Real-World HCMC - Bien Hoa - Bon Nuoc (8.0 km)",
+      "depends_on": []
     }
   ]
 }

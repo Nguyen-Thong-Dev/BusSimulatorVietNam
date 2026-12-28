@@ -53,6 +53,7 @@ var _reverse_cam: _ReverseCamScript = _ReverseCamScript.new()
 var _speed_sign: _SpeedSignScript = _SpeedSignScript.new()
 var _last_rev_gear: bool = false
 var _last_show_fps: bool = false
+var _world_origin_offset: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -74,6 +75,7 @@ func _ready() -> void:
 	_field_pill = _FieldPillScript.new() as Control; _field_pill.name = "HudFieldInteractPill"; add_child(_field_pill)
 	_wire_signals(true); resized.connect(_update_layout); _sync_from_profile()
 	_top.sync_clock_from_environment(_env_lighting); _minimap.refresh_zone_label(); _update_layout()
+	if _world_origin_offset != Vector3.ZERO: set_world_origin_offset(_world_origin_offset)
 
 func _exit_tree() -> void:
 	_wire_signals(false); _clear_active_touches()
@@ -90,53 +92,51 @@ func _exit_tree() -> void:
 		if mod != null: mod.call("cleanup")
 	_actions = null; _top = null; _batcher = null; _layout = null; _minimap = null; _steering = null; _pedals = null; _reverse_cam = null; _speed_sign = null
 	_dyn_canvas = null; _seat_panel = null; _onboarding = null; _field_pill = null; _tex_steering_wheel = null; _tex_pedal_brake = null; _tex_pedal_gas = null
-	_font_display = null; _font_body = null; _bus = null; _bus_phys = null; _world_streamer = null; _env_lighting = null; _minimap_route_pts.clear()
+	_font_display = null; _font_body = null; _bus = null; _bus_phys = null; _world_streamer = null; _env_lighting = null; _minimap_route_pts.clear(); _world_origin_offset = Vector3.ZERO
 
 func bind_bus(bus_ctrl: Node) -> void:
-	_bus = bus_ctrl
-	_bus_phys = null
-	_sync_from_profile()
+	_bus = bus_ctrl; _bus_phys = null; _sync_from_profile()
 	if _bus != null and is_instance_valid(_bus):
 		if _bus.has_method("get_physics"):
 			var phys: Variant = _bus.call("get_physics")
-			if phys is Node3D and is_instance_valid(phys):
-				_bus_phys = phys as Node3D
+			if phys is Node3D and is_instance_valid(phys): _bus_phys = phys as Node3D
 		if _bus.has_method("get_telemetry_snapshot"):
 			var snap: Variant = _bus.call("get_telemetry_snapshot")
-			if snap is Dictionary:
-				_on_bus_telemetry_updated(snap as Dictionary)
+			if snap is Dictionary: _on_bus_telemetry_updated(snap as Dictionary)
 		elif _bus_phys != null and _bus_phys.has_method("get_telemetry_snapshot"):
 			var psnap: Variant = _bus_phys.call("get_telemetry_snapshot")
-			if psnap is Dictionary:
-				_on_bus_telemetry_updated(psnap as Dictionary)
-	_refresh_pip_mirror()
-	_update_layout()
-	_mark_both_dirty()
+			if psnap is Dictionary: _on_bus_telemetry_updated(psnap as Dictionary)
+	_refresh_pip_mirror(); _update_layout(); _mark_both_dirty()
 
 func bind_context(bus_ctrl: Node, world_streamer: Node = null, env_lighting: Node = null, route_id: String = "") -> void:
-	_world_streamer = world_streamer
-	_env_lighting = env_lighting
+	_world_streamer = world_streamer; _env_lighting = env_lighting
 	if not route_id.strip_edges().is_empty(): _minimap.load_route_for_id(route_id)
 	else: _minimap.load_route_once()
 	_minimap_route_pts = _minimap.route_pts
 	if _speed_sign != null:
-		_speed_sign.load_route_limits(route_id)
-		_top.speed_limit_kmh = _speed_sign.speed_limit_kmh
+		_speed_sign.load_route_limits(route_id); _top.speed_limit_kmh = _speed_sign.speed_limit_kmh
 	_top.sync_clock_from_environment(_env_lighting)
+	if _world_origin_offset != Vector3.ZERO: set_world_origin_offset(_world_origin_offset)
 	bind_bus(bus_ctrl)
 
+func set_world_origin_offset(offset: Vector3) -> void:
+	var safe: Vector3 = offset if offset.is_finite() else Vector3.ZERO
+	var changed: bool = not safe.is_equal_approx(_world_origin_offset)
+	_world_origin_offset = safe
+	if _minimap != null: _minimap.set_world_origin_offset(safe)
+	var fm: Node = get_node_or_null("HudFullRouteMap")
+	if fm == null and get_parent() != null: fm = get_parent().get_node_or_null("HudFullRouteMap")
+	if fm != null and is_instance_valid(fm) and fm.has_method("set_world_origin_offset"): fm.call("set_world_origin_offset", safe)
+	if changed and visible: _mark_dynamic_dirty()
+func get_world_origin_offset() -> Vector3: return _world_origin_offset
+
 func set_hud_visible_for_modal(is_visible: bool) -> void:
-	_hud_hidden_for_modal = not is_visible
-	visible = is_visible
+	_hud_hidden_for_modal = not is_visible; visible = is_visible
 	if not is_visible:
-		close_seat_mirror_panel()
-		_clear_active_touches()
-		if _bus != null and is_instance_valid(_bus) and _bus.has_method("set_control_inputs"):
-			_bus.call("set_control_inputs", 0.0, 0.0, 0.0)
-	_sync_field_pill_visibility()
-	_refresh_pip_mirror()
-	if is_visible:
-		_mark_both_dirty()
+		close_seat_mirror_panel(); _clear_active_touches()
+		if _bus != null and is_instance_valid(_bus) and _bus.has_method("set_control_inputs"): _bus.call("set_control_inputs", 0.0, 0.0, 0.0)
+	_sync_field_pill_visibility(); _refresh_pip_mirror()
+	if is_visible: _mark_both_dirty()
 
 func update_route_progress(info: Dictionary) -> void:
 	_minimap.update_route_progress(info)
@@ -193,32 +193,22 @@ func reset_trip_hud() -> void:
 func get_speed_sign_state() -> Dictionary:
 	return {"limit_kmh": _speed_sign.speed_limit_kmh, "display_limit": _speed_sign.get_display_limit(), "is_overspeed": _speed_sign.is_overspeed, "low_fuel": _speed_sign.low_fuel_active, "heavy_damage": _speed_sign.heavy_damage_active, "trip_distance_m": _speed_sign.trip_distance_m, "trip_text": _speed_sign.format_trip_text()} if _speed_sign != null else {}
 
-func _is_left_stack_visible() -> bool:
-	return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_left)
-
-func _is_right_stack_visible() -> bool:
-	return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_right)
+func _is_left_stack_visible() -> bool: return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_left)
+func _is_right_stack_visible() -> bool: return (not _hud_clean_mode) or (_actions != null and _actions.clean_expand_right)
 
 func _on_btn_toggle_clean_hud() -> void:
 	_hud_clean_mode = not _hud_clean_mode
-	if _actions != null:
-		_actions.clean_expand_left = false
-		_actions.clean_expand_right = false
-	if ProfileState != null:
-		ProfileState.hud_clean_mode = _hud_clean_mode
-		ProfileState.save_profile()
-	if EventBus != null:
-		EventBus.settings_changed.emit()
+	if _actions != null: _actions.clean_expand_left = false; _actions.clean_expand_right = false
+	if ProfileState != null: ProfileState.hud_clean_mode = _hud_clean_mode; ProfileState.save_profile()
+	if EventBus != null: EventBus.settings_changed.emit()
 	var toast_key: String = "hud_clean_on" if _hud_clean_mode else "hud_clean_off"
 	var msg: String = Localization.t(toast_key) if Localization != null else "Clean HUD"
-	show_toast(msg if msg != toast_key else "Clean HUD", 1.6)
-	_update_layout()
+	show_toast(msg if msg != toast_key else "Clean HUD", 1.6); _update_layout()
 
 func _get_camera_rig() -> Node:
 	if _bus != null and is_instance_valid(_bus) and _bus.has_method("get_camera_rig"):
 		var rig: Variant = _bus.call("get_camera_rig")
-		if rig is Node and is_instance_valid(rig):
-			return rig as Node
+		if rig is Node and is_instance_valid(rig): return rig as Node
 	return null
 
 func _refresh_pip_mirror() -> void:
@@ -247,28 +237,20 @@ func _update_layout() -> void:
 
 func _sync_from_profile() -> void:
 	if ProfileState != null:
-		_top.gearbox_mode = ProfileState.gearbox_mode
-		_hud_clean_mode = ProfileState.hud_clean_mode
+		_top.gearbox_mode = ProfileState.gearbox_mode; _hud_clean_mode = ProfileState.hud_clean_mode
 		_top.fuel_liters = clampf(ProfileState.get_bus_fuel_ratio(), 0.0, 1.0) * _top.max_fuel_liters
-	_actions.sync_from_profile()
-	_refresh_pip_mirror()
-	_update_layout()
-
+	_actions.sync_from_profile(); _refresh_pip_mirror(); _update_layout()
 func _clear_active_touches() -> void:
 	if _actions != null: _actions.clear_touches(_bus, _get_camera_rig())
 	if _steering != null: _steering.clear_inputs()
 	if _pedals != null: _pedals.clear_inputs()
-
 func _mark_static_dirty() -> void:
 	if _layout != null: _layout.static_dirty = true
 	if is_inside_tree(): queue_redraw()
-
 func _mark_dynamic_dirty() -> void:
 	if _layout != null: _layout.dynamic_dirty = true
 	if _dyn_canvas != null and is_instance_valid(_dyn_canvas) and _dyn_canvas.is_inside_tree(): _dyn_canvas.queue_redraw()
-
-func _mark_both_dirty() -> void:
-	_mark_static_dirty(); _mark_dynamic_dirty()
+func _mark_both_dirty() -> void: _mark_static_dirty(); _mark_dynamic_dirty()
 
 func _wire_signals(do_connect: bool) -> void:
 	if _top != null:
@@ -282,6 +264,7 @@ func _wire_signals(do_connect: bool) -> void:
 		["language_changed", _on_language_changed],
 		["request_seat_mirror_adjuster", open_seat_mirror_panel],
 		["route_waypoint_changed", _on_route_waypoint_changed],
+		["world_origin_rebased", _on_world_origin_rebased],
 	]:
 		var sig: String = str(pair[0])
 		var cb: Callable = pair[1] as Callable
@@ -386,6 +369,7 @@ func _on_settings_changed() -> void:
 func _on_route_waypoint_changed(active: bool, world_xz: Vector2, _dist_m: float, _lbl: String) -> void:
 	if _minimap != null: _minimap.set_waypoint(active, world_xz)
 	_mark_dynamic_dirty()
+func _on_world_origin_rebased(_delta: Vector3, total_offset: Vector3) -> void: set_world_origin_offset(total_offset)
 
 func _on_language_changed(_lang_code: String) -> void:
 	_minimap.refresh_zone_label()

@@ -218,13 +218,8 @@ func get_specs_summary() -> Dictionary:
 	return out
 
 func _zero_kinematic_state() -> void:
-	_prev_lin_vel = Vector3.ZERO
-	_prev_vel_y = 0.0
-	_vertical_accel_mps2 = 0.0
-	_g_lat = 0.0
-	_g_lon = 0.0
-	_speed_mps = 0.0
-	_speed_kmh = 0.0
+	_prev_lin_vel = Vector3.ZERO; _prev_vel_y = 0.0; _vertical_accel_mps2 = 0.0
+	_g_lat = 0.0; _g_lon = 0.0; _speed_mps = 0.0; _speed_kmh = 0.0
 
 func teleport_pose(target_xf: Transform3D) -> void:
 	global_transform = target_xf
@@ -237,30 +232,38 @@ func teleport_pose(target_xf: Transform3D) -> void:
 			PhysicsServer3D.body_set_state(body_rid, PhysicsServer3D.BODY_STATE_TRANSFORM, target_xf)
 			PhysicsServer3D.body_set_state(body_rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
 			PhysicsServer3D.body_set_state(body_rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-	_pending_pose_reset = true
-	_pending_pose_xf = target_xf
-	_pending_pose_ticks = 2
+	_pending_pose_reset = true; _pending_pose_xf = target_xf; _pending_pose_ticks = 2
 	_zero_kinematic_state()
-	_drv.reset_on_teleport()
-	_brk.reset_on_teleport()
-	_steer.reset_on_teleport()
-	_sus.reset_on_teleport()
-	_cd.reset_on_teleport()
-	_road.reset_odometer()
+	_drv.reset_on_teleport(); _brk.reset_on_teleport(); _steer.reset_on_teleport()
+	_sus.reset_on_teleport(); _cd.reset_on_teleport(); _road.reset_odometer()
 	_esc_active = false
 	_refresh_all_state()
 
 func rescue_upright(safe_xf: Transform3D) -> void:
-	_input_throttle = 0.0
-	_input_brake = 0.0
-	_input_steer = 0.0
-	_drv.reset_on_rescue()
-	_brk.reset_on_rescue()
-	_sus.reset_on_rescue()
-	_steer.reset_on_rescue()
-	_cd.reset_on_rescue()
+	_input_throttle = 0.0; _input_brake = 0.0; _input_steer = 0.0
+	_drv.reset_on_rescue(); _brk.reset_on_rescue(); _sus.reset_on_rescue()
+	_steer.reset_on_rescue(); _cd.reset_on_rescue()
 	teleport_pose(safe_xf)
 	_mark_drivetrain_dirty_and_emit()
+
+func apply_origin_shift(delta: Vector3) -> void:
+	if not delta.is_finite() or delta.length_squared() <= 1e-8: return
+	if is_inside_tree():
+		var next_xf: Transform3D = global_transform
+		next_xf.origin += delta
+		global_transform = next_xf
+		var body_rid: RID = get_rid()
+		if body_rid.is_valid():
+			PhysicsServer3D.body_set_state(body_rid, PhysicsServer3D.BODY_STATE_TRANSFORM, next_xf)
+	else:
+		transform.origin += delta
+	if _pending_pose_reset: _pending_pose_xf.origin += delta
+	if _cd != null: _cd.shift_origin(delta)
+	if _sus != null:
+		for i: int in range(WHEEL_COUNT):
+			if _sus.w_grounded[i]:
+				_sus.w_contact_pt[i] += delta
+				if i < _sus.wheel_states.size(): (_sus.wheel_states[i] as Dictionary)["contact_point"] = _sus.w_contact_pt[i]
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if _pending_pose_reset and _pending_pose_ticks > 0:

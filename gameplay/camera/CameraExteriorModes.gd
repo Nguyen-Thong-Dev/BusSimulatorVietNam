@@ -112,6 +112,22 @@ func mark_chase_dirty() -> void:
 	_chase_initialized = false
 
 
+func apply_origin_shift(delta: Vector3, active_cam: Camera3D = null) -> void:
+	if not delta.is_finite() or delta.length_squared() <= 1e-8:
+		return
+	if _chase_initialized:
+		_chase_pivot_y += delta.y
+	if _cin_flyby_initialized or _cin_flyby_anchor_world != Vector3.ZERO:
+		_cin_flyby_anchor_world += delta
+	if _cin_focus_initialized or _cin_focus_world != Vector3.ZERO:
+		_cin_focus_world += delta
+	if active_cam != null and is_instance_valid(active_cam):
+		if active_cam.is_inside_tree():
+			active_cam.global_position += delta
+		else:
+			active_cam.position += delta
+
+
 func reset_cinematic() -> void:
 	_cin_shot_idx = 0
 	_cin_shot_elapsed = 0.0

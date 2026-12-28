@@ -5,6 +5,7 @@ extends Node
 # Frozen API contract: docs/studio/contracts/core_events.md (ADR-0007).
 
 const _ContentRegistryScript := preload("res://core/registry/ContentRegistry.gd")
+const _SectorAssetCatalogScript := preload("res://world/map/SectorAssetCatalog.gd")
 
 var buses: Dictionary = {}
 var routes: Dictionary = {}
@@ -35,6 +36,7 @@ func reload_all() -> void:
 	routes = _registry.get_routes_catalog_dict()
 	economy = _registry.economy
 	traffic = _registry.traffic
+	_reload_sector_asset_catalog()
 	if EventBus != null and is_instance_valid(EventBus):
 		EventBus.content_registry_reloaded.emit()
 
@@ -91,6 +93,17 @@ func get_registry_summary() -> Dictionary:
 func _ensure_registry() -> void:
 	if _registry == null:
 		_registry = _ContentRegistryScript.new()
+
+
+func _reload_sector_asset_catalog() -> void:
+	var catalog_script: GDScript = _SectorAssetCatalogScript
+	if catalog_script == null:
+		return
+	for target_fn: String in ["reload_catalogs", "reload"]:
+		for method_info: Dictionary in catalog_script.get_script_method_list():
+			if str(method_info.get("name", "")) == target_fn:
+				catalog_script.call(target_fn)
+				return
 
 
 func _on_dlc_pack_status_changed(pack_id: String, status: int) -> void:

@@ -234,6 +234,8 @@ func set_world_origin_offset(off: Vector3) -> void:
 	world_origin_offset = off
 	if mat_markings is ShaderMaterial:
 		(mat_markings as ShaderMaterial).set_shader_parameter("world_origin_offset", world_origin_offset)
+	if mat_terrain is ShaderMaterial:
+		(mat_terrain as ShaderMaterial).set_shader_parameter("world_origin_offset", world_origin_offset)
 
 
 func get_wetness() -> float: return wetness
@@ -433,6 +435,7 @@ func _build_terrain_material(
 		sm.set_shader_parameter("quality_tier", quality_tier)
 		sm.set_shader_parameter("rock_uv_scale", 0.14)
 		sm.set_shader_parameter("ground_uv_scale", 0.09)
+		sm.set_shader_parameter("world_origin_offset", world_origin_offset)
 		return sm
 
 	var fb: StandardMaterial3D = StandardMaterial3D.new()

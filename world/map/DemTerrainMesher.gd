@@ -5,7 +5,7 @@ extends RefCounted
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
 const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; const NEAR_SUBDIV_DIST_M: float = 44.0; const NEAR_CHUNK_TILE_M: float = 550.0; const COLLISION_MAX_DIST_M: float = 135.0; const ELEV_APPROACH_THRESH_M: float = 1.35
 const ROAD_STAMP_MARGIN_M: float = 3.4; const ROAD_STAMP_TAPER_M: float = 16.0; const ROAD_STAMP_DROP_M: float = 0.08; const ROAD_VIS_SKIP_INSET_M: float = 1.2; const SCENIC_STEP_M: float = 6.0; const SCENIC_MARGIN_M: float = 2.4
-const SCENIC_TAPER_M: float = 8.0; const SCENIC_DROP_M: float = 0.08; const FLAT_PAD_DROP_M: float = 0.04; const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0; const HERO_PAD_RULES: Array = _Catalog.HERO_PAD_RULES
+const SCENIC_TAPER_M: float = 8.0; const SCENIC_DROP_M: float = 0.08; const FLAT_PAD_DROP_M: float = 0.04; const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0
 const HERO_PAD_DROP_M: float = 0.14; const HERO_PAD_TAPER_M: float = 22.0; const RIVER_BED_DEPTH_M: float = 2.4; const RIVER_BANK_TAPER_M: float = 16.0; const RIVER_SPLAT_BAND_M: float = 28.0; const DEFAULT_WATER_Y_M: float = 1.8
 const FAR_SKIRT_MARGIN_M: float = 2300.0; const FAR_SKIRT_STEP_M: float = 160.0; const FAR_CORE_SKIP_M: float = 105.0; const FAR_SKIRT_TILE_M: float = 1200.0; const COARSE_CELL_M: float = 540.0; const GND_CELL_M: float = 48.0
 var _nx: int = 0; var _nz: int = 0; var _rows_s_to_n: bool = true; var _has_dem: bool = false; var _x_min: float = 0.0; var _x_max: float = 1.0; var _z_min: float = 0.0; var _z_max: float = 1.0; var _water_y_m: float = DEFAULT_WATER_Y_M; var _heights: PackedFloat32Array = PackedFloat32Array()
@@ -380,7 +380,7 @@ func _parse_hero_pads(sector_data: Dictionary) -> void:
 		if not (hv is Dictionary): continue
 		var hd: Dictionary = hv as Dictionary; var kind: String = str(hd.get("asset_type", hd.get("asset", hd.get("id", "")))).to_lower(); var rad: float = float(hd.get("pad_radius_m", 0.0))
 		if not hd.has("pad_radius_m"):
-			for rule: Variant in _Catalog.HERO_PAD_RULES:
+			for rule: Variant in _Catalog.get_hero_pad_rules():
 				if kind.contains(str((rule as Array)[0])): rad = float((rule as Array)[1]); break
 		if rad <= 1.0: continue
 		var rp: Variant = hd.get("pos", null)

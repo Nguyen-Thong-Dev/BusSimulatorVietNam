@@ -20,11 +20,12 @@ uniform float wetness = 0.0;
 uniform int quality_tier = 2;
 uniform float rock_uv_scale = 0.14;
 uniform float ground_uv_scale = 0.09;
+uniform vec3 world_origin_offset = vec3(0.0);
 
 varying vec3 v_world_pos;
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin_offset;
 }
 
 void fragment() {

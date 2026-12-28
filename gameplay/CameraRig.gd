@@ -291,6 +291,25 @@ func sync_immediate() -> void:
 	if _reverse != null:
 		_reverse.update_reverse(_physics.global_transform, true)
 
+func apply_origin_shift(delta: Vector3) -> void:
+	if not delta.is_finite() or delta.length_squared() <= 1e-8:
+		return
+	if _exterior != null:
+		_exterior.apply_origin_shift(delta, _main_camera)
+	else:
+		_shift_camera_node(_main_camera, delta)
+	_shift_camera_node(get_node_or_null("MirrorViewport_L/MirrorCam_L") as Camera3D, delta)
+	_shift_camera_node(get_node_or_null("MirrorViewport_R/MirrorCam_R") as Camera3D, delta)
+	_shift_camera_node(get_node_or_null("ReverseViewport/ReverseCam") as Camera3D, delta)
+
+func _shift_camera_node(cam: Camera3D, delta: Vector3) -> void:
+	if cam == null or not is_instance_valid(cam):
+		return
+	if cam.is_inside_tree():
+		cam.global_position += delta
+	else:
+		cam.position += delta
+
 # ---------------------------------------------------------------------------
 # Per-Frame Update (Zero Heap Allocations)
 # ---------------------------------------------------------------------------

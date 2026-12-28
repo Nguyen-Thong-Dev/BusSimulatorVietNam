@@ -58,6 +58,42 @@ VALID_MODES = ("mobile", "desktop-qa")
 
 PACK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+ROUTE_PREFIX_RE = re.compile(r"(?:^|_)(rt\d+)(?:_|$)", re.IGNORECASE)
+
+
+def is_world_vn_asset_path(low_norm_path: str) -> bool:
+    return low_norm_path.startswith("assets/world_vn/") or low_norm_path.startswith("assets/world_vn_")
+
+
+def normalize_depends_on(raw_deps, self_pack_id: str = "") -> list:
+    """Validate and deduplicate a depends_on pack-ID list, rejecting invalid IDs or self-dependency."""
+    if not isinstance(raw_deps, list):
+        raise ValueError("depends_on must be a list of pack IDs")
+    clean = []
+    seen = set()
+    for item in raw_deps:
+        if not isinstance(item, str):
+            raise ValueError(f"depends_on entry must be a string, got {type(item).__name__}")
+        dep_id = validate_pack_id(item)
+        if dep_id != item:
+            raise ValueError(f"depends_on entry has leading/trailing whitespace: {item!r}")
+        if self_pack_id and dep_id == self_pack_id:
+            raise ValueError(f"Pack '{self_pack_id}' cannot depend on itself")
+        if dep_id not in seen:
+            seen.add(dep_id)
+            clean.append(dep_id)
+    return clean
+
+
+def parse_depends_on_arg(raw_arg, self_pack_id: str = ""):
+    """Parse optional CLI --depends-on comma-separated string. Returns None when omitted."""
+    if raw_arg is None:
+        return None
+    stripped = raw_arg.strip()
+    if not stripped:
+        return []
+    tokens = [tok.strip() for tok in stripped.split(",")]
+    return normalize_depends_on(tokens, self_pack_id=self_pack_id)
 
 
 def normalize_pck_vpath(vpath: str) -> str:
@@ -88,7 +124,7 @@ def classify_pck_entry(vpath: str) -> str:
         return "data_json"
     if low.endswith(".glb"):
         return "raw_glb"
-    if low.startswith("assets/world_vn/") and any(low.endswith(ext) for ext in RAW_TEX_EXTS):
+    if is_world_vn_asset_path(low) and any(low.endswith(ext) for ext in RAW_TEX_EXTS):
         return "raw_tex"
     return "other"
 
@@ -619,7 +655,7 @@ def verify_pck_file(pck_path: str, verify_mobile_only: bool = False) -> tuple:
                     errors.append(f"[VERIFY_MOBILE] Raw source .glb with sibling .glb.import inside mobile-only .pck: {vpath}")
                     mobile_errors += 1
                 elif (
-                    norm_low.startswith("assets/world_vn/")
+                    is_world_vn_asset_path(norm_low)
                     and any(norm_low.endswith(ext) for ext in RAW_TEX_EXTS)
                     and (norm_low + ".import") in norm_entry_set
                 ):
@@ -680,6 +716,7 @@ def validate_manifest_file(manifest_path: str) -> tuple:
         errors.append("[MANIFEST] packs must be a JSON array")
     else:
         seen = set()
+        seen_route_keys = {}
         for idx, p in enumerate(packs):
             if not isinstance(p, dict):
                 errors.append(f"[MANIFEST] packs[{idx}] must be an object")
@@ -690,12 +727,33 @@ def validate_manifest_file(manifest_path: str) -> tuple:
             elif pid in seen:
                 errors.append(f"[MANIFEST] duplicate pack id: {pid}")
             seen.add(pid)
+            kind = str(p.get("kind", "")).strip().lower()
+            if kind == "route" and pid:
+                rm = ROUTE_PREFIX_RE.search(pid)
+                rkey = rm.group(1).lower() if rm else pid.lower()
+                if rkey in seen_route_keys and seen_route_keys[rkey] != pid:
+                    errors.append(
+                        f"[MANIFEST] 1-route-1-pack violation: route '{rkey}' has multiple route packs "
+                        f"('{seen_route_keys[rkey]}' and '{pid}')"
+                    )
+                else:
+                    seen_route_keys[rkey] = pid
             pb = p.get("bytes")
             if not isinstance(pb, int) or pb <= 0 or pb >= MAX_PACK_BYTES:
                 errors.append(f"[MANIFEST] pack '{pid}' bytes invalid: {pb!r}")
             sha = str(p.get("sha256", ""))
             if not SHA256_RE.match(sha):
                 errors.append(f"[MANIFEST] pack '{pid}' sha256 invalid: {sha!r}")
+            if "depends_on" in p:
+                raw_deps = p.get("depends_on")
+                if not isinstance(raw_deps, list):
+                    errors.append(f"[MANIFEST] pack '{pid}' depends_on must be a JSON array")
+                else:
+                    for dep in raw_deps:
+                        if not isinstance(dep, str) or not PACK_ID_RE.match(dep):
+                            errors.append(f"[MANIFEST] pack '{pid}' invalid depends_on id: {dep!r}")
+                        elif dep == pid:
+                            errors.append(f"[MANIFEST] pack '{pid}' cannot depend on itself")
 
     return data, errors
 
@@ -734,6 +792,12 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
     for rec in built_records:
         pid = rec["id"]
         prev = existing_by_id.get(pid, {})
+        raw_deps = rec.get("depends_on")
+        if raw_deps is not None:
+            clean_deps = normalize_depends_on(raw_deps, self_pack_id=pid)
+        else:
+            prev_deps = prev.get("depends_on")
+            clean_deps = normalize_depends_on(prev_deps, self_pack_id=pid) if isinstance(prev_deps, list) else []
         existing_by_id[pid] = {
             "id": pid,
             "kind": rec.get("kind") or prev.get("kind") or infer_pack_kind(pid),
@@ -745,6 +809,7 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
             "url_stage_b": rec.get("url_stage_b") if rec.get("url_stage_b") is not None else prev.get("url_stage_b", ""),
             "title_vi": rec.get("title_vi") or prev.get("title_vi") or pid,
             "title_en": rec.get("title_en") or prev.get("title_en") or pid,
+            "depends_on": clean_deps,
         }
 
     manifest["packs"] = [existing_by_id[k] for k in sorted(existing_by_id.keys())]
@@ -815,6 +880,11 @@ def parse_args(argv: list) -> argparse.Namespace:
     parser.add_argument("--url-stage-b", default=None, help="Stage B download URL for manifest update")
     parser.add_argument("--title-vi", default="", help="Vietnamese display title for manifest update")
     parser.add_argument("--title-en", default="", help="English display title for manifest update")
+    parser.add_argument(
+        "--depends-on",
+        default=None,
+        help="Optional comma-separated pack IDs this pack depends on (default [] for new packs; preserves existing if omitted)",
+    )
     parser.add_argument("--validate-only", action="store_true", help="Validate Asset-Only Gate, size cap, and manifest only")
     parser.add_argument("--dry-run", action="store_true", help="Validate and report projected sizes without writing files")
     parser.add_argument("--use-godot", action="store_true", help="Pack using guarded Godot PCKPacker instead of Python v2 writer")
@@ -832,6 +902,12 @@ def main(argv: list = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.build_route_pck:
+        target_pack_id = args.pack_id or f"pack_{args.build_route_pck.strip()}"
+        try:
+            parsed_deps = parse_depends_on_arg(args.depends_on, self_pack_id=target_pack_id)
+        except ValueError as exc:
+            print(f"[FAIL] Invalid --depends-on: {exc}")
+            return 1
         try:
             res = build_route_pck_via_godot(
                 args.build_route_pck,
@@ -856,6 +932,7 @@ def main(argv: list = None) -> int:
             "url_stage_b": args.url_stage_b,
             "title_vi": args.title_vi,
             "title_en": args.title_en,
+            "depends_on": parsed_deps,
         }
         if args.update_manifest:
             update_manifest_atomic(args.manifest, [rec])
@@ -940,6 +1017,12 @@ def main(argv: list = None) -> int:
             errors.append(f"[BUILD] Failed building pack '{pid}': {exc}")
             continue
 
+        try:
+            parsed_deps = parse_depends_on_arg(args.depends_on, self_pack_id=pid)
+        except ValueError as exc:
+            errors.append(f"[DLC] Invalid --depends-on for pack '{pid}': {exc}")
+            continue
+
         rec = {
             "id": pid,
             "kind": args.kind or infer_pack_kind(pid),
@@ -953,6 +1036,7 @@ def main(argv: list = None) -> int:
             "url_stage_b": args.url_stage_b,
             "title_vi": args.title_vi,
             "title_en": args.title_en,
+            "depends_on": parsed_deps,
         }
         built_records.append(rec)
         print(

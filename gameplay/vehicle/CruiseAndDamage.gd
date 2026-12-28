@@ -282,6 +282,13 @@ func update_blinker_auto_cancel(turn_dir: int, smooth_steer: float, enabled: boo
 	return false
 
 
+func shift_origin(delta: Vector3) -> void:
+	if not delta.is_finite() or delta.length_squared() <= 1e-8:
+		return
+	if (_pending_impact_mps > 0.0 or _pending_impact_pos != Vector3.ZERO) and _pending_impact_pos.is_finite():
+		_pending_impact_pos += delta
+
+
 func reset_on_teleport() -> void:
 	disengage_cruise()
 	_blinker_armed_dir = 0

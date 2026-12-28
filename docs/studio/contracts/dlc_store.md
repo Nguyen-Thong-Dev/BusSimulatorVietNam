@@ -1,6 +1,6 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.2.6` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **Active Version:** `0.2.9` | **Owners:** `eng-platform-devops`, `ld-route-designer`
 > **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.0`
 
 ---
@@ -27,10 +27,11 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - Streaming download chunk size: `65,536` bytes (`64 KiB`) written directly to `user://dlc_tmp/<pack_id>.pck.part` (prevents iOS JetSam RAM OOM).
   - Integrity verification: chunked `1,048,576`-byte (`1 MiB`) `SHA-256` verification before atomic rename to `user://dlc/<pack_id>.pck`.
   - Free-space check: require `>= 1.25x` pack size available before starting download.
-- **Content-Granular Pack Strategy:**
-  - **Route Packs:** One `.pck` per major expansion route (`pack_rt01_dalat.pck`, `pack_rt02_mientay.pck`, `pack_rt03_haivan.pck`, `pack_rt04_bacnam.pck`).
+- **Content-Granular Pack Strategy (`1 Route = 1 Self-Contained Pack` — Locked `v0.2.9`):**
+  - **Route Packs:** Strictly one self-contained `.pck` per major expansion route (`pack_rt01_saigon_dalat.pck`, `pack_rt02_mientay.pck`, `pack_rt03_haivan.pck`, `pack_rt04_bacnam.pck`). Each route pack bundles `res://data/route_manifests/<route_id>.json`, `res://data/routes/<route_id>/*`, `res://assets/routes_baked/<route_id>/*`, its Data-Driven catalog `res://data/world_catalogs/<route_prefix>_*.json` (e.g. `rt01_world_vn.json`), shared `res://assets/world_vn/*`, and optional route-scoped `res://assets/world_vn_<route_prefix>/*` (enforced by `static_audit.py` + `build_dlc_packs.py`).
   - **Fleet Packs:** Expansion coach groups (`pack_fleet_vip_limo.pck`, `pack_fleet_provincial.pck`).
   - **Optional HD Media Packs:** High-definition audio or optional regional prop/skin packs (`pack_audio_hd.pck`).
+  - **Forward-Compatible Dependencies:** Each pack entry in `dlc_manifest.json` supports optional `"depends_on": Array[String]` (default `[]` for 1-route-1-pack self-containment), validated by `DlcManifestLoader.gd` so future Stage B packs can declare pack prerequisites without breaking schema v1.
 - **Shipped `DLCManager` Public API (`v0.1.17` Implementation):**
   - `fetch_manifest(url_override: String = "") -> void` (offline-safe fallback to bundled `dlc_manifest.json`)
   - `list_packs() -> Array[Dictionary]`
@@ -66,7 +67,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   "packs": []
 }
 ```
-Each pack entry in `"packs"` (`v0.4.0+`) requires: `id`, `kind` (`"route" | "fleet" | "media"`), `version`, `min_base_version`, `bytes`, `sha256`, `url_stage_a` (GitHub Releases / CDN), `url_stage_b` (Apple ODR / Play Asset Delivery / CDN), `title_vi`, `title_en`.
+Each pack entry in `"packs"` requires: `id`, `kind` (`"route" | "fleet" | "media"`), `version`, `min_base_version`, `bytes`, `sha256`, `url_stage_a` (GitHub Releases / CDN), `url_stage_b` (Apple ODR / Play Asset Delivery / CDN), `title_vi`, `title_en`, and optional `depends_on` (`Array[String]`, default `[]`).
 
 ---
 

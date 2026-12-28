@@ -20,6 +20,7 @@ var _zone_meta: Dictionary = {}
 var route_progress_ratio: float = 0.0
 var waypoint_active: bool = false
 var waypoint_xz: Vector2 = Vector2.ZERO
+var route_world_offset: Vector3 = Vector3.ZERO
 
 
 func cleanup() -> void:
@@ -29,6 +30,11 @@ func cleanup() -> void:
 	loaded_route_id = ""
 	waypoint_active = false
 	waypoint_xz = Vector2.ZERO
+	route_world_offset = Vector3.ZERO
+
+
+func set_world_origin_offset(offset: Vector3) -> void:
+	route_world_offset = offset if offset.is_finite() else Vector3.ZERO
 
 
 func set_waypoint(active: bool, world_xz: Vector2) -> void:
@@ -210,7 +216,7 @@ func sample_quantized_pose(bus_phys: Node3D) -> Vector4i:
 	var qz: int = 0
 	var qyaw: int = 0
 	if bus_phys != null and is_instance_valid(bus_phys):
-		var bp: Vector3 = bus_phys.global_position
+		var bp: Vector3 = bus_phys.global_position + route_world_offset
 		var bf: Vector3 = -bus_phys.global_transform.basis.z
 		qx = int(round(bp.x * 2.0))
 		qz = int(round(bp.z * 2.0))
@@ -251,7 +257,7 @@ func push_dynamic_vectors(
 	var bus_xz: Vector2 = Vector2.ZERO
 	var fwd_xz: Vector2 = Vector2(0.0, -1.0)
 	if bus_phys != null and is_instance_valid(bus_phys):
-		var bp: Vector3 = bus_phys.global_position
+		var bp: Vector3 = bus_phys.global_position + route_world_offset
 		bus_xz = Vector2(bp.x, bp.z)
 		var bf: Vector3 = -bus_phys.global_transform.basis.z
 		var f2: Vector2 = Vector2(bf.x, bf.z)

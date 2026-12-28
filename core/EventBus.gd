@@ -48,6 +48,7 @@ signal route_completed(route_id: String, summary: Dictionary)
 
 # --- Real-World Map Streaming & Field POI Interactivity (v0.2.0 — ADR-0008) ---
 signal world_sector_changed(route_id: String, sector_id: String, loaded_sectors: PackedStringArray)
+signal world_origin_rebased(delta: Vector3, total_offset: Vector3)
 signal field_interact_available(active: bool, info: Dictionary)
 signal field_interact_requested(trigger_id: String, kind: String)
 signal field_interact_completed(trigger_id: String, kind: String, summary: Dictionary)

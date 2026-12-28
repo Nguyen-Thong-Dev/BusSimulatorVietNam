@@ -53,6 +53,11 @@ func notify_teleport(new_pos: Vector3) -> void:
 	_has_last_pos = true
 
 
+func shift_origin(delta: Vector3) -> void:
+	if _has_last_pos and delta.is_finite():
+		_last_pos += delta
+
+
 func step(
 	dt: float,
 	bus_pos: Vector3,

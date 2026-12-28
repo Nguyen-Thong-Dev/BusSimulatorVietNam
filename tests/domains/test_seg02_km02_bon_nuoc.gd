@@ -163,8 +163,9 @@ func _run_check_1_manifest(dc: Node, seg2: Dictionary) -> void:
 func _audit_km02_catalog_glbs() -> Array:
 	var missing: Array[String] = []
 	var bad_load: Array[String] = []
+	var cat_map: Dictionary = _Catalog.get_asset_catalog()
 	for k: String in NEW_KM02_GLBS:
-		var p: String = str(_Catalog.ASSET_CATALOG.get(k, "")).strip_edges()
+		var p: String = str(cat_map.get(k, "")).strip_edges()
 		if p.is_empty() or not ResourceLoader.exists(p):
 			missing.append(k)
 			continue
@@ -178,7 +179,7 @@ func _audit_km02_catalog_glbs() -> Array:
 			inst.free()
 		if sc <= 0:
 			bad_load.append(k)
-	return [_Catalog.ASSET_CATALOG.size() == 169 and missing.is_empty() and bad_load.is_empty(), missing, bad_load]
+	return [cat_map.size() == 169 and missing.is_empty() and bad_load.is_empty(), missing, bad_load]
 
 
 static func _sweep_km02_dem_pokes(space: PhysicsDirectSpaceState3D, ws: Node, rg: RefCounted) -> int:
@@ -409,7 +410,7 @@ func _run_suite() -> void:
 	_check(
 		"Check 2: +8 Km 02 GLBs instantiable (169/169) & prop_vn_gantry_bon_nuoc_qcvn >=6.4m clearance at +/-5m (s=7865m)",
 		bool(cat_res[0]) and gantry_clear_ok,
-		"cat=%d miss=%s bad=%s gantry_hits=%d" % [_Catalog.ASSET_CATALOG.size(), str(cat_res[1]), str(cat_res[2]), gantry_hits]
+		"cat=%d miss=%s bad=%s gantry_hits=%d" % [_Catalog.get_asset_catalog().size(), str(cat_res[1]), str(cat_res[2]), gantry_hits]
 	)
 	for _tf2: int in range(2):
 		await process_frame

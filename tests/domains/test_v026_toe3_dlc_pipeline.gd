@@ -108,7 +108,7 @@ static func _color_key(c: Color) -> String:
 
 
 func _run_check_1_catalog_and_assets() -> void:
-	var cat: Dictionary = _Catalog.ASSET_CATALOG
+	var cat: Dictionary = _Catalog.get_asset_catalog()
 	var missing_keys: Array[String] = []; var failed_loads: Array[String] = []
 	for k_v: Variant in EXPECTED_TOE3_GLBS.keys():
 		var k: String = str(k_v); var exp_path: String = str(EXPECTED_TOE3_GLBS[k])
@@ -121,15 +121,17 @@ func _run_check_1_catalog_and_assets() -> void:
 		if inst != null: inst.free()
 		if surfs <= 0: failed_loads.append("%s(0_surfs)" % k)
 
+	var bldg_kw: PackedStringArray = _Catalog.get_building_keywords()
+	var nocol_kw: PackedStringArray = _Catalog.get_no_collider_keywords()
 	var kw_ok: bool = (
-		_Catalog.BUILDING_KEYWORDS.has("kit_toe3")
-		and _Catalog.NO_COLLIDER_KEYWORDS.has("kit_toe3_awning_corrugated")
-		and _Catalog.NO_COLLIDER_KEYWORDS.has("kit_toe3_balcony_rail")
-		and _Catalog.NO_COLLIDER_KEYWORDS.has("kit_toe3_roof_tin_gable")
-		and not _Catalog.NO_COLLIDER_KEYWORDS.has("kit_toe3_facade_wall_4m")
+		bldg_kw.has("kit_toe3")
+		and nocol_kw.has("kit_toe3_awning_corrugated")
+		and nocol_kw.has("kit_toe3_balcony_rail")
+		and nocol_kw.has("kit_toe3_roof_tin_gable")
+		and not nocol_kw.has("kit_toe3_facade_wall_4m")
 	)
 	var vis_kit_ok: bool = false; var vis_tree_ok: bool = false
-	for ov_v: Variant in _Catalog.VIS_RANGE_OVERRIDES:
+	for ov_v: Variant in _Catalog.get_vis_range_overrides():
 		var ov: Array = ov_v as Array
 		if str(ov[0]) == "kit_toe3_" and is_equal_approx(float(ov[1]), 300.0): vis_kit_ok = true
 		elif str(ov[0]) == "tree_vn_toe3_spherical_canopy" and is_equal_approx(float(ov[1]), 290.0): vis_tree_ok = true
@@ -299,7 +301,7 @@ func _run_check_5_dlc_contract() -> void:
 			var rver: String = str(rt01.get("version", ""))
 			manifest_ok = (
 				bool(md.get("asset_only", false)) and not rt01.is_empty()
-				and (rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
+				and (rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
 				and sha.length() == 64 and bsz > 0 and bsz <= max_b
 				and str(rt01.get("url_stage_a", "")).begins_with("https://")
 			)

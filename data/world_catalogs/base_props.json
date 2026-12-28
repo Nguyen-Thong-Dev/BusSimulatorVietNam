@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "catalog_id": "base_props",
+  "priority": 0,
+  "asset_catalog": {},
+  "hero_glb_map": {},
+  "batch_glb_map": {
+    "utility_pole": "res://assets/world_vn/props/prop_vn_utility_pole.glb",
+    "roadwork_barrier": "res://assets/world_vn/props/prop_vn_roadwork_barrier.glb",
+    "prop_palm_tree": "res://assets/models/props/prop_palm_tree.glb",
+    "palm_tree": "res://assets/models/props/prop_palm_tree.glb",
+    "street_lamp": "res://assets/models/props/prop_street_lamp.glb",
+    "slalom_cone": "res://assets/models/props/prop_slalom_cone.glb",
+    "qcvn_sign_curve": "res://assets/models/props/prop_qcvn_sign_curve.glb",
+    "qcvn_sign_steep": "res://assets/models/props/prop_qcvn_sign_steep.glb"
+  },
+  "hero_pad_rules": [],
+  "building_keywords": [],
+  "no_collider_keywords": [],
+  "batch_skip_collider_keywords": [],
+  "bridge_river_vis_keywords": [],
+  "vis_range_overrides": [],
+  "vis_range_hero_rules": [],
+  "vis_range_batch_rules": [],
+  "custom_box_colliders": [],
+  "custom_cyl_colliders": [],
+  "hero_aabb_box_specs": [],
+  "hero_lamp_rules": []
+}
