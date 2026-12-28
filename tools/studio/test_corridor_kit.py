@@ -51,7 +51,6 @@ from corridor_kit import (  # noqa: E402
     validate_sector_payload,
     verify_qcvn_traffic_lights,
 )
-from scouting_v6 import archive_streetview as sv_arch  # noqa: E402
 import run_tests as ci_run_tests  # noqa: E402
 
 _PASSED = 0
