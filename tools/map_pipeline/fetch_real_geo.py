@@ -161,6 +161,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_02b_tamhiep_daugiay_km05": {
+        "title": "Seg 02b Km 05: QL.1A Trang Bom / BOT -> 2-Level Nga Tu Dau Giay -> QL.20 North (s=11250..13000m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [10.9360, 107.1305, 10.9525, 107.1465],
+        # Same route origin as seg_01 / seg_02 / seg_02b for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_11250",
+            "s_m": 11250.0,
+            "pos": [6801.66, 27.0, -8142.425],
+            "yaw_rad": -0.8689,
+        },
+        # Selective-compression Stage A real-world trace: QL.1A West approach -> 2-level Nga Tu Dau Giay (10.941446, 107.139795) -> QL.20 North toward Da Lat (~1.72 km)
+        "trace_start": [10.94280, 107.13250],
+        "trace_end": [10.94950, 107.14150],
+        "river_water_y_m": 1.8,
+        "bridge_clearance_m": 9.8,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

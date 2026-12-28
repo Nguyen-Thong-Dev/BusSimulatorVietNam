@@ -326,6 +326,12 @@ EXPECTED_GLBS = {
     "heroes/hero_amata_admin_tower.glb":                 {"max_tris": 2800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 12},
     "heroes/hero_amata_qcvn_gantry.glb":                 {"max_tris": 1600, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 12},
     "heroes/hero_honai_garage_bay.glb":                  {"max_tris": 2400, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 12},
+
+    # --- v0.2.13 seg_02b_tamhiep_daugiay KM 05 (BOT TRANG BOM & DAU GIAY) REV 6.1/6.2 HEROES: 4 NEW GLBs (+0 PBRs) ---
+    "heroes/hero_bot_trangbom_plaza.glb":                {"max_tris": 3800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
+    "heroes/hero_daugiay_roundabout_island.glb":         {"max_tris": 2800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
+    "heroes/hero_daugiay_qcvn_gantry.glb":               {"max_tris": 1800, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
+    "heroes/hero_tram_dung_dau_giay.glb":                {"max_tris": 3200, "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 13},
 }
 
 
@@ -822,7 +828,7 @@ def main() -> int:
     if est_vram_mb > 30.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 30.00 MB budget!")
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 5 seg_02b Km 03 + 4 seg_02b Km 04 Heroes) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic GLBs (24 S1 + 28 S2 + 28 S3 + 27 S4 + 26 S5 + 8 Urban + 6 Port/Bridge + 5 TOE3 + 17 seg_02 Km 01-02 + 2 Rev 6.2 Belt 2-3 + 5 seg_02b Km 03 + 4 seg_02b Km 04 + 4 seg_02b Km 05 Heroes) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -847,6 +853,8 @@ def main() -> int:
     s11_tris = 0
     s12_bytes = 0
     s12_tris = 0
+    s13_bytes = 0
+    s13_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -894,6 +902,9 @@ def main() -> int:
         elif spec.get("stage") == 12:
             s12_bytes += fsize
             s12_tris += tris
+        elif spec.get("stage") == 13:
+            s13_bytes += fsize
+            s13_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1342,6 +1353,47 @@ def main() -> int:
             if min_clear < 5.30:
                 errors.append(f"[CLEAR] Ho Nai Garage Bay overhead clearance {min_clear:.2f}m < 5.30m")
             extra_note += f" | bay_W=9.2m clear_H={min_clear:.2f}m"
+        # --- v0.2.13 seg_02b KM 05 (BOT TRANG BOM & DAU GIAY) STRICT CLEARANCE & HEIGHT-CAP CHECKS ---
+        elif rel == "heroes/hero_bot_trangbom_plaza.glb":
+            # Verify ALL 4 wide 4.30m drive-through lanes centered at X = -8.55, -2.85, +2.85, +8.55m (+/-2.10m clear!)
+            lane_centers = (-8.55, -2.85, 2.85, 8.55)
+            min_lane_clear = 999.0
+            for lc in lane_centers:
+                blockers = [p for p in pts if abs(p[0] - lc) <= 2.10 and p[1] < 5.65]
+                over = [p[1] for p in pts if abs(p[0] - lc) <= 2.10]
+                lc_clear = min(over) if over else 0.0
+                if blockers:
+                    errors.append(f"[CLEAR] BOT Trang Bom lane X={lc:+.2f} (+/-2.10m) Y<5.65 obstructed by {len(blockers)} verts!")
+                if lc_clear < 5.65:
+                    errors.append(f"[CLEAR] BOT Trang Bom lane X={lc:+.2f} overhead clearance {lc_clear:.2f}m < 5.65m")
+                min_lane_clear = min(min_lane_clear, lc_clear)
+            extra_note += f" | 4x4.30m_lanes clear_H={min_lane_clear:.2f}m"
+        elif rel == "heroes/hero_daugiay_roundabout_island.glb":
+            diam_x = ax[1] - ax[0]
+            diam_z = az[1] - az[0]
+            if abs(diam_x - 31.00) > 0.30 or abs(diam_z - 31.00) > 0.30:
+                errors.append(f"[ROUNDABOUT] Dau Giay Island diameter {diam_x:.2f}x{diam_z:.2f}m != 31.00m (R=15.5m)")
+            if ay[1] > 4.20:
+                errors.append(f"[CLEAR] Dau Giay Roundabout Island maxY={ay[1]:.2f}m > 4.20m bridge soffit cap!")
+            extra_note += f" | R={0.5*diam_x:.2f}m maxY={ay[1]:.2f}m<=4.20m"
+        elif rel == "heroes/hero_daugiay_qcvn_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 12.20 and p[1] < 6.50]
+            over = [p[1] for p in pts if abs(p[0]) <= 12.20]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Dau Giay QCVN Gantry 6-lane span |X|<=12.20 Y<6.50 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.50:
+                errors.append(f"[CLEAR] Dau Giay QCVN Gantry overhead clearance {min_clear:.2f}m < 6.50m")
+            extra_note += f" | span_W={ax[1]-ax[0]:.1f}m clear_W>=24.4m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tram_dung_dau_giay.glb":
+            blockers = [p for p in pts if (-5.10 <= p[0] <= 5.10) and 0.05 < p[1] < 5.45]
+            over = [p[1] for p in pts if (-5.10 <= p[0] <= 5.10) and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tram Dung Dau Giay coach bay X in [-5.1..+5.1] 0.05<Y<5.45 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.45:
+                errors.append(f"[CLEAR] Tram Dung Dau Giay coach canopy clearance {min_clear:.2f}m < 5.45m")
+            extra_note += f" | bay_W>=10.2m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1377,7 +1429,8 @@ def main() -> int:
     s10_mb = s10_bytes / (1024.0 * 1024.0)
     s11_mb = s11_bytes / (1024.0 * 1024.0)
     s12_mb = s12_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11-v0.2.12 seg_02b Km 03-04 Payload Summary ===")
+    s13_mb = s13_bytes / (1024.0 * 1024.0)
+    print("\n=== 3. Total Stage 1..5 + v0.2.2 + v0.2.6 TOE3 + v0.2.7-v0.2.8 seg_02 + v0.2.10 Rev 6.2 + v0.2.11-v0.2.13 seg_02b Km 03-05 Payload Summary ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 30.00 MB) | "
         f"{len(EXPECTED_GLBS)} GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -1392,6 +1445,7 @@ def main() -> int:
         f"v0.2.10 Rev 6.2 Belt 2-3 2 GLBs: {s10_mb:.2f} MB <= 0.40 MB ({s10_tris:,d} tris <= 460) | "
         f"v0.2.11 seg_02b Km 03 5 Heroes: {s11_mb:.2f} MB <= 1.50 MB ({s11_tris:,d} tris <= 16,300) | "
         f"v0.2.12 seg_02b Km 04 4 Heroes: {s12_mb:.2f} MB <= 1.20 MB ({s12_tris:,d} tris <= 9,400) | "
+        f"v0.2.13 seg_02b Km 05 4 Heroes: {s13_mb:.2f} MB <= 1.50 MB ({s13_tris:,d} tris <= 11,600) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 30.00 MB)"
     )
     if s2_tris > 18000:
@@ -1438,6 +1492,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.12 seg_02b Km 04 4 Heroes total {s12_tris:,d} tris exceeds 9,400 cap!")
     if s12_mb > 1.20:
         errors.append(f"[SIZE] v0.2.12 seg_02b Km 04 4 Heroes disk {s12_mb:.2f} MB exceeds 1.20 MB cap!")
+    if s13_tris > 11600:
+        errors.append(f"[POLY] v0.2.13 seg_02b Km 05 4 Heroes total {s13_tris:,d} tris exceeds 11,600 cap!")
+    if s13_mb > 1.50:
+        errors.append(f"[SIZE] v0.2.13 seg_02b Km 05 4 Heroes disk {s13_mb:.2f} MB exceeds 1.50 MB cap!")
     if glb_mb > 16.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 16.00 MB cap!")
     if total_mb > 30.00:

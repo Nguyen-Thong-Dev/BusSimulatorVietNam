@@ -392,9 +392,9 @@ func _run_suite() -> void:
 			if _grounded_count(phys) != 4 or phys.global_transform.basis.y.y < 0.99 or float(phys.call("get_integrity_ratio")) < 0.999: loops_ok = false
 
 		var tot_len_c3: float = float(ws.call("get_route_total_length"))
-		var ta_edge_id: String = "km04_seg02b_turnaround_loop" if tot_len_c3 > 10500.0 else ("km03_seg02b_turnaround_loop" if tot_len_c3 > 9000.0 else "km02_seg02_turnaround_loop")
-		var ta_exp_zone: String = "cua_ngo_ho_nai" if tot_len_c3 > 10500.0 else ("cau_suoi_linh" if tot_len_c3 > 9000.0 else "nga_tu_bon_nuoc")
-		var ta_exp_id: String = "turnaround_seg02b_km04" if tot_len_c3 > 10500.0 else ("turnaround_seg02b_km03" if tot_len_c3 > 9000.0 else "turnaround_seg02_km02")
+		var ta_edge_id: String = "km05_seg02b_turnaround_loop" if tot_len_c3 > 12000.0 else ("km04_seg02b_turnaround_loop" if tot_len_c3 > 10500.0 else ("km03_seg02b_turnaround_loop" if tot_len_c3 > 9000.0 else "km02_seg02_turnaround_loop"))
+		var ta_exp_zone: String = "ql20_dau_giay" if tot_len_c3 > 12000.0 else ("cua_ngo_ho_nai" if tot_len_c3 > 10500.0 else ("cau_suoi_linh" if tot_len_c3 > 9000.0 else "nga_tu_bon_nuoc"))
+		var ta_exp_id: String = "turnaround_seg02b_km05" if tot_len_c3 > 12000.0 else ("turnaround_seg02b_km04" if tot_len_c3 > 10500.0 else ("turnaround_seg02b_km03" if tot_len_c3 > 9000.0 else "turnaround_seg02_km02"))
 		var ta_mid: Dictionary = rg.call("sample_edge_frame", ta_edge_id, float(rg.call("get_edge_length", ta_edge_id)) * 0.5) as Dictionary
 		var ta_mid_xf: Transform3D = _make_frame_xf(ta_mid, 0.0); ta_mid_xf.origin -= ws.call("get_route_world_offset") as Vector3
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, ta_mid_xf, 18)
@@ -411,7 +411,7 @@ func _run_suite() -> void:
 	var c4_ok: bool = false; var c4_diag: String = "missing Main/FieldInteract"
 	if main_inst != null and fic != null and bus_ctrl != null and phys != null:
 		var tot_len_c4: float = float(ws.call("get_route_total_length"))
-		var ta_exp_id4: String = "turnaround_seg02b_km04" if tot_len_c4 > 10500.0 else ("turnaround_seg02b_km03" if tot_len_c4 > 9000.0 else "turnaround_seg02_km02")
+		var ta_exp_id4: String = "turnaround_seg02b_km05" if tot_len_c4 > 12000.0 else ("turnaround_seg02b_km04" if tot_len_c4 > 10500.0 else ("turnaround_seg02b_km03" if tot_len_c4 > 9000.0 else "turnaround_seg02_km02"))
 		main_inst.set_process(false); var prev_fic_off: Vector3 = fic.call("get_world_origin_offset") as Vector3
 		var test_off: Vector3 = Vector3(4000.0, 0.0, -3000.0)
 		fic.call("set_world_origin_offset", test_off)

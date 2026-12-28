@@ -22,7 +22,7 @@ const COLOR_DONE_PULSE: Color = Color(0.36, 1.08, 0.82, 0.95)
 
 const HINT_STOP_PARK_VI: String = "Dừng hẳn & kéo phanh tay (P) để điểm danh / nghỉ (+6h)"
 const HINT_STOP_PARK_EN: String = "Stop & set Park Brake (P) to check in / rest (+6h)"
-const HINT_READY_VI: String = "Sẵn sàng điểm danh & nghỉ 6 giờ (đổi khung giờ ngày/đêm)"
+const HINT_READY_VI: String = "Sẵn sàng điểm danh & nghỉ 6h (đổi ngày/đêm)"
 const HINT_READY_EN: String = "Ready to check in & rest 6 hours (advance day/night)"
 const HINT_COOLDOWN_VI: String = "Đã điểm danh & nghỉ xong — chờ vài giây"
 const HINT_COOLDOWN_EN: String = "Check-in & rest complete — please wait a moment"

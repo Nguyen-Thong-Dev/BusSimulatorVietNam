@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.12` Build `38` (`BSVN-032-SEG02B-KM04`: `seg_02b_tamhiep_daugiay` Km 04 `Ngã Tư Amata & Cổng KCN Amata -> Cửa ngõ Hố Nai`, `11.25 km` 3-sector `rt01`, 2-level `Cầu Vượt Ngã Tư Amata`, LIVE `Gara Sửa Xe Hố Nai`, distance-aware `SectorStreamer.gd` `1150/1350 m`, `7` selectable zones, `180` GLBs + `59` PBRs `+0 MB` VRAM, Mobile-Only `.pck` `38.96 MB`) — DONE (LOCAL CHECKPOINT, Unanimous Round 2 3-Pillar Read-Only QA Sign-Off `A/A/A/A/A`)!**
-> **Next Step:** Launch **`BSVN-033` (`v0.2.13` Build `39` — `seg_02b` Km 05 `Trảng Bom -> LIVE Multi-Lane BOT Trảng Bom ETC -> Nút Giao 2 tầng Ngã Tư Dầu Giây -> QL.20 + LIVE Trạm Dừng Nghỉ Dầu Giây`)** flush from `n_ml_11250` (`[6801.66, 27.0, -8142.425]`, `yaw_rad: -0.8689`).
+> **Current State:** **`v0.2.13` Build `39` (`BSVN-033-SEG02B-KM05`: `seg_02b_tamhiep_daugiay` Km 05 `Trảng Bom -> LIVE Multi-Lane BOT Trảng Bom ETC -> 2-Level Nút Giao Ngã Tư Dầu Giây -> QL.20 + LIVE Trạm Dừng Nghỉ Dầu Giây`, `13.00 km` 3-sector `rt01`, `has_toll_bot: true`, `8` selectable zones, `184` GLBs + `59` PBRs `+0 MB` VRAM, `seg_02b.scn 5.21 MB`, Mobile-Only `.pck 40.81 MB`) — DONE (LOCAL CHECKPOINT — Unanimous Round 2 3-Pillar Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A` / `PASS`, `0` P0, `0` P1)!**
+> **Next Step:** All 3 `seg_02b` Km 03..05 milestones (`v0.2.11` `9bb7dd2`, `v0.2.12` `e21b374`, `v0.2.13`) are DONE & locked locally; next milestone `BSVN-034` (`v0.2.14`) starts `seg_03_ql20_langa` (`QL.20` North `Cầu La Ngà / Đá Ba Chồng`) flush from `connector_out n_ml_13000`.
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,21 +25,28 @@
 ---
 
 ## Ready
-- **`BSVN-033` (`v0.2.13` `seg_02b_tamhiep_daugiay` Km 05):** Extend `seg_02b` from `n_ml_11250` through `Trảng Bom` -> **LIVE Multi-Lane `Trạm Thu Phí BOT Trảng Bom` (`BotLaneTrigger.gd`)** -> **2-Level `Nút Giao Ngã Tư Dầu Giây` (`Vòng Xoay` + `Cầu Vượt QL.1A`)** turning onto `QL.20` (`connector_out` for `seg_03`) + `Trạm Dừng Nghỉ Dầu Giây` (`RestBayTrigger`).
+- **`BSVN-034` (`v0.2.14` `seg_03_ql20_langa` Km 01):** Launch `seg_03` on `QL.20` North (`Dầu Giây -> Cầu La Ngà / Đá Ba Chồng`) flush from `n_ml_13000` (`[7840.203, 39.0, -8986.945]`, `yaw_rad: 0.245`).
 
 ---
 
 ## In Progress
-- *(Empty — ready to start `BSVN-033` `v0.2.13` Km 05!)*
+- *(Empty — `v0.2.11..v0.2.13` `seg_02b` Km 03..05 100% DONE!)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-032-SEG02B-KM04` promoted to `Done` after Unanimous Round 2 3-Pillar Read-Only QA Sign-Off!)*
+- *(Empty — `BSVN-033-SEG02B-KM05` promoted to `Done` after unanimous Round 2 3-Pillar QA!)*
 
 ---
 
-## Done (Recent `v0.2.6 - v0.2.12` Releases — Prior `v0.0.0 - v0.2.5` Summarized Below & Archived in `docs/studio/ARCHIVE/`)
+## Done (Recent `v0.2.6 - v0.2.13` Releases — Prior `v0.0.0 - v0.2.5` Summarized Below & Archived in `docs/studio/ARCHIVE/`)
+- **`BSVN-033-SEG02B-KM05` (`v0.2.13`, iOS Build `39` / Android `versionCode 39` + Mobile-Only `pack_rt01_saigon_dalat.pck` `40.81 MB` — 2026-12-28) — DONE (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A` / `PASS`, `0` P0, `0` P1):**
+  - **`seg_02b_tamhiep_daugiay` Km 05 (`s = 11.25 -> 13.00 km`, `13.00 km` 3-sector `rt01` COMPLETE) & Stage A Geo:** Flush at `n_ml_11250` (`dy = 0.000 m`); OSM-verified BOT Trảng Bom (`10.945379, 107.057453`) & Ngã Tư Dầu Giây (`10.941446, 107.139795`); `36` crisp fullscreen `1280x720` Mapillary captures (`15` stops, `10` side-road Fishbone, `16` SHA-256 + `side_road_survey_note`), `z18`+`BOT z18`+`metric`, `620` footprints; retired Km 04 turnaround; **LIVE Multi-Lane `BOT Trảng Bom ETC`** (`2x BotLaneTrigger`, `82°` lift + `EventBus.toll_paid 45,000 VND`, `has_toll_bot: true`); **2-Level `Nút Giao Ngã Tư Dầu Giây`** (`Vòng Xoay 360°` + 5-span `Cầu Vượt QL.1A` `5.30 m` headroom + `QL.1A` East & `ĐT.769` South Fishbone stubs, turning mainline LEFT onto `QL.20` North); **LIVE `Trạm Dừng Nghỉ Dầu Giây`** (`RestBayTrigger +6h`, tightened non-truncated `HINT_READY_VI`); `8th` zone `nga_tu_dau_giay`; `9` continuous overlapping horizons + `423` Km 05 buildings / `492` foliage (`b3_close=0`, `rest_tall=0`); exact `connector_out n_ml_13000` (`[7840.203, 39.0, -8986.945]`, `yaw_rad: 0.245` on `QL.20` North).
+  - **Engine Fixes, Stage 13 Heroes & Mobile-Only `.pck`:** Fixed `BuildingPlinthMesher.gd` (`258` L) `"hero_bot_"`/`"bot_trangbom"` skip + regression guard in `test_seg02b_km05_dau_giay.gd`; upgraded `DemTerrainMesher.gd` (`498` L) with edge-locked watertight Far quadtree (`650/650` T-junctions `0` cracks) & outer rim skirt lip (`0/1,610` pokes); `+4` stage-13 Hero GLBs / `+0` PBRs (`hero_bot_trangbom_plaza`, `hero_daugiay_roundabout_island`, `hero_daugiay_qcvn_gantry`, `hero_tram_dung_dau_giay` -> **`184` GLBs + `59` PBRs** `+0 MB` VRAM); baked `seg_02b.scn` (`5.21 MB`, `1,629/1,629` MMs, `seg_01`/`seg_02` `.scn` untouched); repacked Mobile-Only `pack_rt01_saigon_dalat.pck` (`42,793,292` B / `40.81 MB`, `495` files, SHA-256 `f5ab394c...`, Base `31.73 MB GREEN`); `29/29` Godot CI, `79/79` Guards, `32/32` `corridor_kit`.
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS_WITH_P2`** (`0` P0, `0` P1; closed `AUDIT-V0213-P1-01`, `QA-V0213-P1-01..03` code/data, `AUDIT-V0213-P2-02`, `.pck`/SSOT parity; residual offline comment `AUDIT-V0213-P2-01` cleaned in wrap-up).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS_WITH_P2`** (**`A/A/A/A/A`**; `0` P0, `0` P1; closed `QA-V0213-P1-01..03` & `QA-V0213-P2-02`; `test_seg02b_km05 4/4` `222 DC / 239.9k Prims / 207.5 MB VRAM`, 5-state `200-214 DC / 211.4 MB / 51.7-53.4 FPS`, `mirror_lights=0`, `0/2,500` grass hits, `0/1,921` self-cull, `0` DEM slivers, `24/24` R2 PNGs dual-inspected via `read_file`, `0` orphans).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1, `0` new defects; `1,604.9 m` no-cheat drive `HP=1.000`, BOT ETC `82.0°` + `45,000 VND`, `456.9°` Dầu Giây roundabout, Rest `+6.00 h` `09:45->15:45`, `0/1,610` DEM pokes incl. Tam Hiệp & Suối Linh, `0/2,500` grass hits, `0/1,921` self-cull, `244 DC / 226.7k Prims / 215.4 MB VRAM`, `2x MainMenu<->Main 194.14 MB` `0.00 MB` drift, real `40.81 MB` `.pck` lifecycle, `4/4` R2 PNGs dual-inspected, `0` orphans).
 - **`BSVN-032-SEG02B-KM04` (`v0.2.12`, iOS Build `38` / Android `versionCode 38` + Mobile-Only `pack_rt01_saigon_dalat.pck` `38.96 MB` — 2026-12-28) — DONE (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` -> `0` P0/P1 / `PASS` `A/A/A/A/A` / `PASS`, `0` P0, `0` P1):**
   - **`seg_02b_tamhiep_daugiay` Km 04 (`s = 9.65 -> 11.25 km`, `11.25 km` 3-sector `rt01`) & Stage A Fishbone:** Flush at `n_ml_9650` (`dy = 0.000 m`); `62` Mapillary Fishbone captures (`16` stops, `24` side-road, `16` SHA-256), `z18`+`3x z19`+`metric`, `561` footprints; retired Km 03 turnaround; built 2-level drivable `Cầu Vượt & Ngã Tư Amata` (`300 m` 5-span flyover, `5.15 m` headroom), `Đường Đồng Khởi` NW & `Cổng KCN Amata` SE (`210 m` attenuated outer berm), `Công Viên Amata`, LIVE `Gara Sửa Xe Hố Nai` (`RepairBayTrigger`), `7th` selectable zone `nga_tu_amata`, balanced `100 m` Belt 1-3 urban/KCN layout (`333` Km 04 buildings, `0` Belt-3 `< 108 m`, `5` elevation-matched `horizon_25d_ribbons` `y_base = 10/25 m`), exact `connector_out n_ml_11250` (`[6801.66, 27.0, -8142.425]`, `yaw_rad: -0.8689`).
   - **Distance-Aware `SectorStreamer.gd`, Stage 12 Heroes & Mobile-Only `.pck`:** Upgraded `world/map/SectorStreamer.gd` (`495` L) with distance-aware neighbor streaming (`1150 m` preload / `1350 m` unload, `200 m` hysteresis -> drops Suite 25 3-sector overlap VRAM **`232.2 -> 205.8 MB`**, `-26.4 MB` headroom for Km 05 & `seg_03+`); added `"gatehouse"`/`"garage_bay"` to `BuildingPlinthMesher.SKIP_KEYWORDS`; `+4` stage-12 Hero GLBs / `+0` PBRs (`hero_amata_kcn_gatehouse`, `hero_amata_admin_tower`, `hero_amata_qcvn_gantry`, `hero_honai_garage_bay` -> **`180` GLBs + `59` PBRs** `+0 MB` VRAM); baked `seg_02b.scn` (`3.87 MB`, `1,035/1,035` MMs, `seg_01`/`seg_02` `.scn` untouched); repacked Mobile-Only `pack_rt01_saigon_dalat.pck` (`40,850,060` B / `38.96 MB`, `487` files, SHA-256 `25cb36bf...`, Base `31.73 MB GREEN`); `28/28` Godot CI (`test_seg02b_km04_amata.gd`), `79/79` Guards, `32/32` `corridor_kit`.

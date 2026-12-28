@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.12",
+  "base_version": "0.2.13",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.12",
-      "min_base_version": "0.2.12",
-      "bytes": 40850060,
-      "sha256": "25cb36bffd286e88726bd587d577290d6970b8d6b22330c2f2358ae1574e208d",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.12/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.13",
+      "min_base_version": "0.2.13",
+      "bytes": 42793292,
+      "sha256": "f5ab394c23fe2b41bdbd94c9b71c7cee9f10ec779f387ffb5d9b4e5d9b5d5a1b",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.13/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Ngã Tư Amata (11.3 km)",
-      "title_en": "Real-World HCMC - Bien Hoa - Amata Flyover (11.3 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Ngã Tư Dầu Giây (13.0 km)",
+      "title_en": "Real-World HCMC - Bien Hoa - Dau Giay Interchange (13.0 km)",
       "depends_on": []
     }
   ]

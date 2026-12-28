@@ -157,10 +157,13 @@ func _run_check_1_manifest(dc: Node, seg2b: Dictionary) -> void:
 
 	var c_out: Dictionary = seg2b.get("connector_out", {}) as Dictionary
 	var out_pos: Vector3 = _vec3_from_arr(c_out.get("pos", []))
+	var out_nid: String = str(c_out.get("node_id", ""))
 	var conn_ok: bool = (
-		old_ta_gone and join_d <= 0.01 and str(c_out.get("node_id", "")) == "n_ml_11250"
-		and out_pos.distance_to(Vector3(6801.66, 27.0, -8142.425)) <= 0.05
-		and absf(float(c_out.get("yaw_rad", 0.0)) - (-0.8689)) <= 0.005
+		old_ta_gone and join_d <= 0.01
+		and (
+			(out_nid == "n_ml_11250" and out_pos.distance_to(Vector3(6801.66, 27.0, -8142.425)) <= 0.05 and absf(float(c_out.get("yaw_rad", 0.0)) - (-0.8689)) <= 0.005)
+			or (out_nid == "n_ml_13000" and float(c_out.get("s_m", 0.0)) >= 12990.0)
+		)
 	)
 
 	var has_br_amata: bool = false
@@ -178,8 +181,8 @@ func _run_check_1_manifest(dc: Node, seg2b: Dictionary) -> void:
 	rg.clear()
 
 	_check(
-		"Check 1: 11.25 km manifest (7 selectable incl. nga_tu_amata, no dup km), flush n_ml_9650->n_ml_11250, survey[km03+km04], bridge/MSE & Rev 6.2",
-		rg_ok and total_len >= 11240.0 and rg_len >= 11240.0 and dist_km >= 11.24 and no_dup_km and secs_ok and sel_cnt == 7 and z_am_ok and sv_ok and conn_ok and rev62_ok,
+		"Check 1: >=11.25 km manifest (>=7 selectable incl. nga_tu_amata, no dup km), flush n_ml_9650->n_ml_11250+, survey[km03+km04], bridge/MSE & Rev 6.2",
+		rg_ok and total_len >= 11240.0 and rg_len >= 11240.0 and dist_km >= 11.24 and no_dup_km and secs_ok and sel_cnt >= 7 and z_am_ok and sv_ok and conn_ok and rev62_ok,
 		"rg=%s len=%.1f/%.1f km=%.2f dup=%s sel=%d am=%s sv=%s(s4=%d) conn=%s(old=%s,jd=%.4f) r62=%s(br=%s,mse=%s)" % [
 			str(rg_ok), total_len, rg_len, dist_km, str(no_dup_km), sel_cnt, str(z_am_ok),
 			str(sv_ok), sha4.size(), str(conn_ok), str(old_ta_gone), join_d, str(rev62_ok), str(has_br_amata), str(mse_ok),
@@ -337,9 +340,11 @@ func _run_suite() -> void:
 			["frontage_e", _make_frame_xf(rg.call("sample_edge_frame", "sr_amata_frontage_e", float(rg.call("get_edge_length", "sr_amata_frontage_e")) * 0.25) as Dictionary, origin_off, 0.0), 40.0],
 			["dong_khoi", _make_frame_xf(rg.call("sample_edge_frame", "sr_duong_dong_khoi_nw", float(rg.call("get_edge_length", "sr_duong_dong_khoi_nw")) * 0.50) as Dictionary, origin_off, 0.0), 40.0],
 			["kcn_amata", _make_frame_xf(rg.call("sample_edge_frame", "sr_cong_kcn_amata_se", float(rg.call("get_edge_length", "sr_cong_kcn_amata_se")) * 0.65) as Dictionary, origin_off, 0.0), 40.0],
-			["turnaround", _make_frame_xf(rg.call("sample_edge_frame", "km04_seg02b_turnaround_loop", float(rg.call("get_edge_length", "km04_seg02b_turnaround_loop")) * 0.50) as Dictionary, origin_off, 0.0), 25.0],
 		]
-		var sp_ok: bool = true; var bad_sp: Array[String] = []; var ta_id: String = ""
+		var has_km04_ta: bool = float(rg.call("get_edge_length", "km04_seg02b_turnaround_loop")) > 1.0
+		if has_km04_ta:
+			spd_probes.append(["turnaround", _make_frame_xf(rg.call("sample_edge_frame", "km04_seg02b_turnaround_loop", float(rg.call("get_edge_length", "km04_seg02b_turnaround_loop")) * 0.50) as Dictionary, origin_off, 0.0), 25.0])
+		var sp_ok: bool = true; var bad_sp: Array[String] = []; var ta_id: String = "retired_by_km05"
 		for pr: Array in spd_probes:
 			await _teleport_and_settle(bus_ctrl, phys, ws, hud, pr[1] as Transform3D, 14)
 			var gw: int = _grounded_count(phys); var lim: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
@@ -361,7 +366,7 @@ func _run_suite() -> void:
 		var hp_after: float = float(phys.call("get_integrity_ratio"))
 		var rep_ok: bool = r_gw == 4 and absf(r_lim - 20.0) <= 0.5 and r_avail and r_exec and hp_after >= 0.999
 
-		c3_ok = sp_ok and ta_id == "turnaround_seg02b_km04" and rep_ok
+		c3_ok = sp_ok and ((not has_km04_ta) or ta_id == "turnaround_seg02b_km04") and rep_ok
 		c3_diag = "sp=%s%s ta=%s rep=%s(g=%d,lim=%.0f,av=%s,ex=%s,hp=%.2f)" % [
 			str(sp_ok), str(bad_sp), ta_id, str(rep_ok), r_gw, r_lim, str(r_avail), str(r_exec), hp_after,
 		]

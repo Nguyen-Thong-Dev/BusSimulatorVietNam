@@ -1,15 +1,15 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Ngã Tư Amata",
+  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Ngã Tư Dầu Giây",
   "region": "Dong Nam Bo - Tay Nguyen",
-  "distance_km": 11.25,
+  "distance_km": 13.0,
   "difficulty": "standard",
   "has_mountain_pass": false,
   "is_closed_loop": false,
-  "has_toll_bot": false,
+  "has_toll_bot": true,
   "detail_path": "res://data/routes/rt01_saigon_dalat/route_manifest.json",
   "baked_cache_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_01_tphcm_bxmd.scn",
   "base_fare_vnd": 320000,
-  "length_km": 11.25
+  "length_km": 13.0
 }

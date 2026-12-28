@@ -388,8 +388,8 @@ func _run_all() -> void:
 
 		# 6g. Active frontier turnaround: non-blocking advisory (can_trigger == false)
 		var tot_len6: float = float(ws.call("get_route_total_length"))
-		var ta_s6: float = 11250.0 if tot_len6 > 10500.0 else (9650.0 if tot_len6 > 9000.0 else (7990.0 if tot_len6 > 7500.0 else (6185.0 if tot_len6 > 5500.0 else 5178.0)))
-		var ta_id6: String = "turnaround_seg02b_km04" if tot_len6 > 10500.0 else ("turnaround_seg02b_km03" if tot_len6 > 9000.0 else ("turnaround_seg02_km02" if tot_len6 > 7500.0 else ("turnaround_seg02_km01" if tot_len6 > 5500.0 else "turnaround_km05")))
+		var ta_s6: float = 13000.0 if tot_len6 > 12000.0 else (11250.0 if tot_len6 > 10500.0 else (9650.0 if tot_len6 > 9000.0 else (7990.0 if tot_len6 > 7500.0 else (6185.0 if tot_len6 > 5500.0 else 5178.0))))
+		var ta_id6: String = "turnaround_seg02b_km05" if tot_len6 > 12000.0 else ("turnaround_seg02b_km04" if tot_len6 > 10500.0 else ("turnaround_seg02b_km03" if tot_len6 > 9000.0 else ("turnaround_seg02_km02" if tot_len6 > 7500.0 else ("turnaround_seg02_km01" if tot_len6 > 5500.0 else "turnaround_km05"))))
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, ta_s6, 4.5), 22)
 		if not _field_active or str(_field_info.get("trigger_id", "")) != ta_id6:
 			await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, ta_s6, 0.0), 14)

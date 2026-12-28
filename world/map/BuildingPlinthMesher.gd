@@ -36,7 +36,7 @@ const SKIP_KEYWORDS: PackedStringArray = [
 	"highrise", "belt3", "gantry", "viaduct", "pier", "xbrace", "crane",
 	"barge", "buoy", "canopy", "roundabout_park", "roundabout_island", "parapet", "tower",
 	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "welcome_arch", "gateway", "gatehouse", "toll_gate",
-	"bot_plaza", "toll_plaza",
+	"bot_plaza", "toll_plaza", "hero_bot_", "bot_trangbom",
 	"kit_toe3_roof", "kit_toe3_awning", "kit_toe3_balcony", "grass_vn_",
 	"pole", "lamp", "sign", "tree", "palm", "shrub", "forest", "parked_",
 	"reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",
