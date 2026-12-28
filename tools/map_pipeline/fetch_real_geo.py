@@ -140,6 +140,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_02b_tamhiep_daugiay_km04": {
+        "title": "Seg 02b Km 04: QL.1A Cau Suoi Linh -> Nga Tu Amata (KCN Amata) -> Cua ngo Ho Nai (s=9650..11200m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [10.9415, 106.8655, 10.9585, 106.8850],
+        # Same route origin as seg_01 / seg_02 / seg_02b_km03 for seamless world-space stitching
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_9650",
+            "s_m": 9650.0,
+            "pos": [5892.731, 14.6, -6870.078],
+            "yaw_rad": -0.1507,
+        },
+        # Exact GPS of seg_02b Km 03 end (n_ml_9650) -> ~1.55 km NE through Nga Tu Amata (10.95000, 106.87389) -> Cua ngo Ho Nai
+        "trace_start": [10.94336, 106.868463],
+        "trace_end": [10.95350, 106.87800],
+        "river_water_y_m": 1.8,
+        "bridge_clearance_m": 9.8,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

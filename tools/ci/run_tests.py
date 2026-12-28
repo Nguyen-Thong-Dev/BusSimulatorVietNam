@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.11 27th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.12 28th suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -55,6 +55,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg02_km02_bon_nuoc.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
     "tests/domains/test_seg02b_km03_tam_hiep.gd",
+    "tests/domains/test_seg02b_km04_amata.gd",
 )
 
 SUITE_LABELS = {
@@ -85,6 +86,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg02_km02_bon_nuoc.gd": "Domain: v0.2.8 seg_02 Km 02 Nga Tu Bon Nuoc",
     "tests/domains/test_v029_scaling_architecture.gd": "Domain: v0.2.9 Scaling Architecture, Floating-Origin & World Catalogs",
     "tests/domains/test_seg02b_km03_tam_hiep.gd": "Domain: v0.2.11 seg_02b Km 03 Ham Chui & Vong Xoay Tam Hiep",
+    "tests/domains/test_seg02b_km04_amata.gd": "Domain: v0.2.12 seg_02b Km 04 Nga Tu Amata & Cong KCN Amata",
 }
 
 MAP_SCALING_SUITES = (
@@ -96,6 +98,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg02_km02_bon_nuoc.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
     "tests/domains/test_seg02b_km03_tam_hiep.gd",
+    "tests/domains/test_seg02b_km04_amata.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

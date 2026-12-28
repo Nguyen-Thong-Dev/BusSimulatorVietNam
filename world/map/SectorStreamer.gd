@@ -1,49 +1,31 @@
 class_name SectorStreamer
 extends Node3D
 
-# True Async 3-Sector Streaming Engine & Floating-Origin Precision Guard (v0.2.0 — ADR-0008).
-# Streams active window [idx - 1, idx, idx + 1] (<= GameConstants.SECTOR_MAX_LOADED_WINDOW = 3)
+# True Async 3-Sector Streaming Engine & Floating-Origin Precision Guard (v0.2.12 — ADR-0008).
+# Streams active sector + distance-aware [idx - 1, idx + 1] neighbors (1150/1350m hysteresis, <= 3)
 # from baked res://assets/routes_baked/<route_id>/<sector_id>.scn via load_threaded_request
 # (sync frame-0 mount on initial sector + procedural SectorBuilder fallback), rebinds MultiMesh
 # CPU metadata (BUG-V0111-P1-001) & shared live ShaderMaterials, and guarantees 0 orphan leaks.
 
-const _GC := preload("res://core/GameConstants.gd")
-const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
-const _RoadGraph := preload("res://world/map/RoadGraph.gd")
-const _SectorBuilder := preload("res://world/map/SectorBuilder.gd")
-const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
-const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
+const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
+const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _SectorBuilder := preload("res://world/map/SectorBuilder.gd")
+const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd"); const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
 const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
 
-const FOCUS_MIN_DIST_SQ: float = 36.0
-const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"
-const MAT_COUNTDOWN_NAME: String = "mat_traffic_countdown_live"
+const FOCUS_MIN_DIST_SQ: float = 36.0; const NEIGHBOR_PRELOAD_DIST_M: float = 1150.0; const NEIGHBOR_UNLOAD_DIST_M: float = 1350.0
+const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const MAT_COUNTDOWN_NAME: String = "mat_traffic_countdown_live"
 
 var route_world_offset: Vector3 = Vector3.ZERO
+var _route_id: String = ""; var _force_procedural: bool = false; var _active_zone_id: String = ""
+var _active_sector_id: String = ""; var _active_sector_idx: int = -1; var _active_s_m: float = 0.0; var _has_focus_s: bool = false
+var _shadow_mode: String = "high"; var _shadow_tier: String = "high"; var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
 
-var _route_id: String = ""
-var _force_procedural: bool = false
-var _active_sector_id: String = ""
-var _active_sector_idx: int = -1
-var _active_zone_id: String = ""
-var _shadow_mode: String = "high"
-var _shadow_tier: String = "high"
-var _last_focus_pos: Vector3 = Vector3(INF, INF, INF)
+var _road_graph: _RoadGraph = _RoadGraph.new(); var _road_mats: _Mats = _Mats.new()
+var _sector_builder: _SectorBuilder = _SectorBuilder.new(); var _map_mats: Dictionary = {}
 
-var _road_graph: _RoadGraph = _RoadGraph.new()
-var _road_mats: _Mats = _Mats.new()
-var _sector_builder: _SectorBuilder = _SectorBuilder.new()
-var _map_mats: Dictionary = {}
-
-var _sectors_container: Node3D = null
-var _lamp_rig: Node3D = null
-var _pooled_lamps: Array[OmniLight3D] = []
-var _loaded_sectors: Dictionary = {}
-var _loaded_order: Array[String] = []
-var _pending_loads: Dictionary = {}
-var _sector_lamps: Dictionary = {}
-var _sector_stats: Dictionary = {}
-var _combined_lamps: PackedVector3Array = PackedVector3Array()
+var _sectors_container: Node3D = null; var _lamp_rig: Node3D = null; var _pooled_lamps: Array[OmniLight3D] = []
+var _loaded_sectors: Dictionary = {}; var _loaded_order: Array[String] = []; var _pending_loads: Dictionary = {}
+var _sector_lamps: Dictionary = {}; var _sector_stats: Dictionary = {}; var _combined_lamps: PackedVector3Array = PackedVector3Array()
 
 
 func _init() -> void: process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -91,7 +73,7 @@ func initialize_route(route_id: String, route_dict: Dictionary = {}, force_proce
 	var init_sid: String = str(zinfo.get("sector_id", sids[0])).strip_edges()
 	var init_idx: int = sids.find(init_sid)
 	if init_idx < 0: init_idx = 0; init_sid = sids[0]
-	_active_sector_idx = init_idx; _active_sector_id = init_sid
+	_active_sector_idx = init_idx; _active_sector_id = init_sid; _active_s_m = 0.0; _has_focus_s = false
 	if not _mount_sector_sync(init_sid):
 		push_error("SectorStreamer: failed to mount initial sector '%s'." % init_sid)
 		clear_world(); return false
@@ -105,16 +87,19 @@ func update_focus_position(world_pos: Vector3, force: bool = false) -> void:
 	if not force and _last_focus_pos.is_finite() and _last_focus_pos.distance_squared_to(world_pos) < FOCUS_MIN_DIST_SQ: return
 	_last_focus_pos = world_pos
 	var prog: Dictionary = get_nearest_route_progress(world_pos)
+	_active_s_m = float(prog.get("s_m", 0.0)); _has_focus_s = true
 	_active_zone_id = str(prog.get("zone_id", _active_zone_id))
 	var target_sid: String = str(prog.get("sector_id", ""))
-	if target_sid.is_empty(): target_sid = _road_graph.get_active_sector_id_at_s(float(prog.get("s_m", 0.0)))
+	if target_sid.is_empty(): target_sid = _road_graph.get_active_sector_id_at_s(_active_s_m)
 	var target_idx: int = _road_graph.get_sector_index(target_sid)
 	if target_idx < 0: target_idx = 0; target_sid = _road_graph.get_sector_ids()[0]
-	if target_idx != _active_sector_idx or not _loaded_sectors.has(target_sid):
-		_active_sector_idx = target_idx; _active_sector_id = target_sid
-		_unload_out_of_window_sectors()
-		if not _loaded_sectors.has(target_sid): _mount_sector_sync(target_sid)
-		_request_window_neighbors(target_idx); _enforce_window_limit(); _rebuild_combined_lamps(); _emit_sector_changed()
+	var switched: bool = (target_idx != _active_sector_idx) or (not _loaded_sectors.has(target_sid))
+	_active_sector_idx = target_idx; _active_sector_id = target_sid
+	var changed: bool = _unload_out_of_window_sectors() or switched
+	if not _loaded_sectors.has(target_sid) and _mount_sector_sync(target_sid): changed = true
+	if _request_window_neighbors(target_idx): changed = true
+	if changed:
+		_enforce_window_limit(); _rebuild_combined_lamps(); _emit_sector_changed()
 	_refresh_pooled_lamps(); _sync_far_horizon_rings()
 
 func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
@@ -270,30 +255,41 @@ func _register_sector(sector_id: String, snode: Node3D, stats: Dictionary) -> vo
 	var rl: Variant = snode.get_meta("bsvn_lamp_positions", PackedVector3Array())
 	_sector_lamps[sector_id] = (rl as PackedVector3Array).duplicate() if rl is PackedVector3Array else PackedVector3Array()
 
-func _request_window_neighbors(center_idx: int) -> void:
-	var sids: PackedStringArray = _road_graph.get_sector_ids()
+func _request_window_neighbors(center_idx: int) -> bool:
+	var sids: PackedStringArray = _road_graph.get_sector_ids(); var mounted: bool = false
 	for off: int in [-1, 1]:
 		var ni: int = center_idx + off
 		if ni < 0 or ni >= sids.size(): continue
 		var sid: String = sids[ni]
-		if _loaded_sectors.has(sid) or _pending_loads.has(sid): continue
+		if _loaded_sectors.has(sid) or _pending_loads.has(sid) or not _is_sector_in_window(sid, true): continue
 		var bp: String = str(_road_graph.get_sector_meta(sid).get("baked_path", "")).strip_edges()
 		if not _force_procedural and not bp.is_empty() and ResourceLoader.exists(bp):
 			if ResourceLoader.load_threaded_request(bp, "PackedScene") == OK:
 				_pending_loads[sid] = bp; continue
-		_mount_procedural_sector(sid)
+		if _mount_procedural_sector(sid): mounted = true
+	return mounted
 
-func _is_sector_in_window(sector_id: String) -> bool:
+func _is_sector_in_window(sector_id: String, for_preload: bool = false) -> bool:
 	var idx: int = _road_graph.get_sector_index(sector_id)
-	return idx >= 0 and abs(idx - _active_sector_idx) <= 1
+	if idx < 0: return false
+	if idx == _active_sector_idx: return true
+	if abs(idx - _active_sector_idx) > 1: return false
+	if not _has_focus_s: return true
+	var meta: Dictionary = _road_graph.get_sector_meta(_active_sector_id)
+	var s0: float = float(meta.get("s_start_m", 0.0)); var s1: float = float(meta.get("s_end_m", 0.0))
+	if s1 <= s0: return true
+	var lim: float = NEIGHBOR_PRELOAD_DIST_M if for_preload else NEIGHBOR_UNLOAD_DIST_M
+	return ((_active_s_m - s0) <= lim) if idx < _active_sector_idx else ((s1 - _active_s_m) <= lim)
 
-func _unload_out_of_window_sectors() -> void:
+func _unload_out_of_window_sectors() -> bool:
+	var unloaded: bool = false
 	for sid: String in _loaded_order.duplicate():
-		if not _is_sector_in_window(sid): _free_sector(sid)
+		if not _is_sector_in_window(sid): _free_sector(sid); unloaded = true
 	for sid_v: Variant in _pending_loads.keys().duplicate():
 		var sid: String = str(sid_v)
 		if not _is_sector_in_window(sid):
 			var ppath: String = str(_pending_loads[sid]); _pending_loads.erase(sid); _drain_pending_load(ppath)
+	return unloaded
 
 static func _drain_pending_load(path: String) -> void:
 	if path.is_empty(): return
@@ -495,5 +491,5 @@ func _clear_state(free_nodes: bool) -> void:
 	_pending_loads.clear(); _sector_lamps.clear(); _sector_stats.clear()
 	_combined_lamps = PackedVector3Array(); _map_mats.clear()
 	_road_mats.clear_materials(); _road_graph.clear()
-	_route_id = ""; _active_sector_id = ""; _active_sector_idx = -1; _active_zone_id = ""
+	_route_id = ""; _active_sector_id = ""; _active_sector_idx = -1; _active_zone_id = ""; _active_s_m = 0.0; _has_focus_s = false
 	_last_focus_pos = Vector3(INF, INF, INF); route_world_offset = Vector3.ZERO

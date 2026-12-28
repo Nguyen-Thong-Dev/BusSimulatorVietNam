@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.11` Build `37` (`BSVN-031-SEG02B-KM03`: `seg_02b_tamhiep_daugiay` Km 03 `Hầm Chui & Vòng Xoay Tam Hiệp` `9.65 km` 3-sector `rt01`, reusable `UnderpassBuilder.gd`, scrollable 16-zone UI pickers, `176` GLBs + `59` PBRs `+0 MB` VRAM, Mobile-Only `.pck` `36.87 MB`, unanimous 3/3 QA `PASS` `A/A/A/A/A`) — DONE!**
-> **Next Step:** Launch **`BSVN-032` (`v0.2.12` Build `38` — `seg_02b` Km 04 `Ngã Tư Amata -> Cửa ngõ Hố Nai`)** flush from `n_ml_9650` (`[5892.731, 14.6, -6870.078]`, `yaw_rad: -0.1507`), followed by **`BSVN-033` (`v0.2.13` Build `39` — `seg_02b` Km 05 `Trảng Bom -> BOT ETC LIVE -> Ngã Tư Dầu Giây -> QL.20`)**.
+> **Current State:** **`v0.2.12` Build `38` (`BSVN-032-SEG02B-KM04`: `seg_02b_tamhiep_daugiay` Km 04 `Ngã Tư Amata & Cổng KCN Amata -> Cửa ngõ Hố Nai`, `11.25 km` 3-sector `rt01`, 2-level `Cầu Vượt Ngã Tư Amata`, LIVE `Gara Sửa Xe Hố Nai`, distance-aware `SectorStreamer.gd` `1150/1350 m`, `7` selectable zones, `180` GLBs + `59` PBRs `+0 MB` VRAM, Mobile-Only `.pck` `38.96 MB`) — DONE (LOCAL CHECKPOINT, Unanimous Round 2 3-Pillar Read-Only QA Sign-Off `A/A/A/A/A`)!**
+> **Next Step:** Launch **`BSVN-033` (`v0.2.13` Build `39` — `seg_02b` Km 05 `Trảng Bom -> LIVE Multi-Lane BOT Trảng Bom ETC -> Nút Giao 2 tầng Ngã Tư Dầu Giây -> QL.20 + LIVE Trạm Dừng Nghỉ Dầu Giây`)** flush from `n_ml_11250` (`[6801.66, 27.0, -8142.425]`, `yaw_rad: -0.8689`).
 > **Size Policy (`ADR-0007`):** Keep this board strictly `< 35 KB` (`< 40 KB` CI cap). Older Done history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.1.md`.
 
 ---
@@ -25,22 +25,28 @@
 ---
 
 ## Ready
-- **`BSVN-032` (`v0.2.12` `seg_02b_tamhiep_daugiay` Km 04):** Extend `seg_02b_tamhiep_daugiay` from `n_ml_9650` (`s = 9,650 m`) through `Ngã Tư Amata` & `Cổng KCN Amata` -> `Cửa ngõ Hố Nai / Trảng Bom` (`~1.4-1.6 km`, `ADR-0008 Rev 6.2`).
-- **`BSVN-033` (`v0.2.13` `seg_02b_tamhiep_daugiay` Km 05):** Extend `seg_02b` through `Trảng Bom` -> **LIVE Multi-Lane `Trạm Thu Phí BOT Trảng Bom` (`BotLaneTrigger.gd`)** -> **2-Level `Nút Giao Ngã Tư Dầu Giây` (`Vòng Xoay` + `Cầu Vượt QL.1A`)** turning onto `QL.20` (`connector_out` for `seg_03`) + `Trạm Dừng Nghỉ Dầu Giây` (`RestBayTrigger`).
+- **`BSVN-033` (`v0.2.13` `seg_02b_tamhiep_daugiay` Km 05):** Extend `seg_02b` from `n_ml_11250` through `Trảng Bom` -> **LIVE Multi-Lane `Trạm Thu Phí BOT Trảng Bom` (`BotLaneTrigger.gd`)** -> **2-Level `Nút Giao Ngã Tư Dầu Giây` (`Vòng Xoay` + `Cầu Vượt QL.1A`)** turning onto `QL.20` (`connector_out` for `seg_03`) + `Trạm Dừng Nghỉ Dầu Giây` (`RestBayTrigger`).
 
 ---
 
 ## In Progress
-- *(Empty — `BSVN-031` moved to `In QA`!)*
+- *(Empty — ready to start `BSVN-033` `v0.2.13` Km 05!)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-031` moved to `Done` after unanimous Round 2 3-Pillar Read-Only QA `PASS` / `PASS` / `PASS`, `A/A/A/A/A`!)*
+- *(Empty — `BSVN-032-SEG02B-KM04` promoted to `Done` after Unanimous Round 2 3-Pillar Read-Only QA Sign-Off!)*
 
 ---
 
-## Done (Recent `v0.2.6 - v0.2.11` Releases — Prior `v0.0.0 - v0.2.5` Summarized Below & Archived in `docs/studio/ARCHIVE/`)
+## Done (Recent `v0.2.6 - v0.2.12` Releases — Prior `v0.0.0 - v0.2.5` Summarized Below & Archived in `docs/studio/ARCHIVE/`)
+- **`BSVN-032-SEG02B-KM04` (`v0.2.12`, iOS Build `38` / Android `versionCode 38` + Mobile-Only `pack_rt01_saigon_dalat.pck` `38.96 MB` — 2026-12-28) — DONE (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` -> `0` P0/P1 / `PASS` `A/A/A/A/A` / `PASS`, `0` P0, `0` P1):**
+  - **`seg_02b_tamhiep_daugiay` Km 04 (`s = 9.65 -> 11.25 km`, `11.25 km` 3-sector `rt01`) & Stage A Fishbone:** Flush at `n_ml_9650` (`dy = 0.000 m`); `62` Mapillary Fishbone captures (`16` stops, `24` side-road, `16` SHA-256), `z18`+`3x z19`+`metric`, `561` footprints; retired Km 03 turnaround; built 2-level drivable `Cầu Vượt & Ngã Tư Amata` (`300 m` 5-span flyover, `5.15 m` headroom), `Đường Đồng Khởi` NW & `Cổng KCN Amata` SE (`210 m` attenuated outer berm), `Công Viên Amata`, LIVE `Gara Sửa Xe Hố Nai` (`RepairBayTrigger`), `7th` selectable zone `nga_tu_amata`, balanced `100 m` Belt 1-3 urban/KCN layout (`333` Km 04 buildings, `0` Belt-3 `< 108 m`, `5` elevation-matched `horizon_25d_ribbons` `y_base = 10/25 m`), exact `connector_out n_ml_11250` (`[6801.66, 27.0, -8142.425]`, `yaw_rad: -0.8689`).
+  - **Distance-Aware `SectorStreamer.gd`, Stage 12 Heroes & Mobile-Only `.pck`:** Upgraded `world/map/SectorStreamer.gd` (`495` L) with distance-aware neighbor streaming (`1150 m` preload / `1350 m` unload, `200 m` hysteresis -> drops Suite 25 3-sector overlap VRAM **`232.2 -> 205.8 MB`**, `-26.4 MB` headroom for Km 05 & `seg_03+`); added `"gatehouse"`/`"garage_bay"` to `BuildingPlinthMesher.SKIP_KEYWORDS`; `+4` stage-12 Hero GLBs / `+0` PBRs (`hero_amata_kcn_gatehouse`, `hero_amata_admin_tower`, `hero_amata_qcvn_gantry`, `hero_honai_garage_bay` -> **`180` GLBs + `59` PBRs** `+0 MB` VRAM); baked `seg_02b.scn` (`3.87 MB`, `1,035/1,035` MMs, `seg_01`/`seg_02` `.scn` untouched); repacked Mobile-Only `pack_rt01_saigon_dalat.pck` (`40,850,060` B / `38.96 MB`, `487` files, SHA-256 `25cb36bf...`, Base `31.73 MB GREEN`); `28/28` Godot CI (`test_seg02b_km04_amata.gd`), `79/79` Guards, `32/32` `corridor_kit`.
+  - **Unanimous Round 2 3-Pillar Read-Only QA Sign-Off (`ADR-0004` + `ADR-0005`):**
+    - Pillar 1 (`qa-code-auditor`): **`PASS_WITH_P2`** (`0` P0, `0` P1, `0` code defects; closed `QA-V0212-P1-01..04` code & `AUDIT-V0212-P2-01..03`; doc-sync `AUDIT-V0212-R2-P2-01` synced in this pass; `ARCHITECTURE_MAP` `110/110` `DriftCount=0`, `4/4` Python, `9/9` delta suites `83/83`).
+    - Pillar 2 (`qa-gameplay-tester`, Live Forward Mobile Vulkan): **`PASS`** (**`A/A/A/A/A`**; `0` P0, `0` P1; closed `QA-V0212-P1-01..04` & `QA-V0212-P2-02`; Suite 25 `205.8 MB`, Suite 28 `seg_02b 226<=290 DC / 241.5k<=310k Prims / 199.3 MB VRAM`, Suite 27 `216.0 MB`, `test_v029 5/5 cam_d=0.005 m`, `seg_01 232 DC / 287.9k / 211.3 MB`, `mirror_lights=0`, `0/2,115` verge hits, `30/30` R2 PNGs dual-inspected via `read_file`, `0` orphans).
+    - Pillar 3 (`qa-scenario-playtester`, Live Forward Mobile Vulkan): **`PASS`** (`0` P0, `0` P1; closed `QA-V0212-P1-01` & `SCEN-v0.2.12-P2-01`; continuous no-cheat multi-sector drive `s=5,260->11,275->9,020 m` `max_sec=2`, `peak_VRAM=209.3 MB`, `min_gw=4`, `HP=1.000`, live `Gara Ho Nai` repair `-151.149 đ`, `3x MainMenu<->Main 191.83 MB` `0.00 MB` drift, `restart_trip err=0.0000 m`, `0/2,115` grass hits, `0/1,249` self-culling, `6/6` R2 PNGs dual-inspected, `0` orphans).
 - **`BSVN-031-SEG02B-KM03` (`v0.2.11`, iOS Build `37` / Android `versionCode 37` + Mobile-Only `pack_rt01_saigon_dalat.pck` `36.87 MB` — 2026-12-28) — DONE (Unanimous Round 2 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS` `A/A/A/A/A` / `PASS` `6/6`, `0` P0, `0` P1, `0` new P2):**
   - **New Sector `seg_02b_tamhiep_daugiay` Km 03 (`s = 8.00 -> 9.65 km`, `9.65 km` 3-sector `rt01`) & Stage A Fishbone:** Flush at `n_ml_8000` (`seg_01` auto-unloads on entering Tam Hiep); `64` Mapillary Fishbone captures (`16` stops, `24` side-road, `16` SHA-256), `z18`+`7x z19`+`metric`, `411` footprints, `dy = 0.000 m`; retired temporary Km 02 turnaround; added `Bến Xe Đồng Nai`, full 2-level drivable `Hầm Chui & Vòng Xoay Tam Hiệp` (+ `Phạm Văn Thuận` & `Bùi Văn Hòa` stubs), LIVE `Trạm Xăng Dầu Suối Linh` (`FuelPadTrigger`), `Cầu Suối Linh`, `Công Viên Tam Hiệp` lush parkland & Rev 6.2 Belt 2-3 depth (`258` buildings, `316` foliage, `0` `city_blocks`/`treeline_curtains`), exact `connector_out n_ml_9650` (`[5892.731, 14.6, -6870.078]`, `yaw_rad: -0.1507`).
   - **Engine, Stage 11 Heroes, Scrollable 16-Zone UI & `.pck`:** Authored reusable `UnderpassBuilder.gd` (`410` L, `5.05 m` headroom, `0` dynamic lights, `"underpass_led"`), recursive `DemTerrainMesher.gd` (`498` L) underpass/river Far-Skirt cutout (`0` slab occlusion), `BuildingPlinthMesher.gd` (`258` L, arch/roundabout/BOT skip), `RoadsideVergeScatter.gd` (`483` L, `0/1,095` hits), `RoadGraph.gd` (`496` L, `over_tunnel` `30 km/h` lock); `+5` stage-11 Tam Hiep Hero GLBs / `+0` PBRs (`176` GLBs + `59` PBRs `+0 MB` VRAM); upgraded `FreeDrivePickerDialog.gd` (`477` L) & `PauseMenu.gd` (`394` L) to scrollable 16-zone pools + bilingual zone teleport toast in `Main.gd` (`792` L, closing `SCEN-v0.2.7-P2-03`); repacked Mobile-Only `pack_rt01_saigon_dalat.pck` (`38,665,668` B / `36.87 MB`, `479` files, SHA-256 `94f3cfeb...`, Base `31.73 MB GREEN`); `27/27` Godot CI (`test_seg02b_km03_tam_hiep.gd`), `79/79` Guards, `32/32` `corridor_kit`.

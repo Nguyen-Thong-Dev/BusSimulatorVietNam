@@ -35,14 +35,14 @@ const COL_GUARDRAIL_AO: Color = Color(0.26, 0.25, 0.23, 1.0)
 const SKIP_KEYWORDS: PackedStringArray = [
 	"highrise", "belt3", "gantry", "viaduct", "pier", "xbrace", "crane",
 	"barge", "buoy", "canopy", "roundabout_park", "roundabout_island", "parapet", "tower",
-	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "welcome_arch", "gateway", "toll_gate",
+	"bxmd_gate", "den_hung_gate", "port_gate", "arch_gate", "welcome_arch", "gateway", "gatehouse", "toll_gate",
 	"bot_plaza", "toll_plaza",
 	"kit_toe3_roof", "kit_toe3_awning", "kit_toe3_balcony", "grass_vn_",
 	"pole", "lamp", "sign", "tree", "palm", "shrub", "forest", "parked_",
 	"reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",
 	"billboard", "bollard", "cargo_stack", "utility_cabinet", "planter_curb",
 	# Drive-through / open-bay / elevated-concourse heroes on flat paved aprons:
-	"tram_xang", "gas_station", "gara_binh_an", "repair_garage", "tram_dung",
+	"tram_xang", "gas_station", "gara_binh_an", "repair_garage", "garage_bay", "tram_dung",
 	"tong_kho_dai_an", "bxmd_moi_terminal", "metro_suoi_tien", "pedestrian_overpass",
 ]
 

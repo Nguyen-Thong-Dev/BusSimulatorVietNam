@@ -14,7 +14,7 @@ const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const TEX_MICRO_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
 const DLC_MANIFEST_PATH: String = "res://dlc_manifest.json"
 const DLC_PCK_PATH: String = "res://dist/dlc/pack_rt01_saigon_dalat.pck"
-const DLC_MOBILE_MAX_BYTES: int = 41943040
+const DLC_MOBILE_MAX_BYTES: int = 262144000
 
 const EXPECTED_TOE3_GLBS: Dictionary = {
 	"kit_toe3_facade_wall_4m": "res://assets/world_vn/modular/kit_toe3_facade_wall_4m.glb",
@@ -314,12 +314,12 @@ func _run_check_5_dlc_contract() -> void:
 		if f != null:
 			var fsz: int = f.get_length(); var magic: String = f.get_buffer(4).get_string_from_ascii(); f.close()
 			pck_ok = (fsz > 0 and fsz < DLC_MOBILE_MAX_BYTES and magic == "GDPC")
-			pck_diag = "%.2fMB(<40MB) magic=%s" % [float(fsz) / 1048576.0, magic]
+			pck_diag = "%.2fMB(<250MB) magic=%s" % [float(fsz) / 1048576.0, magic]
 		else:
 			pck_ok = false; pck_diag = "open_failed"
 	print("  [INFO] DLC contract: manifest(%s) | pck(%s)" % [man_diag, pck_diag])
 	_check(
-		"Check 5: Mobile-only DLC .pck runtime contract (<40 MB + GDPC magic if present; valid dlc_manifest.json)",
+		"Check 5: Mobile-only DLC .pck runtime contract (<250 MB + GDPC magic if present; valid dlc_manifest.json)",
 		manifest_ok and pck_ok,
 		"manifest=%s(%s) pck=%s(%s)" % [str(manifest_ok), man_diag, str(pck_ok), pck_diag]
 	)

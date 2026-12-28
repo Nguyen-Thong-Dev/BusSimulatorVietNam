@@ -133,7 +133,7 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 	var saved_prof: Dictionary = ps.call("to_dictionary") as Dictionary if (ps != null and ps.has_method("to_dictionary")) else {}
 
 	if ps != null:
-		ps.set("pending_launch_config", {"route_id": "rt01_saigon_dalat", "zone_id": "kcn_bien_hoa_seg02", "time_preset": 0})
+		ps.set("pending_launch_config", {"route_id": "rt01_saigon_dalat", "zone_id": "nga_tu_bon_nuoc", "time_preset": 0})
 
 	var rebase_events: Array = []
 	var cb: Callable = func(d: Vector3, tot: Vector3) -> void:
@@ -191,9 +191,10 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 		nonfinite_ok = (nan_delta == Vector3.ZERO)
 
 		# Move bus beyond ORIGIN_REBASE_THRESHOLD_M (8,000 m) horizontally with live driving velocity!
+		# Spawning at nga_tu_bon_nuoc (s=6,950 m < 8,000 m) already preloads seg_02b naturally (<1,150 m ahead).
+		var far_route_pos: Vector3 = Vector3(6800.0, 16.5, -6200.0) # hypot = 9,202.2 m > 8,000 m
 		var main_cam: Camera3D = cam_rig.call("get_active_camera") as Camera3D if cam_rig.has_method("get_active_camera") else null
 		var cam_rel_before: Vector3 = (main_cam.global_position - phys.global_position) if main_cam != null else Vector3.ZERO
-		var far_route_pos: Vector3 = Vector3(6800.0, 16.5, -6200.0) # hypot = 9,202.2 m > 8,000 m
 		var move_vel: Vector3 = Vector3(12.0, 0.0, -14.0) # ~66.4 km/h
 		var xf_far: Transform3D = phys.global_transform
 		xf_far.origin = far_route_pos
@@ -203,7 +204,7 @@ func _run_check_2_live_floating_origin_rebase() -> void:
 		PhysicsServer3D.body_set_state(phys.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, move_vel)
 		if main_cam != null:
 			main_cam.global_position = far_route_pos + cam_rel_before
-		trip.call("reset_trip", "kcn_bien_hoa_seg02", far_route_pos, 200.0, 1.0)
+		trip.call("reset_trip", "nga_tu_bon_nuoc", far_route_pos, 200.0, 1.0)
 
 		# Step the rebase frame: Main._process() triggers _apply_live_origin_rebase() & CameraRig._process() syncs on this frame.
 		# On Live Vulkan, measure at frame_post_draw so zero extra physics ticks advance before CameraRig syncs!

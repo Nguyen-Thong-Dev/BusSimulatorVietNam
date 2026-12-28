@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.11",
+  "base_version": "0.2.12",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.11",
-      "min_base_version": "0.2.11",
-      "bytes": 38665668,
-      "sha256": "94f3cfebb8752dbadbf3406c3702a7445a3a610461ff19a39e36ae2a3821a39b",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.11/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.12",
+      "min_base_version": "0.2.12",
+      "bytes": 40850060,
+      "sha256": "25cb36bffd286e88726bd587d577290d6970b8d6b22330c2f2358ae1574e208d",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.12/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Hầm Chui Tam Hiệp (9.7 km)",
-      "title_en": "Real-World HCMC - Bien Hoa - Tam Hiep Underpass (9.7 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Ngã Tư Amata (11.3 km)",
+      "title_en": "Real-World HCMC - Bien Hoa - Amata Flyover (11.3 km)",
       "depends_on": []
     }
   ]
