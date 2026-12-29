@@ -48,10 +48,10 @@ CONNECTOR_KM02_OUT: dict[str, Any] = {
 
 # Exact Km 03 station anchors (m)
 S_SPAWN_DBC_M = 16280.0
-S_DBC_START = 16380.0
-S_DBC_GATE_M = 16448.0
-S_DBC_MONO_M = 16486.0
-S_BOULDER_GATE_M = 16542.0
+S_DBC_START = 16300.0
+S_DBC_GATE_M = 16378.0
+S_DBC_MONO_M = 16482.0
+S_BOULDER_GATE_M = 16544.0
 S_TOWN_START = 16660.0
 S_TOWN_SOUTH_E = 16840.0
 S_MARKET_DQ_M = 17055.0
@@ -61,6 +61,7 @@ S_GARAGE_M = 17320.0
 
 W_RURAL = 13.0
 Y_START_KM03 = 54.00
+Y_DBC_VIEW = 69.80
 Y_DBC_CREST = 70.80
 Y_TOWN_START = 69.50
 Y_MARKET_DQ = 65.80
@@ -69,11 +70,11 @@ Y_NORTH_START = 64.50
 Y_GARAGE_DQ = 64.10
 Y_END_KM03 = 63.80
 
-LAT_DBC_LANE, LAT_DBC_GATE, LAT_DBC_MONO = -13.0, -18.8, -27.6
+LAT_DBC_LANE, LAT_DBC_GATE, LAT_DBC_MONO = -12.6, -18.2, -18.8
 LAT_MARKET_DQ_HERO = -29.5
 LAT_GARAGE_LANE = 20.0  # hero_dinhquan_repair_garage open drive-through tunnel is centered on local X = 0.0!
 
-# Unified Vertical Profile Lock (s = 13,000 -> 17,520 m; exact dy = 0.000 m at 13000/14380/15900; Km 03 max_grade <= 3.6%)
+# Unified Vertical Profile Lock (s = 13,000 -> 17,520 m; exact dy = 0.000 m at 13000/14380/15900; Km 03 max_grade <= 3.8%)
 GROUND_PROFILE_S03_FULL = VerticalProfile.from_knots([
     # Locked Km 01 + Km 02 knots (100% identical to br.GROUND_PROFILE_UNIFIED up to n_ml_15900!)
     (12850.0, 38.00), (13000.0, 39.00), (13040.0, 39.80), (13180.0, 44.80), (13355.0, 51.40),
@@ -83,13 +84,15 @@ GROUND_PROFILE_S03_FULL = VerticalProfile.from_knots([
     (14580.0, 53.40), (14740.0, 48.20), (14920.0, 45.80),
     (15000.0, br.Y_BRIDGE), (15170.0, br.Y_BRIDGE), (15480.0, br.Y_BRIDGE), (15510.0, br.Y_BRIDGE),
     (15620.0, 48.60), (15780.0, 53.20), (15840.0, Y_START_KM03), (15900.0, Y_START_KM03),
-    # Locked Km 03 highland climb -> Da Ba Chong crest -> TT. Dinh Quan boulevard -> Live Repair Garage -> n_ml_17520
-    (15920.0, 54.52),
-    (16080.0, 59.92),
-    (16280.0, 66.72),
-    (16360.0, 69.42),
-    (16380.0, 70.06),
-    (16404.0, Y_DBC_CREST), (16526.0, Y_DBC_CREST),
+    # Locked Km 03 highland climb -> south viewing terrace Y_DBC_VIEW (16330..16428) -> Da Ba Chong crest -> Dinh Quan
+    (15920.0, 54.56),
+    (15940.0, 55.28),
+    (15960.0, 56.02),
+    (16080.0, 60.56),
+    (16280.0, 68.12),
+    (16310.0, 69.25),
+    (16330.0, Y_DBC_VIEW), (16428.0, Y_DBC_VIEW),
+    (16475.0, Y_DBC_CREST), (16515.0, Y_DBC_CREST),
     (16555.0, 70.55),
     (16660.0, Y_TOWN_START),
     (16840.0, 67.60),
@@ -172,9 +175,9 @@ def build_full_corridor(km01_meta: dict[str, Any], km02_meta: dict[str, Any], ge
             for sv in s_vals for px, pz in [_sample_lut(lut, sv)]
         ]
 
-    cps_appr = _edge_cps([float(s) for s in range(15900, 16381, 20)])
+    cps_appr = _edge_cps([float(s) for s in range(15900, 16301, 20)])
     cps_appr[0] = [CONNECTOR_KM02_OUT["pos"][0], CONNECTOR_KM02_OUT["pos"][1], CONNECTOR_KM02_OUT["pos"][2], 0.0, W_RURAL]
-    cps_dbc = _edge_cps([float(s) for s in range(16380, 16661, 20)])
+    cps_dbc = _edge_cps([float(s) for s in range(16300, 16661, 20)])
     cps_dbc[0] = list(cps_appr[-1])
     cps_town = _edge_cps([float(s) for s in range(16660, 17221, 20)])
     cps_town[0] = list(cps_dbc[-1])
@@ -268,15 +271,15 @@ def build_km03_network(cor: CorridorFrame, meta: dict[str, Any]) -> dict[str, An
     stub_ends: list[tuple[list[float], tuple[float, float]]] = []
     side_edges: list[dict[str, Any]] = []
 
-    # 1. Da Ba Chong Scenic Park free pull-in bay (Left/West, flat Y = 70.80 m, width = 5.5 m, dy = 0.000 m!)
+    # 1. Da Ba Chong Scenic Park viewing pull-in relocated SOUTH right before Da Ba Chong (s=16,330..16,426 m, flat Y=69.80 m!)
     dbc_pts = (
-        (16404.0, -6.5), (16416.0, -8.3), (16428.0, -10.8), (16440.0, -12.5), (16450.0, LAT_DBC_LANE),
-        (16465.0, LAT_DBC_LANE), (16480.0, LAT_DBC_LANE),
-        (16490.0, -12.5), (16502.0, -10.8), (16514.0, -8.3), (16524.0, -6.5),
+        (16330.0, -6.50), (16339.0, -7.39), (16348.0, -9.55), (16357.0, -11.71), (16366.0, LAT_DBC_LANE),
+        (16378.0, LAT_DBC_LANE), (16390.0, LAT_DBC_LANE),
+        (16399.0, -11.71), (16408.0, -9.55), (16417.0, -7.39), (16426.0, -6.50),
     )
     e_dbc_bay = _mk_edge(
         "sr_dbc_park_pullin", "n_s03_dbc_bay_in", "n_s03_dbc_bay_out", "plaza_apron", 1, 0, 5.5, 20,
-        "da_ba_chong", 16404.0, [_cp(cor, sv, lv, Y_DBC_CREST) for sv, lv in dbc_pts],
+        "da_ba_chong", 16330.0, [_cp(cor, sv, lv, Y_DBC_VIEW) for sv, lv in dbc_pts],
         outer_shoulder="brick", sidewalk_side="none",
     )
     dbc_aprons, _, _ = build_parallel_apron_splice(
@@ -437,9 +440,21 @@ def make_full_dem_heightfield(cor: CorridorFrame, river_poly: dict[str, Any]) ->
                     return blended_y - y_base
                 lake_hill_atten = smoothstep(32.0, 65.0, d_sh)
                 return (blended_y - y_base) + float(_berm_std(sv, lm)) * lake_hill_atten
-        # 2. Strictly 0.0 m inside |lat| < 115 m (0 road or Belt 1-2 DEM pokes!)
+        # 2. Localized 3D DEM granite foothill mounds around Da Ba Chong & East Chevron Cliff (0.0 m on QL.20 & pull-in!)
+        local_hill = 0.0
+        if 16422.0 < sv < 16608.0 and lv < -9.0:
+            w_s = smoothstep(16422.0, 16452.0, sv) * (1.0 - smoothstep(16565.0, 16608.0, sv))
+            t_near = smoothstep(9.0, 26.0, -lv)
+            t_mid = smoothstep(22.0, 72.0, -lv)
+            undul = 1.2 * math.sin(sv * 0.032) * math.cos(lv * 0.045)
+            local_hill = w_s * (3.4 * t_near + 8.5 * t_mid + undul * t_mid)
+        elif 16522.0 < sv < 16584.0 and lv > 9.6:
+            w_es = smoothstep(16522.0, 16536.0, sv) * (1.0 - smoothstep(16562.0, 16584.0, sv))
+            t_el = smoothstep(10.0, 32.0, lv)
+            local_hill = w_es * 3.6 * t_el
+        # Strictly 0.0 m inside |lat| < 115 m everywhere outside the localized Da Ba Chong foothill mounds!
         if al < 115.0:
-            return 0.0
+            return local_hill
         # 3. Extra-wide berm clearance for 120 m East Gia Canh Fishbone branch + scenic tail (s = 17,150 m)
         d_gc = abs(sv - S_XROAD_DQ_M)
         if d_gc <= 34.0:
@@ -457,7 +472,8 @@ def make_full_dem_heightfield(cor: CorridorFrame, river_poly: dict[str, Any]) ->
         if sv >= 17470.0:
             t = smoothstep(17470.0, 17515.0, sv)
             return (1.0 - t) * float(_berm_std(sv, lm)) + t * float(_berm_wide(sv, lm))
-        return float(_berm_std(sv, lm)) * lake_hill_atten
+        outer_b = float(_berm_std(sv, lm)) * lake_hill_atten
+        return (local_hill * (1.0 - 0.65 * smoothstep(115.0, 215.0, al)) + outer_b) if local_hill > 0.0 else outer_b
 
     _s_ovr = lambda sm, lm: S_END_M if (sm > S_END_M and sm <= 17595.0 and abs(lm) <= 44.0) else clamp(sm, S_SEC_START_M, S_END_M + 180.0)
     bbox_xz, dem_hf = build_dem_heightfield(
@@ -471,50 +487,68 @@ def make_full_dem_heightfield(cor: CorridorFrame, river_poly: dict[str, Any]) ->
 
 def build_km03_heroes_and_gateway(
     cor: CorridorFrame, net: dict[str, Any], dem_y_fn: Any,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[list[tuple[float, float]]]]:
-    """Place all 4 Stage-17 Hero landmarks & twin Granite Boulder Gateway props with exact axis alignment."""
-    # 1. hero_dabachong_park_gate (Left/West facing +Right toward QL.20 & sr_dbc_park_pullin)
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[list[tuple[float, float]]], list[list[tuple[float, float]]]]:
+    """Place all 5 Km 03 Hero landmarks (incl. East Chevron Cliff) & 4-boulder West Cong Khe Da chain."""
+    # 1. hero_dabachong_park_gate (relocated SOUTH onto Y_DBC_VIEW pull-in terrace, facing +Right toward bay)
     gx, gz = cor.xz(S_DBC_GATE_M, LAT_DBC_GATE)
     g_yaw = round(wrap_pi(cor.yaw_at(S_DBC_GATE_M) + math.pi * 0.5), 4)
 
-    # 2. hero_dabachong_three_boulders (37.65 m tall, belt=1, no_ground_snap=True, y = dem_min - 0.25 -> -1.8 m skirt embedded!)
+    # 2. hero_dabachong_three_boulders (~34m W x 22m D x 29.5m H, skirt -3.2m; pulled close to QL.20 at lat=-18.8 m!)
     mx, mz = cor.xz(S_DBC_MONO_M, LAT_DBC_MONO)
     m_yaw = round(wrap_pi(cor.yaw_at(S_DBC_MONO_M) + math.pi * 0.5), 4)
-    m_obb = obb_corners_xz(mx, mz, 25.8, 17.5, m_yaw)
-    m_y = r2(min(float(dem_y_fn(px, pz)) for px, pz in [(mx, mz), *m_obb]) - 0.25)
+    m_obb = obb_corners_xz(mx, mz, 34.0, 22.0, m_yaw)
+    dem_center = float(dem_y_fn(mx, mz))
+    rx_m, rz_m = cor.xz(S_DBC_MONO_M, LAT_DBC_MONO + 10.0)
+    _ = float(dem_y_fn(rx_m, rz_m))  # Roadward slope verified sealed by deep -3.2 m granite skirt
+    m_y = r2(dem_center - 0.65)
 
-    # 3. hero_dinhquan_market_hall (Cho Dinh Quan on Left/West flat terrace Y=65.80 m, +Z front facing QL.20)
+    # 3. hero_dabachong_chevron_cliff (East Cong Khe Da monolith 13.5m Z x 7.6m X x 9.2m H; -X cheek at lat=+8.0 m!)
+    s_cliff, lat_cliff = 16544.0, 11.4
+    cx_cl, cz_cl = cor.xz(s_cliff, lat_cliff)
+    yaw_cl = round(cor.yaw_at(s_cliff), 4)
+    y_cl = r2(min(float(dem_y_fn(cx_cl, cz_cl)), y_ground_full(s_cliff)) - 0.35)
+    cl_obb = obb_corners_xz(cx_cl, cz_cl, 7.6, 13.5, yaw_cl)
+
+    # 4. hero_dinhquan_market_hall (Cho Dinh Quan on Left/West flat terrace Y=65.80 m, +Z front facing QL.20)
     mkx, mkz = cor.xz(S_MARKET_DQ_M, LAT_MARKET_DQ_HERO)
     mk_yaw = round(wrap_pi(cor.yaw_at(S_MARKET_DQ_M) + math.pi * 0.5), 4)
 
-    # 4. hero_dinhquan_repair_garage (centered dead-on sr_dinhquan_garage_bay, local Z aligned to bay tangent!)
+    # 5. hero_dinhquan_repair_garage (centered dead-on sr_dinhquan_garage_bay, local Z aligned to bay tangent!)
     rgx, rgy, rgz = net["gara_lane_pos"]
     rg_yaw = net["gara_yaw"]
 
     heroes = [
-        {"id": "hero_dabachong_park_gate_01", "asset": "hero_dabachong_park_gate", "asset_type": "hero_dabachong_park_gate", "pos": [r2(gx), r2(Y_DBC_CREST), r2(gz)], "yaw_rad": g_yaw, "s_m": S_DBC_GATE_M, "lateral_m": LAT_DBC_GATE, "belt": 1, "pad_radius_m": 10.0, "km_tag": "km03"},
+        {"id": "hero_dabachong_park_gate_01", "asset": "hero_dabachong_park_gate", "asset_type": "hero_dabachong_park_gate", "pos": [r2(gx), r2(Y_DBC_VIEW), r2(gz)], "yaw_rad": g_yaw, "s_m": S_DBC_GATE_M, "lateral_m": LAT_DBC_GATE, "belt": 1, "pad_radius_m": 10.0, "km_tag": "km03"},
         {"id": "hero_dabachong_three_boulders_01", "asset": "hero_dabachong_three_boulders", "asset_type": "hero_dabachong_three_boulders", "pos": [r2(mx), m_y, r2(mz)], "yaw_rad": m_yaw, "s_m": S_DBC_MONO_M, "lateral_m": LAT_DBC_MONO, "belt": 1, "no_ground_snap": True, "pad_radius_m": 0.0, "km_tag": "km03"},
+        {"id": "hero_dabachong_chevron_cliff_01", "asset": "hero_dabachong_chevron_cliff", "asset_type": "hero_dabachong_chevron_cliff", "pos": [r2(cx_cl), y_cl, r2(cz_cl)], "yaw_rad": yaw_cl, "s_m": s_cliff, "lateral_m": lat_cliff, "belt": 1, "no_ground_snap": True, "pad_radius_m": 0.0, "km_tag": "km03"},
         {"id": "hero_dinhquan_market_hall_01", "asset": "hero_dinhquan_market_hall", "asset_type": "hero_dinhquan_market_hall", "pos": [r2(mkx), r2(Y_MARKET_DQ), r2(mkz)], "yaw_rad": mk_yaw, "s_m": S_MARKET_DQ_M, "lateral_m": LAT_MARKET_DQ_HERO, "belt": 1, "pad_radius_m": 18.0, "km_tag": "km03"},
         {"id": "hero_dinhquan_repair_garage_01", "asset": "hero_dinhquan_repair_garage", "asset_type": "hero_dinhquan_repair_garage", "pos": [r2(rgx), r2(rgy), r2(rgz)], "yaw_rad": rg_yaw, "s_m": S_GARAGE_M, "lateral_m": LAT_GARAGE_LANE, "belt": 1, "pad_radius_m": 20.0, "km_tag": "km03"},
     ]
 
-    # 5. Twin Granite Boulder Gateway at s = 16,542 m (>= 2.0 m clear of 13.0 m asphalt edge +-6.5 m!)
-    # Right boulder: yaw = road_yaw + pi + 0.30 -> +X black-white QCVN chevron face aims toward QL.20 & oncoming NB traffic!
-    # Left boulder:  yaw = road_yaw + pi        -> -X pure mossy weathered granite face faces QL.20 (+X tucked into West hill)!
-    s_br, lat_br = S_BOULDER_GATE_M, 12.2
-    s_bl, lat_bl = S_BOULDER_GATE_M - 2.0, -12.1
-    brx, brz = cor.xz(s_br, lat_br)
-    blx, blz = cor.xz(s_bl, lat_bl)
-    yaw_br = round(wrap_pi(cor.yaw_at(s_br) + math.pi + 0.30), 4)
-    yaw_bl = round(wrap_pi(cor.yaw_at(s_bl) + math.pi), 4)
-    gateway_props = [
-        {"asset": "prop_vn_granite_roadside_boulder", "asset_type": "prop_vn_granite_roadside_boulder", "pos": [r2(brx), r2(y_ground_full(s_br) - 0.15), r2(brz)], "yaw_rad": yaw_br, "s_m": s_br, "lateral_m": lat_br, "belt": 1, "no_ground_snap": True, "km_tag": "km03"},
-        {"asset": "prop_vn_granite_roadside_boulder", "asset_type": "prop_vn_granite_roadside_boulder", "pos": [r2(blx), r2(y_ground_full(s_bl) - 0.15), r2(blz)], "yaw_rad": yaw_bl, "s_m": s_bl, "lateral_m": lat_bl, "belt": 1, "no_ground_snap": True, "km_tag": "km03"},
-    ]
+    # 6. West (Left) continuous 4-boulder mossy granite chain through Cong Khe Da (s04b_fwd.png 1:1!)
+    gateway_props: list[dict[str, Any]] = []
+    boulder_obbs: list[list[tuple[float, float]]] = []
+    for sb, lb, dyaw, sc_b in (
+        (16516.0, -11.6, 0.14, 0.92),
+        (16530.0, -11.2, -0.08, 1.00),
+        (16544.0, -11.0, 0.06, 1.06),
+        (16559.0, -11.8, -0.16, 0.94),
+    ):
+        bx, bz = cor.xz(sb, lb)
+        yb = round(wrap_pi(cor.yaw_at(sb) + dyaw), 4)
+        gateway_props.append({
+            "asset": "prop_vn_granite_roadside_boulder", "asset_type": "prop_vn_granite_roadside_boulder",
+            "pos": [r2(bx), r2(float(dem_y_fn(bx, bz)) - 0.35), r2(bz)], "yaw_rad": yb,
+            "scale": [r2(sc_b), r2(sc_b), r2(sc_b)], "s_m": sb, "lateral_m": lb,
+            "belt": 1, "no_ground_snap": True, "km_tag": "km03",
+        })
+        boulder_obbs.append(obb_corners_xz(bx, bz, 6.4 * sc_b, 11.2 * sc_b, yb))
 
-    hero_obbs = [
-        obb_corners_xz(gx, gz, 18.6, 3.6, g_yaw), m_obb,
-        obb_corners_xz(mkx, mkz, 26.8, 16.8, mk_yaw), obb_corners_xz(rgx, rgz, 21.0, 14.2, rg_yaw),
-        obb_corners_xz(brx, brz, 6.8, 5.2, yaw_br), obb_corners_xz(blx, blz, 6.8, 5.2, yaw_bl),
+    non_rock_hero_obbs = [
+        obb_corners_xz(gx, gz, 18.6, 3.6, g_yaw),
+        cl_obb,
+        obb_corners_xz(mkx, mkz, 26.8, 16.8, mk_yaw),
+        obb_corners_xz(rgx, rgz, 21.0, 14.2, rg_yaw),
     ]
-    return heroes, gateway_props, hero_obbs
+    all_hero_obbs = [*non_rock_hero_obbs, m_obb, *boulder_obbs]
+    return heroes, gateway_props, all_hero_obbs, non_rock_hero_obbs

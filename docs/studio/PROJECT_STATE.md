@@ -5,7 +5,8 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.2.19` (Build `45` — **DONE — RELEASED**, `BSVN-039`: **`seg_03_ql20_langa` Km 03 `Đá Ba Chồng & TT. Định Quán` (`17.52 km`) + `5/5` Recent `v0.2.17-v0.2.18` P2 Fixes**; unanimous Round-2 3-Pillar Read-Only QA **`PASS` / `PASS_WITH_P2` `A-/A/A/A/A/A` / `PASS_WITH_P2`**, `0` P0, `0` P1; extending Sector 4 flush from `n_ml_15900` `+1.62 km` to locked `connector_out n_ml_17520` for `seg_04`, `44` real Mapillary captures `20` stops + Esri `z18` + `962` footprints, `+2` Granite PBRs + `+7` Stage-17 GLBs -> `211` World VN + `7` Base Traffic + `70` PBRs `26.58 <= 38.00 MB` disk / `34.58 <= 36.00 MB` VRAM, Spawn Zone #11 `da_ba_chong`, LIVE `RepairBayTrigger` `Gara Sửa Xe Định Quán`, `0/0/0/0/0/0/0` pole/wire audit across `462` poles + `380` spans, Live Vulkan `seg_03` `269.4k <= 335k` Prims / `266 <= 305 DC` / `198.4 MB` VRAM & `seg_02 s=5650` `315.0k <= 335k` / `225.5 MB` VRAM, `0` leaks; Mobile-Only `.pck 56.83 MB`, Base `assets/ 32.91 MB GREEN`, `35/35` CI).
+- **Active Version:** `0.2.20` (Build `46` — **DONE — RELEASED**, `BSVN-040`: **`seg_03_ql20_langa` Km 03 Đá Ba Chồng Geological, Triplanar Rock & Cổng Khe Đá Overhaul (`17.52 km`)**; unanimous 3-Pillar Read-Only QA **`PASS_WITH_P2` / `PASS_WITH_P2` (`A/A/A/A/A/A`) / `PASS`**, `0` P0, `0` P1; dedicated `shaders/vn_granite_triplanar.gdshader` (`117 L`, metric local-space triplanar `12.7 km` Floating-Origin Rebase `MAD=0.0055` + auto-bound in `SectorAssetSanitizer.gd` + `77/77` `ShaderPrewarmer.gd`), `1024x1024` seamless macro granite albedo + `256x256` bilateral normal (`mean_slope=0.0419`), full Blender 5.3 geological remodel of `hero_dabachong_three_boulders` (`34x23x31 m` zero-gap exfoliation massif), `kit_vn_granite_boulder_cluster`, `prop_vn_granite_roadside_boulder` (pure West chain) + NEW `hero_dabachong_chevron_cliff` (`9.9 m` East QCVN cliff -> `212` World VN + `7` Base Traffic + `70` PBRs `27.07 <= 38.00 MB` disk / `35.33 <= 36.00 MB` VRAM), relocated South `sr_dbc_park_pullin` (`s=16,330..16,426 m`), real localized `+2..+12 m` DEM granite foothill mounds (`0/520` pokes), `25` interlocking clusters + `43` rock-crevice trees/shrubs + white-pillared park fence, `0/0/0/0/0/0/0` pole/wire audit (`462` poles, `380` spans), closing `QA-V0219-P2-01`, Live Vulkan `seg_03 266 DC / 263.7k Prims / 199.1 MB` VRAM, `seg_02 s=5650 315.0k / 225.5 MB`, `51.0-61.0 FPS`, `0` leaks, Base `32.91 MB GREEN`, `36/36` CI).
+  - **Previous Shipped (`0.2.19` Build `45` — DONE — RELEASED):** `seg_03_ql20_langa` Km 03 (`Đá Ba Chồng & TT. Định Quán`, `17.52 km`, Stage-17 kit, LIVE `Gara Sửa Xe Định Quán`, Zone #11 `da_ba_chong`, `5/5` recent P2s closed, unanimous 3/3 QA `A-/A/A/A/A/A`, `.pck 56.83 MB`, `.ipa 48.04 MB`, `.apk 66.73 MB`).
   - **Previous Shipped (`0.2.18` Build `44` — DONE — RELEASED):** `ADR-0008 Rev 6.5` Engine-Enforced Realism, `vn_foliage_mobile.gdshader`, Dong Nai Rubber Forest & Understory Overhaul, `seg_01..seg_03` Pole-Wire Sync & Light CI (`A/A/A/A/A/A`, unanimous 3/3 QA, `.pck 54.71 MB`).
   - **Previous Shipped (`0.2.17` Build `43` — DONE — RELEASED):** `seg_03_ql20_langa` Km 02 (`Cầu La Ngà 310m + Cầu Cũ 276m + Làng Bè Hồ Trị An`, `15.90 km`, LIVE `rest_cau_la_nga` `+6h`, Zone #10, `8/8` `v0.2.16` P2s closed, unanimous 3/3 QA `A/A/A/A/A-/A`, `.pck 54.60 MB`).
   - **Previous Shipped (`0.2.16` Build `42` — DONE — RELEASED):** `seg_03_ql20_langa` Km 01 (`QL.20` Rừng Cao Su -> Phố Chợ Kiệm Tân, `14.38 km`, LIVE `Trạm Xăng Dầu Kiệm Tân`, Zone #9, `+0 DC` Base vehicle AO quad, unanimous 3/3 QA `A-/A/A-/A/A/A`, `.pck 52.60 MB`).
@@ -20,9 +21,9 @@
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base `.ipa` (`v0.2.18` Build `44`):** `~48.0 MB` (`v0.2.19` Base `assets/` = **`32.91 MB` GREEN** incl. `+1.18 MB` 7 shared Base Traffic GLBs w/ baked `+0 DC` AO quad!)
+- **Last Shipped Base `.ipa` (`v0.2.19` Build `45`):** `48.04 MB` (`v0.2.20` Base `assets/` = **`32.91 MB` GREEN** incl. `+1.18 MB` 7 shared Base Traffic GLBs w/ baked `+0 DC` AO quad!)
 - **Exported Base Mobile `assets/` Payload (excluding DLC packs):** **`32.91 MB` GREEN** (`100%` offline playable Base with `vn_bluesky_45` + `rt00_test_corridor` + `7` shared `v0.3.0`-ready Traffic GLBs).
-- **Asset-Only Mobile-Only Route DLC (`dlc_manifest.json` — `v0.2.19` `seg_01 + seg_02 + seg_02b + seg_03` `17.52 km` Rev 6.5 + `211` World VN GLBs + `70` PBRs):** **`pack_rt01_saigon_dalat.pck`** (`v0.2.19`, `min_base_version: "0.2.19"`, `depends_on: []`) — **`59,594,864` B (`56.83 MB`)**, `573` runtime-only files (`70` `.etc2.ctex` `21.46 MB`, `211` `.godot/imported/*.scn` `4.93 MB`, `4` baked `.scn` `24.19 MB`, `0` `.s3tc.ctex`, `0` raw `.glb`, `0` raw textures, `0` code/shaders/binaries; SHA-256 `08db9cb6af48cc0e485bb2eb4b8dcf67ca40cedb7318e8731ddeb958fb0a3d21`). Organic `.pck` growth permitted for richer scenery realism (`< 1.8 GiB` hard cap; Base forever `< 100 MB GREEN`).
+- **Asset-Only Mobile-Only Route DLC (`dlc_manifest.json` — `v0.2.20` `seg_01 + seg_02 + seg_02b + seg_03` `17.52 km` Rev 6.5 + `212` World VN GLBs + `70` PBRs):** **`pack_rt01_saigon_dalat.pck`** (`v0.2.20`, `min_base_version: "0.2.20"`, `depends_on: []`) — **`60,320,824` B (`57.53 MB`)**, `575` runtime-only files (`70` `.etc2.ctex` `21.84 MB`, `212` `.godot/imported/*.scn` `5.08 MB`, `4` baked `.scn` `24.34 MB`, `0` `.s3tc.ctex`, `0` raw `.glb`, `0` raw textures, `0` code/shaders/binaries; SHA-256 `cc6c6ab69dcb00ab51b8d280f70e0a32617930f6342e23eec5380d75a0e62f0b`). Organic `.pck` growth permitted for richer scenery realism (`< 1.8 GiB` hard cap; Base forever `< 100 MB GREEN`).
 - **Traffic Light Thresholds:** `GREEN < 100 MB` | `AMBER 100-124 MB` | `RED 125-149 MB` (mandatory `.pck` offload) | `HARD FAIL >= 150 MB`.
 - **Asset Staging Hygiene:** `0.00 MB` staging bloat in `assets/`; local `_staging/geo/` & `_staging/world_vn_qa/` gitignored.
 
@@ -40,14 +41,15 @@
 3. `DataCatalog` (`res://core/DataCatalog.gd` -> `core/registry/*`)
 4. `ProfileState` (`res://core/ProfileState.gd`, `SAVE_VERSION = 3`)
 5. `DLCManager` (`res://core/DLCManager.gd` -> `core/dlc/*`)
-6. `Localization` (`res://core/Localization.gd`, `436` VI/EN keys + `8` tips)
+6. `Localization` (`res://core/Localization.gd`, `437` VI/EN keys + `8` tips)
 7. `UISfx` (`res://core/UISfx.gd`)
 8. `MenuBgm` (`res://core/MenuBgm.gd`)
 
 ---
 
-## 5. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `32` Non-Blocking P2s, Full Table in `BUG_LEDGER.md`)
-- `v0.2.19` (`2`): `QA-V0219-P2-01` (middle boulder close-up UV pinch on `hero_dabachong_three_boulders`), `QA-V0219-P2-02`/`SCEN-v0.2.19-P2-02` (small town-shoulder verge grass tufts on concrete apron edge; `0` carriageway/collision impact). *(All `5/5` recent `v0.2.17-v0.2.18` P2s + `AUDIT-V0219-P2-01..02` + `QA-V0219-P1-01`/`SCEN-v0.2.19-P2-01` CLOSED in `v0.2.19`!)*
+## 5. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `33` Non-Blocking P2s, Full Table in `BUG_LEDGER.md`)
+- `v0.2.20` (`2`): `AUDIT-V0220-P2-01` (unused `tint_rgb` on `kit_vn_granite_boulder_cluster` MultiMeshes in `SectorAssetBatcher.gd`), `QA-V0220-P2-01` (Suite 36 `snap_eye` test camera parked bus at `s_ref` in `02` shot; verified unobstructed in `ex03`). *(`AUDIT-V0220-P2-02` & `QA-V0219-P2-01` CLOSED!)*
+- `v0.2.19` (`1`): `QA-V0219-P2-02`/`SCEN-v0.2.19-P2-02` (small town-shoulder verge grass tufts on concrete apron edge; `0` carriageway/collision impact).
 - `v0.2.15` (`2`): `QA-V0215-P2-02` (`kit_vn_warehouse_rusty_crane` diagonal boom grazes rear roof), `QA-V0215-P2-04` (`1/210` distant port trailer `(1581.29, -1983.87)` `dy=+0.114 m`; `209/210` flush `<= 7 cm`).
 - `v0.2.14` (`4`): `QA-V0214-P2-02` (legacy `v0.2.10` `kit_vn_belt2_neighborhood_block` rooftop tank struts thin at ~40 m), `QA-V0214-P2-03` (headless Windows Server VM WASAPI virtual endpoint note), `SCEN-v0.2.14-P2-01` (Smart Stuck Detector ignores drivable `flat_terrace` `paved_lots` >20 m off mainline), `SCEN-v0.2.14-P2-02` (minor `v0.2.12` Amata inner-curb edge DEM touch + `1` legacy `v0.2.11` decorative verge weed + oblique plaster gable polish).
 - `v0.2.12` (`2`): `QA-V0212-P2-01` (minor rooftop AC/tank silhouette behind `hero_honai_garage_bay`), `SCEN-v0.2.12-P2-02` (`10-20 mm` outer-shoulder bridge abutment tangent sliver).
@@ -59,7 +61,7 @@
 ---
 
 ## 6. Next Priority Milestones (`ROADMAP.md` & `ADR-0008 Rev 6.5`)
-1. **NEXT (`v0.2.20` — `seg_04_tanphu_madagui` Km 01):** Open Sector 5 (`index: 4`) flush from `n_ml_17520` (`[8800.399, 63.8, -13290.712]`, `yaw_rad: -0.46`) -> **Tân Phú -> Madagui -> Đèo Chuối** (reusing Stage-17 Granite PBR & boulders!).
+1. **NEXT (`v0.2.21` — `seg_04_tanphu_madagui` Km 01):** Open Sector 5 (`index: 4`) flush from `n_ml_17520` (`[8800.391, 63.8, -13290.694]`, `yaw_rad: -0.46`) -> **Tân Phú -> Madagui -> Đèo Chuối** (reusing `vn_granite_triplanar.gdshader` + `1024` Granite PBR & boulders!).
 2. **UPCOMING (`v0.3.0` -> `v0.4.0`):** Vietnamese Mixed Traffic AI (`world/traffic/`) & Full Passenger Boarding / VND Economy (`world/economy/`); 3D Garage & Fleet Expansion (`vn_limousine_24`), Community PNG Livery Manager, Dynamic Weather & Public Market Test (`SideStore .ipa` + Android `.apk`).
 3. **STAGE B (`v1.0.0+`):** Commercial `StoreService` (StoreKit 2 + Play Billing), Privacy/ATT compliance, modular Vietnam `.pck` expansions (`rt02..rt04`).
 

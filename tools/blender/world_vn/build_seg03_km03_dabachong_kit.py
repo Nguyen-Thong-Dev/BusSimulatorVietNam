@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""Stage 17 (v0.2.19 — seg_03_ql20_langa Km 03: Da Ba Chong & TT. Dinh Quan)
-Blender 5.3 Asset Kit Builder (+7 GLBs, binds +2 Stage-B 512x512 regional granite PBRs).
+"""Stage 17 (v0.2.19 - v0.2.20 BSVN-040 — seg_03_ql20_langa Km 03: Da Ba Chong & TT. Dinh Quan)
+Blender 5.3 Asset Kit Builder (8 GLBs, binds upgraded 1024x1024 macro granite albedo + 512x512 bilateral normal).
 
 Authority: ADR-0008 Rev 6.1-6.5 & ADR-0006 (100% original IP, 0 real brands, 0 political/religious symbols).
 Runs headless in Blender 5.3 CLI:
   "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python ^
-      tools/blender/world_vn/build_seg03_km03_dabachong_kit.py
+      tools/blender/world_vn/build_seg03_km03_dabachong_kit.py -- --granite-only
 
-Deliverables (7 Stage-17 GLBs, external ../textures/ URIs, Rev 6.2/6.4/6.5 calibrated):
-  1. assets/world_vn/heroes/hero_dabachong_three_boulders.glb          (1,800 - 3,400 tris, ~25m x 19m x 37.5m)
-  2. assets/world_vn/modular/kit_vn_granite_boulder_cluster.glb        (900 - 1,800 tris, ~24m x 18m x 16.5m)
+Deliverables (8 Stage-17 GLBs, external ../textures/ URIs, Rev 6.2/6.4/6.5 calibrated):
+  1. assets/world_vn/heroes/hero_dabachong_three_boulders.glb          (2,400 - 3,800 tris, ~34m x 22m x 29.5m)
+  2. assets/world_vn/modular/kit_vn_granite_boulder_cluster.glb        (1,200 - 2,200 tris, ~26m x 18m x 15.5m)
   3. assets/world_vn/heroes/hero_dabachong_park_gate.glb               (700 - 1,500 tris, ~18m x 3.2m x 4.2m)
   4. assets/world_vn/heroes/hero_dinhquan_repair_garage.glb            (1,600 - 3,200 tris, 20m x 13.5m x 7.5m, clear>=10.6x5.95m)
   5. assets/world_vn/heroes/hero_dinhquan_market_hall.glb              (1,800 - 3,400 tris, 26m x 16m x 8.4m)
   6. assets/world_vn/modular/kit_vn_dinhquan_town_shophouse_row.glb    (1,600 - 3,200 tris, 21.5m x 11.5m x 8.8m)
-  7. assets/world_vn/props/prop_vn_granite_roadside_boulder.glb        (450 - 900 tris, ~6.4m x 5.0m x 5.4m, +X chevron / -X mossy)
+  7. assets/world_vn/props/prop_vn_granite_roadside_boulder.glb        (800 - 1,600 tris, ~11.2m Z x 6.4m X x 6.2m H, pure granite)
+  8. assets/world_vn/heroes/hero_dabachong_chevron_cliff.glb           (1,200 - 2,200 tris, ~13.5m Z x 7.6m X x 9.2m H, -X QCVN chevron)
 
-Plus 1920x1080 Cycles QA studio contact sheet at:
-  _staging/world_vn_qa/seg03_km03_dabachong_kit_qa.png
+Plus 1920x1080 Cycles backface-culled QA studio contact sheets at:
+  _staging/world_vn_qa/v0220_dabachong_sculpt_qa.png (--granite-only)
+  _staging/world_vn_qa/seg03_km03_dabachong_kit_qa.png (full build)
 
 NEVER calls bpy.ops.wm.read_factory_settings(); always uses toe3_kit_utils.clear_blender_scene().
 """
@@ -34,6 +36,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Vector
+from mathutils.bvhtree import BVHTree
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -45,6 +48,7 @@ HEROES_DIR = os.path.join(tku.WORLD_VN_DIR, "heroes")
 MODULAR_DIR = tku.MODULAR_DIR
 PROPS_DIR = os.path.join(tku.WORLD_VN_DIR, "props")
 QA_SHEET_PATH = os.path.join(tku.QA_DIR, "seg03_km03_dabachong_kit_qa.png")
+V0220_GRANITE_QA_PATH = os.path.join(tku.QA_DIR, "v0220_dabachong_sculpt_qa.png")
 
 os.makedirs(HEROES_DIR, exist_ok=True)
 os.makedirs(MODULAR_DIR, exist_ok=True)
@@ -578,23 +582,32 @@ def _cube_to_sphere(cx: float, cy: float, cz: float):
 
 
 def _granite_lobe_field(nx: float, ny: float, nz: float, seed: float = 0.0) -> float:
-    """Deterministic multi-octave 3D plutonic granodiorite lobe & boulder asymmetry field in [-1..+1]."""
+    """Deterministic multi-octave angular granodiorite exfoliation & ridged facet field in [-1..+1]."""
     s = float(seed) * 1.91
+    # Macro asymmetric plutonic block displacement
     v1 = (
-        0.50 * math.sin(1.70 * nx + 0.85 * ny - 1.05 * nz + s)
-        + 0.34 * math.cos(-1.10 * nx + 1.55 * ny + 1.25 * nz + s * 1.37)
-        + 0.28 * math.sin(0.95 * nx - 1.35 * ny + 1.65 * nz - s * 0.83)
+        0.46 * math.sin(1.65 * nx + 0.90 * ny - 1.15 * nz + s)
+        + 0.34 * math.cos(-1.15 * nx + 1.50 * ny + 1.30 * nz + s * 1.37)
+        + 0.28 * math.sin(1.05 * nx - 1.30 * ny + 1.60 * nz - s * 0.83)
     )
-    v2 = (
-        0.36 * math.sin(3.25 * nx + 1.90 * ny + 2.35 * nz + s * 2.13)
-        + 0.26 * math.cos(2.55 * nx - 2.95 * ny + 1.60 * nz - s * 1.61)
-    )
-    v3 = 0.16 * math.sin(5.40 * nx - 4.20 * ny + 4.80 * nz + s * 3.17)
-    return 0.54 * v1 + 0.32 * v2 + 0.14 * v3
+    # Ridged angular fracture facets (breaks balloon roundness into real granodiorite shoulders)
+    r1 = 1.0 - 2.0 * abs(math.sin(2.45 * nx - 1.55 * ny + 2.15 * nz + s * 1.73))
+    r2 = 1.0 - 2.0 * abs(math.cos(3.10 * nx + 2.35 * ny - 1.85 * nz - s * 1.49))
+    v2 = 0.56 * r1 + 0.44 * r2
+    # Crisp micro rock crags
+    v3 = 0.24 * (1.0 - 2.0 * abs(math.sin(5.10 * nx - 3.90 * ny + 4.45 * nz + s * 2.91)))
+    return 0.48 * v1 + 0.36 * v2 + 0.16 * v3
 
 
 def _granite_cleavage_delta(nx: float, ny: float, nz: float, planes) -> float:
-    """Exfoliation flattening planes & diagonal granite fracture clefts."""
+    """Strong planar exfoliation slab cuts, diagonal fracture trenches & rock-shelf steps.
+
+    - flatten: C1-bevelled planar slab truncation (strength 0.22..0.38 yields bold authentic granite facets
+      with broad natural weathered bevel shoulders, never balloons and never razor-sharp CG boxes!).
+    - crease:  Sharp physical granite fracture trench (strength 0.14..0.26 indents real rock clefts!).
+    - step:    Geological exfoliation shelf step (slabs peeling back across a diagonal fissure).
+    - bulge:   Muscular rock shoulder buttress.
+    """
     delta = 0.0
     if not planes:
         return 0.0
@@ -604,16 +617,38 @@ def _granite_cleavage_delta(nx: float, ny: float, nz: float, planes) -> float:
             continue
         d = (nx * px + ny * py + nz * pz) / pln
         if mode == "flatten":
-            if d > off:
-                delta -= strength * ((d - off) ** 1.15)
+            # Broad C1 quadratic bevel across [off - b .. off + b], transitioning into true planar cut!
+            b = 0.14
+            u = d - off
+            if u > -b:
+                if u >= b:
+                    ex = u
+                else:
+                    t = (u + b) / (2.0 * b)
+                    ex = b * t * t
+                r_flat = ex / max(0.28, off + ex)
+                factor = min(0.95, float(strength) * 2.35)
+                delta -= factor * r_flat
         elif mode == "crease":
+            w = 0.13
             dist = abs(d - off)
-            if dist < 0.18:
-                t = 1.0 - dist / 0.18
-                delta -= strength * (t * t * (3.0 - 2.0 * t))
+            if dist < w:
+                t = 1.0 - dist / w
+                delta -= float(strength) * (t ** 1.65)
+        elif mode == "step":
+            # Diagonal exfoliation flake step: inward ledge above off + crisp cleft right along the lip
+            hw = 0.085
+            if d > off - hw:
+                t_s = min(1.0, max(0.0, (d - (off - hw)) / (2.0 * hw)))
+                sm = t_s * t_s * (3.0 - 2.0 * t_s)
+                delta -= float(strength) * 0.62 * sm
+            dist = abs(d - off)
+            if dist < 0.10:
+                tc = 1.0 - dist / 0.10
+                delta -= float(strength) * 0.48 * (tc ** 1.70)
         elif mode == "bulge":
             if d > off:
-                delta += strength * ((d - off) ** 1.20)
+                delta += float(strength) * ((d - off) ** 1.15)
     return delta
 
 
@@ -646,7 +681,7 @@ def make_boulder_evaluator(
             sx, sy, sz, ox, oz = profile_fn(ny)
         disp = 1.0 + noise_amp * _granite_lobe_field(nx, ny, nz, seed=seed)
         disp += _granite_cleavage_delta(nx, ny, nz, cleavage_planes)
-        disp = max(0.58, min(1.38, disp))
+        disp = max(0.46, min(1.38, disp))
 
         lx = nx * rx * sx * disp + ox
         ly = ny * ry * sy * disp
@@ -678,13 +713,14 @@ def add_sculpted_granite_boulder(
     eval_pt,
     subdiv: int = 6,
     mat_idx: int = 0,
-    uv_tile_m: float = 5.5,
+    uv_tile_m: float = 6.8,
     uv_offset=(0.0, 0.0),
 ):
     """Add a seamless watertight Quad-Sphere sculpted granite boulder (12 * subdiv^2 tris).
 
-    Vertical V aligns cleanly with world Godot Y so monsoon rain streaks in vn_dabachong_granite_albedo.jpg
-    flow authentically downward on all 4 vertical sides with zero UV stretching or polar pinching!
+    Uses TRUE per-face normal-dominant triplanar UV projection so monsoon rain streaks in
+    vn_dabachong_granite_albedo.jpg flow straight downward on all faces with ZERO 45-deg cube-corner
+    coconut-fiber pinching (both in Cycles preview and in Godot)!
     """
     n = max(2, int(subdiv))
     inv_tile = 1.0 / max(0.5, float(uv_tile_m))
@@ -713,7 +749,7 @@ def add_sculpted_granite_boulder(
             vert_cache[ckey] = v
         return v
 
-    for fname, c_fn in face_specs:
+    for _fname, c_fn in face_specs:
         grid_v = []
         grid_g = []
         for j in range(n + 1):
@@ -746,11 +782,23 @@ def add_sculpted_granite_boulder(
                 except ValueError:
                     continue
                 f.material_index = mat_idx
+                # Compute true Godot-space geometric face normal for pinch-free normal-dominant triplanar UVs!
+                e1x, e1y, e1z = p11[0] - p00[0], p11[1] - p00[1], p11[2] - p00[2]
+                e2x, e2y, e2z = p01[0] - p10[0], p01[1] - p10[1], p01[2] - p10[2]
+                fnx = abs(e1y * e2z - e1z * e2y)
+                fny = abs(e1z * e2x - e1x * e2z)
+                fnz = abs(e1x * e2y - e1y * e2x)
+                if fnx >= fny and fnx >= fnz:
+                    proj_axis = 0  # X-dominant wall -> (gz, gy)
+                elif fnz >= fny:
+                    proj_axis = 2  # Z-dominant wall -> (gx, gy)
+                else:
+                    proj_axis = 1  # Y-dominant top/bottom slab -> (gx, gz)
                 for lp, (gx, gy, gz) in zip(f.loops, (p00, p10, p11, p01)):
-                    if fname in ("PX", "NX"):
+                    if proj_axis == 0:
                         u = gz * inv_tile + uo
                         v = gy * inv_tile + vo
-                    elif fname in ("PZ", "NZ"):
+                    elif proj_axis == 2:
                         u = gx * inv_tile + uo
                         v = gy * inv_tile + vo
                     else:
@@ -759,8 +807,12 @@ def add_sculpted_granite_boulder(
                     lp[uv_layer].uv = (u, v)
 
 
-def apply_smooth_rock_normals(obj, smooth_angle_deg: float = 68.0, only_materials=None) -> None:
-    """Compute smooth area-weighted split normals on sculpted rock meshes (Blender 5.3 native)."""
+def apply_smooth_rock_normals(obj, smooth_angle_deg: float = 54.0, only_materials=None, area_pow: float = 1.5) -> None:
+    """Compute crisp area-weighted split normals on sculpted rock meshes (Blender 5.3 native).
+
+    Using smooth_angle_deg ~ 50-56 deg with area^1.5 weighting preserves crisp sunlit breaks across
+    cleaved exfoliation ridges while keeping organic granite domes silky smooth.
+    """
     mesh = obj.data
     n_polys = len(mesh.polygons)
     if n_polys == 0:
@@ -780,7 +832,7 @@ def apply_smooth_rock_normals(obj, smooth_angle_deg: float = 68.0, only_material
         pn = p.normal.copy()
         pn = pn.normalized() if pn.length > 1e-6 else Vector((0.0, 0.0, 1.0))
         p_norms.append(pn)
-        p_weights.append(max(1e-6, float(p.area)))
+        p_weights.append(max(1e-6, float(p.area)) ** float(area_pow))
         p_mats.append(p.material_index)
         for vi in p.vertices:
             v_polys[vi].append(p.index)
@@ -809,6 +861,187 @@ def apply_smooth_rock_normals(obj, smooth_angle_deg: float = 68.0, only_material
 
     mesh.normals_split_custom_set(loop_normals)
     mesh.update()
+
+
+def bake_granite_geological_vcol(
+    obj,
+    dirt_height_m: float = 3.20,
+    dirt_min: float = 0.50,
+    ao_samples: int = 24,
+    ao_dist_m: float = 6.00,
+    ao_strength: float = 0.62,
+    crease_strength: float = 0.42,
+    road_facing_dir_g=(0.0, 0.25, 1.0),
+    chevron_materials=None,
+    layer_name: str = "Color",
+) -> dict:
+    """Bake rich geological Vertex Color (COLOR_0) for Vietnamese granodiorite monoliths & cliffs.
+
+    Combines 4 natural shading cues (multiplied cleanly by vn_granite_triplanar.gdshader in Godot):
+      1. Deep BVH crevice AO (ao_strength=0.62, ao_dist=6.0m) -> darkens inter-boulder clefts & overhangs.
+      2. Geometric dihedral concavity -> darkens physical fracture trenches & cleaved exfoliation steps.
+      3. Warm weathered light-grey lift on exposed upward/road-facing flat granite slabs.
+      4. Earthy brown-olive soil/moss foot grime across Y < dirt_height_m (3.2m).
+    Preserves crisp readability on painted QCVN chevron bands (gentle road splash only).
+    """
+    mesh = obj.data
+    bm_bvh = bmesh.new()
+    bm_bvh.from_mesh(mesh)
+    bm_bvh.transform(obj.matrix_world)
+    bmesh.ops.triangulate(bm_bvh, faces=bm_bvh.faces)
+    bvh = BVHTree.FromBMesh(bm_bvh)
+    bm_bvh.free()
+
+    mat_names = [m.name if m is not None else "" for m in mesh.materials]
+    chev_set = set(chevron_materials) if chevron_materials else set()
+    hemi_dirs = tku._fibonacci_hemisphere_dirs(ao_samples)
+    n_samp = float(len(hemi_dirs))
+    inv_dist = 1.0 / max(1e-4, float(ao_dist_m))
+    mw = obj.matrix_world
+    mw_rot = mw.to_3x3()
+
+    rf_b = tku.g2b_dir(*road_facing_dir_g)
+    rf_b = rf_b.normalized() if rf_b.length > 1e-5 else Vector((0.0, -1.0, 0.25)).normalized()
+
+    # Precompute per-vertex smooth normal & geometric concavity (positive when neighbors rise above tangent plane)
+    n_verts = len(mesh.vertices)
+    v_nrm = [Vector((0.0, 0.0, 0.0)) for _ in range(n_verts)]
+    v_nbs = [set() for _ in range(n_verts)]
+    for p in mesh.polygons:
+        mn = mat_names[p.material_index] if p.material_index < len(mat_names) else ""
+        if mn in chev_set:
+            continue
+        pn = p.normal * max(1e-5, float(p.area))
+        pvs = list(p.vertices)
+        k_len = len(pvs)
+        for i_v, vi in enumerate(pvs):
+            v_nrm[vi] += pn
+            v_nbs[vi].add(pvs[(i_v + 1) % k_len])
+            v_nbs[vi].add(pvs[(i_v - 1) % k_len])
+    v_conc = [0.0] * n_verts
+    for vi in range(n_verts):
+        if v_nrm[vi].length < 1e-6 or not v_nbs[vi]:
+            continue
+        vn = v_nrm[vi].normalized()
+        co_i = mesh.vertices[vi].co
+        acc_c = 0.0
+        for nb in v_nbs[vi]:
+            dv = mesh.vertices[nb].co - co_i
+            if dv.length > 1e-4:
+                d_dot = dv.normalized().dot(vn)
+                if d_dot > 0.0:
+                    acc_c += d_dot
+        v_conc[vi] = min(1.0, (acc_c / float(len(v_nbs[vi]))) * 3.8)
+
+    col_attr = mesh.color_attributes.get(layer_name)
+    if col_attr is not None and (col_attr.domain != "CORNER" or col_attr.data_type != "BYTE_COLOR"):
+        mesh.color_attributes.remove(col_attr)
+        col_attr = None
+    if col_attr is None:
+        col_attr = mesh.color_attributes.new(name=layer_name, type="BYTE_COLOR", domain="CORNER")
+
+    n_loops = len(mesh.loops)
+    c_flat = [1.0] * (n_loops * 4)
+    min_luma = 1.0
+    max_luma = 0.0
+
+    for poly in mesh.polygons:
+        mname = mat_names[poly.material_index] if poly.material_index < len(mat_names) else ""
+        is_chev = mname in chev_set
+        pn_w = (mw_rot @ poly.normal)
+        pn_w = pn_w.normalized() if pn_w.length > 1e-6 else Vector((0.0, 0.0, 1.0))
+        up_h = Vector((0.0, 0.0, 1.0)) if abs(pn_w.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+        t1 = up_h.cross(pn_w).normalized()
+        t2 = pn_w.cross(t1).normalized()
+        p_cen_w = mw @ poly.center
+
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            v_w = mw @ mesh.vertices[vi].co
+            if is_chev:
+                # Subtle road-splash dust on lowest 0.90 m of chevron band, preserving high contrast
+                h_c = max(0.0, float(v_w.z))
+                tc = min(1.0, h_c / 0.90)
+                sc = tc * tc * (3.0 - 2.0 * tc)
+                cl = 0.78 + 0.22 * sc
+                rc = cl * (0.95 + 0.05 * sc)
+                gc = cl * (0.93 + 0.07 * sc)
+                bc = cl * (0.87 + 0.13 * sc)
+            else:
+                in_dir = p_cen_w - v_w
+                in_off = in_dir.normalized() * min(0.025, in_dir.length * 0.25) if in_dir.length > 1e-4 else Vector((0.0, 0.0, 0.0))
+                ray_orig = v_w + pn_w * 0.020 + in_off
+                occ_acc = 0.0
+                for dx, dy, dz in hemi_dirs:
+                    rdir = t1 * dx + t2 * dy + pn_w * dz
+                    hit_loc, _hn, _hi, hit_dist = bvh.ray_cast(ray_orig, rdir, float(ao_dist_m))
+                    if hit_loc is not None and hit_dist is not None:
+                        w_occ = max(0.0, 1.0 - hit_dist * inv_dist) ** 1.10
+                        occ_acc += w_occ
+                occ = occ_acc / n_samp
+                ao_f = max(0.36, 1.0 - float(ao_strength) * occ)
+
+                # Physical fracture trench & exfoliation crease darkening
+                conc_f = max(0.58, 1.0 - float(crease_strength) * v_conc[vi])
+
+                # Subtle warm pale-grey weathering on exposed sunlit/upward/road-facing flat cleavage slabs
+                up_exp = max(0.0, pn_w.z)
+                rf_exp = max(0.0, pn_w.dot(rf_b))
+                slab_exp = max(up_exp * 0.85, rf_exp * 0.92) * (1.0 - occ * 0.65)
+                base_tone = 0.84 + 0.18 * slab_exp  # darker flanks (~0.84), bright weathered cleavage cheeks (~1.00)
+
+                # Earthy brown-olive soil & moss foot grime across Y < dirt_height_m (Blender Z = Godot Y!)
+                if dirt_height_m > 1e-4:
+                    h = max(0.0, float(v_w.z))
+                    t = min(1.0, h / float(dirt_height_m))
+                    s = t * t * (3.0 - 2.0 * t)
+                    dirt_l = float(dirt_min) + (1.0 - float(dirt_min)) * s
+                    tr = 0.84 + 0.16 * s
+                    tg = 0.80 + 0.20 * s
+                    tb = 0.64 + 0.36 * s
+                else:
+                    dirt_l = 1.0
+                    tr, tg, tb = 1.0, 1.0, 1.0
+
+                # Subtle cool-charcoal tint inside deep shaded crevices vs warm grey on sunlit cheeks
+                cr_t = max(0.0, min(1.0, occ * 0.75 + v_conc[vi] * 0.45))
+                wr = 1.02 - 0.06 * cr_t
+                wg = 1.00 - 0.04 * cr_t
+                wb = 0.96 - 0.02 * cr_t
+
+                tot_l = base_tone * dirt_l * ao_f * conc_f
+                rc = max(0.28, min(1.0, tot_l * tr * wr))
+                gc = max(0.28, min(1.0, tot_l * tg * wg))
+                bc = max(0.26, min(1.0, tot_l * tb * wb))
+
+            base = li * 4
+            c_flat[base] = rc
+            c_flat[base + 1] = gc
+            c_flat[base + 2] = bc
+            c_flat[base + 3] = 1.0
+
+            luma = 0.2126 * rc + 0.7152 * gc + 0.0722 * bc
+            if luma < min_luma:
+                min_luma = luma
+            if luma > max_luma:
+                max_luma = luma
+
+    col_attr.data.foreach_set("color", c_flat)
+    idx = list(mesh.color_attributes).index(col_attr)
+    mesh.color_attributes.active_color_index = idx
+    try:
+        mesh.color_attributes.render_color_index = idx
+    except Exception:
+        pass
+    mesh.update()
+
+    if max_luma < min_luma:
+        min_luma, max_luma = 1.0, 1.0
+    return {
+        "min_luma": round(min_luma, 4),
+        "max_luma": round(max_luma, 4),
+        "span": round(max_luma - min_luma, 4),
+    }
 
 
 def bm_to_object(name: str, bm, mats: list, smooth: bool = False, vcol=(1.0, 1.0, 1.0, 1.0)):
@@ -875,9 +1108,31 @@ def patch_glb_materials(glb_path: str, mat_patches: dict) -> None:
         f.write(bin_padded)
 
 
+def _measure_boulder_aabb(eval_pt, n_probe: int = 10):
+    """Sample a boulder evaluator across its spherified cube to measure exact post-cleavage Godot AABB."""
+    xs, ys, zs = [], [], []
+    face_fns = (
+        lambda a, b: ( 1.0, b, -a), lambda a, b: (-1.0, b,  a),
+        lambda a, b: ( a,   b,  1.0), lambda a, b: (-a,   b, -1.0),
+        lambda a, b: ( a,  1.0, -b), lambda a, b: ( a, -1.0,  b),
+    )
+    for fn in face_fns:
+        for j in range(n_probe + 1):
+            b = -1.0 + 2.0 * (j / float(n_probe))
+            for i in range(n_probe + 1):
+                a = -1.0 + 2.0 * (i / float(n_probe))
+                nx, ny, nz = _cube_to_sphere(*fn(a, b))
+                gx, gy, gz = eval_pt(nx, ny, nz)
+                xs.append(gx)
+                ys.append(gy)
+                zs.append(gz)
+    return ((min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs)))
+
+
 # ===========================================================================
-# 1. hero_dabachong_three_boulders.glb (1,800 - 3,400 tris, ~25m x 19m x 37.5m, ground_y (-2.2, 0.05))
-#    Authentic 3-tier stacked Dong Nai granodiorite silhouette matching Mapillary s04_fwd.png!
+# 1. hero_dabachong_three_boulders.glb (2,400 - 3,800 tris, ~34m W x 22m D x 29.5m H, ground_y (-3.5, 0.05))
+#    Authentic non-snowman weathered granodiorite silhouette matching Mapillary s04_fwd.png 1:1!
+#    Orientation (yaw = road_yaw + pi/2): +Z faces QL.20 (East), -X faces South (oncoming NB drivers), +X faces North.
 # ===========================================================================
 def build_01_hero_dabachong_three_boulders() -> dict:
     tku.clear_blender_scene()
@@ -886,152 +1141,201 @@ def build_01_hero_dabachong_three_boulders() -> dict:
         "mat_dabachong_granite",
         albedo_path="vn_dabachong_granite_albedo.jpg",
         normal_path="vn_dabachong_granite_normal.png",
-        roughness=0.88,
+        roughness=0.89,
         metallic=0.0,
         normal_strength=0.56,
     )
     mats = [m_granite]
-
     bm = bmesh.new()
 
-    # 1. Broad Domed Lower Pedestal Boulder (~21.0m W x 16.0m D x 14.5m H, skirt descending to Y=-1.80m!)
-    def _pedestal_profile(ny: float):
-        # Broad stable skirt below Y=2m, gentle domed crown rising to Y=14.6m
-        if ny < -0.15:
-            flare = 1.0 + 0.16 * min(1.0, (-0.15 - ny) / 0.85)
+    # 1A. LOWER BEDROCK MASSIF ("Hon de"): Massive broad bedrock whaleback (actual Y = -3.20 .. +12.6 m!)
+    # Radii calibrated to account for strong planar cleavage so actual top bedrock shelf sits solidly at Y ~ 12.6 m!
+    def _bedrock_profile(ny: float):
+        if ny < -0.10:
+            flare = 1.0 + 0.14 * min(1.0, (-0.10 - ny) / 0.90)
         else:
-            flare = 1.0 - 0.18 * (max(0.0, ny) ** 1.6)
+            flare = 1.0 - 0.10 * (max(0.0, ny) ** 1.45)
         return (flare, 1.0, flare * 0.98, 0.0, 0.0)
 
     ev_ped = make_boulder_evaluator(
-        center_g=(0.0, 5.40, 0.0),
-        radii_g=(10.20, 8.95, 7.80),
-        seed=1.15,
-        noise_amp=0.095,
-        cleavage_planes=[
-            ( 0.65,  0.55,  0.40, 0.58, 0.16, "flatten"),
-            (-0.55,  0.60, -0.35, 0.55, 0.14, "flatten"),
-            ( 0.20,  0.90,  0.30, 0.42, 0.09, "crease"),
-        ],
-        profile_fn=_pedestal_profile,
-        tilt_z_deg=-4.0,
-        y_floor_clamp=-1.80,
-    )
-    add_sculpted_granite_boulder(bm, ev_ped, subdiv=8, mat_idx=0, uv_tile_m=6.2, uv_offset=(0.0, 0.0))
-
-    # 2. Iconic Monumental Broad Egg / Pear-Shaped Tilted Central Granodiorite Monolith (Y = 13.0 .. 31.2 m!)
-    # Matches s04_fwd.png: broad muscular granite body (~12.8m W x 11.4m D), sturdy pinched waist seat, tilted toward QL.20!
-    def _egg_profile(ny: float):
-        # ny in [-1..+1]: sturdy contact seat at bottom (-1 -> 0.72), massive rounded shoulders at +0.15 (1.06), broad crown (+1 -> 0.84)
-        if ny < 0.0:
-            t = 1.0 + ny
-            s = 0.70 + 0.34 * (t ** 0.58)
-            ox = -0.35 * (1.0 - t)
-        else:
-            s = 1.04 + 0.05 * math.sin(ny * math.pi) - 0.18 * (ny ** 2.0)
-            ox = +0.55 * ny
-        return (s, 1.0, s * 0.94, ox, -0.18 * ny)
-
-    ev_mid = make_boulder_evaluator(
-        center_g=(0.45, 20.85, -0.15),
-        radii_g=(6.90, 9.35, 6.05),
-        seed=4.72,
-        noise_amp=0.092,
-        cleavage_planes=[
-            ( 0.72,  0.42,  0.54, 0.58, 0.16, "flatten"),  # Iconic front-right sunlit granite slab face in s04_fwd.png
-            (-0.68,  0.22,  0.56, 0.52, 0.14, "flatten"),
-            ( 0.35, -0.58,  0.65, 0.12, 0.12, "crease"),   # Diagonal exfoliation cleft across mid boulder!
-            ( 0.12,  0.88, -0.32, 0.48, 0.10, "crease"),
-        ],
-        profile_fn=_egg_profile,
-        tilt_z_deg=-6.5,
-        tilt_x_deg=2.5,
-    )
-    add_sculpted_granite_boulder(bm, ev_mid, subdiv=8, mat_idx=0, uv_tile_m=6.0, uv_offset=(0.31, 0.14))
-
-    # 3. Perched Broad Rounded Granite Top Cap Boulder (Y = 27.6 .. 36.4 m, ~9.8m W x 8.6m D!)
-    # Matches s04_fwd.png: wide sturdy loaf-shaped cap rock nestled snugly onto the central monolith w/ crisp shadow cleft!
-    def _cap_profile(ny: float):
-        if ny < -0.20:
-            s = 0.94 + 0.08 * ((ny + 1.0) / 0.80)
-        else:
-            s = 1.02 - 0.18 * (max(0.0, ny) ** 1.75)
-        return (s, 1.0, s * 0.92, -0.12 * ny, 0.0)
-
-    ev_top = make_boulder_evaluator(
-        center_g=(0.45, 31.85, 0.05),
-        radii_g=(5.10, 4.45, 4.45),
-        seed=8.33,
-        noise_amp=0.088,
-        cleavage_planes=[
-            ( 0.55,  0.62,  0.42, 0.54, 0.17, "flatten"),
-            (-0.42,  0.72, -0.35, 0.55, 0.14, "flatten"),
-            ( 0.08, -0.90,  0.25, 0.42, 0.16, "flatten"),  # Broad snug seated base hugging mid monolith!
-        ],
-        profile_fn=_cap_profile,
-        tilt_z_deg=5.0,
-        tilt_x_deg=-2.5,
-    )
-    add_sculpted_granite_boulder(bm, ev_top, subdiv=6, mat_idx=0, uv_tile_m=5.6, uv_offset=(0.64, 0.42))
-
-    # 4. Three Flanking Lower Granite Base Rocks Hugging the Pedestal Foot (Y = -1.80 m skirt!)
-    # Left park-side massive shoulder boulder (clearly visible left of main monolith in s04_fwd.png!)
-    ev_flank_l = make_boulder_evaluator(
-        center_g=(-8.65, 4.70, 1.30),
-        radii_g=(5.10, 6.75, 4.70),
-        seed=12.4,
+        center_g=(0.0, 5.10, -0.40),
+        radii_g=(12.80, 10.60, 10.20),
+        seed=1.35,
         noise_amp=0.105,
         cleavage_planes=[
-            (-0.65, 0.55, 0.35, 0.52, 0.16, "flatten"),
-            ( 0.25, 0.70, 0.55, 0.38, 0.09, "crease"),
+            ( 0.04,  0.98,  0.12, 0.62, 0.30, "flatten"),  # Broad flat bedrock plateau at Y ~ 12.6 m cradling Hon giua!
+            ( 0.22,  0.34,  0.91, 0.56, 0.28, "flatten"),  # Sunlit road-facing granite cheek behind truck in s04_fwd.png
+            (-0.66,  0.42,  0.62, 0.56, 0.26, "flatten"),  # Oncoming South-East weathered slope
+            ( 0.55,  0.45, -0.70, 0.56, 0.26, "flatten"),  # Rear hillside cleavage
+            ( 0.38,  0.54,  0.75, 0.26, 0.18, "crease"),   # Deep diagonal exfoliation fracture on bedrock cheek
+            (-0.45,  0.62,  0.64, 0.32, 0.16, "step"),     # Stepped granite rock ledge facing approach
         ],
-        tilt_z_deg=10.0,
-        y_floor_clamp=-1.80,
+        profile_fn=_bedrock_profile,
+        tilt_z_deg=-2.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_flank_l, subdiv=5, mat_idx=0, uv_tile_m=5.8, uv_offset=(0.17, 0.0))
+    add_sculpted_granite_boulder(bm, ev_ped, subdiv=8, mat_idx=0, uv_tile_m=7.4, uv_offset=(0.0, 0.0))
 
-    # Rear-right base rock anchoring the highway-facing NE skirt
-    ev_flank_r = make_boulder_evaluator(
-        center_g=(8.10, 3.10, -3.55),
-        radii_g=(4.45, 5.25, 4.25),
-        seed=16.8,
-        noise_amp=0.11,
+    # 1B. Fused giant South-left shoulder slab (directly matching huge connected rock mass left of Da Ba Chong in s04_fwd.png!)
+    ev_sh_l = make_boulder_evaluator(
+        center_g=(-10.80, 4.40, +1.50),
+        radii_g=(7.80, 9.20, 7.40),
+        seed=12.6,
+        noise_amp=0.115,
         cleavage_planes=[
-            (0.70, 0.50, -0.35, 0.50, 0.16, "flatten"),
-            (0.20, 0.75,  0.40, 0.30, 0.10, "crease"),
+            (-0.28,  0.80,  0.52, 0.58, 0.30, "flatten"),  # Broad cleaved upper-left whaleback shoulder (Y ~ 11.4 m!)
+            ( 0.18,  0.32,  0.93, 0.56, 0.28, "flatten"),  # Road-facing flat granite wall
+            (-0.84,  0.34,  0.42, 0.56, 0.28, "flatten"),  # Angular South-facing outer cheek
+            ( 0.26,  0.66,  0.70, 0.22, 0.20, "crease"),   # Deep fracture cleft across shoulder
         ],
-        tilt_z_deg=-12.0,
-        y_floor_clamp=-1.80,
+        tilt_z_deg=7.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_flank_r, subdiv=5, mat_idx=0, uv_tile_m=5.6, uv_offset=(0.52, 0.22))
+    add_sculpted_granite_boulder(bm, ev_sh_l, subdiv=6, mat_idx=0, uv_tile_m=7.0, uv_offset=(0.23, 0.08))
 
-    # Front-left low granite outcrop grounding the approach view
-    ev_flank_f = make_boulder_evaluator(
-        center_g=(-5.10, 1.50, 6.40),
-        radii_g=(3.55, 3.55, 3.00),
-        seed=21.2,
-        noise_amp=0.11,
+    # 1C. Fused massive rear-park anchor boulder (merges pedestal organically into hillside behind!)
+    ev_rear = make_boulder_evaluator(
+        center_g=(-4.50, 5.80, -6.60),
+        radii_g=(9.40, 10.20, 6.40),
+        seed=19.4,
+        noise_amp=0.115,
         cleavage_planes=[
-            (0.35, 0.70, 0.55, 0.50, 0.15, "flatten"),
+            (-0.22,  0.84, -0.49, 0.58, 0.30, "flatten"),
+            ( 0.58,  0.52, -0.63, 0.56, 0.28, "flatten"),
+            (-0.68,  0.46,  0.56, 0.54, 0.26, "flatten"),
+            ( 0.10,  0.78,  0.62, 0.28, 0.18, "crease"),
         ],
-        tilt_x_deg=8.0,
-        y_floor_clamp=-1.80,
+        tilt_x_deg=-5.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_flank_f, subdiv=4, mat_idx=0, uv_tile_m=5.0, uv_offset=(0.79, 0.05))
+    add_sculpted_granite_boulder(bm, ev_rear, subdiv=6, mat_idx=0, uv_tile_m=7.4, uv_offset=(0.48, 0.19))
+
+    # 1D. Fused North-right lower shoulder buttress
+    ev_sh_r = make_boulder_evaluator(
+        center_g=(+10.50, 3.40, -1.80),
+        radii_g=(7.20, 7.80, 6.80),
+        seed=24.8,
+        noise_amp=0.12,
+        cleavage_planes=[
+            ( 0.72,  0.46,  0.52, 0.56, 0.28, "flatten"),
+            ( 0.35,  0.82, -0.45, 0.58, 0.28, "flatten"),
+            ( 0.22,  0.68,  0.70, 0.24, 0.18, "crease"),
+        ],
+        tilt_z_deg=-8.5,
+        y_floor_clamp=-3.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_sh_r, subdiv=5, mat_idx=0, uv_tile_m=6.8, uv_offset=(0.64, 0.05))
+
+    # 1E. Low angular road-side foot spur anchoring the pull-in approach
+    ev_spur = make_boulder_evaluator(
+        center_g=(+4.80, 1.80, +6.50),
+        radii_g=(5.60, 5.40, 4.60),
+        seed=29.1,
+        noise_amp=0.12,
+        cleavage_planes=[
+            ( 0.30,  0.72,  0.62, 0.54, 0.30, "flatten"),
+            (-0.55,  0.52,  0.65, 0.56, 0.28, "flatten"),
+            ( 0.62,  0.30,  0.72, 0.20, 0.18, "crease"),
+        ],
+        tilt_x_deg=7.0,
+        y_floor_clamp=-3.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_spur, subdiv=5, mat_idx=0, uv_tile_m=6.4, uv_offset=(0.81, 0.14))
+
+    # 2. MIDDLE MONOLITH ("Hon giua" — Heavy, Wide, Faceted Angular Exfoliation Block!)
+    # Actual bounds calibrated to: W ~ 14.4 m, D ~ 12.2 m, Y ~ 10.6 .. 23.2 m (OVERLAPS Hon de by ~2.0 m — ZERO GAP!)
+    # Matches s04_fwd.png 1:1: WIDE & HEAVY, leaning boldly forward (+Z) over QL.20!
+    def _mid_monolith_profile(ny: float):
+        if ny < -0.25:
+            t = (ny + 1.0) / 0.75
+            s = 0.84 + 0.22 * (t ** 0.65)
+            oz = -0.35 * (1.0 - t)
+        elif ny <= 0.50:
+            s = 1.06 + 0.04 * math.cos((ny - 0.10) * math.pi)
+            oz = +0.28 * (ny + 0.25)
+        else:
+            t = (ny - 0.50) / 0.50
+            s = 1.04 - 0.13 * (t ** 1.45)
+            oz = +0.20 * (1.0 - 0.5 * t)
+        return (s, 1.0, s * 0.96, 0.0, oz)
+
+    ev_mid = make_boulder_evaluator(
+        center_g=(+0.35, 16.00, +0.95),
+        radii_g=(9.20, 8.90, 8.20),
+        seed=5.82,
+        noise_amp=0.095,
+        cleavage_planes=[
+            ( 0.42,  0.24,  0.88, 0.56, 0.30, "flatten"),  # Huge sunlit diagonal-flat granite face (+Z/+X toward QL.20!)
+            (-0.84,  0.14,  0.52, 0.58, 0.30, "flatten"),  # Crisp angular South-left vertical-bevelled cheek (s04_fwd.png!)
+            ( 0.06,  0.97,  0.14, 0.60, 0.32, "flatten"),  # Broad flat cleaved top shoulder (~Y=22.7m) cradling Top Cap!
+            ( 0.00, -0.96,  0.12, 0.60, 0.28, "flatten"),  # Chunky flattened bottom seat (~Y=9.4m) pressing deep into Hon de!
+            ( 0.42,  0.56,  0.71, 0.34, 0.22, "step"),     # Signature diagonal exfoliation step across front cheek!
+            (-0.34, -0.46,  0.82, 0.16, 0.20, "crease"),   # Deep angled fracture cleft slicing across road face!
+            ( 0.74,  0.28, -0.60, 0.58, 0.28, "flatten"),  # Cleaved North-rear granite wall
+            (-0.22,  0.34, -0.91, 0.58, 0.26, "flatten"),  # Rear hillside flat slab
+        ],
+        profile_fn=_mid_monolith_profile,
+        tilt_x_deg=+6.5,
+        tilt_z_deg=-2.5,
+    )
+    add_sculpted_granite_boulder(bm, ev_mid, subdiv=8, mat_idx=0, uv_tile_m=6.8, uv_offset=(0.31, 0.14))
+
+    # 3. TOP CAP BOULDER ("Hon thu 3" — Compact Tightly-Seated Asymmetric Crown Helmet!)
+    # Calibrated ~72% width of Hon giua (NEVER mushroom-overhanging Hon giua's +Z road edge!),
+    # deeply embedded (~2.8 m overlap) onto Hon giua's flat shoulder matching s04_fwd.png 1:1!
+    def _cap_slab_profile(ny: float):
+        if ny < -0.10:
+            s = 0.93 + 0.07 * ((ny + 1.0) / 0.90)
+        else:
+            s = 1.00 - 0.16 * (max(0.0, ny) ** 1.55)
+        return (s, 1.0, s * 0.94, -0.14 * ny, -0.12 * ny)
+
+    ev_top = make_boulder_evaluator(
+        center_g=(-0.55, 22.95, +0.05),
+        radii_g=(5.85, 5.55, 5.30),
+        seed=9.41,
+        noise_amp=0.088,
+        cleavage_planes=[
+            ( 0.00, -0.98,  0.08, 0.58, 0.34, "flatten"),  # Flat pressed underside deeply embedded in Hon giua!
+            (-0.22,  0.94,  0.24, 0.60, 0.30, "flatten"),  # Broad weathered gently tilted crown top (~Y=27.5m)
+            ( 0.46,  0.26,  0.85, 0.56, 0.30, "flatten"),  # Steep sunlit road-facing front bevel (tucked inside Hon 2!)
+            (-0.80,  0.24,  0.55, 0.58, 0.28, "flatten"),  # Angular South-left flank matching s04_fwd.png silhouette
+            ( 0.28,  0.34, -0.90, 0.60, 0.26, "flatten"),  # Cleaved West back face
+            ( 0.36,  0.60,  0.71, 0.28, 0.16, "crease"),   # Natural weathering fissure on top cap
+        ],
+        profile_fn=_cap_slab_profile,
+        tilt_x_deg=-3.5,
+        tilt_z_deg=+5.0,
+    )
+    add_sculpted_granite_boulder(bm, ev_top, subdiv=6, mat_idx=0, uv_tile_m=6.2, uv_offset=(0.64, 0.42))
+
+    # Mechanical Zero-Gap Overlap Self-Assertion across all 3 monumental tiers!
+    ped_bb = _measure_boulder_aabb(ev_ped)
+    mid_bb = _measure_boulder_aabb(ev_mid)
+    top_bb = _measure_boulder_aabb(ev_top)
+    ov_pm = ped_bb[1][1] - mid_bb[1][0]
+    ov_mt = mid_bb[1][1] - top_bb[1][0]
+    print(
+        f"  [THREE_BOULDERS TIERS] Ped Y=({ped_bb[1][0]:.2f}..{ped_bb[1][1]:.2f}) | "
+        f"Mid W={mid_bb[0][1]-mid_bb[0][0]:.2f} Y=({mid_bb[1][0]:.2f}..{mid_bb[1][1]:.2f}) (ov={ov_pm:+.2f}m) | "
+        f"Top W={top_bb[0][1]-top_bb[0][0]:.2f} Y=({top_bb[1][0]:.2f}..{top_bb[1][1]:.2f}) (ov={ov_mt:+.2f}m)"
+    )
+    assert ov_pm >= 1.50, f"Pedestal->Middle overlap too small ({ov_pm:.2f}m < 1.50m — floating risk!)"
+    assert ov_mt >= 1.50, f"Middle->Top overlap too small ({ov_mt:.2f}m < 1.50m — floating risk!)"
 
     bm.normal_update()
     obj = bm_to_object("Hero_DaBaChong_ThreeBoulders", bm, mats, smooth=True)
-    apply_smooth_rock_normals(obj, smooth_angle_deg=68.0)
+    apply_smooth_rock_normals(obj, smooth_angle_deg=52.0, area_pow=1.5)
 
-    # Strong BVH crevice AO (darkens the pinched contact necks between the 3 stacked rocks!) + red-soil foot grime!
-    ao = tku.bake_vertex_ao_and_dirt(
+    ao = bake_granite_geological_vcol(
         obj,
         dirt_height_m=3.20,
-        dirt_min=0.52,
-        ao_samples=20,
-        ao_dist_m=5.00,
-        ao_strength=0.55,
-        ground_dirt_tint=(0.88, 0.83, 0.72),
+        dirt_min=0.48,
+        ao_samples=24,
+        ao_dist_m=6.00,
+        ao_strength=0.62,
+        crease_strength=0.42,
+        road_facing_dir_g=(-0.35, 0.28, 0.89),
     )
 
     out_path = os.path.join(HEROES_DIR, "hero_dabachong_three_boulders.glb")
@@ -1040,7 +1344,7 @@ def build_01_hero_dabachong_three_boulders() -> dict:
         out_path,
         {
             "mat_dabachong_granite": {
-                "baseColorFactor": [0.64, 0.60, 0.54, 1.0],
+                "baseColorFactor": [0.68, 0.64, 0.58, 1.0],
                 "roughnessFactor": 0.89,
                 "metallicFactor": 0.0,
                 "normalScale": 0.56,
@@ -1054,8 +1358,8 @@ def build_01_hero_dabachong_three_boulders() -> dict:
 
 
 # ===========================================================================
-# 2. kit_vn_granite_boulder_cluster.glb (900 - 1,800 tris, ~24m x 18m x 16.5m, ground_y (-2.2, 0.05))
-#    Hon Dia / Nui Da Voi dramatic multi-boulder granite ridge formation (reusable on seg_04-05!)
+# 2. kit_vn_granite_boulder_cluster.glb (1,200 - 2,200 tris, ~26m W x 18m D x 15.5m H, ground_y (-3.5, 0.05))
+#    5 interlocking angular exfoliation granite massifs (deep -3.2m skirt) blending behind Da Ba Chong!
 # ===========================================================================
 def build_02_kit_vn_granite_boulder_cluster() -> dict:
     tku.clear_blender_scene()
@@ -1071,95 +1375,126 @@ def build_02_kit_vn_granite_boulder_cluster() -> dict:
     mats = [m_granite]
     bm = bmesh.new()
 
-    # 1. Broad Interlocking Lower Granite Ridge Plinth (Y = -2.0 .. +9.2 m)
+    # 1. Broad Angular Exfoliation Lower Ridge Massif (actual Y = -3.2 .. +9.6 m)
     ev_base = make_boulder_evaluator(
-        center_g=(-0.60, 3.20, 0.20),
-        radii_g=(9.20, 5.90, 6.80),
+        center_g=(-0.80, 3.60, +0.20),
+        radii_g=(10.80, 8.20, 8.60),
         seed=31.4,
-        noise_amp=0.11,
+        noise_amp=0.115,
         cleavage_planes=[
-            ( 0.50, 0.70,  0.40, 0.52, 0.16, "flatten"),
-            (-0.45, 0.65, -0.40, 0.50, 0.15, "flatten"),
-            ( 0.15, 0.85,  0.25, 0.30, 0.09, "crease"),
+            ( 0.45,  0.76,  0.46, 0.56, 0.30, "flatten"),
+            (-0.52,  0.62, -0.58, 0.56, 0.28, "flatten"),
+            ( 0.12,  0.34,  0.93, 0.58, 0.28, "flatten"),
+            ( 0.25,  0.80,  0.54, 0.24, 0.20, "crease"),
+            (-0.40,  0.58,  0.70, 0.36, 0.18, "step"),
         ],
-        tilt_z_deg=4.0,
-        y_floor_clamp=-2.00,
+        tilt_z_deg=3.5,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_base, subdiv=6, mat_idx=0, uv_tile_m=6.0, uv_offset=(0.0, 0.0))
+    add_sculpted_granite_boulder(bm, ev_base, subdiv=7, mat_idx=0, uv_tile_m=7.2, uv_offset=(0.0, 0.0))
 
-    # 2. Iconic "Hon Dia" Overhanging Flat-Disk Granite Cap Boulder (X=-3.6, Y=8.2..14.4 m)
-    def _disk_profile(ny: float):
-        # Flattened oblate granite slab disk wider near equator, slightly convex dome top & flat seated bottom
+    # 2. Iconic "Hon Dia" Angular Cleaved Slab-Table Crown (DEEPLY embedded onto BOTH ev_base AND left shoulder!)
+    def _disk_slab_profile(ny: float):
         w_s = 1.0 + 0.14 * (1.0 - ny * ny)
         return (w_s, 1.0, w_s * 0.94, 0.0, 0.0)
 
     ev_disk = make_boulder_evaluator(
-        center_g=(-3.65, 11.15, 0.55),
-        radii_g=(5.65, 3.15, 4.70),
+        center_g=(-2.90, 8.65, +0.45),
+        radii_g=(7.20, 4.70, 6.20),
         seed=35.9,
-        noise_amp=0.09,
+        noise_amp=0.10,
         cleavage_planes=[
-            (0.10,  0.96, 0.15, 0.58, 0.22, "flatten"),  # Flat weathered table-top disk face!
-            (0.05, -0.96, 0.10, 0.55, 0.18, "flatten"),
-            (0.75,  0.20, 0.55, 0.50, 0.12, "crease"),
+            ( 0.12,  0.97,  0.18, 0.56, 0.34, "flatten"),  # Dramatic flat weathered exfoliation table-top!
+            ( 0.06, -0.97,  0.12, 0.56, 0.32, "flatten"),  # Flat seated underside firmly embedded on both supports!
+            ( 0.78,  0.16,  0.60, 0.58, 0.28, "flatten"),  # Angular faceted side cliff
+            (-0.74,  0.22, -0.63, 0.58, 0.26, "flatten"),
+            ( 0.65,  0.24,  0.72, 0.28, 0.20, "crease"),   # Deep fracture cleft across slab rim!
         ],
-        profile_fn=_disk_profile,
-        tilt_z_deg=9.5,
-        tilt_x_deg=-4.5,
+        profile_fn=_disk_slab_profile,
+        tilt_z_deg=7.5,
+        tilt_x_deg=-3.0,
     )
-    add_sculpted_granite_boulder(bm, ev_disk, subdiv=6, mat_idx=0, uv_tile_m=5.5, uv_offset=(0.42, 0.18))
+    add_sculpted_granite_boulder(bm, ev_disk, subdiv=6, mat_idx=0, uv_tile_m=6.6, uv_offset=(0.42, 0.18))
 
-    # 3. Tall Rugged East Peak Monolith ("Nui Da Voi" crest, Y = -1.6 .. +16.4 m)
+    # 3. Towering Cleaved East Peak Monolith ("Nui Da Voi" crest, actual Y = -3.2 .. +15.6 m!)
     ev_peak = make_boulder_evaluator(
-        center_g=(5.10, 7.20, -2.10),
-        radii_g=(4.75, 9.10, 4.30),
+        center_g=(+5.60, 7.20, -2.00),
+        radii_g=(6.20, 11.40, 6.00),
         seed=42.1,
-        noise_amp=0.105,
+        noise_amp=0.115,
         cleavage_planes=[
-            ( 0.68, 0.55,  0.35, 0.52, 0.17, "flatten"),
-            (-0.55, 0.60, -0.45, 0.48, 0.15, "flatten"),
-            ( 0.25, 0.55, -0.75, 0.15, 0.11, "crease"),
+            ( 0.72,  0.48,  0.50, 0.56, 0.30, "flatten"),
+            (-0.60,  0.54, -0.58, 0.54, 0.28, "flatten"),
+            (-0.22,  0.34,  0.91, 0.58, 0.28, "flatten"),
+            ( 0.18,  0.94,  0.28, 0.60, 0.30, "flatten"),  # Cleaved angular summit ridge (~Y = 15.6 m!)
+            ( 0.32,  0.55,  0.77, 0.22, 0.20, "crease"),
+            (-0.48,  0.60,  0.64, 0.34, 0.18, "step"),
         ],
-        tilt_z_deg=-8.5,
-        y_floor_clamp=-2.00,
+        tilt_z_deg=-8.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_peak, subdiv=5, mat_idx=0, uv_tile_m=5.8, uv_offset=(0.15, 0.35))
+    add_sculpted_granite_boulder(bm, ev_peak, subdiv=6, mat_idx=0, uv_tile_m=6.8, uv_offset=(0.15, 0.35))
 
-    # 4. Two Interlocking Flanking Hillside Outcrop Boulders (skirt to Y = -2.0 m)
+    # 4. South-East Angular Hillside Outcrop (skirt to Y = -3.2 m)
     ev_f1 = make_boulder_evaluator(
-        center_g=(8.40, 2.35, 4.35),
-        radii_g=(3.60, 4.45, 3.65),
+        center_g=(+9.20, 2.80, +4.40),
+        radii_g=(4.60, 5.80, 4.80),
         seed=48.7,
-        noise_amp=0.11,
-        cleavage_planes=[(0.55, 0.65, 0.45, 0.52, 0.16, "flatten")],
-        tilt_z_deg=-12.0,
-        y_floor_clamp=-2.00,
+        noise_amp=0.12,
+        cleavage_planes=[
+            ( 0.58,  0.64,  0.50, 0.56, 0.30, "flatten"),
+            (-0.45,  0.45,  0.77, 0.56, 0.28, "flatten"),
+            ( 0.35,  0.68,  0.64, 0.24, 0.18, "crease"),
+        ],
+        tilt_z_deg=-10.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_f1, subdiv=4, mat_idx=0, uv_tile_m=5.0, uv_offset=(0.68, 0.12))
+    add_sculpted_granite_boulder(bm, ev_f1, subdiv=5, mat_idx=0, uv_tile_m=6.0, uv_offset=(0.68, 0.12))
 
+    # 5. North-West Angular Supporting Buttress (firmly supports left edge of Hon Dia slab -> ZERO air gap!)
     ev_f2 = make_boulder_evaluator(
-        center_g=(-8.55, 2.80, -4.15),
-        radii_g=(3.75, 4.85, 3.60),
+        center_g=(-8.60, 3.60, -2.20),
+        radii_g=(5.40, 6.90, 5.60),
         seed=53.3,
-        noise_amp=0.11,
-        cleavage_planes=[(-0.60, 0.60, -0.40, 0.50, 0.16, "flatten")],
-        tilt_z_deg=10.0,
-        y_floor_clamp=-2.00,
+        noise_amp=0.12,
+        cleavage_planes=[
+            (-0.64,  0.58, -0.50, 0.56, 0.30, "flatten"),
+            ( 0.40,  0.64, -0.65, 0.56, 0.28, "flatten"),
+            (-0.30,  0.70,  0.64, 0.24, 0.18, "crease"),
+        ],
+        tilt_z_deg=9.0,
+        y_floor_clamp=-3.20,
     )
-    add_sculpted_granite_boulder(bm, ev_f2, subdiv=4, mat_idx=0, uv_tile_m=5.0, uv_offset=(0.24, 0.61))
+    add_sculpted_granite_boulder(bm, ev_f2, subdiv=4, mat_idx=0, uv_tile_m=6.0, uv_offset=(0.24, 0.61))
+
+    base_bb = _measure_boulder_aabb(ev_base)
+    disk_bb = _measure_boulder_aabb(ev_disk)
+    peak_bb = _measure_boulder_aabb(ev_peak)
+    f2_bb = _measure_boulder_aabb(ev_f2)
+    ov_bd = base_bb[1][1] - disk_bb[1][0]
+    ov_f2d = f2_bb[1][1] - disk_bb[1][0]
+    print(
+        f"  [CLUSTER TIERS] Base Y=({base_bb[1][0]:.2f}..{base_bb[1][1]:.2f}) | "
+        f"LeftSupp Y=({f2_bb[1][0]:.2f}..{f2_bb[1][1]:.2f}) (ov={ov_f2d:+.2f}m) | "
+        f"Disk Y=({disk_bb[1][0]:.2f}..{disk_bb[1][1]:.2f}) (ov={ov_bd:+.2f}m) | "
+        f"Peak Y=({peak_bb[1][0]:.2f}..{peak_bb[1][1]:.2f})"
+    )
+    assert ov_bd >= 2.00, f"Cluster Base->Hon Dia disk overlap too small ({ov_bd:.2f}m < 2.00m — floating risk!)"
+    assert ov_f2d >= 1.20, f"Cluster LeftSupport->Hon Dia disk overlap too small ({ov_f2d:.2f}m < 1.20m — left gap risk!)"
 
     bm.normal_update()
     obj = bm_to_object("Kit_VN_GraniteBoulderCluster", bm, mats, smooth=True)
-    apply_smooth_rock_normals(obj, smooth_angle_deg=68.0)
+    apply_smooth_rock_normals(obj, smooth_angle_deg=52.0, area_pow=1.5)
 
-    ao = tku.bake_vertex_ao_and_dirt(
+    ao = bake_granite_geological_vcol(
         obj,
-        dirt_height_m=2.60,
-        dirt_min=0.55,
-        ao_samples=20,
-        ao_dist_m=4.20,
-        ao_strength=0.50,
-        ground_dirt_tint=(0.90, 0.86, 0.76),
+        dirt_height_m=3.20,
+        dirt_min=0.48,
+        ao_samples=24,
+        ao_dist_m=6.00,
+        ao_strength=0.62,
+        crease_strength=0.42,
+        road_facing_dir_g=(0.20, 0.35, 0.91),
     )
 
     out_path = os.path.join(MODULAR_DIR, "kit_vn_granite_boulder_cluster.glb")
@@ -1168,7 +1503,7 @@ def build_02_kit_vn_granite_boulder_cluster() -> dict:
         out_path,
         {
             "mat_granite_cluster": {
-                "baseColorFactor": [0.64, 0.60, 0.54, 1.0],
+                "baseColorFactor": [0.68, 0.64, 0.58, 1.0],
                 "roughnessFactor": 0.89,
                 "metallicFactor": 0.0,
                 "normalScale": 0.56,
@@ -2025,10 +2360,9 @@ def build_06_kit_vn_dinhquan_town_shophouse_row() -> dict:
 
 
 # ===========================================================================
-# 7. prop_vn_granite_roadside_boulder.glb (450 - 900 tris, ~6.4m x 5.0m x 5.4m, ground_y (-1.4, 0.05))
-#    Matches Mapillary s04b_fwd.png:
-#      +X face (Y = 0.35..2.25 m): conformal curved matte QCVN black-and-white diagonal chevron safety stripes!
-#      -X face: 100% pure mossy weathered granodiorite boulder!
+# 7. prop_vn_granite_roadside_boulder.glb (800 - 1,600 tris, ~11.2m Z x 6.4m X x 6.2m H, ground_y (-2.4, 0.05))
+#    Matches LEFT-SIDE (West) continuous angular mossy boulder embankment in Mapillary s04b_fwd.png!
+#    100% pure weathered granite (mat_roadside_granite ONLY — ZERO painted chevrons; reusable on seg_04-05!).
 # ===========================================================================
 def build_07_prop_vn_granite_roadside_boulder() -> dict:
     tku.clear_blender_scene()
@@ -2037,104 +2371,309 @@ def build_07_prop_vn_granite_roadside_boulder() -> dict:
         "mat_roadside_granite",
         albedo_path="vn_dabachong_granite_albedo.jpg",
         normal_path="vn_dabachong_granite_normal.png",
-        roughness=0.88,
+        roughness=0.89,
         metallic=0.0,
         normal_strength=0.56,
     )
-    # Matte painted QCVN diagonal warning stripes: weathered off-white (sRGB ~ 0.78 <= 0.82) & charcoal black (roughness >= 0.80!)
-    m_chev_white = make_untextured_mat("mat_qcvn_chevron_white", (0.57, 0.56, 0.52), roughness=0.82, metallic=0.0)
-    m_chev_black = make_untextured_mat("mat_qcvn_chevron_black", (0.032, 0.034, 0.036), roughness=0.84, metallic=0.0)
+    mats = [m_granite]
+    bm = bmesh.new()
+
+    # Block 1: Main Fractured Angular Granite Monolith (actual H ~ 6.1 m above Y=0, steep planar road-facing slabs on +X!)
+    def _angular_embank_profile(ny: float):
+        if ny < -0.10:
+            s = 1.0 + 0.14 * min(1.0, (-0.10 - ny) / 0.90)
+        else:
+            s = 1.0 - 0.12 * (max(0.0, ny) ** 1.45)
+        return (s, 1.0, s * 0.98, 0.0, 0.0)
+
+    ev_b1 = make_boulder_evaluator(
+        center_g=(-0.10, 2.85, +0.40),
+        radii_g=(3.55, 4.95, 3.55),
+        seed=74.2,
+        noise_amp=0.125,
+        cleavage_planes=[
+            ( 0.84,  0.38,  0.38, 0.52, 0.34, "flatten"),  # Crisp flat angular road-facing slab (s04b_fwd.png left!)
+            ( 0.72,  0.26, -0.64, 0.54, 0.32, "flatten"),  # Angled NE cleaved facet
+            (-0.62,  0.66, -0.42, 0.54, 0.32, "flatten"),  # Broad mossy upper-West hillside face
+            ( 0.14,  0.94,  0.30, 0.60, 0.30, "flatten"),  # Angular cleaved crest (~Y = 6.1 m!)
+            ( 0.55,  0.52,  0.65, 0.18, 0.22, "crease"),   # Deep diagonal fracture crack across road cheek!
+            ( 0.76, -0.42,  0.48, 0.28, 0.18, "step"),     # Exfoliation rock-ledge step!
+        ],
+        profile_fn=_angular_embank_profile,
+        tilt_z_deg=-4.0,
+        y_floor_clamp=-2.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_b1, subdiv=6, mat_idx=0, uv_tile_m=4.8, uv_offset=(0.08, 0.0))
+
+    # Block 2: Leaning Cleaved North Boulder (actual H ~ 4.7 m above Y=0, interlocking sharply along -Z!)
+    ev_b2 = make_boulder_evaluator(
+        center_g=(+0.40, 2.05, -3.20),
+        radii_g=(2.90, 3.85, 2.65),
+        seed=81.6,
+        noise_amp=0.13,
+        cleavage_planes=[
+            ( 0.80,  0.44, -0.40, 0.52, 0.34, "flatten"),
+            ( 0.40,  0.78,  0.48, 0.54, 0.32, "flatten"),
+            (-0.75,  0.46, -0.46, 0.54, 0.28, "flatten"),
+            ( 0.62,  0.48, -0.62, 0.20, 0.20, "crease"),
+        ],
+        tilt_z_deg=-14.0,
+        tilt_x_deg=-7.0,
+        y_floor_clamp=-2.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_b2, subdiv=5, mat_idx=0, uv_tile_m=4.6, uv_offset=(0.37, 0.15))
+
+    # Block 3: Low Mossy South Roadside Spur (actual H ~ 3.3 m above Y=0, sharp angular approach boulder along +Z!)
+    ev_b3 = make_boulder_evaluator(
+        center_g=(+0.60, 1.00, +3.70),
+        radii_g=(2.55, 3.10, 2.25),
+        seed=88.9,
+        noise_amp=0.13,
+        cleavage_planes=[
+            ( 0.72,  0.45,  0.52, 0.52, 0.34, "flatten"),
+            ( 0.25,  0.86,  0.44, 0.56, 0.32, "flatten"),
+            (-0.68,  0.54,  0.49, 0.56, 0.28, "flatten"),
+            ( 0.48,  0.56,  0.67, 0.22, 0.20, "crease"),
+        ],
+        tilt_z_deg=+10.0,
+        y_floor_clamp=-2.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_b3, subdiv=5, mat_idx=0, uv_tile_m=4.4, uv_offset=(0.69, 0.08))
+
+    # Block 4: Wedged Rear West Hillside Talus Anchor (ties embankment seamlessly into slope!)
+    ev_b4 = make_boulder_evaluator(
+        center_g=(-1.55, 0.55, +1.80),
+        radii_g=(1.85, 2.40, 1.85),
+        seed=95.3,
+        noise_amp=0.125,
+        cleavage_planes=[
+            (-0.70,  0.62,  0.35, 0.52, 0.32, "flatten"),
+            ( 0.35,  0.80,  0.48, 0.54, 0.28, "flatten"),
+        ],
+        y_floor_clamp=-2.20,
+    )
+    add_sculpted_granite_boulder(bm, ev_b4, subdiv=4, mat_idx=0, uv_tile_m=4.2, uv_offset=(0.51, 0.33))
+
+    bm.normal_update()
+    obj = bm_to_object("Prop_VN_GraniteRoadsideBoulder", bm, mats, smooth=True)
+    apply_smooth_rock_normals(obj, smooth_angle_deg=48.0, area_pow=1.6)
+
+    ao = bake_granite_geological_vcol(
+        obj,
+        dirt_height_m=2.60,
+        dirt_min=0.46,
+        ao_samples=24,
+        ao_dist_m=5.50,
+        ao_strength=0.62,
+        crease_strength=0.46,
+        road_facing_dir_g=(0.82, 0.34, 0.46),
+    )
+
+    out_path = os.path.join(PROPS_DIR, "prop_vn_granite_roadside_boulder.glb")
+    res = tku.export_toe3_glb([obj], out_path, tex_uri_map=TEX_URI_MAP_S17)
+    patch_glb_materials(
+        out_path,
+        {
+            "mat_roadside_granite": {
+                "baseColorFactor": [0.68, 0.64, 0.58, 1.0],
+                "roughnessFactor": 0.89,
+                "metallicFactor": 0.0,
+                "normalScale": 0.56,
+            },
+        },
+    )
+    res["bytes"] = os.path.getsize(out_path)
+    res["ao"] = ao
+    print(f"  [ROADSIDE_BOULDER] ao={ao}")
+    return res
+
+
+# ===========================================================================
+# 8. hero_dabachong_chevron_cliff.glb (1,200 - 2,200 tris, ~13.5m Z x 7.6m X x 9.2m H, ground_y (-2.8, 0.05))
+#    NEW v0.2.20 Hero — Towering East/Right-Side QCVN Chevron Cliff Monolith matching Mapillary s04b_fwd.png 1:1!
+#    Orientation (placed at yaw = road_yaw on East side of QL.20):
+#      -X faces WEST directly toward QL.20 asphalt (steep cliff face at X ~ -3.4m)
+#      +Z faces SOUTH toward oncoming northbound traffic
+#      +X faces EAST into hillside
+# ===========================================================================
+def build_08_hero_dabachong_chevron_cliff() -> dict:
+    tku.clear_blender_scene()
+
+    # Exact material name 'mat_roadside_granite' binding vn_dabachong_granite -> SectorAssetSanitizer upgrades
+    # rock to shaders/vn_granite_triplanar.gdshader while leaving QCVN chevron stripes crisp & untouched!
+    m_granite = tku.make_external_pbr_mat(
+        "mat_roadside_granite",
+        albedo_path="vn_dabachong_granite_albedo.jpg",
+        normal_path="vn_dabachong_granite_normal.png",
+        roughness=0.89,
+        metallic=0.0,
+        normal_strength=0.56,
+    )
+    m_chev_white = make_untextured_mat("mat_qcvn_chevron_white", (0.58, 0.57, 0.52), roughness=0.82, metallic=0.0)
+    m_chev_black = make_untextured_mat("mat_qcvn_chevron_black", (0.028, 0.030, 0.032), roughness=0.84, metallic=0.0)
 
     mats = [m_granite, m_chev_white, m_chev_black]
     M_GRAN, M_CHW, M_CHB = 0, 1, 2
 
     bm = bmesh.new()
 
-    # 1. Main Sculpted Roadside Granite Monolith (Broad, grounded, chunky ~6.4m W x 5.0m D x 5.2m H matching s04b_fwd.png!)
-    def _roadside_profile(ny: float):
-        # Broad grounded base (-1.20..+1.8m), steep smooth curving +X cliff cheek, sturdy domed granite top!
-        if ny < -0.05:
-            s = 1.0 + 0.16 * min(1.0, (-0.05 - ny) / 0.95)
+    # 1. Towering Main Elongated Cliff Monolith (actual Y = -2.4 .. +9.3 m, steep -X wall at X ~ -3.4 m, ~13.6 m long Z!)
+    # Calibrated radii compensate for -X & +Y planar cliff truncation so it LOOMS straight up 9.3 m beside QL.20 like s04b_fwd.png!
+    def _chevron_cliff_profile(ny: float):
+        if ny < -0.25:
+            s = 1.0 + 0.06 * min(1.0, (-0.25 - ny) / 0.75)
+            ox = 0.0
+        elif ny <= 0.55:
+            # Steep towering vertical cliff face leaning subtly toward QL.20 (-X) above chevron band!
+            s = 1.03 + 0.04 * math.sin((ny + 0.25) * math.pi)
+            ox = -0.26 * max(0.0, ny)
         else:
-            s = 1.0 - 0.16 * (max(0.0, ny) ** 1.65)
-        return (s, 1.0, s * 0.98, 0.0, 0.0)
+            t = (ny - 0.55) / 0.45
+            s = 1.03 - 0.12 * (t ** 1.50)
+            ox = -0.26 * (1.0 - 0.45 * t)
+        return (s, 1.0, s * 0.99, ox, 0.0)
 
-    ev_main = make_boulder_evaluator(
-        center_g=(0.0, 1.72, 0.0),
-        radii_g=(3.18, 3.05, 2.55),
-        seed=74.2,
-        noise_amp=0.075,
+    ev_cliff = make_boulder_evaluator(
+        center_g=(+0.25, 4.10, 0.0),
+        radii_g=(4.60, 7.15, 7.15),
+        seed=104.7,
+        noise_amp=0.072,
         cleavage_planes=[
-            ( 0.95,  0.18,  0.06, 0.56, 0.14, "flatten"),  # Broad curving +X roadside cliff face (s04b_fwd.png!)
-            (-0.62,  0.66, -0.25, 0.52, 0.15, "flatten"),  # Natural mossy weathered -X back slope
-            (-0.30,  0.55,  0.70, 0.25, 0.09, "crease"),   # Diagonal natural granite crack on -X side
+            (-0.95,  0.14,  0.10, 0.62, 0.28, "flatten"),  # Towering steep slightly overhanging -X road cliff at X ~ -3.4 m!
+            (-0.46,  0.12,  0.88, 0.64, 0.24, "flatten"),  # Oncoming South-West nose bevel facing NB drivers
+            (-0.16,  0.94,  0.28, 0.62, 0.30, "flatten"),  # Bold angular cleaved top crest (~Y = 9.3 m!)
+            ( 0.72,  0.48,  0.50, 0.58, 0.28, "flatten"),  # East hillside rear slope
+            (-0.36,  0.78, -0.51, 0.46, 0.20, "crease"),   # High upper-cliff diagonal fracture groove (strictly above Y=4.5m)
+            (-0.52,  0.72,  0.46, 0.52, 0.18, "step"),     # Dramatic upper exfoliation shelf above Y=5.0m!
         ],
-        profile_fn=_roadside_profile,
-        tilt_z_deg=2.0,
-        y_floor_clamp=-1.20,
+        profile_fn=_chevron_cliff_profile,
+        tilt_z_deg=+1.5,
+        y_floor_clamp=-2.40,
     )
-    add_sculpted_granite_boulder(bm, ev_main, subdiv=6, mat_idx=M_GRAN, uv_tile_m=3.4, uv_offset=(0.08, 0.0))
+    add_sculpted_granite_boulder(bm, ev_cliff, subdiv=8, mat_idx=M_GRAN, uv_tile_m=6.4, uv_offset=(0.06, 0.0))
 
-    # Secondary fused granite foot lobe on the -X / -Z natural mossy side (never touches +X chevron face!)
-    ev_lobe = make_boulder_evaluator(
-        center_g=(-2.05, 0.52, -1.00),
-        radii_g=(1.55, 1.75, 1.48),
-        seed=81.6,
-        noise_amp=0.095,
-        cleavage_planes=[(-0.60, 0.65, -0.35, 0.52, 0.15, "flatten")],
-        y_floor_clamp=-1.20,
+    # 2. Stepped Rear-North Buttress Rock (+X/-Z hillside support)
+    ev_rear = make_boulder_evaluator(
+        center_g=(+2.20, 2.80, -2.50),
+        radii_g=(2.50, 5.10, 4.50),
+        seed=112.3,
+        noise_amp=0.115,
+        cleavage_planes=[
+            ( 0.68,  0.58, -0.45, 0.54, 0.30, "flatten"),
+            (-0.25,  0.86, -0.44, 0.56, 0.30, "flatten"),
+            ( 0.30,  0.68, -0.66, 0.26, 0.18, "crease"),
+        ],
+        tilt_z_deg=-7.5,
+        y_floor_clamp=-2.40,
     )
-    add_sculpted_granite_boulder(bm, ev_lobe, subdiv=3, mat_idx=M_GRAN, uv_tile_m=3.0, uv_offset=(0.45, 0.12))
+    add_sculpted_granite_boulder(bm, ev_rear, subdiv=6, mat_idx=M_GRAN, uv_tile_m=5.6, uv_offset=(0.41, 0.12))
 
-    # 2. Smooth Analytical Conformal QCVN Black-and-White Diagonal Safety Warning Chevron Band on +X Face (Y = 0.35..2.25 m!)
-    # Uses exact analytical boulder surface + smooth analytical outward normal * 0.052m (cleanly clears subdivided rock facets!)
-    # with subtle 0.015m inward bevel taper at the outer left/right border so stripes hug the rock curve seamlessly!
-    th_max = math.radians(38.0)
-    y_lo, y_hi = 0.35, 2.25
+    # 3. South-East Shoulder Boulder (+X/+Z anchoring oncoming approach hillside!)
+    ev_se = make_boulder_evaluator(
+        center_g=(+1.95, 2.00, +4.20),
+        radii_g=(2.30, 3.90, 3.10),
+        seed=119.8,
+        noise_amp=0.12,
+        cleavage_planes=[
+            ( 0.56,  0.62,  0.55, 0.54, 0.30, "flatten"),
+            ( 0.18,  0.85,  0.50, 0.56, 0.28, "flatten"),
+            ( 0.45,  0.55,  0.70, 0.24, 0.18, "crease"),
+        ],
+        tilt_x_deg=+7.0,
+        y_floor_clamp=-2.40,
+    )
+    add_sculpted_granite_boulder(bm, ev_se, subdiv=5, mat_idx=M_GRAN, uv_tile_m=5.0, uv_offset=(0.73, 0.24))
 
-    def _surface_smooth_at_theta_y(theta_rad: float, y_target: float) -> Vector:
-        ct, st = math.cos(theta_rad), math.sin(theta_rad)
+    # Build temporary BVH of the ACTUAL triangulated granite rock mesh so every painted chevron vertex
+    # snaps cleanly to the EXACT rock triangles + 0.042m outward normal (0 rock poke, 0 floating gap!).
+    bm_rock_copy = bm.copy()
+    bmesh.ops.triangulate(bm_rock_copy, faces=bm_rock_copy.faces)
+    bvh_rock = BVHTree.FromBMesh(bm_rock_copy)
+    bm_rock_copy.free()
+
+    # 4. Sweeping Bold Conformal QCVN Black-and-White Diagonal Chevron Band (Y = 0.25 .. 2.45 m, ~9.5 m sweep!)
+    # Wraps seamlessly from oncoming South-West corner (+Z/-X, Z ~ +5.6 m) ALL ALONG road-facing -X wall to Z ~ -3.8 m!
+    y_lo, y_hi = 0.25, 2.45
+    th_start = math.radians(16.0)
+    th_end = math.radians(130.0)
+
+    def _cliff_pt_and_nrm_at_theta_y(theta_rad: float, y_target: float):
+        ux = -math.sin(theta_rad)
+        uz = +math.cos(theta_rad)
         lo, hi = -1.25, 1.15
-        for _ in range(12):
+        for _ in range(14):
             mid = 0.5 * (lo + hi)
             cp, sp = math.cos(mid), math.sin(mid)
-            _gx, gy, _gz = ev_main(cp * ct, sp, cp * st)
+            _gx, gy, _gz = ev_cliff(cp * ux, sp, cp * uz)
             if gy < y_target:
                 lo = mid
             else:
                 hi = mid
         phi = 0.5 * (lo + hi)
         cp, sp = math.cos(phi), math.sin(phi)
-        p = Vector(ev_main(cp * ct, sp, cp * st))
-        eps = 0.015
-        pt = Vector(ev_main(cp * math.cos(theta_rad + eps), sp, cp * math.sin(theta_rad + eps)))
-        pp = Vector(ev_main(math.cos(phi + eps) * ct, math.sin(phi + eps), math.cos(phi + eps) * st))
+        p = Vector(ev_cliff(cp * ux, sp, cp * uz))
+        eps = 0.012
+        ux2, uz2 = -math.sin(theta_rad + eps), +math.cos(theta_rad + eps)
+        pt = Vector(ev_cliff(cp * ux2, sp, cp * uz2))
+        pp = Vector(ev_cliff(math.cos(phi + eps) * ux, math.sin(phi + eps), math.cos(phi + eps) * uz))
+        # T_y x T_theta points STRICTLY OUTWARD (-X along wall, +Z at nose)!
         nrm = (pp - p).cross(pt - p)
-        nrm = nrm.normalized() if nrm.length > 1e-6 else Vector((1.0, 0.0, 0.0))
-        if nrm.x < 0.0:
+        nrm = nrm.normalized() if nrm.length > 1e-6 else Vector((ux, 0.0, uz)).normalized()
+        if nrm.dot(Vector((ux, 0.0, uz))) < 0.0:
             nrm = -nrm
-        # Slight edge-hugging clearance (0.058m center -> 0.044m at outer +-38 deg border): 0 rock poke & 0 peeling!
-        edge_t = min(1.0, abs(theta_rad) / max(1e-5, th_max))
-        off_m = 0.058 - 0.014 * (edge_t * edge_t)
-        p_out = p + nrm * off_m
-        return tku.g2b(p_out.x, p_out.y, p_out.z)
+        return p, nrm
 
-    r_arc = 2.65
-    diag_slope = 0.88   # ~41 deg diagonal warning stripes matching s04b_fwd.png!
-    stripe_w = 0.36     # crisp 36 cm alternating black/white bands!
+    # Exact cumulative 3D physical arc-length LUT along mid-height y = 1.45 m for uniform 0.42 m stripe width!
+    n_arc_lut = 64
+    th_lut = [th_start + (th_end - th_start) * (k / float(n_arc_lut)) for k in range(n_arc_lut + 1)]
+    pts_mid = [_cliff_pt_and_nrm_at_theta_y(t, 0.5 * (y_lo + y_hi))[0] for t in th_lut]
+    s_lut = [0.0]
+    for k in range(1, len(pts_mid)):
+        s_lut.append(s_lut[-1] + (pts_mid[k] - pts_mid[k - 1]).length)
+    arc_total_m = s_lut[-1]
 
-    k_min = -th_max * r_arc - diag_slope * y_hi
-    k_max = +th_max * r_arc - diag_slope * y_lo
-    n_stripes = int(math.ceil((k_max - k_min) / stripe_w))
+    def _s_to_theta(s_val: float) -> float:
+        s_c = max(0.0, min(arc_total_m, float(s_val)))
+        lo_i, hi_i = 0, len(s_lut) - 1
+        while hi_i - lo_i > 1:
+            mid_i = (lo_i + hi_i) // 2
+            if s_lut[mid_i] <= s_c:
+                lo_i = mid_i
+            else:
+                hi_i = mid_i
+        denom = max(1e-7, s_lut[hi_i] - s_lut[lo_i])
+        f = (s_c - s_lut[lo_i]) / denom
+        return th_lut[lo_i] + (th_lut[hi_i] - th_lut[lo_i]) * f
+
+    def _chevron_vertex_b(s_val: float, y_val: float) -> Vector:
+        th_v = _s_to_theta(s_val)
+        p_g, nrm_g = _cliff_pt_and_nrm_at_theta_y(th_v, y_val)
+        p_b = tku.g2b(p_g.x, p_g.y, p_g.z)
+        n_b = tku.g2b_dir(nrm_g.x, nrm_g.y, nrm_g.z).normalized()
+        # Raycast inward onto the EXACT triangulated rock mesh so clearance is skin-tight everywhere!
+        hit_loc, _hn, _hi, _hd = bvh_rock.ray_cast(p_b + n_b * 1.50, -n_b, 3.20)
+        base_b = hit_loc if hit_loc is not None else p_b
+        # Uniform 0.058m clearance (gently easing to 0.046m at far left/right ends): ZERO rock poke & ZERO peeling!
+        u_edge = abs(2.0 * (s_val / max(1e-5, arc_total_m)) - 1.0)
+        off_m = 0.058 - 0.012 * (u_edge ** 3.0)
+        return base_b + n_b * off_m
+
+    # Diagonal stripes at ~42 deg (diag_slope = 0.90), 0.42 m perpendicular stripe width, '/' slant matching s04b_fwd.png!
+    diag_slope = 0.90
+    stripe_w_perp = 0.42
+    stripe_step_k = stripe_w_perp * math.hypot(1.0, diag_slope)
+
+    k_min = 0.0 + diag_slope * y_lo
+    k_max = arc_total_m + diag_slope * y_hi
+    n_stripes = int(math.ceil((k_max - k_min) / stripe_step_k))
     uv_layer = bm.loops.layers.uv.verify()
 
-    n_v_sub = 3
+    n_v_sub = 4
     y_cuts = [y_lo + (y_hi - y_lo) * (j / float(n_v_sub)) for j in range(n_v_sub + 1)]
-    n_t_sub = 6
-    th_cuts = [-th_max + 2.0 * th_max * (i / float(n_t_sub)) for i in range(n_t_sub + 1)]
+    n_s_sub = 18
+    s_cuts = [arc_total_m * (i / float(n_s_sub)) for i in range(n_s_sub + 1)]
 
     def _clip_poly_halfplane(poly, a_c: float, b_c: float, c_lim: float, keep_le: bool = True):
-        """Clip 2D (theta, y) convex polygon against a_c*theta + b_c*y <= c_lim (or >=)."""
         if not poly:
             return []
         out = []
@@ -2155,19 +2694,20 @@ def build_07_prop_vn_granite_roadside_boulder() -> dict:
         return out
 
     for si in range(n_stripes):
-        k0 = k_min + si * stripe_w
-        k1 = k0 + stripe_w
+        k0 = k_min + si * stripe_step_k
+        k1 = k0 + stripe_step_k
         mat_s = M_CHW if (si % 2 == 0) else M_CHB
         for j in range(n_v_sub):
             ya, yb = y_cuts[j], y_cuts[j + 1]
-            for i in range(n_t_sub):
-                ta, tb = th_cuts[i], th_cuts[i + 1]
-                cell = [(ta, ya), (ta, yb), (tb, yb), (tb, ya)]
-                cell = _clip_poly_halfplane(cell, r_arc, -diag_slope, k0, keep_le=False)
-                cell = _clip_poly_halfplane(cell, r_arc, -diag_slope, k1, keep_le=True)
+            for i in range(n_s_sub):
+                sa, sb = s_cuts[i], s_cuts[i + 1]
+                # Winding: (sa, ya) -> (sa, yb) -> (sb, yb) -> (sb, ya) -> T_y x T_s = STRICTLY OUTWARD!
+                cell = [(sa, ya), (sa, yb), (sb, yb), (sb, ya)]
+                cell = _clip_poly_halfplane(cell, 1.0, diag_slope, k0, keep_le=False)
+                cell = _clip_poly_halfplane(cell, 1.0, diag_slope, k1, keep_le=True)
                 if len(cell) < 3:
                     continue
-                pts_b = [_surface_smooth_at_theta_y(th_v, y_v) for (th_v, y_v) in cell]
+                pts_b = [_chevron_vertex_b(sv, yv) for (sv, yv) in cell]
                 clean_pts = [pts_b[0]]
                 for pt in pts_b[1:]:
                     if (pt - clean_pts[-1]).length > 0.015:
@@ -2187,38 +2727,39 @@ def build_07_prop_vn_granite_roadside_boulder() -> dict:
                         pass
 
     bm.normal_update()
-    obj = bm_to_object("Prop_VN_GraniteRoadsideBoulder", bm, mats, smooth=True)
-    apply_smooth_rock_normals(obj, smooth_angle_deg=68.0)
+    obj = bm_to_object("Hero_DaBaChong_ChevronCliff", bm, mats, smooth=True)
+    apply_smooth_rock_normals(obj, smooth_angle_deg=54.0, area_pow=1.5)
 
-    # Bake realistic road-dust foot grime + boulder crevice AO across both granite and painted chevron band!
-    ao = tku.bake_vertex_ao_and_dirt(
+    ao = bake_granite_geological_vcol(
         obj,
-        dirt_height_m=1.10,
-        dirt_min=0.56,
-        ao_samples=16,
-        ao_dist_m=2.40,
-        ao_strength=0.44,
-        ground_dirt_tint=(0.90, 0.85, 0.76),
+        dirt_height_m=3.20,
+        dirt_min=0.48,
+        ao_samples=24,
+        ao_dist_m=6.00,
+        ao_strength=0.62,
+        crease_strength=0.42,
+        road_facing_dir_g=(-0.90, 0.22, 0.38),
+        chevron_materials={"mat_qcvn_chevron_white", "mat_qcvn_chevron_black"},
     )
 
-    out_path = os.path.join(PROPS_DIR, "prop_vn_granite_roadside_boulder.glb")
+    out_path = os.path.join(HEROES_DIR, "hero_dabachong_chevron_cliff.glb")
     res = tku.export_toe3_glb([obj], out_path, tex_uri_map=TEX_URI_MAP_S17)
     patch_glb_materials(
         out_path,
         {
             "mat_roadside_granite": {
-                "baseColorFactor": [0.65, 0.61, 0.55, 1.0],
+                "baseColorFactor": [0.68, 0.64, 0.58, 1.0],
                 "roughnessFactor": 0.89,
                 "metallicFactor": 0.0,
                 "normalScale": 0.56,
             },
             "mat_qcvn_chevron_white": {
-                "baseColorFactor": [0.56, 0.55, 0.50, 1.0],
+                "baseColorFactor": [0.58, 0.57, 0.52, 1.0],
                 "roughnessFactor": 0.82,
                 "metallicFactor": 0.0,
             },
             "mat_qcvn_chevron_black": {
-                "baseColorFactor": [0.032, 0.034, 0.036, 1.0],
+                "baseColorFactor": [0.028, 0.030, 0.032, 1.0],
                 "roughnessFactor": 0.84,
                 "metallicFactor": 0.0,
             },
@@ -2226,7 +2767,9 @@ def build_07_prop_vn_granite_roadside_boulder() -> dict:
     )
     res["bytes"] = os.path.getsize(out_path)
     res["ao"] = ao
-    print(f"  [ROADSIDE_BOULDER] ao={ao}")
+    z_sw = pts_mid[0].z
+    z_nw = pts_mid[-1].z
+    print(f"  [CHEVRON_CLIFF] arc={arc_total_m:.2f}m (Z={z_sw:+.2f}..{z_nw:+.2f}m) | ao={ao}")
     return res
 
 
@@ -2447,7 +2990,12 @@ def audit_stage17_outward_normals(results: list) -> None:
         bad = []
 
         # 1. Closed boulder shells: verify strictly positive signed volume (100% outward!)
-        if fname in ("hero_dabachong_three_boulders.glb", "kit_vn_granite_boulder_cluster.glb", "prop_vn_granite_roadside_boulder.glb"):
+        if fname in (
+            "hero_dabachong_three_boulders.glb",
+            "kit_vn_granite_boulder_cluster.glb",
+            "prop_vn_granite_roadside_boulder.glb",
+            "hero_dabachong_chevron_cliff.glb",
+        ):
             vol6 = 0.0
             chev_cnt = 0
             for (v0, v1, v2, mname) in tris:
@@ -2455,8 +3003,8 @@ def audit_stage17_outward_normals(results: list) -> None:
                 if "chevron" in mname:
                     chev_cnt += 1
                     cen_c = (v0 + v1 + v2) / 3.0
-                    rad_out = (cen_c - Vector((0.0, 1.72, 0.0))).normalized()
-                    if n.length > 1e-6 and n.normalized().dot(rad_out) < 0.50:
+                    rad_out = Vector((cen_c.x - 0.20, 0.0, cen_c.z * 0.35)).normalized()
+                    if n.length > 1e-6 and n.normalized().dot(rad_out) < 0.35:
                         bad.append(f"inverted chevron tri normal={tuple(round(c,3) for c in n.normalized())} rad={tuple(round(c,3) for c in rad_out)}")
                 else:
                     vol6 += v0.dot(v1.cross(v2))
@@ -2693,11 +3241,186 @@ def render_shophouse_balcony_upward_qa(out_png: str) -> None:
     print(f"[QA BALCONY UPWARD CHECK] Saved 1280x720 backface-culled upward shot -> {out_png}")
 
 
+def render_v0220_granite_sculpt_qa_sheet(out_png: str) -> None:
+    """Render 3x2 1920x1080 Cycles backface-culled QA sheet of ALL 4 v0.2.20 granite GLBs
+    from exact Mapillary s04_fwd.png & s04b_fwd.png driving sightlines!
+      Row 0: [0] hero_dabachong_three_boulders (EXACT s04_fwd.png driving view)
+             [1] hero_dabachong_three_boulders (Road-facing NE 3/4 view)
+             [2] kit_vn_granite_boulder_cluster (Angular hillside massif 3/4 view)
+      Row 1: [3] hero_dabachong_chevron_cliff (EXACT s04b_fwd.png right-side driving view!)
+             [4] hero_dabachong_chevron_cliff (Side-elevated full 9.5m chevron sweep view)
+             [5] prop_vn_granite_roadside_boulder (EXACT s04b_fwd.png left-side angular boulder chain!)
+    """
+    # Exact Godot-space camera & target coordinates (converted via tku.g2b!)
+    entries = [
+        {
+            "path": os.path.join(HEROES_DIR, "hero_dabachong_three_boulders.glb"),
+            "cam_g": (-34.0, 3.8, +32.0), "tgt_g": (-1.0, 13.0, +0.5), "lens": 38.0,
+            "sun_rot": (44.0, 12.0, -32.0), "ground": (0.24, 0.16, 0.10),
+        },
+        {
+            "path": os.path.join(HEROES_DIR, "hero_dabachong_three_boulders.glb"),
+            "cam_g": (+24.0, 9.5, +38.0), "tgt_g": (0.0, 13.0, 0.0), "lens": 40.0,
+            "sun_rot": (46.0, 10.0, -48.0), "ground": (0.24, 0.16, 0.10),
+        },
+        {
+            "path": os.path.join(MODULAR_DIR, "kit_vn_granite_boulder_cluster.glb"),
+            "cam_g": (-24.0, 12.0, +28.0), "tgt_g": (0.0, 6.2, 0.0), "lens": 42.0,
+            "sun_rot": (44.0, 14.0, -35.0), "ground": (0.22, 0.17, 0.10),
+        },
+        {
+            "path": os.path.join(HEROES_DIR, "hero_dabachong_chevron_cliff.glb"),
+            "cam_g": (-10.5, 2.2, +14.8), "tgt_g": (-0.6, 3.8, -0.4), "lens": 35.0,
+            "sun_rot": (42.0, 12.0, -125.0), "ground": (0.14, 0.14, 0.15),
+        },
+        {
+            "path": os.path.join(HEROES_DIR, "hero_dabachong_chevron_cliff.glb"),
+            "cam_g": (-17.5, 5.2, -3.5), "tgt_g": (0.0, 3.5, +0.4), "lens": 38.0,
+            "sun_rot": (45.0, 12.0, -110.0), "ground": (0.14, 0.14, 0.15),
+        },
+        {
+            "path": os.path.join(PROPS_DIR, "prop_vn_granite_roadside_boulder.glb"),
+            "cam_g": (+12.5, 2.5, +11.5), "tgt_g": (0.0, 2.3, 0.0), "lens": 38.0,
+            "sun_rot": (44.0, 12.0, 42.0), "ground": (0.20, 0.16, 0.11),
+        },
+    ]
+
+    tile_w, tile_h = 640, 540
+    cols, rows = 3, 2
+    canvas = np.zeros((rows * tile_h, cols * tile_w, 4), dtype=np.float32)
+
+    tmp_dir = tempfile.mkdtemp(prefix="bsvn_v0220_granite_qa_")
+    try:
+        for idx, ent in enumerate(entries):
+            tku.clear_blender_scene()
+            scene = bpy.context.scene
+            scene.render.engine = "CYCLES"
+            scene.cycles.device = "CPU"
+            scene.cycles.samples = 28
+            scene.cycles.use_denoising = True
+            scene.cycles.transparent_max_bounces = 8
+            scene.render.resolution_x = tile_w
+            scene.render.resolution_y = tile_h
+            scene.render.resolution_percentage = 100
+            scene.render.image_settings.file_format = "PNG"
+            scene.render.image_settings.color_mode = "RGBA"
+            scene.view_settings.view_transform = "AgX"
+            try:
+                scene.view_settings.look = "AgX - Medium High Contrast"
+            except Exception:
+                pass
+
+            if scene.world is None:
+                scene.world = bpy.data.worlds.new("QA_World")
+            if scene.world.node_tree is None:
+                scene.world.use_nodes = True
+            wnt = scene.world.node_tree
+            wnt.nodes.clear()
+            w_out = wnt.nodes.new("ShaderNodeOutputWorld")
+            w_bg = wnt.nodes.new("ShaderNodeBackground")
+            w_bg.inputs["Strength"].default_value = 0.80
+            w_sky = wnt.nodes.new("ShaderNodeTexSky")
+            try:
+                w_sky.sky_type = "SINGLE_SCATTERING"
+            except Exception:
+                w_sky.sky_type = "PREETHAM"
+            if hasattr(w_sky, "sun_disc"):
+                w_sky.sun_disc = False
+            if hasattr(w_sky, "sun_elevation"):
+                w_sky.sun_elevation = math.radians(38.0)
+            if hasattr(w_sky, "sun_rotation"):
+                w_sky.sun_rotation = math.radians(30.0)
+            wnt.links.new(w_sky.outputs["Color"], w_bg.inputs["Color"])
+            wnt.links.new(w_bg.outputs["Background"], w_out.inputs["Surface"])
+
+            bpy.ops.import_scene.gltf(filepath=ent["path"])
+
+            # TRUE Godot Forward Mobile Backface Culling in Cycles!
+            for mat in bpy.data.materials:
+                if mat.node_tree is None:
+                    continue
+                nt_m = mat.node_tree
+                out_n = next((n for n in nt_m.nodes if n.type == "OUTPUT_MATERIAL"), None)
+                if out_n is None or not out_n.inputs["Surface"].is_linked:
+                    continue
+                src_sock = out_n.inputs["Surface"].links[0].from_socket
+                for lk in list(out_n.inputs["Surface"].links):
+                    nt_m.links.remove(lk)
+                geom_n = nt_m.nodes.new("ShaderNodeNewGeometry")
+                trans_n = nt_m.nodes.new("ShaderNodeBsdfTransparent")
+                mix_n = nt_m.nodes.new("ShaderNodeMixShader")
+                nt_m.links.new(geom_n.outputs["Backfacing"], mix_n.inputs["Fac"])
+                nt_m.links.new(src_sock, mix_n.inputs[1])
+                nt_m.links.new(trans_n.outputs["BSDF"], mix_n.inputs[2])
+                nt_m.links.new(mix_n.outputs["Shader"], out_n.inputs["Surface"])
+
+            bpy.ops.mesh.primitive_plane_add(size=240.0, location=(0.0, 0.0, 0.0))
+            floor = bpy.context.active_object
+            fmat = bpy.data.materials.new("QA_Floor")
+            if fmat.node_tree is None:
+                fmat.use_nodes = True
+            fbsdf = fmat.node_tree.nodes.get("Principled BSDF")
+            gcol = ent["ground"]
+            fbsdf.inputs["Base Color"].default_value = (gcol[0], gcol[1], gcol[2], 1.0)
+            fbsdf.inputs["Roughness"].default_value = 0.90
+            floor.data.materials.append(fmat)
+
+            sun_d = bpy.data.lights.new("QA_Sun", type="SUN")
+            sun_d.energy = 3.6
+            sun_d.angle = math.radians(1.6)
+            sun_d.color = (1.0, 0.96, 0.90)
+            sun_o = bpy.data.objects.new("QA_Sun", sun_d)
+            bpy.context.collection.objects.link(sun_o)
+            sr = ent["sun_rot"]
+            sun_o.rotation_euler = Euler((math.radians(sr[0]), math.radians(sr[1]), math.radians(sr[2])), "XYZ")
+
+            cam_d = bpy.data.cameras.new("QA_Cam")
+            cam_d.lens = float(ent["lens"])
+            cam_o = bpy.data.objects.new("QA_Cam", cam_d)
+            bpy.context.collection.objects.link(cam_o)
+            scene.camera = cam_o
+
+            cam_pos = tku.g2b(*ent["cam_g"])
+            target = tku.g2b(*ent["tgt_g"])
+            cam_o.location = cam_pos
+            cam_o.rotation_euler = (target - cam_pos).to_track_quat("-Z", "Y").to_euler()
+
+            tile_fp = os.path.join(tmp_dir, f"tile_{idx}.png")
+            scene.render.filepath = tile_fp
+            bpy.ops.render.render(write_still=True)
+
+            img = bpy.data.images.load(tile_fp)
+            px = np.array(img.pixels[:], dtype=np.float32).reshape((tile_h, tile_w, 4))
+            r_idx = idx // cols
+            c_idx = idx % cols
+            y0 = (rows - 1 - r_idx) * tile_h
+            x0 = c_idx * tile_w
+            canvas[y0:y0 + tile_h, x0:x0 + tile_w, :] = px
+            bpy.data.images.remove(img)
+
+        for r in range(1, rows):
+            canvas[r * tile_h - 2:r * tile_h + 2, :, :3] = 0.08
+        for c in range(1, cols):
+            canvas[:, c * tile_w - 2:c * tile_w + 2, :3] = 0.08
+
+        os.makedirs(os.path.dirname(out_png), exist_ok=True)
+        out_img = bpy.data.images.new("QA_v0220_GraniteSculpt", width=cols * tile_w, height=rows * tile_h, alpha=True)
+        out_img.pixels.foreach_set(canvas.ravel())
+        out_img.filepath_raw = out_png
+        out_img.file_format = "PNG"
+        out_img.save()
+        bpy.data.images.remove(out_img)
+        print(f"[QA SHEET v0.2.20] Saved 1920x1080 backface-culled granite sculpt QA sheet -> {out_png}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 # ===========================================================================
 # MAIN ENTRYPOINT
 # ===========================================================================
 def main() -> int:
     only_shophouse = "--only-shophouse" in sys.argv
+    granite_only = "--granite-only" in sys.argv
     if only_shophouse:
         print("=== SURGICAL REBUILD: kit_vn_dinhquan_town_shophouse_row.glb (QA-V0219-P1-01) ===")
         res_sh = build_06_kit_vn_dinhquan_town_shophouse_row()
@@ -2707,7 +3430,32 @@ def main() -> int:
         render_shophouse_balcony_upward_qa(balcony_qa_png)
         return 0
 
-    print("=== BUILDING STAGE 17 (v0.2.19 — seg_03_ql20_langa Km 03: Da Ba Chong & TT. Dinh Quan) (+7 GLBs) ===")
+    if granite_only:
+        print("=== BUILDING v0.2.20 (BSVN-040) DA BA CHONG GEOLOGICAL SCULPTING OVERHAUL (4 GRANITE GLBs) ===")
+        results = [
+            build_01_hero_dabachong_three_boulders(),
+            build_02_kit_vn_granite_boulder_cluster(),
+            build_07_prop_vn_granite_roadside_boulder(),
+            build_08_hero_dabachong_chevron_cliff(),
+        ]
+        tku.clear_blender_scene()
+        audit_stage17_outward_normals(results)
+
+        tot_tris = sum(r["tris"] for r in results)
+        tot_kb = sum(r["bytes"] for r in results) / 1024.0
+        print(f"\n=== v0.2.20 GRANITE SUMMARY: 4/4 GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
+        for r in results:
+            ax, ay, az = r["aabb"]["x"], r["aabb"]["y"], r["aabb"]["z"]
+            print(
+                f"  {os.path.basename(r['path']):42s} | tris={r['tris']:4d} | {r['bytes']/1024:5.1f} KB | "
+                f"W={ax[1]-ax[0]:5.2f} H={ay[1]-ay[0]:5.2f} D={az[1]-az[0]:5.2f} | "
+                f"X={ax} Y={ay} Z={az} | COLOR_0={r['color_0_luma']}"
+            )
+        if "--skip-qa-render" not in sys.argv:
+            render_v0220_granite_sculpt_qa_sheet(V0220_GRANITE_QA_PATH)
+        return 0
+
+    print("=== BUILDING STAGE 17 (v0.2.20 — seg_03_ql20_langa Km 03: Da Ba Chong & TT. Dinh Quan) (8 GLBs) ===")
     results = [
         build_01_hero_dabachong_three_boulders(),
         build_02_kit_vn_granite_boulder_cluster(),
@@ -2716,6 +3464,7 @@ def main() -> int:
         build_05_hero_dinhquan_market_hall(),
         build_06_kit_vn_dinhquan_town_shophouse_row(),
         build_07_prop_vn_granite_roadside_boulder(),
+        build_08_hero_dabachong_chevron_cliff(),
     ]
     tku.clear_blender_scene()
 
@@ -2723,7 +3472,7 @@ def main() -> int:
 
     tot_tris = sum(r["tris"] for r in results)
     tot_kb = sum(r["bytes"] for r in results) / 1024.0
-    print(f"\n=== STAGE 17 SUMMARY: 7/7 GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
+    print(f"\n=== STAGE 17 SUMMARY: 8/8 GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
     for r in results:
         ax, ay, az = r["aabb"]["x"], r["aabb"]["y"], r["aabb"]["z"]
         print(
@@ -2734,6 +3483,7 @@ def main() -> int:
 
     if "--skip-qa-render" not in sys.argv:
         render_qa_contact_sheet(QA_SHEET_PATH)
+        render_v0220_granite_sculpt_qa_sheet(V0220_GRANITE_QA_PATH)
 
     return 0
 

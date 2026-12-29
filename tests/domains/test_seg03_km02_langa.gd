@@ -124,14 +124,14 @@ func _audit_check_1_static(dc: Node, loc: Node) -> Array:
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0217"))
 		loc.call("set_language", prev_lang, false)
 	var ver_ok: bool = (
-		(proj_ver == "0.2.17" or proj_ver == "0.2.18" or proj_ver == "0.2.19")
-		and ((exp_txt.contains("short_version=\"0.2.17\"") and exp_txt.contains("version=\"43\"") and exp_txt.contains("version/name=\"0.2.17\"") and exp_txt.contains("version/code=43")) or (exp_txt.contains("short_version=\"0.2.18\"") and exp_txt.contains("version=\"44\"") and exp_txt.contains("version/name=\"0.2.18\"") and exp_txt.contains("version/code=44")) or (exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45")))
-		and (str(dlc_d.get("base_version", "")) == "0.2.17" or str(dlc_d.get("base_version", "")) == "0.2.18" or str(dlc_d.get("base_version", "")) == "0.2.19")
-		and (str(rt01_p.get("version", "")) == "0.2.17" or str(rt01_p.get("version", "")) == "0.2.18" or str(rt01_p.get("version", "")) == "0.2.19")
-		and (str(rt01_p.get("min_base_version", "")) == "0.2.17" or str(rt01_p.get("min_base_version", "")) == "0.2.18" or str(rt01_p.get("min_base_version", "")) == "0.2.19")
+		(proj_ver == "0.2.17" or proj_ver == "0.2.18" or proj_ver == "0.2.19" or proj_ver == "0.2.20")
+		and ((exp_txt.contains("short_version=\"0.2.17\"") and exp_txt.contains("version=\"43\"") and exp_txt.contains("version/name=\"0.2.17\"") and exp_txt.contains("version/code=43")) or (exp_txt.contains("short_version=\"0.2.18\"") and exp_txt.contains("version=\"44\"") and exp_txt.contains("version/name=\"0.2.18\"") and exp_txt.contains("version/code=44")) or (exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45")) or (exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46")))
+		and (str(dlc_d.get("base_version", "")) == "0.2.17" or str(dlc_d.get("base_version", "")) == "0.2.18" or str(dlc_d.get("base_version", "")) == "0.2.19" or str(dlc_d.get("base_version", "")) == "0.2.20")
+		and (str(rt01_p.get("version", "")) == "0.2.17" or str(rt01_p.get("version", "")) == "0.2.18" or str(rt01_p.get("version", "")) == "0.2.19" or str(rt01_p.get("version", "")) == "0.2.20")
+		and (str(rt01_p.get("min_base_version", "")) == "0.2.17" or str(rt01_p.get("min_base_version", "")) == "0.2.18" or str(rt01_p.get("min_base_version", "")) == "0.2.19" or str(rt01_p.get("min_base_version", "")) == "0.2.20")
 		and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
 		and str(rt01_p.get("sha256", "")).length() == 64
-		and (str(rt01_p.get("url_stage_a", "")).contains("v0.2.17") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.18") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.19"))
+		and (str(rt01_p.get("url_stage_a", "")).contains("v0.2.17") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.18") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.19") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.20"))
 		and sub_vi.contains("v0.2.17") and sub_en.contains("v0.2.17") and sub_vi != sub_en
 	)
 

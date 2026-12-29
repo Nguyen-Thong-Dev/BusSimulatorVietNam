@@ -1436,12 +1436,28 @@ def main() -> int:
     )
     check(
         "CI Runner (Rev 6.5): 34th+35th suites registered & impact-mapped for map/env/shader",
-        len(avail["all"]) == 35
+        len(avail["all"]) >= 35
         and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_map
         and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_env
         and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_sh
         and "tests/domains/test_seg03_km03_dabachong.gd" in avail["all"],
         f"total={len(avail['all'])} map={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_map} env={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_env} sh={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_sh}",
+    )
+    sel_v220_sh, _ = rt.map_changed_files_to_suites(["shaders/vn_granite_triplanar.gdshader"], avail, REPO_ROOT)
+    sel_v220_pl, _ = rt.map_changed_files_to_suites(["world/map/BuildingPlinthMesher.gd"], avail, REPO_ROOT)
+    sel_v220_s3, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/seg_03_ql20/build_seg03_km03.py"], avail, REPO_ROOT)
+    sel_v220_db, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_seg03_km03_dabachong_kit.py"], avail, REPO_ROOT)
+    s36 = "tests/domains/test_v0220_dabachong_geology_overhaul.gd"
+    check(
+        "CI Runner (v0.2.20): 36th suite test_v0220_dabachong_geology_overhaul.gd registered & impact-mapped for granite shader/map/seg_03_ql20/dabachong",
+        len(avail["all"]) == 36
+        and s36 in avail["all"]
+        and s36 in sel_v220_sh
+        and s36 in sel_r65_map
+        and s36 in sel_v220_pl
+        and s36 in sel_v220_s3
+        and s36 in sel_v220_db,
+        f"total={len(avail['all'])} sh={s36 in sel_v220_sh} san={s36 in sel_r65_map} pl={s36 in sel_v220_pl} s3={s36 in sel_v220_s3} db={s36 in sel_v220_db}",
     )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)

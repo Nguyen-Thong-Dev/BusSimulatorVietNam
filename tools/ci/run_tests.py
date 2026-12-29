@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.19 35th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.20 36th suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -63,6 +63,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg03_km02_langa.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
     "tests/domains/test_seg03_km03_dabachong.gd",
+    "tests/domains/test_v0220_dabachong_geology_overhaul.gd",
 )
 
 SUITE_LABELS = {
@@ -101,6 +102,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg03_km02_langa.gd": "Domain: v0.2.17 seg_03_ql20_langa Km 02 Pho Cho La Nga -> Cau La Nga & Lang Be Ho Tri An",
     "tests/domains/test_v0218_engine_realism_rev65.gd": "Domain: v0.2.18 ADR-0008 Rev 6.5 Engine-Enforced Realism, Foliage Shader & Look-Dev Gate",
     "tests/domains/test_seg03_km03_dabachong.gd": "Domain: v0.2.19 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan + 5/5 P2 Guards",
+    "tests/domains/test_v0220_dabachong_geology_overhaul.gd": "Domain: v0.2.20 BSVN-040 Da Ba Chong Geological & Triplanar Rock Realism Overhaul",
 }
 
 MAP_SCALING_SUITES = (
@@ -120,6 +122,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg03_km02_langa.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
     "tests/domains/test_seg03_km03_dabachong.gd",
+    "tests/domains/test_v0220_dabachong_geology_overhaul.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -375,6 +378,20 @@ def map_changed_files_to_suites(changed_files, available: dict, repo_root: str =
                 if s in all_set:
                     selected_set.add(s)
             reasons.append(f"map_scaling:{rel}")
+            continue
+
+        # 3b. seg_03_ql20 / Da Ba Chong geological & pipeline builders -> Km 03 + v0.2.20 geology suites.
+        if (
+            "seg_03_ql20/" in low
+            or ("dabachong" in low and not low.startswith("docs/"))
+        ):
+            for s in (
+                "tests/domains/test_seg03_km03_dabachong.gd",
+                "tests/domains/test_v0220_dabachong_geology_overhaul.gd",
+            ):
+                if s in all_set:
+                    selected_set.add(s)
+            reasons.append(f"dabachong_geology:{rel}")
             continue
 
         # 4. Legacy road / rt00 domain.

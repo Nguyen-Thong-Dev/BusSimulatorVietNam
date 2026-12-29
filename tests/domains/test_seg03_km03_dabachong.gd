@@ -14,7 +14,7 @@ const SEG02B_JSON: String = "res://data/routes/rt01_saigon_dalat/sectors/seg_02b
 const SEG03_JSON: String = "res://data/routes/rt01_saigon_dalat/sectors/seg_03_ql20_langa.json"
 const WORLD_CAT_JSON: String = "res://data/world_catalogs/rt01_world_vn.json"
 const STAGE17_ASSETS: PackedStringArray = [
-	"hero_dabachong_three_boulders", "kit_vn_granite_boulder_cluster", "hero_dabachong_park_gate",
+	"hero_dabachong_three_boulders", "hero_dabachong_chevron_cliff", "kit_vn_granite_boulder_cluster", "hero_dabachong_park_gate",
 	"hero_dinhquan_repair_garage", "hero_dinhquan_market_hall", "kit_vn_dinhquan_town_shophouse_row", "prop_vn_granite_roadside_boulder",
 ]
 const PARKED_VEH_ASSETS: PackedStringArray = ["prop_vn_parking_car_sedan", "prop_vn_parking_suv_pickup", "prop_vn_parked_box_truck", "prop_vn_motorbike_row"]
@@ -160,7 +160,7 @@ func _test_1_manifest_stitch_zones(dc: Node, loc: Node, s3: Dictionary, s3_raw: 
 	if loc != null:
 		loc.call("set_language", "vi", false); sub_vi = str(loc.call("t", "app_subtitle_v0219"))
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0219")); loc.call("set_language", prev_lang, false)
-	var ver_ok: bool = proj_ver == "0.2.19" and sign_ok and exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45") and exp_txt.contains("BusSimulatorVietNam-0.2.19-arm64.apk") and sub_vi.contains("v0.2.19") and sub_en.contains("v0.2.19") and sub_vi != sub_en
+	var ver_ok: bool = ((proj_ver == "0.2.19" and exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45") and exp_txt.contains("BusSimulatorVietNam-0.2.19-arm64.apk")) or (proj_ver == "0.2.20" and exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46") and exp_txt.contains("BusSimulatorVietNam-0.2.20-arm64.apk"))) and sign_ok and sub_vi.contains("v0.2.19") and sub_en.contains("v0.2.19") and sub_vi != sub_en
 	var meta: Dictionary = dc.call("get_route_by_id", ROUTE_RT01) as Dictionary if dc != null else {}
 	var detail: Dictionary = dc.call("load_route_detail", ROUTE_RT01) as Dictionary if dc != null else {}
 	var rg: _RoadGraph = _RoadGraph.new(); var rg_ok: bool = rg.load_route_manifest(ROUTE_RT01, detail)
@@ -324,9 +324,12 @@ func _capture_9_seg03_shots(capture_dir: String, s3: Dictionary, ws: Node, rg: R
 	var s_spawn: float = float(((rg.call("get_zones_info") as Dictionary).get("da_ba_chong", {}) as Dictionary).get("s_m", 16280.0))
 	var bld_l: Array = _find_placements(s3, "hero_dabachong_three_boulders"); var bld_s: float = float((bld_l[0] as Dictionary).get("s_m", 16450.0)) if not bld_l.is_empty() else 16450.0
 	var bld_p: Vector3 = (_vec3((bld_l[0] as Dictionary).get("pos", [])) - roff) if not bld_l.is_empty() else (ws.call("get_spline_sample_at_s", bld_s)["pos"] as Vector3)
-	var gw_s: float = 16535.0
-	for gb: Variant in _find_placements(s3, "prop_vn_granite_roadside_boulder"):
-		if float((gb as Dictionary).get("lateral_m", 0.0)) > 0.0: gw_s = float((gb as Dictionary).get("s_m", gw_s)); break
+	var gw_s: float = 16544.0
+	var cc_l: Array = _find_placements(s3, "hero_dabachong_chevron_cliff")
+	if not cc_l.is_empty(): gw_s = float((cc_l[0] as Dictionary).get("s_m", gw_s))
+	else:
+		for gb: Variant in _find_placements(s3, "prop_vn_granite_roadside_boulder"):
+			if float((gb as Dictionary).get("lateral_m", 0.0)) > 0.0: gw_s = float((gb as Dictionary).get("s_m", gw_s)); break
 	var veh_pts: Array = []
 	for vk: String in PARKED_VEH_ASSETS:
 		for vp: Variant in _find_placements(s3, vk):

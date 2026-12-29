@@ -1,12 +1,15 @@
 extends RefCounted
 
-# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.18 — ADR-0008 Rev 6.5).
+# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.20 — ADR-0008 Rev 6.5).
 # Provides universal DEM/terrace ground-snapping (incl. 4-corner wide forest clusters),
-# wall normal_scale <= 0.45 & skip-material vcol=false enforcement, and live binding of
+# wall normal_scale <= 0.45 & skip-material vcol=false enforcement, automatic triplanar
+# granite shader binding (vn_granite_triplanar.gdshader), and live binding of
 # shaders/vn_foliage_mobile.gdshader with quality-tiered wind sway (+0 DC, +0 MB VRAM).
 
 const SHADER_FOLIAGE_MOBILE: String = "res://shaders/vn_foliage_mobile.gdshader"
 const MAT_FOLIAGE_PREFIX: String = "mat_vn_foliage_live_"
+const SHADER_GRANITE_TRIPLANAR: String = "res://shaders/vn_granite_triplanar.gdshader"
+const MAT_GRANITE_PREFIX: String = "mat_vn_granite_triplanar_"
 const ARCH_NORMAL_SCALE_MAX: float = 0.45
 const SPECIAL_NORMAL_SCALE_MAX: float = 0.65
 const FOREST_CORNER_SINK_M: float = 0.35
@@ -155,9 +158,48 @@ static func _resolve_normal_cap(std: StandardMaterial3D, atype: String, sname: S
 	return ARCH_NORMAL_SCALE_MAX
 
 
+static func is_granite_triplanar_material(sm: Material, _atype: String = "", sname: String = "") -> bool:
+	if not (sm is StandardMaterial3D):
+		return false
+	var std: StandardMaterial3D = sm as StandardMaterial3D
+	if std.albedo_texture == null or std.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return false
+	var tex_p: String = std.albedo_texture.resource_path.to_lower()
+	if not tex_p.is_empty():
+		return tex_p.contains("granite")
+	return (std.resource_name + " " + sname).to_lower().contains("granite")
+
+
+static func build_granite_triplanar_material(src: StandardMaterial3D, sname: String = "") -> ShaderMaterial:
+	if src == null or src.albedo_texture == null or not ResourceLoader.exists(SHADER_GRANITE_TRIPLANAR):
+		return null
+	var sh_res: Resource = ResourceLoader.load(SHADER_GRANITE_TRIPLANAR)
+	if not (sh_res is Shader):
+		return null
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = sh_res as Shader
+	var tag: String = src.resource_name if not src.resource_name.is_empty() else sname
+	mat.resource_name = MAT_GRANITE_PREFIX + tag
+	mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+	if src.normal_texture != null:
+		mat.set_shader_parameter("normal_tex", src.normal_texture)
+		mat.set_shader_parameter("normal_scale", clampf(src.normal_scale, 0.0, SPECIAL_NORMAL_SCALE_MAX))
+	else:
+		mat.set_shader_parameter("normal_scale", 0.0)
+	mat.set_shader_parameter("albedo_tint", src.albedo_color)
+	mat.set_shader_parameter("roughness_val", clampf(src.roughness, 0.78, 0.95))
+	var is_park_stele: bool = (src.resource_name + " " + sname).to_lower().contains("park_granite")
+	mat.set_shader_parameter("triplanar_scale", 0.24 if is_park_stele else 0.135)
+	return mat
+
+
 static func _sanitize_single_material(
 	sm: Material, atype: String, sname: String, is_fol: bool, is_veh: bool, skip_checker: Callable
-) -> BaseMaterial3D:
+) -> Material:
+	if not is_fol and not is_veh and is_granite_triplanar_material(sm, atype, sname):
+		var gm: ShaderMaterial = build_granite_triplanar_material(sm as StandardMaterial3D, sname)
+		if gm != null:
+			return gm
 	if not (sm is BaseMaterial3D):
 		return null
 	var bm: BaseMaterial3D = sm as BaseMaterial3D
@@ -189,7 +231,7 @@ static func sanitize_mesh_materials(
 		return
 	for si: int in range(mesh.get_surface_count()):
 		var sname: String = (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else ""
-		var rep: BaseMaterial3D = _sanitize_single_material(
+		var rep: Material = _sanitize_single_material(
 			mesh.surface_get_material(si), atype, sname, is_fol, is_veh, skip_checker
 		)
 		if rep != null:
@@ -207,10 +249,12 @@ static func _mesh_needs_sanitize(
 ) -> bool:
 	for si: int in range(mesh.get_surface_count()):
 		var sm: Material = mesh.surface_get_material(si)
+		var sname: String = (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else ""
+		if not is_fol and not is_veh and is_granite_triplanar_material(sm, atype, sname):
+			return true
 		if not (sm is BaseMaterial3D):
 			continue
 		var bm: BaseMaterial3D = sm as BaseMaterial3D
-		var sname: String = (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else ""
 		if not is_fol and not is_veh and bm is StandardMaterial3D:
 			var std: StandardMaterial3D = bm as StandardMaterial3D
 			if (std.normal_enabled or std.normal_texture != null or std.detail_enabled) and absf(std.normal_scale) > _resolve_normal_cap(std, atype, sname) + 1e-5:
@@ -237,7 +281,7 @@ static func sanitize_hero_node(
 				var om: Material = mi.get_surface_override_material(si)
 				if om != null:
 					var sn: String = (mi.mesh as ArrayMesh).surface_get_name(si) if mi.mesh is ArrayMesh else ""
-					var rep: BaseMaterial3D = _sanitize_single_material(om, kind, sn, is_fol, is_veh, skip_checker)
+					var rep: Material = _sanitize_single_material(om, kind, sn, is_fol, is_veh, skip_checker)
 					if rep != null:
 						mi.set_surface_override_material(si, rep)
 	for ch: Node in node.get_children():

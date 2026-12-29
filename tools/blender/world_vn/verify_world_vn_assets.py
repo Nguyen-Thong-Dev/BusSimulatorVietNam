@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.19 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.20 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.5.
-Verifies ALL 70 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 211 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Verifies ALL 70 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 212 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate & `meshes/generate_lods=false`,
@@ -203,9 +203,9 @@ EXPECTED_TEX_DIMS = {
     # v0.2.17 seg_03_ql20_langa Km 02 Cau La Nga & Lang Be Ho Tri An Raft Trim Sheet (2 Square PoT PBRs)
     "vn_langa_raft_pbr_albedo.jpg":              512,
     "vn_langa_raft_pbr_normal.png":              512,
-    # v0.2.19 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan Weathered Granite PBRs (2 Square PoT PBRs)
-    "vn_dabachong_granite_albedo.jpg":           512,
-    "vn_dabachong_granite_normal.png":           512,
+    # v0.2.19-v0.2.20 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan Weathered Granite PBRs (1024 albedo + 256 bilateral normal)
+    "vn_dabachong_granite_albedo.jpg":          1024,
+    "vn_dabachong_granite_normal.png":           256,
 }
 
 ALPHA_DILATED_TEX = {
@@ -467,15 +467,16 @@ EXPECTED_GLBS = {
     "heroes/hero_langa_bridge_portal.glb":               {"min_tris": 900,  "max_tris": 1600, "ground_y": (-1.85, -1.75), "require_color_0": True, "require_baked_ao": True, "stage": 16},
     "heroes/hero_langa_viewpoint_rest_pavilion.glb":     {"min_tris": 1600, "max_tris": 2600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
 
-    # --- v0.2.18-v0.2.19 STAGE-17 KIT: 1 Rev 6.5 Understory GLB + 7 seg_03 Km 03 (Da Ba Chong & TT. Dinh Quan) GLBs (+2 Granite PBRs) ---
+    # --- v0.2.18-v0.2.20 STAGE-17 KIT: 1 Rev 6.5 Understory GLB + 8 seg_03 Km 03 (Da Ba Chong & TT. Dinh Quan) GLBs (+2 Granite PBRs) ---
     "foliage/shrub_vn_rubber_understory_strip.glb":      {"min_tris": 140,  "max_tris": 240,  "max_mats": 2, "max_kb": 350.0, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 17},
-    "heroes/hero_dabachong_three_boulders.glb":          {"min_tris": 1800, "max_tris": 3400, "ground_y": (-2.20, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
-    "modular/kit_vn_granite_boulder_cluster.glb":        {"min_tris": 900,  "max_tris": 1800, "ground_y": (-2.20, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "heroes/hero_dabachong_three_boulders.glb":          {"min_tris": 2400, "max_tris": 3800, "ground_y": (-3.50, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "modular/kit_vn_granite_boulder_cluster.glb":        {"min_tris": 1200, "max_tris": 2200, "ground_y": (-3.50, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "heroes/hero_dabachong_chevron_cliff.glb":           {"min_tris": 1200, "max_tris": 2200, "ground_y": (-2.80, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "heroes/hero_dabachong_park_gate.glb":               {"min_tris": 700,  "max_tris": 1500, "ground_y": (-0.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "heroes/hero_dinhquan_repair_garage.glb":            {"min_tris": 1600, "max_tris": 3200, "ground_y": (-0.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "heroes/hero_dinhquan_market_hall.glb":              {"min_tris": 1800, "max_tris": 3400, "ground_y": (-0.60, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "modular/kit_vn_dinhquan_town_shophouse_row.glb":    {"min_tris": 1600, "max_tris": 3200, "ground_y": (-1.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
-    "props/prop_vn_granite_roadside_boulder.glb":        {"min_tris": 450,  "max_tris": 900,  "ground_y": (-1.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "props/prop_vn_granite_roadside_boulder.glb":        {"min_tris": 800,  "max_tris": 1600, "ground_y": (-2.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
 }
 
 
@@ -1989,7 +1990,7 @@ def main() -> int:
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
         f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,700) | "
         f"v0.2.17 seg_03 Km 02 La Nga 6 GLBs: {s16_mb:.2f} MB <= 2.00 MB ({s16_tris:,d} tris <= 13,000) | "
-        f"v0.2.18-v0.2.19 Stage-17 8 GLBs: {s17_mb:.2f} MB <= 2.60 MB ({s17_tris:,d} tris <= 18,500) | "
+        f"v0.2.18-v0.2.20 Stage-17 9 GLBs: {s17_mb:.2f} MB <= 2.60 MB ({s17_tris:,d} tris <= 18,500) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2053,9 +2054,9 @@ def main() -> int:
     if s16_mb > 2.00:
         errors.append(f"[SIZE] v0.2.17 seg_03 Km 02 La Nga 6 GLBs disk {s16_mb:.2f} MB exceeds 2.00 MB cap!")
     if s17_tris > 18500:
-        errors.append(f"[POLY] v0.2.18-v0.2.19 Stage-17 8 GLBs total {s17_tris:,d} tris exceeds 18,500 cap!")
+        errors.append(f"[POLY] v0.2.18-v0.2.20 Stage-17 9 GLBs total {s17_tris:,d} tris exceeds 18,500 cap!")
     if s17_mb > 2.60:
-        errors.append(f"[SIZE] v0.2.18-v0.2.19 Stage-17 8 GLBs disk {s17_mb:.2f} MB exceeds 2.60 MB cap!")
+        errors.append(f"[SIZE] v0.2.18-v0.2.20 Stage-17 9 GLBs disk {s17_mb:.2f} MB exceeds 2.60 MB cap!")
     if glb_mb > 18.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
     if total_mb > 38.00:
