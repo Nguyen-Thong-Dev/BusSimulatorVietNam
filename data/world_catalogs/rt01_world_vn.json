@@ -66,6 +66,10 @@
     "hero_daugiay_roundabout_island": "res://assets/world_vn/heroes/hero_daugiay_roundabout_island.glb",
     "hero_daugiay_qcvn_gantry": "res://assets/world_vn/heroes/hero_daugiay_qcvn_gantry.glb",
     "hero_tram_dung_dau_giay": "res://assets/world_vn/heroes/hero_tram_dung_dau_giay.glb",
+    "hero_kiem_tan_market_hall": "res://assets/world_vn/heroes/hero_kiem_tan_market_hall.glb",
+    "hero_ql20_hammock_cafe_stall": "res://assets/world_vn/heroes/hero_ql20_hammock_cafe_stall.glb",
+    "hero_kiem_tan_fuel_station": "res://assets/world_vn/heroes/hero_kiem_tan_fuel_station.glb",
+    "hero_ql20_kiemtan_qcvn_gantry": "res://assets/world_vn/heroes/hero_ql20_kiemtan_qcvn_gantry.glb",
     "kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
     "kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
     "kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -136,6 +140,7 @@
     "kit_vn_midrise_cluster_6f": "res://assets/world_vn/buildings/kit_vn_midrise_cluster_6f.glb",
     "kit_vn_skyline_cluster_15f": "res://assets/world_vn/buildings/kit_vn_skyline_cluster_15f.glb",
     "kit_vn_kcn_vertical_silhouette": "res://assets/world_vn/buildings/kit_vn_kcn_vertical_silhouette.glb",
+    "kit_vn_ql20_fruit_stall_canopy": "res://assets/world_vn/modular/kit_vn_ql20_fruit_stall_canopy.glb",
     "tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
     "tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
     "shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -157,6 +162,8 @@
     "forest_vn_bamboo_grove": "res://assets/world_vn/foliage/forest_vn_bamboo_grove.glb",
     "foliage_vn_river_reeds_clump": "res://assets/world_vn/foliage/foliage_vn_river_reeds_clump.glb",
     "foliage_vn_water_hyacinth_patch": "res://assets/world_vn/foliage/foliage_vn_water_hyacinth_patch.glb",
+    "tree_vn_rubber_single": "res://assets/world_vn/foliage/tree_vn_rubber_single.glb",
+    "forest_vn_rubber_row_3t": "res://assets/world_vn/foliage/forest_vn_rubber_row_3t.glb",
     "prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
     "prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
     "prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -275,7 +282,11 @@
     "bot_trangbom_plaza": "res://assets/world_vn/heroes/hero_bot_trangbom_plaza.glb",
     "daugiay_roundabout_island": "res://assets/world_vn/heroes/hero_daugiay_roundabout_island.glb",
     "daugiay_qcvn_gantry": "res://assets/world_vn/heroes/hero_daugiay_qcvn_gantry.glb",
-    "tram_dung_dau_giay": "res://assets/world_vn/heroes/hero_tram_dung_dau_giay.glb"
+    "tram_dung_dau_giay": "res://assets/world_vn/heroes/hero_tram_dung_dau_giay.glb",
+    "kiem_tan_market_hall": "res://assets/world_vn/heroes/hero_kiem_tan_market_hall.glb",
+    "ql20_hammock_cafe_stall": "res://assets/world_vn/heroes/hero_ql20_hammock_cafe_stall.glb",
+    "kiem_tan_fuel_station": "res://assets/world_vn/heroes/hero_kiem_tan_fuel_station.glb",
+    "ql20_kiemtan_qcvn_gantry": "res://assets/world_vn/heroes/hero_ql20_kiemtan_qcvn_gantry.glb"
   },
   "batch_glb_map": {
     "shophouse_row_3u_a": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_a.glb",
@@ -289,9 +300,15 @@
     "water_hyacinth_patch": "res://assets/world_vn/foliage/foliage_vn_water_hyacinth_patch.glb",
     "midrise_cluster_6f": "res://assets/world_vn/buildings/kit_vn_midrise_cluster_6f.glb",
     "skyline_cluster_15f": "res://assets/world_vn/buildings/kit_vn_skyline_cluster_15f.glb",
-    "kcn_vertical_silhouette": "res://assets/world_vn/buildings/kit_vn_kcn_vertical_silhouette.glb"
+    "kcn_vertical_silhouette": "res://assets/world_vn/buildings/kit_vn_kcn_vertical_silhouette.glb",
+    "ql20_fruit_stall_canopy": "res://assets/world_vn/modular/kit_vn_ql20_fruit_stall_canopy.glb",
+    "rubber_single": "res://assets/world_vn/foliage/tree_vn_rubber_single.glb",
+    "rubber_row_3t": "res://assets/world_vn/foliage/forest_vn_rubber_row_3t.glb"
   },
   "hero_pad_rules": [
+    ["kiem_tan_market_hall", 15.0],
+    ["ql20_hammock_cafe_stall", 11.0],
+    ["kiem_tan_fuel_station", 14.0],
     ["daugiay_roundabout_island", 18.0],
     ["tram_dung_dau_giay", 32.0],
     ["amata_admin_tower", 32.0],
@@ -366,7 +383,8 @@
     "kit_toe3",
     "midrise_cluster",
     "skyline_cluster",
-    "kcn_vertical"
+    "kcn_vertical",
+    "fruit_stall"
   ],
   "no_collider_keywords": [
     "bridge_pier",
@@ -535,9 +553,20 @@
     ["foliage_vn_water_hyacinth_patch", 220.0],
     ["kit_vn_midrise_cluster_6f", 750.0],
     ["kit_vn_skyline_cluster_15f", 900.0],
-    ["kit_vn_kcn_vertical_silhouette", 820.0]
+    ["kit_vn_kcn_vertical_silhouette", 820.0],
+    ["kiem_tan_market_hall", 360.0],
+    ["ql20_hammock_cafe_stall", 340.0],
+    ["kiem_tan_fuel_station", 360.0],
+    ["ql20_kiemtan_qcvn_gantry", 380.0],
+    ["forest_vn_rubber_row_3t", 340.0],
+    ["tree_vn_rubber_single", 250.0],
+    ["kit_vn_ql20_fruit_stall_canopy", 250.0]
   ],
   "vis_range_hero_rules": [
+    ["kiem_tan_market_hall", 360.0],
+    ["ql20_hammock_cafe_stall", 340.0],
+    ["kiem_tan_fuel_station", 360.0],
+    ["ql20_kiemtan_qcvn_gantry", 380.0],
     ["bot_trangbom_plaza", 620.0],
     ["daugiay_roundabout_island", 560.0],
     ["daugiay_qcvn_gantry", 560.0],
@@ -604,6 +633,8 @@
     ["traffic_vn_suv_pickup", 120.0]
   ],
   "custom_box_colliders": [
+    ["kiem_tan_fuel_station", [["Island_Front", [11.2, 2.0, 1.0], [0.0, 1.0, -4.45]], ["Island_Rear", [11.2, 2.0, 1.0], [0.0, 1.0, 2.05]], ["Office_WC_Building", [16.8, 3.96, 3.5], [0.0, 1.98, 5.45]]]],
+    ["ql20_kiemtan_qcvn_gantry", [["Gantry_Left", [0.9, 6.5, 1.25], [-8.25, 3.25, 0.0]], ["Gantry_Right", [0.9, 6.5, 1.25], [8.25, 3.25, 0.0]]]],
     ["bot_trangbom_plaza", [["bot_tb_island_0", [1.42, 3.2, 16.5], [-11.4, 1.6, 0.0]], ["bot_tb_island_1", [1.42, 3.2, 16.5], [-5.7, 1.6, 0.0]], ["bot_tb_island_2", [1.42, 3.2, 16.5], [0.0, 1.6, 0.0]], ["bot_tb_island_3", [1.42, 3.2, 16.5], [5.7, 1.6, 0.0]], ["bot_tb_island_4", [1.42, 3.2, 16.5], [11.4, 1.6, 0.0]], ["bot_tb_canopy", [27.8, 1.5, 14.2], [0.0, 6.6, 0.0]]]],
     ["daugiay_qcvn_gantry", [["dg_gantry_leg_l", [1.0, 6.8, 1.2], [-12.6, 3.4, 0.0]], ["dg_gantry_leg_r", [1.0, 6.8, 1.2], [12.6, 3.4, 0.0]], ["dg_gantry_truss", [26.4, 1.2, 1.4], [0.0, 7.1, 0.0]]]],
     ["tram_dung_dau_giay", [["rest_dg_col_s", [0.65, 5.5, 0.65], [-5.4, 2.75, -7.2]], ["rest_dg_col_c", [0.65, 5.5, 0.65], [-5.4, 2.75, 0.0]], ["rest_dg_col_n", [0.65, 5.5, 0.65], [-5.4, 2.75, 7.2]], ["rest_dg_canopy", [11.4, 0.9, 18.2], [0.0, 5.95, 0.0]], ["rest_dg_building", [12.0, 8.4, 23.0], [11.4, 4.2, 0.0]]]],
@@ -643,6 +674,8 @@
     ["vungtau_roundabout_park", "vt_roundabout_park", 11.5, 2.5, 1.25]
   ],
   "hero_aabb_box_specs": [
+    ["kiem_tan_market_hall", [20.0, 7.0, 14.5]],
+    ["ql20_hammock_cafe_stall", [14.8, 4.2, 9.0]],
     ["amata_admin_tower", [28.0, 21.4, 16.0]],
     ["ben_xe_dong_nai_terminal", [34.0, 15.6, 10.6]],
     ["bon_nuoc_water_tower", [10.0, 22.0, 10.0]],
@@ -664,6 +697,8 @@
     ["eastbank_port_colonnade", [18.0, 12.0, 14.0]]
   ],
   "hero_lamp_rules": [
+    ["kiem_tan_fuel_station", [[-4.5, 5.2, -1.2], [4.5, 5.2, -1.2]]],
+    ["kiem_tan_market_hall", [[0.0, 5.8, -5.5]]],
     ["bot_trangbom_plaza", [[-8.55, 5.65, 0.0], [0.0, 5.65, 0.0], [8.55, 5.65, 0.0]]],
     ["daugiay_qcvn_gantry", [[-5.0, 8.85, 1.3], [5.0, 8.85, 1.3]]],
     ["tram_dung_dau_giay", [[0.0, 5.35, -4.5], [0.0, 5.35, 4.5]]],

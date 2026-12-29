@@ -119,7 +119,7 @@ func _run_check_1_manifest(dc: Node, seg2b: Dictionary) -> void:
 	var rg_len: float = rg.get_route_total_length(); var total_len: float = float(detail.get("total_length_m", 0.0))
 	var dist_km: float = float(meta.get("distance_km", 0.0)); var disp: String = str(meta.get("display_name", ""))
 	var bot_flag: bool = bool(meta.get("has_toll_bot", false)); var no_dup_km: bool = not disp.contains("km)")
-	var secs_ok: bool = rg.get_sector_ids().size() == 3 and rg.get_sector_ids().has(SEG02B_ID)
+	var secs_ok: bool = rg.get_sector_ids().size() >= 3 and rg.get_sector_ids().has(SEG02B_ID)
 
 	var zones: Dictionary = rg.get_zones_info(); var sel_cnt: int = 0
 	for zk: Variant in zones.keys():
@@ -183,8 +183,8 @@ func _run_check_1_manifest(dc: Node, seg2b: Dictionary) -> void:
 	rg.clear()
 
 	_check(
-		"Check 1: 13.00 km manifest (8 selectable incl. nga_tu_dau_giay, has_toll_bot=true), flush n_ml_11250->n_ml_13000, survey[km03..05], plinth guard & Rev 6.2",
-		rg_ok and total_len >= 12990.0 and rg_len >= 12990.0 and dist_km >= 12.99 and bot_flag and no_dup_km and secs_ok and sel_cnt == 8 and z_dg_ok and sv_ok and conn_ok and rev62_ok,
+		"Check 1: >=13.00 km manifest (>=8 selectable incl. nga_tu_dau_giay, has_toll_bot=true), flush n_ml_11250->n_ml_13000, survey[km03..05], plinth guard & Rev 6.2",
+		rg_ok and total_len >= 12990.0 and rg_len >= 12990.0 and dist_km >= 12.99 and bot_flag and no_dup_km and secs_ok and sel_cnt >= 8 and z_dg_ok and sv_ok and conn_ok and rev62_ok,
 		"rg=%s len=%.1f/%.1f km=%.2f bot=%s dup=%s sel=%d dg=%s sv=%s(s5=%d) conn=%s(old=%s,jd=%.4f) r62=%s(br=%s,hz=%d,pl=%s)" % [
 			str(rg_ok), total_len, rg_len, dist_km, str(bot_flag), str(no_dup_km), sel_cnt, str(z_dg_ok),
 			str(sv_ok), sha5.size(), str(conn_ok), str(old_ta_gone), join_d, str(rev62_ok), str(has_br_dg), hzs.size(), str(plinth_ok),
@@ -374,34 +374,48 @@ func _run_suite() -> void:
 		var dh: float = fposmod(h_after - h_before, 24.0)
 		var rest_ok: bool = r_gw == 4 and absf(r_lim - 20.0) <= 0.5 and r_avail and r_exec and absf(dh - 6.0) <= 0.15
 
-		# Speed Parity & Km 13.0 Frontier Turnaround Trigger
+		# Speed Parity & Active Frontier Turnaround Trigger
+		var tot_len3: float = float(ws.call("get_route_total_length"))
+		var ta_edge3: String = "km01_seg03_turnaround_loop" if tot_len3 > 13500.0 else "km05_seg02b_turnaround_loop"
+		var ta_exp3: String = "turnaround_seg03_km01" if tot_len3 > 13500.0 else "turnaround_seg02b_km05"
 		var spd_probes: Array = [
-			["flyover", _make_frame_xf(rg.call("sample_edge_frame", "br_daugiay_ql1a_flyover", float(rg.call("get_edge_length", "br_daugiay_ql1a_flyover")) * 0.50) as Dictionary, origin_off, 2.5), 60.0],
-			["ring", _make_frame_xf(rg.call("sample_edge_frame", "ml_daugiay_ring_main", float(rg.call("get_edge_length", "ml_daugiay_ring_main")) * 0.50) as Dictionary, origin_off, 0.0), 30.0],
-			["ql1a_e", _make_frame_xf(rg.call("sample_edge_frame", "sr_daugiay_ql1a_east", float(rg.call("get_edge_length", "sr_daugiay_ql1a_east")) * 0.65) as Dictionary, origin_off, 0.0), 40.0],
-			["dt769", _make_frame_xf(rg.call("sample_edge_frame", "sr_daugiay_dt769_south", float(rg.call("get_edge_length", "sr_daugiay_dt769_south")) * 0.55) as Dictionary, origin_off, 0.0), 40.0],
-			["turnaround", _make_frame_xf(rg.call("sample_edge_frame", "km05_seg02b_turnaround_loop", float(rg.call("get_edge_length", "km05_seg02b_turnaround_loop")) * 0.50) as Dictionary, origin_off, 0.0), 25.0],
+			["flyover", "br_daugiay_ql1a_flyover", 0.50, 2.5, 60.0],
+			["ring", "ml_daugiay_ring_main", 0.50, 0.0, 30.0],
+			["ql1a_e", "sr_daugiay_ql1a_east", 0.65, 0.0, 40.0],
+			["dt769", "sr_daugiay_dt769_south", 0.55, 0.0, 40.0],
+			["turnaround", ta_edge3, 0.50, 0.0, 25.0],
 		]
 		var sp_ok: bool = true; var bad_sp: Array[String] = []; var ta_id: String = ""
 		for pr: Array in spd_probes:
-			await _teleport_and_settle(bus_ctrl, phys, ws, hud, pr[1] as Transform3D, 14)
+			var pr_eid: String = str(pr[1])
+			var pr_smp: Dictionary = rg.call("sample_edge_frame", pr_eid, float(rg.call("get_edge_length", pr_eid)) * float(pr[2])) as Dictionary
+			var cur_off: Vector3 = ws.call("get_route_world_offset") as Vector3
+			var pr_xf: Transform3D = _make_frame_xf(pr_smp, cur_off, float(pr[3]))
+			if str(pr[0]) == "turnaround" and tot_len3 > 13500.0:
+				ws.call("update_focus_position", pr_xf.origin, true)
+				await _wait_sectors_loaded(ws, 8000)
+				for _wt3: int in range(6): await process_frame
+				cur_off = ws.call("get_route_world_offset") as Vector3
+				pr_xf = _make_frame_xf(pr_smp, cur_off, float(pr[3]))
+			await _teleport_and_settle(bus_ctrl, phys, ws, hud, pr_xf, 14)
 			var gw: int = _grounded_count(phys); var lim: float = float((hud.call("get_speed_sign_state") as Dictionary).get("limit_kmh", 0.0))
 			if str(pr[0]) == "turnaround":
 				fic.call("step_interaction", 0.016)
 				ta_id = str((fic.call("get_active_trigger_info") as Dictionary).get("trigger_id", ""))
-			if gw != 4 or absf(lim - float(pr[2])) > 0.5:
-				sp_ok = false; bad_sp.append("%s(g=%d,lim=%.0f!=%.0f)" % [str(pr[0]), gw, lim, float(pr[2])])
+			if gw != 4 or absf(lim - float(pr[4])) > 0.5:
+				sp_ok = false; bad_sp.append("%s(g=%d,lim=%.0f!=%.0f)" % [str(pr[0]), gw, lim, float(pr[4])])
 
-		c3_ok = toll_ok and rest_ok and sp_ok and ta_id == "turnaround_seg02b_km05"
-		c3_diag = "toll=%s(arm=%.1f,ev=%s) rest=%s(dh=%.2f,av=%s,ex=%s) sp=%s%s ta=%s" % [
-			str(toll_ok), arm_deg, str(_toll_events), str(rest_ok), dh, str(r_avail), str(r_exec), str(sp_ok), str(bad_sp), ta_id,
+		c3_ok = toll_ok and rest_ok and sp_ok and ta_id == ta_exp3
+		c3_diag = "toll=%s(arm=%.1f,ev=%s) rest=%s(dh=%.2f,av=%s,ex=%s) sp=%s%s ta=%s(exp=%s)" % [
+			str(toll_ok), arm_deg, str(_toll_events), str(rest_ok), dh, str(r_avail), str(r_exec), str(sp_ok), str(bad_sp), ta_id, ta_exp3,
 		]
-	_check("Check 3: LIVE BOT Trang Bom ETC (arm>=70deg, 45k VND), LIVE RestBayTrigger (+6.0h), Km 13.0 turnaround & speed parity", c3_ok, c3_diag)
+	_check("Check 3: LIVE BOT Trang Bom ETC (arm>=70deg, 45k VND), LIVE RestBayTrigger (+6.0h), frontier turnaround & speed parity", c3_ok, c3_diag)
 
 	# CHECK 4: Live Forward Mobile Vulkan Perf/Night Gate, +4 Stage 13 GLBs (184/184) & 0 Orphans
 	var c4_perf_ok: bool = true; var night_ok: bool = false; var cap_ok: bool = true
 	var peak_dc: int = 0; var peak_prims: int = 0; var peak_vram_mb: float = 0.0; var mir_lights: int = -1
 	if main_inst != null and ws != null and env_l != null and bus_ctrl != null and phys != null and cam_rig != null and rg != null:
+		origin_off = ss.call("get_route_world_offset") as Vector3 if ss != null else origin_off
 		ws.call("set_graphics_quality", "medium"); ws.call("set_shadow_quality", "high")
 		env_l.call("apply_graphics_quality", "medium"); env_l.call("apply_shadow_quality", "high")
 		cam_rig.call("set_camera_mode", _GC.CameraMode.COCKPIT_1P)

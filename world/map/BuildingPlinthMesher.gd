@@ -43,7 +43,7 @@ const SKIP_KEYWORDS: PackedStringArray = [
 	"parked_", "reach_stacker", "trailer", "sedan", "motorbike", "cafe_set", "barrier",
 	"billboard", "bollard", "cargo_stack", "utility_cabinet", "planter_curb",
 	# Drive-through / open-bay / elevated-concourse heroes on flat paved aprons:
-	"tram_xang", "gas_station", "gara_binh_an", "repair_garage", "garage_bay", "tram_dung",
+	"tram_xang", "gas_station", "fuel_station", "gara_binh_an", "repair_garage", "garage_bay", "tram_dung",
 	"tong_kho_dai_an", "metro_suoi_tien", "pedestrian_overpass",
 ]
 

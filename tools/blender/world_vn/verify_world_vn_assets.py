@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.15 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.16 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.4.
-Verifies ALL 64 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 190 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Verifies ALL 66 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 197 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
 TOE3 Spherical Normals, stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage `meshes/generate_lods=false`,
 Hard CI Gate `[REV64_PBR_NORMAL]` (architectural normal mean_slope <= 0.08, micro normal <= 0.05,
-15/15 `compress/high_quality=true`, wall `normalTexture.scale <= 0.45`), and
+ALL `*_normal.png.import` `compress/high_quality=true`, wall `normalTexture.scale <= 0.45`), and
 Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 13 rebuilt machinery/crane/barge/yard/motorbike-row GLBs).
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
@@ -43,6 +43,7 @@ REV64_ARCH_NORMAL_MAPS = (
     "vn_km03_tanvan_urban_normal.png",
     "vn_km04_bridge_river_normal.png",
     "vn_km05_vungtau_bienhoa_normal.png",
+    "vn_ql20_rubber_bark_normal.png",
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
@@ -195,6 +196,9 @@ EXPECTED_TEX_DIMS = {
     "vn_rev63_riverbank_stone_albedo.jpg":       512,
     "vn_rev63_riverbank_stone_normal.png":       512,
     "vn_rev63_river_reeds_rgba.png":             512,
+    # v0.2.16 seg_03_ql20_langa Km 01 Regional QL.20 Rubber Bark / Bamboo / Fruit-Crate Trim Sheet (2 Square PoT PBRs)
+    "vn_ql20_rubber_bark_albedo.jpg":            512,
+    "vn_ql20_rubber_bark_normal.png":            512,
 }
 
 ALPHA_DILATED_TEX = {
@@ -438,6 +442,15 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_midrise_cluster_6f.glb":           {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "buildings/kit_vn_skyline_cluster_15f.glb":          {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "buildings/kit_vn_kcn_vertical_silhouette.glb":      {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+
+    # --- v0.2.16 seg_03_ql20_langa KM 01 (QL.20 RUNG CAO SU & PHO CHO KIEM TAN) STAGE-15 KIT: 7 NEW GLBs (+2 Regional 512 PBRs) ---
+    "foliage/tree_vn_rubber_single.glb":                 {"min_tris": 320,  "max_tris": 650,  "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 15},
+    "foliage/forest_vn_rubber_row_3t.glb":               {"min_tris": 850,  "max_tris": 1500, "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 15},
+    "heroes/hero_kiem_tan_market_hall.glb":              {"min_tris": 2200, "max_tris": 3600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
+    "heroes/hero_ql20_hammock_cafe_stall.glb":           {"min_tris": 1600, "max_tris": 2800, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
+    "heroes/hero_kiem_tan_fuel_station.glb":             {"min_tris": 2200, "max_tris": 3500, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
+    "heroes/hero_ql20_kiemtan_qcvn_gantry.glb":          {"min_tris": 1100, "max_tris": 2000, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
+    "modular/kit_vn_ql20_fruit_stall_canopy.glb":        {"min_tris": 550,  "max_tris": 1100, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
 }
 
 
@@ -1259,7 +1272,7 @@ def main() -> int:
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             if fn in ALPHA_DILATED_TEX and mode == "RGBA":
                 verify_alpha_dilated_rgba(fp, fn, errors)
-            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png"):
+            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png"):
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
                 else:
@@ -1323,6 +1336,8 @@ def main() -> int:
     s13_tris = 0
     s14_bytes = 0
     s14_tris = 0
+    s15_bytes = 0
+    s15_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1376,6 +1391,9 @@ def main() -> int:
         elif spec.get("stage") == 14:
             s14_bytes += fsize
             s14_tris += tris
+        elif spec.get("stage") == 15:
+            s15_bytes += fsize
+            s15_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1870,6 +1888,25 @@ def main() -> int:
             if min_clear < 5.45:
                 errors.append(f"[CLEAR] Tram Dung Dau Giay coach canopy clearance {min_clear:.2f}m < 5.45m")
             extra_note += f" | bay_W>=10.2m clear_H={min_clear:.2f}m"
+        # --- v0.2.16 seg_03_ql20_langa KM 01 (QL.20 KIEM TAN) STRICT DRIVE-THROUGH & CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_kiem_tan_fuel_station.glb":
+            blockers = [p for p in pts if (-3.90 <= p[2] <= 1.50) and p[1] < 5.45]
+            over = [p[1] for p in pts if (-3.90 <= p[2] <= 1.50)]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Kiem Tan Fuel Station central coach lane Z in [-3.90..+1.50] Y<5.45 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.45:
+                errors.append(f"[CLEAR] Kiem Tan Fuel Station canopy clearance {min_clear:.2f}m < 5.45m")
+            extra_note += f" | lane_Z=[-3.95..+1.55] (5.50m) clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_ql20_kiemtan_qcvn_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 7.60 and p[1] < 6.30]
+            over = [p[1] for p in pts if abs(p[0]) <= 7.60]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] QL.20 Kiem Tan QCVN Gantry drive-through |X|<=7.60 Y<6.30 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.30:
+                errors.append(f"[CLEAR] QL.20 Kiem Tan QCVN Gantry overhead clearance {min_clear:.2f}m < 6.30m")
+            extra_note += f" | clear_W>=15.2m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1942,6 +1979,7 @@ def main() -> int:
     s12_mb = s12_bytes / (1024.0 * 1024.0)
     s13_mb = s13_bytes / (1024.0 * 1024.0)
     s14_mb = s14_bytes / (1024.0 * 1024.0)
+    s15_mb = s15_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.4) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
@@ -1960,6 +1998,7 @@ def main() -> int:
         f"v0.2.12 seg_02b Km 04 4 Heroes: {s12_mb:.2f} MB <= 1.20 MB ({s12_tris:,d} tris <= 9,400) | "
         f"v0.2.13 seg_02b Km 05 4 Heroes: {s13_mb:.2f} MB <= 1.50 MB ({s13_tris:,d} tris <= 11,600) | "
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
+        f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,150) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2014,6 +2053,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.14 Rev 6.3 Kit 12 GLBs total {s14_tris:,d} tris exceeds 18,900 cap!")
     if s14_mb > 2.50:
         errors.append(f"[SIZE] v0.2.14 Rev 6.3 Kit 12 GLBs disk {s14_mb:.2f} MB exceeds 2.50 MB cap!")
+    if s15_tris > 15150:
+        errors.append(f"[POLY] v0.2.16 seg_03 Km 01 QL.20 7 GLBs total {s15_tris:,d} tris exceeds 15,150 cap!")
+    if s15_mb > 2.00:
+        errors.append(f"[SIZE] v0.2.16 seg_03 Km 01 QL.20 7 GLBs disk {s15_mb:.2f} MB exceeds 2.00 MB cap!")
     if glb_mb > 18.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
     if total_mb > 38.00:

@@ -235,7 +235,8 @@ func inspect_body_contacts(state: PhysicsDirectBodyState3D) -> void:
 				qual_mps = shock_mps
 			if qual_mps > _pending_impact_mps:
 				_pending_impact_mps = qual_mps
-				_pending_impact_pos = state.transform.origin + state.get_contact_local_position(i)
+				# Godot 4 get_contact_local_position() already returns world-space coordinates on this body.
+				_pending_impact_pos = state.get_contact_local_position(i)
 	_prev_integrate_vel = cur_vel
 
 
@@ -244,7 +245,7 @@ func step_collision_impact(
 	sim_time: float
 ) -> bool:
 	var impact_mps: float = _pending_impact_mps
-	var impact_pos: Vector3 = _pending_impact_pos if _pending_impact_pos != Vector3.ZERO else bus_pos
+	var impact_pos: Vector3 = _pending_impact_pos if (_pending_impact_pos != Vector3.ZERO and _pending_impact_pos.is_finite()) else bus_pos
 	_pending_impact_mps = 0.0
 	_pending_impact_pos = Vector3.ZERO
 	if impact_mps <= 0.0:

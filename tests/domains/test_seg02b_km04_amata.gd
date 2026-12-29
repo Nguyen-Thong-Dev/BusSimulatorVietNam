@@ -113,7 +113,7 @@ func _run_check_1_manifest(dc: Node, seg2b: Dictionary) -> void:
 	var rg_len: float = rg.get_route_total_length(); var total_len: float = float(detail.get("total_length_m", 0.0))
 	var dist_km: float = float(meta.get("distance_km", 0.0)); var disp: String = str(meta.get("display_name", ""))
 	var no_dup_km: bool = not disp.contains("km)")
-	var secs_ok: bool = rg.get_sector_ids().size() == 3 and rg.get_sector_ids().has(SEG02B_ID)
+	var secs_ok: bool = rg.get_sector_ids().size() >= 3 and rg.get_sector_ids().has(SEG02B_ID)
 
 	var zones: Dictionary = rg.get_zones_info(); var sel_cnt: int = 0
 	for zk: Variant in zones.keys():

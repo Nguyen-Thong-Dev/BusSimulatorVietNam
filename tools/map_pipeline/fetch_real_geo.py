@@ -182,6 +182,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_03_ql20_langa_km01": {
+        "title": "Seg 03 Km 01: QL.20 Dau Giay North -> Rung Cao Su -> Pho Cho Kiem Tan (s=13000..14380m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.0295, 107.1670, 11.0495, 107.1810],
+        # Same route origin as seg_01 / seg_02 / seg_02b for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_13000",
+            "s_m": 13000.0,
+            "pos": [7840.203, 39.0, -8986.945],
+            "yaw_rad": 0.245,
+        },
+        # Selective-compression Stage A real-world trace along QL.20 Gia Kiem / Pho Cho Kiem Tan (way 68738834, ~1.47 km NNW)
+        "trace_start": [11.03300, 107.17420],
+        "trace_end": [11.04620, 107.17220],
+        "river_water_y_m": 1.8,
+        "bridge_clearance_m": 9.8,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

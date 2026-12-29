@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.15` Build `41` (`BSVN-035-REV64-PBR-VEHICLES` — `ADR-0008 Rev 6.4`) — DONE — RELEASED!** Unanimous 3-Pillar Read-Only QA (`PASS` / `PASS_WITH_P2` `A/A/A/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1; Mobile-Only `.pck 49.96 MB`, Base `32.91 MB GREEN`).
-> **Next Step:** Launch `BSVN-036` (`v0.2.16` `seg_03_ql20_langa` Km 01) on `QL.20` North flush from `connector_out n_ml_13000` (`[7840.203, 39.0, -8986.945]`, `yaw_rad: 0.245`) under locked `ADR-0008 Rev 6.4`.
+> **Current State:** **`v0.2.16` Build `42` (`BSVN-036` — `seg_03_ql20_langa` Km 01 `QL.20` Rừng Cao Su -> Phố Chợ Kiệm Tân) — DONE — RELEASED!** Unanimous 3-Pillar Read-Only QA (`PASS_WITH_P2` / `PASS_WITH_P2` `A-/A/A-/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1; `14.38 km` 4-sector, Mobile-Only `.pck 52.60 MB`, Base `32.91 MB GREEN`).
+> **Next Step:** Launch `BSVN-037` (`v0.2.17` `seg_03_ql20_langa` Km 02: Thung lũng & Cầu La Ngà + Làng bè Hồ Trị An) flush from `n_ml_14380` (`[7749.188, 59.0, -10354.232]`, `yaw_rad: 0.1`).
 > **Size Policy (`ADR-0007` + `ADR-0008 Rev 6.4`):** Keep this board compact (`<= 14 KB` active target, proactive archive warning `> 30 KB`, hard `< 40 KB` CI cap). Archived history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.2.md` (`v0.2.1 - v0.2.13`) and `docs/studio/ARCHIVE/CHANGELOG_v0.1.md` (`v0.0.0 - v0.1.27`).
 
 ---
@@ -25,21 +25,25 @@
 ---
 
 ## Ready
-- **`BSVN-036` (`v0.2.16`) — `seg_03_ql20_langa` Km 01:** Launch `seg_03` on `QL.20` North (`Dầu Giây -> Cầu La Ngà / Đá Ba Chồng`) flush from `n_ml_13000` (`[7840.203, 39.0, -8986.945]`, `yaw_rad: 0.245`) under locked `ADR-0008 Rev 6.4`.
+- **`BSVN-037` (`v0.2.17`) — `seg_03_ql20_langa` Km 02:** Thung lũng & Cầu La Ngà + Làng bè Hồ Trị An (`QL.20`).
+- **`BSVN-038` (`v0.2.18`) — `seg_03_ql20_langa` Km 03:** Đá Ba Chồng & TT. Định Quán -> chốt `connector_out` sang `seg_04`.
 
 ---
 
 ## In Progress
-- *(Empty — ready to start `BSVN-036` `v0.2.16` `seg_03_ql20_langa` Km 01.)*
+- *(Empty — `BSVN-036` (`v0.2.16` Build `42`) moved to `In QA`!)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-035-REV64-PBR-VEHICLES` `v0.2.15` Build `41` passed unanimous 3-Pillar Independent Read-Only QA and promoted to Done!)*
+- *(Empty — `BSVN-036` `v0.2.16` Build `42` passed unanimous 3-Pillar Read-Only QA and promoted to Done!)*
 
 ---
 
-## Done (Current `v0.2.14 - v0.2.15` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+## Done (Current `v0.2.14 - v0.2.16` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-036` (`v0.2.16`, iOS Build `42` / Android `versionCode 42` + Mobile-Only `pack_rt01_saigon_dalat.pck` `52.60 MB` — 2026-12-29) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A-/A/A-/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**
+  - **Sector 4 `seg_03_ql20_langa` Km 01 (`13.00 -> 14.38 km`, `QL.20` Dầu Giây Bắc -> Rừng Cao Su -> Phố Chợ Kiệm Tân):** Retired temporary Km 13.00 turnaround on `seg_02b` (closing `QA-V0213-P2-01` & `SCEN-v0.2.13-P2-01`), stitched flush onto `n_ml_13000` (`dy=0.000 m`), tapered `22.6->13.0 m` `ql20_2lane`, rolling midland grade `max 3.78%`, `36` Mapillary `1280x720` captures (`9` stops, `16` SHA-256) + Esri `z18` + `802` Overture/OSM footprints; `+7` Stage-15 QL.20 GLBs + `+2` light PBRs (`vn_ql20_rubber_bark_{albedo,normal}` `mean_slope=0.0201` -> `197` World VN + `7` Base Traffic + `66` PBRs `33.25 <= 36.00 MB` VRAM, `24.29 <= 38.00 MB` disk); LIVE `Trạm Xăng Dầu Kiệm Tân` (`FuelPadTrigger`), `Nhà Lồng Chợ Kiệm Tân`, `Quán Cà Phê Võng`, `Cổng QCVN Kiệm Tân`, Selectable Zone #9 `pho_cho_kiem_tan`, `connector_out n_ml_14380` (`[7749.188, 59.0, -10354.232]`, `yaw_rad: 0.1`); closed `QA-V0215-P2-03` (`+0 DC` baked under-chassis AO quad on `7` Base traffic GLBs) & `SCEN-v0.2.15-P2-01` (`CruiseAndDamage.gd:239`); `seg_03_ql20_langa.scn 1.65 MB`, Mobile-Only `.pck 52.60 MB` (`bf3b12cb...`, `[MOBILE-ONLY CLEAN]`, Base `32.91 MB GREEN`), `32/32` CI, `92/92` Guards, `37/37` Kit.
+  - **Unanimous 3-Pillar Read-Only QA:** Pillar 1 (`PASS_WITH_P2`, `0` P0/P1, closed `AUDIT-V0216-P2-02`), Pillar 2 (`PASS_WITH_P2`, `A-/A/A-/A/A/A`, `32/32` PNGs, Suite 32 `230 DC / 295.1k Prims / 214.8 MB VRAM`, Suite 31 & 30 `4/4`, `0` orphans), Pillar 3 (`PASS_WITH_P2`, `6/6` no-cheat suites, `2,108.4 m` drive `HP=1.000`, LIVE refuel `4,459,628 VND`, `dist=6.039 m`, `0.00 MB` drift, `52.60 MB` `.pck` live mounted & restored, `13/13` PNGs, `0` orphans).
 - **`BSVN-035-REV64-PBR-VEHICLES` (`v0.2.15`, iOS Build `41` / Android `versionCode 41` + Mobile-Only `pack_rt01_saigon_dalat.pck` `49.96 MB` — 2026-12-29) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS_WITH_P2` `A/A/A/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**
   - **Anti-Crumpled-Paper PBR Normals (`[REV64_PBR_NORMAL]`):** Recompiled all 10 architectural `*_normal.png` with bilateral edge-aware filtering (`mean_slope 0.026-0.054 <= 0.08`), softened `vn_detail_micro_normal.png` (`0.034 <= 0.05`) + UV2-gated in `SectorAssetBatcher.gd` (`499 L`), set `15/15` normal `.import` to `compress/high_quality=true`, calibrated `146` arch GLBs `normalTexture.scale <= 0.45`, and remapped `69` stretched-wall GLBs (closing `QA-V0210-P2-02`).
   - **Hybrid 3D Vehicles, Heavy Machinery & Vessels (`[REV64_VEHICLE_QUALITY]`):** Built `7` shared Base `v0.3.0`-ready Hybrid 3D traffic vehicles in `assets/models/traffic/` (`1.18 MB`, `0 B` texture VRAM, `Body`+`Wheel_*`, `-Z`, glossy paint/dark glass/matte rubber, `LOD_OK`), rebuilt `13` DLC motorbike-row/cranes/excavators/yards/3 Dong Nai river barges (`>= 1,200` tris, `0` wall normals), deleted `6` legacy boxy duplicates (`190` World VN + `7` Base Traffic GLBs + `64` PBRs, `23.15 <= 38.00 MB` disk, `32.58 <= 36.00 MB` VRAM), diversified `121/121` parked `rt01` vehicles (`40.6%` SUV, `40.0%` Box Truck, `tint_rgb`, `0` wall overlaps via true-GLB-AABB OBB sweep, 3-container ground-tri alignment `209/210 <= 7 cm`), added `ImporterMesh` hardware LODs on non-foliage `>=600`-tri batches (`lods=0` on foliage), moved `StreetFences*` to `VISUAL_LAYER_WORLD_DETAIL` (`StreetDetailMesher.gd` `488 L`), and tiered parked `vis_range` (`120/200/380 m`).

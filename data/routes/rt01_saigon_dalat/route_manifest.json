@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Ngã Tư Dầu Giây",
+  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Dầu Giây - QL.20 Kiệm Tân",
   "is_closed_loop": false,
-  "total_length_m": 13000.0,
+  "total_length_m": 14380.0,
   "default_spawn_zone": "bxmd_moi",
   "origin_gps": {
     "lat": 10.8794,
@@ -496,6 +496,64 @@
       "lateral_offset_m": 0.0,
       "speed_limit_kmh": 30,
       "selectable": false
+    },
+    "rung_cao_su_ql20": {
+      "label_vi": "QL.20 - Rừng Cao Su Đồng Nai",
+      "label_en": "QL.20 - Dong Nai Rubber Plantation",
+      "sector_id": "seg_03_ql20_langa",
+      "s_m": 13300.0,
+      "s_start": 13000.0,
+      "s_end": 13680.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 70,
+      "selectable": false
+    },
+    "tram_xang_kiem_tan": {
+      "label_vi": "Trạm Xăng Dầu Kiệm Tân",
+      "label_en": "Kiem Tan Fuel Station",
+      "sector_id": "seg_03_ql20_langa",
+      "s_m": 13860.0,
+      "s_start": 13860.0,
+      "s_end": 13860.0,
+      "lateral_offset_m": 0.0,
+      "speed_limit_kmh": 20,
+      "selectable": false,
+      "spawn_edge_id": "sr_kiemtan_fuel_apron",
+      "edge_id": "sr_kiemtan_fuel_apron",
+      "spawn_s_m": 52.69,
+      "edge_s_m": 52.69,
+      "spawn_pos": [
+        7840.23,
+        53.5,
+        -9842.34
+      ],
+      "spawn_forward": [
+        -0.1494,
+        0.0,
+        -0.9888
+      ]
+    },
+    "pho_cho_kiem_tan": {
+      "label_vi": "Phố Chợ Kiệm Tân (QL.20)",
+      "label_en": "Kiem Tan Market Town (QL.20)",
+      "sector_id": "seg_03_ql20_langa",
+      "s_m": 13720.0,
+      "s_start": 13680.0,
+      "s_end": 14260.0,
+      "lateral_offset_m": 3.3,
+      "speed_limit_kmh": 50,
+      "selectable": true
+    },
+    "ql20_kiem_tan_north": {
+      "label_vi": "QL.20 - Kiệm Tân Bắc (Hướng La Ngà)",
+      "label_en": "QL.20 - Kiem Tan North (Toward La Nga)",
+      "sector_id": "seg_03_ql20_langa",
+      "s_m": 14320.0,
+      "s_start": 14260.0,
+      "s_end": 14380.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 60,
+      "selectable": false
     }
   },
   "pois": [
@@ -810,14 +868,54 @@
       "zone_id": "tram_dung_dau_giay"
     },
     {
-      "id": "poi_seg02b_km05_turnaround",
+      "id": "poi_rung_cao_su_ql20",
+      "kind": "pass",
+      "label_vi": "Rừng Cao Su Đồng Nai (QL.20)",
+      "label_en": "Dong Nai Rubber Plantation (QL.20)",
+      "s_m": 13300.0,
+      "x": 7814.55,
+      "z": -9283.71,
+      "zone_id": "rung_cao_su_ql20"
+    },
+    {
+      "id": "poi_ca_phe_vong_ql20",
+      "kind": "landmark",
+      "label_vi": "Quán Cà Phê Võng & Sạp Trái Cây QL.20",
+      "label_en": "QL.20 Roadside Hammock Cafe & Fruit Stall",
+      "s_m": 13440.0,
+      "x": 7861.73,
+      "z": -9418.37,
+      "zone_id": "rung_cao_su_ql20"
+    },
+    {
+      "id": "poi_tram_xang_kiem_tan",
+      "kind": "fuel",
+      "label_vi": "Trạm Xăng Dầu Kiệm Tân",
+      "label_en": "Kiem Tan Fuel Station",
+      "s_m": 13860.0,
+      "x": 7840.23,
+      "z": -9842.34,
+      "zone_id": "tram_xang_kiem_tan"
+    },
+    {
+      "id": "poi_cho_kiem_tan",
+      "kind": "landmark",
+      "label_vi": "Nhà Lồng Chợ Kiệm Tân",
+      "label_en": "Kiem Tan Market Hall",
+      "s_m": 14040.0,
+      "x": 7763.9,
+      "z": -10012.81,
+      "zone_id": "pho_cho_kiem_tan"
+    },
+    {
+      "id": "poi_seg03_km01_turnaround",
       "kind": "terminal",
-      "label_vi": "Cửa Ngõ QL.20 Dầu Giây (Quay Đầu Km 13.0)",
-      "label_en": "QL.20 Dau Giay Gateway (Km 13.0 Turnaround)",
-      "s_m": 12990.0,
-      "x": 7842.71,
-      "z": -8976.9,
-      "zone_id": "ql20_dau_giay"
+      "label_vi": "QL.20 Kiệm Tân Bắc (Quay Đầu Km 14.38)",
+      "label_en": "QL.20 Kiem Tan North (Km 14.38 Turnaround)",
+      "s_m": 14370.0,
+      "x": 7750.19,
+      "z": -10344.28,
+      "zone_id": "ql20_kiem_tan_north"
     }
   ],
   "control_points": [
@@ -5628,6 +5726,558 @@
       "width_m": 22.6,
       "bank_deg": 0.0,
       "zone": "ql20_dau_giay"
+    },
+    {
+      "x": 7835.35,
+      "y": 39.4,
+      "z": -9006.34,
+      "width_m": 22.6,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7830.5,
+      "y": 39.8,
+      "z": -9025.74,
+      "width_m": 22.1,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7825.69,
+      "y": 40.51,
+      "z": -9045.14,
+      "width_m": 20.81,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7821.26,
+      "y": 41.23,
+      "z": -9064.63,
+      "width_m": 19.03,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7817.55,
+      "y": 41.94,
+      "z": -9084.27,
+      "width_m": 17.06,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7814.79,
+      "y": 42.66,
+      "z": -9104.06,
+      "width_m": 15.2,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7812.99,
+      "y": 43.37,
+      "z": -9123.97,
+      "width_m": 13.76,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7812.0,
+      "y": 44.09,
+      "z": -9143.93,
+      "width_m": 13.03,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7811.51,
+      "y": 44.8,
+      "z": -9163.91,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7811.14,
+      "y": 45.55,
+      "z": -9183.89,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7810.97,
+      "y": 46.31,
+      "z": -9203.88,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7811.15,
+      "y": 47.06,
+      "z": -9223.86,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7811.78,
+      "y": 47.82,
+      "z": -9243.84,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7812.91,
+      "y": 48.57,
+      "z": -9263.79,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7814.55,
+      "y": 49.33,
+      "z": -9283.71,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7816.65,
+      "y": 50.08,
+      "z": -9303.58,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7819.14,
+      "y": 50.83,
+      "z": -9323.41,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7821.86,
+      "y": 51.57,
+      "z": -9343.21,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7824.64,
+      "y": 52.27,
+      "z": -9363.01,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7827.43,
+      "y": 52.8,
+      "z": -9382.8,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7830.22,
+      "y": 52.8,
+      "z": -9402.61,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7833.02,
+      "y": 52.8,
+      "z": -9422.41,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7835.81,
+      "y": 52.8,
+      "z": -9442.22,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7838.6,
+      "y": 52.8,
+      "z": -9462.02,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7841.39,
+      "y": 52.96,
+      "z": -9481.82,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7844.17,
+      "y": 53.28,
+      "z": -9501.63,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7846.75,
+      "y": 53.6,
+      "z": -9521.46,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7848.82,
+      "y": 53.08,
+      "z": -9541.34,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7850.14,
+      "y": 52.56,
+      "z": -9561.29,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7850.58,
+      "y": 52.04,
+      "z": -9581.28,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7850.11,
+      "y": 51.52,
+      "z": -9601.26,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7848.82,
+      "y": 51.0,
+      "z": -9621.21,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7846.87,
+      "y": 51.0,
+      "z": -9641.12,
+      "width_m": 13.06,
+      "bank_deg": 0.0,
+      "zone": "rung_cao_su_ql20"
+    },
+    {
+      "x": 7844.54,
+      "y": 51.0,
+      "z": -9660.98,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7842.09,
+      "y": 51.45,
+      "z": -9680.82,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7839.36,
+      "y": 51.89,
+      "z": -9700.63,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7836.41,
+      "y": 52.34,
+      "z": -9720.41,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7833.42,
+      "y": 52.79,
+      "z": -9740.18,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7830.43,
+      "y": 53.23,
+      "z": -9759.95,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7827.44,
+      "y": 53.5,
+      "z": -9779.72,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7824.45,
+      "y": 53.5,
+      "z": -9799.5,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7821.46,
+      "y": 53.5,
+      "z": -9819.27,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7818.48,
+      "y": 53.5,
+      "z": -9839.05,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7815.49,
+      "y": 53.5,
+      "z": -9858.82,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7812.5,
+      "y": 53.5,
+      "z": -9878.6,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7809.51,
+      "y": 53.5,
+      "z": -9898.37,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7806.52,
+      "y": 54.06,
+      "z": -9918.14,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7803.53,
+      "y": 54.69,
+      "z": -9937.91,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7800.55,
+      "y": 55.31,
+      "z": -9957.67,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7797.56,
+      "y": 55.94,
+      "z": -9977.44,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7794.57,
+      "y": 56.0,
+      "z": -9997.21,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7791.58,
+      "y": 56.0,
+      "z": -10016.99,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7788.59,
+      "y": 56.0,
+      "z": -10036.76,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7785.6,
+      "y": 56.0,
+      "z": -10056.54,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7782.62,
+      "y": 56.0,
+      "z": -10076.32,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7779.63,
+      "y": 56.13,
+      "z": -10096.09,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7776.64,
+      "y": 56.4,
+      "z": -10115.86,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7773.67,
+      "y": 56.67,
+      "z": -10135.64,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7770.8,
+      "y": 56.93,
+      "z": -10155.43,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7768.09,
+      "y": 57.2,
+      "z": -10175.25,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7765.6,
+      "y": 57.47,
+      "z": -10195.09,
+      "width_m": 13.6,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7763.31,
+      "y": 57.73,
+      "z": -10214.95,
+      "width_m": 13.54,
+      "bank_deg": 0.0,
+      "zone": "pho_cho_kiem_tan"
+    },
+    {
+      "x": 7761.19,
+      "y": 58.0,
+      "z": -10234.84,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7759.17,
+      "y": 58.27,
+      "z": -10254.74,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7757.17,
+      "y": 58.53,
+      "z": -10274.63,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7755.18,
+      "y": 58.8,
+      "z": -10294.53,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7753.18,
+      "y": 59.0,
+      "z": -10314.43,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7751.18,
+      "y": 59.0,
+      "z": -10334.33,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
+    },
+    {
+      "x": 7749.19,
+      "y": 59.0,
+      "z": -10354.23,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "ql20_kiem_tan_north"
     }
   ],
   "sectors": [
@@ -5751,6 +6401,53 @@
         "yaw_deg": 14.04,
         "profile": "express_6lane",
         "width_m": 22.6
+      }
+    },
+    {
+      "id": "seg_03_ql20_langa",
+      "index": 3,
+      "s_start_m": 13000.0,
+      "s_end_m": 14380.0,
+      "data_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_03_ql20_langa.json",
+      "json_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_03_ql20_langa.json",
+      "baked_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_03_ql20_langa.scn",
+      "connector_in": {
+        "node_id": "n_ml_13000",
+        "edge_id": "ml_ql20_km05_north",
+        "s_m": 13000.0,
+        "pos": [
+          7840.203,
+          39.0,
+          -8986.945
+        ],
+        "tangent": [
+          -0.2425,
+          0.0,
+          -0.9701
+        ],
+        "yaw_rad": 0.245,
+        "yaw_deg": 14.04,
+        "profile": "express_6lane",
+        "width_m": 22.6
+      },
+      "connector_out": {
+        "node_id": "n_ml_14380",
+        "edge_id": "ml_ql20_s03_north_exit",
+        "s_m": 14380.0,
+        "pos": [
+          7749.188,
+          59.0,
+          -10354.232
+        ],
+        "tangent": [
+          -0.0998,
+          0.0,
+          -0.995
+        ],
+        "yaw_rad": 0.1,
+        "yaw_deg": 5.73,
+        "profile": "ql20_2lane",
+        "width_m": 13.0
       }
     }
   ]

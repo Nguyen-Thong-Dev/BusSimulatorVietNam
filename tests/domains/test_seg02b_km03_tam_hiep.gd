@@ -114,7 +114,7 @@ func _run_check_1_manifest(dc: Node, seg2: Dictionary, seg2b: Dictionary) -> voi
 	var rg: _RoadGraph = _RoadGraph.new(); var rg_ok: bool = rg.load_route_manifest(ROUTE_RT01, detail)
 	var rg_len: float = rg.get_route_total_length(); var total_len: float = float(detail.get("total_length_m", 0.0))
 	var dist_km: float = float(meta.get("distance_km", 0.0)); var sec_ids: PackedStringArray = rg.get_sector_ids()
-	var secs_ok: bool = sec_ids.size() == 3 and sec_ids.has(SEG02_ID) and sec_ids.has(SEG02B_ID)
+	var secs_ok: bool = sec_ids.size() >= 3 and sec_ids.has(SEG02_ID) and sec_ids.has(SEG02B_ID)
 
 	var zones: Dictionary = rg.get_zones_info()
 	var sel_cnt: int = 0

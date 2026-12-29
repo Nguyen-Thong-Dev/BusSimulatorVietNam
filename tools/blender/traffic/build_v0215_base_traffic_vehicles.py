@@ -578,6 +578,27 @@ class MeshBuilder:
                 flip=(side < 0),
             )
 
+    def add_under_chassis_ao_quad(self, half_w: float, z0: float, z1: float, y: float = 0.018):
+        """QA-V0215-P2-03: Baked +0 DC (+2 tris) matte dark under-chassis ground-contact AO quad.
+
+        Uses existing mat_veh_rubber (0 extra materials/draw calls), sits at y=0.018m to preserve
+        exact ground_y==0.000m with zero asphalt z-fighting, and stays neatly inset inside the
+        chassis footprint so wheels remain 100% clear.
+        """
+        hw = float(half_w)
+        # CCW when viewed from +Y (Godot up): (-hw, y, z1) -> (+hw, y, z1) -> (+hw, y, z0) -> (-hw, y, z0)
+        f = self.add_quad_g(
+            (-hw, y, z1),
+            (+hw, y, z1),
+            (+hw, y, z0),
+            (-hw, y, z0),
+            "mat_veh_rubber",
+            flip=False,
+        )
+        if f is not None and f.normal.z < 0.0:
+            f.normal_flip()
+        return f
+
     def _merge_tmp(self, tmp_bm, mat_idx: int) -> None:
         v_map = [self.bm.verts.new(v.co) for v in tmp_bm.verts]
         for f in tmp_bm.faces:
@@ -607,6 +628,11 @@ class MeshBuilder:
         if ngons:
             bmesh.ops.triangulate(self.bm, faces=ngons)
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
+        # Ensure thin horizontal under-chassis AO quad at y~0.018m ALWAYS faces upward (+Z in Blender / +Y Godot)
+        for f in self.bm.faces:
+            if len(f.verts) == 4 and f.calc_center_median().z < 0.030 and abs(f.normal.z) > 0.90:
+                if f.normal.z < 0.0:
+                    f.normal_flip()
         self.bm.normal_update()
 
         mesh = bpy.data.meshes.new(self.name)
@@ -1170,6 +1196,10 @@ def _build_motorbike_parts(
     # 8. Side kickstand extending down-left
     bd.add_cylinder_g((-0.13, 0.20, 0.12), (-0.24, 0.015, 0.24), 0.012, 0.010, 4, "mat_veh_dark_trim")
 
+    # 9. QA-V0215-P2-03: Slim baked +0 DC under-chassis ground-contact AO quad (standalone Base traffic only)
+    if not as_merged_row_bike:
+        bd.add_under_chassis_ao_quad(half_w=0.22, z0=-0.74, z1=0.76, y=0.018)
+
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
         weld_dist=0.001,
@@ -1481,6 +1511,9 @@ def build_traffic_sedan():
     bd.add_box_g((0.0, 0.42, z_front - 0.035), (0.47, 0.11, 0.018), "mat_veh_plate_white")
     bd.add_box_g((0.0, 0.62, z_rear + 0.015), (0.33, 0.165, 0.018), "mat_veh_plate_white")
 
+    # 7. QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~83% W x ~87% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=0.75, z0=-1.98, z1=1.98, y=0.018)
+
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
         weld_dist=0.0015,
@@ -1677,6 +1710,9 @@ def build_traffic_suv_pickup():
 
     bd.add_box_g((0.0, 0.52, z_front - 0.095), (0.47, 0.11, 0.018), "mat_veh_plate_white")
     bd.add_box_g((0.0, 0.44, z_rear + 0.135), (0.33, 0.165, 0.018), "mat_veh_plate_white")
+
+    # QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~84% W x ~88% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=0.78, z0=-2.30, z1=2.30, y=0.018)
 
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
@@ -1922,6 +1958,9 @@ def build_traffic_box_truck():
     for side in (-1, 1):
         bd.add_box_g((side * 0.96, bx_y1 - 0.10, bx_z1 + 0.015), (0.14, 0.06, 0.04), "mat_veh_taillight")
 
+    # QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~82% W x ~88% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=0.92, z0=-3.00, z1=2.92, y=0.018)
+
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
         weld_dist=0.0015,
@@ -2033,6 +2072,9 @@ def build_traffic_flatbed_truck():
             "mat_veh_dark_trim",
         )
 
+    # QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~83% W x ~88% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=0.98, z0=-3.62, z1=3.64, y=0.018)
+
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
         weld_dist=0.0015,
@@ -2130,6 +2172,9 @@ def build_traffic_container_tractor():
                 bd.add_box_g((sx * (c_hw - 0.02), sy, sz), (0.16, 0.16, 0.16), "mat_veh_dark_trim")
     for lx in (-0.54, -0.18, 0.18, 0.54):
         bd.add_cylinder_g((lx, cy0 + 0.12, cz1 + 0.032), (lx, cy1 - 0.12, cz1 + 0.032), 0.018, 0.018, 4, "mat_veh_chrome_trim")
+
+    # QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~84% W x ~88% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=1.02, z0=-6.20, z1=6.20, y=0.018)
 
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
@@ -2337,6 +2382,9 @@ def build_traffic_coach_45():
     # Yellow Commercial VN Plates
     bd.add_box_g((0.0, 0.58, z_front - 0.025), (0.47, 0.11, 0.018), "mat_veh_plate_yellow")
     bd.add_box_g((0.0, 0.62, z_rear + 0.02), (0.33, 0.165, 0.018), "mat_veh_plate_yellow")
+
+    # QA-V0215-P2-03: Baked +0 DC under-chassis ground-contact AO quad (~83% W x ~88% L, wheels 100% clear)
+    bd.add_under_chassis_ao_quad(half_w=1.03, z0=-5.20, z1=5.20, y=0.018)
 
     body_obj = bd.finalize_object(
         location_g=(0.0, 0.0, 0.0),
@@ -2818,24 +2866,29 @@ def main() -> int:
         },
     ]
 
-    print("=== Building & Verifying 8 Base Traffic & Parked Vietnamese Vehicles (ADR-0008 Rev 6.4) ===")
+    traffic_only = "--traffic-only" in sys.argv
+    active_roster = roster[:7] if traffic_only else roster
+    print(f"=== Building & Verifying {len(active_roster)} Base Traffic & Parked Vietnamese Vehicles (ADR-0008 Rev 6.4) ===")
     all_stats = []
-    for item in roster:
+    for item in active_roster:
         objs = item["builder"]()
         st = export_vehicle_glb(objs, item["path"], item["nodes"], item["tris"][0], item["tris"][1])
         all_stats.append(st)
 
     total_kb_base = sum(s["kb"] for s in all_stats[:7])
-    print(f"\n=== Summary: 7 Base Traffic GLBs = {total_kb_base:.1f} KB ({total_kb_base/1024.0:.2f} MB) | + prop_vn_motorbike_row = {all_stats[7]['kb']:.1f} KB ===")
+    if len(all_stats) > 7:
+        print(f"\n=== Summary: 7 Base Traffic GLBs = {total_kb_base:.1f} KB ({total_kb_base/1024.0:.2f} MB) | + prop_vn_motorbike_row = {all_stats[7]['kb']:.1f} KB ===")
+    else:
+        print(f"\n=== Summary: 7 Base Traffic GLBs = {total_kb_base:.1f} KB ({total_kb_base/1024.0:.2f} MB) (--traffic-only) ===")
 
-    if "--skip-qa-render" not in sys.argv:
+    if "--skip-qa-render" not in sys.argv and not traffic_only:
         render_qa_contact_sheet(roster, QA_SHEET_PATH)
 
     failed = [s for s in all_stats if s.get("issues")]
     if failed:
         print(f"\n[FAIL] {len(failed)} vehicle(s) have gate issues!")
         return 1
-    print("\n[PASS] ALL 8 VEHICLES PASSED 100% OF ADR-0008 REV 6.4 GATES!")
+    print(f"\n[PASS] ALL {len(all_stats)} VEHICLES PASSED 100% OF ADR-0008 REV 6.4 GATES!")
     return 0
 
 
