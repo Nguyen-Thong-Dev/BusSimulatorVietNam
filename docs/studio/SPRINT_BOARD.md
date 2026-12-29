@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.16` Build `42` (`BSVN-036` — `seg_03_ql20_langa` Km 01 `QL.20` Rừng Cao Su -> Phố Chợ Kiệm Tân) — DONE — RELEASED!** Unanimous 3-Pillar Read-Only QA (`PASS_WITH_P2` / `PASS_WITH_P2` `A-/A/A-/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1; `14.38 km` 4-sector, Mobile-Only `.pck 52.60 MB`, Base `32.91 MB GREEN`).
-> **Next Step:** Launch `BSVN-037` (`v0.2.17` `seg_03_ql20_langa` Km 02: Thung lũng & Cầu La Ngà + Làng bè Hồ Trị An) flush from `n_ml_14380` (`[7749.188, 59.0, -10354.232]`, `yaw_rad: 0.1`).
+> **Current State:** **`v0.2.17` Build `43` (`BSVN-037` — `seg_03_ql20_langa` Km 02 `Cầu La Ngà 310m + Cầu Cũ 276m + Làng Bè Hồ Trị An`) — DONE — RELEASED!** Unanimous Round-1 3-Pillar Read-Only QA (`PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A-/A` / `PASS_WITH_P2`, `0` P0, `0` P1; `15.90 km` 4-sector, Mobile-Only `.pck 54.60 MB`, Base `32.91 MB GREEN`, `33/33` CI).
+> **Next Step:** Launch `BSVN-038` (`v0.2.18` `seg_03_ql20_langa` Km 03 Đá Ba Chồng & TT. Định Quán) flush from `n_ml_15900` (`[8181.071, 54.0, -11799.301]`, `yaw_rad: -0.22`).
 > **Size Policy (`ADR-0007` + `ADR-0008 Rev 6.4`):** Keep this board compact (`<= 14 KB` active target, proactive archive warning `> 30 KB`, hard `< 40 KB` CI cap). Archived history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.2.md` (`v0.2.1 - v0.2.13`) and `docs/studio/ARCHIVE/CHANGELOG_v0.1.md` (`v0.0.0 - v0.1.27`).
 
 ---
@@ -25,22 +25,23 @@
 ---
 
 ## Ready
-- **`BSVN-037` (`v0.2.17`) — `seg_03_ql20_langa` Km 02:** Thung lũng & Cầu La Ngà + Làng bè Hồ Trị An (`QL.20`).
 - **`BSVN-038` (`v0.2.18`) — `seg_03_ql20_langa` Km 03:** Đá Ba Chồng & TT. Định Quán -> chốt `connector_out` sang `seg_04`.
 
 ---
 
 ## In Progress
-- *(Empty — `BSVN-036` (`v0.2.16` Build `42`) moved to `In QA`!)*
+- *(Empty — `BSVN-037` `v0.2.17` Build `43` promoted to Done!)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-036` `v0.2.16` Build `42` passed unanimous 3-Pillar Read-Only QA and promoted to Done!)*
+- *(Empty — `BSVN-037` `v0.2.17` Build `43` passed unanimous Round-1 3-Pillar Read-Only QA and promoted to Done!)*
 
 ---
 
-## Done (Current `v0.2.14 - v0.2.16` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+## Done (Current `v0.2.14 - v0.2.17` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-037` (`v0.2.17`, iOS Build `43` / Android `versionCode 43` + Mobile-Only `pack_rt01_saigon_dalat.pck` `54.60 MB` — 2026-12-29) — DONE — RELEASED (Unanimous Round-1 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A-/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**
+  - Extended Sector 4 `seg_03_ql20_langa` Km 02 (`14,380 -> 15,900 m`, `+1.52 km`, total `rt01 = 15.90 km`, `max_grade 3.94%`, retired Km 01 turnaround), `30` Mapillary + Esri `z18` + `674` footprints, 100% secular; `+6` Stage-16 GLBs + `+2` light PBRs (`203` World VN + `7` Base Traffic + `68` PBRs `33.92 MB` VRAM, `25.24 MB` disk); `Cầu La Ngà` 310m + `8x` parallel `Cầu La Ngà cũ` 276m + `Làng Bè Hồ Trị An` (`10` rafts, `10` 3-raft clusters, `8` Hybrid 3D fishing boats `1,743` tris, `46` reeds/hyacinth, `63+56` lake/north forest groves), LIVE `RestBayTrigger` `Điểm Dừng Chân Cầu La Ngà` (`+6h`), Zone #10 `cau_la_nga`, `connector_out n_ml_15900`; closed all `8` `v0.2.16` P2s; `seg_03.scn 2.57 MB`, Mobile-Only `.pck 54.60 MB` (`394e02b3...`, Base `32.91 MB GREEN`), `33/33` CI, `92/92` Guards, `37/37` Kit; Pillar 1 `PASS_WITH_P2` (`7/7` gates, `0` drift), Pillar 2 `PASS_WITH_P2` (`A/A/A/A/A-/A`, `20/20` PNGs, `228 DC / 252.4k Prims / 208.3 MB VRAM`, `15/15` 5-state invariants, `6/6` suites `24/24`), Pillar 3 `PASS_WITH_P2` (`6/6` no-cheat suites, real `14,150->15,900 m` drive + LIVE `+6h` rest + `310 m` bridge + U-turn `HP=1.000`, `212` fuzz inputs, `0.00 MB` drift, `0/1,753` verge hits, `54.60 MB` `.pck` live mounted, `15/15` PNGs, `0` orphans).
 - **`BSVN-036` (`v0.2.16`, iOS Build `42` / Android `versionCode 42` + Mobile-Only `pack_rt01_saigon_dalat.pck` `52.60 MB` — 2026-12-29) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A-/A/A-/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**
   - **Sector 4 `seg_03_ql20_langa` Km 01 (`13.00 -> 14.38 km`, `QL.20` Dầu Giây Bắc -> Rừng Cao Su -> Phố Chợ Kiệm Tân):** Retired temporary Km 13.00 turnaround on `seg_02b` (closing `QA-V0213-P2-01` & `SCEN-v0.2.13-P2-01`), stitched flush onto `n_ml_13000` (`dy=0.000 m`), tapered `22.6->13.0 m` `ql20_2lane`, rolling midland grade `max 3.78%`, `36` Mapillary `1280x720` captures (`9` stops, `16` SHA-256) + Esri `z18` + `802` Overture/OSM footprints; `+7` Stage-15 QL.20 GLBs + `+2` light PBRs (`vn_ql20_rubber_bark_{albedo,normal}` `mean_slope=0.0201` -> `197` World VN + `7` Base Traffic + `66` PBRs `33.25 <= 36.00 MB` VRAM, `24.29 <= 38.00 MB` disk); LIVE `Trạm Xăng Dầu Kiệm Tân` (`FuelPadTrigger`), `Nhà Lồng Chợ Kiệm Tân`, `Quán Cà Phê Võng`, `Cổng QCVN Kiệm Tân`, Selectable Zone #9 `pho_cho_kiem_tan`, `connector_out n_ml_14380` (`[7749.188, 59.0, -10354.232]`, `yaw_rad: 0.1`); closed `QA-V0215-P2-03` (`+0 DC` baked under-chassis AO quad on `7` Base traffic GLBs) & `SCEN-v0.2.15-P2-01` (`CruiseAndDamage.gd:239`); `seg_03_ql20_langa.scn 1.65 MB`, Mobile-Only `.pck 52.60 MB` (`bf3b12cb...`, `[MOBILE-ONLY CLEAN]`, Base `32.91 MB GREEN`), `32/32` CI, `92/92` Guards, `37/37` Kit.
   - **Unanimous 3-Pillar Read-Only QA:** Pillar 1 (`PASS_WITH_P2`, `0` P0/P1, closed `AUDIT-V0216-P2-02`), Pillar 2 (`PASS_WITH_P2`, `A-/A/A-/A/A/A`, `32/32` PNGs, Suite 32 `230 DC / 295.1k Prims / 214.8 MB VRAM`, Suite 31 & 30 `4/4`, `0` orphans), Pillar 3 (`PASS_WITH_P2`, `6/6` no-cheat suites, `2,108.4 m` drive `HP=1.000`, LIVE refuel `4,459,628 VND`, `dist=6.039 m`, `0.00 MB` drift, `52.60 MB` `.pck` live mounted & restored, `13/13` PNGs, `0` orphans).

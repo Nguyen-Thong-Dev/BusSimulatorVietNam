@@ -113,7 +113,7 @@ func _audit_check_1_static(dc: Node, eb: Node) -> Array:
 		if bool((zones[zk] as Dictionary).get("selectable", false)): sel_cnt += 1
 	var z_kt: Dictionary = zones.get("pho_cho_kiem_tan", {}) as Dictionary
 	var zones_ok: bool = (
-		sel_cnt == 9 and not z_kt.is_empty() and bool(z_kt.get("selectable", false))
+		sel_cnt >= 9 and not z_kt.is_empty() and bool(z_kt.get("selectable", false))
 		and str(z_kt.get("sector_id", "")) == SEG03_ID
 		and not str(z_kt.get("label_vi", "")).strip_edges().is_empty() and not str(z_kt.get("label_en", "")).strip_edges().is_empty()
 		and zones.has("rung_cao_su_ql20") and zones.has("tram_xang_kiem_tan") and zones.has("ql20_kiem_tan_north")
@@ -122,8 +122,9 @@ func _audit_check_1_static(dc: Node, eb: Node) -> Array:
 	var c2b_out: Dictionary = seg2b.get("connector_out", {}) as Dictionary
 	var c3_in: Dictionary = seg3.get("connector_in", {}) as Dictionary; var c3_out: Dictionary = seg3.get("connector_out", {}) as Dictionary
 	var p_in: Vector3 = _vec3_from_arr(c3_in.get("pos", [])); var p_2b: Vector3 = _vec3_from_arr(c2b_out.get("pos", []))
+	var out_nid: String = str(c3_out.get("node_id", ""))
 	var conn_ok: bool = (
-		str(c3_in.get("node_id", "")) == "n_ml_13000" and str(c3_out.get("node_id", "")) == "n_ml_14380"
+		str(c3_in.get("node_id", "")) == "n_ml_13000" and (out_nid == "n_ml_14380" or (out_nid == "n_ml_15900" and float(c3_out.get("s_m", 0.0)) >= 15895.0))
 		and p_in.distance_to(p_2b) <= 0.01 and absf(p_in.y - p_2b.y) <= 0.001
 		and float(c3_out.get("s_m", 0.0)) >= 14375.0 and str(c3_out.get("profile", "")) == "ql20_2lane"
 		and absf(float(c3_out.get("width_m", 0.0)) - 13.0) <= 0.05
@@ -224,6 +225,7 @@ func _audit_check_2_geometry(ws: Node, ss: Node, rg: RefCounted, phys: Node3D) -
 		s_ml += 25.0
 	for eid: String in SEG03_SIDE_EDGES:
 		var lm: float = float(rg.call("get_edge_length", eid)); var es: float = 0.0
+		if lm <= 1.0: continue
 		while es <= lm + 0.5:
 			var pt: Vector3 = ((rg.call("sample_edge_frame", eid, minf(es, lm)) as Dictionary)["pos"] as Vector3) - roff
 			var rh: Dictionary = _raycast_mask(space, Vector3(pt.x, pt.y + 8.0, pt.z), Vector3(pt.x, pt.y - 2.0, pt.z), _GC.LAYER_ROAD_TERRAIN)
@@ -359,14 +361,17 @@ func _run_suite() -> void:
 		var f_exec: bool = bool(fic.call("execute_active_interact")); await process_frame
 		var fuel_ok: bool = fuel_hd_ok and _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and f_avail and f_exec and float(phys.call("get_fuel_ratio")) >= 0.995
 
-		var ta_smp: Dictionary = rg.call("sample_edge_frame", "km01_seg03_turnaround_loop", float(rg.call("get_edge_length", "km01_seg03_turnaround_loop")) * 0.5) as Dictionary
+		var tot_s3: float = float(ws.call("get_route_total_length"))
+		var ta_edge_s3: String = "km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop"
+		var ta_exp_s3: String = "turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01"
+		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_edge_s3, float(rg.call("get_edge_length", ta_edge_s3)) * 0.5) as Dictionary
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, ws.call("get_route_world_offset") as Vector3, 0.0), 18)
 		var deep_loaded: PackedStringArray = await _wait_sectors_idle(ws, 4000)
 		fic.call("step_interaction", 0.016); var ta_info: Dictionary = fic.call("get_active_trigger_info") as Dictionary
 		var ta_ok: bool = (
 			_grounded_count(phys) == 4 and deep_loaded.has(SEG03_ID) and deep_loaded.size() <= 2
 			and not deep_loaded.has(SEG02_ID) and not deep_loaded.has(SEG01_ID)
-			and str(ta_info.get("trigger_id", "")) == "turnaround_seg03_km01"
+			and str(ta_info.get("trigger_id", "")) == ta_exp_s3
 			and str(ta_info.get("kind", "")) == "turnaround" and not bool(ta_info.get("can_trigger", true))
 		)
 

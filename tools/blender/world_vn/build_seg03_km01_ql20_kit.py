@@ -667,39 +667,39 @@ def _add_rubber_canopy_cards(bm_crown, center_g, rx: float, ry: float, rz: float
             corner_cut=0.33,
         )
 
-    # 1. Lower airy perimeter skirt + organic asymmetrical drooping branch puffs
+    # 1. Lower airy perimeter skirt (QA-V0216-P2-02: tucked tightly inside spherical crown, zero edge-on slivers!)
     for k in range(n_ring_lo):
         a = (2.0 * math.pi * k / float(n_ring_lo)) + seed * 0.41
-        wob = 0.84 + 0.26 * math.sin(k * 2.3 + seed)
-        px = cx + math.cos(a) * rx * 0.94 * wob
-        pz = cz + math.sin(a) * rz * 0.94 * wob
-        py = cy - ry * 0.44 + 0.45 * math.sin(k * 1.7 + seed)
-        _card(px, py, pz, 2.80, 2.45, 16.0 if k % 2 == 0 else -16.0, -6.0, 14.0 if k % 2 == 0 else -14.0, uvs[k % 2])
+        wob = 0.82 + 0.10 * math.sin(k * 2.3 + seed)
+        px = cx + math.cos(a) * rx * 0.78 * wob
+        pz = cz + math.sin(a) * rz * 0.78 * wob
+        py = cy - ry * 0.36 + 0.28 * math.sin(k * 1.7 + seed)
+        _card(px, py, pz, 2.55, 2.30, 8.0 if k % 2 == 0 else -8.0, -4.0, 10.0 if k % 2 == 0 else -10.0, uvs[k % 2])
 
-    # 1b. 3 airy sub-crown branch sprays breaking up the lower umbrella edge organically
+    # 1b. 3 airy sub-crown branch sprays tucked neatly under the spherical dome (zero detached side pokes)
     for k in range(3):
         a = (2.0 * math.pi * k / 3.0) + seed * 0.88
-        px = cx + math.cos(a) * rx * 0.62
-        pz = cz + math.sin(a) * rz * 0.62
-        py = cy - ry * 0.78 + 0.18 * math.cos(k + seed)
-        _card(px, py, pz, 2.35, 2.05, 12.0 if k % 2 == 0 else -12.0, -8.0, 10.0, uvs[(k + 1) % 2])
+        px = cx + math.cos(a) * rx * 0.46
+        pz = cz + math.sin(a) * rz * 0.46
+        py = cy - ry * 0.56 + 0.12 * math.cos(k + seed)
+        _card(px, py, pz, 2.20, 1.95, 6.0 if k % 2 == 0 else -6.0, -6.0, 8.0, uvs[(k + 1) % 2])
 
-    # 2. Mid-crown lush dome ring
+    # 2. Mid-crown lush dome ring (cohesive silhouette)
     for k in range(n_ring_hi):
         a = (2.0 * math.pi * (k + 0.45) / float(n_ring_hi)) + seed * 0.73
-        wob = 0.85 + 0.20 * math.cos(k * 1.9 + seed)
-        px = cx + math.cos(a) * rx * 0.68 * wob
-        pz = cz + math.sin(a) * rz * 0.68 * wob
-        py = cy + ry * 0.16 + 0.30 * math.cos(k * 2.1 + seed)
-        _card(px, py, pz, 2.85, 2.45, -14.0 if k % 2 == 0 else 14.0, 8.0, -12.0 if k % 2 == 0 else 12.0, uvs[(k + 1) % 2])
+        wob = 0.84 + 0.10 * math.cos(k * 1.9 + seed)
+        px = cx + math.cos(a) * rx * 0.58 * wob
+        pz = cz + math.sin(a) * rz * 0.58 * wob
+        py = cy + ry * 0.14 + 0.22 * math.cos(k * 2.1 + seed)
+        _card(px, py, pz, 2.65, 2.35, -8.0 if k % 2 == 0 else 8.0, 8.0, -10.0 if k % 2 == 0 else 10.0, uvs[(k + 1) % 2])
 
-    # 3. Upper sunlit crown cap (4 overlapping tilted cards closing zenith softly)
+    # 3. Upper sunlit crown cap (4 overlapping tilted cards closing zenith softly inside crown sphere)
     for k in range(4):
         a = (2.0 * math.pi * k / 4.0) + seed * 0.55
-        px = cx + math.cos(a) * rx * 0.30
-        pz = cz + math.sin(a) * rz * 0.30
-        py = cy + ry * 0.64 + (0.22 if k % 2 == 0 else 0.0)
-        _card(px, py, pz, 2.65, 2.30, 12.0, 22.0, 16.0 * (1 if k % 2 == 0 else -1), uvs[k % 2])
+        px = cx + math.cos(a) * rx * 0.26
+        pz = cz + math.sin(a) * rz * 0.26
+        py = cy + ry * 0.56 + (0.16 if k % 2 == 0 else 0.0)
+        _card(px, py, pz, 2.45, 2.20, 8.0, 20.0, 12.0 * (1 if k % 2 == 0 else -1), uvs[k % 2])
 
     # 4. 3 interior crossed core volume cards so canopy reads rich from underneath (1P cockpit view!)
     for k in range(3):
@@ -2003,21 +2003,29 @@ def render_qa_contact_sheet(out_png: str) -> None:
 # MAIN ENTRYPOINT
 # ===========================================================================
 def main() -> int:
-    print("=== BUILDING STAGE 15 (v0.2.16 — seg_03_ql20_langa Km 01) QL.20 KIT (+7 GLBs) ===")
-    results = [
-        build_01_tree_vn_rubber_single(),
-        build_02_forest_vn_rubber_row_3t(),
-        build_03_hero_kiem_tan_market_hall(),
-        build_04_hero_ql20_hammock_cafe_stall(),
-        build_05_hero_kiem_tan_fuel_station(),
-        build_06_hero_ql20_kiemtan_qcvn_gantry(),
-        build_07_kit_vn_ql20_fruit_stall_canopy(),
-    ]
+    trees_only = "--trees-only" in sys.argv
+    if trees_only:
+        print("=== REBUILDING STAGE 15 RUBBER TREES ONLY (QA-V0216-P2-02) ===")
+        results = [
+            build_01_tree_vn_rubber_single(),
+            build_02_forest_vn_rubber_row_3t(),
+        ]
+    else:
+        print("=== BUILDING STAGE 15 (v0.2.16 — seg_03_ql20_langa Km 01) QL.20 KIT (+7 GLBs) ===")
+        results = [
+            build_01_tree_vn_rubber_single(),
+            build_02_forest_vn_rubber_row_3t(),
+            build_03_hero_kiem_tan_market_hall(),
+            build_04_hero_ql20_hammock_cafe_stall(),
+            build_05_hero_kiem_tan_fuel_station(),
+            build_06_hero_ql20_kiemtan_qcvn_gantry(),
+            build_07_kit_vn_ql20_fruit_stall_canopy(),
+        ]
     tku.clear_blender_scene()
 
     tot_tris = sum(r["tris"] for r in results)
     tot_kb = sum(r["bytes"] for r in results) / 1024.0
-    print(f"\n=== STAGE 15 SUMMARY: 7/7 GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
+    print(f"\n=== STAGE 15 SUMMARY: {len(results)} GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
     for r in results:
         ax, ay, az = r["aabb"]["x"], r["aabb"]["y"], r["aabb"]["z"]
         print(
@@ -2026,7 +2034,7 @@ def main() -> int:
             f"X={ax} Y={ay} Z={az} | COLOR_0={r['color_0_luma']}"
         )
 
-    if "--skip-qa-render" not in sys.argv:
+    if "--skip-qa-render" not in sys.argv and not trees_only:
         render_qa_contact_sheet(QA_SHEET_PATH)
 
     return 0

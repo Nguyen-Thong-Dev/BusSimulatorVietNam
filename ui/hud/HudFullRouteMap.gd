@@ -103,7 +103,7 @@ func load_route(route_id: String) -> void:
 			if not (rz[zv] is Dictionary): continue
 			var zid: String = str(zv).strip_edges().to_lower(); var zd: Dictionary = rz[zv] as Dictionary
 			var lim: float = float(zd.get("speed_limit_kmh", _zone_limits.get(zid, 50.0))); _zone_limits[zid] = lim
-			_zones[zid] = {"id": zid, "label_vi": str(zd.get("label_vi", zid)), "label_en": str(zd.get("label_en", "")), "s_m": float(zd.get("s_m", zd.get("s_start", 0.0))), "s_start": float(zd.get("s_start", 0.0)), "s_end": float(zd.get("s_end", 0.0)), "speed_limit_kmh": lim}
+			_zones[zid] = {"id": zid, "label_vi": str(zd.get("label_vi", "")), "label_en": str(zd.get("label_en", "")), "s_m": float(zd.get("s_m", zd.get("s_start", 0.0))), "s_start": float(zd.get("s_start", 0.0)), "s_end": float(zd.get("s_end", 0.0)), "speed_limit_kmh": lim}
 	var bmin: Vector2 = Vector2(INF, INF); var bmax: Vector2 = Vector2(-INF, -INF)
 	if root.get("control_points", null) is Array and (root["control_points"] as Array).size() >= 2:
 		var cps: Array = root["control_points"] as Array; var n: int = cps.size()
@@ -446,12 +446,14 @@ func _refresh_status_and_legend() -> void:
 func _resolve_waypoint_label() -> String:
 	var idx: int = int(_wp["poi_idx"])
 	if idx >= 0 and idx < _pois.size(): return _poi_label(_pois[idx])
-	return Localization.get_zone_label(str(_wp["zone_id"])) if (not str(_wp["zone_id"]).is_empty() and Localization != null) else _loc("map_waypoint_pinned")
+	var zid: String = str(_wp["zone_id"]).strip_edges().to_lower()
+	var zl: String = _bilingual_label(_zones[zid] as Dictionary) if (not zid.is_empty() and _zones.get(zid, null) is Dictionary) else ""
+	return zl if not zl.is_empty() else (Localization.get_zone_label(zid) if (not zid.is_empty() and Localization != null) else _loc("map_waypoint_pinned"))
 func _poi_label(pd: Dictionary) -> String:
-	var en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN
-	var prim: String = str(pd.get("label_en" if en else "label_vi", "")).strip_edges()
-	var sec: String = str(pd.get("label_vi" if en else "label_en", "")).strip_edges()
-	return prim if not prim.is_empty() else (sec if not sec.is_empty() else _loc("map_poi_" + str(pd.get("kind", "terminal"))))
+	var lbl: String = _bilingual_label(pd); return lbl if not lbl.is_empty() else _loc("map_poi_" + str(pd.get("kind", "terminal")))
+func _bilingual_label(d: Dictionary) -> String:
+	var en: bool = Localization != null and Localization.get_language() == Localization.LANG_EN; var p: String = str(d.get("label_en" if en else "label_vi", "")).strip_edges()
+	return p if not p.is_empty() else str(d.get("label_vi" if en else "label_en", "")).strip_edges()
 func _make_lbl(parent: Control, nm: String, fs: int, col: Color, use_disp: bool, bold: bool, exp_clip: bool = false) -> Label:
 	var l: Label = Label.new(); l.name = nm; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if exp_clip: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

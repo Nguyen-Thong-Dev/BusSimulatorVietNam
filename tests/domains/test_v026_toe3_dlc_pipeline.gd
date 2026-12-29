@@ -322,7 +322,7 @@ func _run_check_5_dlc_contract() -> void:
 			var rver: String = str(rt01.get("version", ""))
 			manifest_ok = (
 				bool(md.get("asset_only", false)) and not rt01.is_empty()
-				and (rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
+				and (rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
 				and sha.length() == 64 and bsz > 0 and bsz <= max_b
 				and str(rt01.get("url_stage_a", "")).begins_with("https://")
 			)

@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.16 32nd suite).
+# Strict canonical order for all domain + audit suites (including v0.2.17 33rd suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -60,6 +60,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_v0215_rev64_pbr_vehicles.gd",
     "tests/domains/test_seg03_km01_kiemtan.gd",
+    "tests/domains/test_seg03_km02_langa.gd",
 )
 
 SUITE_LABELS = {
@@ -95,6 +96,7 @@ SUITE_LABELS = {
     "tests/domains/test_v0214_visual_realism_rev63.gd": "Domain: v0.2.14 ADR-0008 Rev 6.3 Visual Realism, Belt-1 Shadows & Riverbanks",
     "tests/domains/test_v0215_rev64_pbr_vehicles.gd": "Domain: v0.2.15 ADR-0008 Rev 6.4 PBR Normals, Hybrid 3D Vehicles & Thin Facade",
     "tests/domains/test_seg03_km01_kiemtan.gd": "Domain: v0.2.16 seg_03_ql20_langa Km 01 QL.20 Rung Cao Su -> Pho Cho Kiem Tan",
+    "tests/domains/test_seg03_km02_langa.gd": "Domain: v0.2.17 seg_03_ql20_langa Km 02 Pho Cho La Nga -> Cau La Nga & Lang Be Ho Tri An",
 }
 
 MAP_SCALING_SUITES = (
@@ -111,6 +113,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_v0215_rev64_pbr_vehicles.gd",
     "tests/domains/test_seg03_km01_kiemtan.gd",
+    "tests/domains/test_seg03_km02_langa.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

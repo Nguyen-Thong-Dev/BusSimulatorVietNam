@@ -36,7 +36,7 @@ jobs:
       - name: Verify Official Primary Bus Asset & Staging Hygiene (vn_bluesky_45)
         run: python3 tools/pipeline/verify_bus_asset.py
 
-      - name: Verify World VN Photorealistic & TOE3 Asset Kit (66 PBRs + 197 World VN + 7 Base Traffic GLBs, Rev 6.4)
+      - name: Verify World VN Photorealistic & TOE3 Asset Kit (68 PBRs + 203 World VN + 7 Base Traffic GLBs, Rev 6.4)
         run: python3 tools/blender/world_vn/verify_world_vn_assets.py
 
       - name: Validate Asset-Only DLC Pack Builder
@@ -89,6 +89,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 tools/ci/run_tests.py --tier changed --base-ref "origin/${{ github.base_ref }}" --godot-bin /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
 
-      - name: Run Full Domain & Audit Suites [32/32] incl. test_seg03_km01_kiemtan.gd (Main Push / Release Tag)
+      - name: Run Full Domain & Audit Suites [33/33] incl. test_seg03_km02_langa.gd (Main Push / Release Tag)
         if: github.event_name != 'pull_request'
         run: python3 tools/ci/run_tests.py --tier all --godot-bin /tmp/godot/Godot_v4.7.2-stable_linux.x86_64

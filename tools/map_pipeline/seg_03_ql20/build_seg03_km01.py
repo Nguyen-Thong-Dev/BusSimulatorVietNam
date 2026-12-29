@@ -238,7 +238,7 @@ def build_s03_buildings(cor: CorridorFrame, geo_km01: dict[str, Any], road_idx: 
     return buildings, rev62_fol, rev62_props, rev62_lu, all_obbs
 
 
-def build_s03_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], rev62_fol: list[dict[str, Any]], flat_lot_polys: list[list[tuple[float, float]]], dem_y_fn: Any, rng: random.Random) -> list[dict[str, Any]]:
+def build_s03_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], rev62_fol: list[dict[str, Any]], all_lot_polys: list[tuple[bool, list[tuple[float, float]]]], dem_y_fn: Any, rng: random.Random) -> list[dict[str, Any]]:
     """Build balanced Dong Nai Rubber Plantation rows (<=315k Live 1P Prims) + Kiem Tan trees & orchard wrap."""
     cands: list[dict[str, Any]] = []
     fol_out, row_obbs = list(rev62_fol), []
@@ -296,7 +296,7 @@ def build_s03_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obb
     for f in fol_out + placed:
         ast = str(f.get("asset") or "")
         fx, fz = float(f["pos"][0]), float(f["pos"][2])
-        if ast.startswith("shrub_") and any(_dist_to_poly_xz(fx, fz, fp) < 1.5 for fp in flat_lot_polys):
+        if ast.startswith("shrub_") and any(_dist_to_poly_xz(fx, fz, fp) < (1.5 if is_ft else 1.2) for is_ft, fp in all_lot_polys):
             continue
         if ast in groves or not any(obb_overlap_sat(obb_corners_xz(fx, fz, 1.2, 1.2, 0.0), bo, pad=1.6 if ast.startswith("shrub_") else 3.2) for bo in bldg_obbs):
             out_fol.append(f)
@@ -446,7 +446,7 @@ def build_s03_surfaces_and_horizons(cor: CorridorFrame, surf_km01: dict[str, Any
             ("lu_s03_redsoil_w_1", "laterite_dirt", 13005.0, 13350.0, -64.0, -8.5), ("lu_s03_redsoil_e_1", "laterite_dirt", 13005.0, 13380.0, 8.5, 64.0),
             ("lu_s03_redsoil_w_2", "laterite_dirt", 13350.0, 13665.0, -64.0, -8.5), ("lu_s03_redsoil_e_2", "laterite_dirt", 13495.0, 13665.0, 8.5, 64.0),
             ("lu_s03_rubber_forest_w", "green", 13005.0, 13675.0, -240.0, -64.0), ("lu_s03_rubber_forest_e", "green", 13005.0, 13675.0, 64.0, 240.0),
-            ("lu_s03_kiemtan_town_w", "urban", 13675.0, 14265.0, -68.0, -8.0), ("lu_s03_kiemtan_town_e", "urban", 13675.0, 14265.0, 8.0, 68.0),
+            ("lu_s03_kiemtan_town_w", "urban", 13675.0, 14265.0, -68.0, -6.4), ("lu_s03_kiemtan_town_e", "urban", 13675.0, 14265.0, 6.4, 68.0),
             ("lu_s03_kiemtan_orchard_w", "green", 13675.0, 14265.0, -240.0, -68.0), ("lu_s03_kiemtan_orchard_e", "green", 13675.0, 14265.0, 68.0, 240.0),
             ("lu_s03_north_redsoil_w", "laterite_dirt", 14265.0, 14560.0, -58.0, -8.5), ("lu_s03_north_redsoil_e", "laterite_dirt", 14265.0, 14560.0, 8.5, 58.0),
             ("lu_s03_north_orchard_w", "green", 14265.0, 14620.0, -240.0, -58.0), ("lu_s03_north_orchard_e", "green", 14265.0, 14620.0, 58.0, 240.0),
@@ -475,7 +475,7 @@ def sync_manifests_s03(cor: CorridorFrame, net: dict[str, Any], update_catalog: 
         "rung_cao_su_ql20": {"label_vi": "QL.20 - Rừng Cao Su Đồng Nai", "label_en": "QL.20 - Dong Nai Rubber Plantation", "sector_id": ic.SECTOR_ID, "s_m": 13300.0, "s_start": 13000.0, "s_end": 13680.0, "lateral_offset_m": 3.2, "speed_limit_kmh": 70, "selectable": False},
         "tram_xang_kiem_tan": {"label_vi": "Trạm Xăng Dầu Kiệm Tân", "label_en": "Kiem Tan Fuel Station", "sector_id": ic.SECTOR_ID, "s_m": ic.S_FUEL_M, "s_start": ic.S_FUEL_M, "s_end": ic.S_FUEL_M, "lateral_offset_m": 0.0, "speed_limit_kmh": 20, "selectable": False, "spawn_edge_id": "sr_kiemtan_fuel_apron", "edge_id": "sr_kiemtan_fuel_apron", "spawn_s_m": net["fuel_edge_s"], "edge_s_m": net["fuel_edge_s"], "spawn_pos": [fx, fy, fz], "spawn_forward": net["fuel_fwd"]},
         "pho_cho_kiem_tan": {"label_vi": "Phố Chợ Kiệm Tân (QL.20)", "label_en": "Kiem Tan Market Town (QL.20)", "sector_id": ic.SECTOR_ID, "s_m": 13720.0, "s_start": 13680.0, "s_end": 14260.0, "lateral_offset_m": 3.3, "speed_limit_kmh": 50, "selectable": True},
-        "ql20_kiem_tan_north": {"label_vi": "QL.20 - Kiệm Tân Bắc (Hướng La Ngà)", "label_en": "QL.20 - Kiem Tan North (Toward La Nga)", "sector_id": ic.SECTOR_ID, "s_m": 14320.0, "s_start": 14260.0, "s_end": 14380.0, "lateral_offset_m": 3.2, "speed_limit_kmh": 60, "selectable": False},
+        "ql20_kiem_tan_north": {"label_vi": "QL.20 - Kiệm Tân Bắc", "label_en": "QL.20 - Kiem Tan North", "sector_id": ic.SECTOR_ID, "s_m": 14320.0, "s_start": 14260.0, "s_end": 14380.0, "lateral_offset_m": 3.2, "speed_limit_kmh": 60, "selectable": False},
     }
     pois_add = [
         {"id": "poi_rung_cao_su_ql20", "kind": "pass", "label_vi": "Rừng Cao Su Đồng Nai (QL.20)", "label_en": "Dong Nai Rubber Plantation (QL.20)", "s_m": 13300.0, "x": r2(rc_x), "z": r2(rc_z), "zone_id": "rung_cao_su_ql20"},
@@ -499,8 +499,8 @@ def sync_manifests_s03(cor: CorridorFrame, net: dict[str, Any], update_catalog: 
     return {"distance_km": round(ic.S_END_M / 1000.0, 2), "sectors_count": len(rm["sectors"]), "selectable_zones": sorted(k for k, v in rm["zones"].items() if v.get("selectable") is True), "pois_count": len(rm["pois"])}
 
 
-def main() -> int:
-    seg03_only = "--seg03-only" in sys.argv[1:]
+def build_km01_sector_data() -> tuple[dict[str, Any], CorridorFrame, dict[str, Any], dict[str, Any], RoadClearanceIndex, RoadClearanceIndex]:
+    """Build P2-fixed seg_03 Km 01 payload, CorridorFrame, meta & network (reused cleanly by Km 02!)."""
     geo_km01 = json.load(open(GEO_PATH, "r", encoding="utf-8"))
     surf_km01 = json.load(open(SURF_PATH, "r", encoding="utf-8"))
     rng = random.Random(20260216)
@@ -512,19 +512,13 @@ def main() -> int:
     _berm_std = make_natural_horizon_berm_fn(start_lat_m=115.0, peak_lat_m=215.0, min_h=4.2, max_h=11.0, seed=16)
     _berm_wide = make_natural_horizon_berm_fn(start_lat_m=185.0, peak_lat_m=285.0, min_h=4.2, max_h=11.0, seed=16)
 
-    def _s03_berm_fn(sm: float, lm: float) -> float:
-        sv = float(sm)
-        for ctr in (ic.S_FARM_W, ic.S_FARM_E, ic.S_PHUCNHAC_W, ic.S_XROAD_M, ic.S_BACHLAM_E):
-            d = abs(sv - ctr)
-            if d <= 28.0:
-                return float(_berm_wide(sv, lm))
-            if d < 58.0:
-                t = smoothstep(28.0, 58.0, d)
-                return (1.0 - t) * float(_berm_wide(sv, lm)) + t * float(_berm_std(sv, lm))
-        if sv >= 14330.0:
-            t = smoothstep(14330.0, 14370.0, sv)
-            return (1.0 - t) * float(_berm_std(sv, lm)) + t * float(_berm_wide(sv, lm))
-        return float(_berm_std(sv, lm))
+    _s03_berm_fn = lambda sm, lm: (
+        (lambda sv: (
+            next(((1.0 - smoothstep(28.0, 58.0, d)) * float(_berm_wide(sv, lm)) + smoothstep(28.0, 58.0, d) * float(_berm_std(sv, lm))
+                  for ctr in (ic.S_FARM_W, ic.S_FARM_E, ic.S_PHUCNHAC_W, ic.S_XROAD_M, ic.S_BACHLAM_E) if (d := abs(sv - ctr)) < 58.0),
+                 ((1.0 - smoothstep(14330.0, 14370.0, sv)) * float(_berm_std(sv, lm)) + smoothstep(14330.0, 14370.0, sv) * float(_berm_wide(sv, lm))) if sv >= 14330.0 else float(_berm_std(sv, lm)))
+        ))(float(sm))
+    )
 
     _s_ovr = lambda sm, lm: ic.S_END_M if (sm > ic.S_END_M and sm <= 14455.0 and abs(lm) <= 44.0) else clamp(sm, ic.S_START_M, ic.S_END_M + 180.0)
     bbox_xz, dem_hf = build_dem_heightfield(cor, ic.S_START_M, ic.S_END_M, berm_fn=_s03_berm_fn, lat_margin_m=320.0, s_pad_m=180.0, nx=140, nz=140, road_drop_m=0.14, water_y_m=ic.WATER_Y_M, clamp_berm_inner_lat_m=115.0, s_override_fn=_s_ovr, outer_berm_enabled=False)
@@ -533,8 +527,8 @@ def main() -> int:
     heroes, hero_obbs = build_s03_heroes(cor, net)
     buildings, rev62_fol, rev62_props, rev62_lu, bldg_obbs = build_s03_buildings(cor, geo_km01, road_idx, drivable_idx, hero_obbs, net, dem_y_fn, rng)
     paved_lots, landuse_zones, terrain_zones, horizons = build_s03_surfaces_and_horizons(cor, surf_km01, road_idx, rev62_lu)
-    flat_lot_polys = [[(float(p[0]), float(p[-1])) for p in (lt.get("points_xz") or ())] for lt in paved_lots if lt.get("flat_terrace") is True and len(lt.get("points_xz") or ()) >= 3]
-    foliage = build_s03_foliage(cor, road_idx, bldg_obbs, rev62_fol, flat_lot_polys, dem_y_fn, rng)
+    all_lot_polys = [(lt.get("flat_terrace") is True, [(float(p[0]), float(p[-1])) for p in (lt.get("points_xz") or ())]) for lt in paved_lots if len(lt.get("points_xz") or ()) >= 3]
+    foliage = build_s03_foliage(cor, road_idx, bldg_obbs, rev62_fol, all_lot_polys, dem_y_fn, rng)
     props, wires, fences = build_s03_props_wires_fences(cor, road_idx, bldg_obbs, buildings, net, rev62_props, dem_y_fn, rng)
 
     sector_payload: dict[str, Any] = {
@@ -554,12 +548,20 @@ def main() -> int:
         "city_blocks": [], "treeline_curtains": [], "landuse_zones": landuse_zones, "terrain_zones": terrain_zones,
         "paved_lots": paved_lots, "scenic_roads": net["scenic_roads"], "horizon_25d_ribbons": horizons,
     }
+    shrub_bad = [f for f in foliage if str(f.get("asset") or "").startswith("shrub_") and any(_dist_to_poly_xz(float(f["pos"][0]), float(f["pos"][2]), fp) < (1.5 if is_ft else 1.2) for is_ft, fp in all_lot_polys)]
+    assert not shrub_bad, f"Shrub(s) too close to paved_lots: {len(shrub_bad)}"
+    return sector_payload, cor, meta, net, road_idx, drivable_idx
+
+
+def main() -> int:
+    seg03_only = "--seg03-only" in sys.argv[1:]
+    sector_payload, cor, _, net, road_idx, drivable_idx = build_km01_sector_data()
+    heroes, buildings, foliage, props = sector_payload["hero_placements"], sector_payload["buildings"], sector_payload["foliage"], sector_payload["props"]
+    paved_lots, landuse_zones, wires, horizons = sector_payload["paved_lots"], sector_payload["landuse_zones"], sector_payload["overhead_wires"], sector_payload["horizon_25d_ribbons"]
 
     audit_res = validate_sector_payload(sector_payload, road_idx=road_idx, corridor=cor, y_fn=ic.y_ground, max_step_m=0.015, min_turn_radius_m=21.5, min_foliage_sw_clearance_m=0.10, max_dem_poke_m=-0.02)
     max_grade, g_eid, g_s = _max_mainline_grade_pct(net["edges"])
     assert max_grade <= 4.5, f"Mainline 10m chord grade {max_grade}% > 4.5% at {g_eid} s={g_s}m!"
-    shrub_apron = [f for f in foliage if str(f.get("asset") or "").startswith("shrub_") and any(_dist_to_poly_xz(float(f["pos"][0]), float(f["pos"][2]), fp) < 1.5 for fp in flat_lot_polys)]
-    assert not shrub_apron, f"Shrub(s) too close (<1.5m) to flat_terrace concrete apron: {len(shrub_apron)}"
     req_7 = {"tree_vn_rubber_single", "forest_vn_rubber_row_3t", "hero_kiem_tan_market_hall", "hero_ql20_hammock_cafe_stall", "hero_kiem_tan_fuel_station", "hero_ql20_kiemtan_qcvn_gantry", "kit_vn_ql20_fruit_stall_canopy"}
     used = {str(it.get("asset") or "") for k in ("hero_placements", "buildings", "foliage", "props") for it in sector_payload[k]}
     assert not (req_7 - used), f"Missing Stage 15 asset(s): {sorted(req_7 - used)}"

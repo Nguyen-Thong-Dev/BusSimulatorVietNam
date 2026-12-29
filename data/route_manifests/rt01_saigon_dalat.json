@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM (BX Miền Đông Mới) - Biên Hòa - Dầu Giây - QL.20 Kiệm Tân",
+  "display_name": "TP.HCM -> Dầu Giây -> Kiệm Tân -> Cầu La Ngà",
   "region": "Dong Nam Bo - Tay Nguyen",
-  "distance_km": 14.38,
+  "distance_km": 15.9,
   "difficulty": "standard",
   "has_mountain_pass": false,
   "is_closed_loop": false,
@@ -11,5 +11,6 @@
   "detail_path": "res://data/routes/rt01_saigon_dalat/route_manifest.json",
   "baked_cache_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_01_tphcm_bxmd.scn",
   "base_fare_vnd": 320000,
-  "length_km": 14.38
+  "length_km": 15.9,
+  "display_name_en": "HCMC -> Dau Giay -> Kiem Tan -> La Nga Bridge"
 }

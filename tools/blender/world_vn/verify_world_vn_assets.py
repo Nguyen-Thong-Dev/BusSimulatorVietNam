@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.16 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.17 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.4.
-Verifies ALL 66 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 197 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Verifies ALL 68 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 203 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
 TOE3 Spherical Normals, stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage `meshes/generate_lods=false`,
 Hard CI Gate `[REV64_PBR_NORMAL]` (architectural normal mean_slope <= 0.08, micro normal <= 0.05,
 ALL `*_normal.png.import` `compress/high_quality=true`, wall `normalTexture.scale <= 0.45`), and
-Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 13 rebuilt machinery/crane/barge/yard/motorbike-row GLBs).
+Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 14 Hybrid 3D machinery/crane/barge/vessel/yard/motorbike-row GLBs).
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -44,6 +44,7 @@ REV64_ARCH_NORMAL_MAPS = (
     "vn_km04_bridge_river_normal.png",
     "vn_km05_vungtau_bienhoa_normal.png",
     "vn_ql20_rubber_bark_normal.png",
+    "vn_langa_raft_pbr_normal.png",
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
@@ -199,6 +200,9 @@ EXPECTED_TEX_DIMS = {
     # v0.2.16 seg_03_ql20_langa Km 01 Regional QL.20 Rubber Bark / Bamboo / Fruit-Crate Trim Sheet (2 Square PoT PBRs)
     "vn_ql20_rubber_bark_albedo.jpg":            512,
     "vn_ql20_rubber_bark_normal.png":            512,
+    # v0.2.17 seg_03_ql20_langa Km 02 Cau La Nga & Lang Be Ho Tri An Raft Trim Sheet (2 Square PoT PBRs)
+    "vn_langa_raft_pbr_albedo.jpg":              512,
+    "vn_langa_raft_pbr_normal.png":              512,
 }
 
 ALPHA_DILATED_TEX = {
@@ -451,6 +455,14 @@ EXPECTED_GLBS = {
     "heroes/hero_kiem_tan_fuel_station.glb":             {"min_tris": 2200, "max_tris": 3500, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
     "heroes/hero_ql20_kiemtan_qcvn_gantry.glb":          {"min_tris": 1100, "max_tris": 2000, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
     "modular/kit_vn_ql20_fruit_stall_canopy.glb":        {"min_tris": 550,  "max_tris": 1100, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
+
+    # --- v0.2.17 seg_03_ql20_langa KM 02 (CAU LA NGA & LANG BE HO TRI AN) STAGE-16 KIT: 6 NEW GLBs (+2 Regional 512 PBRs) ---
+    "heroes/hero_langa_floating_raft_house.glb":         {"min_tris": 1400, "max_tris": 2400, "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+    "modular/kit_vn_langa_raft_cluster_3u.glb":          {"min_tris": 1200, "max_tris": 2200, "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+    "heroes/hero_langa_fishing_boat.glb":                {"min_tris": 1300, "max_tris": 2400, "ground_y": (-0.46, -0.38), "require_color_0": True, "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 16},
+    "modular/kit_vn_langa_old_bridge_span.glb":          {"min_tris": 1000, "max_tris": 1800, "ground_y": (-14.10, -13.90), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+    "heroes/hero_langa_bridge_portal.glb":               {"min_tris": 900,  "max_tris": 1600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+    "heroes/hero_langa_viewpoint_rest_pavilion.glb":     {"min_tris": 1600, "max_tris": 2600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
 }
 
 
@@ -752,8 +764,11 @@ def verify_physical_albedo_and_softness(
                 f"sat={sf:.2f} val={vf:.2f} looks neon/hyper-saturated (ADR-0008 Rev 6.2)"
             )
 
-        # 3. Natural roughness softness gate (non-glass, non-ORM)
-        if not is_glass and "metallicRoughnessTexture" not in pbr:
+        # 3. Natural roughness softness gate (non-glass, non-ORM; exempts glossy marine/vehicle paint & chrome on Hybrid 3D vessels/machinery)
+        is_veh_gloss = bool(spec.get("rev64_pure_machinery")) and any(
+            tok in ml for tok in ("paint", "chrome", "engine", "metal", "steel")
+        )
+        if not is_glass and not is_veh_gloss and "metallicRoughnessTexture" not in pbr:
             rf = float(pbr.get("roughnessFactor", 1.0))
             if rf < 0.45:
                 errors.append(
@@ -1272,7 +1287,7 @@ def main() -> int:
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             if fn in ALPHA_DILATED_TEX and mode == "RGBA":
                 verify_alpha_dilated_rgba(fp, fn, errors)
-            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png"):
+            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png", "vn_langa_raft_pbr_normal.png"):
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
                 else:
@@ -1303,7 +1318,7 @@ def main() -> int:
     max_arch_slope = max(arch_slopes) if arch_slopes else 0.0
     micro_slope = rev64_nrm["slopes"].get("vn_detail_micro_normal.png", 0.0)
     print(
-        f"  [REV64_PBR_NORMAL] Arch10 max_mean_slope={max_arch_slope:.4f} (<=0.08) | "
+        f"  [REV64_PBR_NORMAL] Arch{len(REV64_ARCH_NORMAL_MAPS)} max_mean_slope={max_arch_slope:.4f} (<=0.08) | "
         f"micro_normal={micro_slope:.4f} (<=0.05) | HQ normal imports={rev64_nrm['hq_checked']}/{rev64_nrm['normal_count']}"
     )
 
@@ -1338,6 +1353,8 @@ def main() -> int:
     s14_tris = 0
     s15_bytes = 0
     s15_tris = 0
+    s16_bytes = 0
+    s16_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1394,6 +1411,9 @@ def main() -> int:
         elif spec.get("stage") == 15:
             s15_bytes += fsize
             s15_tris += tris
+        elif spec.get("stage") == 16:
+            s16_bytes += fsize
+            s16_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1907,6 +1927,40 @@ def main() -> int:
             if min_clear < 6.30:
                 errors.append(f"[CLEAR] QL.20 Kiem Tan QCVN Gantry overhead clearance {min_clear:.2f}m < 6.30m")
             extra_note += f" | clear_W>=15.2m clear_H={min_clear:.2f}m"
+        # --- v0.2.17 seg_03_ql20_langa KM 02 (CAU LA NGA & LANG BE HO TRI AN) STRICT CLEARANCE & VESSEL CHECKS ---
+        elif rel == "heroes/hero_langa_fishing_boat.glb":
+            if gltf.get("images"):
+                errors.append(f"[REV64_VEHICLE_QUALITY] {rel}: fishing boat must use dedicated marine PBR with 0 wall/building textures!")
+            paint_mats = [m for m in mats if "paint" in str(m.get("name", "")).lower()]
+            if not paint_mats:
+                errors.append(f"[REV64_VEHICLE_QUALITY] {rel}: missing dedicated semi-gloss marine paint material")
+            for pm in paint_mats:
+                rf = float((pm.get("pbrMetallicRoughness") or {}).get("roughnessFactor", 1.0))
+                if not (REV64_PAINT_ROUGH_MIN - 1e-4 <= rf <= REV64_PAINT_ROUGH_MAX + 1e-4):
+                    errors.append(f"[REV64_VEHICLE_QUALITY] {rel}: marine paint '{pm.get('name')}' roughness={rf:.2f} outside [0.20..0.38]")
+            glass_mats_b = [m for m in mats if "glass" in str(m.get("name", "")).lower()]
+            for gm in glass_mats_b:
+                grf = float((gm.get("pbrMetallicRoughness") or {}).get("roughnessFactor", 1.0))
+                if grf > REV64_VEH_GLASS_ROUGH_MAX + 1e-4:
+                    errors.append(f"[REV64_VEHICLE_QUALITY] {rel}: marine glass '{gm.get('name')}' roughness={grf:.2f} > 0.12")
+            extra_note += f" | marine_pbr=OK paint_mats={len(paint_mats)}"
+        elif rel == "modular/kit_vn_langa_old_bridge_span.glb":
+            span_l = az[1] - az[0]
+            span_w = ax[1] - ax[0]
+            if abs(span_l - 34.50) > 0.20 or abs(span_w - 7.80) > 0.20:
+                errors.append(f"[BRIDGE] Old Cau La Nga span dims W={span_w:.2f} L={span_l:.2f} != 7.80x34.50m")
+            if ay[1] < 0.95:
+                errors.append(f"[BRIDGE] Old Cau La Nga span railing maxY={ay[1]:.2f}m < 0.95m")
+            extra_note += f" | L={span_l:.1f}m W={span_w:.1f}m piers_Y={ay[0]:.1f}m rail_H={ay[1]:.2f}m"
+        elif rel == "heroes/hero_langa_bridge_portal.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 7.50 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) <= 7.50]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] La Nga Bridge Portal drive-through |X|<=7.50 Y<6.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] La Nga Bridge Portal overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note += f" | clear_W>=15.0m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1980,6 +2034,7 @@ def main() -> int:
     s13_mb = s13_bytes / (1024.0 * 1024.0)
     s14_mb = s14_bytes / (1024.0 * 1024.0)
     s15_mb = s15_bytes / (1024.0 * 1024.0)
+    s16_mb = s16_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.4) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
@@ -1999,6 +2054,7 @@ def main() -> int:
         f"v0.2.13 seg_02b Km 05 4 Heroes: {s13_mb:.2f} MB <= 1.50 MB ({s13_tris:,d} tris <= 11,600) | "
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
         f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,150) | "
+        f"v0.2.17 seg_03 Km 02 La Nga 6 GLBs: {s16_mb:.2f} MB <= 2.00 MB ({s16_tris:,d} tris <= 13,000) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2057,6 +2113,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.16 seg_03 Km 01 QL.20 7 GLBs total {s15_tris:,d} tris exceeds 15,150 cap!")
     if s15_mb > 2.00:
         errors.append(f"[SIZE] v0.2.16 seg_03 Km 01 QL.20 7 GLBs disk {s15_mb:.2f} MB exceeds 2.00 MB cap!")
+    if s16_tris > 13000:
+        errors.append(f"[POLY] v0.2.17 seg_03 Km 02 La Nga 6 GLBs total {s16_tris:,d} tris exceeds 13,000 cap!")
+    if s16_mb > 2.00:
+        errors.append(f"[SIZE] v0.2.17 seg_03 Km 02 La Nga 6 GLBs disk {s16_mb:.2f} MB exceeds 2.00 MB cap!")
     if glb_mb > 18.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
     if total_mb > 38.00:

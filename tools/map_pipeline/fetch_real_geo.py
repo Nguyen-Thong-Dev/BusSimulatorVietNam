@@ -203,6 +203,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_03_ql20_langa_km02": {
+        "title": "Seg 03 Km 02: QL.20 Thung lung & Cau La Nga (309m) + Lang be Ho Tri An (s=14380..15900m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.1510, 107.2560, 11.1670, 107.2790],
+        # Same route origin as seg_01 / seg_02 / seg_02b / seg_03_km01 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_14380",
+            "s_m": 14380.0,
+            "pos": [7749.188, 59.0, -10354.232],
+            "yaw_rad": 0.1,
+        },
+        # Real-world QL.20 trace: West hill / Cho La Nga -> Cau La Nga (way 727386664, 309m) & Lang be Ho Tri An -> North bank (~1.55 km)
+        "trace_start": [11.15980, 107.26020],
+        "trace_end": [11.15890, 107.27420],
+        "river_water_y_m": 34.0,
+        "bridge_clearance_m": 11.5,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

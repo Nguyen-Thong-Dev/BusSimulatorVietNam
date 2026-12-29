@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.16",
+  "base_version": "0.2.17",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.16",
-      "min_base_version": "0.2.16",
-      "bytes": 55151328,
-      "sha256": "bf3b12cbbaa4c32ad4252275665b4f8c7e99ff9e9c94be222a230d0c25f14177",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.16/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.17",
+      "min_base_version": "0.2.17",
+      "bytes": 57253036,
+      "sha256": "394e02b3424f3a26ade5a24e58da8d23eb647f7dbced51f40d3acbbcca574072",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.17/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Biên Hòa - Dầu Giây - QL.20 Kiệm Tân (14.38 km)",
-      "title_en": "Real-World HCMC - Bien Hoa - Dau Giay - QL.20 Kiem Tan (14.38 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Dầu Giây - Kiệm Tân - Cầu La Ngà (15.90 km)",
+      "title_en": "Real-World HCMC - Dau Giay - Kiem Tan - La Nga Bridge (15.90 km)",
       "depends_on": []
     }
   ]
