@@ -79326,9 +79326,9 @@
       "asset": "shrub_vn_highway_hedge",
       "asset_type": "shrub_vn_highway_hedge",
       "pos": [
-        6769.06,
-        26.75,
-        -8190.65
+        6793.49,
+        27.28,
+        -8219.76
       ],
       "yaw_rad": 1.869,
       "tilt_x_deg": -1.18,
@@ -79343,8 +79343,8 @@
         1.0,
         0.84
       ],
-      "s_m": 11256.23,
-      "lateral_m": -57.87,
+      "s_m": 11294.04,
+      "lateral_m": -64.33,
       "belt": 1,
       "km_tag": "km04"
     },
@@ -86080,9 +86080,9 @@
       "asset": "shrub_vn_highway_hedge",
       "asset_type": "shrub_vn_highway_hedge",
       "pos": [
-        7538.37,
-        32.82,
-        -8460.96
+        7525.21,
+        32.76,
+        -8456.17
       ],
       "yaw_rad": -1.869,
       "tilt_x_deg": 1.2,
@@ -86097,8 +86097,8 @@
         1.01,
         0.84
       ],
-      "s_m": 12059.99,
-      "lateral_m": -36.8,
+      "s_m": 12046.06,
+      "lateral_m": -35.34,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86106,9 +86106,9 @@
       "asset": "shrub_vn_bougainvillea",
       "asset_type": "shrub_vn_bougainvillea",
       "pos": [
-        7608.53,
-        33.81,
-        -8500.33
+        7603.39,
+        33.86,
+        -8506.46
       ],
       "yaw_rad": -0.933,
       "tilt_x_deg": 0.78,
@@ -86123,8 +86123,8 @@
         1.01,
         0.77
       ],
-      "s_m": 12137.61,
-      "lateral_m": -57.97,
+      "s_m": 12134.11,
+      "lateral_m": -65.17,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86132,9 +86132,9 @@
       "asset": "shrub_vn_highway_hedge",
       "asset_type": "shrub_vn_highway_hedge",
       "pos": [
-        7768.69,
-        35.76,
-        -8506.09
+        7758.43,
+        35.81,
+        -8534.28
       ],
       "yaw_rad": 2.635,
       "tilt_x_deg": -0.8,
@@ -86149,8 +86149,8 @@
         1.05,
         0.86
       ],
-      "s_m": 12293.62,
-      "lateral_m": -41.1,
+      "s_m": 12288.05,
+      "lateral_m": -70.7,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86158,9 +86158,9 @@
       "asset": "shrub_vn_bougainvillea",
       "asset_type": "shrub_vn_bougainvillea",
       "pos": [
-        7852.36,
-        35.76,
-        -8529.27
+        7844.84,
+        35.84,
+        -8549.94
       ],
       "yaw_rad": 1.869,
       "tilt_x_deg": 0.46,
@@ -86175,8 +86175,8 @@
         1.06,
         0.89
       ],
-      "s_m": 12377.75,
-      "lateral_m": -50.29,
+      "s_m": 12373.24,
+      "lateral_m": -71.81,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86236,9 +86236,9 @@
       "asset": "shrub_vn_toe3_verge_weed_c",
       "asset_type": "shrub_vn_toe3_verge_weed_c",
       "pos": [
-        7253.55,
-        30.76,
-        -8317.97
+        7222.37,
+        30.82,
+        -8299.97
       ],
       "yaw_rad": -2.87,
       "tilt_x_deg": 0.86,
@@ -86253,8 +86253,8 @@
         1.02,
         0.89
       ],
-      "s_m": 11748.98,
-      "lateral_m": 32.84,
+      "s_m": 11714.37,
+      "lateral_m": 42.74,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86392,8 +86392,8 @@
       "asset": "shrub_vn_bougainvillea",
       "asset_type": "shrub_vn_bougainvillea",
       "pos": [
-        8000.51,
-        35.91,
+        8012.51,
+        35.95,
         -8645.13
       ],
       "yaw_rad": 2.984,
@@ -86409,8 +86409,8 @@
         1.01,
         0.79
       ],
-      "s_m": 12613.5,
-      "lateral_m": 53.68,
+      "s_m": 12608.64,
+      "lateral_m": 64.25,
       "belt": 1,
       "km_tag": "km05"
     },
@@ -86444,9 +86444,9 @@
       "asset": "shrub_vn_highway_hedge",
       "asset_type": "shrub_vn_highway_hedge",
       "pos": [
-        7876.54,
-        38.72,
-        -8994.84
+        7902.59,
+        38.91,
+        -9016.69
       ],
       "yaw_rad": -2.021,
       "tilt_x_deg": -0.78,
@@ -86461,8 +86461,8 @@
         0.95,
         0.8
       ],
-      "s_m": 12999.19,
-      "lateral_m": 37.16,
+      "s_m": 13014.08,
+      "lateral_m": 67.74,
       "belt": 1,
       "km_tag": "km05"
     },

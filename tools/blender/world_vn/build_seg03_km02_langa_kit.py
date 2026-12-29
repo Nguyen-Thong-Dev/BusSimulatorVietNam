@@ -1039,6 +1039,12 @@ def build_04_kit_vn_langa_old_bridge_span() -> dict:
         add_tiled_box_z(bm, (side * 2.05, -0.845, 0.0), (0.85, 1.01, span_l), n_bays_z=6, uv_side=UV_BR_CLEAN_CONC, mat_idx=M_CONC, skip_bottom=False)
     for dz in (-13.80, -6.90, 0.0, +6.90, +13.80):
         add_box_g(bm, (0.0, -0.80, dz), (4.80, 0.88, 0.42), UV_BR_CLEAN_CONC, M_CONC)
+    # QA-V0217-P2-03: Solid weathered concrete end-abutment headwall & bearing-seat diaphragms flush at Z = +-17.25 m
+    # Seals the hollow twin-girder gap cleanly at terminal bank ends while middle joins read as authentic expansion diaphragms!
+    for end_sign in (-1.0, +1.0):
+        z_end_c = end_sign * (span_l * 0.5 - 0.31)
+        add_box_g(bm, (0.0, -0.96, z_end_c), (7.48, 1.24, 0.62), UV_BR_CLEAN_CONC, M_CONC, skip_bottom=False)
+        add_box_g(bm, (0.0, -1.72, z_end_c), (6.20, 0.34, 0.56), UV_BR_MOSS_CONC, M_CONC, skip_bottom=False)
 
     # 3. Authentic Mapillary s06_opp.png Olive-Tan Concrete Pillared Railings + Dual Horizontal Rail Pipes + Balusters!
     # 10 rhythmic bays across 34.50 m -> 11 main chamfered concrete posts per side (spaced every 3.45 m)
@@ -1164,10 +1170,12 @@ def build_05_hero_langa_bridge_portal() -> dict:
     y_arch_peak = 8.35
     z_half = 0.38
 
-    # 1. Twin Chamfered Concrete Abutment Plinths + Painted Blue-Grey Steel Lattice-Box Columns
+    # 1. Twin Chamfered Concrete Abutment Plinths + Deep Footing Skirts (Y = -1.80..1.10 m, QA-V0217-P2-03)
     for side in (-1.0, +1.0):
         px = side * plinth_x
         add_box_g(bm, (px, y_plinth_top * 0.5, 0.0), (1.00, y_plinth_top, 1.32), UV_ROOF_OLIVE_CONC, M_CONC, skip_bottom=True)
+        # Stepped below-grade concrete footing skirt descending to Y = -1.80 m (inner face |X| = 7.62 m > 7.50 m clear!)
+        add_box_g(bm, (px, -0.90, 0.0), (1.16, 1.80, 1.48), UV_ROOF_OLIVE_CONC, M_CONC, skip_bottom=False)
         add_box_g(bm, (px, y_plinth_top + 0.04, 0.0), (0.82, 0.08, 1.10), UV_QCVN_GALV_STEEL, M_DARK)
 
         # Twin vertical steel box-column chords (at X = px +- 0.25, Z = +-0.38) strictly outside |X| >= 7.85m!
@@ -1654,19 +1662,30 @@ def render_qa_contact_sheet(out_png: str) -> None:
 # ===========================================================================
 def main() -> int:
     print("=== BUILDING STAGE 16 (v0.2.17 — seg_03_ql20_langa Km 02: Cau La Nga & Lang Be Ho Tri An) (+6 GLBs) ===")
-    results = [
-        build_01_hero_langa_floating_raft_house(),
-        build_02_kit_vn_langa_raft_cluster_3u(),
-        build_03_hero_langa_fishing_boat(),
-        build_04_kit_vn_langa_old_bridge_span(),
-        build_05_hero_langa_bridge_portal(),
-        build_06_hero_langa_viewpoint_rest_pavilion(),
+    only_set = None
+    for idx, arg in enumerate(sys.argv):
+        if arg == "--only" and idx + 1 < len(sys.argv):
+            only_set = {tok.strip().lower() for tok in sys.argv[idx + 1].split(",") if tok.strip()}
+        elif arg.startswith("--only="):
+            only_set = {tok.strip().lower() for tok in arg.split("=", 1)[1].split(",") if tok.strip()}
+
+    builders = [
+        ("raft_house", build_01_hero_langa_floating_raft_house),
+        ("raft_cluster", build_02_kit_vn_langa_raft_cluster_3u),
+        ("boat", build_03_hero_langa_fishing_boat),
+        ("old_bridge", build_04_kit_vn_langa_old_bridge_span),
+        ("portal", build_05_hero_langa_bridge_portal),
+        ("pavilion", build_06_hero_langa_viewpoint_rest_pavilion),
     ]
+    results = []
+    for key, fn in builders:
+        if only_set is None or key in only_set:
+            results.append(fn())
     tku.clear_blender_scene()
 
     tot_tris = sum(r["tris"] for r in results)
     tot_kb = sum(r["bytes"] for r in results) / 1024.0
-    print(f"\n=== STAGE 16 SUMMARY: 6/6 GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
+    print(f"\n=== STAGE 16 SUMMARY: {len(results)}/{len(builders)} GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
     for r in results:
         ax, ay, az = r["aabb"]["x"], r["aabb"]["y"], r["aabb"]["z"]
         print(
@@ -1675,7 +1694,7 @@ def main() -> int:
             f"X={ax} Y={ay} Z={az} | COLOR_0={r['color_0_luma']}"
         )
 
-    if "--skip-qa-render" not in sys.argv:
+    if "--skip-qa-render" not in sys.argv and only_set is None:
         render_qa_contact_sheet(QA_SHEET_PATH)
 
     return 0

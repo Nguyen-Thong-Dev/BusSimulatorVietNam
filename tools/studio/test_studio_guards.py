@@ -1435,11 +1435,12 @@ def main() -> int:
         f"total={len(avail['all'])} in_t={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_t} in_m={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_m}",
     )
     check(
-        "CI Runner (Rev 6.5): 34th suite test_v0218_engine_realism_rev65.gd registered & impact-mapped for map/env/shader",
-        len(avail["all"]) == 34
+        "CI Runner (Rev 6.5): 34th+35th suites registered & impact-mapped for map/env/shader",
+        len(avail["all"]) == 35
         and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_map
         and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_env
-        and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_sh,
+        and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_sh
+        and "tests/domains/test_seg03_km03_dabachong.gd" in avail["all"],
         f"total={len(avail['all'])} map={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_map} env={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_env} sh={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_sh}",
     )
 

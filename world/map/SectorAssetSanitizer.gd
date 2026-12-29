@@ -26,7 +26,7 @@ const SNAP_INCLUDE_CONTAINS: PackedStringArray = [
 const SNAP_EXACT_LAMPS: PackedStringArray = [
 	"prop_vn_lamp_single_curved", "prop_vn_lamp_y_arm", "street_lamp",
 ]
-const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "bark", "bamboo"]
+const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "bark", "bamboo"]
 
 
 static func _dem_is_ready(dem: RefCounted) -> bool:

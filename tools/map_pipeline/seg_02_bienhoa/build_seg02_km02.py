@@ -1254,7 +1254,7 @@ def build_buildings(
         px, pz = cor.xz(float(sv), lat_w)
         tv = 0.91 + 0.13 * ((idx * 31) % 10) / 9.0
         try_add_bldg(
-            "kit_toe3_kcn_factory_wall_gate", px, pz, yaw_face_nw_at(float(sv)), belt=1,
+            "kit_toe3_kcn_factory_wall_gate", px, pz, yaw_face_nw_at(float(sv)), belt=2,
             tint_rgb=[tv, clamp(tv + 0.01, 0.90, 1.05), clamp(tv + 0.02, 0.90, 1.05)],
             min_road_gap=2.4, pad_bldg=0.8,
         )
@@ -1491,6 +1491,7 @@ def build_foliage(
             "tint_rgb": tint,
             "s_m": r2(s_m),
             "lateral_m": r2(lat_m),
+            "belt": 1 if abs(lat_m) < 40.0 else 2,
         })
         placed_pts.append((x, z, min_tree_gap * 0.85))
         return True

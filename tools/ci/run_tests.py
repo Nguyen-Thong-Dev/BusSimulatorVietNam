@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.18 34th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.19 35th suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -62,6 +62,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg03_km01_kiemtan.gd",
     "tests/domains/test_seg03_km02_langa.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
+    "tests/domains/test_seg03_km03_dabachong.gd",
 )
 
 SUITE_LABELS = {
@@ -99,6 +100,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg03_km01_kiemtan.gd": "Domain: v0.2.16 seg_03_ql20_langa Km 01 QL.20 Rung Cao Su -> Pho Cho Kiem Tan",
     "tests/domains/test_seg03_km02_langa.gd": "Domain: v0.2.17 seg_03_ql20_langa Km 02 Pho Cho La Nga -> Cau La Nga & Lang Be Ho Tri An",
     "tests/domains/test_v0218_engine_realism_rev65.gd": "Domain: v0.2.18 ADR-0008 Rev 6.5 Engine-Enforced Realism, Foliage Shader & Look-Dev Gate",
+    "tests/domains/test_seg03_km03_dabachong.gd": "Domain: v0.2.19 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan + 5/5 P2 Guards",
 }
 
 MAP_SCALING_SUITES = (
@@ -117,6 +119,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg03_km01_kiemtan.gd",
     "tests/domains/test_seg03_km02_langa.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
+    "tests/domains/test_seg03_km03_dabachong.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

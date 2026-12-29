@@ -18981,7 +18981,7 @@
       "yaw_rad": 2.33,
       "s_m": 5238.0,
       "lateral_m": 82.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "scale": [
         1.0,
@@ -19077,7 +19077,7 @@
       "yaw_rad": -0.8116,
       "s_m": 5278.0,
       "lateral_m": 82.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "scale": [
         1.0,
@@ -19197,7 +19197,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5322.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.92,
@@ -19216,7 +19216,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5372.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.02,
@@ -19235,7 +19235,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5424.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.98,
@@ -19254,7 +19254,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5478.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.93,
@@ -19273,7 +19273,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5532.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.04,
@@ -19292,7 +19292,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5604.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.99,
@@ -19311,7 +19311,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5668.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.95,
@@ -19330,7 +19330,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5722.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.05,
@@ -19349,7 +19349,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5776.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.01,
@@ -19368,7 +19368,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5862.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.96,
@@ -19387,7 +19387,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5920.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.92,
@@ -19406,7 +19406,7 @@
       "yaw_rad": -2.3824,
       "s_m": 5980.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.02,
@@ -19425,7 +19425,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6040.0,
       "lateral_m": 62.2,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.98,
@@ -19444,7 +19444,7 @@
       "yaw_rad": 0.7592,
       "s_m": 5410.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.92,
@@ -19463,7 +19463,7 @@
       "yaw_rad": 0.7592,
       "s_m": 5505.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.94,
@@ -19482,7 +19482,7 @@
       "yaw_rad": 0.7592,
       "s_m": 5645.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.96,
@@ -19501,7 +19501,7 @@
       "yaw_rad": 0.7592,
       "s_m": 5770.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.98,
@@ -19520,7 +19520,7 @@
       "yaw_rad": 0.7592,
       "s_m": 5895.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.99,
@@ -19539,7 +19539,7 @@
       "yaw_rad": 0.7592,
       "s_m": 6005.0,
       "lateral_m": -73.0,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.01,
@@ -23232,7 +23232,7 @@
       "yaw_rad": -2.3823,
       "s_m": 6232.0,
       "lateral_m": 62.6,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.92,
@@ -23251,7 +23251,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6304.0,
       "lateral_m": 62.6,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.94,
@@ -23270,7 +23270,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6376.0,
       "lateral_m": 62.6,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.95,
@@ -23289,7 +23289,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6448.0,
       "lateral_m": 62.57,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.97,
@@ -23308,7 +23308,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6520.0,
       "lateral_m": 62.44,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.98,
@@ -23327,7 +23327,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6592.0,
       "lateral_m": 62.23,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.0,
@@ -23346,7 +23346,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6664.0,
       "lateral_m": 61.96,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.01,
@@ -23365,7 +23365,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6736.0,
       "lateral_m": 61.66,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.03,
@@ -23384,7 +23384,7 @@
       "yaw_rad": -2.3824,
       "s_m": 6808.0,
       "lateral_m": 61.35,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.04,
@@ -23403,7 +23403,7 @@
       "yaw_rad": -2.3822,
       "s_m": 6880.0,
       "lateral_m": 61.07,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.91,
@@ -23422,7 +23422,7 @@
       "yaw_rad": -2.3763,
       "s_m": 6952.0,
       "lateral_m": 60.83,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.92,
@@ -23441,7 +23441,7 @@
       "yaw_rad": -2.3753,
       "s_m": 7024.0,
       "lateral_m": 60.67,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.94,
@@ -23460,7 +23460,7 @@
       "yaw_rad": -2.3753,
       "s_m": 7096.0,
       "lateral_m": 60.6,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.95,
@@ -23479,7 +23479,7 @@
       "yaw_rad": -2.3773,
       "s_m": 7168.01,
       "lateral_m": 60.53,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.97,
@@ -23498,7 +23498,7 @@
       "yaw_rad": -2.3841,
       "s_m": 7240.0,
       "lateral_m": 60.3,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.98,
@@ -23517,7 +23517,7 @@
       "yaw_rad": -2.2909,
       "s_m": 7384.0,
       "lateral_m": 59.54,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.01,
@@ -23536,7 +23536,7 @@
       "yaw_rad": -2.224,
       "s_m": 7455.98,
       "lateral_m": 59.05,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.03,
@@ -23555,7 +23555,7 @@
       "yaw_rad": -2.1687,
       "s_m": 7528.04,
       "lateral_m": 58.54,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         1.04,
@@ -23574,7 +23574,7 @@
       "yaw_rad": -2.1051,
       "s_m": 7600.03,
       "lateral_m": 58.04,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.91,
@@ -23593,7 +23593,7 @@
       "yaw_rad": -1.9794,
       "s_m": 7744.01,
       "lateral_m": 57.15,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.94,
@@ -23612,7 +23612,7 @@
       "yaw_rad": -1.9302,
       "s_m": 7816.07,
       "lateral_m": 56.84,
-      "belt": 1,
+      "belt": 2,
       "use_detail_normal": true,
       "tint_rgb": [
         0.95,
@@ -30968,7 +30968,8 @@
         0.89
       ],
       "s_m": 5295.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -30992,7 +30993,8 @@
         0.79
       ],
       "s_m": 5311.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31016,7 +31018,8 @@
         0.82
       ],
       "s_m": 5327.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31040,7 +31043,8 @@
         0.83
       ],
       "s_m": 5343.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31064,7 +31068,8 @@
         0.87
       ],
       "s_m": 5359.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31088,7 +31093,8 @@
         0.76
       ],
       "s_m": 5375.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31112,7 +31118,8 @@
         0.88
       ],
       "s_m": 5391.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31136,7 +31143,8 @@
         0.9
       ],
       "s_m": 5407.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31160,7 +31168,8 @@
         0.78
       ],
       "s_m": 5423.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31184,7 +31193,8 @@
         0.81
       ],
       "s_m": 5439.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31208,7 +31218,8 @@
         0.87
       ],
       "s_m": 5455.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31232,7 +31243,8 @@
         0.81
       ],
       "s_m": 5487.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31256,7 +31268,8 @@
         0.8
       ],
       "s_m": 5503.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31280,7 +31293,8 @@
         0.85
       ],
       "s_m": 5519.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31304,7 +31318,8 @@
         0.86
       ],
       "s_m": 5535.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31328,7 +31343,8 @@
         0.92
       ],
       "s_m": 5551.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -31352,7 +31368,8 @@
         0.82
       ],
       "s_m": 5567.0,
-      "lateral_m": 41.0
+      "lateral_m": 41.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -31376,7 +31393,8 @@
         0.82
       ],
       "s_m": 5583.0,
-      "lateral_m": 41.0
+      "lateral_m": 41.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -31400,7 +31418,8 @@
         0.76
       ],
       "s_m": 5599.0,
-      "lateral_m": 41.0
+      "lateral_m": 41.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31424,7 +31443,8 @@
         0.83
       ],
       "s_m": 5615.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31448,7 +31468,8 @@
         0.81
       ],
       "s_m": 5631.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31472,7 +31493,8 @@
         0.82
       ],
       "s_m": 5647.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31496,7 +31518,8 @@
         0.82
       ],
       "s_m": 5663.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31520,7 +31543,8 @@
         0.83
       ],
       "s_m": 5679.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31544,7 +31568,8 @@
         0.8
       ],
       "s_m": 5695.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31568,7 +31593,8 @@
         0.8
       ],
       "s_m": 5711.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31592,7 +31618,8 @@
         0.86
       ],
       "s_m": 5727.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31616,7 +31643,8 @@
         0.87
       ],
       "s_m": 5743.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31640,7 +31668,8 @@
         0.83
       ],
       "s_m": 5759.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31664,7 +31693,8 @@
         0.89
       ],
       "s_m": 5775.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31688,7 +31718,8 @@
         0.85
       ],
       "s_m": 5791.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31712,7 +31743,8 @@
         0.89
       ],
       "s_m": 5807.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31736,7 +31768,8 @@
         0.79
       ],
       "s_m": 5823.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31760,7 +31793,8 @@
         0.85
       ],
       "s_m": 5839.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31784,7 +31818,8 @@
         0.85
       ],
       "s_m": 5855.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31808,7 +31843,8 @@
         0.86
       ],
       "s_m": 5871.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31832,7 +31868,8 @@
         0.87
       ],
       "s_m": 5887.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31856,7 +31893,8 @@
         0.85
       ],
       "s_m": 5919.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31880,7 +31918,8 @@
         0.87
       ],
       "s_m": 5935.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31904,7 +31943,8 @@
         0.9
       ],
       "s_m": 5951.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31928,7 +31968,8 @@
         0.79
       ],
       "s_m": 5967.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31952,7 +31993,8 @@
         0.9
       ],
       "s_m": 5983.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -31976,7 +32018,8 @@
         0.84
       ],
       "s_m": 5999.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32000,7 +32043,8 @@
         0.86
       ],
       "s_m": 6015.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32024,7 +32068,8 @@
         0.77
       ],
       "s_m": 6031.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32048,7 +32093,8 @@
         0.88
       ],
       "s_m": 6047.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32072,7 +32118,8 @@
         0.84
       ],
       "s_m": 6063.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32096,7 +32143,8 @@
         0.8
       ],
       "s_m": 6079.0,
-      "lateral_m": 41.2
+      "lateral_m": 41.2,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32144,7 +32192,8 @@
         0.84
       ],
       "s_m": 5245.2,
-      "lateral_m": 68.0
+      "lateral_m": 68.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32168,7 +32217,8 @@
         0.85
       ],
       "s_m": 5270.8,
-      "lateral_m": 68.0
+      "lateral_m": 68.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32192,7 +32242,8 @@
         0.8
       ],
       "s_m": 5245.2,
-      "lateral_m": 84.0
+      "lateral_m": 84.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32216,7 +32267,8 @@
         0.86
       ],
       "s_m": 5270.8,
-      "lateral_m": 84.0
+      "lateral_m": 84.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32240,7 +32292,8 @@
         0.8
       ],
       "s_m": 5245.2,
-      "lateral_m": 100.0
+      "lateral_m": 100.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32264,7 +32317,8 @@
         0.85
       ],
       "s_m": 5270.8,
-      "lateral_m": 100.0
+      "lateral_m": 100.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32288,7 +32342,8 @@
         0.88
       ],
       "s_m": 5245.2,
-      "lateral_m": 116.0
+      "lateral_m": 116.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32312,7 +32367,8 @@
         0.86
       ],
       "s_m": 5270.8,
-      "lateral_m": 116.0
+      "lateral_m": 116.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32336,7 +32392,8 @@
         0.9
       ],
       "s_m": 5245.2,
-      "lateral_m": 132.0
+      "lateral_m": 132.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32360,7 +32417,8 @@
         0.86
       ],
       "s_m": 5270.8,
-      "lateral_m": 132.0
+      "lateral_m": 132.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32384,7 +32442,8 @@
         0.81
       ],
       "s_m": 5245.2,
-      "lateral_m": 148.0
+      "lateral_m": 148.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32408,7 +32467,8 @@
         0.87
       ],
       "s_m": 5270.8,
-      "lateral_m": 148.0
+      "lateral_m": 148.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32432,7 +32492,8 @@
         0.82
       ],
       "s_m": 5245.2,
-      "lateral_m": 164.0
+      "lateral_m": 164.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32456,7 +32517,8 @@
         0.87
       ],
       "s_m": 5270.8,
-      "lateral_m": 164.0
+      "lateral_m": 164.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32480,7 +32542,8 @@
         0.78
       ],
       "s_m": 5245.2,
-      "lateral_m": 180.0
+      "lateral_m": 180.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -32504,7 +32567,8 @@
         0.82
       ],
       "s_m": 5270.8,
-      "lateral_m": 180.0
+      "lateral_m": 180.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32528,7 +32592,8 @@
         0.78
       ],
       "s_m": 5240.5,
-      "lateral_m": 110.0
+      "lateral_m": 110.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32552,7 +32617,8 @@
         0.81
       ],
       "s_m": 5275.5,
-      "lateral_m": 110.0
+      "lateral_m": 110.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32576,7 +32642,8 @@
         0.77
       ],
       "s_m": 5240.5,
-      "lateral_m": 126.0
+      "lateral_m": 126.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32600,7 +32667,8 @@
         0.87
       ],
       "s_m": 5275.5,
-      "lateral_m": 126.0
+      "lateral_m": 126.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32624,7 +32692,8 @@
         0.8
       ],
       "s_m": 5240.5,
-      "lateral_m": 144.0
+      "lateral_m": 144.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32648,7 +32717,8 @@
         0.82
       ],
       "s_m": 5275.5,
-      "lateral_m": 144.0
+      "lateral_m": 144.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32672,7 +32742,8 @@
         0.78
       ],
       "s_m": 5240.5,
-      "lateral_m": 160.0
+      "lateral_m": 160.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32696,7 +32767,8 @@
         0.78
       ],
       "s_m": 5275.5,
-      "lateral_m": 160.0
+      "lateral_m": 160.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32720,7 +32792,8 @@
         0.78
       ],
       "s_m": 5240.5,
-      "lateral_m": 176.0
+      "lateral_m": 176.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -32744,7 +32817,8 @@
         0.86
       ],
       "s_m": 5275.5,
-      "lateral_m": 176.0
+      "lateral_m": 176.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -32768,7 +32842,8 @@
         0.84
       ],
       "s_m": 5235.0,
-      "lateral_m": 152.0
+      "lateral_m": 152.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -32792,7 +32867,8 @@
         0.79
       ],
       "s_m": 5281.0,
-      "lateral_m": 152.0
+      "lateral_m": 152.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -32816,7 +32892,8 @@
         0.79
       ],
       "s_m": 5235.0,
-      "lateral_m": 190.0
+      "lateral_m": 190.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -32840,7 +32917,8 @@
         0.85
       ],
       "s_m": 5281.0,
-      "lateral_m": 190.0
+      "lateral_m": 190.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32864,7 +32942,8 @@
         0.78
       ],
       "s_m": 5245.4,
-      "lateral_m": 74.0
+      "lateral_m": 74.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32888,7 +32967,8 @@
         0.84
       ],
       "s_m": 5270.6,
-      "lateral_m": 74.0
+      "lateral_m": 74.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32912,7 +32992,8 @@
         0.81
       ],
       "s_m": 5245.4,
-      "lateral_m": 96.0
+      "lateral_m": 96.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32936,7 +33017,8 @@
         0.85
       ],
       "s_m": 5270.6,
-      "lateral_m": 96.0
+      "lateral_m": 96.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32960,7 +33042,8 @@
         0.9
       ],
       "s_m": 5245.4,
-      "lateral_m": 140.0
+      "lateral_m": 140.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -32984,7 +33067,8 @@
         0.81
       ],
       "s_m": 5270.6,
-      "lateral_m": 140.0
+      "lateral_m": 140.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_royal_palm",
@@ -33104,7 +33188,8 @@
         0.8
       ],
       "s_m": 5380.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33128,7 +33213,8 @@
         0.86
       ],
       "s_m": 5402.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33152,7 +33238,8 @@
         0.78
       ],
       "s_m": 5424.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33176,7 +33263,8 @@
         0.86
       ],
       "s_m": 5446.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33200,7 +33288,8 @@
         0.8
       ],
       "s_m": 5468.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33224,7 +33313,8 @@
         0.87
       ],
       "s_m": 5490.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33248,7 +33338,8 @@
         0.79
       ],
       "s_m": 5512.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33272,7 +33363,8 @@
         0.8
       ],
       "s_m": 5534.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33296,7 +33388,8 @@
         0.78
       ],
       "s_m": 5556.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33320,7 +33413,8 @@
         0.79
       ],
       "s_m": 5578.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33344,7 +33438,8 @@
         0.79
       ],
       "s_m": 5600.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33368,7 +33463,8 @@
         0.91
       ],
       "s_m": 5622.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33392,7 +33488,8 @@
         0.8
       ],
       "s_m": 5644.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33416,7 +33513,8 @@
         0.8
       ],
       "s_m": 5666.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33440,7 +33538,8 @@
         0.83
       ],
       "s_m": 5688.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33464,7 +33563,8 @@
         0.87
       ],
       "s_m": 5710.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33488,7 +33588,8 @@
         0.83
       ],
       "s_m": 5732.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33512,7 +33613,8 @@
         0.86
       ],
       "s_m": 5754.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33536,7 +33638,8 @@
         0.89
       ],
       "s_m": 5776.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33560,7 +33663,8 @@
         0.86
       ],
       "s_m": 5798.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33584,7 +33688,8 @@
         0.89
       ],
       "s_m": 5820.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33608,7 +33713,8 @@
         0.82
       ],
       "s_m": 5842.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33632,7 +33738,8 @@
         0.85
       ],
       "s_m": 5864.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33656,7 +33763,8 @@
         0.79
       ],
       "s_m": 5886.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33680,7 +33788,8 @@
         0.79
       ],
       "s_m": 5908.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33704,7 +33813,8 @@
         0.82
       ],
       "s_m": 5930.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33728,7 +33838,8 @@
         0.82
       ],
       "s_m": 5952.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33752,7 +33863,8 @@
         0.87
       ],
       "s_m": 5974.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -33776,7 +33888,8 @@
         0.91
       ],
       "s_m": 5996.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33800,7 +33913,8 @@
         0.79
       ],
       "s_m": 6018.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_terminalia_canopy",
@@ -33824,7 +33938,8 @@
         0.88
       ],
       "s_m": 6040.0,
-      "lateral_m": -49.8
+      "lateral_m": -49.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33848,7 +33963,8 @@
         0.78
       ],
       "s_m": 6064.8,
-      "lateral_m": -78.0
+      "lateral_m": -78.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33872,7 +33988,8 @@
         0.83
       ],
       "s_m": 6045.2,
-      "lateral_m": -94.0
+      "lateral_m": -94.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33896,7 +34013,8 @@
         0.92
       ],
       "s_m": 6064.8,
-      "lateral_m": -94.0
+      "lateral_m": -94.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33920,7 +34038,8 @@
         0.77
       ],
       "s_m": 6045.2,
-      "lateral_m": -110.0
+      "lateral_m": -110.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33944,7 +34063,8 @@
         0.79
       ],
       "s_m": 6064.8,
-      "lateral_m": -110.0
+      "lateral_m": -110.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33968,7 +34088,8 @@
         0.77
       ],
       "s_m": 6045.2,
-      "lateral_m": -126.0
+      "lateral_m": -126.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -33992,7 +34113,8 @@
         0.89
       ],
       "s_m": 6064.8,
-      "lateral_m": -126.0
+      "lateral_m": -126.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34016,7 +34138,8 @@
         0.89
       ],
       "s_m": 6064.8,
-      "lateral_m": -142.0
+      "lateral_m": -142.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34040,7 +34163,8 @@
         0.82
       ],
       "s_m": 6045.2,
-      "lateral_m": -158.0
+      "lateral_m": -158.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34064,7 +34188,8 @@
         0.83
       ],
       "s_m": 6064.8,
-      "lateral_m": -158.0
+      "lateral_m": -158.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34088,7 +34213,8 @@
         0.78
       ],
       "s_m": 6045.2,
-      "lateral_m": -174.0
+      "lateral_m": -174.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34112,7 +34238,8 @@
         0.86
       ],
       "s_m": 6064.8,
-      "lateral_m": -174.0
+      "lateral_m": -174.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34136,7 +34263,8 @@
         0.82
       ],
       "s_m": 6045.2,
-      "lateral_m": -190.0
+      "lateral_m": -190.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34160,7 +34288,8 @@
         0.86
       ],
       "s_m": 6064.8,
-      "lateral_m": -190.0
+      "lateral_m": -190.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34184,7 +34313,8 @@
         0.9
       ],
       "s_m": 6045.2,
-      "lateral_m": -206.0
+      "lateral_m": -206.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_spherical_canopy",
@@ -34208,7 +34338,8 @@
         0.91
       ],
       "s_m": 6064.8,
-      "lateral_m": -206.0
+      "lateral_m": -206.0,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34232,7 +34363,8 @@
         0.85
       ],
       "s_m": 5318.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34256,7 +34388,8 @@
         0.85
       ],
       "s_m": 5430.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34280,7 +34413,8 @@
         0.82
       ],
       "s_m": 5542.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34304,7 +34438,8 @@
         0.84
       ],
       "s_m": 5654.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34328,7 +34463,8 @@
         0.84
       ],
       "s_m": 5766.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34352,7 +34488,8 @@
         0.85
       ],
       "s_m": 5878.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34376,7 +34513,8 @@
         0.81
       ],
       "s_m": 5906.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34400,7 +34538,8 @@
         0.88
       ],
       "s_m": 5990.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34424,7 +34563,8 @@
         0.84
       ],
       "s_m": 5390.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34448,7 +34588,8 @@
         0.85
       ],
       "s_m": 5458.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34472,7 +34613,8 @@
         0.85
       ],
       "s_m": 5526.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34496,7 +34638,8 @@
         0.87
       ],
       "s_m": 5696.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34520,7 +34663,8 @@
         0.87
       ],
       "s_m": 5764.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34544,7 +34688,8 @@
         0.84
       ],
       "s_m": 5832.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_highway_hedge",
@@ -34568,7 +34713,8 @@
         0.83
       ],
       "s_m": 5900.0,
-      "lateral_m": -50.8
+      "lateral_m": -50.8,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_bougainvillea",
@@ -34616,7 +34762,8 @@
         0.89
       ],
       "s_m": 5270.0,
-      "lateral_m": -118.0
+      "lateral_m": -118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34640,7 +34787,8 @@
         0.78
       ],
       "s_m": 5345.0,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34664,7 +34812,8 @@
         0.91
       ],
       "s_m": 5720.0,
-      "lateral_m": -118.0
+      "lateral_m": -118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34688,7 +34837,8 @@
         0.9
       ],
       "s_m": 6020.0,
-      "lateral_m": -118.0
+      "lateral_m": -118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34712,7 +34862,8 @@
         0.83
       ],
       "s_m": 6095.0,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34736,7 +34887,8 @@
         0.89
       ],
       "s_m": 5345.0,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34760,7 +34912,8 @@
         0.84
       ],
       "s_m": 5420.0,
-      "lateral_m": 118.0
+      "lateral_m": 118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34784,7 +34937,8 @@
         0.85
       ],
       "s_m": 5720.0,
-      "lateral_m": 118.0
+      "lateral_m": 118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34808,7 +34962,8 @@
         0.81
       ],
       "s_m": 5870.0,
-      "lateral_m": 118.0
+      "lateral_m": 118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34832,7 +34987,8 @@
         0.76
       ],
       "s_m": 6020.0,
-      "lateral_m": 118.0
+      "lateral_m": 118.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -34856,7 +35012,8 @@
         0.89
       ],
       "s_m": 6095.0,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -38384,7 +38541,8 @@
         0.78
       ],
       "s_m": 6110.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38408,7 +38566,8 @@
         0.87
       ],
       "s_m": 6132.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38432,7 +38591,8 @@
         0.82
       ],
       "s_m": 6154.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38456,7 +38616,8 @@
         0.76
       ],
       "s_m": 6176.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38480,7 +38641,8 @@
         0.83
       ],
       "s_m": 6198.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38504,7 +38666,8 @@
         0.82
       ],
       "s_m": 6220.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38528,7 +38691,8 @@
         0.79
       ],
       "s_m": 6242.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38552,7 +38716,8 @@
         0.86
       ],
       "s_m": 6264.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38576,7 +38741,8 @@
         0.82
       ],
       "s_m": 6286.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38600,7 +38766,8 @@
         0.84
       ],
       "s_m": 6308.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38624,7 +38791,8 @@
         0.85
       ],
       "s_m": 6330.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38648,7 +38816,8 @@
         0.87
       ],
       "s_m": 6352.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38672,7 +38841,8 @@
         0.78
       ],
       "s_m": 6374.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38696,7 +38866,8 @@
         0.83
       ],
       "s_m": 6396.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38720,7 +38891,8 @@
         0.83
       ],
       "s_m": 6418.0,
-      "lateral_m": 40.8
+      "lateral_m": 40.8,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38744,7 +38916,8 @@
         0.8
       ],
       "s_m": 6440.0,
-      "lateral_m": 40.78
+      "lateral_m": 40.78,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38768,7 +38941,8 @@
         0.84
       ],
       "s_m": 6462.0,
-      "lateral_m": 40.76
+      "lateral_m": 40.76,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38792,7 +38966,8 @@
         0.83
       ],
       "s_m": 6484.0,
-      "lateral_m": 40.72
+      "lateral_m": 40.72,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38816,7 +38991,8 @@
         0.84
       ],
       "s_m": 6506.0,
-      "lateral_m": 40.68
+      "lateral_m": 40.68,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38840,7 +39016,8 @@
         0.87
       ],
       "s_m": 6528.0,
-      "lateral_m": 40.62
+      "lateral_m": 40.62,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38864,7 +39041,8 @@
         0.78
       ],
       "s_m": 6550.0,
-      "lateral_m": 40.56
+      "lateral_m": 40.56,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38888,7 +39066,8 @@
         0.82
       ],
       "s_m": 6572.0,
-      "lateral_m": 40.5
+      "lateral_m": 40.5,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38912,7 +39091,8 @@
         0.79
       ],
       "s_m": 6594.0,
-      "lateral_m": 40.42
+      "lateral_m": 40.42,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38936,7 +39116,8 @@
         0.77
       ],
       "s_m": 6616.0,
-      "lateral_m": 40.35
+      "lateral_m": 40.35,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38960,7 +39141,8 @@
         0.83
       ],
       "s_m": 6638.0,
-      "lateral_m": 40.26
+      "lateral_m": 40.26,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -38984,7 +39166,8 @@
         0.84
       ],
       "s_m": 6660.0,
-      "lateral_m": 40.18
+      "lateral_m": 40.18,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -39008,7 +39191,8 @@
         0.86
       ],
       "s_m": 6682.0,
-      "lateral_m": 40.09
+      "lateral_m": 40.09,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -39032,7 +39216,8 @@
         0.79
       ],
       "s_m": 6704.0,
-      "lateral_m": 40.0
+      "lateral_m": 40.0,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40448,7 +40633,8 @@
         0.81
       ],
       "s_m": 7921.55,
-      "lateral_m": -51.91
+      "lateral_m": -51.91,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40472,7 +40658,8 @@
         0.78
       ],
       "s_m": 7913.48,
-      "lateral_m": -41.83
+      "lateral_m": -41.83,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40496,7 +40683,8 @@
         0.88
       ],
       "s_m": 7905.24,
-      "lateral_m": -44.71
+      "lateral_m": -44.71,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40520,7 +40708,8 @@
         0.81
       ],
       "s_m": 7897.09,
-      "lateral_m": -41.55
+      "lateral_m": -41.55,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40568,7 +40757,8 @@
         0.79
       ],
       "s_m": 7913.11,
-      "lateral_m": -71.82
+      "lateral_m": -71.82,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_ashoka_columnar",
@@ -40592,7 +40782,8 @@
         0.86
       ],
       "s_m": 7900.54,
-      "lateral_m": -73.63
+      "lateral_m": -73.63,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40640,7 +40831,8 @@
         0.78
       ],
       "s_m": 7957.39,
-      "lateral_m": 42.14
+      "lateral_m": 42.14,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40664,7 +40856,8 @@
         0.78
       ],
       "s_m": 7957.1,
-      "lateral_m": 62.14
+      "lateral_m": 62.14,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40688,7 +40881,8 @@
         0.86
       ],
       "s_m": 7964.57,
-      "lateral_m": 66.28
+      "lateral_m": 66.28,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40712,7 +40906,8 @@
         0.87
       ],
       "s_m": 7974.08,
-      "lateral_m": 58.55
+      "lateral_m": 58.55,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -40736,7 +40931,8 @@
         0.91
       ],
       "s_m": 7962.46,
-      "lateral_m": 74.24
+      "lateral_m": 74.24,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -40760,7 +40956,8 @@
         0.87
       ],
       "s_m": 7975.62,
-      "lateral_m": 72.61
+      "lateral_m": 72.61,
+      "belt": 2
     },
     {
       "asset": "tree_vn_toe3_frangipani_verge",
@@ -40784,7 +40981,8 @@
         0.87
       ],
       "s_m": 7985.21,
-      "lateral_m": 63.01
+      "lateral_m": 63.01,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40808,7 +41006,8 @@
         0.76
       ],
       "s_m": 7922.48,
-      "lateral_m": 60.09
+      "lateral_m": 60.09,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40832,7 +41031,8 @@
         0.88
       ],
       "s_m": 7922.56,
-      "lateral_m": 70.09
+      "lateral_m": 70.09,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40856,7 +41056,8 @@
         0.87
       ],
       "s_m": 7922.65,
-      "lateral_m": 82.09
+      "lateral_m": 82.09,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40880,7 +41081,8 @@
         0.86
       ],
       "s_m": 7922.75,
-      "lateral_m": 94.08
+      "lateral_m": 94.08,
+      "belt": 2
     },
     {
       "asset": "shrub_vn_toe3_conical_topiary",
@@ -40904,7 +41106,8 @@
         0.88
       ],
       "s_m": 7914.72,
-      "lateral_m": 60.17
+      "lateral_m": 60.17,
+      "belt": 2
     },
     {
       "asset": "tree_vn_oil_shade",
@@ -40952,7 +41155,8 @@
         0.83
       ],
       "s_m": 6470.0,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -40976,7 +41180,8 @@
         0.9
       ],
       "s_m": 6565.0,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41000,7 +41205,8 @@
         0.78
       ],
       "s_m": 6660.0,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41024,7 +41230,8 @@
         0.8
       ],
       "s_m": 6850.0,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41048,7 +41255,8 @@
         0.86
       ],
       "s_m": 6944.99,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41072,7 +41280,8 @@
         0.78
       ],
       "s_m": 7040.0,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41096,7 +41305,8 @@
         0.87
       ],
       "s_m": 7135.0,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41120,7 +41330,8 @@
         0.83
       ],
       "s_m": 7514.95,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41144,7 +41355,8 @@
         0.83
       ],
       "s_m": 7610.03,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41168,7 +41380,8 @@
         0.77
       ],
       "s_m": 7705.17,
-      "lateral_m": -146.0
+      "lateral_m": -146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41192,7 +41405,8 @@
         0.85
       ],
       "s_m": 7799.88,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41216,7 +41430,8 @@
         0.8
       ],
       "s_m": 7989.93,
-      "lateral_m": -120.0
+      "lateral_m": -120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41240,7 +41455,8 @@
         0.77
       ],
       "s_m": 6470.0,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41264,7 +41480,8 @@
         0.88
       ],
       "s_m": 6565.0,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41288,7 +41505,8 @@
         0.8
       ],
       "s_m": 6660.0,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41312,7 +41530,8 @@
         0.77
       ],
       "s_m": 6850.0,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41336,7 +41555,8 @@
         0.83
       ],
       "s_m": 6945.01,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41360,7 +41580,8 @@
         0.8
       ],
       "s_m": 7040.0,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41384,7 +41605,8 @@
         0.87
       ],
       "s_m": 7135.0,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41408,7 +41630,8 @@
         0.82
       ],
       "s_m": 7324.75,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41432,7 +41655,8 @@
         0.9
       ],
       "s_m": 7515.05,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41456,7 +41680,8 @@
         0.77
       ],
       "s_m": 7609.97,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41480,7 +41705,8 @@
         0.9
       ],
       "s_m": 7704.83,
-      "lateral_m": 146.0
+      "lateral_m": 146.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41504,7 +41730,8 @@
         0.79
       ],
       "s_m": 7800.12,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -41528,7 +41755,8 @@
         0.83
       ],
       "s_m": 7990.01,
-      "lateral_m": 120.0
+      "lateral_m": 120.0,
+      "belt": 2
     },
     {
       "asset": "forest_vn_hill_grove",
@@ -44699,7 +44927,7 @@
       ],
       "s_m": 6395.86,
       "lateral_m": -47.26,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -44803,7 +45031,7 @@
       ],
       "s_m": 6617.78,
       "lateral_m": -43.55,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -44855,7 +45083,7 @@
       ],
       "s_m": 6784.77,
       "lateral_m": -52.34,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -44907,7 +45135,7 @@
       ],
       "s_m": 6897.29,
       "lateral_m": -46.55,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -44933,7 +45161,7 @@
       ],
       "s_m": 6947.69,
       "lateral_m": -41.62,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -44959,7 +45187,7 @@
       ],
       "s_m": 7006.8,
       "lateral_m": -43.59,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -45011,7 +45239,7 @@
       ],
       "s_m": 7115.89,
       "lateral_m": -41.39,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -45089,7 +45317,7 @@
       ],
       "s_m": 7284.87,
       "lateral_m": -50.31,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {
@@ -45193,7 +45421,7 @@
       ],
       "s_m": 7563.7,
       "lateral_m": -50.37,
-      "belt": 1,
+      "belt": 2,
       "rev62_tag": "v0210_belt23"
     },
     {

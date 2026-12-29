@@ -123,11 +123,11 @@ func _run_suite() -> void:
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
 		(
-			exp_txt.contains("short_version=\"0.2.18\"")
-			and exp_txt.contains("version=\"44\"")
-			and exp_txt.contains("version/name=\"0.2.18\"")
-			and exp_txt.contains("version/code=44")
-			and exp_txt.contains("BusSimulatorVietNam-0.2.18-arm64.apk")
+			exp_txt.contains("short_version=\"0.2.19\"")
+			and exp_txt.contains("version=\"45\"")
+			and exp_txt.contains("version/name=\"0.2.19\"")
+			and exp_txt.contains("version/code=45")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.19-arm64.apk")
 		)
 		or (
 			exp_txt.contains("short_version=\"0.2.17\"")
@@ -235,9 +235,9 @@ func _run_suite() -> void:
 		var rver: String = str(rt01_p.get("version", ""))
 		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		man_ok = (
-			(mbv == "0.2.18" or mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
-			and (rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
-			and (rmin == "0.2.18" or rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
+			(mbv == "0.2.19" or mbv == "0.2.18" or mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
+			and (rver == "0.2.19" or rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
+			and (rmin == "0.2.19" or rmin == "0.2.18" or rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -265,7 +265,7 @@ func _run_suite() -> void:
 	)
 	_check(
 		"Check 1: Version parity, 5-layer masks & v0.2.5/v0.2.14 GameConstants",
-		(cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
+		(cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 

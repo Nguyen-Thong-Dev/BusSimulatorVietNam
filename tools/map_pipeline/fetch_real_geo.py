@@ -224,6 +224,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_03_ql20_langa_km03": {
+        "title": "Seg 03 Km 03: QL.20 Da Ba Chong & TT. Dinh Quan (s=15900..17520m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.1815, 107.3405, 11.2040, 107.3600],
+        # Same route origin as seg_01 / seg_02 / seg_02b / seg_03_km01..02 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_15900",
+            "s_m": 15900.0,
+            "pos": [8181.071, 54.0, -11799.301],
+            "yaw_rad": -0.22,
+        },
+        # Real-world QL.20 trace: South granite-hill approach -> Da Ba Chong (11.19079, 107.34840) -> Cho & TT. Dinh Quan -> NE exit (~1.62 km)
+        "trace_start": [11.18650, 107.34590],
+        "trace_end": [11.19840, 107.35420],
+        "river_water_y_m": 34.0,
+        "bridge_clearance_m": 10.0,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

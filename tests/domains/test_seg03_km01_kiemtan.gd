@@ -124,7 +124,7 @@ func _audit_check_1_static(dc: Node, eb: Node) -> Array:
 	var p_in: Vector3 = _vec3_from_arr(c3_in.get("pos", [])); var p_2b: Vector3 = _vec3_from_arr(c2b_out.get("pos", []))
 	var out_nid: String = str(c3_out.get("node_id", ""))
 	var conn_ok: bool = (
-		str(c3_in.get("node_id", "")) == "n_ml_13000" and (out_nid == "n_ml_14380" or (out_nid == "n_ml_15900" and float(c3_out.get("s_m", 0.0)) >= 15895.0))
+		str(c3_in.get("node_id", "")) == "n_ml_13000" and (out_nid == "n_ml_14380" or (out_nid == "n_ml_15900" and float(c3_out.get("s_m", 0.0)) >= 15895.0) or (out_nid == "n_ml_17520" and float(c3_out.get("s_m", 0.0)) >= 17500.0))
 		and p_in.distance_to(p_2b) <= 0.01 and absf(p_in.y - p_2b.y) <= 0.001
 		and float(c3_out.get("s_m", 0.0)) >= 14375.0 and str(c3_out.get("profile", "")) == "ql20_2lane"
 		and absf(float(c3_out.get("width_m", 0.0)) - 13.0) <= 0.05
@@ -362,8 +362,8 @@ func _run_suite() -> void:
 		var fuel_ok: bool = fuel_hd_ok and _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and f_avail and f_exec and float(phys.call("get_fuel_ratio")) >= 0.995
 
 		var tot_s3: float = float(ws.call("get_route_total_length"))
-		var ta_edge_s3: String = "km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop"
-		var ta_exp_s3: String = "turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01"
+		var ta_edge_s3: String = "km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop")
+		var ta_exp_s3: String = "turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01")
 		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_edge_s3, float(rg.call("get_edge_length", ta_edge_s3)) * 0.5) as Dictionary
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, ws.call("get_route_world_offset") as Vector3, 0.0), 18)
 		var deep_loaded: PackedStringArray = await _wait_sectors_idle(ws, 4000)

@@ -459,10 +459,15 @@ def build_langa_lake_and_bridges_scene(
     for sv in range(15175, 15480, 26):
         bx, bz = cor.xz(float(sv), 0.0); lake_obbs.append(obb_corners_xz(bx, bz, 18.0, 26.0, br_yaw))
 
-    # 2. Iconic water-pier HV lattice pylon upstream beside old bridge (homage to Mapillary s06_opp.png!)
-    py_x, py_z = cor.xz(15298.0, -42.0)
-    lake_props.append({"asset": "prop_vn_telecom_tower_lattice", "asset_type": "prop_vn_telecom_tower_lattice", "pos": [r2(py_x), r2(WATER_Y_M - 0.2), r2(py_z)], "yaw_rad": br_yaw, "s_m": 15298.0, "lateral_m": -42.0, "belt": 2, "km_tag": "km02"})
-    lake_obbs.append(obb_corners_xz(py_x, py_z, 8.0, 8.0, br_yaw))
+    # 2. Iconic water-pier HV lattice pylon on engineered concrete caisson plinth (QA-V0217-P2-02 / SCEN-v0.2.17-P2-01)
+    # Shifted cleanly to (s=15292, lat=-44): >=27.5m from old bridge/buoys, >=55.4m from every raft house & >=116m from 3-raft clusters.
+    # hero_dong_nai_bridge_pier scaled [0.34, 0.56, 2.20] at Y=27.34 submerges cap bottom (-0.28m underwater)
+    # and rises +0.70m above water (cap top Y=34.70m, 8.50x6.95m concrete island caisson);
+    # pylon (4.5x4.5m base) seats flush at Y=34.65m (5cm embed into cap), no_ground_snap=True on both.
+    py_x, py_z = cor.xz(15292.0, -44.0)
+    lake_props.append({"asset": "hero_dong_nai_bridge_pier", "asset_type": "hero_dong_nai_bridge_pier", "pos": [r2(py_x), r2(WATER_Y_M - 6.66), r2(py_z)], "yaw_rad": br_yaw, "scale": [0.34, 0.56, 2.20], "s_m": 15292.0, "lateral_m": -44.0, "belt": 2, "no_ground_snap": True, "km_tag": "km02"})
+    lake_props.append({"asset": "prop_vn_telecom_tower_lattice", "asset_type": "prop_vn_telecom_tower_lattice", "pos": [r2(py_x), r2(WATER_Y_M + 0.65), r2(py_z)], "yaw_rad": br_yaw, "s_m": 15292.0, "lateral_m": -44.0, "belt": 2, "no_ground_snap": True, "km_tag": "km02"})
+    lake_obbs.append(obb_corners_xz(py_x, py_z, 26.0, 26.0, br_yaw))
 
     def _in_lake(wx: float, wz: float, min_shore: float) -> bool:
         return point_in_polygon_xz(wx, wz, rpoly_xz) and min(_dist_to_poly_xz(wx, wz, [rpoly_xz[i], rpoly_xz[(i + 1) % len(rpoly_xz)]]) for i in range(len(rpoly_xz))) >= min_shore

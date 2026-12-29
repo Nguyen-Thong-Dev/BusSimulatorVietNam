@@ -180,7 +180,7 @@ func _run_all() -> void:
 		var tex: Texture2D = GameTheme.get_skin_texture(sk)
 		if tex != null and tex.get_width() > 0 and tex.get_height() > 0: skins_ok += 1
 		else: missing_skins.append(sk)
-	_check("Check 1a: Version >= 0.1.28/0.2.x & all 26 9-slice sculpted skins load via GameTheme", (cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
+	_check("Check 1a: Version >= 0.1.28/0.2.x & all 26 9-slice sculpted skins load via GameTheme", (cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and skins_ok == 26, "ver=%s skins=%d/26 miss=%s" % [cfg_ver, skins_ok, str(missing_skins)])
 
 	var atlas: Texture2D = GameTheme.get_icon_atlas()
 	var atlas_ok: bool = (atlas != null and atlas.get_width() == 1024 and atlas.get_height() == 640)

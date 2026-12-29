@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.18 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.19 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.5.
-Verifies ALL 68 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 204 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Verifies ALL 70 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 211 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate & `meshes/generate_lods=false`,
@@ -47,6 +47,7 @@ REV64_ARCH_NORMAL_MAPS = (
     "vn_km05_vungtau_bienhoa_normal.png",
     "vn_ql20_rubber_bark_normal.png",
     "vn_langa_raft_pbr_normal.png",
+    "vn_dabachong_granite_normal.png",
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
@@ -202,6 +203,9 @@ EXPECTED_TEX_DIMS = {
     # v0.2.17 seg_03_ql20_langa Km 02 Cau La Nga & Lang Be Ho Tri An Raft Trim Sheet (2 Square PoT PBRs)
     "vn_langa_raft_pbr_albedo.jpg":              512,
     "vn_langa_raft_pbr_normal.png":              512,
+    # v0.2.19 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan Weathered Granite PBRs (2 Square PoT PBRs)
+    "vn_dabachong_granite_albedo.jpg":           512,
+    "vn_dabachong_granite_normal.png":           512,
 }
 
 ALPHA_DILATED_TEX = {
@@ -460,11 +464,18 @@ EXPECTED_GLBS = {
     "modular/kit_vn_langa_raft_cluster_3u.glb":          {"min_tris": 1200, "max_tris": 2200, "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 16},
     "heroes/hero_langa_fishing_boat.glb":                {"min_tris": 1300, "max_tris": 2400, "ground_y": (-0.46, -0.38), "require_color_0": True, "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 16},
     "modular/kit_vn_langa_old_bridge_span.glb":          {"min_tris": 1000, "max_tris": 1800, "ground_y": (-14.10, -13.90), "require_color_0": True, "require_baked_ao": True, "stage": 16},
-    "heroes/hero_langa_bridge_portal.glb":               {"min_tris": 900,  "max_tris": 1600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+    "heroes/hero_langa_bridge_portal.glb":               {"min_tris": 900,  "max_tris": 1600, "ground_y": (-1.85, -1.75), "require_color_0": True, "require_baked_ao": True, "stage": 16},
     "heroes/hero_langa_viewpoint_rest_pavilion.glb":     {"min_tris": 1600, "max_tris": 2600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
 
-    # --- v0.2.18 ADR-0008 REV 6.5 ENGINE-ENFORCED REALISM & RUBBER UNDERSTORY KIT: 1 NEW STAGE-17 GLB (+0 PBRs) ---
+    # --- v0.2.18-v0.2.19 STAGE-17 KIT: 1 Rev 6.5 Understory GLB + 7 seg_03 Km 03 (Da Ba Chong & TT. Dinh Quan) GLBs (+2 Granite PBRs) ---
     "foliage/shrub_vn_rubber_understory_strip.glb":      {"min_tris": 140,  "max_tris": 240,  "max_mats": 2, "max_kb": 350.0, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 17},
+    "heroes/hero_dabachong_three_boulders.glb":          {"min_tris": 1800, "max_tris": 3400, "ground_y": (-2.20, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "modular/kit_vn_granite_boulder_cluster.glb":        {"min_tris": 900,  "max_tris": 1800, "ground_y": (-2.20, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "heroes/hero_dabachong_park_gate.glb":               {"min_tris": 700,  "max_tris": 1500, "ground_y": (-0.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "heroes/hero_dinhquan_repair_garage.glb":            {"min_tris": 1600, "max_tris": 3200, "ground_y": (-0.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "heroes/hero_dinhquan_market_hall.glb":              {"min_tris": 1800, "max_tris": 3400, "ground_y": (-0.60, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "modular/kit_vn_dinhquan_town_shophouse_row.glb":    {"min_tris": 1600, "max_tris": 3200, "ground_y": (-1.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+    "props/prop_vn_granite_roadside_boulder.glb":        {"min_tris": 450,  "max_tris": 900,  "ground_y": (-1.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
 }
 
 
@@ -826,7 +837,7 @@ def measure_normal_mean_slope(png_path: str) -> float:
     return slope_sum / float(n_px)
 
 
-def verify_rev64_normal_maps(tex_dir: str, errors: list) -> dict:
+def verify_rev64_normal_maps(tex_dir: str, errors: list, pre_import_mode: bool = False) -> dict:
     """ADR-0008 Rev 6.4 Hard CI Gate [REV64_PBR_NORMAL] for normal maps & .import high-quality compression."""
     slopes = {}
     for fn in REV64_ARCH_NORMAL_MAPS:
@@ -863,7 +874,8 @@ def verify_rev64_normal_maps(tex_dir: str, errors: list) -> dict:
     for nfn in normal_pngs:
         imp_fp = os.path.join(tex_dir, nfn + ".import")
         if not os.path.isfile(imp_fp):
-            errors.append(f"[REV64_PBR_NORMAL] Missing .import for normal map '{nfn}' (requires compress/high_quality=true)")
+            if not pre_import_mode:
+                errors.append(f"[REV64_PBR_NORMAL] Missing .import for normal map '{nfn}' (requires compress/high_quality=true)")
             continue
         hq_checked += 1
         try:
@@ -1199,7 +1211,7 @@ def main() -> int:
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             if fn in ALPHA_DILATED_TEX and mode == "RGBA":
                 verify_alpha_dilated_rgba(fp, fn, errors)
-            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png", "vn_langa_raft_pbr_normal.png"):
+            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png", "vn_langa_raft_pbr_normal.png", "vn_dabachong_granite_normal.png"):
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
                 else:
@@ -1225,7 +1237,7 @@ def main() -> int:
     if est_vram_mb > 36.00:
         errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 36.00 MB budget!")
 
-    rev64_nrm = verify_rev64_normal_maps(TEX_DIR, errors)
+    rev64_nrm = verify_rev64_normal_maps(TEX_DIR, errors, pre_import_mode=pre_import_mode)
     arch_slopes = [rev64_nrm["slopes"][k] for k in REV64_ARCH_NORMAL_MAPS if k in rev64_nrm["slopes"]]
     max_arch_slope = max(arch_slopes) if arch_slopes else 0.0
     micro_slope = rev64_nrm["slopes"].get("vn_detail_micro_normal.png", 0.0)
@@ -1872,6 +1884,16 @@ def main() -> int:
             if min_clear < 6.40:
                 errors.append(f"[CLEAR] La Nga Bridge Portal overhead clearance {min_clear:.2f}m < 6.40m")
             extra_note += f" | clear_W>=15.0m clear_H={min_clear:.2f}m"
+        # --- v0.2.19 seg_03_ql20_langa KM 03 (DA BA CHONG & TT. DINH QUAN) STRICT DRIVE-THROUGH CLEARANCE CHECK ---
+        elif rel == "heroes/hero_dinhquan_repair_garage.glb":
+            blockers = [p for p in pts if abs(p[0]) <= 5.30 and 0.05 < p[1] < 5.95]
+            over = [p[1] for p in pts if abs(p[0]) <= 5.30 and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Dinh Quan Repair Garage drive-through |X|<=5.30 0.05<Y<5.95 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.95:
+                errors.append(f"[CLEAR] Dinh Quan Repair Garage overhead clearance {min_clear:.2f}m < 5.95m")
+            extra_note += f" | bay_W>=10.6m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1946,7 +1968,7 @@ def main() -> int:
     s14_mb = s14_bytes / (1024.0 * 1024.0)
     s15_mb = s15_bytes / (1024.0 * 1024.0)
     s16_mb = s16_bytes / (1024.0 * 1024.0)
-    s17_kb = s17_bytes / 1024.0
+    s17_mb = s17_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.5) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
@@ -1967,7 +1989,7 @@ def main() -> int:
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
         f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,700) | "
         f"v0.2.17 seg_03 Km 02 La Nga 6 GLBs: {s16_mb:.2f} MB <= 2.00 MB ({s16_tris:,d} tris <= 13,000) | "
-        f"v0.2.18 Rev 6.5 Understory 1 GLB: {s17_kb:.1f} KB <= 350.0 KB ({s17_tris:,d} tris <= 240) | "
+        f"v0.2.18-v0.2.19 Stage-17 8 GLBs: {s17_mb:.2f} MB <= 2.60 MB ({s17_tris:,d} tris <= 18,500) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2030,10 +2052,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.17 seg_03 Km 02 La Nga 6 GLBs total {s16_tris:,d} tris exceeds 13,000 cap!")
     if s16_mb > 2.00:
         errors.append(f"[SIZE] v0.2.17 seg_03 Km 02 La Nga 6 GLBs disk {s16_mb:.2f} MB exceeds 2.00 MB cap!")
-    if s17_tris > 240:
-        errors.append(f"[POLY] v0.2.18 Rev 6.5 Understory 1 GLB total {s17_tris:,d} tris exceeds 240 cap!")
-    if s17_kb > 350.0:
-        errors.append(f"[SIZE] v0.2.18 Rev 6.5 Understory 1 GLB disk {s17_kb:.1f} KB exceeds 350.0 KB cap!")
+    if s17_tris > 18500:
+        errors.append(f"[POLY] v0.2.18-v0.2.19 Stage-17 8 GLBs total {s17_tris:,d} tris exceeds 18,500 cap!")
+    if s17_mb > 2.60:
+        errors.append(f"[SIZE] v0.2.18-v0.2.19 Stage-17 8 GLBs disk {s17_mb:.2f} MB exceeds 2.60 MB cap!")
     if glb_mb > 18.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
     if total_mb > 38.00:

@@ -20,7 +20,7 @@ for _p in (PIPELINE_DIR, SCRIPT_DIR):
 import build_seg02b_km03 as km03
 import build_seg02b_km04 as km04
 import build_seg02b_km05_interchange as ic
-from corridor_kit.clearance import FacadeDiversityTracker, RoadClearanceIndex, obb_corners_xz, obb_overlap_sat
+from corridor_kit.clearance import FacadeDiversityTracker, RoadClearanceIndex, obb_corners_xz, obb_overlap_sat, point_in_polygon_xz
 from corridor_kit.geometry import CorridorFrame, build_dem_heightfield, clamp, make_natural_horizon_berm_fn, r2, smoothstep, wrap_pi
 from corridor_kit.packaging import (
     audit_text_neutrality_and_emoji, build_km_survey_evidence,
@@ -170,7 +170,18 @@ def build_km05_buildings(cor: CorridorFrame, geo_km05: dict[str, Any], road_idx:
     return buildings, rev62_fol, rev62_props, rev62_lu, _obbs(buildings)
 
 
-def build_km05_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], net: dict[str, Any], rev62_fol: list[dict[str, Any]], dem_y_fn: Any, rng: random.Random) -> list[dict[str, Any]]:
+def _dist_to_poly_xz(px: float, pz: float, poly: list[tuple[float, float]]) -> float:
+    if point_in_polygon_xz(px, pz, poly):
+        return 0.0
+    best_sq, n = 1e18, len(poly)
+    for i in range(n):
+        ax, az = poly[i]; bx, bz = poly[(i + 1) % n]; dx, dz = bx - ax, bz - az; lsq = dx * dx + dz * dz
+        t = clamp(((px - ax) * dx + (pz - az) * dz) / lsq, 0.0, 1.0) if lsq > 1e-9 else 0.0
+        best_sq = min(best_sq, (px - (ax + dx * t)) ** 2 + (pz - (az + dz * t)) ** 2)
+    return math.sqrt(best_sq)
+
+
+def build_km05_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], net: dict[str, Any], rev62_fol: list[dict[str, Any]], dem_y_fn: Any, rng: random.Random, hard_polys: list[list[tuple[float, float]]] | None = None) -> list[dict[str, Any]]:
     """Build 3-tier organic foliage: Trang Bom orchards, BOT palms, Dau Giay town & lush QL.20 rubber groves."""
     dg_cx, _, dg_cz = net["dg_center"]
     cands: list[dict[str, Any]] = []
@@ -210,6 +221,12 @@ def build_km05_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_ob
 
     existing = [(float(f["pos"][0]), float(f["pos"][2]), 6.5) for f in rev62_fol]
     foliage = ic.filter_foliage_canopy_clear_km05(list(rev62_fol) + place_organic_foliage(cor, cands, road_idx, bldg_obbs, rng, existing_pts=existing, min_road=2.2, min_tree_gap=6.2, dem_y_fn=dem_y_fn), bldg_obbs)
+    if hard_polys:
+        foliage = [
+            f for f in foliage
+            if not str(f.get("asset") or "").startswith("shrub_")
+            or all(_dist_to_poly_xz(float(f["pos"][0]), float(f["pos"][2]), hp) >= 1.5 for hp in hard_polys)
+        ]
     for f in foliage:
         f["km_tag"] = "km05"
     return foliage
@@ -425,9 +442,17 @@ def main() -> int:
 
     heroes_km05, hero_obbs = build_km05_heroes(cor, net)
     bldg_km05, rev62_fol, rev62_props, rev62_lu, bldg_obbs = build_km05_buildings(cor, geo_km05, road_idx, drivable_idx, hero_obbs, net, dem_y_fn, rng)
-    fol_km05 = build_km05_foliage(cor, road_idx, bldg_obbs, net, rev62_fol, dem_y_fn, rng)
-    props_km05, wires_km05, fences_km05 = build_km05_props_wires_fences(cor, road_idx, bldg_obbs, net, rev62_props, dem_y_fn)
     lots_km05, lu_km05, tz_km05, horizons = build_km05_surfaces_and_unified_horizons(cor, surf_km05, road_idx, net, rev62_lu)
+    hard_polys = [
+        [(float(p[0]), float(p[-1])) for p in (lt.get("points_xz") or lt.get("polygon_xz") or ())]
+        for lt in (list(prefix["paved_lots"]) + lots_km05) if len(lt.get("points_xz") or lt.get("polygon_xz") or ()) >= 3
+    ] + [
+        [(float(p[0]), float(p[-1])) for p in (lu.get("polygon_xz") or ())]
+        for lu in (list(prefix["landuse_zones"]) + lu_km05)
+        if str(lu.get("kind") or lu.get("group") or "") in ("urban", "industrial") and len(lu.get("polygon_xz") or ()) >= 3
+    ]
+    fol_km05 = build_km05_foliage(cor, road_idx, bldg_obbs, net, rev62_fol, dem_y_fn, rng, hard_polys=hard_polys)
+    props_km05, wires_km05, fences_km05 = build_km05_props_wires_fences(cor, road_idx, bldg_obbs, net, rev62_props, dem_y_fn)
     survey_ev = {**dict(prefix.get("survey_evidence") or {}), "km05": build_survey_evidence_km05(dem_hf)}
 
     sector_payload: dict[str, Any] = {
