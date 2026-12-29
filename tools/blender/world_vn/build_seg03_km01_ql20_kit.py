@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Stage 15 (v0.2.16 — seg_03_ql20_langa Km 01: QL.20 Rung Cao Su & Pho Cho Kiem Tan)
-Blender 5.3 Asset Kit Builder (+7 GLBs, reuses +2 lightweight 512x512 regional PBRs).
+"""Stage 15 (v0.2.16 / v0.2.18 ADR-0008 Rev 6.5 — seg_03_ql20_langa Km 01: QL.20 Rung Cao Su & Pho Cho Kiem Tan)
+Blender 5.3 Asset Kit Builder (+8 GLBs, reuses +2 lightweight 512x512 regional PBRs + core foliage atlas).
 
-Authority: ADR-0008 Rev 6.1-6.4 & ADR-0006 (100% original IP, 0 real brands, 0 political/religious symbols).
+Authority: ADR-0008 Rev 6.1-6.5 & ADR-0006 (100% original IP, 0 real brands, 0 political/religious symbols).
 Runs headless in Blender 5.3 CLI:
   "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python ^
       tools/blender/world_vn/build_seg03_km01_ql20_kit.py
+  Or rubber/understory foliage only (v0.2.18 Rev 6.5):
+  "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python ^
+      tools/blender/world_vn/build_seg03_km01_ql20_kit.py -- --rubber-only
 
-Deliverables (7 Stage-15 GLBs, ground_y == 0.000 m, external ../textures/ URIs, Rev 6.2/6.4 calibrated):
-  1. assets/world_vn/foliage/tree_vn_rubber_single.glb          (320 - 650 tris, Spherical Normals >=85%@0.65)
-  2. assets/world_vn/foliage/forest_vn_rubber_row_3t.glb        (850 - 1,500 tris, Spherical Normals >=85%@0.65)
+Deliverables (8 GLBs, ground_y == 0.000 m, external ../textures/ URIs, Rev 6.2/6.4/6.5 calibrated):
+  1. assets/world_vn/foliage/tree_vn_rubber_single.glb          (340 - 440 tris, multi-tier spreading organic canopy)
+  2. assets/world_vn/foliage/forest_vn_rubber_row_3t.glb        (640 - 820 tris, 3 varied trees + built-in fern skirt)
   3. assets/world_vn/heroes/hero_kiem_tan_market_hall.glb       (2,200 - 3,600 tris, 22m x 16m x 7.6m)
   4. assets/world_vn/heroes/hero_ql20_hammock_cafe_stall.glb    (1,600 - 2,800 tris, 16m x 10m x 4.6m)
   5. assets/world_vn/heroes/hero_kiem_tan_fuel_station.glb      (2,200 - 3,500 tris, 18m x 13m, clear_H>=5.45m)
   6. assets/world_vn/heroes/hero_ql20_kiemtan_qcvn_gantry.glb   (1,100 - 2,000 tris, clear_W>=15.2m, clear_H>=6.30m)
   7. assets/world_vn/modular/kit_vn_ql20_fruit_stall_canopy.glb (550 - 1,100 tris, 8m x 4.8m x 3.4m)
+  8. assets/world_vn/foliage/shrub_vn_rubber_understory_strip.glb (150 - 205 tris, 7.6m x 2.6m x 1.0-2.35m)
 
-Plus 1920x1080 Cycles QA studio contact sheet at:
+Plus 1920x1080 Cycles QA studio contact sheets at:
   _staging/world_vn_qa/seg03_km01_ql20_kit_qa.png
+  _staging/world_vn_qa/seg03_km01_rubber_v0218_r2_qa.png (--rubber-only)
 
 NEVER calls bpy.ops.wm.read_factory_settings(); always uses toe3_kit_utils.clear_blender_scene().
 """
@@ -46,6 +51,7 @@ MODULAR_DIR = tku.MODULAR_DIR
 FOLIAGE_DIR = tku.FOLIAGE_DIR
 TRAFFIC_DIR = os.path.join(tku.REPO_ROOT, "assets", "models", "traffic")
 QA_SHEET_PATH = os.path.join(tku.QA_DIR, "seg03_km01_ql20_kit_qa.png")
+RUBBER_V0218_QA_PATH = os.path.join(tku.QA_DIR, "seg03_km01_rubber_v0218_r2_qa.png")
 
 os.makedirs(HEROES_DIR, exist_ok=True)
 os.makedirs(MODULAR_DIR, exist_ok=True)
@@ -533,8 +539,76 @@ def patch_glb_materials(glb_path: str, mat_patches: dict) -> None:
 
 
 # ===========================================================================
-# SHARED DONG NAI RUBBER TREE BUILDER HELPERS
+# SHARED DONG NAI RUBBER TREE & UNDERSTORY BUILDER HELPERS (v0.2.18 REV 6.5)
 # ===========================================================================
+
+def _add_tiled_rubber_bole_g(
+    bm,
+    pts_g: list,
+    radii: list,
+    v_coords: list,
+    lobe_amps: list,
+    lobe_phase: float,
+    segs: int = 8,
+    u_range=(0.02, 0.98),
+    mat_idx: int = 0,
+    cap_top: bool = True,
+):
+    """Build an 8-sided curved organic rubber trunk with root buttress flare & vertically tiled bark UVs.
+
+    Strictly clamps all bark UVs inside v in [0.52..0.98] (top 50% of vn_ql20_rubber_bark_albedo.jpg)
+    so Band 0 (Y=0..2.30m) places crisp diagonal latex scars around Y=1.15-1.65m and upper bands
+    alternate clean lichen-mottled bark v=0.72<->0.97 with 1:1 texel scale and ZERO bamboo/crate bleed!
+    """
+    pts_b = [tku.g2b(*p) for p in pts_g]
+    rings = []
+    u0, u1 = float(u_range[0]), float(u_range[1])
+
+    for i, p in enumerate(pts_b):
+        if i == 0:
+            tan = (pts_b[1] - pts_b[0]).normalized()
+        elif i == len(pts_b) - 1:
+            tan = (pts_b[-1] - pts_b[-2]).normalized()
+        else:
+            tan = ((pts_b[i + 1] - pts_b[i]).normalized() + (pts_b[i] - pts_b[i - 1]).normalized()).normalized()
+        # Twist-free horizontal basis along vertical trunk (tan ~ Blender +Z)
+        ref = Vector((1.0, 0.0, 0.0)) if abs(tan.x) < 0.90 else Vector((0.0, 1.0, 0.0))
+        side2 = tan.cross(ref).normalized()
+        side1 = side2.cross(tan).normalized()
+
+        r_base = float(radii[i])
+        l_amp = float(lobe_amps[i])
+        ring = []
+        for s in range(segs):
+            ang = 2.0 * math.pi * s / float(segs)
+            r_eff = r_base + l_amp * math.cos(4.0 * ang + lobe_phase)
+            co = p + (side1 * math.cos(ang) + side2 * math.sin(ang)) * r_eff
+            if i == 0:
+                co.z = 0.0  # Seat root buttress strictly flush at Godot Y = 0.000 m
+            ring.append(bm.verts.new(co))
+        rings.append(ring)
+
+    uv_layer = bm.loops.layers.uv.verify()
+    for i in range(len(rings) - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        tv0 = max(0.525, min(0.975, float(v_coords[i])))
+        tv1 = max(0.525, min(0.975, float(v_coords[i + 1])))
+        for s in range(segs):
+            sn = (s + 1) % segs
+            tu0 = u0 + (u1 - u0) * (s / float(segs))
+            tu1 = u0 + (u1 - u0) * ((s + 1) / float(segs))
+            f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+            f.material_index = mat_idx
+            for lp, uv in zip(f.loops, ((tu0, tv0), (tu1, tv0), (tu1, tv1), (tu0, tv1))):
+                lp[uv_layer].uv = uv
+
+    if cap_top and len(rings) >= 2:
+        fc = bm.faces.new(rings[-1])
+        fc.material_index = mat_idx
+        um, vm = 0.5 * (u0 + u1), 0.86
+        for lp in fc.loops:
+            lp[uv_layer].uv = (um, vm)
+
 
 def _add_rubber_trunk_and_cup(
     bm_trunk,
@@ -544,67 +618,178 @@ def _add_rubber_trunk_and_cup(
     lean_x: float,
     lean_z: float,
     cup_yaw_deg: float,
-    trunk_segs: int = 6,
+    trunk_segs: int = 8,
     branch_segs: int = 4,
+    cup_segs: int = 6,
+    spout_segs: int = 4,
+    cup_cap_bot: bool = True,
+    compact_bole_rings: bool = False,
+    n_primary_limbs: int = 5,
+    include_upper_limb: bool = True,
+    limb_reach_scale: float = 1.0,
+    bend_amp_x: float = 0.18,
+    bend_amp_z: float = 0.11,
+    lobe_phase: float = 0.35,
+    yaw_offset_deg: float = 0.0,
     mat_idx: int = 0,
-):
-    """Build one authentic slender straight Dong Nai rubber tree trunk + scaffold boughs + latex tapping cup at Y=1.15m."""
+) -> dict:
+    """Build an organic curved Dong Nai rubber trunk with root flare, vertically tiled bark UVs,
+    spreading multi-limb scaffold architecture, and ceramic latex tapping cup at Y = 1.15 m.
+    """
     h = float(height_m)
-    fork_y = h * 0.57  # High clean slender bole (7.3-8.0m) classic of Hevea brasiliensis plantations!
+    fork_y = max(5.95, min(6.85, h * 0.515))
+    bole_top_y = h * 0.835
+    bend_sign = 1.0 if (math.sin(lobe_phase * 2.7 + base_x) >= 0.0) else -1.0
 
-    def _spine(y_val):
-        t = max(0.0, min(1.0, y_val / h))
-        # Subtle organic sweep along straight bole
-        sx = base_x + lean_x * (t ** 1.25) + 0.06 * math.sin(t * math.pi)
-        sz = base_z + lean_z * (t ** 1.25) + 0.04 * math.sin(t * math.pi * 1.4)
-        return (sx, y_val, sz)
+    def _spine(y_val: float):
+        t = max(0.0, min(1.0, float(y_val) / h))
+        sx = (
+            base_x
+            + lean_x * (t ** 1.18)
+            + bend_amp_x * math.sin(t * math.pi)
+            + 0.065 * bend_sign * math.sin(t * math.pi * 2.0)
+        )
+        sz = (
+            base_z
+            + lean_z * (t ** 1.18)
+            + bend_amp_z * math.sin(t * math.pi * 1.25)
+            - 0.045 * bend_sign * math.sin(t * math.pi * 2.1)
+        )
+        return (sx, float(y_val), sz)
 
-    # 1. Straight slender bole from flush Y=0.000m up to upper crown spine
-    bole_ys = [0.0, 0.55, 1.35, 3.60, fork_y, h * 0.74, h * 0.85]
-    bole_rs = [0.235, 0.175, 0.158, 0.140, 0.118, 0.082, 0.042]
+    # 1. Vertically tiled curved bole with organic 4-lobe root buttress flare at Y = 0.00..0.55 m
+    # Band 0 (0.00 -> 2.30m): v = 0.53 -> 0.97 (latex scars sit crisply at Y = 1.15..1.65 m above cup!)
+    # Bands 1..4 (2.30 -> 4.50 -> fork_y -> mid_hi -> top): mirrored clean lichen bark v = 0.97 <-> 0.72!
+    y_mid_hi = min(bole_top_y - 1.30, fork_y + 2.10)
+    if compact_bole_rings:
+        bole_ys = [0.00, 0.28, 0.62, 2.30, 4.50, fork_y, y_mid_hi, bole_top_y]
+        bole_rs = [0.355, 0.245, 0.192, 0.172, 0.156, 0.138, 0.095, 0.048]
+        bole_vs = [
+            0.530,
+            0.530 + 0.440 * (0.28 / 2.30),
+            0.530 + 0.440 * (0.62 / 2.30),
+            0.970,
+            0.720,
+            0.970,
+            0.720,
+            0.970,
+        ]
+        bole_lobes = [0.036, 0.016, 0.004, 0.0, 0.0, 0.0, 0.0, 0.0]
+    else:
+        bole_ys = [0.00, 0.24, 0.55, 1.30, 2.30, 4.50, fork_y, y_mid_hi, bole_top_y]
+        bole_rs = [0.355, 0.250, 0.195, 0.184, 0.172, 0.156, 0.138, 0.095, 0.048]
+        bole_vs = [
+            0.530,
+            0.530 + 0.440 * (0.24 / 2.30),
+            0.530 + 0.440 * (0.55 / 2.30),
+            0.530 + 0.440 * (1.30 / 2.30),
+            0.970,
+            0.720,
+            0.970,
+            0.720,
+            0.970,
+        ]
+        bole_lobes = [0.036, 0.017, 0.005, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     bole_pts = [_spine(y) for y in bole_ys]
-    add_tapered_tube_g(bm_trunk, bole_pts, bole_rs, segs=trunk_segs, uv_box=UV_QL20_BARK_SCAR, mat_idx=mat_idx, cap_bot=False, cap_top=True)
+    _add_tiled_rubber_bole_g(
+        bm_trunk,
+        pts_g=bole_pts,
+        radii=bole_rs,
+        v_coords=bole_vs,
+        lobe_amps=bole_lobes,
+        lobe_phase=lobe_phase,
+        segs=trunk_segs,
+        u_range=(0.02, 0.98),
+        mat_idx=mat_idx,
+        cap_top=False,
+    )
 
-    # 2. 4 ascending primary scaffold branches forking at fork_y into airy dome crown
-    fx, fy, fz = _spine(fork_y)
-    b_dirs = [
-        (0.72, 1.0, 0.55, 2.85),
-        (-0.78, 1.0, 0.42, 2.95),
-        (0.40, 1.0, -0.78, 2.75),
-        (-0.55, 1.0, -0.68, 2.65),
-    ]
-    for idx, (dx, dy, dz, blen) in enumerate(b_dirs):
-        y0 = fy + (idx % 2) * 0.55
+    # 2. Spreading organic primary & secondary scaffold limbs with staggered fork heights (6.0-7.4m)
+    #    Reaching 2.2-2.85 m horizontally so leafy puffs anchored along mid-boughs & tips form a
+    #    cohesive wide irregular tropical umbrella crown (7.4-8.4 m diameter) with ZERO bare sticks!
+    limbs_info = []
+    yaw0 = math.radians(float(yaw_offset_deg))
+    if n_primary_limbs >= 5:
+        limb_defs = [
+            # (az_deg, fork_dy, horiz_reach, rise_m, r_base, mid_lift)
+            ( 15.0, -0.35, 2.72, 2.15, 0.096, 0.68),
+            ( 90.0,  0.15, 2.85, 2.55, 0.094, 0.62),
+            (162.0,  0.55, 2.52, 2.35, 0.090, 0.65),
+            (234.0, -0.12, 2.78, 2.05, 0.094, 0.70),
+            (306.0,  0.75, 2.45, 2.50, 0.088, 0.60),
+        ]
+    else:
+        # 4 organic staggered limbs with X-spread so 3-tree rows interlock cleanly without isolated pom-poms
+        limb_defs = [
+            ( 22.0, -0.30, 2.58, 2.10, 0.092, 0.68),
+            (158.0,  0.25, 2.62, 2.45, 0.092, 0.64),
+            (206.0, -0.05, 2.48, 2.00, 0.088, 0.70),
+            (338.0,  0.60, 2.52, 2.45, 0.088, 0.62),
+        ]
+
+    for idx, (az_d, f_dy, h_reach, rise_m, r_b, mid_lift) in enumerate(limb_defs):
+        az = math.radians(az_d) + yaw0
+        reach = h_reach * float(limb_reach_scale)
+        y0 = max(5.80, fork_y + f_dy)
         p0 = _spine(y0)
-        ln = math.sqrt(dx * dx + dy * dy + dz * dz)
-        ux, uy, uz = dx / ln, dy / ln, dz / ln
-        p1 = (p0[0] + ux * blen * 0.55, p0[1] + uy * blen * 0.62, p0[2] + uz * blen * 0.55)
-        p2 = (p0[0] + ux * blen, p0[1] + uy * blen * 0.96, p0[2] + uz * blen)
+        ca, sa = math.cos(az), math.sin(az)
+        # Organic slight tangential bend in mid-bough so limbs feel hand-grown, never straight spokes!
+        tang_j = 0.24 * (1.0 if idx % 2 == 0 else -1.0)
+        p1 = (
+            p0[0] + ca * reach * 0.54 - sa * tang_j,
+            p0[1] + rise_m * mid_lift,
+            p0[2] + sa * reach * 0.54 + ca * tang_j,
+        )
+        p2 = (
+            p0[0] + ca * reach,
+            p0[1] + rise_m,
+            p0[2] + sa * reach,
+        )
         add_tapered_tube_g(
             bm_trunk,
             [p0, p1, p2],
-            [0.072, 0.048, 0.024],
+            [r_b, r_b * 0.64, 0.030],
             segs=branch_segs,
-            uv_box=UV_QL20_BARK_UPPER,
+            uv_box=(0.04, 0.74, 0.96, 0.97),
             mat_idx=mat_idx,
             cap_bot=False,
-            cap_top=True,
+            cap_top=False,
         )
+        limbs_info.append({"mid": p1, "tip": p2, "az": az, "tier": "primary", "idx": idx})
 
-    # 3. Signature Dong Nai ceramic latex tapping cup + wire collar + drip spout at Y = 1.15 m!
+    if include_upper_limb:
+        az_u = math.radians(126.0) + yaw0
+        p0u = _spine(y_mid_hi - 0.10)
+        cau, sau = math.cos(az_u), math.sin(az_u)
+        r_u = 1.90 * float(limb_reach_scale)
+        p1u = (p0u[0] + cau * r_u * 0.54, p0u[1] + 1.15, p0u[2] + sau * r_u * 0.54)
+        p2u = (p0u[0] + cau * r_u, p0u[1] + 1.85, p0u[2] + sau * r_u)
+        add_tapered_tube_g(
+            bm_trunk,
+            [p0u, p1u, p2u],
+            [0.068, 0.046, 0.022],
+            segs=branch_segs,
+            uv_box=(0.04, 0.74, 0.96, 0.97),
+            mat_idx=mat_idx,
+            cap_bot=False,
+            cap_top=False,
+        )
+        limbs_info.append({"mid": p1u, "tip": p2u, "az": az_u, "tier": "upper", "idx": len(limbs_info)})
+
+    # 3. Signature Dong Nai ceramic latex tapping cup + wire collar + drip spout at Y = 1.15 m
     cy = 1.15
     tx, _, tz = _spine(cy)
-    r_trunk_at_cup = 0.165
+    r_trunk_at_cup = 0.186
     ang = math.radians(float(cup_yaw_deg))
     nx, nz = math.sin(ang), math.cos(ang)
 
-    # Dark wire collar band wrapping cleanly around trunk at Y = 1.17..1.20 m
+    # Dark wire collar wrapping cleanly around trunk at Y = 1.17..1.20 m
     add_cyl_g(
         bm_trunk,
         (tx, cy + 0.025, tz),
-        r_trunk_at_cup + 0.018,
-        r_trunk_at_cup + 0.018,
-        0.028,
+        r_trunk_at_cup + 0.017,
+        r_trunk_at_cup + 0.017,
+        0.026,
         axis_g="Y",
         segs=trunk_segs,
         mat_idx=mat_idx,
@@ -612,118 +797,473 @@ def _add_rubber_trunk_and_cup(
         cap_bot=False,
         cap_top=False,
     )
-    # Slanted galvanized metal drip spout just above cup (Y = 1.28 -> 1.22 m)
+    # Slanted galvanized metal drip spout just above cup (Y = 1.29 -> 1.23 m)
     sp0 = (tx + nx * (r_trunk_at_cup - 0.01), cy + 0.14, tz + nz * (r_trunk_at_cup - 0.01))
     sp1 = (tx + nx * (r_trunk_at_cup + 0.105), cy + 0.085, tz + nz * (r_trunk_at_cup + 0.105))
-    add_strut_g(bm_trunk, sp0, sp1, 0.013, 4, UV_QL20_WIRE_DARK, mat_idx=mat_idx, cap_ends=False)
-    # Clearly visible Dong Nai terracotta ceramic latex tapping cup hanging against bark at Y = 1.15 m
-    cup_cx = tx + nx * (r_trunk_at_cup + 0.088)
-    cup_cz = tz + nz * (r_trunk_at_cup + 0.088)
+    add_strut_g(bm_trunk, sp0, sp1, 0.013, spout_segs, UV_QL20_WIRE_DARK, mat_idx=mat_idx, cap_ends=False)
+    # Dong Nai terracotta ceramic latex tapping cup hanging against bark at Y = 1.15 m
+    cup_cx = tx + nx * (r_trunk_at_cup + 0.090)
+    cup_cz = tz + nz * (r_trunk_at_cup + 0.090)
     add_cyl_g(
         bm_trunk,
         (cup_cx, cy, cup_cz),
         0.062,
-        0.095,
+        0.096,
         0.155,
         axis_g="Y",
-        segs=8,
+        segs=cup_segs,
         mat_idx=mat_idx,
         uv_box=UV_QL20_CUP_TERRACOTTA,
-        cap_bot=True,
+        cap_bot=cup_cap_bot,
         cap_top=True,
     )
-    return _spine(h * 0.78)
+    return {
+        "fork_pos": _spine(fork_y),
+        "crown_top": _spine(bole_top_y),
+        "limbs": limbs_info,
+        "height_m": h,
+        "fork_y": fork_y,
+    }
 
 
-def _add_rubber_canopy_cards(bm_crown, center_g, rx: float, ry: float, rz: float, n_ring_lo: int, n_ring_hi: int, seed: int = 1):
-    """Populate a high airy layered Dong Nai rubber canopy dome with tight-cropped octagonal leaf cards."""
-    cx, cy, cz = center_g
-    uvs = (UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT)
+def _paint_rubber_trunk_ao(obj, fork_y: float = 6.4) -> None:
+    """Paint subtle grounded root dirt & under-crown shade into trunk COLOR_0 (+0 B VRAM)."""
+    mesh = obj.data
+    col_attr = mesh.color_attributes.get("Color")
+    if col_attr is None:
+        col_attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+    n_loops = len(mesh.loops)
+    c_flat = [1.0] * (n_loops * 4)
+    for li, lp in enumerate(mesh.loops):
+        co = mesh.vertices[lp.vertex_index].co  # Blender Z == Godot Y
+        gy = max(0.0, float(co.z))
+        # Ground-contact earthy root flare darkening (Y = 0.0 -> 0.85 m: 0.68 -> 1.00)
+        if gy < 0.85:
+            t = gy / 0.85
+            s = t * t * (3.0 - 2.0 * t)
+            g_f = 0.68 + 0.32 * s
+            rc = g_f * (0.96 + 0.04 * s)
+            gc = g_f * (0.92 + 0.08 * s)
+            bc = g_f * (0.86 + 0.14 * s)
+        elif gy > fork_y:
+            # Subtle under-canopy shade on interior limbs
+            t_hi = min(1.0, (gy - fork_y) / 3.2)
+            sh = 1.0 - 0.14 * t_hi
+            rc = sh
+            gc = sh
+            bc = sh
+        else:
+            rc = gc = bc = 1.0
+        base = li * 4
+        c_flat[base] = rc
+        c_flat[base + 1] = gc
+        c_flat[base + 2] = bc
+        c_flat[base + 3] = 1.0
+    col_attr.data.foreach_set("color", c_flat)
+    idx = list(mesh.color_attributes).index(col_attr)
+    mesh.color_attributes.active_color_index = idx
+    try:
+        mesh.color_attributes.render_color_index = idx
+    except Exception:
+        pass
+    mesh.update()
 
-    def _card(px, py, pz, sw, sh, yaw_j_deg, pitch_j_deg, roll_deg, uv_rect):
-        pos = Vector((px, py, pz))
-        rad = pos - Vector((cx, cy - ry * 0.25, cz))
-        rad = rad.normalized() if rad.length > 1e-4 else Vector((0.0, 1.0, 0.0))
-        horiz = Vector((rad.x, 0.0, rad.z))
-        horiz = horiz.normalized() if horiz.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-        tang = Vector((-horiz.z, 0.0, horiz.x))
-        yr = math.radians(yaw_j_deg)
-        pr = math.radians(pitch_j_deg)
-        n_dir = (rad * math.cos(yr) + tang * math.sin(yr) + Vector((0.0, math.sin(pr), 0.0))).normalized()
+
+def _bm_add_optimized_leaf_card_g(
+    bm,
+    center_g,
+    size_w: float,
+    size_h: float,
+    normal_dir_g,
+    up_dir_g,
+    uv_rect,
+    mat_idx: int = 0,
+    card_mode: str = "quad",
+):
+    """Add a mobile-optimized alpha-scissor leaf card in Godot metric space into a BMesh.
+
+    - card_mode='quad': 4 verts / 2 tris (1/3 triangle count vs 8-vert octagon, 100% leaf coverage!)
+    - card_mode='pent': 5 verts / 3 tris (1/2 triangle count, trims upper empty alpha corners w/ ~97.8% leaf coverage!)
+    Always emits pure triangles so bm.faces aligns 1:1 with mesh.polygons for custom normal & AO passes.
+    """
+    c_vec = tku.g2b(*center_g)
+    n_vec = tku.g2b_dir(*normal_dir_g)
+    n_vec = n_vec.normalized() if n_vec.length > 1e-6 else Vector((0.0, 0.0, 1.0))
+
+    u_hint = tku.g2b_dir(*up_dir_g)
+    if u_hint.length < 1e-6 or abs(n_vec.dot(u_hint.normalized())) > 0.985:
+        u_hint = Vector((0.0, 0.0, 1.0)) if abs(n_vec.z) < 0.90 else Vector((1.0, 0.0, 0.0))
+    else:
+        u_hint.normalize()
+
+    right = u_hint.cross(n_vec).normalized()
+    up = n_vec.cross(right).normalized()
+    hw = float(size_w) * 0.5
+    hh = float(size_h) * 0.5
+
+    if card_mode == "pent":
+        pts_2d = (
+            (-0.92, -1.00),
+            ( 0.92, -1.00),
+            ( 1.00,  0.48),
+            ( 0.00,  1.00),
+            (-1.00,  0.48),
+        )
+        tris = ((0, 1, 2), (0, 2, 4), (2, 3, 4))
+    else:
+        pts_2d = (
+            (-1.00, -1.00),
+            ( 1.00, -1.00),
+            ( 1.00,  1.00),
+            (-1.00,  1.00),
+        )
+        tris = ((0, 1, 2), (0, 2, 3))
+
+    u0, v0, u1, v1 = uv_rect
+    bm_verts = []
+    uvs = []
+    for lx, ly in pts_2d:
+        bm_verts.append(bm.verts.new(c_vec + right * (lx * hw) + up * (ly * hh)))
+        u = u0 + (u1 - u0) * (0.5 * (lx + 1.0))
+        v = v0 + (v1 - v0) * (0.5 * (ly + 1.0))
+        uvs.append((u, v))
+
+    uv_layer = bm.loops.layers.uv.verify()
+    faces = []
+    for i0, i1, i2 in tris:
+        f = bm.faces.new((bm_verts[i0], bm_verts[i1], bm_verts[i2]))
+        f.material_index = mat_idx
+        for lp, idx in zip(f.loops, (i0, i1, i2)):
+            lp[uv_layer].uv = uvs[idx]
+        faces.append(f)
+    return faces
+
+
+def _add_foliage_puff_g(
+    bm,
+    puff_centers_g: list,
+    face_puff_ids: list,
+    face_groups: list,
+    center_g,
+    n_cards: int,
+    size_w: float,
+    size_h: float,
+    spread_r: float = 0.42,
+    spread_y: float = 0.28,
+    pitch_range_deg=(24.0, 44.0),
+    seed: float = 1.0,
+    uv_pair=(UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT),
+    group_tag: str = "crown",
+    clamp_min_y: float = None,
+    card_mode: str = "quad",
+    mat_idx: int = 0,
+):
+    """Build a 3D volumetric sub-crown or shrub foliage puff from crossed mobile-optimized leaf cards.
+
+    Cards are pitched at oblique umbrella angles (24-44 deg normal elevation -> 46-66 deg card tilt)
+    intersecting through the puff core so there are ZERO detached edge-on paper slivers from 1P, 3P,
+    or oblique roadside angles!
+    """
+    puff_idx = len(puff_centers_g)
+    cx, cy, cz = float(center_g[0]), float(center_g[1]), float(center_g[2])
+    puff_centers_g.append((cx, cy, cz))
+    p_lo, p_hi = float(pitch_range_deg[0]), float(pitch_range_deg[1])
+
+    for k in range(int(n_cards)):
+        az = (2.0 * math.pi * k / float(max(1, n_cards))) + seed * 1.17 + 0.22 * math.sin(k * 2.3 + seed)
+        t_el = 0.5 + 0.5 * math.sin(k * 1.9 + seed * 2.1)
+        el_deg = p_lo + (p_hi - p_lo) * t_el
+        el = math.radians(el_deg)
+
+        # Keep card normal in oblique outward+upward cone (never flat horizontal 90 deg!)
+        ca, sa = math.cos(az), math.sin(az)
+        ce, se = math.cos(el), math.sin(el)
+        n_dir = Vector((ca * ce, se, sa * ce)).normalized()
+
+        # Subtle roll for natural organic leafy silhouette variation
         base_up = Vector((0.0, 1.0, 0.0)) if abs(n_dir.y) < 0.90 else Vector((0.0, 0.0, 1.0))
         r0 = base_up.cross(n_dir).normalized()
         u0 = n_dir.cross(r0).normalized()
+        roll_deg = 28.0 * math.sin(k * 2.7 + seed * 1.3)
         rr = math.radians(roll_deg)
         up_dir = (u0 * math.cos(rr) + r0 * math.sin(rr)).normalized()
-        tku.bm_add_tight_leaf_card_g(
-            bm_crown,
+
+        # Intersect cards tightly around puff center (zero detached floating edges)
+        rad_f = spread_r * (0.45 + 0.55 * abs(math.cos(k * 1.6 + seed)))
+        y_off = spread_y * math.sin(k * 2.1 + seed * 0.8)
+        px = cx + ca * rad_f
+        py = cy + y_off
+        pz = cz + sa * rad_f
+
+        sc_j = 0.90 + 0.20 * (0.5 + 0.5 * math.cos(k * 3.1 + seed))
+        sw = size_w * sc_j
+        sh = size_h * sc_j
+        uv_rect = uv_pair[k % len(uv_pair)]
+
+        faces = _bm_add_optimized_leaf_card_g(
+            bm,
             center_g=(px, py, pz),
             size_w=sw,
             size_h=sh,
             normal_dir_g=(n_dir.x, n_dir.y, n_dir.z),
             up_dir_g=(up_dir.x, up_dir.y, up_dir.z),
             uv_rect=uv_rect,
-            mat_idx=0,
-            corner_cut=0.33,
+            mat_idx=mat_idx,
+            card_mode=card_mode,
         )
+        if clamp_min_y is not None:
+            min_z_b = float(clamp_min_y)
+            touched = set()
+            for f in faces:
+                for v in f.verts:
+                    if v not in touched:
+                        touched.add(v)
+                        if v.co.z < min_z_b:
+                            v.co.z = min_z_b
+        for _f in faces:
+            face_puff_ids.append(puff_idx)
+            face_groups.append(group_tag)
 
-    # 1. Lower airy perimeter skirt (QA-V0216-P2-02: tucked tightly inside spherical crown, zero edge-on slivers!)
-    for k in range(n_ring_lo):
-        a = (2.0 * math.pi * k / float(n_ring_lo)) + seed * 0.41
-        wob = 0.82 + 0.10 * math.sin(k * 2.3 + seed)
-        px = cx + math.cos(a) * rx * 0.78 * wob
-        pz = cz + math.sin(a) * rz * 0.78 * wob
-        py = cy - ry * 0.36 + 0.28 * math.sin(k * 1.7 + seed)
-        _card(px, py, pz, 2.55, 2.30, 8.0 if k % 2 == 0 else -8.0, -4.0, 10.0 if k % 2 == 0 else -10.0, uvs[k % 2])
 
-    # 1b. 3 airy sub-crown branch sprays tucked neatly under the spherical dome (zero detached side pokes)
-    for k in range(3):
-        a = (2.0 * math.pi * k / 3.0) + seed * 0.88
-        px = cx + math.cos(a) * rx * 0.46
-        pz = cz + math.sin(a) * rz * 0.46
-        py = cy - ry * 0.56 + 0.12 * math.cos(k + seed)
-        _card(px, py, pz, 2.20, 1.95, 6.0 if k % 2 == 0 else -6.0, -6.0, 8.0, uvs[(k + 1) % 2])
+def _apply_organic_cluster_normals(
+    obj,
+    puff_centers_g: list,
+    face_puff_ids: list,
+    blend: float = 0.40,
+    upward_bias: float = 0.35,
+) -> dict:
+    """Apply natural outward+upward per-puff organic normals (retiring rigid lollipop sphere normals!).
 
-    # 2. Mid-crown lush dome ring (cohesive silhouette)
-    for k in range(n_ring_hi):
-        a = (2.0 * math.pi * (k + 0.45) / float(n_ring_hi)) + seed * 0.73
-        wob = 0.84 + 0.10 * math.cos(k * 1.9 + seed)
-        px = cx + math.cos(a) * rx * 0.58 * wob
-        pz = cz + math.sin(a) * rz * 0.58 * wob
-        py = cy + ry * 0.14 + 0.22 * math.cos(k * 2.1 + seed)
-        _card(px, py, pz, 2.65, 2.35, -8.0 if k % 2 == 0 else 8.0, 8.0, -10.0 if k % 2 == 0 else 10.0, uvs[(k + 1) % 2])
+    Blends outward-oriented card face normals slightly (<= 0.45) toward each sub-crown puff's own
+    outward+upward direction so multi-tier spreading branches shade with natural dappled relief
+    under vn_foliage_mobile.gdshader!
+    """
+    mesh = obj.data
+    assert len(mesh.polygons) == len(face_puff_ids), (
+        f"Polygon count {len(mesh.polygons)} != puff id list {len(face_puff_ids)}"
+    )
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    mesh.update()
 
-    # 3. Upper sunlit crown cap (4 overlapping tilted cards closing zenith softly inside crown sphere)
-    for k in range(4):
-        a = (2.0 * math.pi * k / 4.0) + seed * 0.55
-        px = cx + math.cos(a) * rx * 0.26
-        pz = cz + math.sin(a) * rz * 0.26
-        py = cy + ry * 0.56 + (0.16 if k % 2 == 0 else 0.0)
-        _card(px, py, pz, 2.45, 2.20, 8.0, 20.0, 12.0 * (1 if k % 2 == 0 else -1), uvs[k % 2])
+    centers_b = [tku.g2b(*c) for c in puff_centers_g]
+    up_vec = Vector((0.0, 0.0, float(upward_bias)))
+    b_w = max(0.0, min(0.45, float(blend)))
 
-    # 4. 3 interior crossed core volume cards so canopy reads rich from underneath (1P cockpit view!)
-    for k in range(3):
-        a = (math.pi * k / 3.0) + seed * 0.3
-        px = cx + math.cos(a) * 0.38
-        pz = cz + math.sin(a) * 0.38
-        py = cy - 0.15 + k * 0.42
-        n_dir = Vector((math.cos(a), 0.18, math.sin(a))).normalized()
-        up_dir = Vector((-math.sin(a) * 0.15, 0.98, math.cos(a) * 0.15)).normalized()
-        tku.bm_add_tight_leaf_card_g(
-            bm_crown,
-            center_g=(px, py, pz),
-            size_w=2.90,
-            size_h=2.55,
-            normal_dir_g=(n_dir.x, n_dir.y, n_dir.z),
-            up_dir_g=(up_dir.x, up_dir.y, up_dir.z),
-            uv_rect=uvs[k % 2],
-            mat_idx=0,
-            corner_cut=0.33,
+    loop_normals = [(0.0, 0.0, 1.0)] * len(mesh.loops)
+    up_dot_sum = 0.0
+    total_loops = 0
+
+    for poly in mesh.polygons:
+        p_idx = face_puff_ids[poly.index]
+        c_b = centers_b[p_idx]
+        p_nrm = poly.normal.copy()
+        if p_nrm.length < 1e-6:
+            p_nrm = Vector((0.0, 0.0, 1.0))
+        else:
+            p_nrm.normalize()
+
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            v_co = mesh.vertices[vi].co
+            d = v_co - c_b
+            r_vec = d.normalized() if d.length > 1e-5 else Vector((0.0, 0.0, 1.0))
+            cluster_n = (r_vec + up_vec)
+            cluster_n = cluster_n.normalized() if cluster_n.length > 1e-5 else Vector((0.0, 0.0, 1.0))
+
+            # Orient double-sided leaf card geometric normal into the outward/skyward hemisphere
+            geo = p_nrm if p_nrm.dot(cluster_n) >= 0.0 else -p_nrm
+            final_n = geo * (1.0 - b_w) + cluster_n * b_w
+            final_n = final_n.normalized() if final_n.length > 1e-5 else cluster_n
+
+            loop_normals[li] = (final_n.x, final_n.y, final_n.z)
+            up_dot_sum += final_n.z
+            total_loops += 1
+
+    mesh.normals_split_custom_set(loop_normals)
+    mesh.update()
+    return {
+        "puffs": len(puff_centers_g),
+        "blend": round(b_w, 3),
+        "upward_bias": round(float(upward_bias), 3),
+        "mean_up_z": round(up_dot_sum / max(1, total_loops), 3),
+    }
+
+
+def _paint_canopy_and_skirt_ao(
+    obj,
+    face_groups: list,
+    crown_cores_g: list,
+    crown_ao_min: float = 0.78,
+    crown_ao_max: float = 1.00,
+    skirt_ao_min: float = 0.78,
+    skirt_ao_max: float = 0.92,
+    skirt_max_h: float = 1.45,
+) -> dict:
+    """Bake subtle interior-to-exterior canopy AO (0.78->1.00) and forest-floor skirt AO (0.78->0.92)."""
+    mesh = obj.data
+    col_attr = mesh.color_attributes.get("Color")
+    if col_attr is None:
+        col_attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+
+    cores_b = [(tku.g2b(*c[:3]), float(c[3]), float(c[4])) for c in crown_cores_g]
+    c_flat = [1.0] * (len(mesh.loops) * 4)
+    min_l, max_l = 1.0, 0.0
+
+    for poly in mesh.polygons:
+        grp = face_groups[poly.index]
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co  # Blender Z == Godot Y
+            if grp == "skirt":
+                t_h = max(0.0, min(1.0, float(co.z) / max(0.1, float(skirt_max_h))))
+                s_h = t_h * t_h * (3.0 - 2.0 * t_h)
+                val = skirt_ao_min + (skirt_ao_max - skirt_ao_min) * s_h
+                rc, gc, bc = val * 0.97, val * 1.00, val * 0.94
+            else:
+                # Distance to nearest crown core in normalized ellipsoid coords + height lift
+                best_d = 2.0
+                best_ht = 0.5
+                for c_b, r_xy, r_z in cores_b:
+                    dx = (co.x - c_b.x) / max(0.5, r_xy)
+                    dy = (co.y - c_b.y) / max(0.5, r_xy)
+                    dz = (co.z - c_b.z) / max(0.5, r_z)
+                    dn = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    if dn < best_d:
+                        best_d = dn
+                        best_ht = max(0.0, min(1.0, 0.5 + 0.5 * dz))
+                t_out = max(0.0, min(1.0, 0.55 * min(1.0, best_d) + 0.45 * best_ht))
+                s_out = t_out * t_out * (3.0 - 2.0 * t_out)
+                val = crown_ao_min + (crown_ao_max - crown_ao_min) * s_out
+                rc, gc, bc = val * 0.985, val * 1.00, val * 0.975
+
+            rc = max(0.35, min(1.0, rc))
+            gc = max(0.35, min(1.0, gc))
+            bc = max(0.35, min(1.0, bc))
+            base = li * 4
+            c_flat[base] = rc
+            c_flat[base + 1] = gc
+            c_flat[base + 2] = bc
+            c_flat[base + 3] = 1.0
+            lv = 0.2126 * rc + 0.7152 * gc + 0.0722 * bc
+            min_l = min(min_l, lv)
+            max_l = max(max_l, lv)
+
+    col_attr.data.foreach_set("color", c_flat)
+    idx = list(mesh.color_attributes).index(col_attr)
+    mesh.color_attributes.active_color_index = idx
+    try:
+        mesh.color_attributes.render_color_index = idx
+    except Exception:
+        pass
+    mesh.update()
+    return {"min": round(min_l, 3), "max": round(max_l, 3), "span": round(max_l - min_l, 3)}
+
+
+def _add_rubber_spreading_canopy(
+    bm_crown,
+    puff_centers_g: list,
+    face_puff_ids: list,
+    face_groups: list,
+    trunk_info: dict,
+    is_single: bool = True,
+    seed: int = 11,
+):
+    """Populate a lush multi-tier spreading Hevea brasiliensis umbrella canopy anchored along real boughs."""
+    limbs = trunk_info["limbs"]
+    ctop = trunk_info["crown_top"]
+    fork_p = trunk_info["fork_pos"]
+    uv_air = (UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT)
+    uv_lush = (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT)
+
+    # 1. Outer spreading limb-tip sub-crown puffs + mid-bough bridging foliage clusters
+    #    Wrapping BOTH limb tips AND mid-boughs produces a lush layered tropical umbrella (7.4-8.4m)
+    #    with zero isolated pom-poms on bare broomstick spokes!
+    for i, lb in enumerate(limbs):
+        tip = lb["tip"]
+        mid = lb["mid"]
+        az = lb["az"]
+        if lb["tier"] == "primary":
+            px = tip[0] + math.cos(az) * 0.12
+            py = tip[1] + 0.20 + 0.22 * math.sin(i * 1.9 + seed)
+            pz = tip[2] + math.sin(az) * 0.12
+            _add_foliage_puff_g(
+                bm_crown, puff_centers_g, face_puff_ids, face_groups,
+                center_g=(px, py, pz),
+                n_cards=5 if is_single else 4,
+                size_w=2.55 if is_single else 2.75,
+                size_h=2.20 if is_single else 2.35,
+                spread_r=0.44,
+                spread_y=0.30,
+                pitch_range_deg=(24.0, 42.0),
+                seed=seed + i * 3.1,
+                uv_pair=uv_air if i % 2 == 0 else uv_lush,
+                group_tag="crown",
+            )
+            # Mid-bough lower/inner tier puff on EVERY primary limb so foliage hugs boughs organically!
+            mx = mid[0] + math.cos(az) * 0.15
+            my = mid[1] + 0.58
+            mz = mid[2] + math.sin(az) * 0.15
+            _add_foliage_puff_g(
+                bm_crown, puff_centers_g, face_puff_ids, face_groups,
+                center_g=(mx, my, mz),
+                n_cards=3 if is_single else 2,
+                size_w=2.45 if is_single else 2.65,
+                size_h=2.10 if is_single else 2.25,
+                spread_r=0.36,
+                spread_y=0.26,
+                pitch_range_deg=(26.0, 44.0),
+                seed=seed + i * 5.7 + 0.5,
+                uv_pair=uv_lush,
+                group_tag="crown",
+            )
+        else:
+            _add_foliage_puff_g(
+                bm_crown, puff_centers_g, face_puff_ids, face_groups,
+                center_g=(tip[0], tip[1] + 0.25, tip[2]),
+                n_cards=4,
+                size_w=2.45,
+                size_h=2.10,
+                spread_r=0.38,
+                spread_y=0.26,
+                pitch_range_deg=(28.0, 46.0),
+                seed=seed + 19.3,
+                uv_pair=uv_air,
+                group_tag="crown",
+            )
+
+    # 2. Upper sunlit multi-tier crown puffs around bole top (asymmetric rolling dome, NOT a spherical ball!)
+    if is_single:
+        upper_puffs = [
+            (ctop[0] + 0.85, ctop[1] + 0.30, ctop[2] + 0.58, 5, 2.55, 2.20, 0.42),
+            (ctop[0] - 0.78, ctop[1] + 0.62, ctop[2] - 0.48, 5, 2.60, 2.25, 0.44),
+            (ctop[0] + 0.14, ctop[1] + 0.22, ctop[2] - 0.88, 4, 2.45, 2.10, 0.38),
+            # Central core foliage bridging fork into upper canopy cleanly (no sky donut, lush 1P upward view!)
+            (fork_p[0] + 0.12, fork_p[1] + 2.65, fork_p[2] - 0.10, 5, 2.75, 2.25, 0.46),
+        ]
+    else:
+        upper_puffs = [
+            (ctop[0] + 0.82, ctop[1] + 0.18, ctop[2] + 0.42, 4, 2.80, 2.35, 0.46),
+            (ctop[0] - 0.75, ctop[1] + 0.46, ctop[2] - 0.45, 4, 2.75, 2.30, 0.46),
+            (fork_p[0] + 0.10, fork_p[1] + 2.75, fork_p[2] + 0.08, 3, 2.85, 2.35, 0.44),
+        ]
+
+    for ui, (ux, uy, uz, nc, sw, sh, sr) in enumerate(upper_puffs):
+        _add_foliage_puff_g(
+            bm_crown, puff_centers_g, face_puff_ids, face_groups,
+            center_g=(ux, uy, uz),
+            n_cards=nc,
+            size_w=sw,
+            size_h=sh,
+            spread_r=sr,
+            spread_y=0.28,
+            pitch_range_deg=(28.0, 46.0),
+            seed=seed + 31.0 + ui * 4.7,
+            uv_pair=uv_air if ui % 2 == 0 else uv_lush,
+            group_tag="crown",
         )
 
 
 # ===========================================================================
-# 1. tree_vn_rubber_single.glb (~320 - 650 tris)
+# 1. tree_vn_rubber_single.glb (340 - 440 tris — v0.2.18 Rev 6.5 R2 Mobile Opt)
 # ===========================================================================
 def build_01_tree_vn_rubber_single() -> dict:
     tku.clear_blender_scene()
@@ -747,29 +1287,53 @@ def build_01_tree_vn_rubber_single() -> dict:
     )
 
     bm_trunk = bmesh.new()
-    crown_c = _add_rubber_trunk_and_cup(
+    trunk_info = _add_rubber_trunk_and_cup(
         bm_trunk,
         base_x=0.0,
         base_z=0.0,
-        height_m=12.8,
-        lean_x=0.18,
-        lean_z=-0.10,
+        height_m=12.5,
+        lean_x=0.24,
+        lean_z=-0.14,
         cup_yaw_deg=18.0,
-        trunk_segs=6,
+        trunk_segs=8,
         branch_segs=4,
+        cup_segs=6,
+        spout_segs=4,
+        cup_cap_bot=True,
+        compact_bole_rings=False,
+        n_primary_limbs=5,
+        include_upper_limb=True,
+        limb_reach_scale=1.0,
+        bend_amp_x=0.20,
+        bend_amp_z=0.12,
+        lobe_phase=0.35,
+        yaw_offset_deg=8.0,
         mat_idx=0,
     )
-    # Seat trunk root flush at exact Y = 0.000 m
-    for v in bm_trunk.verts:
-        if v.co.z < 0.02:
-            v.co.z = 0.0
     trunk_obj = bm_to_object("Tree_VN_Rubber_Trunk", bm_trunk, [m_bark], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
+    _paint_rubber_trunk_ao(trunk_obj, fork_y=trunk_info["fork_y"])
 
     bm_crown = bmesh.new()
-    _add_rubber_canopy_cards(bm_crown, (crown_c[0], 10.75, crown_c[2]), rx=3.15, ry=2.65, rz=3.00, n_ring_lo=12, n_ring_hi=10, seed=11)
+    puff_centers_g = []
+    face_puff_ids = []
+    face_groups = []
+    _add_rubber_spreading_canopy(
+        bm_crown, puff_centers_g, face_puff_ids, face_groups,
+        trunk_info=trunk_info, is_single=True, seed=11,
+    )
     crown_obj = bm_to_object("Tree_VN_Rubber_Canopy", bm_crown, [m_canopy], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
 
-    sph = tku.apply_spherical_normals(crown_obj, center=None, blend=0.92, upward_bias=0.18)
+    nrm_info = _apply_organic_cluster_normals(
+        crown_obj, puff_centers_g, face_puff_ids, blend=0.40, upward_bias=0.35,
+    )
+    ctop = trunk_info["crown_top"]
+    ao_info = _paint_canopy_and_skirt_ao(
+        crown_obj,
+        face_groups=face_groups,
+        crown_cores_g=[(ctop[0], ctop[1] - 0.85, ctop[2], 3.9, 2.2)],
+        crown_ao_min=0.78,
+        crown_ao_max=1.00,
+    )
 
     out_path = os.path.join(FOLIAGE_DIR, "tree_vn_rubber_single.glb")
     res = tku.export_toe3_glb(
@@ -786,13 +1350,14 @@ def build_01_tree_vn_rubber_single() -> dict:
         },
     )
     res["bytes"] = os.path.getsize(out_path)
-    res["spherical"] = sph
-    print(f"  [RUBBER_SINGLE] sph={sph}")
+    res["normals"] = nrm_info
+    res["canopy_ao"] = ao_info
+    print(f"  [RUBBER_SINGLE] normals={nrm_info} | canopy_ao={ao_info}")
     return res
 
 
 # ===========================================================================
-# 2. forest_vn_rubber_row_3t.glb (~850 - 1,500 tris)
+# 2. forest_vn_rubber_row_3t.glb (640 - 820 tris — v0.2.18 Rev 6.5 R2 Mobile Opt)
 # ===========================================================================
 def build_02_forest_vn_rubber_row_3t() -> dict:
     tku.clear_blender_scene()
@@ -817,15 +1382,21 @@ def build_02_forest_vn_rubber_row_3t() -> dict:
 
     bm_trunks = bmesh.new()
     bm_crowns = bmesh.new()
+    puff_centers_g = []
+    face_puff_ids = []
+    face_groups = []
+    crown_cores_g = []
 
+    # 3 varied organic rubber trees spaced tighter at x = -4.5, 0.0, +4.5 m
+    # Uses 6-sided curved root-flared vertically-tiled trunks for distant Belt 2-3 rows + 4-vert leaf cards!
     tree_specs = [
-        # (x, z, height_m, lean_x, lean_z, cup_yaw, crown_y, rx, ry, rz, n_lo, n_hi, seed)
-        (-5.20, -0.14, 12.6, -0.26,  0.12,  14.0, 10.30, 3.15, 2.50, 2.95, 11, 9, 21),
-        ( 0.00, +0.16, 14.0,  0.14, -0.18, -12.0, 11.45, 3.45, 2.75, 3.15, 12, 10, 37),
-        (+5.20, -0.10, 13.2,  0.28,  0.15,  22.0, 10.80, 3.20, 2.55, 2.95, 11, 9, 53),
+        # (x, z, height_m, lean_x, lean_z, cup_yaw, bend_x, bend_z, lobe_ph, yaw_off, reach_sc, seed)
+        (-4.50, -0.40, 11.6, -0.32,  0.18,  16.0, -0.18,  0.12, 0.20,  14.0, 0.94, 21),
+        ( 0.00, +0.35, 13.4,  0.18, -0.24, -18.0,  0.22, -0.14, 1.15, -10.0, 1.04, 37),
+        (+4.50, -0.25, 12.2,  0.34,  0.16,  28.0,  0.16,  0.11, 2.05,  22.0, 0.96, 53),
     ]
-    for (tx, tz, hm, lx, lz, cyaw, cy_c, rx, ry, rz, n_lo, n_hi, seed) in tree_specs:
-        c_top = _add_rubber_trunk_and_cup(
+    for (tx, tz, hm, lx, lz, cyaw, bx, bz, lph, yoff, rsc, seed) in tree_specs:
+        t_info = _add_rubber_trunk_and_cup(
             bm_trunks,
             base_x=tx,
             base_z=tz,
@@ -834,30 +1405,90 @@ def build_02_forest_vn_rubber_row_3t() -> dict:
             lean_z=lz,
             cup_yaw_deg=cyaw,
             trunk_segs=6,
-            branch_segs=4,
+            branch_segs=3,
+            cup_segs=6,
+            spout_segs=3,
+            cup_cap_bot=False,
+            compact_bole_rings=True,
+            n_primary_limbs=4,
+            include_upper_limb=False,
+            limb_reach_scale=rsc,
+            bend_amp_x=bx,
+            bend_amp_z=bz,
+            lobe_phase=lph,
+            yaw_offset_deg=yoff,
             mat_idx=0,
         )
-        _add_rubber_canopy_cards(bm_crowns, (c_top[0], cy_c, c_top[2]), rx=rx, ry=ry, rz=rz, n_ring_lo=n_lo, n_ring_hi=n_hi, seed=seed)
+        _add_rubber_spreading_canopy(
+            bm_crowns, puff_centers_g, face_puff_ids, face_groups,
+            trunk_info=t_info, is_single=False, seed=seed,
+        )
+        ctop = t_info["crown_top"]
+        crown_cores_g.append((ctop[0], ctop[1] - 0.75, ctop[2], 3.7, 2.2))
 
-    # Intertwining bridge canopy foliage connecting the 3 rubber trees into a lush continuous plantation dome!
-    bridge_cards = [
-        (-2.65, 10.35,  0.65, 3.20, 2.65, (0.0, 0.25, 0.95), (0.0, 0.96, -0.25), UV_FOL_LEAF_B_TIGHT),
-        (-2.55, 10.85, -0.75, 3.10, 2.60, (0.0, 0.30, -0.94), (0.0, 0.95, 0.30), UV_FOL_LEAF_A_TIGHT),
-        (+2.60, 10.55,  0.70, 3.20, 2.65, (0.0, 0.25, 0.95), (0.0, 0.96, -0.25), UV_FOL_LEAF_A_TIGHT),
-        (+2.70, 11.00, -0.70, 3.10, 2.60, (0.0, 0.30, -0.94), (0.0, 0.95, 0.30), UV_FOL_LEAF_B_TIGHT),
+    # Interlocking overhead bridge puffs merging the 3 spreading canopies into a continuous plantation roof
+    bridge_puffs = [
+        (-2.25, 9.25,  0.18, 4, 2.85, 2.35, 0.52, 71.0),
+        (+2.25, 9.65, -0.15, 4, 2.85, 2.35, 0.52, 83.0),
     ]
-    for (bx, by, bz, sw, sh, nd, ud, uv_r) in bridge_cards:
-        tku.bm_add_tight_leaf_card_g(bm_crowns, (bx, by, bz), sw, sh, nd, ud, uv_r, mat_idx=0, corner_cut=0.33)
+    for (bx, by, bz, nc, sw, sh, sr, bseed) in bridge_puffs:
+        _add_foliage_puff_g(
+            bm_crowns, puff_centers_g, face_puff_ids, face_groups,
+            center_g=(bx, by, bz),
+            n_cards=nc,
+            size_w=sw,
+            size_h=sh,
+            spread_r=sr,
+            spread_y=0.25,
+            pitch_range_deg=(24.0, 42.0),
+            seed=bseed,
+            uv_pair=(UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT),
+            group_tag="crown",
+        )
 
-    for v in bm_trunks.verts:
-        if v.co.z < 0.02:
-            v.co.z = 0.0
+    # Built-in low undergrowth / tropical fern ground skirt (18 overlapping crossed leaf cards, Y = 0.00..1.45 m)
+    # Forms a continuous undulating forest-floor fern bed grounding all 3 trunk bases (shadow OFF Belt 2-3)!
+    skirt_clumps = [
+        # (cx, cy, cz, n_cards, sw, sh, spread_r, seed)
+        (-4.55, 0.62, -0.20, 4, 2.35, 1.50, 0.58, 101.0),
+        (-2.30, 0.54, +0.26, 3, 2.70, 1.40, 0.72, 113.0),
+        ( 0.05, 0.68, +0.34, 4, 2.45, 1.56, 0.62, 127.0),
+        (+2.28, 0.56, -0.28, 3, 2.65, 1.42, 0.72, 139.0),
+        (+4.55, 0.64, -0.12, 4, 2.35, 1.52, 0.58, 151.0),
+    ]
+    for (sx, sy, sz, nc, sw, sh, sr, sseed) in skirt_clumps:
+        _add_foliage_puff_g(
+            bm_crowns, puff_centers_g, face_puff_ids, face_groups,
+            center_g=(sx, sy, sz),
+            n_cards=nc,
+            size_w=sw,
+            size_h=sh,
+            spread_r=sr,
+            spread_y=0.14,
+            pitch_range_deg=(22.0, 40.0),
+            seed=sseed,
+            uv_pair=(UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT),
+            group_tag="skirt",
+            clamp_min_y=0.0,
+        )
 
     trunks_obj = bm_to_object("Forest_VN_RubberRow3T_Trunks", bm_trunks, [m_bark], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
-    crowns_obj = bm_to_object("Forest_VN_RubberRow3T_Canopy", bm_crowns, [m_canopy], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
+    _paint_rubber_trunk_ao(trunks_obj, fork_y=6.3)
 
-    # Combined-canopy centroid spherical normals guarantees >= 92%@0.65 in verify_spherical_normals()!
-    sph = tku.apply_spherical_normals(crowns_obj, center=None, blend=0.92, upward_bias=0.18)
+    crowns_obj = bm_to_object("Forest_VN_RubberRow3T_Canopy", bm_crowns, [m_canopy], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
+    nrm_info = _apply_organic_cluster_normals(
+        crowns_obj, puff_centers_g, face_puff_ids, blend=0.40, upward_bias=0.36,
+    )
+    ao_info = _paint_canopy_and_skirt_ao(
+        crowns_obj,
+        face_groups=face_groups,
+        crown_cores_g=crown_cores_g,
+        crown_ao_min=0.78,
+        crown_ao_max=1.00,
+        skirt_ao_min=0.78,
+        skirt_ao_max=0.92,
+        skirt_max_h=1.45,
+    )
 
     out_path = os.path.join(FOLIAGE_DIR, "forest_vn_rubber_row_3t.glb")
     res = tku.export_toe3_glb(
@@ -874,8 +1505,156 @@ def build_02_forest_vn_rubber_row_3t() -> dict:
         },
     )
     res["bytes"] = os.path.getsize(out_path)
-    res["spherical"] = sph
-    print(f"  [RUBBER_ROW_3T] sph={sph}")
+    res["normals"] = nrm_info
+    res["canopy_ao"] = ao_info
+    print(f"  [RUBBER_ROW_3T] normals={nrm_info} | canopy_ao={ao_info}")
+    return res
+
+
+# ===========================================================================
+# 8. shrub_vn_rubber_understory_strip.glb (150 - 205 tris — v0.2.18 Rev 6.5 R2)
+# ===========================================================================
+def build_08_shrub_vn_rubber_understory_strip() -> dict:
+    """Build authentic Dong Nai / QL.20 roadside tropical rubber-edge undergrowth strip.
+
+    Footprint: 7.6 m wide X (-3.8..+3.8), 2.6 m deep Z (-1.3..+1.3), organic varied height 1.0-2.35 m
+    (Y_min = 0.000 m exact). Uses 5-vert trimmed leaf cards (3 tris/card, ~97.8% leaf retention)
+    reusing vn_foliage_atlas_rgba.png (+0 MB VRAM) with neutral base-to-top AO (0.74 -> 1.00).
+    """
+    tku.clear_blender_scene()
+
+    m_canopy = tku.make_external_pbr_mat(
+        "mat_ql20_rubber_canopy_mask",
+        albedo_path="vn_foliage_atlas_rgba.png",
+        roughness=0.74,
+        metallic=0.0,
+        alpha_mask=True,
+        double_sided=True,
+    )
+
+    bm = bmesh.new()
+    puff_centers_g = []
+    face_puff_ids = []
+    face_groups = []
+
+    # 7 overlapping lush organic shrub mounds & wild fern sprays along X (-3.8..+3.8 m)
+    # 45 mound cards + 14 verge-edge fern spray cards = 59 5-vert cards (177 tris, inside 150-205!)
+    mounds = [
+        # (cx, cy, cz, n_cards, sw, sh, spread_r, spread_y, uv_pair, seed)
+        (-3.00, 0.54,  0.10, 5, 1.50, 1.24, 0.34, 0.14, (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT), 201.0),
+        (-1.98, 0.86, -0.22, 7, 1.78, 1.66, 0.42, 0.22, (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT), 213.0),
+        (-0.92, 0.72,  0.26, 6, 1.68, 1.48, 0.38, 0.18, (UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT), 227.0),
+        ( 0.08, 1.22, -0.14, 9, 2.02, 2.22, 0.46, 0.28, (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT), 241.0),
+        ( 1.12, 0.78,  0.24, 6, 1.72, 1.56, 0.40, 0.20, (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT), 257.0),
+        ( 2.15, 0.92, -0.20, 7, 1.82, 1.74, 0.42, 0.22, (UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT), 271.0),
+        ( 3.04, 0.52,  0.08, 5, 1.48, 1.20, 0.34, 0.14, (UV_FOL_LEAF_A_TIGHT, UV_FOL_LEAF_B_TIGHT), 283.0),
+    ]
+    for (mx, my, mz, nc, sw, sh, sr, sy, uvp, mseed) in mounds:
+        _add_foliage_puff_g(
+            bm, puff_centers_g, face_puff_ids, face_groups,
+            center_g=(mx, my, mz),
+            n_cards=nc,
+            size_w=sw,
+            size_h=sh,
+            spread_r=sr,
+            spread_y=sy,
+            pitch_range_deg=(22.0, 44.0),
+            seed=mseed,
+            uv_pair=uvp,
+            group_tag="shrub",
+            clamp_min_y=0.0,
+            card_mode="pent",
+        )
+
+    # 14 low staggered verge-edge fern & bush skirt cards filling front (+Z) & back (-Z) footprints cleanly
+    edge_sprays = [
+        (-3.10, 0.42,  0.64, 2, 1.38, 1.06, 0.24, 301.0),
+        (-1.55, 0.48,  0.72, 2, 1.48, 1.14, 0.26, 311.0),
+        ( 0.05, 0.50,  0.74, 3, 1.52, 1.18, 0.26, 323.0),
+        ( 1.65, 0.46,  0.70, 2, 1.46, 1.12, 0.26, 337.0),
+        (-2.35, 0.46, -0.70, 2, 1.46, 1.12, 0.26, 349.0),
+        ( 0.85, 0.48, -0.72, 3, 1.50, 1.16, 0.26, 361.0),
+    ]
+    for (ex, ey, ez, nc, sw, sh, sr, eseed) in edge_sprays:
+        _add_foliage_puff_g(
+            bm, puff_centers_g, face_puff_ids, face_groups,
+            center_g=(ex, ey, ez),
+            n_cards=nc,
+            size_w=sw,
+            size_h=sh,
+            spread_r=sr,
+            spread_y=0.10,
+            pitch_range_deg=(22.0, 38.0),
+            seed=eseed,
+            uv_pair=(UV_FOL_LEAF_B_TIGHT, UV_FOL_LEAF_A_TIGHT),
+            group_tag="shrub",
+            clamp_min_y=0.0,
+            card_mode="pent",
+        )
+
+    # Strictly clamp envelope to 7.6m W (-3.8..+3.8), 2.6m D (-1.3..+1.3), H <= 2.35m, Y_min == 0.000m
+    # Blender space: x = gx, y = -gz, z = gy
+    for v in bm.verts:
+        v.co.x = max(-3.80, min(3.80, v.co.x))
+        v.co.y = max(-1.30, min(1.30, v.co.y))
+        v.co.z = max(0.00, min(2.35, v.co.z))
+
+    shrub_obj = bm_to_object("Shrub_VN_RubberUnderstoryStrip", bm, [m_canopy], smooth=True, vcol=(1.0, 1.0, 1.0, 1.0))
+
+    nrm_info = _apply_organic_cluster_normals(
+        shrub_obj, puff_centers_g, face_puff_ids, blend=0.40, upward_bias=0.38,
+    )
+
+    # Paint neutral bright base-to-top AO (0.74 -> 1.00) so MultiMesh tint_rgb varies cleanly
+    mesh = shrub_obj.data
+    col_attr = mesh.color_attributes.get("Color")
+    if col_attr is None:
+        col_attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+    c_flat = [1.0] * (len(mesh.loops) * 4)
+    min_l, max_l = 1.0, 0.0
+    for li, lp in enumerate(mesh.loops):
+        co = mesh.vertices[lp.vertex_index].co  # z == Godot Y, y == -Godot Z
+        gy = max(0.0, float(co.z))
+        t_h = min(1.0, gy / 1.55)
+        s_h = t_h * t_h * (3.0 - 2.0 * t_h)
+        # Subtle interior core darkening near Z=0 to add lush depth
+        core_f = 0.94 + 0.06 * min(1.0, abs(float(co.y)) / 0.95)
+        val = (0.74 + 0.26 * s_h) * core_f
+        val = max(0.70, min(1.00, val))
+        base = li * 4
+        c_flat[base] = val
+        c_flat[base + 1] = min(1.0, val * 1.01)
+        c_flat[base + 2] = val * 0.98
+        c_flat[base + 3] = 1.0
+        lv = 0.2126 * c_flat[base] + 0.7152 * c_flat[base + 1] + 0.0722 * c_flat[base + 2]
+        min_l = min(min_l, lv)
+        max_l = max(max_l, lv)
+    col_attr.data.foreach_set("color", c_flat)
+    idx = list(mesh.color_attributes).index(col_attr)
+    mesh.color_attributes.active_color_index = idx
+    try:
+        mesh.color_attributes.render_color_index = idx
+    except Exception:
+        pass
+    mesh.update()
+
+    out_path = os.path.join(FOLIAGE_DIR, "shrub_vn_rubber_understory_strip.glb")
+    res = tku.export_toe3_glb(
+        [shrub_obj],
+        out_path,
+        tex_uri_map=TEX_URI_MAP_QL20,
+        foliage_mats={"mat_ql20_rubber_canopy_mask": 0.45},
+    )
+    patch_glb_materials(
+        out_path,
+        {
+            "mat_ql20_rubber_canopy_mask": {"baseColorFactor": [0.76, 0.80, 0.68, 1.0], "roughnessFactor": 0.74},
+        },
+    )
+    res["bytes"] = os.path.getsize(out_path)
+    res["normals"] = nrm_info
+    res["shrub_ao"] = {"min": round(min_l, 3), "max": round(max_l, 3), "span": round(max_l - min_l, 3)}
+    print(f"  [RUBBER_UNDERSTORY] normals={nrm_info} | ao={res['shrub_ao']}")
     return res
 
 
@@ -1999,19 +2778,211 @@ def render_qa_contact_sheet(out_png: str) -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def render_rubber_v0218_qa_sheet(out_png: str) -> None:
+    """Render a 1920x1080 2x2 Cycles QA contact sheet for the v0.2.18 Rev 6.5 rubber & understory kit:
+      TL: tree_vn_rubber_single full 3/4 view (multi-tier spreading crown + curved 8-sided trunk)
+      TR: tree_vn_rubber_single lower trunk close-up (root buttress flare + tiled bark scars + tapping cup)
+      BL: forest_vn_rubber_row_3t 3/4 plantation view (interlocking canopies + built-in low fern ground skirt)
+      BR: shrub_vn_rubber_understory_strip 3/4 roadside view (7.6m x 2.6m x 1.0-2.35m lush undergrowth)
+    """
+    entries = [
+        {
+            "path": os.path.join(FOLIAGE_DIR, "tree_vn_rubber_single.glb"),
+            "az": -58.0, "el": 7.5, "dist": 1.72, "lens": 36.0,
+            "target_override": (0.15, 0.0, 6.25), "span_override": 12.6,
+            "ground": (0.28, 0.14, 0.08),
+        },
+        {
+            "path": os.path.join(FOLIAGE_DIR, "tree_vn_rubber_single.glb"),
+            "az": -72.0, "el": 6.0, "dist": 1.42, "lens": 45.0,
+            "target_override": (0.04, -0.02, 1.22), "span_override": 3.40,
+            "ground": (0.28, 0.14, 0.08),
+        },
+        {
+            "path": os.path.join(FOLIAGE_DIR, "forest_vn_rubber_row_3t.glb"),
+            "az": -76.0, "el": 7.0, "dist": 1.52, "lens": 35.0,
+            "target_override": (0.0, 0.0, 6.35), "span_override": 17.5,
+            "ground": (0.28, 0.14, 0.08),
+        },
+        {
+            "path": os.path.join(FOLIAGE_DIR, "shrub_vn_rubber_understory_strip.glb"),
+            "az": -64.0, "el": 14.0, "dist": 1.15, "lens": 42.0,
+            "target_override": (0.0, 0.0, 0.95), "span_override": 7.60,
+            "ground": (0.26, 0.15, 0.09),
+        },
+    ]
+
+    tile_w, tile_h = 960, 540
+    cols, rows = 2, 2
+    canvas = np.zeros((rows * tile_h, cols * tile_w, 4), dtype=np.float32)
+
+    tmp_dir = tempfile.mkdtemp(prefix="bsvn_v0218_rubber_qa_")
+    try:
+        for idx, ent in enumerate(entries):
+            tku.clear_blender_scene()
+            scene = bpy.context.scene
+            scene.render.engine = "CYCLES"
+            scene.cycles.device = "CPU"
+            scene.cycles.samples = 28
+            scene.cycles.use_denoising = True
+            scene.cycles.transparent_max_bounces = 48
+            scene.render.resolution_x = tile_w
+            scene.render.resolution_y = tile_h
+            scene.render.resolution_percentage = 100
+            scene.render.image_settings.file_format = "PNG"
+            scene.render.image_settings.color_mode = "RGBA"
+            scene.view_settings.view_transform = "AgX"
+            try:
+                scene.view_settings.look = "AgX - Medium High Contrast"
+            except Exception:
+                pass
+            scene.view_settings.exposure = -0.35
+
+            if scene.world is None:
+                scene.world = bpy.data.worlds.new("QA_RubberV0218_World")
+            w = scene.world
+            if w.node_tree is None:
+                w.use_nodes = True
+            wnt = w.node_tree
+            wnt.nodes.clear()
+            w_out = wnt.nodes.new("ShaderNodeOutputWorld")
+            w_bg = wnt.nodes.new("ShaderNodeBackground")
+            w_sky = wnt.nodes.new("ShaderNodeTexSky")
+            try:
+                w_sky.sky_type = "NISHITA"
+                w_sky.sun_disc = False
+                w_sky.sun_elevation = math.radians(34.0)
+                w_sky.sun_rotation = math.radians(-38.0)
+                w_sky.air_density = 1.2
+                w_sky.dust_density = 1.3
+            except Exception:
+                pass
+            w_bg.inputs["Strength"].default_value = 0.34
+            wnt.links.new(w_sky.outputs["Color"], w_bg.inputs["Color"])
+            wnt.links.new(w_bg.outputs["Background"], w_out.inputs["Surface"])
+
+            bpy.ops.import_scene.gltf(filepath=ent["path"])
+            imp_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+
+            # Match Godot alphaMode=MASK (alphaCutoff=0.45) cleanly in Cycles foliage preview!
+            for mat in bpy.data.materials:
+                if mat.node_tree is None:
+                    continue
+                nt_m = mat.node_tree
+                bsdf = next((n for n in nt_m.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                if bsdf is None:
+                    continue
+                if "canopy_mask" in mat.name and bsdf.inputs["Alpha"].is_linked:
+                    src_sock = bsdf.inputs["Alpha"].links[0].from_socket
+                    for lk in list(bsdf.inputs["Alpha"].links):
+                        nt_m.links.remove(lk)
+                    gt = nt_m.nodes.new("ShaderNodeMath")
+                    gt.operation = "GREATER_THAN"
+                    gt.inputs[1].default_value = 0.45
+                    nt_m.links.new(src_sock, gt.inputs[0])
+                    nt_m.links.new(gt.outputs["Value"], bsdf.inputs["Alpha"])
+
+            xs, ys, zs = [], [], []
+            for o in imp_meshes:
+                for v in o.data.vertices:
+                    wc = o.matrix_world @ v.co
+                    xs.append(wc.x)
+                    ys.append(wc.y)
+                    zs.append(wc.z)
+            cx = 0.5 * (min(xs) + max(xs))
+            cy = 0.5 * (min(ys) + max(ys))
+            cz = 0.5 * (min(zs) + max(zs))
+            span = max(max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
+
+            bpy.ops.mesh.primitive_plane_add(size=max(60.0, span * 6.0), location=(cx, cy, -0.002))
+            floor = bpy.context.active_object
+            fmat = bpy.data.materials.new("QA_Floor")
+            if fmat.node_tree is None:
+                fmat.use_nodes = True
+            fbsdf = fmat.node_tree.nodes.get("Principled BSDF")
+            gcol = ent["ground"]
+            fbsdf.inputs["Base Color"].default_value = (gcol[0], gcol[1], gcol[2], 1.0)
+            fbsdf.inputs["Roughness"].default_value = 0.90
+            floor.data.materials.append(fmat)
+
+            sun_d = bpy.data.lights.new("QA_Sun", type="SUN")
+            sun_d.energy = 3.2
+            sun_d.angle = math.radians(1.6)
+            sun_d.color = (1.0, 0.96, 0.90)
+            sun_o = bpy.data.objects.new("QA_Sun", sun_d)
+            bpy.context.collection.objects.link(sun_o)
+            sun_o.rotation_euler = Euler((math.radians(44.0), math.radians(14.0), math.radians(-38.0)), "XYZ")
+
+            cam_d = bpy.data.cameras.new("QA_Cam")
+            cam_d.lens = float(ent.get("lens", 45.0))
+            cam_o = bpy.data.objects.new("QA_Cam", cam_d)
+            bpy.context.collection.objects.link(cam_o)
+            scene.camera = cam_o
+
+            az = math.radians(ent["az"])
+            el = math.radians(ent["el"])
+            use_span = float(ent["span_override"]) if ent["span_override"] is not None else span
+            dist = use_span * float(ent["dist"])
+            target = Vector(ent["target_override"]) if ent["target_override"] is not None else Vector((cx, cy, cz * 0.95))
+            cam_pos = target + Vector((
+                dist * math.cos(el) * math.cos(az),
+                dist * math.cos(el) * math.sin(az),
+                dist * math.sin(el),
+            ))
+            cam_o.location = cam_pos
+            cam_o.rotation_euler = (target - cam_pos).to_track_quat("-Z", "Y").to_euler()
+
+            tile_fp = os.path.join(tmp_dir, f"tile_{idx}.png")
+            scene.render.filepath = tile_fp
+            bpy.ops.render.render(write_still=True)
+
+            img = bpy.data.images.load(tile_fp)
+            px = np.array(img.pixels[:], dtype=np.float32).reshape((tile_h, tile_w, 4))
+            r_idx = idx // cols
+            c_idx = idx % cols
+            y0 = (rows - 1 - r_idx) * tile_h
+            x0 = c_idx * tile_w
+            canvas[y0:y0 + tile_h, x0:x0 + tile_w, :] = px
+            bpy.data.images.remove(img)
+
+        for r in range(1, rows):
+            canvas[r * tile_h - 2:r * tile_h + 2, :, :3] = 0.08
+        for c in range(1, cols):
+            canvas[:, c * tile_w - 2:c * tile_w + 2, :3] = 0.08
+
+        os.makedirs(os.path.dirname(out_png), exist_ok=True)
+        out_img = bpy.data.images.new("QA_RubberV0218_Sheet", width=cols * tile_w, height=rows * tile_h, alpha=True)
+        out_img.pixels.foreach_set(canvas.ravel())
+        out_img.filepath_raw = out_png
+        out_img.file_format = "PNG"
+        out_img.save()
+        bpy.data.images.remove(out_img)
+        print(f"[QA SHEET] Saved 1920x1080 Cycles rubber v0.2.18 QA sheet -> {out_png}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 # ===========================================================================
 # MAIN ENTRYPOINT
 # ===========================================================================
 def main() -> int:
+    rubber_only = "--rubber-only" in sys.argv
     trees_only = "--trees-only" in sys.argv
-    if trees_only:
-        print("=== REBUILDING STAGE 15 RUBBER TREES ONLY (QA-V0216-P2-02) ===")
+    if rubber_only:
+        print("=== REBUILDING v0.2.18 REV 6.5 RUBBER TREES & UNDERSTORY KIT ONLY (3 GLBs) ===")
+        results = [
+            build_01_tree_vn_rubber_single(),
+            build_02_forest_vn_rubber_row_3t(),
+            build_08_shrub_vn_rubber_understory_strip(),
+        ]
+    elif trees_only:
+        print("=== REBUILDING STAGE 15 RUBBER TREES ONLY ===")
         results = [
             build_01_tree_vn_rubber_single(),
             build_02_forest_vn_rubber_row_3t(),
         ]
     else:
-        print("=== BUILDING STAGE 15 (v0.2.16 — seg_03_ql20_langa Km 01) QL.20 KIT (+7 GLBs) ===")
+        print("=== BUILDING STAGE 15 + v0.2.18 QL.20 KIT (8 GLBs) ===")
         results = [
             build_01_tree_vn_rubber_single(),
             build_02_forest_vn_rubber_row_3t(),
@@ -2020,12 +2991,13 @@ def main() -> int:
             build_05_hero_kiem_tan_fuel_station(),
             build_06_hero_ql20_kiemtan_qcvn_gantry(),
             build_07_kit_vn_ql20_fruit_stall_canopy(),
+            build_08_shrub_vn_rubber_understory_strip(),
         ]
     tku.clear_blender_scene()
 
     tot_tris = sum(r["tris"] for r in results)
     tot_kb = sum(r["bytes"] for r in results) / 1024.0
-    print(f"\n=== STAGE 15 SUMMARY: {len(results)} GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
+    print(f"\n=== QL.20 KIT SUMMARY: {len(results)} GLBs | Total Tris={tot_tris:,d} | Disk={tot_kb:.1f} KB ({tot_kb/1024:.2f} MB) ===")
     for r in results:
         ax, ay, az = r["aabb"]["x"], r["aabb"]["y"], r["aabb"]["z"]
         print(
@@ -2034,8 +3006,11 @@ def main() -> int:
             f"X={ax} Y={ay} Z={az} | COLOR_0={r['color_0_luma']}"
         )
 
-    if "--skip-qa-render" not in sys.argv and not trees_only:
-        render_qa_contact_sheet(QA_SHEET_PATH)
+    if "--skip-qa-render" not in sys.argv:
+        if rubber_only:
+            render_rubber_v0218_qa_sheet(RUBBER_V0218_QA_PATH)
+        elif not trees_only:
+            render_qa_contact_sheet(QA_SHEET_PATH)
 
     return 0
 

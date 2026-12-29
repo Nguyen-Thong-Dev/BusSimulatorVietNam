@@ -9,6 +9,7 @@ extends RefCounted
 #   (D) road_details    : QCVN lane_arrows, yellow box_junctions, bay_markings & storm_grates (vis 230 m)
 
 const _GC := preload("res://core/GameConstants.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
+const _Sanitizer := preload("res://world/map/SectorAssetSanitizer.gd"); const _Batcher := preload("res://world/map/SectorAssetBatcher.gd")
 
 const TEX_ROOF_ALB: String = "res://assets/world_vn/textures/vn_materials_roof_albedo.jpg"; const TEX_ROOF_NRM: String = "res://assets/world_vn/textures/vn_materials_roof_normal.png"; const TEX_ROOF_ORM: String = "res://assets/world_vn/textures/vn_materials_roof_orm.png"
 const TEX_ARCH_ALB: String = "res://assets/world_vn/textures/vn_transit_arch_albedo.jpg"; const TEX_ARCH_NRM: String = "res://assets/world_vn/textures/vn_transit_arch_normal.png"; const TEX_ARCH_ORM: String = "res://assets/world_vn/textures/vn_transit_arch_orm.png"
@@ -49,6 +50,7 @@ func build_street_details(parent: Node3D, _sector_id: String, sector_data: Dicti
 func _build_overhead_wires(root: Node3D, sector_data: Dictionary, dem: RefCounted, acc: Dictionary, stats: Dictionary) -> void:
 	var raw_wires: Variant = sector_data.get("overhead_wires", [])
 	if not (raw_wires is Array) or (raw_wires as Array).is_empty(): return
+	var paved_lots: Array = _Batcher._parse_paved_lots(sector_data, dem) if dem != null else []
 	var chunks: Dictionary = {}
 	for wv: Variant in (raw_wires as Array):
 		if not (wv is Dictionary): continue
@@ -65,6 +67,9 @@ func _build_overhead_wires(root: Node3D, sector_data: Dictionary, dem: RefCounte
 			var from_base: bool = (mode == "pole_span")
 			if not from_base:
 				var gy0: float = _sample_ground_y(dem, p0.x, p0.z); from_base = (dem == null or absf(p0.y - gy0) <= 2.5)
+			if from_base and dem != null:
+				p0.y = _Sanitizer.resolve_snapped_ground_y(p0.x, p0.z, dem, paved_lots, p0.y)
+				p1.y = _Sanitizer.resolve_snapped_ground_y(p1.x, p1.z, dem, paved_lots, p1.y)
 			var dy_up: float = 8.35 if from_base else 2.30; var dy_tel: float = 6.05 if from_base else 0.0; var dy_low: float = 5.75 if from_base else -0.30
 			for lat: float in [-0.82, 0.0, 0.82]:
 				var off_u: Vector3 = perp * lat + Vector3(0.0, dy_up, 0.0)

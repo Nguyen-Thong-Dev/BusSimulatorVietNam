@@ -11,6 +11,7 @@ const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher := preload("res://world/map/DemTerrainMesher.gd")
 const _Catalog := preload("res://world/map/SectorAssetCatalog.gd"); const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd")
 const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd")
+const _Sanitizer := preload("res://world/map/SectorAssetSanitizer.gd")
 
 const DEFAULT_TYPES: PackedStringArray = ["grass_vn_toe3_verge_tuft_a", "grass_vn_toe3_verge_tuft_b", "shrub_vn_toe3_verge_weed_c"]
 const VERGE_PALETTE: Array[Color] = [
@@ -247,6 +248,7 @@ func _load_verge_mesh(atype: String) -> Mesh:
 		if out.get_surface_count() > idx and mats[k] != null: out.surface_set_material(idx, mats[k] as Material)
 	inst.free()
 	if out.get_surface_count() <= 0: return null
+	_Sanitizer.bind_foliage_shader(out, 0.65, 0.05, 0.90)
 	_mesh_cache[atype] = out; return out
 
 

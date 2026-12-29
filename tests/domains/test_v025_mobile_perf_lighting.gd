@@ -123,6 +123,13 @@ func _run_suite() -> void:
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
 		(
+			exp_txt.contains("short_version=\"0.2.18\"")
+			and exp_txt.contains("version=\"44\"")
+			and exp_txt.contains("version/name=\"0.2.18\"")
+			and exp_txt.contains("version/code=44")
+			and exp_txt.contains("BusSimulatorVietNam-0.2.18-arm64.apk")
+		)
+		or (
 			exp_txt.contains("short_version=\"0.2.17\"")
 			and exp_txt.contains("version=\"43\"")
 			and exp_txt.contains("version/name=\"0.2.17\"")
@@ -228,9 +235,9 @@ func _run_suite() -> void:
 		var rver: String = str(rt01_p.get("version", ""))
 		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		man_ok = (
-			(mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
-			and (rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
-			and (rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
+			(mbv == "0.2.18" or mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
+			and (rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
+			and (rmin == "0.2.18" or rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -258,7 +265,7 @@ func _run_suite() -> void:
 	)
 	_check(
 		"Check 1: Version parity, 5-layer masks & v0.2.5/v0.2.14 GameConstants",
-		(cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
+		(cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 
@@ -543,7 +550,7 @@ func _run_suite() -> void:
 		"mob_med=%s mob_low=%s mob_hi=%s desk_med=%s" % [str(mob_med_ok), str(mob_low_ok), str(mob_hi_ok), str(desk_med_ok)]
 	)
 
-	# CHECK 6 (Standalone): ShaderPrewarmer 75/75 + quality_tier==1 shaders + AUDIT-V0128-P2-01 guard
+	# CHECK 6 (Standalone): ShaderPrewarmer 76/76 + quality_tier==1 shaders + AUDIT-V0128-P2-01 guard
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
@@ -554,7 +561,7 @@ func _run_suite() -> void:
 			add_count += 1
 		elif mat is ShaderMaterial and (mat as ShaderMaterial).shader != null and (mat as ShaderMaterial).shader.resource_path.ends_with("vn_headlight_beam.gdshader"):
 			has_beam_sh = true
-	var pw_ok: bool = (cat.size() == 75 and int(pw.call("get_total_count")) == 75 and add_count >= 1 and has_beam_sh)
+	var pw_ok: bool = (cat.size() == 76 and int(pw.call("get_total_count")) == 76 and add_count >= 1 and has_beam_sh)
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	var road_sh: String = FileAccess.get_file_as_string("res://shaders/vn_road_asphalt.gdshader")
 	var terr_sh: String = FileAccess.get_file_as_string("res://shaders/vn_terrain_splat_4l.gdshader")
@@ -576,7 +583,7 @@ func _run_suite() -> void:
 	)
 	eq = null; eq_scr = null
 	_check(
-		"Check 6: ShaderPrewarmer 75/75 (vn_headlight_beam + lamp glow), medium quality_tier==1 shaders, atan guard & mobile medium 0.70 scale",
+		"Check 6: ShaderPrewarmer 76/76 (vn_headlight_beam + lamp glow), medium quality_tier==1 shaders, atan guard & mobile medium 0.70 scale",
 		pw_ok and sh_ok and res_sync_ok,
 		"pw=%s(add=%d beam=%s) sh=%s res_sync=%s" % [str(pw_ok), add_count, str(has_beam_sh), str(sh_ok), str(res_sync_ok)]
 	)

@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.15` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
+> **Active Version:** `0.2.18` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
 
 ---
 
@@ -155,3 +155,20 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - `SectorAssetBatcher.gd` supports `tint_rgb` for parked vehicle MultiMeshes (skipping glass/rubber/chrome/lights via `_is_vcol_skip_mat`), uses `vis_range` `120 m` (small vehicles/bikes) / `200 m` (trucks/coaches) / `380 m` (cranes/barges), and holds `seg_01`/`seg_02`/`seg_02b` `medium` at `<= 335k` Prims (`<= 360k` hard ceiling, `< 350 DC`, `<= 230 MB` VRAM).
 - **Thin Facade `scenes/Main.gd` (`<= 400` L Hard Cap):**
   - `scenes/Main.gd` stays `<= 400` lines, delegating to `scenes/main/{MainRescueAndTrip,MainWorldSession,MainModalCoordinator}.gd` (`<= 500` L each) with 100% public API preservation. All future `v0.3.0` Traffic AI & Economy glue enters `scenes/main/` + `world/traffic/` + `world/economy/`.
+
+---
+
+## 11. `v0.2.18` Engine-Enforced Realism, Mobile Foliage Shader & Synchronized Pole-Wire Contract (`ADR-0008 Rev 6.5`)
+- **Mobile Foliage Shader (`res://shaders/vn_foliage_mobile.gdshader`, Base, prewarmed in `ShaderPrewarmer.gd`):**
+  - Uniforms: `albedo_tex` (`source_color, filter_linear_mipmap`), `albedo_tint` (`vec4`), `alpha_scissor_threshold` (`float = 0.28`), `roughness_val` (`float = 0.78`), `backlight_strength` (`float = 0.34`), `hemisphere_up_blend` (`float = 0.55`), `wind_strength` (`float = 0.65`, `0.0` on `low`, `0.65` on `medium`, `1.0` on `high`), `wind_speed` (`float = 1.45`), `wind_height_start` (`float = 0.35`), `wind_height_scale` (`float = 6.0`).
+  - Automatically bound onto all alpha-scissor foliage surfaces by `SectorAssetSanitizer.gd` (and `RoadsideVergeScatter.gd`), keyed by resource name prefix `"mat_vn_foliage_live_"` so `SectorStreamer.gd` updates `wind_strength` live on quality changes across baked `.scn` sectors (`+0 DC`, `+0 MB VRAM`, `0` orphan leaks).
+- **Modular Engine Sanitizer (`world/map/SectorAssetSanitizer.gd` `<= 350 L`):**
+  - `resolve_snapped_ground_y(x, z, dem, paved_lots, fallback_y)` shared by both `SectorAssetSanitizer.gd` and `StreetDetailMesher.gd` (`mode == "pole_span"`).
+  - `snap_instance_transform(atype, item_d, xf, maabb, rg, dem, paved_lots)`: re-snaps `tree_*`, `forest_*`/`treeline` (4 rotated footprint corners `min_y - 0.35 m`), `shrub_*`, `utility_pole`, roadside `lamp_*`/`street_lamp`, and roadside `sign_*` (excluding bridges, road medians `<= 2.6 m`, `water_hyacinth`, `river_reeds`, and `"no_ground_snap": true`).
+  - `sanitize_architecture_materials(mesh, atype)` clamps wall `normal_scale <= 0.45` (stone/bark `<= 0.65`) and forces `vertex_color_use_as_albedo = false` on skip-materials.
+- **Horizon Auto-Enforcer (`world/map/Horizon25DBackdrop.gd`):**
+  - Clamps `haze_factor` in `[0.65..0.90]`, pushes explicit mid-ribbon vertices closer than `650.0 m` from mainline outward radially, and selects forest-only `HorizonFarRing360` when all sector `horizon_25d_ribbons` are forest/river/hills (or `sector_data["far_ring_band"] == "forest"`).
+- **Synchronized Pole-Wire Builder (`tools/map_pipeline/corridor_kit/scenery.py`):**
+  - `build_synced_pole_wire_run(...)` emits synced `prop_vn_utility_pole` (`yaw_rad` cross-arm perpendicular to wire span) + `overhead_wires` (`mode: "pole_span"`, base `[x, ground_y, z]`) avoiding buildings, streetlamps (`>= 2.0 m`), and building-intersecting spans, with `>= 2` connected poles per run.
+- **Remodeled Rubber Plantation & Understory Kit (`assets/world_vn/foliage/`):**
+  - `tree_vn_rubber_single.glb` & `forest_vn_rubber_row_3t.glb` (multi-tier spreading crowns, 8-seg curved root-flared trunks with tiled bark UV aligned with `Y=1.15 m` tapping cup, built-in fern/grass ground skirt on `forest_vn_rubber_row_3t`) + new `shrub_vn_rubber_understory_strip.glb` (`1.0-2.5 m` roadside tropical undergrowth strip reusing `vn_foliage_atlas_rgba.png`, `+0 MB` VRAM, registered in `data/world_catalogs/rt01_world_vn.json`).

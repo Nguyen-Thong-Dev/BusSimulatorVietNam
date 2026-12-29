@@ -31,7 +31,7 @@ from corridor_kit.packaging import (
     sync_route_manifests, validate_sector_payload,
 )
 from corridor_kit.scenery import (
-    VN_TRUCK_TINTS, build_open_lot_horizon_breakers, fill_belt1_contiguous_frontage,
+    VN_TRUCK_TINTS, build_open_lot_horizon_breakers, build_synced_pole_wire_run, fill_belt1_contiguous_frontage,
     fill_belt23_sightlines, make_verge_clutter_config,
     pick_parked_car_type_and_tint, place_organic_foliage, place_real_footprints, scatter_vn_street_clutter,
 )
@@ -293,29 +293,27 @@ def build_km02_props_wires_fences(cor: CorridorFrame, road_idx: RoadClearanceInd
     wires, prop_obbs = [], []
 
     # 1. West-flank curved streetlights along descent/town & North bank (bridge uses prop_vn_bridge_lamp_single!)
+    lamp_pts: list[tuple[float, float]] = []
     for s0, s1 in ((14405, 15140), (15510, 15865)):
         for sv in range(s0, s1 + 1, 48):
             lat_l = -(br.width_km02(float(sv)) * 0.5 + 2.4)
             px, pz = cor.xz(float(sv), lat_l)
             if not point_in_polygon_xz(px, pz, rpoly_xz) and road_idx.min_clearance(px, pz) >= 1.4 and not any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
                 props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_l), "km_tag": "km02"})
+                lamp_pts.append((px, pz))
 
-    # 2. East-flank concrete utility poles & multi-strand wires (breaks cleanly across Viewpoint & Lake Tri An!)
-    for s0, s1 in ((14395, 14965), (15515, 15865)):
-        prev_top: list[float] | None = None
-        for sv in range(s0, s1 + 1, 46):
-            if 14815 <= sv <= 14855:
-                prev_top = None; continue
-            lat_p = br.width_km02(float(sv)) * 0.5 + 2.6
-            px, pz = cor.xz(float(sv), lat_p)
-            if point_in_polygon_xz(px, pz, rpoly_xz) or road_idx.min_clearance(px, pz) < 1.5 or any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
-                prev_top = None; continue
-            py = float(dem_y_fn(px, pz))
-            props.append({"asset": "prop_vn_utility_pole", "asset_type": "prop_vn_utility_pole", "pos": [r2(px), r2(py), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_p), "km_tag": "km02"})
-            cur_top = [r2(px), r2(py + 7.6), r2(pz)]
-            if prev_top is not None:
-                wires.append({"p0": prev_top, "p1": cur_top, "sag_m": 0.70, "bundle": True, "km_tag": "km02"})
-            prev_top = cur_top
+    # 2. East-flank concrete utility poles & synchronized pole_span wires (breaks cleanly across Viewpoint & Lake Tri An!)
+    k2_pole_ex = [(14815.0, 14855.0, -40.0, 40.0), lambda sm, lm, wx, wz: point_in_polygon_xz(wx, wz, rpoly_xz)]
+    for s0, s1 in ((14395.0, 14965.0), (15515.0, 15865.0)):
+        kp, kw = build_synced_pole_wire_run(
+            cor, road_idx, bldg_obbs, s_range=(s0, s1), side=1,
+            lat_fn=lambda sv: br.width_km02(sv) * 0.5 + 2.6, step_m=46.0,
+            exclusions=k2_pole_ex, existing_lamps=lamp_pts,
+            min_road_gap=1.4, min_lamp_gap=2.0, bldg_pad=0.8, span_bldg_pad=0.35,
+            max_span_m=68.0, sag_m=0.70, dem_y_fn=dem_y_fn, km_tag="km02",
+        )
+        props.extend(kp)
+        wires.extend(kw)
 
     # 3. Pho Cho La Nga sidewalk clutter & GLB-verified flush rooftop clusters (0 floating!)
     clutter = scatter_vn_street_clutter(cor, road_idx, buildings, rng, s_range=(14575.0, 14965.0), interact_zones=net["interact_zones"], river_polygons=net["river_polygons"], placed_obbs=list(bldg_obbs), asset_footprints=ASSET_FOOTPRINTS, include_rooftop=False, max_sidewalk=20, max_rooftop=0, min_road_gap=1.8, min_interact_gap=16.0, dem_y_fn=dem_y_fn)
@@ -521,7 +519,7 @@ def main() -> int:
         "overhead_wires": list(prefix["overhead_wires"]) + wires_k2, "fences": list(prefix["fences"]) + fences_k2,
         "city_blocks": [], "treeline_curtains": [], "landuse_zones": list(prefix["landuse_zones"]) + lu_k2,
         "terrain_zones": list(prefix["terrain_zones"]) + tz_k2, "paved_lots": all_paved_lots,
-        "scenic_roads": all_scenic, "horizon_25d_ribbons": horizons,
+        "scenic_roads": all_scenic, "horizon_25d_ribbons": horizons, "far_ring_band": "forest",
     }
 
     # Hard Validation Gates (ADR-0008 Rev 6.4)
@@ -531,7 +529,8 @@ def main() -> int:
     shrub_bad = [f for f in all_fol if str(f.get("asset") or "").startswith("shrub_") and any(br._dist_to_poly_xz(float(f["pos"][0]), float(f["pos"][2]), fp) < (1.5 if is_ft else 1.2) for is_ft, fp in all_lot_polys)]
     assert not shrub_bad, f"Shrub(s) too close to paved_lots: {len(shrub_bad)}"
     req_all = {
-        "tree_vn_rubber_single", "forest_vn_rubber_row_3t", "hero_kiem_tan_market_hall", "hero_ql20_hammock_cafe_stall",
+        "tree_vn_rubber_single", "forest_vn_rubber_row_3t", "shrub_vn_rubber_understory_strip",
+        "hero_kiem_tan_market_hall", "hero_ql20_hammock_cafe_stall",
         "hero_kiem_tan_fuel_station", "hero_ql20_kiemtan_qcvn_gantry", "kit_vn_ql20_fruit_stall_canopy",
         "hero_langa_floating_raft_house", "kit_vn_langa_raft_cluster_3u", "hero_langa_fishing_boat",
         "kit_vn_langa_old_bridge_span", "hero_langa_bridge_portal", "hero_langa_viewpoint_rest_pavilion",
@@ -558,7 +557,12 @@ def main() -> int:
     text_out = json.dumps(sector_payload, ensure_ascii=False, separators=(",", ":")) + "\n"
     with open(SEG03_JSON_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(text_out)
-    man_res = sync_manifests_km02(cor, net)
+    seg03_only = "--seg03-only" in sys.argv[1:]
+    if seg03_only:
+        rm_cur = json.load(open(ROUTE_MANIFEST_PATH, "r", encoding="utf-8"))
+        man_res = {"distance_km": round(float(rm_cur.get("total_length_m", br.S_END_M)) / 1000.0, 2), "sectors_count": len(rm_cur.get("sectors") or []), "selectable_zones": [k for k, v in (rm_cur.get("zones") or {}).items() if isinstance(v, dict) and v.get("selectable") is True], "pois_count": len(rm_cur.get("pois") or [])}
+    else:
+        man_res = sync_manifests_km02(cor, net)
 
     _cnt = lambda lst, ast: sum(1 for it in lst if it.get("asset") == ast)
     n_reeds = _cnt(all_fol, "foliage_vn_river_reeds_clump") + _cnt(all_fol, "foliage_vn_water_hyacinth_patch")

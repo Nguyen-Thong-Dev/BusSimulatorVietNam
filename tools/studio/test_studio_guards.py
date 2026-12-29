@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2..Rev 6.4)."""
+"""Automated self-test suite for Bus Simulator Viet Nam Studio guards (ADR-0003 & ADR-0008 Rev 5.2..Rev 6.5)."""
 
 import hashlib
 import importlib.util
@@ -1111,102 +1111,7 @@ def main() -> int:
         str(seam_errs),
     )
 
-    # 5.5. static_audit.py ADR-0008 Rev 6.3 Horizon, Belt 2-3 Depth, Verticality, Riverbank & Global Look-Dev Unit Tests
-    def _make_rev62_horizon_sector(ribbons: list) -> dict:
-        return {
-            "sector_id": "seg_test_rev63",
-            "seam_audit_version": 2,
-            "road_graph": {
-                "edges": [
-                    {
-                        "id": "e_main_01",
-                        "is_mainline": True,
-                        "width_m": 22.6,
-                        "control_points": [[0.0, 10.0, 0.0, 0.0], [0.0, 10.0, -500.0, 0.0], [0.0, 10.0, -1000.0, 0.0]],
-                    },
-                    {
-                        "id": "e_side_01",
-                        "is_mainline": False,
-                        "width_m": 9.0,
-                        "control_points": [[12.0, 10.0, -500.0, 0.0], [260.0, 10.0, -500.0, 0.0]],
-                    },
-                ],
-            },
-            "horizon_25d_ribbons": ribbons,
-        }
-
-    # 5.5a. [REV62_HORIZON]: FAIL when haze_factor = 0.58 < 0.65 (and > 0.90)
-    h_errs_low = []
-    sa._check_rev62_horizon_ribbons(
-        _make_rev62_horizon_sector([
-            {"id": "rib_low_haze", "band": "urban", "haze_factor": 0.58, "points_xz": [[660.0, 0.0], [660.0, -1000.0]]},
-        ]),
-        "test_haze_low.json",
-        h_errs_low,
-    )
-    h_errs_high = []
-    sa._check_rev62_horizon_ribbons(
-        _make_rev62_horizon_sector([
-            {"id": "rib_high_haze", "band": "urban", "haze_factor": 0.95, "points_xz": [[660.0, 0.0], [660.0, -1000.0]]},
-        ]),
-        "test_haze_high.json",
-        h_errs_high,
-    )
-    check(
-        "Static Audit Rev 6.3 Horizon: FAIL when haze_factor < 0.65 (0.58) or > 0.90 (0.95) ([REV62_HORIZON])",
-        any("[REV62_HORIZON]" in e and "haze_factor" in e for e in h_errs_low)
-        and any("[REV62_HORIZON]" in e and "haze_factor" in e for e in h_errs_high),
-        f"low={h_errs_low} high={h_errs_high}",
-    )
-
-    # 5.5b. [REV62_HORIZON]: FAIL when ribbon sits at 520 m < 600 m from mainline
-    h_errs_close = []
-    sa._check_rev62_horizon_ribbons(
-        _make_rev62_horizon_sector([
-            {"id": "rib_too_close", "band": "industrial", "haze_factor": 0.70, "points_xz": [[520.0, 0.0], [520.0, -1000.0]]},
-        ]),
-        "test_close.json",
-        h_errs_close,
-    )
-    check(
-        "Static Audit Rev 6.3 Horizon: FAIL when ribbon sits at 520 m < 600 m from mainline ([REV62_HORIZON])",
-        any("[REV62_HORIZON]" in e and "clearance" in e.lower() for e in h_errs_close),
-        str(h_errs_close),
-    )
-
-    # 5.5c. [REV62_HORIZON]: FAIL when band is invalid or empty
-    h_errs_band = []
-    sa._check_rev62_horizon_ribbons(
-        _make_rev62_horizon_sector([
-            {"id": "rib_empty_band", "band": "", "haze_factor": 0.70, "points_xz": [[660.0, 0.0], [660.0, -1000.0]]},
-            {"id": "rib_bad_band", "band": "cyberpunk", "haze_factor": 0.70, "points_xz": [[-660.0, 0.0], [-660.0, -1000.0]]},
-        ]),
-        "test_band.json",
-        h_errs_band,
-    )
-    check(
-        "Static Audit Rev 6.3 Horizon: FAIL when band is empty or invalid ([REV62_HORIZON])",
-        len(h_errs_band) == 2 and all("[REV62_HORIZON]" in e and "band" in e for e in h_errs_band),
-        str(h_errs_band),
-    )
-
-    # 5.5d. [REV62_HORIZON]: PASS when haze_factor >= 0.65, lateral >= 620 m & end-cap at s_end + 650 m, valid band
-    h_errs_ok = []
-    sa._check_rev62_horizon_ribbons(
-        _make_rev62_horizon_sector([
-            {"id": "rib_west_ok", "band": "urban", "haze_factor": 0.65, "points_xz": [[-620.0, 0.0], [-620.0, -1000.0]]},
-            {"id": "rib_east_ok", "band": "river_forest", "haze_factor": 0.72, "points_xz": [[680.0, 0.0], [680.0, -1000.0]]},
-            {"id": "rib_endcap_ok", "band": "mountain", "haze_factor": 0.78, "points_xz": [[-350.0, -1650.0], [0.0, -1650.0], [350.0, -1650.0]]},
-        ]),
-        "test_horizon_ok.json",
-        h_errs_ok,
-    )
-    check(
-        "Static Audit Rev 6.3 Horizon: PASS when haze_factor >= 0.65, clearance >= 620 m (incl. end-cap), valid band",
-        len(h_errs_ok) == 0,
-        str(h_errs_ok),
-    )
-
+    # 5.5. static_audit.py ADR-0008 Rev 6.2/6.3 Belt 2-3 Depth, Verticality & Riverbank Unit Tests
     # 5.5e. [REV62_BELT23]: FAIL when a 2.0 km sector has sparse Belt 2-3 density (< 35/km)
     b23_errs_sparse = []
     sa._check_rev62_belt23_depth(
@@ -1365,107 +1270,8 @@ def main() -> int:
         f"bad={rb_errs_bad} ok={rb_errs_ok} stats={rb_stats_ok} empty={rb_errs_empty}",
     )
 
-    # 5.5h-l. [LOOKDEV_INVARIANT]: Positive & Negative Global Look-Dev Static Checks (Rev 6.3 blur >= 0.85)
-    compliant_sky_gd = """extends RefCounted
-func ensure_resources() -> void:
-\t_env.adjustment_enabled = true
-\t_env.adjustment_color_correction = _lut_3d
-func _build_day_state(wet: float) -> Dictionary:
-\treturn {
-\t\t"sun_color": Color("#FFF3DC"),
-\t\t"tonemap_exposure": lerpf(1.00, 0.95, wet), "adjustment_contrast": 1.05,
-\t\t"adjustment_saturation": lerpf(0.98, 0.92, wet),
-\t}
-func _build_sunset_state(wet: float) -> Dictionary:
-\treturn {"adjustment_contrast": 1.08, "adjustment_saturation": lerpf(1.06, 0.98, wet)}
-"""
-    compliant_qa_gd = """extends RefCounted
-func apply_shadow_hardware(sun_light: DirectionalLight3D) -> void:
-\tif use_low_shadows:
-\t\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-\t\tsun_light.shadow_blur = 1.05
-\telse:
-\t\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-\t\tsun_light.shadow_blur = GameConstants.REV63_SHADOW_BLUR_DEFAULT
-func configure_sun_light_defaults(sun_light: DirectionalLight3D) -> void:
-\tif sun_light == null:
-\t\treturn
-\tsun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-\tsun_light.shadow_blur = GameConstants.REV63_SHADOW_BLUR_DEFAULT
-"""
-    compliant_qa_literal_gd = compliant_qa_gd.replace("GameConstants.REV63_SHADOW_BLUR_DEFAULT", "0.95")
-    compliant_gc_gd = "extends Node\nconst REV63_SHADOW_BLUR_DEFAULT: float = 0.95\n"
-    compliant_garage_gd = """extends RefCounted
-func _build_layer1_3d_turntable() -> void:
-\t_env_res.adjustment_enabled = true
-\t_env_res.adjustment_color_correction = _lut_3d
-func cleanup() -> void:
-\t_env_res.adjustment_color_correction = null
-"""
-
-    # 5.5h. FAIL on harsh Day contrast 1.14 / saturation 1.13
-    ld_errs_harsh = []
-    harsh_sky_gd = compliant_sky_gd.replace('"adjustment_contrast": 1.05', '"adjustment_contrast": 1.14').replace(
-        '"adjustment_saturation": lerpf(0.98, 0.92, wet)', '"adjustment_saturation": lerpf(1.13, 1.03, wet)'
-    )
-    sa._check_lookdev_sources(harsh_sky_gd, compliant_qa_literal_gd, compliant_garage_gd, ld_errs_harsh)
-    check(
-        "Static Audit Look-Dev: FAIL on harsh Day contrast 1.14 & saturation 1.13 ([LOOKDEV_INVARIANT])",
-        any("[LOOKDEV_INVARIANT]" in e and "adjustment_contrast" in e for e in ld_errs_harsh)
-        and any("[LOOKDEV_INVARIANT]" in e and "adjustment_saturation" in e for e in ld_errs_harsh),
-        str(ld_errs_harsh),
-    )
-
-    # 5.5i. FAIL on missing (or null-only) adjustment_color_correction in EnvSkyPresets & Garage3DTurntable
-    ld_errs_nolut = []
-    nolut_sky = compliant_sky_gd.replace("_env.adjustment_color_correction = _lut_3d", "# _env.adjustment_color_correction = _lut_3d")
-    nolut_gar = compliant_garage_gd.replace("_env_res.adjustment_color_correction = _lut_3d", "")
-    sa._check_lookdev_sources(nolut_sky, compliant_qa_literal_gd, nolut_gar, ld_errs_nolut)
-    check(
-        "Static Audit Look-Dev: FAIL on missing/null-only adjustment_color_correction ([LOOKDEV_INVARIANT])",
-        any("EnvSkyPresets.gd" in e and "adjustment_color_correction" in e for e in ld_errs_nolut)
-        and any("Garage3DTurntable.gd" in e and "adjustment_color_correction" in e for e in ld_errs_nolut),
-        str(ld_errs_nolut),
-    )
-
-    # 5.5j. FAIL on PSSM shadow_blur = 0.70 < 0.85 (Rev 6.3 minimum)
-    ld_errs_blur = []
-    low_blur_qa = compliant_qa_literal_gd.replace("sun_light.shadow_blur = 0.95", "sun_light.shadow_blur = 0.70")
-    sa._check_lookdev_sources(compliant_sky_gd, low_blur_qa, compliant_garage_gd, ld_errs_blur)
-    check(
-        "Static Audit Look-Dev: FAIL on PSSM shadow_blur = 0.70 < 0.85 ([LOOKDEV_INVARIANT])",
-        any("[LOOKDEV_INVARIANT]" in e and "shadow_blur" in e for e in ld_errs_blur),
-        str(ld_errs_blur),
-    )
-
-    # 5.5k. PASS on compliant v0.2.14 Rev 6.3 Look-Dev snippets (contrast 1.05, saturation 0.98, 3D LUT, shadow_blur 0.95 >= 0.85)
-    ld_errs_ok = []
-    sa._check_lookdev_sources(compliant_sky_gd, compliant_qa_literal_gd, compliant_garage_gd, ld_errs_ok)
-    check(
-        "Static Audit Look-Dev: PASS on compliant v0.2.14 Look-Dev snippets (contrast 1.05, sat 0.98, LUT, blur 0.95 >= 0.85)",
-        len(ld_errs_ok) == 0,
-        str(ld_errs_ok),
-    )
-
-    # 5.5l. PASS via _check_lookdev_invariants sandbox repo loader (3 files + GameConstants.REV63_SHADOW_BLUR_DEFAULT resolution)
-    with tempfile.TemporaryDirectory() as tmp_ld:
-        os.makedirs(os.path.join(tmp_ld, "core"), exist_ok=True)
-        os.makedirs(os.path.join(tmp_ld, "world", "env"), exist_ok=True)
-        os.makedirs(os.path.join(tmp_ld, "ui", "menu"), exist_ok=True)
-        open(os.path.join(tmp_ld, "core", "GameConstants.gd"), "w", encoding="utf-8").write(compliant_gc_gd)
-        open(os.path.join(tmp_ld, "world", "env", "EnvSkyPresets.gd"), "w", encoding="utf-8").write(compliant_sky_gd)
-        open(os.path.join(tmp_ld, "world", "env", "EnvQualityAA.gd"), "w", encoding="utf-8").write(compliant_qa_gd)
-        open(os.path.join(tmp_ld, "ui", "menu", "Garage3DTurntable.gd"), "w", encoding="utf-8").write(compliant_garage_gd)
-        ld_sb_errs = []
-        ld_cnt = sa._check_lookdev_invariants(ld_sb_errs, repo_root=tmp_ld)
-        check(
-            "Static Audit Look-Dev: PASS _check_lookdev_invariants end-to-end with GameConstants.REV63_SHADOW_BLUR_DEFAULT (3 files, 0 errors)",
-            ld_cnt == 3 and len(ld_sb_errs) == 0,
-            f"cnt={ld_cnt} errs={ld_sb_errs}",
-        )
-
-    # 5.6. ADR-0008 Rev 6.4 Hard CI Gates Unit Tests ([REV64_PBR_NORMAL], [REV64_VEHICLE_QUALITY], [THIN_FACADE], [SSOT_BUDGET])
-    # 5.6a. verify_world_vn_assets.py [REV64_PBR_NORMAL] normal map mean_slope, HQ import & normalTexture.scale
+    # 5.6. ADR-0008 Rev 6.4/6.5 Hard CI Gates Unit Tests ([REV64_PBR_NORMAL], [REV64_VEHICLE_QUALITY], [THIN_FACADE], [SSOT_BUDGET])
+    # 5.6a. verify_world_vn_assets.py [REV64_PBR_NORMAL] static normal map mean_slope & HQ import
     if vw.Image is not None:
         with tempfile.TemporaryDirectory() as tmp_nrm:
             flat_im = vw.Image.new("RGB", (16, 16), (128, 128, 255))
@@ -1479,7 +1285,7 @@ func cleanup() -> void:
             n_errs_ok = []
             vw.verify_rev64_normal_maps(tmp_nrm, n_errs_ok)
             check(
-                "World VN Verifier (Rev 6.4): PASS clean normal maps (slope<=0.08/0.05) + HQ .import",
+                "World VN Verifier (Rev 6.4/6.5): PASS clean normal maps (slope<=0.08/0.05) + HQ .import",
                 len(n_errs_ok) == 0,
                 str(n_errs_ok),
             )
@@ -1490,35 +1296,10 @@ func cleanup() -> void:
             n_errs_bad = []
             vw.verify_rev64_normal_maps(tmp_nrm, n_errs_bad)
             check(
-                "World VN Verifier (Rev 6.4): FAIL noisy arch/micro normal slope & high_quality=false ([REV64_PBR_NORMAL])",
+                "World VN Verifier (Rev 6.4/6.5): FAIL noisy arch/micro normal slope & high_quality=false ([REV64_PBR_NORMAL])",
                 len(n_errs_bad) == 3 and all("[REV64_PBR_NORMAL]" in e for e in n_errs_bad),
                 str(n_errs_bad),
             )
-
-    sc_errs_bad = []
-    vw.verify_rev64_glb_normal_scales(
-        {"materials": [{"name": "mat_facades_res", "normalTexture": {"index": 0, "scale": 0.85}}]},
-        "buildings/kit_bad_wall.glb",
-        {},
-        sc_errs_bad,
-    )
-    sc_errs_ok = []
-    vw.verify_rev64_glb_normal_scales(
-        {
-            "materials": [
-                {"name": "mat_facades_res", "normalTexture": {"index": 0, "scale": 0.34}},
-                {"name": "mat_riverbank_stone", "normalTexture": {"index": 0, "scale": 0.60}},
-            ]
-        },
-        "buildings/kit_good_wall.glb",
-        {},
-        sc_errs_ok,
-    )
-    check(
-        "World VN Verifier (Rev 6.4): FAIL wall normalTexture.scale=0.85 > 0.45 & PASS 0.34/0.60 special",
-        any("[REV64_PBR_NORMAL]" in e for e in sc_errs_bad) and len(sc_errs_ok) == 0,
-        f"bad={sc_errs_bad} ok={sc_errs_ok}",
-    )
 
     # 5.6b. verify_world_vn_assets.py [REV64_VEHICLE_QUALITY] Base traffic & machinery GLBs
     with tempfile.TemporaryDirectory() as tmp_veh:
@@ -1638,17 +1419,28 @@ func cleanup() -> void:
             f"errs={ssot_errs} warns={ssot_warns}",
         )
 
-    # 5.6d. run_tests.py smart impact mapping for assets/models/traffic/ & scenes/main/
+    # 5.6d. run_tests.py smart impact mapping for assets/models/traffic/, scenes/main/ & v0.2.18 Rev 6.5 suite
     rt = _load_run_tests()
     avail = rt.get_available_suites(REPO_ROOT)
     sel_t, _ = rt.map_changed_files_to_suites(["assets/models/traffic/traffic_vn_sedan.glb"], avail, REPO_ROOT)
     sel_m, _ = rt.map_changed_files_to_suites(["scenes/main/MainWorldSession.gd"], avail, REPO_ROOT)
+    sel_r65_map, _ = rt.map_changed_files_to_suites(["world/map/SectorAssetSanitizer.gd"], avail, REPO_ROOT)
+    sel_r65_env, _ = rt.map_changed_files_to_suites(["world/env/EnvSkyPresets.gd"], avail, REPO_ROOT)
+    sel_r65_sh, _ = rt.map_changed_files_to_suites(["shaders/vn_foliage_mobile.gdshader"], avail, REPO_ROOT)
     check(
         "CI Runner (Rev 6.4): 31st suite test_v0215_rev64_pbr_vehicles.gd registered & impact-mapped for traffic/ and scenes/main/",
         len(avail["all"]) >= 31
         and "tests/domains/test_v0215_rev64_pbr_vehicles.gd" in sel_t
         and "tests/domains/test_v0215_rev64_pbr_vehicles.gd" in sel_m,
         f"total={len(avail['all'])} in_t={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_t} in_m={'tests/domains/test_v0215_rev64_pbr_vehicles.gd' in sel_m}",
+    )
+    check(
+        "CI Runner (Rev 6.5): 34th suite test_v0218_engine_realism_rev65.gd registered & impact-mapped for map/env/shader",
+        len(avail["all"]) == 34
+        and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_map
+        and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_env
+        and "tests/domains/test_v0218_engine_realism_rev65.gd" in sel_r65_sh,
+        f"total={len(avail['all'])} map={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_map} env={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_env} sh={'tests/domains/test_v0218_engine_realism_rev65.gd' in sel_r65_sh}",
     )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)

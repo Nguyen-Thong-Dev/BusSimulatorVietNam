@@ -39,6 +39,7 @@ from corridor_kit import (  # noqa: E402
     build_dem_heightfield,
     build_km_survey_evidence,
     build_open_lot_horizon_breakers,
+    build_synced_pole_wire_run,
     compute_sha256,
     fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
@@ -56,6 +57,7 @@ from corridor_kit import (  # noqa: E402
     point_in_polygon_xz,
     scatter_riverbank_reeds,
     scatter_vn_street_clutter,
+    segment_intersects_poly_xz,
     sync_route_manifests,
     validate_sector_payload,
     verify_qcvn_traffic_lights,
@@ -514,6 +516,100 @@ def test_scenery_module() -> None:
         and v_ok
         and v_ov == 0,
         f"clusters={len(v_items)} types={len(v_assets)} ov={v_ov}",
+    )
+
+    # ADR-0008 Rev 6.5 build_synced_pole_wire_run + segment_intersects_poly_xz
+    check(
+        "BELT23_FOOTPRINTS registers shrub_vn_rubber_understory_strip (7.6 x 2.6 m)",
+        BELT23_FOOTPRINTS.get("shrub_vn_rubber_understory_strip") == (7.6, 2.6),
+    )
+    box_q = obb_corners_xz(20.0, -100.0, 10.0, 10.0, 0.0)
+    check(
+        "segment_intersects_poly_xz detects crossing, pad-grazing & clean separation",
+        segment_intersects_poly_xz(20.0, -80.0, 20.0, -120.0, box_q, pad=0.0)
+        and segment_intersects_poly_xz(14.7, -80.0, 14.7, -120.0, box_q, pad=0.35)
+        and not segment_intersects_poly_xz(14.0, -80.0, 14.0, -120.0, box_q, pad=0.35),
+    )
+
+    # Curved corridor pole-wire run testing lamp nudge, roadward bldg dodge, span-cut, exclusion break & 0 orphans
+    pw_vp = VerticalProfile.from_knots([(0.0, 12.0), (500.0, 18.0)])
+    pw_cps = [[r_a * 0.0 + (220.0 * (1.0 - math.cos(k * 0.04))), pw_vp.y_at(k * 20.0), -220.0 * math.sin(k * 0.04), 0.0] for k in range(26) for r_a in (1.0,)]
+    pw_cor = CorridorFrame.from_control_points(0.0, [pw_cps], pw_vp.y_at, width_m=13.0)
+    pw_edge = {"id": "ml_pw", "width_m": 13.0, "profile": "ql20_2lane", "is_mainline": True, "control_points": pw_cps}
+    pw_ridx = RoadClearanceIndex([pw_edge], [], [])
+    lamp_hit_x, lamp_hit_z = pw_cor.xz(92.0, 10.0)  # right on nominal station s=92!
+    # Building intruding on outer edge of station s=138 (solvable by roadward -2m step -> lat=8.0, road_clr=1.5 >= 1.4)
+    bx_dodge, bz_dodge = pw_cor.xz(138.0, 13.2)
+    bobb_dodge = obb_corners_xz(bx_dodge, bz_dodge, 6.0, 4.4, pw_cor.yaw_at(138.0) - math.pi * 0.5)
+    # Large building blocking the span between s=276 and s=322 completely (forces clean run break!)
+    bx_blk, bz_blk = pw_cor.xz(299.0, 10.0)
+    bobb_blk = obb_corners_xz(bx_blk, bz_blk, 10.0, 8.0, pw_cor.yaw_at(299.0))
+    pw_bldgs = [bobb_dodge, bobb_blk]
+    # Exclusion around s=220..240 leaving s=276 isolated before bobb_blk? Test explicit 1-pole island at s=230 between exclusions!
+    pw_excls = [(180.0, 210.0, -30.0, 30.0), (245.0, 265.0, -30.0, 30.0)]
+    pw_poles, pw_wires = build_synced_pole_wire_run(
+        pw_cor, pw_ridx, pw_bldgs, s_range=(0.0, 460.0), side=1, lat_fn=lambda sv: 10.0,
+        step_m=46.0, exclusions=pw_excls, existing_lamps=[(lamp_hit_x, lamp_hit_z)],
+        min_road_gap=1.4, min_lamp_gap=2.0, bldg_pad=0.8, span_bldg_pad=0.35, max_span_m=68.0,
+        sag_m=0.70, km_tag="km_test",
+    )
+    # Verify ALL 7 pole-wire invariants!
+    pw_pos_map = {tuple(p["pos"]): p for p in pw_poles}
+    pw_deg = {tuple(p["pos"]): 0 for p in pw_poles}
+    pw_max_cos = 0.0
+    pw_mode_ok = True
+    pw_span_clear = True
+    for w in pw_wires:
+        k0, k1 = tuple(w["p0"]), tuple(w["p1"])
+        if w.get("mode") != "pole_span" or w.get("bundle") is not True or w.get("km_tag") != "km_test":
+            pw_mode_ok = False
+        if k0 not in pw_pos_map or k1 not in pw_pos_map:
+            pw_mode_ok = False
+            continue
+        pw_deg[k0] += 1; pw_deg[k1] += 1
+        dx, dz = k1[0] - k0[0], k1[2] - k0[2]
+        ln = math.hypot(dx, dz) or 1.0
+        for kp in (k0, k1):
+            yw = pw_pos_map[kp]["yaw_rad"]
+            pw_max_cos = max(pw_max_cos, abs(math.cos(yw) * (dx / ln) - math.sin(yw) * (dz / ln)))
+        if any(segment_intersects_poly_xz(k0[0], k0[2], k1[0], k1[2], bo, pad=0.34) for bo in pw_bldgs):
+            pw_span_clear = False
+    pw_orphans = sum(1 for d in pw_deg.values() if d == 0)
+    pw_lamp_ok = all(math.hypot(p["pos"][0] - lamp_hit_x, p["pos"][2] - lamp_hit_z) >= 2.0 for p in pw_poles)
+    pw_bldg_ok = all(
+        not any(obb_overlap_sat(obb_corners_xz(p["pos"][0], p["pos"][2], 0.7, 0.7, 0.0), bo, pad=0.79) for bo in pw_bldgs)
+        for p in pw_poles
+    )
+    pw_road_ok = all(pw_ridx.min_clearance(p["pos"][0], p["pos"][2]) >= 1.4 for p in pw_poles)
+    pw_no_island = all(not (210.0 <= p["s_m"] <= 245.0) for p in pw_poles)
+    check(
+        "build_synced_pole_wire_run enforces 0 orphans, perp cross-arms, base pole_span, lamp/bldg/excl clearance",
+        len(pw_poles) >= 6
+        and len(pw_wires) >= 4
+        and pw_orphans == 0
+        and pw_mode_ok
+        and pw_max_cos < 0.15
+        and pw_lamp_ok
+        and pw_bldg_ok
+        and pw_span_clear
+        and pw_road_ok
+        and pw_no_island,
+        f"poles={len(pw_poles)} wires={len(pw_wires)} orphans={pw_orphans} max_cos={pw_max_cos:.4f} no_island={pw_no_island}",
+    )
+    # Straight corridor exact cross-arm orthogonality (< 0.005)
+    st_poles, st_wires = build_synced_pole_wire_run(
+        cor, ridx, [], s_range=(8020.0, 8360.0), side=1, lat_fn=14.0, step_m=46.0,
+    )
+    st_pmap = {tuple(p["pos"]): p for p in st_poles}
+    st_max_cos = max(
+        abs(math.cos(st_pmap[kp]["yaw_rad"]) * ((w["p1"][0] - w["p0"][0]) / (math.hypot(w["p1"][0] - w["p0"][0], w["p1"][2] - w["p0"][2]) or 1.0))
+            - math.sin(st_pmap[kp]["yaw_rad"]) * ((w["p1"][2] - w["p0"][2]) / (math.hypot(w["p1"][0] - w["p0"][0], w["p1"][2] - w["p0"][2]) or 1.0)))
+        for w in st_wires for kp in (tuple(w["p0"]), tuple(w["p1"]))
+    )
+    check(
+        "build_synced_pole_wire_run straight run cross-arm orthogonality < 0.005",
+        len(st_poles) >= 6 and len(st_wires) == len(st_poles) - 1 and st_max_cos < 0.005,
+        f"poles={len(st_poles)} wires={len(st_wires)} max_cos={st_max_cos:.6f}",
     )
 
 

@@ -51,6 +51,7 @@ from .scenery import (
     VN_COACH_TINTS,
     VN_TRUCK_TINTS,
     build_open_lot_horizon_breakers,
+    build_synced_pole_wire_run,
     fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
     fill_belt25_verticality,
@@ -62,6 +63,7 @@ from .scenery import (
     place_real_footprints,
     scatter_riverbank_reeds,
     scatter_vn_street_clutter,
+    segment_intersects_poly_xz,
     verify_qcvn_traffic_lights,
 )
 
@@ -84,6 +86,7 @@ __all__ = [
     "build_dem_heightfield",
     "build_km_survey_evidence",
     "build_open_lot_horizon_breakers",
+    "build_synced_pole_wire_run",
     "clamp",
     "compute_sha256",
     "fill_belt1_contiguous_frontage",
@@ -107,6 +110,7 @@ __all__ = [
     "r3",
     "scatter_riverbank_reeds",
     "scatter_vn_street_clutter",
+    "segment_intersects_poly_xz",
     "smoothstep",
     "sync_route_manifests",
     "validate_sector_payload",

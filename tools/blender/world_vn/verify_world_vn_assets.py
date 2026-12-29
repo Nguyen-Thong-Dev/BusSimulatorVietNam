@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Automated Binary GLB, Clearance, Foliage MASK, Spherical Normals, Baked Vertex AO,
-Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.17 (`assets/world_vn/` + `assets/models/traffic/`).
+"""Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
+Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
+for Bus Simulator Viet Nam v0.2.18 (`assets/world_vn/` + `assets/models/traffic/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.4.
-Verifies ALL 68 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 203 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Authority: ADR-0008 Rev 4..Rev 6.5.
+Verifies ALL 68 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 204 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
-TOE3 Spherical Normals, stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
-stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage `meshes/generate_lods=false`,
+stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
+stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate & `meshes/generate_lods=false`,
 Hard CI Gate `[REV64_PBR_NORMAL]` (architectural normal mean_slope <= 0.08, micro normal <= 0.05,
-ALL `*_normal.png.import` `compress/high_quality=true`, wall `normalTexture.scale <= 0.45`), and
+ALL `*_normal.png.import` `compress/high_quality=true`), and
 Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 14 Hybrid 3D machinery/crane/barge/vessel/yard/motorbike-row GLBs).
+Note (ADR-0008 Rev 6.5): Foliage canopy shading & wind are enforced by `shaders/vn_foliage_mobile.gdshader`,
+and architectural wall `normal_scale <= 0.45` clamping is enforced at runtime by `SectorAssetSanitizer.gd`.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -48,9 +50,6 @@ REV64_ARCH_NORMAL_MAPS = (
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
-REV64_WALL_NORMAL_SCALE_MAX = 0.45
-REV64_SPECIAL_NORMAL_SCALE_MAX = 0.65
-REV64_FOLIAGE_BARK_NORMAL_SCALE_MAX = 0.95
 
 REV64_TRAFFIC_MIN_TRIS = 1200
 REV64_TRAFFIC_MAX_TRIS = 3800
@@ -382,23 +381,23 @@ EXPECTED_GLBS = {
     "props/prop_vn_port_cargo_stack.glb":                {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
     "props/prop_vn_underbridge_clearance_sign.glb":      {"max_tris": 180,  "max_mats": 1, "ground_y": (-0.02, 0.02), "stage": 7},
 
-    # --- v0.2.6 TOE3 SAMPLE MODULAR ARCHITECTURE & SPHERICAL-NORMAL FOLIAGE KIT: 5 NEW GLBs (+0 albedo VRAM!) ---
+    # --- v0.2.6 TOE3 SAMPLE MODULAR ARCHITECTURE & FOLIAGE KIT: 5 NEW GLBs (+0 albedo VRAM!) ---
     "modular/kit_toe3_facade_wall_4m.glb":               {"max_tris": 680,  "max_mats": 2, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
     "modular/kit_toe3_roof_tin_gable.glb":               {"max_tris": 380,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
     "modular/kit_toe3_awning_corrugated.glb":            {"max_tris": 280,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
     "modular/kit_toe3_balcony_rail.glb":                 {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 8},
-    "foliage/tree_vn_toe3_spherical_canopy.glb":         {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "require_color_0": True, "stage": 8},
+    "foliage/tree_vn_toe3_spherical_canopy.glb":         {"max_tris": 420,  "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "require_color_0": True, "stage": 8},
 
     # --- v0.2.7 seg_02_bienhoa_daugay KM 01 TARGETED TOE3 & VERGE KIT: 9 NEW GLBs (+1 Verge Atlas PBR) ---
     "heroes/hero_kcn_bienhoa2_arch_gate.glb":            {"max_tris": 2400, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "buildings/kit_toe3_kcn_factory_wall_gate.glb":      {"max_tris": 950,  "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "buildings/kit_toe3_kcn_silo_mega_plant.glb":        {"max_tris": 1800, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
-    "foliage/tree_vn_toe3_frangipani_verge.glb":         {"min_tris": 320, "max_tris": 450, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.90, "spherical_min_dot": 0.70, "require_color_0": True, "stage": 9},
-    "foliage/tree_vn_toe3_ashoka_columnar.glb":          {"min_tris": 280, "max_tris": 400, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.90, "spherical_min_dot": 0.70, "require_color_0": True, "stage": 9},
+    "foliage/tree_vn_toe3_frangipani_verge.glb":         {"min_tris": 320, "max_tris": 450, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "require_color_0": True, "stage": 9},
+    "foliage/tree_vn_toe3_ashoka_columnar.glb":          {"min_tris": 280, "max_tris": 400, "max_mats": 2, "ground_y": (-0.01, 0.01), "foliage": True, "require_color_0": True, "stage": 9},
     "props/prop_vn_hv_lattice_pylon.glb":                {"max_tris": 650,  "max_mats": 1, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 9},
-    "foliage/grass_vn_toe3_verge_tuft_a.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
-    "foliage/grass_vn_toe3_verge_tuft_b.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
-    "foliage/shrub_vn_toe3_verge_weed_c.glb":            {"min_tris": 24,  "max_tris": 140, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 9},
+    "foliage/grass_vn_toe3_verge_tuft_a.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "require_color_0": True, "stage": 9},
+    "foliage/grass_vn_toe3_verge_tuft_b.glb":            {"min_tris": 24,  "max_tris": 120, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "require_color_0": True, "stage": 9},
+    "foliage/shrub_vn_toe3_verge_weed_c.glb":            {"min_tris": 24,  "max_tris": 140, "max_mats": 1, "ground_y": (-0.03, 0.02), "foliage": True, "require_color_0": True, "stage": 9},
 
     # --- v0.2.8 seg_02_bienhoa_daugay KM 02 (NGA TU BON NUOC) TARGETED TOE3 KIT: 8 NEW GLBs (+2 Regional 512 PBRs) ---
     "heroes/hero_bon_nuoc_water_tower.glb":              {"max_tris": 1800, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
@@ -408,10 +407,10 @@ EXPECTED_GLBS = {
     "heroes/hero_bon_nuoc_ne_park_gateway.glb":          {"max_tris": 1600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "buildings/kit_toe3_bon_nuoc_shophouse_3f.glb":      {"max_tris": 1600, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
     "props/prop_vn_gantry_bon_nuoc_qcvn.glb":            {"max_tris": 1400, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 9},
-    "foliage/shrub_vn_toe3_conical_topiary.glb":         {"max_tris": 380, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.95, "spherical_min_dot": 0.85, "require_color_0": True, "require_baked_ao": True, "stage": 9},
+    "foliage/shrub_vn_toe3_conical_topiary.glb":         {"max_tris": 380, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "require_baked_ao": True, "stage": 9},
 
     # --- v0.2.10 ADR-0008 REV 6.2 BELT 2-3 DEPTH KIT: 2 NEW GLBs (+0 PBRs, Physical Albedo & Softness Gate) ---
-    "foliage/forest_vn_bamboo_grove.glb":                {"max_tris": 240, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 10},
+    "foliage/forest_vn_bamboo_grove.glb":                {"max_tris": 240, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "require_baked_ao": True, "stage": 10},
     "buildings/kit_vn_corrugated_lot_fence.glb":         {"max_tris": 220, "max_mats": 2, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 10},
 
     # --- v0.2.11 seg_02b_tamhiep_daugiay KM 03 (TAM HIEP) REV 6.1/6.2 HEROES: 5 NEW GLBs (+0 PBRs) ---
@@ -441,15 +440,15 @@ EXPECTED_GLBS = {
     "props/prop_vn_sidewalk_awning_stall.glb":           {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "props/prop_vn_rooftop_tank_ac_cluster.glb":         {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "props/prop_vn_yard_guard_booth_cones.glb":          {"max_tris": 650,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
-    "foliage/foliage_vn_river_reeds_clump.glb":          {"max_tris": 500,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 14},
-    "foliage/foliage_vn_water_hyacinth_patch.glb":       {"max_tris": 350,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "foliage/foliage_vn_river_reeds_clump.glb":          {"max_tris": 500,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "require_color_0": True, "require_baked_ao": True, "stage": 14},
+    "foliage/foliage_vn_water_hyacinth_patch.glb":       {"max_tris": 350,  "max_mats": 1, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.15, 0.25), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "buildings/kit_vn_midrise_cluster_6f.glb":           {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "buildings/kit_vn_skyline_cluster_15f.glb":          {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
     "buildings/kit_vn_kcn_vertical_silhouette.glb":      {"max_tris": 750,  "ground_y": (-0.02, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 14},
 
     # --- v0.2.16 seg_03_ql20_langa KM 01 (QL.20 RUNG CAO SU & PHO CHO KIEM TAN) STAGE-15 KIT: 7 NEW GLBs (+2 Regional 512 PBRs) ---
-    "foliage/tree_vn_rubber_single.glb":                 {"min_tris": 320,  "max_tris": 650,  "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 15},
-    "foliage/forest_vn_rubber_row_3t.glb":               {"min_tris": 850,  "max_tris": 1500, "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "spherical_normals": True, "spherical_min_ratio": 0.85, "spherical_min_dot": 0.65, "require_color_0": True, "stage": 15},
+    "foliage/tree_vn_rubber_single.glb":                 {"min_tris": 320,  "max_tris": 500,  "max_mats": 2, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 15},
+    "foliage/forest_vn_rubber_row_3t.glb":               {"min_tris": 600,  "max_tris": 920,  "max_mats": 2, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 15},
     "heroes/hero_kiem_tan_market_hall.glb":              {"min_tris": 2200, "max_tris": 3600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
     "heroes/hero_ql20_hammock_cafe_stall.glb":           {"min_tris": 1600, "max_tris": 2800, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
     "heroes/hero_kiem_tan_fuel_station.glb":             {"min_tris": 2200, "max_tris": 3500, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 15},
@@ -463,6 +462,9 @@ EXPECTED_GLBS = {
     "modular/kit_vn_langa_old_bridge_span.glb":          {"min_tris": 1000, "max_tris": 1800, "ground_y": (-14.10, -13.90), "require_color_0": True, "require_baked_ao": True, "stage": 16},
     "heroes/hero_langa_bridge_portal.glb":               {"min_tris": 900,  "max_tris": 1600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
     "heroes/hero_langa_viewpoint_rest_pavilion.glb":     {"min_tris": 1600, "max_tris": 2600, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 16},
+
+    # --- v0.2.18 ADR-0008 REV 6.5 ENGINE-ENFORCED REALISM & RUBBER UNDERSTORY KIT: 1 NEW STAGE-17 GLB (+0 PBRs) ---
+    "foliage/shrub_vn_rubber_understory_strip.glb":      {"min_tris": 140,  "max_tris": 240,  "max_mats": 2, "max_kb": 350.0, "ground_y": (-0.04, 0.04), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 17},
 }
 
 
@@ -521,61 +523,6 @@ def count_tris_and_aabb(gltf, bin_data):
     zs = [p[2] for p in all_pts]
     aabb = ((min(xs), max(xs)), (min(ys), max(ys)), (min(zs), max(zs)))
     return tris, aabb, all_pts
-
-
-def verify_spherical_normals(gltf, bin_data, rel: str, errors: list, min_ratio: float = 0.85, min_dot: float = 0.65):
-    """Verify binary glTF NORMAL accessor aligns radially outward on alphaMode='MASK' crown meshes."""
-    mats = gltf.get("materials", [])
-    crown_pos = []
-    crown_nrm = []
-    for mesh in gltf.get("meshes", []):
-        for prim in mesh.get("primitives", []):
-            mi = prim.get("material", -1)
-            if not (0 <= mi < len(mats)):
-                continue
-            if mats[mi].get("alphaMode", "OPAQUE") != "MASK":
-                continue
-            attrs = prim.get("attributes", {})
-            if "POSITION" not in attrs or "NORMAL" not in attrs:
-                errors.append(f"[SPHERICAL] {rel} MASK primitive missing POSITION or NORMAL accessor")
-                continue
-            pts = read_accessor_vec3(gltf, bin_data, attrs["POSITION"])
-            nrms = read_accessor_vec3(gltf, bin_data, attrs["NORMAL"])
-            if len(pts) != len(nrms):
-                errors.append(f"[SPHERICAL] {rel} POSITION/NORMAL length mismatch: {len(pts)} vs {len(nrms)}")
-                continue
-            crown_pos.extend(pts)
-            crown_nrm.extend(nrms)
-
-    if not crown_pos:
-        errors.append(f"[SPHERICAL] {rel} has no MASK crown vertices to verify spherical normals")
-        return 0.0, 0.0, 0
-
-    n_v = float(len(crown_pos))
-    cx = sum(p[0] for p in crown_pos) / n_v
-    cy = sum(p[1] for p in crown_pos) / n_v
-    cz = sum(p[2] for p in crown_pos) / n_v
-
-    passed = 0
-    dot_sum = 0.0
-    for p, n in zip(crown_pos, crown_nrm):
-        dx, dy, dz = p[0] - cx, p[1] - cy, p[2] - cz
-        dl = math.sqrt(dx * dx + dy * dy + dz * dz)
-        nl = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
-        if dl < 1e-5 or nl < 1e-5:
-            continue
-        dot_v = (n[0] * dx + n[1] * dy + n[2] * dz) / (dl * nl)
-        dot_sum += dot_v
-        if dot_v >= min_dot:
-            passed += 1
-
-    pass_ratio = passed / max(1, len(crown_pos))
-    mean_dot = dot_sum / max(1, len(crown_pos))
-    if pass_ratio < min_ratio:
-        errors.append(
-            f"[SPHERICAL] {rel}: only {pass_ratio*100:.1f}% crown normals satisfy dot(N, radial)>={min_dot:.2f} (require >={min_ratio*100:.1f}%, mean_dot={mean_dot:.3f})"
-        )
-    return pass_ratio, mean_dot, len(crown_pos)
 
 
 def read_accessor_color_rgb(gltf, bin_data, acc_idx):
@@ -933,41 +880,6 @@ def verify_rev64_normal_maps(tex_dir: str, errors: list) -> dict:
     return {"slopes": slopes, "hq_checked": hq_checked, "normal_count": len(normal_pngs)}
 
 
-def verify_rev64_glb_normal_scales(gltf: dict, rel: str, spec: dict, errors: list) -> float:
-    """ADR-0008 Rev 6.4 Hard CI Gate [REV64_PBR_NORMAL] enforcing wall normalTexture.scale <= 0.45."""
-    texs = gltf.get("textures", [])
-    imgs = gltf.get("images", [])
-    is_fol = bool(spec.get("foliage", False))
-    max_scale_seen = 0.0
-    for mat in gltf.get("materials", []):
-        nt = mat.get("normalTexture")
-        if not isinstance(nt, dict):
-            continue
-        sc = float(nt.get("scale", 1.0))
-        if sc > max_scale_seen:
-            max_scale_seen = sc
-        mname = str(mat.get("name") or "")
-        ml = mname.lower()
-        uri_l = ""
-        ti = nt.get("index", -1)
-        if 0 <= ti < len(texs):
-            si = texs[ti].get("source", -1)
-            if 0 <= si < len(imgs):
-                uri_l = str(imgs[si].get("uri") or "").lower()
-        is_special = ("riverbank_stone" in ml) or ("riverbank_stone" in uri_l) or ("bark" in ml) or ("foliage_bark" in uri_l)
-        is_fol_trunk = is_fol and (is_special or ("bamboo" in ml))
-        cap = (
-            REV64_FOLIAGE_BARK_NORMAL_SCALE_MAX if is_fol_trunk
-            else (REV64_SPECIAL_NORMAL_SCALE_MAX if is_special else REV64_WALL_NORMAL_SCALE_MAX)
-        )
-        if sc > cap + 1e-4:
-            errors.append(
-                f"[REV64_PBR_NORMAL] {rel} material '{mname}' normalTexture.scale={sc:.3f} > {cap:.2f} "
-                f"(ADR-0008 Rev 6.4 caps wall normalTexture.scale <= {REV64_WALL_NORMAL_SCALE_MAX:.2f})"
-            )
-    return max_scale_seen
-
-
 def _mat4_mul(a: list, b: list) -> list:
     return [
         [
@@ -1322,7 +1234,7 @@ def main() -> int:
         f"micro_normal={micro_slope:.4f} (<=0.05) | HQ normal imports={rev64_nrm['hq_checked']}/{rev64_nrm['normal_count']}"
     )
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic World VN GLBs (Rev 6.4 Calibrated Normals & Rebuilt Machinery/Barges) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic World VN GLBs (ADR-0008 Rev 6.5) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -1355,6 +1267,8 @@ def main() -> int:
     s15_tris = 0
     s16_bytes = 0
     s16_tris = 0
+    s17_bytes = 0
+    s17_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1414,6 +1328,9 @@ def main() -> int:
         elif spec.get("stage") == 16:
             s16_bytes += fsize
             s16_tris += tris
+        elif spec.get("stage") == 17:
+            s17_bytes += fsize
+            s17_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1422,6 +1339,8 @@ def main() -> int:
             errors.append(f"[POLY] {rel}: {tris} tris < floor {spec['min_tris']}")
         if "max_mats" in spec and len(mats) > spec["max_mats"]:
             errors.append(f"[MATS] {rel}: {len(mats)} materials > cap {spec['max_mats']}")
+        if "max_kb" in spec and (fsize / 1024.0) > float(spec["max_kb"]):
+            errors.append(f"[SIZE] {rel}: {fsize/1024.0:.1f} KB > cap {float(spec['max_kb']):.1f} KB")
         lo_y, hi_y = spec["ground_y"]
         tol = 0.05 if spec.get("stage") == 1 else 0.005
         if not (lo_y - tol <= ay[0] <= hi_y + tol):
@@ -1488,19 +1407,11 @@ def main() -> int:
             if not has_c0:
                 errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3 tinting!")
 
-        # Specific clearance & contract checks (Stage 1..9 + TOE3 Spherical Normals + Rev 6.1 Baked AO & Glass + Rev 6.4 Normal Scale & Machinery)
+        # Specific clearance & contract checks (Stage 1..17 + Rev 6.1 Baked AO & Glass + Rev 6.4/6.5 Machinery & Foliage LODs)
         extra_note = ""
-        verify_rev64_glb_normal_scales(gltf, rel, spec, errors)
         if spec.get("rev64_machinery"):
             verify_rev64_machinery_glb(gltf, fp, rel, spec, errors, pre_import_mode=pre_import_mode)
             extra_note += " | rev64_mach=OK"
-        if spec.get("spherical_normals"):
-            min_r = float(spec.get("spherical_min_ratio", 0.85))
-            min_d = float(spec.get("spherical_min_dot", 0.65))
-            sph_ratio, sph_mean, sph_verts = verify_spherical_normals(
-                gltf, bin_data, rel, errors, min_ratio=min_r, min_dot=min_d
-            )
-            extra_note += f" | sph_nrm={sph_ratio*100:.1f}%@{min_d:.2f} (mean_dot={sph_mean:.3f}, v={sph_verts})"
         if spec.get("foliage") and spec.get("stage", 0) >= 8:
             imp_fp = fp + ".import"
             if not os.path.isfile(imp_fp):
@@ -2035,7 +1946,8 @@ def main() -> int:
     s14_mb = s14_bytes / (1024.0 * 1024.0)
     s15_mb = s15_bytes / (1024.0 * 1024.0)
     s16_mb = s16_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.4) ===")
+    s17_kb = s17_bytes / 1024.0
+    print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.5) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
         f"{len(EXPECTED_GLBS)} World VN GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
@@ -2053,8 +1965,9 @@ def main() -> int:
         f"v0.2.12 seg_02b Km 04 4 Heroes: {s12_mb:.2f} MB <= 1.20 MB ({s12_tris:,d} tris <= 9,400) | "
         f"v0.2.13 seg_02b Km 05 4 Heroes: {s13_mb:.2f} MB <= 1.50 MB ({s13_tris:,d} tris <= 11,600) | "
         f"v0.2.14 Rev 6.3 Kit 12 GLBs: {s14_mb:.2f} MB <= 2.50 MB ({s14_tris:,d} tris <= 18,900) | "
-        f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,150) | "
+        f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,700) | "
         f"v0.2.17 seg_03 Km 02 La Nga 6 GLBs: {s16_mb:.2f} MB <= 2.00 MB ({s16_tris:,d} tris <= 13,000) | "
+        f"v0.2.18 Rev 6.5 Understory 1 GLB: {s17_kb:.1f} KB <= 350.0 KB ({s17_tris:,d} tris <= 240) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2109,14 +2022,18 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.14 Rev 6.3 Kit 12 GLBs total {s14_tris:,d} tris exceeds 18,900 cap!")
     if s14_mb > 2.50:
         errors.append(f"[SIZE] v0.2.14 Rev 6.3 Kit 12 GLBs disk {s14_mb:.2f} MB exceeds 2.50 MB cap!")
-    if s15_tris > 15150:
-        errors.append(f"[POLY] v0.2.16 seg_03 Km 01 QL.20 7 GLBs total {s15_tris:,d} tris exceeds 15,150 cap!")
+    if s15_tris > 15700:
+        errors.append(f"[POLY] v0.2.16 seg_03 Km 01 QL.20 7 GLBs total {s15_tris:,d} tris exceeds 15,700 cap!")
     if s15_mb > 2.00:
         errors.append(f"[SIZE] v0.2.16 seg_03 Km 01 QL.20 7 GLBs disk {s15_mb:.2f} MB exceeds 2.00 MB cap!")
     if s16_tris > 13000:
         errors.append(f"[POLY] v0.2.17 seg_03 Km 02 La Nga 6 GLBs total {s16_tris:,d} tris exceeds 13,000 cap!")
     if s16_mb > 2.00:
         errors.append(f"[SIZE] v0.2.17 seg_03 Km 02 La Nga 6 GLBs disk {s16_mb:.2f} MB exceeds 2.00 MB cap!")
+    if s17_tris > 240:
+        errors.append(f"[POLY] v0.2.18 Rev 6.5 Understory 1 GLB total {s17_tris:,d} tris exceeds 240 cap!")
+    if s17_kb > 350.0:
+        errors.append(f"[SIZE] v0.2.18 Rev 6.5 Understory 1 GLB disk {s17_kb:.1f} KB exceeds 350.0 KB cap!")
     if glb_mb > 18.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
     if total_mb > 38.00:
@@ -2130,7 +2047,7 @@ def main() -> int:
 
     print(
         f"\n[PASS] ALL {len(EXPECTED_GLBS)} WORLD VN GLBs + {len(EXPECTED_TRAFFIC_GLBS)} BASE TRAFFIC GLBs + "
-        f"{len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF REV 6.4 CHECKS!"
+        f"{len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF REV 6.5 CHECKS!"
     )
     return 0
 

@@ -552,8 +552,8 @@ func _run_all() -> void:
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 75 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings & windshield_fx",
-		cat_cnt == 75 and tot_cnt == 75 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
+		"Check 8: ShaderPrewarmer builds 76 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings, windshield_fx & foliage_mobile",
+		cat_cnt == 76 and tot_cnt == 76 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
 		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s markings=%s windshield=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25), str(has_rm), str(has_wf)]
 	)
 

@@ -10,7 +10,7 @@ extends Node3D
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _SectorBuilder := preload("res://world/map/SectorBuilder.gd")
 const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd"); const _Horizon25D := preload("res://world/map/Horizon25DBackdrop.gd")
-const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
+const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd"); const _Sanitizer := preload("res://world/map/SectorAssetSanitizer.gd")
 
 const FOCUS_MIN_DIST_SQ: float = 36.0; const NEIGHBOR_PRELOAD_DIST_M: float = 1150.0; const NEIGHBOR_UNLOAD_DIST_M: float = 1350.0; const CROSS_SECTOR_RETIRE_FRAMES: int = 4
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const MAT_COUNTDOWN_NAME: String = "mat_traffic_countdown_live"
@@ -151,7 +151,7 @@ static func resolve_effective_shadow_tier(graphics_quality: String, shadow_mode:
 	var gq: String = graphics_quality.strip_edges().to_lower(); var sm: String = shadow_mode.strip_edges().to_lower()
 	return "low" if (sm == "off" or sm == "low" or gq == "low") else ("medium" if (gq == "medium" or sm == "medium") else "high")
 func set_wetness(wet: float) -> void: _road_mats.set_wetness(wet); _apply_all_material_uniforms()
-func set_graphics_quality(quality: String) -> void: _road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows(); _refresh_pooled_lamps()
+func set_graphics_quality(quality: String) -> void: _road_mats.set_graphics_quality(quality); _apply_all_material_uniforms(); _refresh_selective_shadows(); _refresh_pooled_lamps(); _Sanitizer.apply_foliage_wind_to_tree(_sectors_container, _road_mats.graphics_quality)
 func set_shadow_quality(shadow_mode: String) -> void:
 	var clean: String = shadow_mode.strip_edges().to_lower()
 	_shadow_mode = clean if (clean == "off" or clean == "low" or clean == "medium") else "high"; _refresh_selective_shadows()
@@ -231,7 +231,7 @@ func _mount_baked_sector_scene(sector_id: String, packed: PackedScene) -> bool:
 	var snode: Node3D = inst as Node3D
 	snode.name = "Sector_%s" % sector_id; snode.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_sectors_container.add_child(snode); _rebind_sector_tree(snode)
-	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
+	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode); _Sanitizer.apply_foliage_wind_to_tree(snode, _road_mats.graphics_quality)
 	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var raw_st: Variant = snode.get_meta("bsvn_build_stats", {})
 	var st: Dictionary = (raw_st as Dictionary).duplicate(true) if raw_st is Dictionary else {}
@@ -244,7 +244,7 @@ func _mount_procedural_sector(sector_id: String) -> bool:
 	var snode: Node3D = _sector_builder.build_sector(_road_graph, sector_id, sdata, _road_mats, _map_mats)
 	if snode == null: return false
 	_sectors_container.add_child(snode); _rebind_countdown_subtree(snode)
-	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode)
+	_Mats.apply_draw_distance_to_tree(snode, _road_mats.draw_distance_scale); _apply_selective_shadows_to_tree(snode); _Sanitizer.apply_foliage_wind_to_tree(snode, _road_mats.graphics_quality)
 	_LampPools.set_lamp_pools_visible(snode, _road_mats.night_factor > _LampPools.LAMP_POOL_NIGHT_THRESHOLD)
 	var st: Dictionary = (snode.get_meta("bsvn_build_stats", {}) as Dictionary).duplicate(true)
 	st["loaded_from_baked_cache"] = false; _register_sector(sector_id, snode, st); _sync_far_horizon_rings(); return true

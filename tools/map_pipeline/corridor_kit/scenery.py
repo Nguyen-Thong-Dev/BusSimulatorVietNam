@@ -28,7 +28,8 @@ BELT23_FOOTPRINTS: dict[str, tuple[float, float]] = {
     "foliage_vn_water_hyacinth_patch": (3.7, 2.7), "kit_vn_midrise_cluster_6f": (31.5, 21.1), "kit_vn_skyline_cluster_15f": (39.6, 23.6),
     "kit_vn_kcn_vertical_silhouette": (35.9, 18.6), "prop_vn_parking_car_sedan": (1.99, 4.63), "prop_vn_parking_suv_pickup": (2.08, 5.49),
     "prop_vn_parked_box_truck": (2.35, 6.92), "prop_vn_parked_flatbed_truck": (2.47, 8.43), "prop_vn_parked_chassis_flatbed": (2.47, 8.43),
-    "prop_vn_parked_container_tractor": (2.67, 14.25), "prop_vn_port_trailer_convoy": (2.67, 14.25), "prop_vn_parked_coach": (2.72, 12.0)}
+    "prop_vn_parked_container_tractor": (2.67, 14.25), "prop_vn_port_trailer_convoy": (2.67, 14.25), "prop_vn_parked_coach": (2.72, 12.0),
+    "shrub_vn_rubber_understory_strip": (7.6, 2.6)}
 REV63_ROOFTOP_SLABS: dict[str, tuple[float, float, float]] = {
     "kit_vn_shophouse_row_3u_a": (0.1, 13.40, -0.9), "kit_vn_shophouse_row_3u_b": (7.3, 13.40, -0.9), "kit_vn_shophouse_row_4u_low": (3.0, 6.90, -1.0),
     "kit_vn_townhouse_a": (0.0, 10.53, -0.2), "kit_vn_townhouse_b": (0.0, 13.62, -0.3), "kit_vn_bienhoa_shophouse_4f_cream": (0.0, 14.76, -0.2),
@@ -503,3 +504,221 @@ def fill_belt25_verticality(
                 out.append(_bldg_dict(asset, wx, y_seat, wz, yaw_v, s_try, lat_try, 3, sc, sc_y, [round(rng.uniform(0.86, 1.08), 2) for _ in range(3)])); break
         s_cur += step; k += 1
     return out
+
+def _cross2_xz(ox: float, oz: float, px: float, pz: float, qx: float, qz: float) -> float:
+    return (px - ox) * (qz - oz) - (pz - oz) * (qx - ox)
+
+def _on_seg_xz(px: float, pz: float, ax: float, az: float, bx: float, bz: float, eps: float = 1e-7) -> bool:
+    return min(ax, bx) - eps <= px <= max(ax, bx) + eps and min(az, bz) - eps <= pz <= max(az, bz) + eps
+
+def _segments_intersect_xz(ax: float, az: float, bx: float, bz: float, cx: float, cz: float, dx: float, dz: float) -> bool:
+    d1, d2 = _cross2_xz(cx, cz, dx, dz, ax, az), _cross2_xz(cx, cz, dx, dz, bx, bz)
+    d3, d4 = _cross2_xz(ax, az, bx, bz, cx, cz), _cross2_xz(ax, az, bx, bz, dx, dz)
+    if ((d1 > 1e-9 and d2 < -1e-9) or (d1 < -1e-9 and d2 > 1e-9)) and ((d3 > 1e-9 and d4 < -1e-9) or (d3 < -1e-9 and d4 > 1e-9)):
+        return True
+    return ((abs(d1) <= 1e-9 and _on_seg_xz(ax, az, cx, cz, dx, dz)) or (abs(d2) <= 1e-9 and _on_seg_xz(bx, bz, cx, cz, dx, dz))
+            or (abs(d3) <= 1e-9 and _on_seg_xz(cx, cz, ax, az, bx, bz)) or (abs(d4) <= 1e-9 and _on_seg_xz(dx, dz, ax, az, bx, bz)))
+
+def _pt_seg_dist_xz(px: float, pz: float, ax: float, az: float, bx: float, bz: float) -> float:
+    abx, abz = bx - ax, bz - az
+    l2 = abx * abx + abz * abz
+    t = clamp(((px - ax) * abx + (pz - az) * abz) / l2, 0.0, 1.0) if l2 > 1e-9 else 0.0
+    return math.hypot(px - (ax + abx * t), pz - (az + abz * t))
+
+def segment_intersects_poly_xz(ax: float, az: float, bx: float, bz: float, poly: Sequence[tuple[float, float]], pad: float = 0.0) -> bool:
+    """Exact 2D segment-vs-convex-polygon intersection check with Euclidean pad expansion."""
+    n = len(poly)
+    if n < 3:
+        return False
+    pad_v = max(0.0, float(pad))
+    pxs, pzs = [p[0] for p in poly], [p[1] for p in poly]
+    if max(pxs) + pad_v < min(ax, bx) or min(pxs) - pad_v > max(ax, bx) or max(pzs) + pad_v < min(az, bz) or min(pzs) - pad_v > max(az, bz):
+        return False
+    if point_in_polygon_xz(ax, az, poly) or point_in_polygon_xz(bx, bz, poly):
+        return True
+    best_d = 1e18
+    for i in range(n):
+        p0, p1 = poly[i], poly[(i + 1) % n]
+        if _segments_intersect_xz(ax, az, bx, bz, p0[0], p0[1], p1[0], p1[1]):
+            return True
+        if pad_v > 0.0:
+            best_d = min(best_d, _pt_seg_dist_xz(ax, az, p0[0], p0[1], p1[0], p1[1]),
+                         _pt_seg_dist_xz(bx, bz, p0[0], p0[1], p1[0], p1[1]), _pt_seg_dist_xz(p0[0], p0[1], ax, az, bx, bz))
+            if best_d <= pad_v:
+                return True
+    return False
+
+def build_synced_pole_wire_run(
+    corridor: CorridorFrame,
+    road_idx: RoadClearanceIndex,
+    bldg_obbs: Sequence[Sequence[tuple[float, float]]],
+    s_range: tuple[float, float],
+    side: int,
+    lat_fn: Callable[[float], float] | float,
+    step_m: float = 46.0,
+    exclusions: Sequence[Any] | None = None,
+    existing_lamps: Sequence[tuple[float, float]] | None = None,
+    min_road_gap: float = 1.4,
+    min_lamp_gap: float = 2.0,
+    bldg_pad: float = 0.8,
+    span_bldg_pad: float = 0.35,
+    max_span_m: float = 68.0,
+    sag_m: float = 0.70,
+    dem_y_fn: Callable[[float, float], float] | None = None,
+    km_tag: str | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Emit synchronized utility poles (cross-arm perpendicular to wires) & pole_span base wires."""
+    s_lo, s_hi = float(s_range[0]), float(s_range[1])
+    if s_hi <= s_lo:
+        return [], []
+    step = max(8.0, float(step_m))
+    side_sgn = 1.0 if int(side) >= 0 else -1.0
+    y_sample = dem_y_fn or corridor.sample_dem_y
+    lamps = [(float(lp[0]), float(lp[-1])) for lp in (existing_lamps or ()) if isinstance(lp, (list, tuple)) and len(lp) >= 2]
+    b_list = [list(bo) for bo in (bldg_obbs or ()) if len(bo) >= 3]
+
+    def _eval_abs_lat(sv: float) -> float:
+        return abs(float(lat_fn(sv))) if callable(lat_fn) else abs(float(lat_fn))
+
+    def _span_clear(x0: float, z0: float, x1: float, z1: float) -> bool:
+        return not any(segment_intersects_poly_xz(x0, z0, x1, z1, bo, pad=span_bldg_pad) for bo in b_list)
+
+    def _span_excluded(pa: dict[str, Any], pb: dict[str, Any]) -> bool:
+        if not exclusions:
+            return False
+        for k in range(1, 8):
+            t = k / 8.0
+            sx = pa["x"] + (pb["x"] - pa["x"]) * t
+            sz = pa["z"] + (pb["z"] - pa["z"]) * t
+            sm_t, lm_t = corridor.to_slat(sx, sz)
+            if _is_excluded(sm_t, lm_t, sx, sz, exclusions):
+                return True
+        return False
+
+    def _try_point(s_try: float, lat_try: float, prev_pt: dict[str, Any] | None) -> tuple[float, float] | None:
+        if s_try < s_lo - 1e-6 or s_try > s_hi + 1e-6:
+            return None
+        wx, wz = corridor.xz(s_try, lat_try)
+        if _is_excluded(s_try, lat_try, wx, wz, exclusions):
+            return None
+        if road_idx.min_clearance(wx, wz) < min_road_gap:
+            return None
+        if any(math.hypot(wx - lx, wz - lz) < min_lamp_gap for lx, lz in lamps):
+            return None
+        p_obb = obb_corners_xz(wx, wz, 0.7, 0.7, 0.0)
+        if any(obb_overlap_sat(p_obb, bo, pad=bldg_pad) for bo in b_list):
+            return None
+        if prev_pt is not None and math.hypot(wx - prev_pt["x"], wz - prev_pt["z"]) < 8.0:
+            return None
+        return wx, wz
+
+    runs: list[list[dict[str, Any]]] = []
+    cur_run: list[dict[str, Any]] = []
+    had_excl = False
+    s_cur = s_lo
+    while s_cur <= s_hi + 1e-6:
+        base_abs = _eval_abs_lat(s_cur)
+        nom_lat = side_sgn * base_abs
+        nom_x, nom_z = corridor.xz(s_cur, nom_lat)
+        if _is_excluded(s_cur, nom_lat, nom_x, nom_z, exclusions):
+            had_excl = True
+            s_cur += step
+            continue
+
+        prev_pt = cur_run[-1] if cur_run else None
+        fallback_cand: dict[str, Any] | None = None
+        chosen_cand: dict[str, Any] | None = None
+        for lat_shift in (0.0, -1.0, -2.0):
+            abs_try = max(0.0, base_abs + lat_shift)
+            lat_try = side_sgn * abs_try
+            for s_shift in (0.0, 4.0, -4.0, 8.0, -8.0):
+                s_try = s_cur + s_shift
+                pt = _try_point(s_try, lat_try, prev_pt)
+                if pt is None:
+                    continue
+                wx, wz = pt
+                cand = {"s_m": s_try, "lat_m": lat_try, "x": r2(wx), "y": r2(float(y_sample(wx, wz))), "z": r2(wz)}
+                if prev_pt is None or had_excl:
+                    chosen_cand = cand
+                    break
+                d_prev = math.hypot(cand["x"] - prev_pt["x"], cand["z"] - prev_pt["z"])
+                if 8.0 <= d_prev <= max_span_m and not _span_excluded(prev_pt, cand) and _span_clear(prev_pt["x"], prev_pt["z"], cand["x"], cand["z"]):
+                    chosen_cand = cand
+                    break
+                if fallback_cand is None:
+                    fallback_cand = cand
+            if chosen_cand is not None:
+                break
+
+        cand_final = chosen_cand if chosen_cand is not None else fallback_cand
+        if cand_final is not None:
+            can_connect = False
+            if prev_pt is not None and not had_excl:
+                d_prev = math.hypot(cand_final["x"] - prev_pt["x"], cand_final["z"] - prev_pt["z"])
+                can_connect = (
+                    8.0 <= d_prev <= max_span_m
+                    and not _span_excluded(prev_pt, cand_final)
+                    and _span_clear(prev_pt["x"], prev_pt["z"], cand_final["x"], cand_final["z"])
+                )
+            if can_connect:
+                cur_run.append(cand_final)
+            else:
+                if len(cur_run) >= 2:
+                    runs.append(cur_run)
+                cur_run = [cand_final]
+            had_excl = False
+        s_cur += step
+
+    if len(cur_run) >= 2:
+        runs.append(cur_run)
+
+    poles_out: list[dict[str, Any]] = []
+    wires_out: list[dict[str, Any]] = []
+    sag_r = round(float(sag_m), 2)
+    for run in runs:
+        run_poles: list[dict[str, Any]] = []
+        n_r = len(run)
+        for i, p in enumerate(run):
+            if i == 0:
+                dx, dz = run[1]["x"] - p["x"], run[1]["z"] - p["z"]
+                ln = math.hypot(dx, dz) or 1.0
+                ux, uz = dx / ln, dz / ln
+            elif i == n_r - 1:
+                dx, dz = p["x"] - run[i - 1]["x"], p["z"] - run[i - 1]["z"]
+                ln = math.hypot(dx, dz) or 1.0
+                ux, uz = dx / ln, dz / ln
+            else:
+                dx0, dz0 = p["x"] - run[i - 1]["x"], p["z"] - run[i - 1]["z"]
+                l0 = math.hypot(dx0, dz0) or 1.0
+                dx1, dz1 = run[i + 1]["x"] - p["x"], run[i + 1]["z"] - p["z"]
+                l1 = math.hypot(dx1, dz1) or 1.0
+                tx, tz = (dx0 / l0) + (dx1 / l1), (dz0 / l0) + (dz1 / l1)
+                tl = math.hypot(tx, tz)
+                ux, uz = (tx / tl, tz / tl) if tl > 1e-6 else (dx0 / l0, dz0 / l0)
+            yaw_v = round(wrap_pi(math.atan2(-ux, -uz)), 4)
+            pole_ent: dict[str, Any] = {
+                "asset": "prop_vn_utility_pole",
+                "asset_type": "prop_vn_utility_pole",
+                "pos": [p["x"], p["y"], p["z"]],
+                "yaw_rad": yaw_v,
+                "s_m": r2(p["s_m"]),
+                "lateral_m": r2(p["lat_m"]),
+            }
+            if km_tag:
+                pole_ent["km_tag"] = str(km_tag)
+            run_poles.append(pole_ent)
+            poles_out.append(pole_ent)
+
+        for i in range(n_r - 1):
+            w_ent: dict[str, Any] = {
+                "p0": list(run_poles[i]["pos"]),
+                "p1": list(run_poles[i + 1]["pos"]),
+                "mode": "pole_span",
+                "sag_m": sag_r,
+                "bundle": True,
+            }
+            if km_tag:
+                w_ent["km_tag"] = str(km_tag)
+            wires_out.append(w_ent)
+
+    return poles_out, wires_out

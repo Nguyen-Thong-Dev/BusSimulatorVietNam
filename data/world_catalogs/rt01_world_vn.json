@@ -170,6 +170,7 @@
     "foliage_vn_water_hyacinth_patch": "res://assets/world_vn/foliage/foliage_vn_water_hyacinth_patch.glb",
     "tree_vn_rubber_single": "res://assets/world_vn/foliage/tree_vn_rubber_single.glb",
     "forest_vn_rubber_row_3t": "res://assets/world_vn/foliage/forest_vn_rubber_row_3t.glb",
+    "shrub_vn_rubber_understory_strip": "res://assets/world_vn/foliage/shrub_vn_rubber_understory_strip.glb",
     "prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
     "prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
     "prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -318,6 +319,7 @@
     "ql20_fruit_stall_canopy": "res://assets/world_vn/modular/kit_vn_ql20_fruit_stall_canopy.glb",
     "rubber_single": "res://assets/world_vn/foliage/tree_vn_rubber_single.glb",
     "rubber_row_3t": "res://assets/world_vn/foliage/forest_vn_rubber_row_3t.glb",
+    "rubber_understory_strip": "res://assets/world_vn/foliage/shrub_vn_rubber_understory_strip.glb",
     "langa_raft_cluster_3u": "res://assets/world_vn/modular/kit_vn_langa_raft_cluster_3u.glb",
     "langa_old_bridge_span": "res://assets/world_vn/modular/kit_vn_langa_old_bridge_span.glb"
   },
@@ -451,7 +453,8 @@
     "langa_floating_raft",
     "langa_raft_cluster",
     "langa_fishing_boat",
-    "langa_old_bridge_span"
+    "langa_old_bridge_span",
+    "shrub_vn_rubber_understory_strip"
   ],
   "batch_skip_collider_keywords": [
     "shrub",
@@ -580,8 +583,9 @@
     ["ql20_hammock_cafe_stall", 340.0],
     ["kiem_tan_fuel_station", 360.0],
     ["ql20_kiemtan_qcvn_gantry", 380.0],
-    ["forest_vn_rubber_row_3t", 340.0],
-    ["tree_vn_rubber_single", 250.0],
+    ["forest_vn_rubber_row_3t", 220.0],
+    ["tree_vn_rubber_single", 215.0],
+    ["shrub_vn_rubber_understory_strip", 125.0],
     ["kit_vn_ql20_fruit_stall_canopy", 250.0],
     ["langa_old_bridge_span", 560.0],
     ["langa_raft_cluster", 540.0],

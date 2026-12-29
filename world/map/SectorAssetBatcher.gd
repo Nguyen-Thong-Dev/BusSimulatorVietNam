@@ -1,10 +1,9 @@
 extends RefCounted
-# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), TOE3 Tint/COLOR_0/Detail-Normal & Tiered Night Lamps (v0.2.8).
-# Consumes data-driven World VN GLBs via SectorAssetCatalog with overhead-open colliders & adaptive 100/120/200/320 m chunks (0 self-culling).
+# Sector Hero POI Instancer, Adaptive MultiMesh Batcher (BUG-V0111-P1-001), Rev 6.5 Sanitizer/Foliage & Tiered Night Lamps (v0.2.18).
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd")
 const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd")
 const _DemMesher := preload("res://world/map/DemTerrainMesher.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd")
-const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd")
+const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd"); const _Sanitizer := preload("res://world/map/SectorAssetSanitizer.gd")
 const MAX_POOLED_NIGHT_LAMPS: int = 3; const VIS_RANGE_HIGHRISE_M: float = 900.0; const VIS_RANGE_MIDRISE_M: float = 780.0; const VIS_RANGE_BRIDGE_RIVER_M: float = 580.0; const VIS_RANGE_BELT3_M: float = 480.0
 const VIS_RANGE_CRANE_BARGE_M: float = 380.0; const VIS_RANGE_VIADUCT_M: float = 360.0; const VIS_RANGE_FOREST_M: float = 320.0; const VIS_RANGE_BUILDINGS_M: float = 265.0; const VIS_RANGE_TALL_ASSET_M: float = 250.0; const VIS_RANGE_VEH_HEAVY_M: float = 200.0; const VIS_RANGE_FINE_ASSET_M: float = 140.0; const VIS_RANGE_VEH_SMALL_M: float = 120.0
 const MIRROR_CULLED_BATCH_KEYWORDS: PackedStringArray = ["belt3", "alley_shophouse_row", "belt2_neighborhood_block", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette", "forest_vn_hill_grove", "forest_vn_bamboo_grove", "forest_vn_rubber_row", "riverbank_treeline_grove", "river_reeds", "water_hyacinth", "langa_raft_cluster", "langa_old_bridge_span", "langa_floating_raft", "langa_fishing_boat", "corrugated_lot_fence", "utility_pole", "lamp_single_curved", "lamp_y_arm", "solar_median_lamp", "bridge_lamp_single", "parking_car_sedan", "parking_suv_pickup", "parked_coach", "parked_box_truck", "parked_flatbed_truck", "parked_chassis_flatbed", "parked_container_tractor", "traffic_vn_sedan", "traffic_vn_suv_pickup", "traffic_vn_motorbike", "traffic_vn_coach_45", "traffic_vn_box_truck", "traffic_vn_flatbed_truck", "traffic_vn_container_tractor", "port_trailer_convoy", "motorbike_row", "excavator_yard", "warehouse_rusty_crane", "truck_showroom_lot", "reach_stacker", "tower_crane", "jib_crane", "rtg_gantry_crane", "sidewalk_cafe_set", "sidewalk_clutter", "sidewalk_awning", "rooftop_tank", "guard_booth", "tree_planter_curb", "utility_cabinet", "port_quay_bollard_fender", "port_cargo_stack", "bollard", "trash_bin", "cable_coil", "roadwork_barrier", "orange_white_barrier", "palm", "shrub_", "flower_", "grass_vn_", "sign_speed", "sign_ped", "billboard", "banner", "ac_unit", "manhole"]
@@ -13,8 +12,7 @@ const SHADOW_BELT1_KEYWORDS: PackedStringArray = ["shophouse", "townhouse", "hou
 const VCOL_SKIP_MAT_KEYWORDS: PackedStringArray = ["glass", "window", "glaze", "windshield", "rubber", "tire", "wheel", "chrome", "trim", "headlight", "taillight", "light", "lamp", "plate", "grille", "dark_interior", "hydraulic", "steel_cable"]
 const VEH_SMALL_VIS_KW: PackedStringArray = ["motorbike", "parking_car_sedan", "parking_suv_pickup", "traffic_vn_motorbike", "traffic_vn_sedan", "traffic_vn_suv_pickup"]; const VEH_HEAVY_VIS_KW: PackedStringArray = ["parked_box_truck", "parked_flatbed_truck", "parked_chassis_flatbed", "parked_container_tractor", "port_trailer_convoy", "parked_coach", "traffic_vn_box_truck", "traffic_vn_flatbed_truck", "traffic_vn_container_tractor", "traffic_vn_coach_45"]; const CRANE_BARGE_VIS_KW: PackedStringArray = ["tower_crane", "jib_crane", "rtg_gantry_crane", "reach_stacker", "river_barge", "river_crane_barge", "river_tug_barge"]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
-var lamp_positions: PackedVector3Array = PackedVector3Array()
-var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
+var lamp_positions: PackedVector3Array = PackedVector3Array(); var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
 func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null; _detail_normal_tex = null
 func build_sector_assets(parent: Node3D, sector_data: Dictionary, road_graph: _RoadGraph, dem_mesher: _DemMesher, road_mats: _Mats, seed_lamps: PackedVector3Array, stats: Dictionary, shared_plinths: _Plinths = null) -> PackedVector3Array:
 	clear(); lamp_positions = seed_lamps.duplicate(); var assets_root: Node3D = Node3D.new(); assets_root.name = "SectorAssets"; parent.add_child(assets_root); var col_body: StaticBody3D = StaticBody3D.new(); col_body.name = "SectorPropsCollision"; col_body.collision_layer = _GC.LAYER_STATIC_PROPS; col_body.collision_mask = 0; assets_root.add_child(col_body); var plinths: _Plinths = shared_plinths if shared_plinths != null else _Plinths.new()
@@ -66,7 +64,7 @@ func _build_hero_pois(parent: Node3D, col_body: StaticBody3D, sector_data: Dicti
 		if poi == null: poi = _build_fallback_hero(kind, road_mats)
 		poi.name = "HeroPOI_%d_%s" % [i, kind if not kind.is_empty() else "landmark"]; poi.transform = xf; _enable_vertex_color_on_node(poi)
 		if not _is_vehicle_type(kind) and (kind.contains("bon_nuoc") or kind.contains("kcn_bh2_mushroom") or bool(hd.get("use_detail_normal", false))): _apply_detail_normal_on_node(poi)
-		_set_node_lod(poi, _resolve_hero_lod(kind)); hero_root.add_child(poi); stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
+		_sanitize_hero_node(poi, kind); _set_node_lod(poi, _resolve_hero_lod(kind)); hero_root.add_child(poi); stats["estimated_world_draw_calls"] = int(stats.get("estimated_world_draw_calls", 0)) + 2
 		var haabb: AABB = _compute_node_aabb(poi); plinths.add_footprint(xf, haabb, dem, kind); _add_hero_colliders(col_body, kind, xf, hd, haabb); _append_hero_lamps(kind, xf)
 func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_data: Dictionary, rg: _RoadGraph, dem: _DemMesher, road_mats: _Mats, plinths: _Plinths, stats: Dictionary) -> void:
 	var grouped: Dictionary = {}; var path_hints: Dictionary = {}
@@ -87,19 +85,19 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		if mesh == null: continue
 		var is_tlight: bool = atype.contains("traffic_light"); var is_bldg: bool = _is_building_type(atype); var is_fol: bool = _is_foliage_type(atype); var is_veh: bool = _is_vehicle_type(atype); var is_tinted: bool = (is_bldg or is_fol or is_veh) and _batch_has_tints(items)
 		var needs_plinth: bool = is_bldg and not atype.contains("highrise") and not atype.contains("belt3") and not atype.begins_with("kit_toe3_roof") and not atype.begins_with("kit_toe3_awning") and not atype.begins_with("kit_toe3_balcony")
-		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"): road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
-		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
 		if not is_fol and not is_veh and (atype.begins_with("kit_toe3_") or (not atype.begins_with("prop_") and (atype.contains("bon_nuoc") or atype.contains("kcn_bh2_mushroom"))) or _batch_uses_detail_normal(items)): apply_shared_detail_normal(mesh)
 		if is_tinted or _mesh_has_color_array(mesh): _enable_vertex_color_albedo(mesh, not is_tinted, true)
+		_Sanitizer.sanitize_mesh_materials(mesh, atype, is_fol, is_veh, _is_vcol_skip_mat)
+		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"): road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
+		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
+		if is_fol: _Sanitizer.bind_foliage_shader(mesh, 0.65, 0.35 if (atype.begins_with("tree_") or atype.begins_with("forest_") or atype.contains("treeline")) else 0.08, 6.0 if (atype.begins_with("tree_") or atype.begins_with("forest_") or atype.contains("treeline")) else 1.4)
 		var t_lo: float = 0.18 if is_veh else (0.72 if is_fol else 0.80); var t_hi: float = 1.10 if is_veh else (1.18 if is_fol else 1.12); var maabb: AABB = mesh.get_aabb()
 		if maabb.size.length_squared() <= 1e-6: maabb = AABB(Vector3(-1.0, 0.0, -1.0), Vector3(2.0, 4.0, 2.0))
 		var vis_r: float = _resolve_vis_range(atype); var can_b1_sh: bool = (resolve_batch_shadow_mode(atype, "high", 1) == GeometryInstance3D.SHADOW_CASTING_SETTING_ON); var base_span: float = _resolve_chunk_span(vis_r); var safe_vis: float = (vis_r * 0.72 * 1.10 - maxf(maabb.size.x, maabb.size.z)) if vis_r > 0.0 else 0.0
 		var span_m: float = clampf(safe_vis, 80.0, base_span) if vis_r > 0.0 else base_span; var span_b1: float = clampf(safe_vis, 75.0, 95.0) if vis_r > 0.0 else 95.0; var span_b2: float = clampf(safe_vis, 80.0, clampf(base_span, 180.0, 220.0)) if vis_r > 0.0 else 200.0; var max_hd: float = vis_r * 0.72 * 0.90 if vis_r > 0.0 else 0.0; var chunks: Dictionary = {}
 		for i: int in range(items.size()):
 			var item_d: Dictionary = items[i] as Dictionary; var xf: Transform3D = _resolve_transform(item_d, rg, dem)
-			if atype.contains("palm") or atype.begins_with("tree_") or atype.contains("treeline"): xf.origin.y -= 0.18
-			elif atype.begins_with("shrub_"): xf.origin.y -= 0.05
-			elif is_veh and not bool(item_d.get("in_terminal_bay", false)): xf = _align_parked_vehicle_to_surface(xf, dem, rg, paved_lots, maabb, lot_grid)
+			xf = _align_parked_vehicle_to_surface(xf, dem, rg, paved_lots, maabb, lot_grid) if (is_veh and not bool(item_d.get("in_terminal_bay", false))) else _Sanitizer.snap_instance_transform(atype, item_d, xf, maabb, rg, dem, paved_lots)
 			var is_b1: bool = false
 			if can_b1_sh:
 				var nq: Dictionary = rg.query_nearest_drivable_surface(Vector2(xf.origin.x, xf.origin.z)); var tag_b1: bool = (int(item_d["belt"]) <= 1) if item_d.has("belt") else (absf(float(item_d.get("lateral_m", 0.0))) <= 42.0)
@@ -373,6 +371,7 @@ func _apply_detail_normal_on_node(node: Node) -> void:
 		var mi: MeshInstance3D = node as MeshInstance3D; var dm: Mesh = mi.mesh.duplicate() as Mesh
 		if dm != null and apply_shared_detail_normal(dm) > 0: mi.mesh = dm
 	for ch: Node in node.get_children(): _apply_detail_normal_on_node(ch)
+static func _sanitize_hero_node(node: Node, kind: String) -> void: _Sanitizer.sanitize_hero_node(node, kind, _is_foliage_type(kind), _is_vehicle_type(kind), _is_vcol_skip_mat)
 static func _batch_has_tints(items: Array) -> bool:
 	for iv: Variant in items:
 		if iv is Dictionary and (iv as Dictionary).get("tint_rgb", null) is Array and ((iv as Dictionary)["tint_rgb"] as Array).size() >= 3: return true
@@ -455,7 +454,7 @@ static func _sample_lot_tri_y(grid: Dictionary, px: float, pz: float, max_y: flo
 		if u >= -1e-4 and v >= -1e-4 and u + v <= 1.0001: var ty: float = a.y + u * (b.y - a.y) + v * (c.y - a.y); best = maxf(best, ty) if ty <= max_y else best
 	return best
 static func _sample_surf_y(x: float, z: float, dem: _DemMesher, lot_grid: Dictionary, fb_lift: float, max_y: float = INF) -> float: var my: float = _sample_lot_tri_y(lot_grid, x, z, max_y) if not lot_grid.is_empty() else -INF; return my if is_finite(my) else (dem.sample_ground_y(x, z) + fb_lift)
-static func _parse_paved_lots(sector_data: Dictionary, dem: _DemMesher) -> Array:
+static func _parse_paved_lots(sector_data: Dictionary, dem: RefCounted) -> Array:
 	var out: Array = []; var raw: Variant = sector_data.get("paved_lots", [])
 	if not (raw is Array): return out
 	for lv: Variant in (raw as Array):
@@ -472,7 +471,7 @@ static func _parse_paved_lots(sector_data: Dictionary, dem: _DemMesher) -> Array
 		var kind: String = str(d.get("kind", "concrete_forecourt")).strip_edges().to_lower(); var is_flat: bool = bool(d.get("flat_terrace", kind == "port_quay")); var top_y: float = float(d["y"]) if (is_flat and d.has("y")) else 0.0
 		if is_flat and not d.has("y"):
 			var my: float = -INF
-			for p: Vector2 in poly: my = maxf(my, dem.sample_ground_y(p.x, p.y) if dem != null else 0.0)
+			for p: Vector2 in poly: my = maxf(my, float(dem.call("sample_ground_y", p.x, p.y)) if (dem != null and dem.has_method("sample_ground_y")) else 0.0)
 			top_y = (my if is_finite(my) else 0.0) + 0.08
 		out.append({"poly": poly, "min_x": mnx, "max_x": mxx, "min_z": mnz, "max_z": mxz, "is_flat": is_flat, "top_y": top_y})
 	return out

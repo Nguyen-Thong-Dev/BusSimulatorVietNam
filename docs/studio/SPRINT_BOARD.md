@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.17` Build `43` (`BSVN-037` — `seg_03_ql20_langa` Km 02 `Cầu La Ngà 310m + Cầu Cũ 276m + Làng Bè Hồ Trị An`) — DONE — RELEASED!** Unanimous Round-1 3-Pillar Read-Only QA (`PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A-/A` / `PASS_WITH_P2`, `0` P0, `0` P1; `15.90 km` 4-sector, Mobile-Only `.pck 54.60 MB`, Base `32.91 MB GREEN`, `33/33` CI).
-> **Next Step:** Launch `BSVN-038` (`v0.2.18` `seg_03_ql20_langa` Km 03 Đá Ba Chồng & TT. Định Quán) flush from `n_ml_15900` (`[8181.071, 54.0, -11799.301]`, `yaw_rad: -0.22`).
+> **Current State:** **`v0.2.18` Build `44` (`BSVN-038` — `ADR-0008 Rev 6.5` Engine-Enforced Realism, `vn_foliage_mobile.gdshader`, Dong Nai Rubber Forest & Understory Overhaul, `seg_01..seg_03` Pole-Wire Sync & Light CI) — DONE — RELEASED!** (Unanimous 3-Pillar Read-Only QA **`PASS` / `PASS_WITH_P2` `A/A/A/A/A/A` / `PASS`**, `0` P0, `0` P1; `15.90 km` 4-sector rebaked, `204` World VN + `7` Base Traffic + `68` PBRs, `0/0/0/0/0/0/0` pole/wire audit across `434` poles + `356` spans, Live Vulkan `303.8k-313.6k <= 335k` Prims / `<= 251 DC` / `<= 220.5 MB` VRAM, Mobile-Only `.pck 54.71 MB`, Base `32.91 MB GREEN`, `34/34` CI).
+> **Next Step:** Launch `BSVN-039` (`v0.2.19` `seg_03_ql20_langa` Km 03 Đá Ba Chồng & TT. Định Quán) flush from `n_ml_15900` (`[8181.071, 54.0, -11799.301]`, `yaw_rad: -0.22`).
 > **Size Policy (`ADR-0007` + `ADR-0008 Rev 6.4`):** Keep this board compact (`<= 14 KB` active target, proactive archive warning `> 30 KB`, hard `< 40 KB` CI cap). Archived history lives in `docs/studio/ARCHIVE/CHANGELOG_v0.2.md` (`v0.2.1 - v0.2.13`) and `docs/studio/ARCHIVE/CHANGELOG_v0.1.md` (`v0.0.0 - v0.1.27`).
 
 ---
@@ -25,21 +25,25 @@
 ---
 
 ## Ready
-- **`BSVN-038` (`v0.2.18`) — `seg_03_ql20_langa` Km 03:** Đá Ba Chồng & TT. Định Quán -> chốt `connector_out` sang `seg_04`.
+- **`BSVN-039` (`v0.2.19`) — `seg_03_ql20_langa` Km 03:** Đá Ba Chồng & TT. Định Quán -> chốt `connector_out` sang `seg_04`.
 
 ---
 
 ## In Progress
-- *(Empty — `BSVN-037` `v0.2.17` Build `43` promoted to Done!)*
+- *(Empty — `BSVN-038` `v0.2.18` Build `44` shipped!)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-037` `v0.2.17` Build `43` passed unanimous Round-1 3-Pillar Read-Only QA and promoted to Done!)*
+- *(Empty — `BSVN-038` `v0.2.18` Build `44` passed unanimous 3-Pillar Read-Only QA and promoted to Done!)*
 
 ---
 
-## Done (Current `v0.2.14 - v0.2.17` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+## Done (Current `v0.2.14 - v0.2.18` Releases — Older `v0.2.1 - v0.2.13` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-038` (`v0.2.18`, iOS Build `44` / Android `versionCode 44` + Mobile-Only `pack_rt01_saigon_dalat.pck` `54.71 MB` — 2026-12-29) — DONE — RELEASED (Unanimous Round-2 3-Pillar Independent Read-Only QA Sign-Off: `PASS` / `PASS_WITH_P2` `A/A/A/A/A/A` / `PASS`, `0` P0, `0` P1):**
+  - **Engine-Enforced Realism (`ADR-0008 Rev 6.5`):** Added `shaders/vn_foliage_mobile.gdshader` (`65 L`, hemisphere light + sun `BACKLIGHT` + quality-tiered wind `0.0/0.65/1.0`, `+0 DC`, `+0 MB` VRAM, prewarmed `76/76` in `ShaderPrewarmer.gd`) retiring `[SPHERICAL]` CI lock; extracted `world/map/SectorAssetSanitizer.gd` (`321 L`, auto-snaps trees, 4-corner `forest_* -0.35 m`, shrubs, poles, lamps & signs to `flat_terrace`/elevated non-bridge road decks `ELEVATED_DECK_PAD_M = 4.2`/DEM, auto-clamps wall `normal_scale <= 0.45`, forces `vcol=false` on skip-mats); synced `StreetDetailMesher.gd` (`493 L`) `pole_span` wire auto-snap (`8.35/6.05 m`) + `corridor_kit.build_synced_pole_wire_run` + `v0218_pole_wire_overhaul.py` achieving `0/0/0/0/0/0/0` across `434` poles + `356` spans on `seg_01..seg_03`; updated `Horizon25DBackdrop.gd` (`433 L`) auto-clamping haze `[0.65..0.90]` + `>= 650 m` + forest-only `HorizonFarRing360` closing `QA-V0217-P2-01`.
+  - **Dong Nai Rubber Forest & Understory Overhaul + Light CI:** Remodeled `tree_vn_rubber_single` (`394` tris, multi-tier spreading umbrella crown, root-flared tiled bark trunk, ceramic latex cup) & `forest_vn_rubber_row_3t` (`760` tris, built-in fern ground skirt) + new `shrub_vn_rubber_understory_strip` (`177` tris, `+0 MB` VRAM -> `204` World VN + `7` Base Traffic + `68` PBRs, `25.25 <= 38.00 MB` disk, `33.92 <= 36.00 MB` VRAM); denser `seg_03` Km 01 plantation (`191` single Belt-1/2, `120` 3-tree rows, `156` understory strips, `vis_range_overrides 220/215/125 m`); slimmed 5 redundant CI checks (`static_audit.py -397 L` + `verify_world_vn_assets.py`) & added Suite 34 `test_v0218_engine_realism_rev65.gd` (`6/6 PASS`); rebaked all 4 `.scn` sectors (`23.17 MB`), Mobile-Only `.pck 54.71 MB` (`e12d766e...`, Base `32.91 MB GREEN`), `34/34` CI, `83/83` Guards, `41/41` Kit.
+  - **Unanimous 3-Pillar Read-Only QA (Closed R1 P1s `AUDIT-V0218-P1-01` & `QA-V0218-P1-01`/`SCEN-v0.2.18-P1-01` + `AUDIT-V0218-P2-01..02`):** Pillar 1 `PASS` (`0` P0/P1/P2; `0/475` sunk elevated items, bit-for-bit `.pck` parity), Pillar 2 `PASS_WITH_P2` (`A/A/A/A/A/A`, `25/25` PNGs dual-inspected, `seg_03` rubber `303.8k <= 335k` Day / `222.4k` Night / `<= 248 DC` / `<= 220.5 MB` VRAM, `15/15` 5-state invariants, `6/6` Vulkan suites `30/30`), Pillar 3 `PASS` (`0` P0/P1/P2; `6/6` no-cheat suites, `0` frames `> 335k` on `seg_03` real drive peak `313.6k / 251 DC / 198.6 MB`, `52/52` elevated items & `94/94` wire verts `0` sunk, `1,255` live wind surfaces, `54.71 MB` `.pck` live mounted, `15/15` PNGs dual-inspected, `0` orphans).
 - **`BSVN-037` (`v0.2.17`, iOS Build `43` / Android `versionCode 43` + Mobile-Only `pack_rt01_saigon_dalat.pck` `54.60 MB` — 2026-12-29) — DONE — RELEASED (Unanimous Round-1 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A/A/A/A/A-/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**
   - Extended Sector 4 `seg_03_ql20_langa` Km 02 (`14,380 -> 15,900 m`, `+1.52 km`, total `rt01 = 15.90 km`, `max_grade 3.94%`, retired Km 01 turnaround), `30` Mapillary + Esri `z18` + `674` footprints, 100% secular; `+6` Stage-16 GLBs + `+2` light PBRs (`203` World VN + `7` Base Traffic + `68` PBRs `33.92 MB` VRAM, `25.24 MB` disk); `Cầu La Ngà` 310m + `8x` parallel `Cầu La Ngà cũ` 276m + `Làng Bè Hồ Trị An` (`10` rafts, `10` 3-raft clusters, `8` Hybrid 3D fishing boats `1,743` tris, `46` reeds/hyacinth, `63+56` lake/north forest groves), LIVE `RestBayTrigger` `Điểm Dừng Chân Cầu La Ngà` (`+6h`), Zone #10 `cau_la_nga`, `connector_out n_ml_15900`; closed all `8` `v0.2.16` P2s; `seg_03.scn 2.57 MB`, Mobile-Only `.pck 54.60 MB` (`394e02b3...`, Base `32.91 MB GREEN`), `33/33` CI, `92/92` Guards, `37/37` Kit; Pillar 1 `PASS_WITH_P2` (`7/7` gates, `0` drift), Pillar 2 `PASS_WITH_P2` (`A/A/A/A/A-/A`, `20/20` PNGs, `228 DC / 252.4k Prims / 208.3 MB VRAM`, `15/15` 5-state invariants, `6/6` suites `24/24`), Pillar 3 `PASS_WITH_P2` (`6/6` no-cheat suites, real `14,150->15,900 m` drive + LIVE `+6h` rest + `310 m` bridge + U-turn `HP=1.000`, `212` fuzz inputs, `0.00 MB` drift, `0/1,753` verge hits, `54.60 MB` `.pck` live mounted, `15/15` PNGs, `0` orphans).
 - **`BSVN-036` (`v0.2.16`, iOS Build `42` / Android `versionCode 42` + Mobile-Only `pack_rt01_saigon_dalat.pck` `52.60 MB` — 2026-12-29) — DONE — RELEASED (Unanimous 3-Pillar Independent Read-Only QA Sign-Off: `PASS_WITH_P2` / `PASS_WITH_P2` `A-/A/A-/A/A/A` / `PASS_WITH_P2`, `0` P0, `0` P1):**

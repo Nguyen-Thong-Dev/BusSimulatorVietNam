@@ -1,7 +1,7 @@
-# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline, TOE3 Asset/DLC, PBR Normal & Hybrid 3D Vehicle Standard (`v0.2.x` — Rev 6.4)
+# ADR-0008: Real-World Vietnam Map Architecture, Stage A Fishbone Geo Pipeline, TOE3 Asset/DLC, PBR Normal, Hybrid 3D Vehicle & Engine-Enforced Realism Standard (`v0.2.x` — Rev 6.5)
 
-- **Date:** 2026-12-28 (Original: 2026-12-25)
-- **Status:** Accepted (Founder-Locked — **Revision 6.4**)
+- **Date:** 2026-12-29 (Original: 2026-12-25)
+- **Status:** Accepted (Founder-Locked — **Revision 6.5**)
 - **Supersedes / Extends:** Extends `ADR-0001`, `ADR-0002`, `ADR-0004`, `ADR-0005`, `ADR-0006`, `ADR-0007`. Historical Revisions 1–4 (`v0.2.0`–`v0.2.1` clean-slate evolution) are archived in `docs/studio/ARCHIVE/ADR0008_REV1_REV4_HISTORY.md`.
 
 ---
@@ -121,3 +121,25 @@ Scaling `rt01_saigon_dalat` across `seg_02 -> seg_09` (`~32.8 km` total to `TP. 
 1. **Thin Facade `scenes/Main.gd <= 400` L Hard Cap:** Lock `scenes/Main.gd <= 400` lines (`GameConstants.MAIN_FACADE_MAX_LINES = 400`), delegating to `scenes/main/*` (`<= 500` L each). All `v0.3.0+` Traffic AI and Economy orchestration MUST live in `scenes/main/`, `world/traffic/`, and `world/economy/`.
 2. **Proactive SSOT Archive Discipline:** Emit proactive archival warnings whenever Tier-1 fast-boot docs (`PROJECT_STATE`, `ARCHITECTURE_MAP`, `MAP_PRODUCTION_STANDARD`) exceed **`14 KB`**, `BUG_LEDGER.md` exceeds **`22 KB`**, or `SPRINT_BOARD.md` exceeds **`30 KB`** (retiring older history cleanly into `docs/studio/ARCHIVE/` well before the `40 KB` hard CI cap).
 3. **Mandatory Close-Up Wall & Vehicle Live Vulkan Visual QA (`P1 BLOCK` Gate):** Every release's Live Forward Mobile Vulkan PNG proof set MUST include dedicated **`1280x720` oblique sunlit close-ups** of Belt-1 shophouse/warehouse walls AND parked cars/trucks/motorbikes/excavators/cranes/river barges, dual-inspected via `read_file` by BOTH `qa-gameplay-tester` and Executive Producer. Crumpled-paper walls or box-mesh vehicles trigger an **automatic `P1 BLOCK`**.
+
+---
+
+## Revision 6.5 Mandate (2026-12-29 — `v0.2.18` Build `44`, Engine-Enforced Realism & Light CI Lock)
+
+**Design Principle ("Fix at the Root in Engine/Helper instead of Bloat CI"):** Any visual or geometric invariant that the Engine or map helper can enforce deterministically at build/runtime MUST live in Godot Engine / `corridor_kit`, keeping CI strictly focused on static invariants that runtime cannot repair (size budgets, Asset-Only Mobile-Only `.pck`, 7/7 empty signing keys, IP/political/emoji neutrality, `[MAP_SEAM]` road/DEM joins, `survey_evidence`, VI/EN parity, `Main.gd <= 400 L`, static normal `mean_slope <= 0.08` & `compress/high_quality=true`, foliage alpha-dilation, Hybrid 3D vehicle tris).
+
+### Pillar I — Mobile Foliage Shader (`shaders/vn_foliage_mobile.gdshader`) Replacing `[SPHERICAL]`
+1. **Retire Rigid `[SPHERICAL]` CI Lock:** Forcing `>= 85%` crown vertices outward from a single sphere centroid prevented natural multi-tier spreading canopies (turning rubber trees into plastic lollipop spheres). Remove `verify_spherical_normals()` from `verify_world_vn_assets.py`.
+2. **Global Mobile Foliage Shader (`+0 DC`, `+0 MB VRAM`):** Bind `res://shaders/vn_foliage_mobile.gdshader` automatically in `SectorAssetSanitizer.gd` and `RoadsideVergeScatter.gd` across ALL alpha-scissor foliage (`tree_*`, `forest_*`, `shrub_*`, `grass_*`, `foliage_vn_*`), preserving original atlas textures (`vn_foliage_atlas_rgba.png`, `vn_verge_grass_atlas_rgba.png`, `vn_rev63_river_reeds_rgba.png`) and MultiMesh `COLOR` (`tint_rgb`). Features: soft upward-blended hemisphere shading, warm sun backlight translucency (`BACKLIGHT`), and quality-tiered gentle vertex wind sway (`Low = 0.0`, `Medium = 0.65`, `High = 1.0`, base-locked via local height `smoothstep`), prewarmed in `ShaderPrewarmer.gd` and uniform-synced in `SectorStreamer.gd`.
+
+### Pillar J — Engine Auto-Ground-Snapping, Material Sanitization & Synchronized Utility Pole-Wire Standard
+1. **Modular Engine Sanitizer (`world/map/SectorAssetSanitizer.gd` `<= 350 L`, keeping `SectorAssetBatcher.gd <= 500 L`):**
+   - **Smart Ground Snapping:** Automatically re-snaps `tree_*`, `forest_*` / `treeline`, `shrub_*`, `utility_pole`, and roadside streetlamps (`lamp_single_curved`, `lamp_y_arm`, `street_lamp`) + roadside signs onto `flat_terrace` concrete top Y (when inside a raised terrace) or `dem.sample_ground_y(x, z)`. Wide forest groves (`forest_*`, `treeline`) sample all 4 rotated footprint corners and seat at `min_corner_y - 0.35 m` so downhill trunks never hover on slopes. Automatically skips bridge decks/lamps, road medians, floating aquatic foliage (`water_hyacinth`, `river_reeds`), and items flagged `"no_ground_snap": true`.
+   - **Runtime Material Guardrails:** Clamps architectural/building surface `normal_scale <= 0.45` (exempting stone/bark up to `0.65`) and enforces `vertex_color_use_as_albedo = false` on skip-materials (glass/rubber/chrome/lights/plates). Retires per-GLB `verify_rev64_glb_normal_scales()` from CI while keeping static texture `mean_slope <= 0.08` + `compress/high_quality=true` in CI.
+2. **Synchronized Utility Poles & Overhead Wires (`StreetDetailMesher.gd` + `corridor_kit/scenery.py`):**
+   - `StreetDetailMesher.gd` auto-snaps `mode == "pole_span"` endpoints `(p0.y, p1.y)` to the exact same `flat_terrace`/DEM ground elevation used by `SectorAssetSanitizer.gd`, guaranteeing 3 MV power lines stay locked on the `8.35 m` cross-arm and telecom cables on `6.05 m`.
+   - Shared `corridor_kit` helper `build_synced_pole_wire_run(...)` enforces building OBB clearance, streetlamp separation (`>= 2.0 m`), perpendicular cross-arm yaw alignment (`local X` perpendicular to span), segment-vs-OBB span clearance, `mode: "pole_span"` base coordinates, and `>= 2` connected poles per run (zero orphan poles or orphan wires).
+
+### Pillar K — Engine-Enforced Horizon & Runtime GDScript Look-Dev Gate
+1. **Auto-Clamped Soft Horizon & Forest-Only Far Ring (`Horizon25DBackdrop.gd`):** Engine automatically clamps `haze_factor` to `[0.65..0.90]`, pushes explicit `horizon_25d_ribbons` points `< 650 m` from mainline outward (`>= 650 m`), and renders 100% forest hills on `HorizonFarRing360` whenever a sector's mid-ribbons are all forest/hills/river (or `"far_ring_band": "forest"`), closing `QA-V0217-P2-01` and retiring the 107-line `[REV62_HORIZON]` Python audit.
+2. **Runtime GDScript Look-Dev Gate:** Retire the brittle 278-line `_check_lookdev_sources` regex parser from `static_audit.py` and replace it with direct runtime Godot assertions in `tests/domains/test_v0218_engine_realism_rev65.gd` verifying live `EnvSkyPresets`, `EnvQualityAA`, and `Garage3DTurntable` values.

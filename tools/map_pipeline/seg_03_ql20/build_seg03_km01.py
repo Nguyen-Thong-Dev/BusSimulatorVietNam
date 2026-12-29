@@ -25,7 +25,7 @@ from corridor_kit.packaging import (
     load_sector_prefix_and_strip_frontier, sync_route_manifests, validate_sector_payload,
 )
 from corridor_kit.scenery import (
-    BELT23_FOOTPRINTS, VN_TRUCK_TINTS, build_open_lot_horizon_breakers, fill_belt1_contiguous_frontage,
+    BELT23_FOOTPRINTS, VN_TRUCK_TINTS, build_open_lot_horizon_breakers, build_synced_pole_wire_run, fill_belt1_contiguous_frontage,
     fill_belt23_sightlines, fill_belt25_verticality, make_qcvn_traffic_light, make_verge_clutter_config,
     pick_parked_car_type_and_tint, place_organic_foliage, place_real_footprints, scatter_vn_street_clutter,
 )
@@ -50,7 +50,8 @@ ASSET_FOOTPRINTS: dict[str, tuple[float, float]] = {
     "hero_kiem_tan_market_hall": (22.0, 16.0), "hero_ql20_hammock_cafe_stall": (16.0, 10.0),
     "hero_kiem_tan_fuel_station": (18.0, 13.0), "hero_ql20_kiemtan_qcvn_gantry": (17.4, 2.4),
     "kit_vn_ql20_fruit_stall_canopy": (8.0, 4.8), "tree_vn_rubber_single": (3.2, 3.2),
-    "forest_vn_rubber_row_3t": (16.6, 6.4), "kit_toe3_bon_nuoc_shophouse_3f": (8.0, 12.0),
+    "forest_vn_rubber_row_3t": (16.6, 6.4), "shrub_vn_rubber_understory_strip": (7.6, 2.6),
+    "kit_toe3_bon_nuoc_shophouse_3f": (8.0, 12.0),
     "kit_vn_bienhoa_terrace_3f_balcony": (8.5, 11.5), "kit_vn_bienhoa_shophouse_4f_cream": (8.5, 11.5),
     "kit_vn_bienhoa_shop_striped_awning": (8.0, 10.5), "kit_vn_bienhoa_commercial_2f_corner": (12.0, 12.0),
     "kit_vn_tanvan_shophouse_3f_glass": (8.0, 11.0), "kit_vn_tanvan_townhouse_2f_balcony": (8.0, 11.0),
@@ -239,30 +240,35 @@ def build_s03_buildings(cor: CorridorFrame, geo_km01: dict[str, Any], road_idx: 
 
 
 def build_s03_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], rev62_fol: list[dict[str, Any]], all_lot_polys: list[tuple[bool, list[tuple[float, float]]]], dem_y_fn: Any, rng: random.Random) -> list[dict[str, Any]]:
-    """Build balanced Dong Nai Rubber Plantation rows (<=315k Live 1P Prims) + Kiem Tan trees & orchard wrap."""
+    """Build lush Dong Nai Rubber Plantation rows + roadside understory brush belt (<=320k 1P Prims) & Kiem Tan trees."""
     cands: list[dict[str, Any]] = []
     fol_out, row_obbs = list(rev62_fol), []
 
-    # 1. BELT 1 Signature Dong Nai Rubber Plantation (tree_vn_rubber_single, live PSSM shadows on medium!)
+    # 1. Dong Nai Rubber Plantation single trees: Row 1 belt=1 (PSSM shadows + mirror), Row 2 belt=2 (shadow/mirror-off!)
     for side in (-1.0, 1.0):
-        for r_idx, (base_lat, step_s) in enumerate(((14.6, 13.8), (26.5, 24.0))):
-            s_cur = 13012.0 + r_idx * 7.0
+        for r_idx, (base_lat, step_s, s_stag) in enumerate(((12.8, 10.2, 0.0), (22.2, 13.5, 6.75))):
+            s_cur = 13012.0 + s_stag
             while s_cur <= 13668.0:
                 if not (side > 0 and 13370.0 <= s_cur <= 13510.0 and base_lat < 36.0):
-                    lat_eff = side * max(base_lat, ic.width_at(s_cur) * 0.5 + 4.8 + r_idx * 10.6) + rng.uniform(-0.7, 0.7)
-                    cands.append({"asset": "tree_vn_rubber_single", "s_m": s_cur + rng.uniform(-0.6, 0.6), "lat_m": lat_eff, "min_road": 2.6, "min_tree_gap": 7.0, "scale_range": (0.94, 1.18)})
+                    lat_eff = side * max(base_lat, ic.width_at(s_cur) * 0.5 + 4.4 + r_idx * 9.4) + rng.uniform(-0.55, 0.55)
+                    cands.append({"asset": "tree_vn_rubber_single", "s_m": s_cur + rng.uniform(-0.5, 0.5), "lat_m": lat_eff, "min_road": 2.4, "min_tree_gap": 6.2, "scale_range": (0.94, 1.18)})
                 s_cur += step_s
 
-    # 2. BELT 2-3 Staggered Dong Nai Rubber Plantation Ranks (forest_vn_rubber_row_3t, ~105-115 total, shadow-off!)
+    # 2. BELT 2-3 Dense Staggered Dong Nai Rubber Plantation Ranks (forest_vn_rubber_row_3t, shadow-off, built-in fern skirt!)
     for side in (-1.0, 1.0):
-        for rk_idx, (lat_r, step_r, sc_lo, sc_hi) in enumerate(((44.0, 40.0, 1.16, 1.34), (82.0, 46.0, 1.22, 1.40), (126.0, 54.0, 1.28, 1.46))):
-            s_cur = 13018.0 + (rk_idx % 2) * 19.0
+        for rk_idx, (lat_r, step_r, sc_lo, sc_hi) in enumerate(((34.0, 26.0, 1.04, 1.20), (60.0, 32.0, 1.12, 1.28), (96.0, 42.0, 1.20, 1.38))):
+            s_cur = 13018.0 + (rk_idx % 2) * (step_r * 0.5)
             while s_cur <= 13672.0:
+                if side > 0 and 13375.0 <= s_cur <= 13508.0 and lat_r < 44.0:
+                    s_cur += step_r
+                    continue
                 wx, wz = cor.xz(s_cur, side * lat_r)
                 sc = round(rng.uniform(sc_lo, sc_hi), 2)
                 yw = round(wrap_pi(cor.yaw_at(s_cur) + math.pi * 0.5 + rng.uniform(-0.07, 0.07)), 3)
                 obb = obb_corners_xz(wx, wz, 16.0 * sc, 6.2 * sc, yw)
-                if road_idx.obb_clear(wx, wz, 16.0 * sc, 6.2 * sc, yw, min_gap_m=3.6) and not any(obb_overlap_sat(obb, prev, pad=1.2) for prev in bldg_obbs + row_obbs):
+                if (road_idx.obb_clear(wx, wz, 16.0 * sc, 6.2 * sc, yw, min_gap_m=3.4)
+                        and not any(obb_overlap_sat(obb, prev, pad=1.2) for prev in bldg_obbs)
+                        and not any(obb_overlap_sat(obb, prev, pad=0.2) for prev in row_obbs)):
                     row_obbs.append(obb)
                     fol_out.append({"asset": "forest_vn_rubber_row_3t", "asset_type": "forest_vn_rubber_row_3t", "pos": [r2(wx), r2(float(dem_y_fn(wx, wz)) - 0.16), r2(wz)], "yaw_rad": yw, "tilt_x_deg": round(rng.uniform(-1.5, 1.5), 2), "tilt_z_deg": round(rng.uniform(-1.5, 1.5), 2), "scale": [sc, round(clamp(sc * rng.uniform(0.95, 1.06), 0.95, 1.45), 2), sc], "tint_rgb": [round(rng.uniform(0.84, 1.06), 2), round(rng.uniform(0.90, 1.12), 2), round(rng.uniform(0.78, 0.96), 2)], "s_m": r2(s_cur), "lateral_m": r2(side * lat_r), "belt": 2 if lat_r < 85.0 else 3})
                 s_cur += step_r
@@ -287,18 +293,61 @@ def build_s03_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obb
                 if road_idx.obb_clear(wx, wz, 16.0 * sc, 6.5 * sc, yw, min_gap_m=4.0):
                     fol_out.append({"asset": "forest_vn_rubber_row_3t", "asset_type": "forest_vn_rubber_row_3t", "pos": [r2(wx), r2(float(dem_y_fn(wx, wz)) - 0.16), r2(wz)], "yaw_rad": yw, "tilt_x_deg": 0.0, "tilt_z_deg": 0.0, "scale": [sc, sc, sc], "tint_rgb": [round(rng.uniform(0.84, 1.04), 2), round(rng.uniform(0.90, 1.10), 2), round(rng.uniform(0.76, 0.94), 2)], "s_m": float(sv), "lateral_m": side * lat_r, "belt": 2 if lat_r < 80 else 3})
 
-    existing_pts = [(float(f["pos"][0]), float(f["pos"][2]), 6.2) for f in fol_out]
-    placed = place_organic_foliage(cor, cands, road_idx, bldg_obbs, rng, existing_pts=existing_pts, min_road=2.2, min_tree_gap=6.0, dem_y_fn=dem_y_fn)
+    existing_pts = [(float(f["pos"][0]), float(f["pos"][2]), 5.8) for f in fol_out]
+    placed = place_organic_foliage(cor, cands, road_idx, bldg_obbs, rng, existing_pts=existing_pts, min_road=2.2, min_tree_gap=5.8, dem_y_fn=dem_y_fn)
     for f in placed:
-        f["belt"] = 1 if abs(float(f.get("lateral_m", 0.0))) <= 40.0 else 2
+        if str(f.get("asset") or "") == "tree_vn_rubber_single":
+            f["belt"] = 1 if abs(float(f.get("lateral_m", 0.0))) <= 17.5 else 2
+        else:
+            f["belt"] = 1 if abs(float(f.get("lateral_m", 0.0))) <= 40.0 else 2
+
+    # 4. Dense Roadside Understory Brush Belt (1.0-2.4 m green wall matching sv_s01_rubber.png) + inner gap scatter!
+    brush_strips: list[dict[str, Any]] = []
+    def _try_brush(s_v: float, lat_v: float) -> None:
+        wx, wz = cor.xz(s_v, lat_v)
+        sc_x = round(rng.uniform(0.95, 1.20), 2)
+        sc_y = round(rng.uniform(0.85, 1.25), 2)
+        sc_z = round(rng.uniform(0.95, 1.18), 2)
+        yw = round(wrap_pi(cor.yaw_at(s_v) + math.pi * 0.5 + rng.uniform(-0.18, 0.18)), 3)
+        if road_idx.min_sidewalk_clearance(wx, wz) < 0.45:
+            return
+        if not road_idx.obb_clear(wx, wz, 7.6 * sc_x, 2.6 * sc_z, yw, min_gap_m=0.80):
+            return
+        if any(_dist_to_poly_xz(wx, wz, fp) < (1.6 if is_ft else 1.3) for is_ft, fp in all_lot_polys):
+            return
+        b_obb = obb_corners_xz(wx, wz, 7.6 * sc_x, 2.6 * sc_z, yw)
+        if any(obb_overlap_sat(b_obb, bo, pad=0.8) for bo in bldg_obbs):
+            return
+        brush_strips.append({
+            "asset": "shrub_vn_rubber_understory_strip", "asset_type": "shrub_vn_rubber_understory_strip",
+            "pos": [r2(wx), r2(float(dem_y_fn(wx, wz)) - 0.04), r2(wz)], "yaw_rad": yw,
+            "tilt_x_deg": round(rng.uniform(-1.0, 1.0), 2), "tilt_z_deg": round(rng.uniform(-1.0, 1.0), 2),
+            "scale": [sc_x, sc_y, sc_z],
+            "tint_rgb": [round(rng.uniform(0.76, 0.98), 2), round(rng.uniform(0.88, 1.12), 2), round(rng.uniform(0.70, 0.88), 2)],
+            "s_m": r2(s_v), "lateral_m": r2(lat_v), "belt": 1,
+        })
+
+    for side in (-1.0, 1.0):
+        s_cur = 13012.0 + (3.8 if side > 0 else 0.0)
+        while s_cur <= 13668.0:
+            if not (side > 0 and 13380.0 <= s_cur <= 13505.0):
+                hw_eff = max(ic.width_at(s_cur) * 0.5, 11.3 if s_cur < 13185.0 else 6.5)
+                _try_brush(s_cur + rng.uniform(-0.35, 0.35), side * (hw_eff + rng.uniform(3.2, 4.5)))
+            s_cur += 7.6
+        s_in = 13040.0 + (45.0 if side > 0 else 0.0)
+        while s_in <= 13655.0:
+            if not (side > 0 and 13375.0 <= s_in <= 13510.0):
+                _try_brush(s_in + rng.uniform(-2.0, 2.0), side * rng.uniform(16.0, 23.0))
+            s_in += 92.0
+
     groves = {"forest_vn_hill_grove", "forest_vn_bamboo_grove", "kit_vn_riverbank_treeline_grove", "forest_vn_rubber_row_3t"}
     out_fol = []
-    for f in fol_out + placed:
+    for f in fol_out + placed + brush_strips:
         ast = str(f.get("asset") or "")
         fx, fz = float(f["pos"][0]), float(f["pos"][2])
         if ast.startswith("shrub_") and any(_dist_to_poly_xz(fx, fz, fp) < (1.5 if is_ft else 1.2) for is_ft, fp in all_lot_polys):
             continue
-        if ast in groves or not any(obb_overlap_sat(obb_corners_xz(fx, fz, 1.2, 1.2, 0.0), bo, pad=1.6 if ast.startswith("shrub_") else 3.2) for bo in bldg_obbs):
+        if ast in groves or ast == "shrub_vn_rubber_understory_strip" or not any(obb_overlap_sat(obb_corners_xz(fx, fz, 1.2, 1.2, 0.0), bo, pad=1.6 if ast.startswith("shrub_") else 3.2) for bo in bldg_obbs):
             out_fol.append(f)
     return out_fol
 
@@ -312,26 +361,24 @@ def build_s03_props_wires_fences(cor: CorridorFrame, road_idx: RoadClearanceInde
     x_sb, y_sb, z_sb, f_sbx, f_sbz, r_sbx, r_sbz = cor.frame_at(14099.5)
     props.append(make_qcvn_traffic_light([x_sb - r_sbx * 8.6, y_sb, z_sb - r_sbz * 8.6], (-f_sbx, -f_sbz), 14099.5, ic.S_XROAD_M, 14098.0, "sb", "kiemtan_xroad_sb", -8.6, 0.0))
 
+    lamp_pts: list[tuple[float, float]] = []
     for sv in range(13040, 14325, 48):
         lat_l = -(ic.width_at(float(sv)) * 0.5 + 2.4)
         px, pz = cor.xz(float(sv), lat_l)
         if road_idx.min_clearance(px, pz) >= 1.4 and not any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
             props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_l)})
+            lamp_pts.append((px, pz))
 
-    prev_top: list[float] | None = None
-    for sv in range(13025, 14325, 46):
-        if (13380 <= sv <= 13502) or (13792 <= sv <= 13928) or (14070 <= sv <= 14100):
-            prev_top = None; continue
-        lat_p = ic.width_at(float(sv)) * 0.5 + 2.6
-        px, pz = cor.xz(float(sv), lat_p)
-        if road_idx.min_clearance(px, pz) < 1.5 or any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
-            prev_top = None; continue
-        py = float(dem_y_fn(px, pz))
-        props.append({"asset": "prop_vn_utility_pole", "asset_type": "prop_vn_utility_pole", "pos": [r2(px), r2(py), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_p)})
-        cur_top = [r2(px), r2(py + 7.6), r2(pz)]
-        if prev_top is not None:
-            wires.append({"p0": prev_top, "p1": cur_top, "sag_m": 0.70, "bundle": True})
-        prev_top = cur_top
+    pole_ex = [(13380.0, 13502.0, -40.0, 40.0), (13792.0, 13928.0, -40.0, 40.0), (14070.0, 14100.0, -40.0, 40.0)]
+    s_poles, s_wires = build_synced_pole_wire_run(
+        cor, road_idx, bldg_obbs, s_range=(13025.0, 14325.0), side=1,
+        lat_fn=lambda sv: ic.width_at(sv) * 0.5 + 2.6, step_m=46.0,
+        exclusions=pole_ex, existing_lamps=lamp_pts,
+        min_road_gap=1.4, min_lamp_gap=2.0, bldg_pad=0.8, span_bldg_pad=0.35,
+        max_span_m=68.0, sag_m=0.70, dem_y_fn=dem_y_fn,
+    )
+    props.extend(s_poles)
+    wires.extend(s_wires)
 
     props.extend(scatter_vn_street_clutter(cor, road_idx, buildings, rng, s_range=(13680.0, 14265.0), interact_zones=net["interact_zones"], placed_obbs=list(bldg_obbs), asset_footprints=ASSET_FOOTPRINTS, include_rooftop=False, max_sidewalk=26, max_rooftop=0, min_road_gap=1.8, min_interact_gap=16.0, dem_y_fn=dem_y_fn))
 

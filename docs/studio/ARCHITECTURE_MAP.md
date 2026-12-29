@@ -1,17 +1,17 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `97` shipped domain submodules (`v0.2.17` Build `43` — `seg_03_ql20_langa` Km 02 `Cầu La Ngà 310m + Cầu Cũ 276m + Làng Bè Hồ Trị An`, `15.90 km` 4-sector `rt01`, `203` World VN + `7` Base Traffic GLBs + `68` PBRs, `54.60 MB` Mobile-Only `.pck`, `33` CI suites).
+> **Tier-1 Fast-Boot Context (`< 15 KB`):** Authoritative map of every directory, Thin Facade boundary, and all `98` shipped domain submodules (`v0.2.18` Build `44` — `ADR-0008 Rev 6.5` Engine-Enforced Realism, `vn_foliage_mobile.gdshader`, `SectorAssetSanitizer`, Dong Nai Rubber Forest & Understory Overhaul, `seg_01..seg_03` Pole-Wire Sync & Light CI, `15.90 km` 4-sector `rt01`, `204` World VN + `7` Base Traffic GLBs + `68` PBRs, `54.71 MB` Mobile-Only `.pck`, `34` CI suites).
 > **Rule:** Never add large new features directly into a Thin Facade (`< 400` L). Create focused `150 - 500` line modules in the matching domain subfolder (`<= 800` hard CI cap in `static_audit.py`; `0` grandfathered monoliths remain).
 
 ---
 
-## 1. Shipped Domain-Modular Repository Tree (`v0.2.17`)
+## 1. Shipped Domain-Modular Repository Tree (`v0.2.18`)
 
 ```text
 C:\BusSimulatorVietNam\
 |-- AGENTS.md / ROADMAP.md             # Studio rules & living master roadmap
 |-- project.godot / export_presets.cfg # Godot 4.7.2 Forward Mobile (excludes rt01 DLC & data/world_catalogs/rt*.json into .pck)
-|-- apps.json / dlc_manifest.json      # SideStore feed & Asset-Only Mobile-Only .pck DLC manifest (pack_rt01 54.60 MB 15.90 km 4-sector, depends_on)
+|-- apps.json / dlc_manifest.json      # SideStore feed & Asset-Only Mobile-Only .pck DLC manifest (pack_rt01 54.71 MB 15.90 km 4-sector, depends_on)
 |-- _staging/                          # Gitignored + .gdignore local Blender/StreetView/QA archive
 |
 |-- core/                              # Autoloads & platform services (eng-platform-devops)
@@ -22,7 +22,7 @@ C:\BusSimulatorVietNam\
 |   |-- ProfileSerializer.gd (291 L)   # Extracted ProfileState serializer, locked-realistic, BGM & dynamic rt01 zone sanitizers
 |   |-- ProfileShaderCache.gd (124 L)  # Extracted OTA shader-cache invalidation helper
 |   |-- DLCManager.gd (282 L)          # Thin Facade -> core/dlc/* (_auto_mount_installed_packs on boot)
-|   |-- Localization.gd (638 L)        # Bilingual VI/EN lookup (434 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (639 L)        # Bilingual VI/EN lookup (435 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd (245 L)               # Global tactile UI audio (5 WAVs) + 3-horn live preview + Master bus sync (0 leaks)
 |   |-- MenuBgm.gd (345 L)             # Global Menu/Garage 3-track electronic BGM autoload (shuffle, crossfade, 0 leaks)
 |   |-- registry/                      # BusRegistry (239), RouteRegistry (250, PCK list_directory), ContentRegistry (169)
@@ -54,13 +54,13 @@ C:\BusSimulatorVietNam\
 |   |                                  #   RoadSplineMath (672), RoadMaterialsFactory (498, +mat_lamp_road_glow + world_origin_offset), RoadSurfaceMesher (665),
 |   |                                  #   RoadCurbsTerrain (611), RoadGuardrailsSigns (564, tiered 1/2/3 lamps), RoadPropsMultiMesh (460),
 |   |                                  #   RouteCacheRebinder (216)
-|   |-- map/                           # [v0.2.14 — 18 submodules, ALL <= 500 L]:
-|   |                                  #   RoadGraph (496 L), DemTerrainMesher (498 L, +underpass carve & micro-landuse), RoadJunctionMesher, RiverBridgeBuilder (492 L),
-|   |                                  #   RiverbankRevetmentBuilder (211 L, procedural arc-length mossy stone rip-rap skirts +1 DC), UnderpassBuilder (410 L, 2-level concrete U-trough + roof deck + ceiling LEDs + 0 dynamic lights),
-|   |                                  #   UrbanGroundLotMesher (459 L, COLOR.a perimeter grime), BuildingPlinthMesher (276 L, deepened Contact AO & terminal collars), Horizon25DBackdrop (382 L, >=650m/haze 0.72 + 360 ridge),
-|   |                                  #   CityBlockMesher, StreetDetailMesher, SectorAssetCatalog (247 L, JSON loader res://data/world_catalogs/*.json),
-|   |                                  #   SectorAssetBatcher (500 L, Belt-1 shadows med, UV2 detail-normal, non-tinted vehicle skip-mats, ImporterMesh LODs & 120/200/380m vis), RoadsideVergeScatter (483 L), SectorStaticMerger,
-|   |                                  #   SectorLampPoolBuilder, SectorBuilder (499 L), SectorStreamer (496 L, distance-aware neighbor streaming + 4-frame cross-sector Vulkan retire + bsvn_belt_tier + XZ >8 km rebase)
+|   |-- map/                           # [v0.2.18 — 19 submodules, ALL <= 500 L]:
+|   |                                  #   RoadGraph (496 L), DemTerrainMesher (498 L), RoadJunctionMesher, RiverBridgeBuilder (492 L), RiverbankRevetmentBuilder (211 L),
+|   |                                  #   UnderpassBuilder (410 L), UrbanGroundLotMesher (459 L), BuildingPlinthMesher (276 L), Horizon25DBackdrop (433 L, >=650m/haze + forest FarRing360),
+|   |                                  #   CityBlockMesher, StreetDetailMesher (493 L, auto-snapped pole_span), SectorAssetCatalog (247 L, JSON catalogs),
+|   |                                  #   SectorAssetSanitizer (auto ground/terrace/elev-deck/4-corner snap, normal<=0.45, skip-mat vcol=false, vn_foliage_mobile),
+|   |                                  #   SectorAssetBatcher (499 L, Belt-1 shadows, UV2 detail, ImporterMesh LODs), RoadsideVergeScatter (485 L), SectorStaticMerger,
+|   |                                  #   SectorLampPoolBuilder, SectorBuilder (499 L), SectorStreamer (496 L, neighbor stream + 4-frame retire + foliage wind + >8km rebase)
 |   |-- interact/                      # [SHIPPED v0.2.0 + seg_02 origin rebase — 6 submodules]:
 |   |                                  #   FieldInteractController (397, >8 km origin_offset rebase), FuelPadTrigger (320), RepairBayTrigger (307),
 |   |                                  #   RestBayTrigger (339), BotLaneTrigger (377), TurnaroundZone (230)
@@ -96,28 +96,28 @@ C:\BusSimulatorVietNam\
 |   |-- MainMenu.tscn / .gd (362 L)    # Thin Facade -> ui/menu/* (TopBar DLC Manager, Studio Hangar IBL Garage, MenuBgm lifecycle & Android Back)
 |   |-- Main.tscn / .gd (355 L)        # [v0.2.15] Thin Facade (<400 L) -> scenes/main/* (world session, modals, rescue/trip)
 |   |-- main/                          # [v0.2.15 — 3 submodules]: MainRescueAndTrip (167), MainWorldSession (433, origin rebase/deferred tp/field interact), MainModalCoordinator (240)
-|   `-- boot/                          # [v0.2.5 — 3 submodules]:
-|                                      #   ShaderPrewarmer (293, 75 warmed shaders incl. vn_headlight_beam + lamp glow), ThreadedAssetQueue (402), LoadingSlideshowUI (496)
+|   `-- boot/                          # [v0.2.18 — 3 submodules]:
+|                                      #   ShaderPrewarmer (298, 76 warmed shaders incl. vn_foliage_mobile + vn_headlight_beam + lamp glow), ThreadedAssetQueue (402), LoadingSlideshowUI (496)
 |
-|-- shaders/ | data/ | assets/         # Shaders (v0.2.14 weathered concrete paved_lots, water reflection, horizon), Base data/world_catalogs/base_props.json (+7 Base traffic GLBs w/ baked AO quad in assets/models/traffic/ 1.18 MB) + DLC rt01_world_vn.json & route_manifests/rt01_saigon_dalat.json (15.90 km 4-sector), Base assets 32.91 MB GREEN + 54.60 MB Mobile-Only pack_rt01.pck (203 World VN GLBs + 68 HQ PBRs)
+|-- shaders/ | data/ | assets/         # Shaders (v0.2.18 vn_foliage_mobile + weathered concrete, water, horizon), Base data/world_catalogs/base_props.json (+7 Base traffic GLBs w/ baked AO quad in assets/models/traffic/ 1.18 MB) + DLC rt01_world_vn.json & route_manifests/rt01_saigon_dalat.json (15.90 km 4-sector), Base assets 32.91 MB GREEN + 54.71 MB Mobile-Only pack_rt01.pck (204 World VN GLBs + 68 HQ PBRs)
 |-- tests/
 |   |-- smoke/                         # test_core_smoke.gd (354 L, ~2s)
-|   |-- domains/                       # 27 domain suites incl. test_seg03_km02_langa.gd (33rd CI suite)
+|   |-- domains/                       # 28 domain suites incl. test_v0218_engine_realism_rev65.gd (34th CI suite)
 |   `-- audit/                         # Wave 0-4 regression gates (100% passing)
-|-- tools/                             # CI (static_audit Rev 6.4, run_tests.py --tier smoke|changed|domains|all, run_godot_guarded), pipeline (build_rt01_dlc_pck.gd, build_dlc_packs.py),
-|                                      # map_pipeline (fetch_real_geo, scouting_v6/*, v0214/v0215_rev64_overhaul.py, corridor_kit/* Rev 6.4, seg_03_ql20/*),
+|-- tools/                             # CI (static_audit Rev 6.5 Light CI, run_tests.py --tier smoke|changed|domains|all, run_godot_guarded), pipeline (build_rt01_dlc_pck.gd, build_dlc_packs.py),
+|                                      # map_pipeline (fetch_real_geo, scouting_v6/*, v0214/v0215/v0218_pole_wire_overhaul.py, corridor_kit/* Rev 6.5 build_synced_pole_wire_run, seg_03_ql20/*),
 |                                      # blender/{traffic/build_v0215_base_traffic_vehicles.py, world_vn/{fix_v0215_rev64_pbr_normals.py, build_v0215_rev64_machinery_barges.py, build_seg03_km01_ql20_kit.py, build_seg03_km02_langa_kit.py, verify_world_vn_assets.py}}, studio/{test_studio_guards.py,test_corridor_kit.py,workflows/*}
-`-- docs/studio/                       # 2-Tier Living Context + ARCHIVE/ + MAP_PRODUCTION_STANDARD.md + blueprints/ (ADR-0008 Rev 6.4)
+`-- docs/studio/                       # 2-Tier Living Context + ARCHIVE/ + MAP_PRODUCTION_STANDARD.md + blueprints/ (ADR-0008 Rev 6.5)
 ```
 
 ---
 
 ## 2. Completed Monolith Refactor Scorecard (`0` Monoliths Left)
-All 10 legacy monoliths (`801 - 4,016` L) + `Main.gd` (`799 -> 355` L in `v0.2.15`) are split into Thin Facades (`< 400` L) + `97` domain submodules (`<= 800` L hard / `<= 500` L soft in `static_audit.py`). Zero grandfathered monoliths remain.
+All 10 legacy monoliths (`801 - 4,016` L) + `Main.gd` (`799 -> 355` L in `v0.2.15`) are split into Thin Facades (`< 400` L) + `98` domain submodules (`<= 800` L hard / `<= 500` L soft in `static_audit.py`). Zero grandfathered monoliths remain.
 
 ---
 
 ## 3. Data-Driven Content Registry, Map Pipeline & Test Tiering
 - **Content Registry (`core/registry/*` & `data/world_catalogs/*`):** Buses, routes, world 3D catalogs (`base_props.json` + DLC `rtXX_world_vn.json`), economy, and traffic auto-refresh on `DLC_MOUNTED`.
-- **Map Pipeline (`tools/map_pipeline/corridor_kit/`):** Thin `build_<seg>_<km>.py` scripts call `corridor_kit/{geometry,clearance,scenery,packaging}.py` (`test_corridor_kit.py` `37/37`).
-- **Test Tiering (`tools/ci/run_tests.py`):** Fast Core Smoke (`tests/smoke/`, `< 60s`) + impact-mapped Domain Suites on PRs / full `33` suites on `main` & `v*` tags.
+- **Map Pipeline (`tools/map_pipeline/corridor_kit/`):** Thin `build_<seg>_<km>.py` scripts call `corridor_kit/{geometry,clearance,scenery,packaging}.py` (`test_corridor_kit.py` `41/41`).
+- **Test Tiering (`tools/ci/run_tests.py`):** Fast Core Smoke (`tests/smoke/`, `< 60s`) + impact-mapped Domain Suites on PRs / full `34` suites on `main` & `v*` tags.
