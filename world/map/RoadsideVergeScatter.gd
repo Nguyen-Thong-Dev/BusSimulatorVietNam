@@ -20,7 +20,7 @@ const VERGE_PALETTE: Array[Color] = [
 ]
 const MAX_GROUPS: int = 3; const MIN_TINT: float = 0.44; const MAX_TINT: float = 0.88
 const GROUND_EMBED_M: float = 0.09; const ROAD_CLEAR_PAD_M: float = 0.25; const WATER_CLEAR_M: float = 0.35
-const BLDG_CORE_EXCL_M: float = 2.80; const SW_RADIUS_PAD_M: float = 0.80; const SELF_CULL_SAFETY: float = 0.72 * 0.85
+const BLDG_CORE_EXCL_M: float = 2.80; const SW_RADIUS_PAD_M: float = 0.80; const URBAN_LANDUSE_EDGE_PAD_M: float = 1.65; const SELF_CULL_SAFETY: float = 0.72 * 0.85
 
 var _mesh_cache: Dictionary = {}
 
@@ -382,7 +382,9 @@ static func _parse_landuse_zones(sector_data: Dictionary) -> Array:
 		if not (grp in ["urban", "industrial", "green"]): continue
 		var parsed: Array = _parse_polys([ld], 0.0)
 		if parsed.is_empty(): continue
-		var pd: Dictionary = parsed[0] as Dictionary; pd["group"] = grp; pd["area"] = (pd["rect"] as Rect2).get_area()
+		var pd: Dictionary = parsed[0] as Dictionary; var r: Rect2 = pd["rect"] as Rect2
+		pd["group"] = grp; pd["area"] = r.get_area()
+		if grp == "urban" or grp == "industrial": pd["rect"] = r.grow(URBAN_LANDUSE_EDGE_PAD_M)
 		out.append(pd)
 	if out.size() > 1:
 		out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["area"]) < float(b["area"]))
@@ -430,11 +432,17 @@ static func _in_poly_list(pt: Vector2, plist: Array, edge_pad_m: float = 0.0) ->
 
 
 static func _is_hard_landuse(pt: Vector2, zones: Array) -> bool:
+	var pad_sq: float = URBAN_LANDUSE_EDGE_PAD_M * URBAN_LANDUSE_EDGE_PAD_M
 	for zv: Variant in zones:
 		var zd: Dictionary = zv as Dictionary
-		if (zd["rect"] as Rect2).has_point(pt) and Geometry2D.is_point_in_polygon(pt, zd["poly"] as PackedVector2Array):
-			var g: String = str(zd["group"])
-			return g == "urban" or g == "industrial"
+		if not (zd["rect"] as Rect2).has_point(pt): continue
+		var poly: PackedVector2Array = zd["poly"] as PackedVector2Array
+		var is_hard: bool = str(zd["group"]) != "green"
+		if Geometry2D.is_point_in_polygon(pt, poly): return is_hard
+		if is_hard:
+			var n: int = poly.size()
+			for i: int in range(n):
+				if pt.distance_squared_to(Geometry2D.get_closest_point_to_segment(pt, poly[i], poly[(i + 1) % n])) <= pad_sq: return true
 	return false
 
 

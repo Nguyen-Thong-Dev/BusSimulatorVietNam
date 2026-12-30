@@ -4,6 +4,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import shutil
 import struct
@@ -20,6 +21,7 @@ STATIC_AUDIT_PY = os.path.join(REPO_ROOT, "tools", "ci", "static_audit.py")
 BUILD_DLC_PY = os.path.join(REPO_ROOT, "tools", "pipeline", "build_dlc_packs.py")
 VERIFY_WORLD_VN_PY = os.path.join(REPO_ROOT, "tools", "blender", "world_vn", "verify_world_vn_assets.py")
 RUN_TESTS_PY = os.path.join(REPO_ROOT, "tools", "ci", "run_tests.py")
+POLE_WIRE_OVERHAUL_PY = os.path.join(REPO_ROOT, "tools", "map_pipeline", "v0218_pole_wire_overhaul.py")
 
 
 def run_hook(payload: dict, repo_root_override: str = None) -> dict:
@@ -118,6 +120,16 @@ def _load_verify_world_vn():
 
 def _load_run_tests():
     spec = importlib.util.spec_from_file_location("bsvn_run_tests", RUN_TESTS_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_pole_wire_overhaul():
+    mp_dir = os.path.dirname(POLE_WIRE_OVERHAUL_PY)
+    if mp_dir not in sys.path:
+        sys.path.insert(0, mp_dir)
+    spec = importlib.util.spec_from_file_location("bsvn_v0218_pole_wire_overhaul", POLE_WIRE_OVERHAUL_PY)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -349,6 +361,9 @@ def _write_sector_fixture(
     include_verge_clutter: bool = True,
     verge_clutter_override=None,
     foliage_override=None,
+    road_graph_override=None,
+    props_override=None,
+    scenic_roads_override=None,
 ) -> None:
     sdir = os.path.join(root, "data", "routes", "rt01_saigon_dalat", "sectors")
     os.makedirs(sdir, exist_ok=True)
@@ -359,8 +374,12 @@ def _write_sector_fixture(
         "stage": "stage_1_km01",
         "city_blocks": [],
         "treeline_curtains": [],
-        "props": [],
+        "props": list(props_override) if props_override is not None else [],
     }
+    if road_graph_override is not None:
+        payload["road_graph"] = road_graph_override
+    if scenic_roads_override is not None:
+        payload["scenic_roads"] = scenic_roads_override
     if survey_evidence is not None:
         payload["survey_evidence"] = survey_evidence
     if verge_clutter_override is not None:
@@ -917,8 +936,150 @@ def main() -> int:
         sa._check_real_map_standard(errs, repo_root=sb_legacy)
         check("Static Audit (Rev 6.1 Compat): PASS legacy seg_01 without verge_clutter", len(errs) == 0, str(errs))
 
+        # 4p. ADR-0008 Rev 6.5 [LAMP_ARM_ORIENTATION]: FAIL when curved lamp at lat=+8.9m points away (dot=-1.0)
+        lamp_road_graph = {
+            "edges": [
+                {
+                    "id": "ml_ql20_test",
+                    "width_m": 13.0,
+                    "is_mainline": True,
+                    "control_points": [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, -100.0, 0.0]],
+                }
+            ]
+        }
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            road_graph_override=lamp_road_graph,
+            props_override=[
+                {
+                    "asset_type": "prop_vn_lamp_single_curved",
+                    "pos": [8.9, 0.0, -50.0],
+                    "yaw_rad": round(math.pi, 6),
+                    "s_m": 50.0,
+                    "lateral_m": 8.9,
+                }
+            ],
+        )
+        errs_lamp_bad = []
+        sa._check_real_map_standard(errs_lamp_bad, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.5): FAIL [LAMP_ARM_ORIENTATION] when lamp at lat=+8.9m points away (dot=-1.0)",
+            any("[LAMP_ARM_ORIENTATION]" in e and "dot=-1.000" in e for e in errs_lamp_bad),
+            str(errs_lamp_bad),
+        )
+
+        # 4q. ADR-0008 Rev 6.5 [LAMP_ARM_ORIENTATION]: PASS when same lamp points inward (dot=+1.0) + median skip (<1.0m)
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            road_graph_override=lamp_road_graph,
+            props_override=[
+                {
+                    "asset_type": "prop_vn_lamp_single_curved",
+                    "pos": [8.9, 0.0, -50.0],
+                    "yaw_rad": 0.0,
+                    "s_m": 50.0,
+                    "lateral_m": 8.9,
+                },
+                {
+                    "asset_type": "prop_vn_lamp_single_curved",
+                    "pos": [0.5, 0.0, -70.0],
+                    "yaw_rad": round(math.pi, 6),
+                    "s_m": 70.0,
+                    "lateral_m": 0.5,
+                },
+            ],
+        )
+        errs_lamp_ok = []
+        sa._check_real_map_standard(errs_lamp_ok, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.5): PASS [LAMP_ARM_ORIENTATION] when lamp at lat=+8.9m points inward (dot=+1.0) & median skipped",
+            len(errs_lamp_ok) == 0,
+            str(errs_lamp_ok),
+        )
+
+        # 4r. ADR-0008 Rev 6.5 [LAMP_ARM_ORIENTATION]: Grade-aware bridge lamp over lower frontage road
+        bridge_road_graph = {
+            "edges": [
+                {
+                    "id": "ml_bridge_deck",
+                    "width_m": 20.0,
+                    "is_mainline": True,
+                    "bridge": True,
+                    "control_points": [[0.0, 12.0, 0.0, 0.0], [0.0, 12.0, -100.0, 0.0]],
+                },
+                {
+                    "id": "sr_ground_frontage",
+                    "width_m": 8.0,
+                    "is_mainline": False,
+                    "control_points": [[18.0, 6.0, 0.0, 0.0], [18.0, 6.0, -100.0, 0.0]],
+                },
+            ]
+        }
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            road_graph_override=bridge_road_graph,
+            props_override=[
+                {
+                    "asset_type": "prop_vn_bridge_lamp_single",
+                    "pos": [11.25, 12.5, -50.0],
+                    "yaw_rad": 0.0,
+                    "s_m": 50.0,
+                }
+            ],
+        )
+        errs_br_ok = []
+        sa._check_real_map_standard(errs_br_ok, repo_root=sb)
+        _write_sector_fixture(
+            sb,
+            _make_ev(staging_archived=False),
+            road_graph_override=bridge_road_graph,
+            props_override=[
+                {
+                    "asset_type": "prop_vn_bridge_lamp_single",
+                    "pos": [11.25, 12.5, -50.0],
+                    "yaw_rad": round(math.pi, 6),
+                    "s_m": 50.0,
+                }
+            ],
+        )
+        errs_br_bad = []
+        sa._check_real_map_standard(errs_br_bad, repo_root=sb)
+        check(
+            "Static Audit (Rev 6.5): Grade-aware bridge lamp PASSES inward over deck & FAILS inverted ([LAMP_ARM_ORIENTATION])",
+            len(errs_br_ok) == 0 and any("[LAMP_ARM_ORIENTATION]" in e for e in errs_br_bad),
+            f"ok={errs_br_ok} bad={errs_br_bad}",
+        )
+
+        # 4s. v0218_pole_wire_overhaul Check #8 BadLampDir parity with static_audit
+        pwo = _load_pole_wire_overhaul()
+        bad_syn = pwo._audit_lamp_arm_orientations({
+            "road_graph": lamp_road_graph,
+            "props": [{"asset_type": "prop_vn_lamp_single_curved", "pos": [8.9, 0.0, -50.0], "yaw_rad": math.pi, "s_m": 50.0}],
+        })
+        ok_syn = pwo._audit_lamp_arm_orientations({
+            "road_graph": lamp_road_graph,
+            "props": [{"asset_type": "prop_vn_lamp_single_curved", "pos": [8.9, 0.0, -50.0], "yaw_rad": 0.0, "s_m": 50.0}],
+        })
+        check(
+            "Pole/Wire Auditor (Rev 6.5 Check #8 BadLampDir): detects inverted lamp (1) & passes inward lamp (0)",
+            len(bad_syn) == 1 and len(ok_syn) == 0,
+            f"bad={bad_syn} ok={ok_syn}",
+        )
+
     # 4.2. verify_world_vn_assets.py ADR-0008 Rev 6.1 Baked Vertex AO & Reflective Glass Unit Tests
     vw = _load_verify_world_vn()
+    s20_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 20]
+    check(
+        "World VN Verifier (Stage-19B): registers 71 PBRs (+vn_ql20_town_signs_albedo.jpg) & 229 GLBs (+5 stage=20)",
+        len(vw.EXPECTED_TEX_DIMS) == 71
+        and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
+        and len(vw.EXPECTED_GLBS) == 229
+        and len(s20_glbs) == 5,
+        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={s20_glbs}",
+    )
     gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
     ao_errs_flat = []
     vw.verify_baked_vertex_ao(gltf_flat, bin_flat, "modular/test_flat.glb", ao_errs_flat)
@@ -1450,7 +1611,7 @@ def main() -> int:
     s36 = "tests/domains/test_v0220_dabachong_geology_overhaul.gd"
     check(
         "CI Runner (v0.2.20): 36th suite test_v0220_dabachong_geology_overhaul.gd registered & impact-mapped for granite shader/map/seg_03_ql20/dabachong",
-        len(avail["all"]) == 36
+        len(avail["all"]) >= 36
         and s36 in avail["all"]
         and s36 in sel_v220_sh
         and s36 in sel_r65_map
@@ -1458,6 +1619,30 @@ def main() -> int:
         and s36 in sel_v220_s3
         and s36 in sel_v220_db,
         f"total={len(avail['all'])} sh={s36 in sel_v220_sh} san={s36 in sel_r65_map} pl={s36 in sel_v220_pl} s3={s36 in sel_v220_s3} db={s36 in sel_v220_db}",
+    )
+    sel_v221_s4, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/seg_04_tanphu/build_seg04_km01.py"], avail, REPO_ROOT)
+    sel_v221_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_seg04_km01_tanphu_kit.py"], avail, REPO_ROOT)
+    s37 = "tests/domains/test_seg04_km01_tanphu.gd"
+    check(
+        "CI Runner (v0.2.21): 37th suite test_seg04_km01_tanphu.gd registered & impact-mapped for map/seg_04_tanphu/tanphu",
+        len(avail["all"]) >= 37
+        and s37 in avail["all"]
+        and s37 in sel_r65_map
+        and s37 in sel_v221_s4
+        and s37 in sel_v221_kit,
+        f"total={len(avail['all'])} map={s37 in sel_r65_map} s4={s37 in sel_v221_s4} kit={s37 in sel_v221_kit}",
+    )
+    sel_v222_s4, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/seg_04_tanphu/build_seg04_km02.py"], avail, REPO_ROOT)
+    sel_v222_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_seg04_km02_madagui_kit.py"], avail, REPO_ROOT)
+    s38 = "tests/domains/test_seg04_km02_madagui.gd"
+    check(
+        "CI Runner (v0.2.22): 38th suite test_seg04_km02_madagui.gd registered & impact-mapped for map/seg_04_tanphu/madagui",
+        len(avail["all"]) == 38
+        and s38 in avail["all"]
+        and s38 in sel_r65_map
+        and s38 in sel_v222_s4
+        and s38 in sel_v222_kit,
+        f"total={len(avail['all'])} map={s38 in sel_r65_map} s4={s38 in sel_v222_s4} kit={s38 in sel_v222_kit}",
     )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)

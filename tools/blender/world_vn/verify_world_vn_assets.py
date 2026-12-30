@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.20 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.22 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.5.
-Verifies ALL 70 Square PoT PBR textures (<= 36.00 MB VRAM), ALL 212 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
+Verifies ALL 71 Square PoT PBR textures (<= 38.00 MB VRAM), ALL 229 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
 and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
 stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate & `meshes/generate_lods=false`,
@@ -206,6 +206,8 @@ EXPECTED_TEX_DIMS = {
     # v0.2.19-v0.2.20 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan Weathered Granite PBRs (1024 albedo + 256 bilateral normal)
     "vn_dabachong_granite_albedo.jpg":          1024,
     "vn_dabachong_granite_normal.png":           256,
+    # v0.2.22 Stage-19B QL.20 VN Town & Orchard Signboard Atlas (1 Square PoT 1024 JPEG, 0 brands; VRAM +1.33 MB <= 38.00 MB)
+    "vn_ql20_town_signs_albedo.jpg":            1024,
 }
 
 ALPHA_DILATED_TEX = {
@@ -477,6 +479,27 @@ EXPECTED_GLBS = {
     "heroes/hero_dinhquan_market_hall.glb":              {"min_tris": 1800, "max_tris": 3400, "ground_y": (-0.60, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "modular/kit_vn_dinhquan_town_shophouse_row.glb":    {"min_tris": 1600, "max_tris": 3200, "ground_y": (-1.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
     "props/prop_vn_granite_roadside_boulder.glb":        {"min_tris": 800,  "max_tris": 1600, "ground_y": (-2.40, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 17},
+
+    # --- v0.2.21 STAGE-18 KIT: 6 seg_04_tanphu_madagui Km 01 (Vuon Trai Cay & TT. Tan Phu) GLBs (+0 PBRs) ---
+    "foliage/tree_vn_orchard_durian_rambutan.glb":       {"min_tris": 280,  "max_tris": 480,  "max_mats": 2, "ground_y": (-0.40, -0.30), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 18},
+    "foliage/forest_vn_orchard_grove_3t.glb":            {"min_tris": 480,  "max_tris": 820,  "max_mats": 2, "ground_y": (-0.45, -0.35), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 18},
+    "props/prop_vn_durian_fruit_stall.glb":              {"min_tris": 550,  "max_tris": 950,  "ground_y": (-0.35, -0.25), "require_color_0": True, "require_baked_ao": True, "stage": 18},
+    "heroes/hero_tanphu_bus_station.glb":                {"min_tris": 1800, "max_tris": 2800, "ground_y": (-0.55, -0.45), "require_color_0": True, "require_baked_ao": True, "stage": 18},
+    "heroes/hero_tanphu_market_hall.glb":                {"min_tris": 1800, "max_tris": 2600, "ground_y": (-0.55, -0.45), "require_color_0": True, "require_baked_ao": True, "stage": 18},
+    "heroes/hero_tanphu_cattien_gantry.glb":             {"min_tris": 1100, "max_tris": 1800, "ground_y": (-0.65, -0.55), "require_color_0": True, "require_baked_ao": True, "stage": 18},
+    # --- v0.2.22 STAGE-19 KIT: 6 seg_04_tanphu_madagui Km 02 (Ranh Gioi Lam Dong & Madagui) GLBs (+0 PBRs) ---
+    "foliage/tree_vn_bamboo_clump_tall.glb":             {"min_tris": 420,  "max_tris": 680,  "max_mats": 2, "ground_y": (-0.35, -0.25), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 19},
+    "foliage/forest_vn_rainforest_canopy_3t.glb":        {"min_tris": 700,  "max_tris": 960,  "max_mats": 2, "ground_y": (-0.40, -0.30), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 19},
+    "heroes/hero_madagui_lamdong_border_gantry.glb":     {"min_tris": 1500, "max_tris": 2150, "ground_y": (-0.02, 0.02),  "require_color_0": True, "require_baked_ao": True, "stage": 19},
+    "heroes/hero_madagui_fuel_station.glb":              {"min_tris": 2200, "max_tris": 3050, "ground_y": (-0.02, 0.02),  "require_color_0": True, "require_baked_ao": True, "stage": 19},
+    "heroes/hero_madagui_eco_forest_gate.glb":           {"min_tris": 1800, "max_tris": 2650, "ground_y": (-0.02, 0.02),  "require_color_0": True, "require_baked_ao": True, "stage": 19},
+    "heroes/hero_madagui_rest_stop.glb":                 {"min_tris": 2400, "max_tris": 3250, "ground_y": (-0.02, 0.02),  "require_color_0": True, "require_baked_ao": True, "stage": 19},
+    # --- v0.2.22 STAGE-19B KIT: 5 QL.20 VN Town Shophouse, Signboard, Banana & Orchard Fence GLBs (+1 1024 Albedo PBR) ---
+    "buildings/kit_vn_ql20_shophouse_row_a.glb":         {"min_tris": 1500, "max_tris": 2700, "ground_y": (-0.60, -0.35), "require_color_0": True, "require_baked_ao": True, "stage": 20},
+    "buildings/kit_vn_ql20_shophouse_row_b.glb":         {"min_tris": 1700, "max_tris": 2900, "ground_y": (-0.60, -0.35), "require_color_0": True, "require_baked_ao": True, "stage": 20},
+    "props/prop_vn_shop_signboard_cluster.glb":          {"min_tris": 280,  "max_tris": 720,  "ground_y": (-0.30, 0.05),  "require_color_0": True, "require_baked_ao": True, "stage": 20},
+    "foliage/foliage_vn_banana_clump.glb":               {"min_tris": 240,  "max_tris": 520,  "max_mats": 2, "ground_y": (-0.42, -0.24), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 20},
+    "props/prop_vn_orchard_b40_fence.glb":               {"min_tris": 220,  "max_tris": 580,  "ground_y": (-0.40, -0.20), "require_color_0": True, "require_baked_ao": True, "stage": 20},
 }
 
 
@@ -1232,11 +1255,11 @@ def main() -> int:
             if req_fn not in found_tex:
                 errors.append(f"[TEX] Missing required texture: {req_fn}")
 
-    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 36.00 MB)")
+    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 38.00 MB)")
     if len(found_tex) != len(EXPECTED_TEX_DIMS):
         errors.append(f"[TEX] Expected exactly {len(EXPECTED_TEX_DIMS)} textures, found {len(found_tex)}")
-    if est_vram_mb > 36.00:
-        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 36.00 MB budget!")
+    if est_vram_mb > 38.00:
+        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 38.00 MB budget!")
 
     rev64_nrm = verify_rev64_normal_maps(TEX_DIR, errors, pre_import_mode=pre_import_mode)
     arch_slopes = [rev64_nrm["slopes"][k] for k in REV64_ARCH_NORMAL_MAPS if k in rev64_nrm["slopes"]]
@@ -1282,6 +1305,12 @@ def main() -> int:
     s16_tris = 0
     s17_bytes = 0
     s17_tris = 0
+    s18_bytes = 0
+    s18_tris = 0
+    s19_bytes = 0
+    s19_tris = 0
+    s20_bytes = 0
+    s20_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1344,6 +1373,15 @@ def main() -> int:
         elif spec.get("stage") == 17:
             s17_bytes += fsize
             s17_tris += tris
+        elif spec.get("stage") == 18:
+            s18_bytes += fsize
+            s18_tris += tris
+        elif spec.get("stage") == 19:
+            s19_bytes += fsize
+            s19_tris += tris
+        elif spec.get("stage") == 20:
+            s20_bytes += fsize
+            s20_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1895,6 +1933,62 @@ def main() -> int:
             if min_clear < 5.95:
                 errors.append(f"[CLEAR] Dinh Quan Repair Garage overhead clearance {min_clear:.2f}m < 5.95m")
             extra_note += f" | bay_W>=10.6m clear_H={min_clear:.2f}m"
+        # --- v0.2.21 seg_04_tanphu_madagui KM 01 (TT. TAN PHU & NGA BA CAT TIEN) STRICT DRIVE-THROUGH CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_tanphu_bus_station.glb":
+            blockers = [p for p in pts if (0.25 <= p[2] <= 6.15) and 0.05 < p[1] < 6.00]
+            over = [p[1] for p in pts if (0.25 <= p[2] <= 6.15) and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tan Phu Bus Station coach bay Z in [+0.25..+6.15] 0.05<Y<6.00 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.00:
+                errors.append(f"[CLEAR] Tan Phu Bus Station canopy clearance {min_clear:.2f}m < 6.00m")
+            extra_note += f" | lane_Z=[+0.25..+6.15](5.90m>=5.8m) clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_tanphu_cattien_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) < 7.60 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) < 7.60]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Tan Phu Cat Tien Gantry span |X|<7.60 Y<6.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Tan Phu Cat Tien Gantry overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note += f" | clear_W>=15.2m clear_H={min_clear:.2f}m"
+        # --- v0.2.22 seg_04_tanphu_madagui KM 02 (RANH GIOI LAM DONG & MADAGUI) STRICT CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_madagui_lamdong_border_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) < 7.60 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) < 7.60]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Madagui Lam Dong Border Gantry span |X|<7.60 Y<6.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Madagui Lam Dong Border Gantry overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note += f" | clear_W>=15.2m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_madagui_fuel_station.glb":
+            blockers = [p for p in pts if abs(p[0]) < 10.20 and (3.00 <= p[2] <= 7.20) and 0.05 < p[1] < 5.95]
+            over = [p[1] for p in pts if abs(p[0]) < 10.20 and (3.00 <= p[2] <= 7.20) and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Madagui Fuel Station drive-through lane Z in [+3.0..+7.2] 0.05<Y<5.95 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.95:
+                errors.append(f"[CLEAR] Madagui Fuel Station canopy clearance {min_clear:.2f}m < 5.95m")
+            extra_note += f" | lane_Z=[+3.0..+7.2] clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_madagui_eco_forest_gate.glb":
+            blockers = [p for p in pts if abs(p[0]) < 4.75 and 0.05 < p[1] < 5.25]
+            over = [p[1] for p in pts if abs(p[0]) < 4.75 and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Madagui Eco Forest Gate portal |X|<4.75 0.05<Y<5.25 obstructed by {len(blockers)} verts!")
+            if min_clear < 5.25:
+                errors.append(f"[CLEAR] Madagui Eco Forest Gate portal clearance {min_clear:.2f}m < 5.25m")
+            extra_note += f" | portal_W>=9.5m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_madagui_rest_stop.glb":
+            blockers = [p for p in pts if abs(p[0]) < 12.00 and (0.20 <= p[2] <= 7.20) and 0.05 < p[1] < 6.10]
+            over = [p[1] for p in pts if abs(p[0]) < 12.00 and (0.20 <= p[2] <= 7.20) and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Madagui Rest Stop coach bay |X|<12.0 Z in [+0.2..+7.2] 0.05<Y<6.10 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.10:
+                errors.append(f"[CLEAR] Madagui Rest Stop canopy clearance {min_clear:.2f}m < 6.10m")
+            extra_note += f" | bay_W>=24m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -1970,9 +2064,12 @@ def main() -> int:
     s15_mb = s15_bytes / (1024.0 * 1024.0)
     s16_mb = s16_bytes / (1024.0 * 1024.0)
     s17_mb = s17_bytes / (1024.0 * 1024.0)
+    s18_mb = s18_bytes / (1024.0 * 1024.0)
+    s19_mb = s19_bytes / (1024.0 * 1024.0)
+    s20_mb = s20_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.5) ===")
     print(
-        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 36.00 MB) | "
+        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 38.00 MB) | "
         f"{len(EXPECTED_GLBS)} World VN GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
         f"{len(EXPECTED_TRAFFIC_GLBS)} Base Traffic GLBs: {traffic_mb:.2f} MB ({traffic_tris:,d} tris) | "
         f"S2 27 GLBs: {s2_mb:.2f} MB <= 3.80 MB ({s2_tris:,d} tris <= 40,000) | "
@@ -1991,6 +2088,9 @@ def main() -> int:
         f"v0.2.16 seg_03 Km 01 QL.20 7 GLBs: {s15_mb:.2f} MB <= 2.00 MB ({s15_tris:,d} tris <= 15,700) | "
         f"v0.2.17 seg_03 Km 02 La Nga 6 GLBs: {s16_mb:.2f} MB <= 2.00 MB ({s16_tris:,d} tris <= 13,000) | "
         f"v0.2.18-v0.2.20 Stage-17 9 GLBs: {s17_mb:.2f} MB <= 2.60 MB ({s17_tris:,d} tris <= 18,500) | "
+        f"v0.2.21 Stage-18 Tan Phu 6 GLBs: {s18_mb:.2f} MB <= 1.60 MB ({s18_tris:,d} tris <= 9,600) | "
+        f"v0.2.22 Stage-19 Madagui 6 GLBs: {s19_mb:.2f} MB <= 1.60 MB ({s19_tris:,d} tris <= 12,500) | "
+        f"v0.2.22 Stage-19B VN Town 5 GLBs: {s20_mb:.2f} MB <= 1.60 MB ({s20_tris:,d} tris <= 8,000) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
     )
     if s2_tris > 40000:
@@ -2057,8 +2157,20 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.18-v0.2.20 Stage-17 9 GLBs total {s17_tris:,d} tris exceeds 18,500 cap!")
     if s17_mb > 2.60:
         errors.append(f"[SIZE] v0.2.18-v0.2.20 Stage-17 9 GLBs disk {s17_mb:.2f} MB exceeds 2.60 MB cap!")
-    if glb_mb > 18.00:
-        errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 18.00 MB cap!")
+    if s18_tris > 9600:
+        errors.append(f"[POLY] v0.2.21 Stage-18 Tan Phu 6 GLBs total {s18_tris:,d} tris exceeds 9,600 cap!")
+    if s18_mb > 1.60:
+        errors.append(f"[SIZE] v0.2.21 Stage-18 Tan Phu 6 GLBs disk {s18_mb:.2f} MB exceeds 1.60 MB cap!")
+    if s19_tris > 12500:
+        errors.append(f"[POLY] v0.2.22 Stage-19 Madagui 6 GLBs total {s19_tris:,d} tris exceeds 12,500 cap!")
+    if s19_mb > 1.60:
+        errors.append(f"[SIZE] v0.2.22 Stage-19 Madagui 6 GLBs disk {s19_mb:.2f} MB exceeds 1.60 MB cap!")
+    if s20_tris > 8000:
+        errors.append(f"[POLY] v0.2.22 Stage-19B VN Town 5 GLBs total {s20_tris:,d} tris exceeds 8,000 cap!")
+    if s20_mb > 1.60:
+        errors.append(f"[SIZE] v0.2.22 Stage-19B VN Town 5 GLBs disk {s20_mb:.2f} MB exceeds 1.60 MB cap!")
+    if glb_mb > 24.00:
+        errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
     if total_mb > 38.00:
         errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds 38.00 MB cap!")
 

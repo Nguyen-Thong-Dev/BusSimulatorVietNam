@@ -41,6 +41,8 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0218": {"vi": "Xe Khách 45 Chỗ - v0.2.18", "en": "45-Seat Touring Coach - v0.2.18"},
 	"app_subtitle_v0219": {"vi": "Xe Khách 45 Chỗ - v0.2.19", "en": "45-Seat Touring Coach - v0.2.19"},
 	"app_subtitle_v0220": {"vi": "Xe Khách 45 Chỗ - v0.2.20 (Đá Ba Chồng & Địa Chất Triplanar)", "en": "45-Seat Touring Coach - v0.2.20 (Da Ba Chong Triplanar Geology)"},
+	"app_subtitle_v0221": {"vi": "Xe Khách 45 Chỗ - v0.2.21 (Vườn Trái Cây & TT. Tân Phú)", "en": "45-Seat Touring Coach - v0.2.21 (Tan Phu Orchards & Town)"},
+	"app_subtitle_v0222": {"vi": "Xe Khách 45 Chỗ - v0.2.22 (Ranh Giới Lâm Đồng & Madagui)", "en": "45-Seat Touring Coach - v0.2.22 (Lam Dong Border & Madagui)"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},

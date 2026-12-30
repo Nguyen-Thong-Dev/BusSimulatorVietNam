@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""v0.2.18 (ADR-0008 Rev 6.5) Utility Pole & Overhead Wire Synchronization Overhaul + 7-Check Auditor.
+"""v0.2.18 (ADR-0008 Rev 6.5) Utility Pole & Overhead Wire Synchronization Overhaul + 8-Check Auditor.
 
 Idempotently audits and repairs utility poles (`prop_vn_utility_pole`) and `overhead_wires`
-across ALL FOUR rt01_saigon_dalat sectors:
+across ALL FIVE rt01_saigon_dalat sectors:
   - data/routes/rt01_saigon_dalat/sectors/seg_01_tphcm_bxmd.json       (0.00 - 5.20 km)
   - data/routes/rt01_saigon_dalat/sectors/seg_02_bienhoa_daugay.json   (5.20 - 8.00 km)
   - data/routes/rt01_saigon_dalat/sectors/seg_02b_tamhiep_daugiay.json (8.00 - 13.00 km)
-  - data/routes/rt01_saigon_dalat/sectors/seg_03_ql20_langa.json       (13.00 - 15.90 km)
+  - data/routes/rt01_saigon_dalat/sectors/seg_03_ql20_langa.json       (13.00 - 17.52 km)
+  - data/routes/rt01_saigon_dalat/sectors/seg_04_tanphu_madagui.json   (17.52 - 20.76 km)
 
-Enforces 0/0/0/0/0/0/0 across all 7 invariants on every sector:
+Enforces 0/0/0/0/0/0/0/0 across all 8 invariants on every sector:
   1. Orphan utility poles (0 connected wires) == 0
   2. Orphan utility wire ends (> 1.5 m XZ from any pole, or non-p0/p1 format) == 0
   3. Misrotated poles (cross-arm local +X not perpendicular to wire, |cos| > 0.25) == 0
@@ -16,6 +17,7 @@ Enforces 0/0/0/0/0/0/0 across all 7 invariants on every sector:
   5. Poles stuck to streetlamps (< 1.8 m XZ) == 0
   6. Poles inside true-AABB building/hero OBBs == 0
   7. Utility wire spans intersecting true-AABB building/hero OBBs == 0
+  8. Misoriented curved/bridge streetlamps (`BadLampDir`, arm -X dot <= 0.70 against roadway) == 0
 
 Preserves EVERY non-pole/non-wire frozen key bit-for-bit, EVERY non-utility-pole prop
 bit-for-bit, and high-voltage 28 m steel lattice pylon transmission lines (`bundle: false`)
@@ -56,10 +58,19 @@ SECTOR_SPECS: tuple[tuple[str, str], ...] = (
     (os.path.join(SECTORS_DIR, "seg_01_tphcm_bxmd.json"), "n_ml_5200"),
     (os.path.join(SECTORS_DIR, "seg_02_bienhoa_daugay.json"), "n_ml_8000"),
     (os.path.join(SECTORS_DIR, "seg_02b_tamhiep_daugiay.json"), "n_ml_13000"),
-    (os.path.join(SECTORS_DIR, "seg_03_ql20_langa.json"), "n_ml_15900"),
+    (os.path.join(SECTORS_DIR, "seg_03_ql20_langa.json"), "n_ml_17520"),
+    (os.path.join(SECTORS_DIR, "seg_04_tanphu_madagui.json"), "n_ml_20760"),
 )
 
 LAMP_KEYWORDS: tuple[str, ...] = ("lamp_single_curved", "lamp_y_arm", "street_lamp")
+LAMP_ARM_ORIENTATION_ASSETS: frozenset[str] = frozenset({
+    "prop_vn_lamp_single_curved",
+    "prop_vn_bridge_lamp_single",
+})
+LAMP_ARM_MIN_DOT = 0.70
+LAMP_ARM_MEDIAN_SKIP_M = 1.0
+LAMP_ARM_GRADE_TOL_M = 3.5
+LAMP_ARM_CURB_PROXIMITY_M = 4.5
 POLE_OBB_SIZE_M = 0.70
 MAX_POLE_MATCH_DIST_M = 2.50
 AUDIT_POLE_MATCH_DIST_M = 1.50
@@ -261,11 +272,146 @@ def _compute_pole_yaw(
     return round(wrap_pi(math.atan2(-ux, -uz)), 4)
 
 
+def _collect_lamp_road_polylines(sector: dict[str, Any]) -> list[list[tuple[float, float, float, float]]]:
+    """Collect road polylines from road_graph.edges and scenic_roads as lists of (x, y, z, width_m)."""
+    polys: list[list[tuple[float, float, float, float]]] = []
+    edges = (sector.get("road_graph") or {}).get("edges") or []
+    for e in edges:
+        if not isinstance(e, dict):
+            continue
+        cps = e.get("control_points") or []
+        def_w = max(float(e.get("width_m", 12.0)), 4.0)
+        pts: list[tuple[float, float, float, float]] = []
+        for c in cps:
+            if isinstance(c, (list, tuple)) and len(c) >= 3:
+                w = float(c[4]) if len(c) >= 5 else def_w
+                pts.append((float(c[0]), float(c[1]), float(c[2]), max(w, 4.0)))
+        if len(pts) >= 2:
+            polys.append(pts)
+
+    for sr in sector.get("scenic_roads") or []:
+        if not isinstance(sr, dict):
+            continue
+        cps = sr.get("points_xyz") or sr.get("control_points") or []
+        w = max(float(sr.get("width_m", 8.0)), 4.0)
+        pts = []
+        for c in cps:
+            if isinstance(c, (list, tuple)) and len(c) >= 3:
+                pts.append((float(c[0]), float(c[1]), float(c[2]), w))
+        if len(pts) >= 2:
+            polys.append(pts)
+    return polys
+
+
+def _closest_point_on_polyline(
+    px: float, pz: float, pts: Sequence[tuple[float, float, float, float]],
+) -> tuple[float, float, float, float, float] | None:
+    best_d2 = 1e30
+    best: tuple[float, float, float, float, float] | None = None
+    for i in range(len(pts) - 1):
+        a = pts[i]
+        b = pts[i + 1]
+        abx = b[0] - a[0]
+        abz = b[2] - a[2]
+        l2 = abx * abx + abz * abz
+        if l2 < 1e-12:
+            t = 0.0
+        else:
+            t = ((px - a[0]) * abx + (pz - a[2]) * abz) / l2
+            if t < 0.0:
+                t = 0.0
+            elif t > 1.0:
+                t = 1.0
+        qx = a[0] + abx * t
+        qz = a[2] + abz * t
+        dx = qx - px
+        dz = qz - pz
+        d2 = dx * dx + dz * dz
+        if d2 < best_d2:
+            best_d2 = d2
+            qy = a[1] + (b[1] - a[1]) * t
+            hw = 0.5 * (a[3] + (b[3] - a[3]) * t)
+            best = (math.sqrt(d2), qx, qy, qz, hw)
+    return best
+
+
+def _audit_lamp_arm_orientations(sector: dict[str, Any]) -> list[dict[str, Any]]:
+    """Check #8 (BadLampDir): detect curved/bridge streetlamps whose local -X arm points away from road (dot <= 0.70)."""
+    props = sector.get("props") or []
+    if not isinstance(props, list) or not props:
+        return []
+    polys = _collect_lamp_road_polylines(sector)
+    if not polys:
+        return []
+
+    bad: list[dict[str, Any]] = []
+    for p in props:
+        if not isinstance(p, dict):
+            continue
+        atype = str(p.get("asset_type") or p.get("asset") or p.get("prop_type") or "").strip().lower()
+        if atype not in LAMP_ARM_ORIENTATION_ASSETS:
+            continue
+        pos = p.get("pos")
+        if not (isinstance(pos, (list, tuple)) and len(pos) >= 3):
+            continue
+        px, py, pz = float(pos[0]), float(pos[1]), float(pos[2])
+        if p.get("yaw_rad") is not None:
+            yaw_rad = float(p["yaw_rad"])
+        elif p.get("yaw_deg") is not None:
+            yaw_rad = math.radians(float(p["yaw_deg"]))
+        else:
+            yaw_rad = 0.0
+        ax = -math.cos(yaw_rad)
+        az = math.sin(yaw_rad)
+
+        same_grade: list[tuple[float, float, float, float]] = []
+        any_grade: list[tuple[float, float, float, float]] = []
+        for pts in polys:
+            res = _closest_point_on_polyline(px, pz, pts)
+            if res is None:
+                continue
+            d, qx, qy, qz, hw = res
+            clr = max(0.0, d - hw)
+            entry = (clr, d, qx, qz)
+            any_grade.append(entry)
+            if abs(py - qy) <= LAMP_ARM_GRADE_TOL_M:
+                same_grade.append(entry)
+
+        pool = same_grade if same_grade else any_grade
+        if not pool:
+            continue
+        pool.sort(key=lambda item: (item[0], item[1]))
+        if pool[0][1] < LAMP_ARM_MEDIAN_SKIP_M:
+            continue
+
+        curb_cands = [
+            item for item in pool
+            if item[0] <= LAMP_ARM_CURB_PROXIMITY_M and item[1] >= LAMP_ARM_MEDIAN_SKIP_M
+        ]
+        if not curb_cands:
+            curb_cands = [pool[0]]
+
+        best_dot = -2.0
+        for _, d, qx, qz in curb_cands:
+            dot = (ax * (qx - px) + az * (qz - pz)) / d
+            if dot > best_dot:
+                best_dot = dot
+
+        if best_dot <= LAMP_ARM_MIN_DOT:
+            bad.append({
+                "asset": atype,
+                "s_m": p.get("s_m"),
+                "yaw_rad": yaw_rad,
+                "dot": best_dot,
+            })
+    return bad
+
+
 def audit_sector(
     sector: dict[str, Any], aabbs: dict[str, tuple[float, float, float, float]],
     ctx: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run the 7-column Rev 6.5 pole/wire audit on one sector payload."""
+    """Run the 8-column Rev 6.5 pole/wire + lamp-arm orientation audit on one sector payload."""
     c = ctx if ctx is not None else _build_sector_context(sector, aabbs)
     props = sector.get("props") or []
     wires = sector.get("overhead_wires") or []
@@ -337,9 +483,11 @@ def audit_sector(
         if db < 0.0:
             poles_in_bldg += 1
 
+    bad_lamp_dir = len(_audit_lamp_arm_orientations(sector))
+
     total_issues = (
         orphan_poles + orphan_wire_ends + misrot_poles + bad_mode_or_y
-        + lamp_hits + poles_in_bldg + wires_hit_bldg
+        + lamp_hits + poles_in_bldg + wires_hit_bldg + bad_lamp_dir
     )
     return {
         "sector_id": str(sector.get("sector_id", "")),
@@ -353,6 +501,7 @@ def audit_sector(
         "lamp_hits": lamp_hits,
         "poles_in_bldg": poles_in_bldg,
         "wires_hit_bldg": wires_hit_bldg,
+        "bad_lamp_dir": bad_lamp_dir,
         "total_issues": total_issues,
     }
 
@@ -419,8 +568,9 @@ def repair_sector(
     lamps: list[tuple[float, float]] = ctx["lamps"]
     hv_pylons: list[tuple[float, float, float]] = ctx["hv_pylons"]
 
-    # If the sector is ALREADY 100% clean (e.g. freshly generated seg_03), skip mutation cleanly!
-    if before_audit["total_issues"] == 0:
+    # If the sector is ALREADY 100% pole/wire clean (e.g. freshly generated seg_03), skip pole mutation cleanly!
+    before_pole_issues = before_audit["total_issues"] - before_audit["bad_lamp_dir"]
+    if before_pole_issues == 0:
         return {
             "sector_id": sector_id,
             "before": before_audit,
@@ -866,8 +1016,9 @@ def repair_sector(
         raise AssertionError(f"Neutrality/0-Emoji failure in {sector_id}: {neutral_issues}")
 
     after_audit = audit_sector(sector, aabbs, ctx)
-    if after_audit["total_issues"] != 0:
-        raise AssertionError(f"Repair left residual issues in {sector_id}: {after_audit}")
+    after_pole_issues = after_audit["total_issues"] - after_audit["bad_lamp_dir"]
+    if after_pole_issues != 0:
+        raise AssertionError(f"Repair left residual pole/wire issues in {sector_id}: {after_audit}")
 
     written = False
     if not dry_run:
@@ -887,7 +1038,7 @@ def _print_audit_table(rows: Sequence[dict[str, Any]], title: str) -> None:
     hdr = (
         f"{'Sector':<26} | {'Poles':>5} | {'Wires':>5} | {'HV':>2} | "
         f"{'OrphP':>5} | {'OrphW':>5} | {'MisRot':>6} | {'BadMY':>5} | "
-        f"{'Lamp':>4} | {'PInB':>4} | {'WInB':>4}"
+        f"{'Lamp':>4} | {'PInB':>4} | {'WInB':>4} | {'BadLampDir':>10}"
     )
     print(hdr)
     print("-" * len(hdr))
@@ -896,21 +1047,24 @@ def _print_audit_table(rows: Sequence[dict[str, Any]], title: str) -> None:
         print(
             f"{r['sector_id']:<26} | {r['poles']:>5} | {r['pole_wires']:>5} | {r['hv_wires']:>2} | "
             f"{r['orphan_poles']:>5} | {r['orphan_wire_ends']:>5} | {r['misrot_poles']:>6} | {r['bad_mode_or_y']:>5} | "
-            f"{r['lamp_hits']:>4} | {r['poles_in_bldg']:>4} | {r['wires_hit_bldg']:>4}"
+            f"{r['lamp_hits']:>4} | {r['poles_in_bldg']:>4} | {r['wires_hit_bldg']:>4} | {r['bad_lamp_dir']:>10}"
         )
-        for k in ("poles", "pole_wires", "hv_wires", "orphan_poles", "orphan_wire_ends", "misrot_poles", "bad_mode_or_y", "lamp_hits", "poles_in_bldg", "wires_hit_bldg"):
+        for k in (
+            "poles", "pole_wires", "hv_wires", "orphan_poles", "orphan_wire_ends",
+            "misrot_poles", "bad_mode_or_y", "lamp_hits", "poles_in_bldg", "wires_hit_bldg", "bad_lamp_dir",
+        ):
             tot[k] += int(r[k])
     print("-" * len(hdr))
     print(
         f"{'TOTAL':<26} | {tot['poles']:>5} | {tot['pole_wires']:>5} | {tot['hv_wires']:>2} | "
         f"{tot['orphan_poles']:>5} | {tot['orphan_wire_ends']:>5} | {tot['misrot_poles']:>6} | {tot['bad_mode_or_y']:>5} | "
-        f"{tot['lamp_hits']:>4} | {tot['poles_in_bldg']:>4} | {tot['wires_hit_bldg']:>4}"
+        f"{tot['lamp_hits']:>4} | {tot['poles_in_bldg']:>4} | {tot['wires_hit_bldg']:>4} | {tot['bad_lamp_dir']:>10}"
     )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="v0.2.18 Rev 6.5 utility pole & wire synchronization overhaul.")
-    parser.add_argument("--audit-only", action="store_true", help="Audit all 4 sectors without modifying files.")
+    parser.add_argument("--audit-only", "--verify", dest="audit_only", action="store_true", help="Audit all sectors without modifying files.")
     parser.add_argument("--dry-run", action="store_true", help="Run repair & verification in memory without writing.")
     parser.add_argument("--verify-idempotent", action="store_true", help="Run repair twice and assert ZERO byte diff on Run 2.")
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -920,11 +1074,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.audit_only:
         rows = []
         for path, _ in SECTOR_SPECS:
+            if not os.path.isfile(path):
+                continue
             sector = json.load(open(path, "r", encoding="utf-8"))
             rows.append(audit_sector(sector, aabbs))
-        _print_audit_table(rows, "v0.2.18 POLE & WIRE 7-CHECK AUDIT (ALL 4 SECTORS)")
+        _print_audit_table(rows, f"v0.2.18 POLE, WIRE & LAMP 8-CHECK AUDIT (ALL {len(rows)} SECTORS)")
         bad = sum(r["total_issues"] for r in rows)
-        print(f"\n[AUDIT] total_issues={bad} ({'PASS 0/0/0/0/0/0/0' if bad == 0 else 'FAIL'})")
+        print(f"\n[AUDIT] total_issues={bad} ({'PASS 0/0/0/0/0/0/0/0' if bad == 0 else 'FAIL'})")
         return 0 if bad == 0 else 1
 
     results = [repair_sector(path, conn_id, aabbs, dry_run=args.dry_run) for path, conn_id in SECTOR_SPECS]
@@ -936,9 +1092,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.verify_idempotent and not args.dry_run:
         r2_res = [repair_sector(path, conn_id, aabbs, dry_run=False) for path, conn_id in SECTOR_SPECS]
         for r2_it in r2_res:
-            if r2_it["changed"] or r2_it["after"]["total_issues"] != 0:
+            if r2_it["changed"] or (r2_it["after"]["total_issues"] - r2_it["after"]["bad_lamp_dir"]) != 0:
                 raise AssertionError(f"Idempotency check FAILED on {r2_it['sector_id']}: changed={r2_it['changed']}")
-        print("\n[IDEMPOTENCY] Run 2 produced ZERO byte diff across all 4 sectors.")
+        print(f"\n[IDEMPOTENCY] Run 2 produced ZERO byte diff across all {len(r2_res)} sectors.")
 
     return 0 if sum(r["after"]["total_issues"] for r in results) == 0 else 1
 

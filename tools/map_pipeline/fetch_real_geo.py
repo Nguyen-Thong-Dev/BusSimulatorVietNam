@@ -245,6 +245,48 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_04_tanphu_madagui_km01": {
+        "title": "Seg 04 Km 01: QL.20 Vuon Trai Cay Tan Phu -> Ben Xe & Cho TT. Tan Phu -> Nga Ba Ta Lai / Cat Tien (s=17520..19100m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.2545, 107.4145, 11.2750, 107.4385],
+        # Same route origin as seg_01..seg_03 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_17520",
+            "s_m": 17520.0,
+            "pos": [8800.391, 63.8, -13290.694],
+            "yaw_rad": -0.46,
+        },
+        # Real-world QL.20 trace: SW Tan Phu orchards -> Ben xe & Cho Tan Phu (11.2645, 107.4265) -> Nga ba Ta Lai DT.774B (11.26563, 107.42811) -> NE avenue (~1.58 km)
+        "trace_start": [11.26050, 107.42050],
+        "trace_end": [11.26800, 107.43220],
+        "river_water_y_m": 34.0,
+        "bridge_clearance_m": 10.0,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
+    "seg_04_tanphu_madagui_km02": {
+        "title": "Seg 04 Km 02: QL.20 Ranh Gioi Lam Dong -> Cau Da Huoai -> Nga Ba DT.721 & Rung Sinh Thai / Tram Dung Chan Madagui (s=19100..20700m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.3700, 107.5220, 11.3925, 107.5460],
+        # Same route origin as seg_01..seg_04_km01 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_19100",
+            "s_m": 19100.0,
+            "pos": [9701.636, 68.5, -14578.556],
+            "yaw_rad": -0.755,
+        },
+        # Real-world QL.20 trace: Lam Dong border forest gateway -> Cau Da Huoai (way 838405522, 11.37776, 107.52863) -> Nga ba DT.721 & Madagui Fuel/Rest Stop -> foot of Deo Chuoi approach (~1.60 km)
+        "trace_start": [11.37560, 107.52840],
+        "trace_end": [11.38540, 107.53820],
+        "river_water_y_m": 62.0,
+        "bridge_clearance_m": 10.5,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

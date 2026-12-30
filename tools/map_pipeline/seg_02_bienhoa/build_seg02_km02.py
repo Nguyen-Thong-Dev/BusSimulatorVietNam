@@ -1732,12 +1732,12 @@ def build_props_wires_fences(
         l2a = duong2a_lat(float(sv))
         px_2, pz_2 = cor.xz(float(sv), l2a - 5.8)
         add_prop("prop_vn_lamp_single_curved", px_2, pz_2, cor.yaw_at(float(sv)) + math.pi, y_ovr=y_main_unified(float(sv)), check_road=0.5)
-    # Street lamps along Duong 17A & Duong Han Thuyen
+    # Street lamps along Duong 17A & Duong Han Thuyen (both on +bn_t * 8.8 north curb -> arm -X points along -bn_t!)
     yaw_17a = math.atan2(-bn_rx, -bn_rz)
     for l_lat in (32.0, 64.0):
         add_prop("prop_vn_lamp_single_curved", bn_x + bn_rx * l_lat + bn_tx * 8.8, bn_z + bn_rz * l_lat + bn_tz * 8.8, yaw_17a + math.pi, y_ovr=bn_y, check_road=0.5)
     for l_lat in (-34.0, -60.0):
-        add_prop("prop_vn_lamp_single_curved", bn_x + bn_rx * l_lat + bn_tx * 8.8, bn_z + bn_rz * l_lat + bn_tz * 8.8, yaw_17a, y_ovr=bn_y, check_road=0.5)
+        add_prop("prop_vn_lamp_single_curved", bn_x + bn_rx * l_lat + bn_tx * 8.8, bn_z + bn_rz * l_lat + bn_tz * 8.8, yaw_17a + math.pi, y_ovr=bn_y, check_road=0.5)
 
     # --- 5. Utility Poles & Sagging Overhead Telecom Wire Bundles (NW QL.1A, SE Duong 2A, NW An Binh!) ---
     for lat_fn, s_range, step_p, check_r in (

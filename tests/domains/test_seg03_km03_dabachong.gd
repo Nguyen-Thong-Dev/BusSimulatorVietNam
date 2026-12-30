@@ -160,7 +160,7 @@ func _test_1_manifest_stitch_zones(dc: Node, loc: Node, s3: Dictionary, s3_raw: 
 	if loc != null:
 		loc.call("set_language", "vi", false); sub_vi = str(loc.call("t", "app_subtitle_v0219"))
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0219")); loc.call("set_language", prev_lang, false)
-	var ver_ok: bool = ((proj_ver == "0.2.19" and exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45") and exp_txt.contains("BusSimulatorVietNam-0.2.19-arm64.apk")) or (proj_ver == "0.2.20" and exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46") and exp_txt.contains("BusSimulatorVietNam-0.2.20-arm64.apk"))) and sign_ok and sub_vi.contains("v0.2.19") and sub_en.contains("v0.2.19") and sub_vi != sub_en
+	var ver_ok: bool = ((proj_ver == "0.2.19" and exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45") and exp_txt.contains("BusSimulatorVietNam-0.2.19-arm64.apk")) or (proj_ver == "0.2.20" and exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46") and exp_txt.contains("BusSimulatorVietNam-0.2.20-arm64.apk")) or (proj_ver == "0.2.21" and exp_txt.contains("short_version=\"0.2.21\"") and exp_txt.contains("version=\"47\"") and exp_txt.contains("version/name=\"0.2.21\"") and exp_txt.contains("version/code=47") and exp_txt.contains("BusSimulatorVietNam-0.2.21-arm64.apk")) or (proj_ver == "0.2.22" and exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk"))) and sign_ok and sub_vi.contains("v0.2.19") and sub_en.contains("v0.2.19") and sub_vi != sub_en
 	var meta: Dictionary = dc.call("get_route_by_id", ROUTE_RT01) as Dictionary if dc != null else {}
 	var detail: Dictionary = dc.call("load_route_detail", ROUTE_RT01) as Dictionary if dc != null else {}
 	var rg: _RoadGraph = _RoadGraph.new(); var rg_ok: bool = rg.load_route_manifest(ROUTE_RT01, detail)
@@ -170,7 +170,7 @@ func _test_1_manifest_stitch_zones(dc: Node, loc: Node, s3: Dictionary, s3_raw: 
 	var z_dbc: Dictionary = zones.get("da_ba_chong", {}) as Dictionary
 	var bld_arr: Array = _find_placements(s3, "hero_dabachong_three_boulders")
 	var ds_dbc: float = (float((bld_arr[0] as Dictionary).get("s_m", 0.0)) if not bld_arr.is_empty() else 0.0) - float(z_dbc.get("s_m", 0.0))
-	var z_dbc_ok: bool = sel_cnt == 11 and bool(z_dbc.get("selectable", false)) and str(z_dbc.get("sector_id", "")) == SEG03_ID and ds_dbc >= 110.0 and ds_dbc <= 220.0
+	var z_dbc_ok: bool = sel_cnt >= 11 and bool(z_dbc.get("selectable", false)) and str(z_dbc.get("sector_id", "")) == SEG03_ID and ds_dbc >= 110.0 and ds_dbc <= 220.0
 	var ta_poi_gone: bool = true; var ta_edge_gone: bool = true; var ta_iz_gone: bool = true
 	for pv: Variant in (detail.get("pois", []) as Array):
 		if pv is Dictionary and str((pv as Dictionary).get("id", "")) == "poi_seg03_km02_turnaround": ta_poi_gone = false

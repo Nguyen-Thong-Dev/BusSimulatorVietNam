@@ -299,7 +299,7 @@ def build_km02_props_wires_fences(cor: CorridorFrame, road_idx: RoadClearanceInd
             lat_l = -(br.width_km02(float(sv)) * 0.5 + 2.4)
             px, pz = cor.xz(float(sv), lat_l)
             if not point_in_polygon_xz(px, pz, rpoly_xz) and road_idx.min_clearance(px, pz) >= 1.4 and not any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
-                props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_l), "km_tag": "km02"})
+                props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(wrap_pi(cor.yaw_at(float(sv)) + math.pi), 4), "s_m": float(sv), "lateral_m": r2(lat_l), "km_tag": "km02"})
                 lamp_pts.append((px, pz))
 
     # 2. East-flank concrete utility poles & synchronized pole_span wires (breaks cleanly across Viewpoint & Lake Tri An!)

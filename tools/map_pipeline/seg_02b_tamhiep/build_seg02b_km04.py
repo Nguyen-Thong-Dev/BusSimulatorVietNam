@@ -332,7 +332,7 @@ def build_km04_props_wires_fences(
             if road_idx.min_clearance(px, pz) >= 0.7:
                 props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved",
                               "pos": [r2(px), r2(ic.y_ground_unified(sv)), r2(pz)],
-                              "yaw_rad": round(wrap_pi(cor.yaw_at(sv) + (math.pi if side > 0 else 0.0)), 4),
+                              "yaw_rad": round(wrap_pi(cor.yaw_at(sv) + (math.pi if side < 0 else 0.0)), 4),
                               "s_m": sv, "lateral_m": side * 21.2})
 
     # 3. Utility poles & sagging telecom bundles along non-flyover stretches

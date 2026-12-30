@@ -176,7 +176,7 @@ func _audit_check_1_static(dc: Node, eb: Node) -> Array:
 	var cd_beh_ok: bool = hit1 and hit2 and _spy_impacts.size() == 2 and _spy_impacts[0].is_equal_approx(exp_pos) and _spy_impacts[1].is_equal_approx(bus_fb)
 	cd = null; cd_scr = null; rg.clear()
 
-	var ok: bool = rg_ok and sids.size() == 4 and sids.has(SEG03_ID) and total_len >= 14375.0 and rg_len >= 14375.0 and dist_km >= 14.37 and zones_ok and conn_ok and retired_ok and sv_ok and miss_glbs.is_empty() and plinth_ok and cd_src_ok and cd_beh_ok
+	var ok: bool = rg_ok and sids.size() >= 4 and sids.has(SEG03_ID) and total_len >= 14375.0 and rg_len >= 14375.0 and dist_km >= 14.37 and zones_ok and conn_ok and retired_ok and sv_ok and miss_glbs.is_empty() and plinth_ok and cd_src_ok and cd_beh_ok
 	return [ok, "secs=%d len=%.1f/%.1f sel=%d conn=%s ret=%s sv=%s(sha=%d) glbs=%s plinth=%s cd=%s/%s" % [
 		sids.size(), total_len, rg_len, sel_cnt, str(conn_ok), str(retired_ok), str(sv_ok), shas.size(), str(miss_glbs), str(plinth_ok), str(cd_src_ok), str(cd_beh_ok),
 	]]
@@ -362,14 +362,17 @@ func _run_suite() -> void:
 		var fuel_ok: bool = fuel_hd_ok and _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and f_avail and f_exec and float(phys.call("get_fuel_ratio")) >= 0.995
 
 		var tot_s3: float = float(ws.call("get_route_total_length"))
-		var ta_edge_s3: String = "km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop")
-		var ta_exp_s3: String = "turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01")
+		var ta_edge_s3: String = "km02_seg04_turnaround_loop" if tot_s3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop")))
+		var ta_exp_s3: String = "turnaround_seg04_km02" if tot_s3 > 20000.0 else ("turnaround_seg04_km01" if tot_s3 > 18500.0 else ("turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01")))
 		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_edge_s3, float(rg.call("get_edge_length", ta_edge_s3)) * 0.5) as Dictionary
+		if tot_s3 > 18500.0:
+			ws.call("update_focus_position", (ta_smp["pos"] as Vector3) - (ws.call("get_route_world_offset") as Vector3), true)
+			await _wait_sectors_idle(ws, 8000)
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, ws.call("get_route_world_offset") as Vector3, 0.0), 18)
 		var deep_loaded: PackedStringArray = await _wait_sectors_idle(ws, 4000)
 		fic.call("step_interaction", 0.016); var ta_info: Dictionary = fic.call("get_active_trigger_info") as Dictionary
 		var ta_ok: bool = (
-			_grounded_count(phys) == 4 and deep_loaded.has(SEG03_ID) and deep_loaded.size() <= 2
+			_grounded_count(phys) == 4 and (deep_loaded.has(SEG03_ID) or deep_loaded.has("seg_04_tanphu_madagui")) and deep_loaded.size() <= 2
 			and not deep_loaded.has(SEG02_ID) and not deep_loaded.has(SEG01_ID)
 			and str(ta_info.get("trigger_id", "")) == ta_exp_s3
 			and str(ta_info.get("kind", "")) == "turnaround" and not bool(ta_info.get("can_trigger", true))

@@ -366,7 +366,7 @@ def build_s03_props_wires_fences(cor: CorridorFrame, road_idx: RoadClearanceInde
         lat_l = -(ic.width_at(float(sv)) * 0.5 + 2.4)
         px, pz = cor.xz(float(sv), lat_l)
         if road_idx.min_clearance(px, pz) >= 1.4 and not any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
-            props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_l)})
+            props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(wrap_pi(cor.yaw_at(float(sv)) + math.pi), 4), "s_m": float(sv), "lateral_m": r2(lat_l)})
             lamp_pts.append((px, pz))
 
     pole_ex = [(13380.0, 13502.0, -40.0, 40.0), (13792.0, 13928.0, -40.0, 40.0), (14070.0, 14100.0, -40.0, 40.0)]

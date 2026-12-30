@@ -325,7 +325,7 @@ def build_props_wires_fences(
             if road_idx.min_clearance(px, pz) >= 0.7:
                 props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved",
                               "pos": [r2(px), r2(ic.y_surface(sv)), r2(pz)],
-                              "yaw_rad": round(wrap_pi(cor.yaw_at(sv) + (math.pi if side > 0 else 0.0)), 4),
+                              "yaw_rad": round(wrap_pi(cor.yaw_at(sv) + (math.pi if side < 0 else 0.0)), 4),
                               "s_m": sv, "lateral_m": side * 21.2})
 
     for side, spans in ((-1.0, ((8030, 8740), (9350, 9620))), (1.0, ((8030, 8660), (9575, 9625)))):

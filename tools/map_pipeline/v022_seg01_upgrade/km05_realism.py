@@ -936,6 +936,9 @@ def apply_km05_realism(
     #    Boulevard runs along +/- lat at s = 4,813 m -> SW side faces +s (NE), NE side faces -s (SW)!
     yaw_face_ne = yaw_facing_dir(vf[2], vf[3])
     yaw_face_sw = wrap_pi(yaw_face_ne + math.pi)
+    # prop_vn_lamp_single_curved arm extends along local -X = (-cos(y), +sin(y)), so +pi/2 aligns -X with facade +Z!
+    yaw_lamp_ne = wrap_pi(yaw_face_ne + math.pi * 0.5)
+    yaw_lamp_sw = wrap_pi(yaw_face_sw + math.pi * 0.5)
     for branch_sign in (1.0, -1.0):  # +1 = QL.51 SE, -1 = Le Van Duyet NW
         for dist_l in range(125, 366, 30):
             lv = branch_sign * float(dist_l)
@@ -952,7 +955,7 @@ def apply_km05_realism(
                     try_add_bldg(px2, pz2, yw_f, "kit_vn_belt2_neighborhood_block", ROUNDABOUT_S, belt=2, min_drv=3.5, pad_obb=1.4, y_ovr=yg_b2)
             # Boulevard streetlamps, utility poles & shade trees along BOTH sidewalks (`s = 4,813 +/- 9.6 m`)
             if (dist_l - 125) % 30 == 0:
-                for side_s, yw_l in ((-1.0, yaw_face_ne), (1.0, yaw_face_sw)):
+                for side_s, yw_l in ((-1.0, yaw_lamp_ne), (1.0, yaw_lamp_sw)):
                     px_l, pz_l = _vt_xz(vf, ROUNDABOUT_S + side_s * 9.5, lv)
                     if new_edge_idx.min_clearance(px_l, pz_l)[0] >= 2.2:
                         yg_l = max(ROUNDABOUT_Y, ground.sample_max_rendered_terrain_y(px_l, pz_l) + 0.04)

@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
-// Monumental Vietnamese Granite Triplanar Shader (v0.2.20 BSVN-040 - Forward Mobile Metal/Vulkan/GLES3)
+// Monumental Vietnamese Granite Triplanar Shader (v0.2.21 - Forward Mobile Metal/Vulkan/GLES3)
 // Metric local-space triplanar (origin-rebase safe, rotates cleanly with Hero & MultiMesh boulders, zero UV seams),
 // dual-scale macro anti-tiling (7.4 m + 23.8 m), downward rain streaks (-Y), shelf olive-moss patina,
-// COLOR.rgb preservation (BVH crevice AO, foot grime, tint_rgb) & seamless local-to-view UDN normals.
+// Godot 4 native COLOR.rgb = mesh_vcol (BVH crevice AO / foot grime) * MultiMesh instance_color (subtle 0.85..1.10 rock hue tint),
+// clamped <= 1.12 to prevent AgX highlight blowout, & seamless local-to-view UDN normals.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -86,7 +87,7 @@ void fragment() {
 	vec3 col = alb_pri * mac_mod * albedo_tint.rgb;
 	col *= mix(1.0, 0.88, steep_rain * macro_contrast);
 	col = mix(col, col * moss_tint * 1.35, up_moss);
-	col *= COLOR.rgb;
+	col *= clamp(COLOR.rgb, vec3(0.0), vec3(1.12));
 
 	// Seamless local-to-view-space UDN triplanar normal perturbation (zero UV tangent seams)
 	float ns = clamp(normal_scale, 0.0, 0.65);

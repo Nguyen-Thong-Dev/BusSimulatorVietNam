@@ -429,7 +429,7 @@ def build_km03_props_wires(cor: CorridorFrame, road_idx: RoadClearanceIndex, bld
             continue
         lat_l = -(k3c.W_RURAL * 0.5 + 2.4); px, pz = cor.xz(float(sv), lat_l)
         if road_idx.min_clearance(px, pz) >= 1.4 and not any(obb_overlap_sat(obb_corners_xz(px, pz, 1.0, 1.0, 0.0), b, pad=0.4) for b in bldg_obbs):
-            props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(cor.yaw_at(float(sv)), 4), "s_m": float(sv), "lateral_m": r2(lat_l), "km_tag": "km03"})
+            props.append({"asset": "prop_vn_lamp_single_curved", "asset_type": "prop_vn_lamp_single_curved", "pos": [r2(px), r2(float(dem_y_fn(px, pz))), r2(pz)], "yaw_rad": round(wrap_pi(cor.yaw_at(float(sv)) + math.pi), 4), "s_m": float(sv), "lateral_m": r2(lat_l), "km_tag": "km03"})
             lamp_pts.append((px, pz))
 
     k3_pole_ex = [(16518.0, 16568.0, -40.0, 40.0), (16818.0, 16862.0, -40.0, 40.0), (17122.0, 17178.0, -40.0, 40.0), (17242.0, 17398.0, -40.0, 40.0)]
@@ -528,14 +528,15 @@ def build_km03_surfaces_and_unified_horizons(cor: CorridorFrame, surf_km03: dict
         if len(paved_lots) >= 20:
             break
 
+    _ribbon = lambda s0, s1, l0, l1, st=20.0: (lambda ss: [list(map(r2, cor.xz(sv, l0))) for sv in ss] + [list(map(r2, cor.xz(sv, l1))) for sv in reversed(ss)])([s0 + (s1 - s0) * (k / float(max(1, int(math.ceil((s1 - s0) / st))))) for k in range(max(1, int(math.ceil((s1 - s0) / st))) + 1)])
     landuse_zones = [
-        {"id": lid, "kind": grp, "group": grp, "polygon_xz": _rect(s0, s1, l0, l1), "km_tag": "km03"}
+        {"id": lid, "kind": grp, "group": grp, "polygon_xz": _ribbon(s0, s1, l0, l1) if grp == "urban" else _rect(s0, s1, l0, l1), "km_tag": "km03"}
         for lid, grp, s0, s1, l0, l1 in (
             ("lu_s03_k3_redsoil_w", "laterite_dirt", 15900.0, 16335.0, -44.0, -7.5), ("lu_s03_k3_redsoil_e", "laterite_dirt", 15900.0, 16130.0, 7.5, 44.0),
             ("lu_s03_k3_orchard_w", "green", 15900.0, 16595.0, -340.0, -44.0), ("lu_s03_k3_orchard_e", "green", 15900.0, 16595.0, 44.0, 340.0),
-            ("lu_s03_k3_dbc_park_w", "laterite_dirt", 16335.0, 16595.0, -44.0, -6.5), ("lu_s03_k3_dbc_shop_e", "urban", 16130.0, 16518.0, 6.2, 44.0),
+            ("lu_s03_k3_dbc_park_w", "laterite_dirt", 16335.0, 16595.0, -44.0, -6.5), ("lu_s03_k3_dbc_shop_e", "urban", 16130.0, 16518.0, 6.4, 44.0),
             ("lu_s03_k3_dbc_cliff_e_soil", "laterite_dirt", 16518.0, 16595.0, 6.5, 22.0), ("lu_s03_k3_dbc_cliff_e_hill", "green", 16518.0, 16595.0, 22.0, 56.0),
-            ("lu_s03_k3_dq_town_w", "urban", 16595.0, 17440.0, -72.0, -6.0), ("lu_s03_k3_dq_town_e", "urban", 16595.0, 17440.0, 6.0, 128.0),
+            ("lu_s03_k3_dq_town_w", "urban", 16595.0, 17440.0, -72.0, -6.4), ("lu_s03_k3_dq_town_e", "urban", 16595.0, 17440.0, 6.4, 128.0),
             ("lu_s03_k3_dq_hills_w", "green", 16595.0, 17750.0, -340.0, -72.0), ("lu_s03_k3_dq_hills_e", "green", 16595.0, 17750.0, 128.0, 340.0),
             ("lu_s03_k3_north_grn_w", "green", 17440.0, 17750.0, -72.0, -14.0), ("lu_s03_k3_north_grn_e", "green", 17440.0, 17750.0, 14.0, 128.0),
         )

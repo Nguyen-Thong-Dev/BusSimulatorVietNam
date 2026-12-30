@@ -124,14 +124,14 @@ func _audit_check_1_static(dc: Node, loc: Node) -> Array:
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0217"))
 		loc.call("set_language", prev_lang, false)
 	var ver_ok: bool = (
-		(proj_ver == "0.2.17" or proj_ver == "0.2.18" or proj_ver == "0.2.19" or proj_ver == "0.2.20")
-		and ((exp_txt.contains("short_version=\"0.2.17\"") and exp_txt.contains("version=\"43\"") and exp_txt.contains("version/name=\"0.2.17\"") and exp_txt.contains("version/code=43")) or (exp_txt.contains("short_version=\"0.2.18\"") and exp_txt.contains("version=\"44\"") and exp_txt.contains("version/name=\"0.2.18\"") and exp_txt.contains("version/code=44")) or (exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45")) or (exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46")))
-		and (str(dlc_d.get("base_version", "")) == "0.2.17" or str(dlc_d.get("base_version", "")) == "0.2.18" or str(dlc_d.get("base_version", "")) == "0.2.19" or str(dlc_d.get("base_version", "")) == "0.2.20")
-		and (str(rt01_p.get("version", "")) == "0.2.17" or str(rt01_p.get("version", "")) == "0.2.18" or str(rt01_p.get("version", "")) == "0.2.19" or str(rt01_p.get("version", "")) == "0.2.20")
-		and (str(rt01_p.get("min_base_version", "")) == "0.2.17" or str(rt01_p.get("min_base_version", "")) == "0.2.18" or str(rt01_p.get("min_base_version", "")) == "0.2.19" or str(rt01_p.get("min_base_version", "")) == "0.2.20")
+		(proj_ver == "0.2.17" or proj_ver == "0.2.18" or proj_ver == "0.2.19" or proj_ver == "0.2.20" or proj_ver == "0.2.21" or proj_ver == "0.2.22")
+		and ((exp_txt.contains("short_version=\"0.2.17\"") and exp_txt.contains("version=\"43\"") and exp_txt.contains("version/name=\"0.2.17\"") and exp_txt.contains("version/code=43")) or (exp_txt.contains("short_version=\"0.2.18\"") and exp_txt.contains("version=\"44\"") and exp_txt.contains("version/name=\"0.2.18\"") and exp_txt.contains("version/code=44")) or (exp_txt.contains("short_version=\"0.2.19\"") and exp_txt.contains("version=\"45\"") and exp_txt.contains("version/name=\"0.2.19\"") and exp_txt.contains("version/code=45")) or (exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46")) or (exp_txt.contains("short_version=\"0.2.21\"") and exp_txt.contains("version=\"47\"") and exp_txt.contains("version/name=\"0.2.21\"") and exp_txt.contains("version/code=47")) or (exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48")))
+		and (str(dlc_d.get("base_version", "")) == "0.2.17" or str(dlc_d.get("base_version", "")) == "0.2.18" or str(dlc_d.get("base_version", "")) == "0.2.19" or str(dlc_d.get("base_version", "")) == "0.2.20" or str(dlc_d.get("base_version", "")) == "0.2.21" or str(dlc_d.get("base_version", "")) == "0.2.22")
+		and (str(rt01_p.get("version", "")) == "0.2.17" or str(rt01_p.get("version", "")) == "0.2.18" or str(rt01_p.get("version", "")) == "0.2.19" or str(rt01_p.get("version", "")) == "0.2.20" or str(rt01_p.get("version", "")) == "0.2.21" or str(rt01_p.get("version", "")) == "0.2.22")
+		and (str(rt01_p.get("min_base_version", "")) == "0.2.17" or str(rt01_p.get("min_base_version", "")) == "0.2.18" or str(rt01_p.get("min_base_version", "")) == "0.2.19" or str(rt01_p.get("min_base_version", "")) == "0.2.20" or str(rt01_p.get("min_base_version", "")) == "0.2.21" or str(rt01_p.get("min_base_version", "")) == "0.2.22")
 		and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
 		and str(rt01_p.get("sha256", "")).length() == 64
-		and (str(rt01_p.get("url_stage_a", "")).contains("v0.2.17") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.18") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.19") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.20"))
+		and (str(rt01_p.get("url_stage_a", "")).contains("v0.2.17") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.18") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.19") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.20") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.21") or str(rt01_p.get("url_stage_a", "")).contains("v0.2.22"))
 		and sub_vi.contains("v0.2.17") and sub_en.contains("v0.2.17") and sub_vi != sub_en
 	)
 
@@ -149,7 +149,7 @@ func _audit_check_1_static(dc: Node, loc: Node) -> Array:
 		if pv2 is Dictionary: poi_ids[str((pv2 as Dictionary).get("id", ""))] = true
 	var km03_ext: bool = float(detail.get("total_length_m", 0.0)) >= 17000.0
 	var man_ok: bool = (
-		rg_ok and sids.size() == 4 and sids.has(SEG03_ID) and float(detail.get("total_length_m", 0.0)) >= 15895.0
+		rg_ok and sids.size() >= 4 and sids.has(SEG03_ID) and float(detail.get("total_length_m", 0.0)) >= 15895.0
 		and rg.get_route_total_length() >= 15895.0 and float(meta.get("distance_km", 0.0)) >= 15.90
 		and sel_cnt >= 10 and not z_ln.is_empty() and bool(z_ln.get("selectable", false)) and str(z_ln.get("sector_id", "")) == SEG03_ID
 		and pois.size() >= 40 and not poi_ids.has("poi_seg03_km01_turnaround")
@@ -381,14 +381,6 @@ func _run_suite() -> void:
 			for lat_p: float in [-3.2, 3.2]:
 				var lp: Vector3 = pp + pr_v * lat_p
 				if not _raycast_mask(space, lp + Vector3(0.0, 0.4, 0.0), lp + Vector3(0.0, 5.8, 0.0), _GC.LAYER_STATIC_PROPS).is_empty(): portal_clr_ok = false
-		var tot_s3_2: float = float(ws.call("get_route_total_length"))
-		var ta_e2: String = "km03_seg03_turnaround_loop" if tot_s3_2 > 17000.0 else "km02_seg03_turnaround_loop"
-		var ta_id2: String = "turnaround_seg03_km03" if tot_s3_2 > 17000.0 else "turnaround_seg03_km02"
-		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_e2, float(rg.call("get_edge_length", ta_e2)) * 0.5) as Dictionary
-		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, ws.call("get_route_world_offset") as Vector3, 0.0), 16)
-		fic.call("step_interaction", 0.016); var ta_info: Dictionary = fic.call("get_active_trigger_info") as Dictionary
-		var ta_ok: bool = _grounded_count(phys) == 4 and str(ta_info.get("trigger_id", "")) == ta_id2 and str(ta_info.get("kind", "")) == "turnaround" and not bool(ta_info.get("can_trigger", true))
-
 		var roff_c3: Vector3 = ws.call("get_route_world_offset") as Vector3; var pokes: int = 0; var s_ml: float = 14380.0
 		while s_ml <= 15900.5:
 			var sp: Dictionary = ws.call("get_spline_sample_at_s", minf(s_ml, 15900.0)) as Dictionary
@@ -406,6 +398,17 @@ func _run_suite() -> void:
 				if not rh.is_empty() and (rh["position"] as Vector3).y > pt.y + 0.22: pokes += 1
 				es += 20.0
 		var self_cull: int = _count_self_culling_mm(ss.call("get_sector_node", SEG03_ID) as Node3D)
+
+		var tot_s3_2: float = float(ws.call("get_route_total_length"))
+		var ta_e2: String = "km02_seg04_turnaround_loop" if tot_s3_2 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3_2 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3_2 > 17000.0 else "km02_seg03_turnaround_loop"))
+		var ta_id2: String = "turnaround_seg04_km02" if tot_s3_2 > 20000.0 else ("turnaround_seg04_km01" if tot_s3_2 > 18500.0 else ("turnaround_seg03_km03" if tot_s3_2 > 17000.0 else "turnaround_seg03_km02"))
+		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_e2, float(rg.call("get_edge_length", ta_e2)) * 0.5) as Dictionary
+		if tot_s3_2 > 18500.0:
+			ws.call("update_focus_position", (ta_smp["pos"] as Vector3) - (ws.call("get_route_world_offset") as Vector3), true)
+			await _wait_sectors_idle(ws, 8000)
+		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_frame_xf(ta_smp, ws.call("get_route_world_offset") as Vector3, 0.0), 16)
+		fic.call("step_interaction", 0.016); var ta_info: Dictionary = fic.call("get_active_trigger_info") as Dictionary
+		var ta_ok: bool = _grounded_count(phys) == 4 and str(ta_info.get("trigger_id", "")) == ta_id2 and str(ta_info.get("kind", "")) == "turnaround" and not bool(ta_info.get("can_trigger", true))
 
 		ws.call("set_graphics_quality", "medium"); ws.call("set_shadow_quality", "high")
 		env_l.call("apply_graphics_quality", "medium"); env_l.call("apply_shadow_quality", "high")

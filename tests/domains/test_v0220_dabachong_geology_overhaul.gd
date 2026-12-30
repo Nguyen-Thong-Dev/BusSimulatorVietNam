@@ -157,10 +157,11 @@ func _test_1_version_prewarmer_plinth_catalog(loc: Node) -> Array:
 		loc.call("set_language", "vi", false); sub_vi = str(loc.call("t", "app_subtitle_v0220"))
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0220")); loc.call("set_language", prev_lang, false)
 	var ver_ok: bool = (
-		proj_ver == "0.2.20" and sign_ok and boot_txt.contains("v0.2.20")
-		and exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"")
-		and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46")
-		and exp_txt.contains("BusSimulatorVietNam-0.2.20-arm64.apk")
+		(
+			(proj_ver == "0.2.20" and boot_txt.contains("v0.2.20") and exp_txt.contains("short_version=\"0.2.20\"") and exp_txt.contains("version=\"46\"") and exp_txt.contains("version/name=\"0.2.20\"") and exp_txt.contains("version/code=46") and exp_txt.contains("BusSimulatorVietNam-0.2.20-arm64.apk"))
+			or (proj_ver == "0.2.21" and boot_txt.contains("v0.2.21") and exp_txt.contains("short_version=\"0.2.21\"") and exp_txt.contains("version=\"47\"") and exp_txt.contains("version/name=\"0.2.21\"") and exp_txt.contains("version/code=47") and exp_txt.contains("BusSimulatorVietNam-0.2.21-arm64.apk"))
+			or (proj_ver == "0.2.22" and boot_txt.contains("v0.2.22") and exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk"))
+		) and sign_ok
 		and sub_vi.contains("v0.2.20") and sub_en.contains("v0.2.20") and sub_vi != sub_en and (not _has_emoji(sub_vi)) and (not _has_emoji(sub_en))
 	)
 	var pre: _Prewarmer = _Prewarmer.new(); var cat: Array[Material] = pre.build_catalog(false)
@@ -320,7 +321,7 @@ func _capture_6_geology_shots(capture_dir: String, s3: Dictionary, ws: Node, rg:
 	var snap_eye := func(fn: String, s_ref: float, eye_w: Vector3, tgt_w: Vector3) -> bool:
 		_ensure_unpaused()
 		if hud != null: hud.visible = false
-		bus_ctrl.call("teleport_to_transform", ws.call("get_clear_lane_transform", s_ref, 3.2) as Transform3D)
+		bus_ctrl.call("teleport_to_transform", ws.call("get_clear_lane_transform", s_ref - 55.0, 3.2) as Transform3D)
 		ws.call("update_focus_position", eye_w, true); insp.current = true; insp.look_at_from_position(eye_w, tgt_w, Vector3.UP)
 		for _f: int in range(4): await process_frame
 		var ok: bool = await _capture_png(capture_dir.path_join(fn)); print("  [INFO] Shot %s: %s" % [fn, "OK" if ok else "FAIL"]); return ok

@@ -44,6 +44,9 @@ const SKIP_KEYWORDS: PackedStringArray = [
 	"billboard", "bollard", "cargo_stack", "utility_cabinet", "planter_curb",
 	# Drive-through / open-bay / elevated-concourse heroes on flat paved aprons:
 	"tram_xang", "gas_station", "fuel_station", "gara_binh_an", "repair_garage", "garage_bay", "tram_dung",
+	"tanphu_bus_station", "bus_station",
+	"madagui_fuel_station", "madagui_rest_stop", "madagui_lamdong_border_gantry", "madagui_eco_forest_gate",
+	"rest_stop", "border_gantry", "eco_forest_gate",
 	"tong_kho_dai_an", "metro_suoi_tien", "pedestrian_overpass",
 	"langa_floating_raft", "langa_raft_cluster", "langa_fishing_boat", "langa_old_bridge", "langa_bridge_portal",
 	"boulder", "granite", "chevron_cliff",
