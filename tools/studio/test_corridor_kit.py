@@ -874,6 +874,54 @@ def test_archive_streetview_and_ci_runner() -> None:
         f"smoke={len(smoke_sel)} doc={len(doc_sel)} map={len(map_sel)} core={len(core_sel)} all={len(all_sel)}",
     )
 
+    # Verify tools/ci/run_tests.py --shard 1/4..4/4 exact disjoint partition & invalid-spec rejection
+    shard_lists = []
+    shard_cli_ok = True
+    run_tests_py = os.path.join(CI_DIR, "run_tests.py")
+    for s_idx in range(1, 5):
+        s_proc = subprocess.run(
+            [sys.executable, "-B", run_tests_py, "--tier", "all", "--shard", f"{s_idx}/4", "--dry-run", "--json"],
+            capture_output=True, text=True, timeout=20,
+        )
+        if s_proc.returncode != 0:
+            shard_cli_ok = False
+            shard_lists.append([])
+            continue
+        s_data = json.loads(s_proc.stdout)
+        if s_data.get("shard") != f"{s_idx}/4" or s_data.get("total_suite_count") != len(all_sel):
+            shard_cli_ok = False
+        shard_lists.append(list(s_data.get("suites") or []))
+
+    union_suites = [s for sl in shard_lists for s in sl]
+    pairwise_empty = all(
+        set(shard_lists[i]).isdisjoint(set(shard_lists[j]))
+        for i in range(4) for j in range(i + 1, 4)
+    )
+    w1_shard = next((i for i, sl in enumerate(shard_lists, 1) if "tests/audit/test_wave1_v0112_bluesky_physics.gd" in sl), -1)
+    w3_shard = next((i for i, sl in enumerate(shard_lists, 1) if "tests/audit/test_wave3_v0115_heavy_physics.gd" in sl), -1)
+    check(
+        "run_tests.py --shard 1/4..4/4 partitions 100% of all suites disjointly & separates heavy wave1/wave3",
+        shard_cli_ok
+        and len(union_suites) == len(all_sel)
+        and set(union_suites) == set(all_sel)
+        and pairwise_empty
+        and w1_shard > 0 and w3_shard > 0 and w1_shard != w3_shard,
+        f"counts={[len(sl) for sl in shard_lists]} total={len(union_suites)}/{len(all_sel)} w1=s{w1_shard} w3=s{w3_shard}",
+    )
+
+    bad_shard_rcs = []
+    for bad_spec in ("0/4", "5/4", "1/0", "bad"):
+        bp = subprocess.run(
+            [sys.executable, "-B", run_tests_py, "--tier", "all", "--shard", bad_spec, "--dry-run"],
+            capture_output=True, text=True, timeout=20,
+        )
+        bad_shard_rcs.append((bad_spec, bp.returncode))
+    check(
+        "run_tests.py rejects invalid --shard specs (0/4, 5/4, 1/0, bad) with non-zero exit",
+        all(rc != 0 for _, rc in bad_shard_rcs),
+        str(bad_shard_rcs),
+    )
+
 
 def main() -> int:
     print("=== BSVN v0.2.10 CORRIDOR KIT (REV 6.2), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")

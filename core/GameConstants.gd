@@ -30,6 +30,7 @@ const VISUAL_MASK_MIRROR_CAM: int = VISUAL_LAYER_WORLD
 
 # --- Budgets, Target Engine & Drivetrain Constants (TECH_CONTRACTS.md Section 3) ---
 const TARGET_ENGINE_VERSION: String = "4.7.2"
+const MAP_STANDARD_REV: String = "6.6"
 const MAX_DRAW_CALLS_MOBILE: int = 350
 const MAX_DRAW_CALLS_HIGH_MOBILE: int = 400
 const TARGET_DRAW_CALLS_SEG01_MEDIUM: int = 305

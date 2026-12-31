@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.24` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
+> **Active Version:** `0.2.24` (`ADR-0008 Rev 6.6`) | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
 > **Historical Sections 5-9 (`v0.2.2 - v0.2.14`):** Archived in `docs/studio/ARCHIVE/CONTRACT_WORLD_ROUTES_v0.2.2_v0.2.14.md` per `ADR-0007`.
 
 ---
@@ -57,7 +57,7 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
 
 ---
 
-## 10. `v0.2.15` PBR Normal Quality, Hybrid 3D Vehicles & Machinery Contract (`ADR-0008 Rev 6.4`)
+## 10. PBR Normal Quality, Hybrid 3D Vehicles & Machinery Contract (Introduced `v0.2.15` — Active under `ADR-0008 Rev 6.6`)
 - **Anti-Crumpled-Paper PBR Normals (`[REV64_PBR_NORMAL]`, Hard CI Enforced):**
   - All 10 architectural `*_normal.png` maps MUST be compiled with bilateral/edge-aware noise suppression (`strength <= 0.9`, `mean_slope <= 0.08`), flattening paint blotches, rain stains, and JPEG grain while keeping only crisp architectural grooves, window reveals, and metal ribs.
   - Architectural wall GLB materials enforce `normalTexture.scale <= 0.45` (`0.25-0.40` plaster/paint walls, `0.45-0.55` corrugated roofs/brick; natural stone/bark exempted up to `0.65`).
@@ -71,17 +71,17 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
 - **DLC Heavy Machinery, Port Cranes, Embedded Yards & 3 Dong Nai River Barges (`assets/world_vn/`):**
   - `prop_vn_motorbike_row.glb` (3 parked bikes ~`2,600-3,000` tris from `traffic_vn_motorbike`), `prop_vn_reach_stacker_port.glb`, `prop_vn_tower_crane.glb`, `hero_port_jib_crane_yellow.glb`, `hero_port_jib_crane_pair.glb`, `hero_rtg_gantry_crane_orange.glb`, `kit_vn_excavator_yard_orange.glb`, `kit_vn_excavator_yard_teal.glb`, `kit_vn_truck_showroom_lot.glb`, `kit_vn_warehouse_rusty_crane.glb`, `hero_river_barge_cargo.glb`, `hero_river_crane_barge.glb`, and `hero_river_tug_barge.glb` ALL meet `>= 1,200` tris (`<= 3,800` tris/vehicle or machinery GLB; compound yards `<= 7,500` tris), `meshes/generate_lods=true`, and clean painted-steel/hydraulic/marine/glass/rubber materials (zero concrete wall normals on machinery/hulls).
 - **MultiMesh Vehicle Tinting, Tiered `vis_range` & `v0.3.0` Prims Headroom:**
-  - `SectorAssetBatcher.gd` supports `tint_rgb` for parked vehicle MultiMeshes (skipping glass/rubber/chrome/lights via `_is_vcol_skip_mat`), uses `vis_range` `120 m` (small vehicles/bikes) / `200 m` (trucks/coaches) / `380 m` (cranes/barges), and holds `seg_01`/`seg_02`/`seg_02b` `medium` at `<= 335k` Prims (`<= 360k` hard ceiling, `< 350 DC`, `<= 230 MB` VRAM).
+  - `SectorAssetBatcher.gd` supports `tint_rgb` for parked vehicle MultiMeshes (skipping glass/rubber/chrome/lights via `_is_vcol_skip_mat`), uses `vis_range` `120 m` (small vehicles/bikes) / `200 m` (trucks/coaches) / `380 m` (cranes/barges), and holds `medium` sectors within `GameConstants.gd` Rev 6.6 budgets (`<= 305 DC` med / `< 350` hard, `<= 335k` Prims med / `<= 360k` hard, `<= 260 MB` soft / `<= 300 MB` hard VRAM). Note: Base `traffic_vn_*.glb` models were further upgraded to smooth curved LOD0 (`2,800 - 7,200` tris) + shared `1024` Auto PBR Atlas in Section 12 (`v0.2.23`, `Rev 6.6`).
 - **Thin Facade `scenes/Main.gd` (`<= 400` L Hard Cap):**
   - `scenes/Main.gd` stays `<= 400` lines, delegating to `scenes/main/{MainRescueAndTrip,MainWorldSession,MainModalCoordinator}.gd` (`<= 500` L each) with 100% public API preservation. All future `v0.3.0` Traffic AI & Economy glue enters `scenes/main/` + `world/traffic/` + `world/economy/`.
 
 ---
 
-## 11. `v0.2.18` Engine-Enforced Realism, Mobile Foliage Shader & Synchronized Pole-Wire Contract (`ADR-0008 Rev 6.5`)
+## 11. Engine-Enforced Realism, Mobile Foliage Shader & Synchronized Pole-Wire Contract (Introduced `v0.2.18` — Active under `ADR-0008 Rev 6.6`)
 - **Mobile Foliage Shader (`res://shaders/vn_foliage_mobile.gdshader`, Base, prewarmed in `ShaderPrewarmer.gd`):**
-  - Uniforms: `albedo_tex` (`source_color, filter_linear_mipmap`), `albedo_tint` (`vec4`), `alpha_scissor_threshold` (`float = 0.28`), `roughness_val` (`float = 0.78`), `backlight_strength` (`float = 0.34`), `hemisphere_up_blend` (`float = 0.55`), `wind_strength` (`float = 0.65`, `0.0` on `low`, `0.65` on `medium`, `1.0` on `high`), `wind_speed` (`float = 1.45`), `wind_height_start` (`float = 0.35`), `wind_height_scale` (`float = 6.0`).
-  - Automatically bound onto all alpha-scissor foliage surfaces by `SectorAssetSanitizer.gd` (and `RoadsideVergeScatter.gd`), keyed by resource name prefix `"mat_vn_foliage_live_"` so `SectorStreamer.gd` updates `wind_strength` live on quality changes across baked `.scn` sectors (`+0 DC`, `+0 MB VRAM`, `0` orphan leaks).
-- **Modular Engine Sanitizer (`world/map/SectorAssetSanitizer.gd` `<= 350 L`):**
+  - Uniforms: `albedo_tex` (`source_color, filter_linear_mipmap`), `albedo_tint` (`vec4`), `alpha_scissor_threshold` (`float = 0.28`), `roughness_val` (`float = 0.84` per `v0.2.24`), `backlight_strength` (`float = 0.16` per `v0.2.24`), `hemisphere_up_blend` (`float = 0.28` per `v0.2.24`), `wind_strength` (`0.0` `low`, `0.65` `medium`, `1.0` `high`), `wind_speed` (`1.45`), `wind_height_start` (`0.35`), `wind_height_scale` (`6.0`), plus canopy Height AO (`v0.2.24`).
+  - Automatically bound onto all alpha-scissor foliage surfaces by `SectorAssetSanitizer.gd` (`385 L`, `RoadsideVergeScatter.gd`), keyed by resource name prefix `"mat_vn_foliage_live_"` so `SectorStreamer.gd` updates `wind_strength` live on quality changes across baked `.scn` sectors (`+0 DC`, `+0 MB VRAM`, `0` orphan leaks).
+- **Modular Engine Sanitizer (`world/map/SectorAssetSanitizer.gd` `385 L`):**
   - `resolve_snapped_ground_y(x, z, dem, paved_lots, fallback_y)` shared by both `SectorAssetSanitizer.gd` and `StreetDetailMesher.gd` (`mode == "pole_span"`).
   - `snap_instance_transform(atype, item_d, xf, maabb, rg, dem, paved_lots)`: re-snaps `tree_*`, `forest_*`/`treeline` (4 rotated footprint corners `min_y - 0.35 m`), `shrub_*`, `utility_pole`, roadside `lamp_*`/`street_lamp`, and roadside `sign_*` (excluding bridges, road medians `<= 2.6 m`, `water_hyacinth`, `river_reeds`, and `"no_ground_snap": true`).
   - `sanitize_architecture_materials(mesh, atype)` clamps wall `normal_scale <= 0.45` (stone/bark `<= 0.65`) and forces `vertex_color_use_as_albedo = false` on skip-materials.
@@ -111,7 +111,7 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
 
 ---
 
-## 13. `v0.2.24` Reusable Mountain Pass Engine (`pass_2lane`) & Highland Mist Contract
+## 13. `v0.2.24` Reusable Mountain Pass Engine (`pass_2lane`) & Highland Mist Contract (`ADR-0008 Rev 6.6`)
 - **Asymmetric Mountain Pass Mesher (`world/map/MountainPassMesher.gd`, `<= 350` L, reusable across Đèo Chuối / Đèo Bảo Lộc / Đèo Prenn):**
   - Triggered per edge via `pass_sides` (`-1` Left uphill / `+1` Right uphill) or sector `mountain_pass_spans: [{edge_id, s_start_m, s_end_m, uphill_side}]`.
   - **Taluy Âm (downhill chasm side):** Galvanized W-beam guardrail + red/white delineators + `1.15 m` `LAYER_STATIC_PROPS` barrier collision + `-5.0 m` battered concrete retaining wall skirt merged in `md_c` (`+0` DC).

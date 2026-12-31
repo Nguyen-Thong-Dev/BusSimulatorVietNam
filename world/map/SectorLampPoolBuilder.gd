@@ -2,7 +2,7 @@ extends RefCounted
 
 # Tiered Night Streetlamp Budget & Batched Unlit Additive Warm Road Glow Pools (v0.2.5).
 # - Centralizes quality-tiered dynamic OmniLight3D caps (Low 1/20m, Medium 2/22m, High 3/24m).
-# - Emits 14 m x 14 m slope-conforming unlit-additive quads lifted +0.045 m above road/ground
+# - Emits slope-conforming unlit-additive quads (road 11.0x13.6 m, bridge 8.4x12.4 m, fallback 13.0 m) lifted +0.045 m
 #   under "LampRoadGlowPools" (200 m tiles, VISUAL_LAYER_WORLD_DETAIL, VIS 280 m, 0 shadow).
 # - Toggled hidden by day (night_factor <= 0.22) for strictly 0 daytime Draw Calls.
 

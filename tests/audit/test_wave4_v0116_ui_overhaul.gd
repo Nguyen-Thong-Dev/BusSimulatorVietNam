@@ -54,6 +54,22 @@ func _check(label: String, cond: bool, detail: String = "") -> void:
 		print("  [FAIL] %s :: %s" % [label, detail])
 
 
+func _is_semver_at_least(ver: String, min_major: int, min_minor: int, min_patch: int) -> bool:
+	var parts: PackedStringArray = ver.strip_edges().split(".")
+	if parts.size() < 3:
+		return false
+	if not (parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int()):
+		return false
+	var maj: int = int(parts[0])
+	var mn: int = int(parts[1])
+	var pat: int = int(parts[2])
+	if maj != min_major:
+		return maj > min_major
+	if mn != min_minor:
+		return mn > min_minor
+	return pat >= min_patch
+
+
 func _parse_project_godot() -> Dictionary:
 	var out: Dictionary = {}
 	var f: FileAccess = FileAccess.open("res://project.godot", FileAccess.READ)
@@ -206,7 +222,7 @@ func _run_all() -> void:
 
 	_check(
 		"Check 1a: project.godot version >= 0.1.28/0.2.x, Localization (VI/EN) & UISfx autoloads (5/5 streams, PROCESS_MODE_ALWAYS)",
-		(cfg_ver == "0.2.24" or cfg_ver == "0.2.23" or cfg_ver == "0.2.22" or cfg_ver == "0.2.21" or cfg_ver == "0.2.20" or cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and loc_ok and sfx_streams == 5 and sfx_proc_always,
+		_is_semver_at_least(cfg_ver, 0, 1, 28) and loc_ok and sfx_streams == 5 and sfx_proc_always,
 		"ver=%s loc=(%s) sfx_streams=%d always=%s" % [cfg_ver, loc_diag, sfx_streams, str(sfx_proc_always)]
 	)
 
@@ -481,7 +497,7 @@ func _run_all() -> void:
 			var sub_lbl: Label = splash_inst.find_child("SubtitleLabel", true, false) as Label
 			if sub_lbl != null:
 				splash_sub_txt = sub_lbl.text.strip_edges()
-				splash_sub_ok = ((cfg_ver == "0.2.24" and splash_sub_txt.contains("v0.2.24")) or (cfg_ver == "0.2.23" and splash_sub_txt.contains("v0.2.23")) or (cfg_ver == "0.2.22" and splash_sub_txt.contains("v0.2.22")) or (cfg_ver == "0.2.21" and splash_sub_txt.contains("v0.2.21")) or (cfg_ver == "0.2.20" and splash_sub_txt.contains("v0.2.20")) or (cfg_ver == "0.2.19" and splash_sub_txt.contains("v0.2.19")) or (cfg_ver == "0.2.18" and splash_sub_txt.contains("v0.2.18")) or (cfg_ver == "0.2.17" and splash_sub_txt.contains("v0.2.17")) or (cfg_ver == "0.2.18" and splash_sub_txt.contains("v0.2.18")) or (cfg_ver == "0.2.16" and splash_sub_txt.contains("v0.2.16")) or (cfg_ver == "0.2.15" or cfg_ver == "0.2.14" and splash_sub_txt.contains("v0.2.15") or splash_sub_txt.contains("v0.2.14")) or (cfg_ver == "0.2.13" and splash_sub_txt.contains("v0.2.13")) or (cfg_ver == "0.2.12" and splash_sub_txt.contains("v0.2.12")) or (cfg_ver == "0.2.11" and splash_sub_txt.contains("v0.2.11")) or (cfg_ver == "0.2.10" and splash_sub_txt.contains("v0.2.10")) or (cfg_ver == "0.2.9" and splash_sub_txt.contains("v0.2.9")) or (cfg_ver == "0.2.8" and splash_sub_txt.contains("v0.2.8")) or (cfg_ver == "0.2.7" and splash_sub_txt.contains("v0.2.8") or splash_sub_txt.contains("v0.2.7")) or (cfg_ver == "0.2.6" and splash_sub_txt.contains("v0.2.6")) or (cfg_ver == "0.2.5" and splash_sub_txt.contains("v0.2.5")) or (cfg_ver == "0.2.4" and splash_sub_txt.contains("v0.2.4")) or (cfg_ver == "0.2.3" and splash_sub_txt.contains("v0.2.3")) or (cfg_ver == "0.1.28" and splash_sub_txt.contains("v0.1.28")) or (cfg_ver == "0.2.2" and splash_sub_txt.contains("v0.2.2")) or (cfg_ver == "0.2.1" and splash_sub_txt.contains("v0.2.1")) or (cfg_ver == "0.2.0" and splash_sub_txt.contains("v0.2.0")))
+				splash_sub_ok = (not cfg_ver.is_empty() and splash_sub_txt.contains("v" + cfg_ver))
 			sub_lbl = null
 
 			var slide_dict: Variant = splash_inst.get("_slide_textures")

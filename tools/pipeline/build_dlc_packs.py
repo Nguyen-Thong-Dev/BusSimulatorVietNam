@@ -60,6 +60,159 @@ PACK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 ROUTE_PREFIX_RE = re.compile(r"(?:^|_)(rt\d+)(?:_|$)", re.IGNORECASE)
 
+DEFAULT_ORIGIN_SLUG = "Nguyen-Thong-Dev/BusSimulatorVietNam"
+PROJECT_VERSION_RE = re.compile(r'^config/version="([^"]+)"')
+GITHUB_REMOTE_URL_RE = re.compile(
+    r"^(?:https?://(?:www\.)?github\.com/|ssh://git@github\.com/|git@github\.com:)([^/\s]+)/([^/\s]+?)(?:\.git)?/?$",
+    re.IGNORECASE,
+)
+GITHUB_RELEASE_URL_RE = re.compile(
+    r"^https?://(?:www\.)?github\.com/([^/\s]+)/([^/\s]+)/(.*)$",
+    re.IGNORECASE,
+)
+GITHUB_RELEASE_TAG_RE = re.compile(r"^releases/download/v([^/\s]+)/", re.IGNORECASE)
+
+
+def _read_project_version_opt(repo_root: str = REPO_ROOT) -> str:
+    """Return config/version from project.godot, or empty string if absent."""
+    pg_path = os.path.join(repo_root, "project.godot")
+    if not os.path.isfile(pg_path):
+        return ""
+    try:
+        with open(pg_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                m = PROJECT_VERSION_RE.match(raw_line.strip())
+                if m:
+                    return m.group(1).strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def read_project_version(repo_root: str = REPO_ROOT) -> str:
+    """Parse config/version from project.godot (fallback '0.1.0' only if missing)."""
+    return _read_project_version_opt(repo_root) or "0.1.0"
+
+
+def is_invalid_placeholder_github_url(url: str) -> bool:
+    """Return True if a GitHub URL uses the invalid placeholder owner/repo slug."""
+    m = GITHUB_RELEASE_URL_RE.match((url or "").strip())
+    if not m:
+        return False
+    return m.group(1).lower() == "bussimulatorvietnam" and m.group(2).lower() == "bussimulatorvietnam"
+
+
+def _extract_github_slug(raw_url: str) -> str:
+    m = GITHUB_REMOTE_URL_RE.match((raw_url or "").strip())
+    if not m:
+        return ""
+    owner, repo = m.group(1).strip(), m.group(2).strip()
+    if owner.lower() == "bussimulatorvietnam" and repo.lower() == "bussimulatorvietnam":
+        return ""
+    return f"{owner}/{repo}"
+
+
+def _read_git_config_origin_url(repo_root: str) -> str:
+    git_entry = os.path.join(repo_root, ".git")
+    cfg_path = ""
+    if os.path.isdir(git_entry):
+        cfg_path = os.path.join(git_entry, "config")
+    elif os.path.isfile(git_entry):
+        try:
+            first = open(git_entry, "r", encoding="utf-8").read().strip()
+            if first.lower().startswith("gitdir:"):
+                gdir = first.split(":", 1)[1].strip()
+                if not os.path.isabs(gdir):
+                    gdir = os.path.join(repo_root, gdir)
+                cfg_path = os.path.join(gdir, "config")
+        except OSError:
+            return ""
+    if not cfg_path or not os.path.isfile(cfg_path):
+        return ""
+    in_origin = False
+    try:
+        with open(cfg_path, "r", encoding="utf-8") as cf:
+            for raw_line in cf:
+                s = raw_line.strip()
+                if not s or s.startswith("#") or s.startswith(";"):
+                    continue
+                if s.startswith("[") and s.endswith("]"):
+                    in_origin = s.lower() == '[remote "origin"]'
+                    continue
+                if in_origin and "=" in s:
+                    k, v = s.split("=", 1)
+                    if k.strip().lower() == "url":
+                        return v.strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def read_git_origin_slug(repo_root: str = REPO_ROOT) -> str:
+    """Resolve GitHub '<owner>/<repo>' from git remote origin (fallback Nguyen-Thong-Dev/BusSimulatorVietNam)."""
+    if os.path.exists(os.path.join(repo_root, ".git")):
+        try:
+            proc = subprocess.run(
+                ["git", "-C", repo_root, "remote", "get-url", "origin"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                slug = _extract_github_slug(proc.stdout.strip())
+                if slug:
+                    return slug
+        except Exception:
+            pass
+        cfg_url = _read_git_config_origin_url(repo_root)
+        if cfg_url:
+            slug = _extract_github_slug(cfg_url)
+            if slug:
+                return slug
+    return DEFAULT_ORIGIN_SLUG
+
+
+def build_default_stage_a_url(pack_id: str, version: str, repo_slug: str = "") -> str:
+    """Build canonical Stage A GitHub Release download URL for a pack."""
+    slug = (repo_slug or "").strip() or DEFAULT_ORIGIN_SLUG
+    ver = str(version or "").strip().lstrip("vV") or "0.1.0"
+    return f"https://github.com/{slug}/releases/download/v{ver}/{pack_id}.pck"
+
+
+def resolve_stage_a_url(
+    pack_id: str,
+    resolved_version: str,
+    explicit_url,
+    prev_url: str,
+    origin_slug: str,
+) -> str:
+    """Resolve url_stage_a: validate explicit URLs, refresh GitHub release URLs, preserve custom CDNs."""
+    if explicit_url is not None:
+        clean_exp = str(explicit_url).strip()
+        if is_invalid_placeholder_github_url(clean_exp):
+            raise ValueError(
+                f"Invalid url_stage_a for pack '{pack_id}': placeholder repo slug is forbidden ({clean_exp!r})"
+            )
+        return clean_exp
+
+    clean_prev = str(prev_url or "").strip()
+    if not clean_prev or is_invalid_placeholder_github_url(clean_prev):
+        return build_default_stage_a_url(pack_id, resolved_version, origin_slug)
+
+    m = GITHUB_RELEASE_URL_RE.match(clean_prev)
+    if m:
+        prev_slug = f"{m.group(1)}/{m.group(2)}"
+        rest = m.group(3)
+        if prev_slug.lower() != origin_slug.lower():
+            return build_default_stage_a_url(pack_id, resolved_version, origin_slug)
+        m_tag = GITHUB_RELEASE_TAG_RE.match(rest)
+        if m_tag and m_tag.group(1) != resolved_version.lstrip("vV"):
+            return build_default_stage_a_url(pack_id, resolved_version, origin_slug)
+        return clean_prev
+
+    return clean_prev
+
 
 def is_world_vn_asset_path(low_norm_path: str) -> bool:
     return low_norm_path.startswith("assets/world_vn/") or low_norm_path.startswith("assets/world_vn_")
@@ -744,6 +897,11 @@ def validate_manifest_file(manifest_path: str) -> tuple:
             sha = str(p.get("sha256", ""))
             if not SHA256_RE.match(sha):
                 errors.append(f"[MANIFEST] pack '{pid}' sha256 invalid: {sha!r}")
+            url_a = str(p.get("url_stage_a") or "").strip()
+            if is_invalid_placeholder_github_url(url_a):
+                errors.append(
+                    f"[MANIFEST] pack '{pid}' url_stage_a uses forbidden placeholder repo slug: {url_a!r}"
+                )
             if "depends_on" in p:
                 raw_deps = p.get("depends_on")
                 if not isinstance(raw_deps, list):
@@ -758,9 +916,12 @@ def validate_manifest_file(manifest_path: str) -> tuple:
     return data, errors
 
 
-def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
+def update_manifest_atomic(manifest_path: str, built_records: list, repo_root: str = REPO_ROOT) -> dict:
     """Atomically update dlc_manifest.json while preserving asset_only=true."""
     abs_manifest = os.path.abspath(manifest_path)
+    project_version = _read_project_version_opt(repo_root)
+    origin_slug = read_git_origin_slug(repo_root)
+
     if os.path.isfile(abs_manifest):
         with open(abs_manifest, "r", encoding="utf-8") as f:
             manifest = json.load(f)
@@ -769,7 +930,7 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
             "schema_version": 1,
             "stage": "stage_a_market_test",
             "engine_version": f"{ENGINE_MAJOR}.{ENGINE_MINOR}.{ENGINE_PATCH}",
-            "base_version": "0.1.17",
+            "base_version": project_version or "0.1.17",
             "asset_only": True,
             "size_thresholds_mb": {"green_max": 100, "amber_max": 125, "hard_max": 150},
             "max_pack_bytes": MAX_PACK_BYTES,
@@ -779,6 +940,8 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
         }
 
     manifest["asset_only"] = True
+    if project_version:
+        manifest["base_version"] = project_version
     manifest["max_pack_bytes"] = min(int(manifest.get("max_pack_bytes", MAX_PACK_BYTES)), MAX_PACK_BYTES)
     manifest["stream_chunk_bytes"] = STREAM_CHUNK_BYTES
     manifest["hash_chunk_bytes"] = HASH_CHUNK_BYTES
@@ -788,7 +951,7 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
         if isinstance(p, dict) and p.get("id"):
             existing_by_id[str(p["id"])] = dict(p)
 
-    default_min_base = str(manifest.get("base_version", "0.1.17"))
+    default_min_base = project_version or str(manifest.get("base_version", "0.1.17"))
     for rec in built_records:
         pid = rec["id"]
         prev = existing_by_id.get(pid, {})
@@ -798,14 +961,33 @@ def update_manifest_atomic(manifest_path: str, built_records: list) -> dict:
         else:
             prev_deps = prev.get("depends_on")
             clean_deps = normalize_depends_on(prev_deps, self_pack_id=pid) if isinstance(prev_deps, list) else []
+        rec_ver = (
+            str(rec.get("version") or "").strip()
+            or project_version
+            or str(prev.get("version") or "").strip()
+            or "0.1.0"
+        )
+        rec_min_base = (
+            str(rec.get("min_base_version") or "").strip()
+            or project_version
+            or str(prev.get("min_base_version") or "").strip()
+            or default_min_base
+        )
+        resolved_url_a = resolve_stage_a_url(
+            pid,
+            rec_ver,
+            rec.get("url_stage_a"),
+            prev.get("url_stage_a", ""),
+            origin_slug,
+        )
         existing_by_id[pid] = {
             "id": pid,
             "kind": rec.get("kind") or prev.get("kind") or infer_pack_kind(pid),
-            "version": rec.get("version") or prev.get("version") or "0.1.0",
-            "min_base_version": rec.get("min_base_version") or prev.get("min_base_version") or default_min_base,
+            "version": rec_ver,
+            "min_base_version": rec_min_base,
             "bytes": int(rec["bytes"]),
             "sha256": str(rec["sha256"]).lower(),
-            "url_stage_a": rec.get("url_stage_a") if rec.get("url_stage_a") is not None else prev.get("url_stage_a", ""),
+            "url_stage_a": resolved_url_a,
             "url_stage_b": rec.get("url_stage_b") if rec.get("url_stage_b") is not None else prev.get("url_stage_b", ""),
             "title_vi": rec.get("title_vi") or prev.get("title_vi") or pid,
             "title_en": rec.get("title_en") or prev.get("title_en") or pid,
@@ -901,6 +1083,10 @@ def parse_args(argv: list) -> argparse.Namespace:
 def main(argv: list = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
+    if args.url_stage_a is not None and is_invalid_placeholder_github_url(args.url_stage_a):
+        print(f"[FAIL] Invalid --url-stage-a: placeholder repo slug is forbidden ({args.url_stage_a!r})")
+        return 1
+
     if args.build_route_pck:
         target_pack_id = args.pack_id or f"pack_{args.build_route_pck.strip()}"
         try:
@@ -921,7 +1107,7 @@ def main(argv: list = None) -> int:
         rec = {
             "id": args.pack_id or res["id"],
             "kind": args.kind or "route",
-            "version": args.version or "0.1.0",
+            "version": args.version,
             "min_base_version": args.min_base_version or "",
             "bytes": res["bytes"],
             "sha256": res["sha256"],
@@ -935,7 +1121,11 @@ def main(argv: list = None) -> int:
             "depends_on": parsed_deps,
         }
         if args.update_manifest:
-            update_manifest_atomic(args.manifest, [rec])
+            try:
+                update_manifest_atomic(args.manifest, [rec])
+            except ValueError as exc:
+                print(f"[FAIL] Manifest update rejected: {exc}")
+                return 1
             print(f"[MANIFEST] Atomically updated {os.path.abspath(args.manifest)} (1 pack).")
         if args.json:
             print(json.dumps({"ok": True, "pack": res}, indent=2))
@@ -1026,7 +1216,7 @@ def main(argv: list = None) -> int:
         rec = {
             "id": pid,
             "kind": args.kind or infer_pack_kind(pid),
-            "version": args.version or "0.1.0",
+            "version": args.version,
             "min_base_version": args.min_base_version or "",
             "bytes": res["bytes"],
             "sha256": res["sha256"],
@@ -1051,7 +1241,11 @@ def main(argv: list = None) -> int:
         return 1
 
     if args.update_manifest and not args.validate_only and not args.dry_run and built_records:
-        update_manifest_atomic(args.manifest, built_records)
+        try:
+            update_manifest_atomic(args.manifest, built_records)
+        except ValueError as exc:
+            print(f"[FAIL] Manifest update rejected: {exc}")
+            return 1
         print(f"[MANIFEST] Atomically updated {os.path.abspath(args.manifest)} ({len(built_records)} pack(s)).")
 
     if args.json:

@@ -423,10 +423,24 @@ def main() -> int:
     )
     boot_json = json.loads(boot.stdout) if boot.returncode == 0 and boot.stdout.strip() else {}
     msg = boot_json.get("injectSteps", [{}])[0].get("systemMessage", {}).get("systemMessage", "")
+    boot_camel_ok = (
+        isinstance(boot_json, dict)
+        and list(boot_json.keys()) == ["injectSteps"]
+        and isinstance(boot_json.get("injectSteps"), list)
+        and len(boot_json["injectSteps"]) == 1
+        and list(boot_json["injectSteps"][0].keys()) == ["systemMessage"]
+        and list(boot_json["injectSteps"][0]["systemMessage"].keys()) == ["systemMessage"]
+    )
+    check("SessionStart hook returns valid strict camelCase protojson", boot.returncode == 0 and boot_camel_ok, str(boot_json.keys()))
     check("SessionStart hook active for Bus Simulator Viet Nam", "Bus Simulator Viet Nam Studio active" in msg, msg)
     check("SessionStart hook reports DLC_TIER traffic light", "DLC_TIER=" in msg, msg)
     check("SessionStart hook surfaces Tier-1 PROJECT_STATE.md", "PROJECT_STATE.md" in msg, msg)
     check("SessionStart hook surfaces Stage A survey_evidence gate", "survey_evidence" in msg, msg)
+    check(
+        "SessionStart hook has zero stale Rev 6.0 / 230 MB / 330k text",
+        ("Rev 6.0" not in msg) and ("230 MB" not in msg) and ("330k" not in msg),
+        msg,
+    )
 
     # 2. Core PreToolUse guard tests
     cases = [
@@ -1680,6 +1694,252 @@ def main() -> int:
         and s40 in sel_v224_kit,
         f"total={len(avail['all'])} map={s40 in sel_r65_map} env={s40 in sel_r65_env} s4={s40 in sel_v224_s4} kit={s40 in sel_v224_kit}",
     )
+
+    # 5.7. ADR-0008 Rev 6.6 Rule Consistency Gate & Permanent DLC Builder Unit Tests
+    with tempfile.TemporaryDirectory() as tmp_rc:
+        def _seed_clean_governance_sandbox(root_dir: str) -> None:
+            os.makedirs(os.path.join(root_dir, "core"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, "docs", "studio", "contracts"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "rules"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "hooks"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "agents"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "skills", "vietnam-map-production"), exist_ok=True)
+            os.makedirs(os.path.join(root_dir, "tools", "pipeline"), exist_ok=True)
+            open(os.path.join(root_dir, "core", "GameConstants.gd"), "w", encoding="utf-8").write(
+                'extends Node\n'
+                'const TARGET_ENGINE_VERSION: String = "4.7.2"\n'
+                'const MAP_STANDARD_REV: String = "6.6"\n'
+                'const MAX_DRAW_CALLS_MOBILE: int = 350\n'
+                'const TARGET_DRAW_CALLS_SEG01_MEDIUM: int = 305\n'
+                'const MAX_PRIMITIVES_1P_WORLD_V2: int = 360000\n'
+                'const TARGET_PRIMITIVES_1P_SEG01_MEDIUM: int = 335000\n'
+                'const MAX_VRAM_720P_WORLD_V2_MB: float = 300.0\n'
+                'const TARGET_VRAM_720P_MEDIUM_MB: float = 260.0\n'
+            )
+            open(os.path.join(root_dir, "docs", "studio", "MAP_PRODUCTION_STANDARD.md"), "w", encoding="utf-8").write(
+                "# Map Production Standard (ADR-0008 Rev 6.6)\n"
+                "Medium <= 305 DC / <= 335k Prims / <= 260 MB soft (<= 300 MB hard).\n"
+            )
+            open(os.path.join(root_dir, "AGENTS.md"), "w", encoding="utf-8").write(
+                "# Workspace Rules (ADR-0008 Rev 6.6)\n"
+                "- Historical layers (Rev 6.1-6.5) and rules introduced in ADR-0008 Rev 6.4 remain active.\n"
+                "- Archived v0.2.x notes live in docs/studio/ARCHIVE/.\n"
+                "- Budgets: <= 305 DC / <= 335k Prims (<= 360k hard) / <= 260 MB soft (<= 300 MB hard).\n"
+            )
+            open(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "rules", "AGENTS.md"), "w", encoding="utf-8").write(
+                "# Plugin Rules (ADR-0008 Rev 6.6)\n"
+                "- Pointer-based concise rule index (< 2 KB).\n"
+            )
+            open(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "hooks", "session_start.py"), "w", encoding="utf-8").write(
+                'msg = "Fast-Boot (ADR-0007 + ADR-0008 Rev 6.6): <= 335k Prims, <= 260/300 MB VRAM."\n'
+            )
+            open(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "agents", "qa-gameplay-tester.md"), "w", encoding="utf-8").write(
+                "# QA Gameplay Tester\n"
+                "Budgets: <= 305 DC, <= 335k Prims, <= 260 MB soft / <= 300 MB hard VRAM.\n"
+            )
+            open(os.path.join(root_dir, ".agents", "plugins", "bsvn-studio", "skills", "vietnam-map-production", "SKILL.md"), "w", encoding="utf-8").write(
+                "---\ndescription: Vietnam Map SOP (ADR-0008 Rev 6.6).\n---\n"
+                "# Vietnam Map SOP (ADR-0008 Rev 6.6)\n"
+                "Rev 6.1-6.5 baseline + Rev 6.6 graphics.\n"
+            )
+            open(os.path.join(root_dir, "docs", "studio", "contracts", "ui_av.md"), "w", encoding="utf-8").write(
+                "# UI & AV Contract (ADR-0008 Rev 6.6)\n"
+                "- VRAM cap raised from 230 MB to 300 MB (superseded legacy pre-v0.2.23 cap).\n"
+            )
+            open(os.path.join(root_dir, "docs", "studio", "contracts", "world_routes.md"), "w", encoding="utf-8").write(
+                "# World & Routes Contract (ADR-0008 Rev 6.6)\n"
+                "- Active cap: <= 360k Prims, <= 300 MB VRAM.\n"
+            )
+            open(os.path.join(root_dir, "docs", "studio", "contracts", "dlc_store.md"), "w", encoding="utf-8").write(
+                "# DLC & Store Contract\n> **ADRs:** ADR-0002, ADR-0006, ADR-0007, ADR-0008 Rev 6.6\n"
+            )
+            open(os.path.join(root_dir, "tools", "pipeline", "build_dlc_packs.py"), "w", encoding="utf-8").write(
+                'DEFAULT_ORIGIN_SLUG = "Nguyen-Thong-Dev/BusSimulatorVietNam"\n'
+                'rec = {"version": args.version}\n'
+            )
+
+        sb_clean = os.path.join(tmp_rc, "clean_rev66")
+        _seed_clean_governance_sandbox(sb_clean)
+        rc_errs_clean = []
+        rc_stats = sa._check_rule_consistency_gate(rc_errs_clean, repo_root=sb_clean)
+        check(
+            "Rule Consistency Gate (Rev 6.6): PASS clean Rev 6.6 docs incl. historical (Rev 6.1-6.5) / introduced in Rev 6.4",
+            len(rc_errs_clean) == 0 and rc_stats.get("map_standard_rev") == "6.6",
+            f"errs={rc_errs_clean} stats={rc_stats}",
+        )
+
+        # Negative 1: Stale Rev 6.2 header, retired <= 230 MB VRAM & <= 330k Prims
+        sb_drift = os.path.join(tmp_rc, "drift_rev62")
+        _seed_clean_governance_sandbox(sb_drift)
+        open(os.path.join(sb_drift, "docs", "studio", "contracts", "dlc_store.md"), "w", encoding="utf-8").write(
+            "# DLC Contract\n> **ADRs:** ADR-0008 Rev 6.2\n"
+        )
+        open(os.path.join(sb_drift, ".agents", "plugins", "bsvn-studio", "agents", "qa-gameplay-tester.md"), "w", encoding="utf-8").write(
+            "# QA Tester\nActive budget: <= 330k Prims, <= 230 MB VRAM.\n"
+        )
+        rc_errs_drift = []
+        sa._check_rule_consistency_gate(rc_errs_drift, repo_root=sb_drift)
+        check(
+            "Rule Consistency Gate: FAIL stale ADR-0008 Rev 6.2 header, retired <= 230 MB VRAM & <= 330k Prims",
+            any("ADR-0008 Rev 6.2" in e for e in rc_errs_drift)
+            and any("230 MB" in e for e in rc_errs_drift)
+            and any("330k" in e for e in rc_errs_drift)
+            and all("[RULE_CONSISTENCY]" in e for e in rc_errs_drift),
+            str(rc_errs_drift),
+        )
+
+        # Negative 2: Oversized rules/AGENTS.md (> 2048 B) & AGENTS.md (> 8192 B) & outdated MAP_PRODUCTION_STANDARD header
+        sb_bloat = os.path.join(tmp_rc, "bloat_rules")
+        _seed_clean_governance_sandbox(sb_bloat)
+        open(os.path.join(sb_bloat, ".agents", "plugins", "bsvn-studio", "rules", "AGENTS.md"), "w", encoding="utf-8").write(
+            "# Rules (ADR-0008 Rev 6.6)\n" + ("x" * 2200)
+        )
+        open(os.path.join(sb_bloat, "AGENTS.md"), "w", encoding="utf-8").write(
+            "# Workspace Rules (ADR-0008 Rev 6.6)\n" + ("y" * 8400)
+        )
+        open(os.path.join(sb_bloat, "docs", "studio", "MAP_PRODUCTION_STANDARD.md"), "w", encoding="utf-8").write(
+            "# Map Production Standard (ADR-0008 Rev 6.5)\n"
+        )
+        rc_errs_bloat = []
+        sa._check_rule_consistency_gate(rc_errs_bloat, repo_root=sb_bloat)
+        check(
+            "Rule Consistency Gate: FAIL oversized rules/AGENTS.md (>2KB), AGENTS.md (>8KB) & stale MAP_PRODUCTION_STANDARD header",
+            any("rules/AGENTS.md" in e and "2048" in e for e in rc_errs_bloat)
+            and any("'AGENTS.md'" in e and "8192" in e for e in rc_errs_bloat)
+            and any("MAP_PRODUCTION_STANDARD.md" in e for e in rc_errs_bloat),
+            str(rc_errs_bloat),
+        )
+
+        # Negative 3: build_dlc_packs.py placeholder repo slug & hardcoded args.version or "0.1.0"
+        sb_bad_dlc = os.path.join(tmp_rc, "bad_dlc_builder")
+        _seed_clean_governance_sandbox(sb_bad_dlc)
+        bad_slug = "BusSimulatorVietNam" + "/" + "BusSimulatorVietNam"
+        open(os.path.join(sb_bad_dlc, "tools", "pipeline", "build_dlc_packs.py"), "w", encoding="utf-8").write(
+            f'URL = "https://github.com/{bad_slug}/releases/download/v0.1.0/a.pck"\n'
+            'ver = args.version or "0.1.0"\n'
+        )
+        rc_errs_dlc = []
+        sa._check_rule_consistency_gate(rc_errs_dlc, repo_root=sb_bad_dlc)
+        check(
+            "Rule Consistency Gate: FAIL build_dlc_packs.py placeholder repo slug & hardcoded args.version or '0.1.0'",
+            len(rc_errs_dlc) == 2 and all("[RULE_CONSISTENCY]" in e for e in rc_errs_dlc),
+            str(rc_errs_dlc),
+        )
+
+        # 5.7b. build_dlc_packs.py version/slug/URL permanent fix tests
+        sb_dlc = os.path.join(tmp_rc, "dlc_fix_sb")
+        os.makedirs(os.path.join(sb_dlc, ".git"), exist_ok=True)
+        open(os.path.join(sb_dlc, "project.godot"), "w", encoding="utf-8").write('[application]\nconfig/version="0.2.99"\n')
+        open(os.path.join(sb_dlc, ".git", "config"), "w", encoding="utf-8").write(
+            '[remote "origin"]\n\turl = git@github.com:Nguyen-Thong-Dev/BusSimulatorVietNam.git\n'
+        )
+        expected_live_ver = ""
+        with open(os.path.join(REPO_ROOT, "project.godot"), "r", encoding="utf-8") as pgf:
+            for pgl in pgf:
+                s = pgl.strip()
+                if s.startswith('config/version="') and s.endswith('"'):
+                    expected_live_ver = s[len('config/version="'):-1]
+                    break
+        ver_live = dlc.read_project_version(REPO_ROOT)
+        ver_sb = dlc.read_project_version(sb_dlc)
+        ver_fallback = dlc.read_project_version(os.path.join(tmp_rc, "no_proj"))
+        slug_live = dlc.read_git_origin_slug(REPO_ROOT)
+        slug_ssh = dlc.read_git_origin_slug(sb_dlc)
+        slug_fb = dlc.read_git_origin_slug(os.path.join(tmp_rc, "no_git"))
+        check(
+            "DLC Builder: read_project_version & read_git_origin_slug resolve project.godot, SSH/HTTPS & safe fallbacks",
+            bool(expected_live_ver)
+            and ver_live == expected_live_ver
+            and ver_live != "0.1.0"
+            and ver_sb == "0.2.99"
+            and ver_fallback == "0.1.0"
+            and slug_live == "Nguyen-Thong-Dev/BusSimulatorVietNam"
+            and slug_ssh == "Nguyen-Thong-Dev/BusSimulatorVietNam"
+            and slug_fb == "Nguyen-Thong-Dev/BusSimulatorVietNam",
+            f"vers={ver_live}(exp={expected_live_ver})/{ver_sb}/{ver_fallback} slugs={slug_live}/{slug_ssh}/{slug_fb}",
+        )
+
+        man_p = os.path.join(sb_dlc, "dlc_manifest.json")
+        fake_sha = "a" * 64
+        # Initial manifest with stale v0.2.20 GitHub URL + custom CDN pack
+        open(man_p, "w", encoding="utf-8").write(json.dumps({
+            "schema_version": 1,
+            "stage": "stage_a_market_test",
+            "engine_version": "4.7.2",
+            "base_version": "0.2.20",
+            "asset_only": True,
+            "max_pack_bytes": dlc.MAX_PACK_BYTES,
+            "packs": [
+                {
+                    "id": "pack_rt01_saigon_dalat",
+                    "kind": "route",
+                    "version": "0.2.20",
+                    "min_base_version": "0.2.20",
+                    "bytes": 12345,
+                    "sha256": fake_sha,
+                    "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.20/pack_rt01_saigon_dalat.pck",
+                    "url_stage_b": "",
+                    "title_vi": "Tuyen 1",
+                    "title_en": "Route 1",
+                    "depends_on": [],
+                },
+                {
+                    "id": "pack_fleet_cdn",
+                    "kind": "fleet",
+                    "version": "0.2.20",
+                    "min_base_version": "0.2.20",
+                    "bytes": 54321,
+                    "sha256": fake_sha,
+                    "url_stage_a": "https://cdn.bussimvn.example/packs/pack_fleet_cdn.pck",
+                    "url_stage_b": "",
+                    "title_vi": "Xe",
+                    "title_en": "Fleet",
+                    "depends_on": [],
+                },
+            ],
+        }))
+        updated_man = dlc.update_manifest_atomic(
+            man_p,
+            [
+                {"id": "pack_rt01_saigon_dalat", "kind": "route", "version": "", "bytes": 22222, "sha256": fake_sha, "url_stage_a": None},
+                {"id": "pack_fleet_cdn", "kind": "fleet", "version": "", "bytes": 33333, "sha256": fake_sha, "url_stage_a": None},
+            ],
+            repo_root=sb_dlc,
+        )
+        p_by_id = {p["id"]: p for p in updated_man["packs"]}
+        expected_rt_url = "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.99/pack_rt01_saigon_dalat.pck"
+        check(
+            "DLC Builder: update_manifest_atomic resolves project.godot version (never 0.1.0), refreshes GitHub tag & preserves custom CDN",
+            updated_man["base_version"] == "0.2.99"
+            and p_by_id["pack_rt01_saigon_dalat"]["version"] == "0.2.99"
+            and p_by_id["pack_rt01_saigon_dalat"]["min_base_version"] == "0.2.99"
+            and p_by_id["pack_rt01_saigon_dalat"]["url_stage_a"] == expected_rt_url
+            and p_by_id["pack_fleet_cdn"]["version"] == "0.2.99"
+            and p_by_id["pack_fleet_cdn"]["url_stage_a"] == "https://cdn.bussimvn.example/packs/pack_fleet_cdn.pck",
+            str(p_by_id),
+        )
+
+        # Reject bad placeholder slug in both update_manifest_atomic and validate_manifest_file
+        bad_url_val = f"https://github.com/{bad_slug}/releases/download/v0.2.99/pack_rt01_saigon_dalat.pck"
+        rejected_update = False
+        try:
+            dlc.update_manifest_atomic(
+                man_p,
+                [{"id": "pack_rt01_saigon_dalat", "kind": "route", "version": "0.2.99", "bytes": 22222, "sha256": fake_sha, "url_stage_a": bad_url_val}],
+                repo_root=sb_dlc,
+            )
+        except ValueError:
+            rejected_update = True
+        bad_man_p = os.path.join(sb_dlc, "bad_manifest.json")
+        bad_man_obj = json.loads(json.dumps(updated_man))
+        bad_man_obj["packs"][0]["url_stage_a"] = bad_url_val
+        open(bad_man_p, "w", encoding="utf-8").write(json.dumps(bad_man_obj))
+        _, bad_man_errs = dlc.validate_manifest_file(bad_man_p)
+        check(
+            "DLC Builder: rejects forbidden placeholder repo slug in both update_manifest_atomic & validate_manifest_file",
+            rejected_update and any("placeholder repo slug" in e for e in bad_man_errs),
+            f"rejected_update={rejected_update} man_errs={bad_man_errs}",
+        )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):

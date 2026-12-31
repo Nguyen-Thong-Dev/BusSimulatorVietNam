@@ -173,7 +173,7 @@
         "elev_min_m": 14.28,
         "elev_max_m": 27.71
       },
-      "staging_archived": false,
+      "staging_archived": true,
       "side_road_captures": 24,
       "belt2_axis_captures": 12
     },
@@ -290,7 +290,7 @@
         "elev_min_m": 14.46,
         "elev_max_m": 39.6
       },
-      "staging_archived": false,
+      "staging_archived": true,
       "side_road_captures": 24,
       "belt2_axis_captures": 12
     },
@@ -406,7 +406,7 @@
         "elev_min_m": 14.44,
         "elev_max_m": 50.16
       },
-      "staging_archived": false,
+      "staging_archived": true,
       "side_road_captures": 10,
       "belt2_axis_captures": 0,
       "side_road_survey_note": "QL.1A East & Dau Giay ground slip ramp captured on Mapillary (10 Fishbone frames); DT.769 South and Belt-2 local streets have zero Mapillary coverage and were surveyed via Esri z18 orthophoto + Overture/OSM footprints."

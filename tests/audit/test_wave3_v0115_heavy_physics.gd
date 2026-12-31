@@ -36,6 +36,22 @@ func _check(label: String, cond: bool, detail: String = "") -> void:
 		print("  [FAIL] %s :: %s" % [label, detail])
 
 
+func _is_semver_at_least(ver: String, min_major: int, min_minor: int, min_patch: int) -> bool:
+	var parts: PackedStringArray = ver.strip_edges().split(".")
+	if parts.size() < 3:
+		return false
+	if not (parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int()):
+		return false
+	var maj: int = int(parts[0])
+	var mn: int = int(parts[1])
+	var pat: int = int(parts[2])
+	if maj != min_major:
+		return maj > min_major
+	if mn != min_minor:
+		return mn > min_minor
+	return pat >= min_patch
+
+
 func _parse_project_godot() -> Dictionary:
 	var out: Dictionary = {}
 	var f: FileAccess = FileAccess.open("res://project.godot", FileAccess.READ)
@@ -337,7 +353,7 @@ func _run_all() -> void:
 
 	_check(
 		"Check 1a: project.godot version >= 0.1.28/0.2.x & BootSplash.tscn pure-2D subtitle parity",
-		(cfg_ver == "0.2.24" or cfg_ver == "0.2.23" or cfg_ver == "0.2.22" or cfg_ver == "0.2.21" or cfg_ver == "0.2.20" or cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0") and splash_pure_2d and splash_sub_ok,
+		_is_semver_at_least(cfg_ver, 0, 1, 28) and splash_pure_2d and splash_sub_ok,
 		"ver=%s pure2d=%s subtitle='%s'" % [cfg_ver, str(splash_pure_2d), splash_sub_txt]
 	)
 
@@ -1134,9 +1150,10 @@ func _run_all() -> void:
 
 	var tel_vis_ok: bool = telemetry_overlay.visible
 	var tel_script: Script = telemetry_overlay.get_script() as Script
-	var tel_src: String = tel_script.source_code if tel_script != null else ""
+	var tel_consts: Dictionary = tel_script.get_script_constant_map() if tel_script != null else {}
 	tel_script = null
-	var tel_has_esc_pill: bool = tel_src.contains("\"ESC\"")
+	var flag_names_v: Variant = tel_consts.get("FLAG_NAMES", [])
+	var tel_has_esc_pill: bool = (flag_names_v is Array and (flag_names_v as Array).has("ESC"))
 	var tel_esc_state: Variant = telemetry_overlay.get("_esc_active")
 	var tel_esc_active_ok: bool = (typeof(tel_esc_state) == TYPE_BOOL and bool(tel_esc_state) == true)
 

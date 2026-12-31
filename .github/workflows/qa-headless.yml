@@ -36,7 +36,7 @@ jobs:
       - name: Verify Official Primary Bus Asset & Staging Hygiene (vn_bluesky_45)
         run: python3 tools/pipeline/verify_bus_asset.py
 
-      - name: Verify World VN Photorealistic & TOE3 Asset Kit (76 World VN + 3 Auto Atlas PBRs, 240 World VN + 7 Smooth LOD0 Base Traffic GLBs, Rev 6.6)
+      - name: Verify World VN Photorealistic & TOE3 Asset Kit (Rev 6.6)
         run: python3 tools/blender/world_vn/verify_world_vn_assets.py
 
       - name: Validate Asset-Only DLC Pack Builder
@@ -62,8 +62,9 @@ jobs:
             python3 tools/ci/run_tests.py --tier changed --dry-run
           fi
 
-  domain-suites:
+  domain-suites-pr:
     needs: fast-gates-and-smoke
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository (full history for PR diff impact mapping)
@@ -86,9 +87,35 @@ jobs:
         run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
 
       - name: Run Impact-Mapped Domain Suites (Pull Request)
-        if: github.event_name == 'pull_request'
         run: python3 tools/ci/run_tests.py --tier changed --base-ref "origin/${{ github.base_ref }}" --godot-bin /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
 
-      - name: Run Full Domain & Audit Suites [40/40] incl. test_seg04_km03_deochuoi.gd (Main Push / Release Tag)
-        if: github.event_name != 'pull_request'
-        run: python3 tools/ci/run_tests.py --tier all --godot-bin /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+  domain-suites-full:
+    needs: fast-gates-and-smoke
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Godot 4.7.2 Linux Headless
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+
+      - name: Import Godot Project Headless
+        run: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import --quit
+
+      - name: Run Full Domain & Audit Suites (Sharded 4x Parallel)
+        run: python3 tools/ci/run_tests.py --tier all --shard ${{ matrix.shard }}/4 --godot-bin /tmp/godot/Godot_v4.7.2-stable_linux.x86_64

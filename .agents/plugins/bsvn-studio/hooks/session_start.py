@@ -5,6 +5,7 @@ Emits strict camelCase protojson matching Antigravity SessionStart contract.
 Always exits 0 so a broken environment never blocks conversation startup.
 """
 
+import fnmatch
 import json
 import os
 import re
@@ -52,19 +53,56 @@ def _read_git_summary() -> str:
             text=True,
             timeout=3,
         ).splitlines()
-        dirty = f"{len(status)} uncommitted change(s)" if status else "clean"
-        return f"branch={branch or 'detached'}@{sha} ({dirty})"
+        dirty = f"{len(status)} dirty" if status else "clean"
+        return f"{branch or 'detached'}@{sha} ({dirty})"
     except Exception:
-        return "git=uninitialized"
+        return "git=uninit"
+
+
+def _read_export_exclude_filters() -> list:
+    ep_path = os.path.join(REPO_ROOT, "export_presets.cfg")
+    preset_filters = []
+    if not os.path.isfile(ep_path):
+        return preset_filters
+    try:
+        with open(ep_path, "r", encoding="utf-8") as f:
+            for raw_ln in f:
+                m = re.match(r'^exclude_filter="([^"]*)"$', raw_ln.strip())
+                if not m:
+                    continue
+                pats = [
+                    p.strip().replace("\\", "/").lower()
+                    for p in m.group(1).split(",")
+                    if p.strip()
+                ]
+                preset_filters.append(pats)
+    except OSError:
+        return []
+    return preset_filters
+
+
+def _is_dlc_offloaded_asset(rel_fp_lower: str, preset_filters: list) -> bool:
+    if not preset_filters:
+        return False
+    return all(
+        any(fnmatch.fnmatchcase(rel_fp_lower, pat) for pat in pats)
+        for pats in preset_filters
+    )
 
 
 def _measure_mobile_size_status() -> str:
     assets_dir = os.path.join(REPO_ROOT, "assets")
+    preset_filters = _read_export_exclude_filters()
     exported_bytes = 0
     if os.path.isdir(assets_dir):
         for root, dirs, files in os.walk(assets_dir):
             rel_root = os.path.relpath(root, REPO_ROOT).replace("\\", "/").lower()
-            if rel_root.startswith("assets/packs") or rel_root.startswith("assets/models/buses/staging"):
+            if (
+                rel_root == "assets/packs"
+                or rel_root.startswith("assets/packs/")
+                or rel_root == "assets/models/buses/staging"
+                or rel_root.startswith("assets/models/buses/staging/")
+            ):
                 dirs[:] = []
                 continue
             dirs[:] = [
@@ -74,7 +112,10 @@ def _measure_mobile_size_status() -> str:
                 and not (rel_root == "assets/models/buses" and d.lower() == "staging")
             ]
             for fn in files:
-                if fn.endswith(".import"):
+                if fn.endswith(".import") or fn == ".gdignore":
+                    continue
+                rel_fp_lower = f"{rel_root}/{fn.lower()}"
+                if _is_dlc_offloaded_asset(rel_fp_lower, preset_filters):
                     continue
                 try:
                     exported_bytes += os.path.getsize(os.path.join(root, fn))
@@ -104,8 +145,78 @@ def _measure_mobile_size_status() -> str:
     else:
         tier = "GREEN"
 
-    ipa_part = f", last_ipa={ipa_mb:.1f}MB" if ipa_mb is not None else ""
-    return f"assets={assets_mb:.1f}MB{ipa_part} [DLC_TIER={tier} <150MB]"
+    ipa_part = f", ipa={ipa_mb:.1f}MB" if ipa_mb is not None else ""
+    return f"base_assets={assets_mb:.1f}MB{ipa_part} [DLC_TIER={tier} <150MB]"
+
+
+def _read_game_constants_summary() -> str:
+    gc_path = os.path.join(REPO_ROOT, "core", "GameConstants.gd")
+    rev = "6.6"
+    target_vram = 260.0
+    max_vram = 300.0
+    target_prims = 335000
+    target_dc = 305
+    if os.path.isfile(gc_path):
+        try:
+            with open(gc_path, "r", encoding="utf-8") as f:
+                text = f.read()
+            m_rev = re.search(
+                r'const\s+MAP_STANDARD_REV\s*:\s*String\s*=\s*"([^"]+)"', text
+            )
+            if m_rev:
+                rev = m_rev.group(1)
+            m_tv = re.search(
+                r"const\s+TARGET_VRAM_720P_MEDIUM_MB\s*:\s*float\s*=\s*([0-9.]+)", text
+            )
+            if m_tv:
+                target_vram = float(m_tv.group(1))
+            m_mv = re.search(
+                r"const\s+MAX_VRAM_720P_WORLD_V2_MB\s*:\s*float\s*=\s*([0-9.]+)", text
+            )
+            if m_mv:
+                max_vram = float(m_mv.group(1))
+            m_tp = re.search(
+                r"const\s+TARGET_PRIMITIVES_1P_SEG01_MEDIUM\s*:\s*int\s*=\s*([0-9]+)",
+                text,
+            )
+            if m_tp:
+                target_prims = int(m_tp.group(1))
+            m_dc = re.search(
+                r"const\s+TARGET_DRAW_CALLS_SEG01_MEDIUM\s*:\s*int\s*=\s*([0-9]+)",
+                text,
+            )
+            if m_dc:
+                target_dc = int(m_dc.group(1))
+        except Exception:
+            pass
+    prims_k = target_prims // 1000
+    return (
+        f"Rev {rev} (med<={target_dc}DC/{prims_k}k/{target_vram:.0f}MB,"
+        f" max {max_vram:.0f}MB)"
+    )
+
+
+def _measure_staging_mb() -> str:
+    staging_dir = os.path.join(REPO_ROOT, "_staging")
+    if not os.path.isdir(staging_dir):
+        return ""
+    total_bytes = 0
+    try:
+        for root, _dirs, files in os.walk(staging_dir):
+            for fn in files:
+                try:
+                    total_bytes += os.path.getsize(os.path.join(root, fn))
+                except OSError:
+                    pass
+    except OSError:
+        return ""
+    staging_mb = total_bytes / (1024.0 * 1024.0)
+    if staging_mb > 800.0:
+        return (
+            f" | STAGING_WARN={staging_mb:.0f}MB"
+            " (>800MB -> run tools/studio/cleanup_staging.py)"
+        )
+    return ""
 
 
 def _read_next_milestone() -> str:
@@ -122,18 +233,21 @@ def _read_next_milestone() -> str:
                     continue
                 if in_ready and s.startswith("## "):
                     break
-                if in_ready and s.startswith("- "):
+                if in_ready and re.match(r"^(?:[-*]|\d+\.)\s+", s):
                     m = re.search(r"`(BSVN-[A-Za-z0-9-]+)`\s*\(`(v[0-9.]+)`\)", s)
                     if m:
                         return f" | next={m.group(1)} ({m.group(2)})"
-                    return f" | next={s[2:72]}"
+                    item = re.sub(r"^(?:[-*]|\d+\.)\s+", "", s)
+                    return f" | next={item[:60]}"
     except OSError:
         pass
     return ""
 
 
 def _read_map_stage_status() -> str:
-    mf = os.path.join(REPO_ROOT, "data", "routes", "rt01_saigon_dalat", "route_manifest.json")
+    mf = os.path.join(
+        REPO_ROOT, "data", "routes", "rt01_saigon_dalat", "route_manifest.json"
+    )
     if not os.path.isfile(mf):
         return ""
     try:
@@ -141,9 +255,13 @@ def _read_map_stage_status() -> str:
             data = json.load(f)
         km = float(data.get("total_length_m", 0.0)) / 1000.0
         secs = data.get("sectors") or []
-        co = secs[-1].get("connector_out", {}) if secs and isinstance(secs[-1], dict) else {}
+        co = (
+            secs[-1].get("connector_out", {})
+            if secs and isinstance(secs[-1], dict)
+            else {}
+        )
         s_out = float(co.get("s_m", km * 1000.0))
-        return f" | map=rt01_saigon_dalat {km:.2f}km (connector_out s={s_out:.0f}m)"
+        return f" | rt01 {km:.2f}km (s={s_out:.0f}m)"
     except Exception:
         return ""
 
@@ -162,26 +280,23 @@ def main() -> int:
         os.path.normcase(os.path.normpath(str(w))) == norm_repo for w in workspaces
     )
     if workspaces and not in_repo:
-        ws_note = f" Warning: active workspace differs from {REPO_ROOT}."
+        ws_note = f" Warn: workspace != {REPO_ROOT}."
 
     version = _read_version()
     git_info = _read_git_summary()
     size_info = _measure_mobile_size_status()
     map_info = _read_map_stage_status()
     next_info = _read_next_milestone()
+    gc_info = _read_game_constants_summary()
+    staging_warn = _measure_staging_mb()
+
     msg = (
-        f"[Bus Simulator Viet Nam Studio active] repo={REPO_ROOT} | version={version} | {git_info} | "
-        f"{size_info}{map_info}{next_info}.{ws_note} "
-        "Fast-Boot (ADR-0007 + ADR-0008 Rev 6.0): read docs/studio/PROJECT_STATE.md + docs/studio/ARCHITECTURE_MAP.md + "
-        "docs/studio/MAP_PRODUCTION_STANDARD.md + AGENTS.md first (<15 KB each), then SPRINT_BOARD.md, BUG_LEDGER.md, "
-        "and relevant docs/studio/contracts/*.md. For ANY v0.2.x map km task, load skill `vietnam-map-production`! "
-        "Sharded 3-Phase Waves up to 12 parallel subagents (disjoint Write Whitelists, model=inherit, post-wave git-diff check); "
-        "Single Blender MCP lock belongs to art-blender-lead. "
-        "Hard budgets: Base IPA/APK < 150 MB (Green<100 / Amber 100-124 / Red>=125 DLC .pck offload, asset-only <1.8 GB), "
-        "GDScript <=500/800 lines, Draw Calls < 350, Map v2 1P Prims <= 330k / VRAM <= 230 MB, 0 city_blocks, "
-        "traffic lights STRICTLY BEFORE intersections, Stage 3+ 0 political/flags & 0 real brands (natural original VN names only), "
-        "Stage A Fishbone >=25-30+ Street View + z18/z19 Metric Orthophoto + Overture/OSM footprints + Vertical Profile Lock + survey_evidence SHA-256 hard-gated by pre_tool_guard & static_audit (TOE3 70-80% reuse + Mobile-Only .pck), "
-        "0-Emoji Gate, 0 leaks, 3-Pillar Read-Only QA sign-off, always invoke Godot via tools/ci/run_godot_guarded.ps1."
+        f"[Bus Simulator Viet Nam Studio active] v{version} | {git_info} | "
+        f"{size_info}{map_info}{next_info}{staging_warn}.{ws_note} "
+        f"ADR-0008 {gc_info} (SSOT: core/GameConstants.gd + MAP_PRODUCTION_STANDARD.md). "
+        "Tier-1 Boot: docs/studio/{PROJECT_STATE.md,ARCHITECTURE_MAP.md,MAP_PRODUCTION_STANDARD.md}; "
+        "Tier-2 on demand. Map km -> load skill vietnam-map-production (Stage A survey_evidence gated). "
+        "0-Emoji, run_godot_guarded.ps1, 3-Pillar Read-Only QA."
     )
     out = {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
     sys.stdout.write(json.dumps(out, ensure_ascii=True))

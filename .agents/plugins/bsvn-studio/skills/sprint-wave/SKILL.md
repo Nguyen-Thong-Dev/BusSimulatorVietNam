@@ -8,12 +8,12 @@ description: >-
   multi-file features, modular refactors, or bug-fix waves.
 ---
 
-# Sprint & Sharded 3-Phase Parallel Wave Orchestration SOP (`ADR-0007`)
+# Sprint & Sharded 3-Phase Parallel Wave Orchestration SOP (`ADR-0007` + `ADR-0008 Rev 6.6`)
 
 Run this SOP as **Executive Producer & Chief Architect** to split large tasks across up to **12 concurrent subagents** cleanly, fast, and conflict-free.
 
 ## Phase 0: Contract Freeze & Module Partitioning (Before Any Worker Edits)
-1. Verify alignment with `ADR-0001` (Core-First) & `ADR-0007` (Domain-Modular Thin Facades `<= 400` L, submodules `<= 500` soft / `<= 800` hard lines) and update `docs/studio/SPRINT_BOARD.md`.
+1. Verify alignment with `ADR-0001` (Core-First), `ADR-0007` (Domain-Modular Thin Facades `<= 400` L incl. `scenes/Main.gd <= GameConstants.MAIN_FACADE_MAX_LINES`, submodules `<= 500` soft / `<= 800` hard lines), `core/GameConstants.gd` (sole numeric SSOT for `MAP_STANDARD_REV` and mobile budgets), and `docs/studio/MAP_PRODUCTION_STANDARD.md`, then update `docs/studio/SPRINT_BOARD.md`.
 2. Update the relevant domain contract under `docs/studio/contracts/*.md` (and `core/EventBus.gd` / `core/GameConstants.gd` via `eng-platform-devops`) **BEFORE** launching parallel workers.
 3. If introducing a major architectural rule, add an ADR in `docs/studio/DECISIONS/NNNN-title.md` and update `docs/studio/DECISIONS/README.md`.
 4. If new 3D bus/interior/prop/traffic GLBs are required, run `art-blender-lead` **first** (or in a dedicated non-overlapping asset step) so engineers bind to verified GLBs, pivots, sockets, and UV templates. Only **1** worker may hold the Blender MCP lock at a time.
@@ -26,7 +26,7 @@ Run this SOP as **Executive Producer & Chief Architect** to split large tasks ac
 5. **Mandatory Worker Brief & Handoff Format:** Every worker brief must specify:
    - Exact Write Whitelist (and explicit "do not touch" Thin Facade / neighbor files).
    - Target line-count budget (`<= 500` soft / `<= 800` hard lines for new/refactored `.gd` files).
-   - Relevant `docs/studio/contracts/*.md` and `BUG_LEDGER.md` invariants.
+   - Relevant `core/GameConstants.gd`, `docs/studio/contracts/*.md`, `docs/studio/MAP_PRODUCTION_STANDARD.md`, and `BUG_LEDGER.md` invariants.
    - Required structured handoff: `status`, `files_changed` (must be subset of Write Whitelist), `line_counts`, `checks_run`, `summary`, `notes_or_blockers`.
 6. **Dispatch & Watchdog (`ADR-0003`):**
    - For repeatable/large sharded waves (3-12 workers): prefer `tools/studio/workflows/wave_dispatch.py` via `run_workflow` (automatically enforces disjoint Write Whitelists, Single Blender MCP lock, AND runs post-wave `git diff --name-only` Whitelist Verification).
@@ -36,7 +36,7 @@ Run this SOP as **Executive Producer & Chief Architect** to split large tasks ac
 
 ## Phase 2: Thin Facade Integration, Post-Wave Whitelist Audit & Exit
 1. **Post-Wave Whitelist Audit:** Inspect `git status --short` and `git diff --name-only` against the union of Wave Write Whitelists. Immediately revert or reconcile any unauthorized out-of-scope edits before integration.
-2. **Thin Facade Integration Glue:** Wire the newly completed parallel submodules into the Thin Facades (`BusController.gd`, `DrivingHUD.gd`, `RoadBuilder.gd`, `MainMenu.gd`, `SettingsModal.gd`, `VehiclePhysics.gd`, `BootSplash.gd`, keeping each Facade `< 400` L) in a single focused integration pass.
-3. Run `python tools/ci/static_audit.py` (verifies 0-Emoji, 3-Tier Size Traffic Light, GDScript 500/800 line cap, Context Freshness, VI/EN parity) and guarded Godot tests via `tools/ci/run_godot_guarded.ps1` (`-ProjectPath`, `-TimeoutSec`, `-GodotArgs @(...)`, `NotificationTimeoutSeconds`).
+2. **Thin Facade Integration Glue:** Wire the newly completed parallel submodules into the Thin Facades (`Main.gd`, `BusController.gd`, `DrivingHUD.gd`, `RoadBuilder.gd`, `MainMenu.gd`, `SettingsModal.gd`, `VehiclePhysics.gd`, `BootSplash.gd`, `CameraRig.gd`, keeping each Facade `< 400` L) in a single focused integration pass.
+3. Run `python -B tools/ci/static_audit.py` (verifies 0-Emoji, 3-Tier Size Traffic Light, GDScript 400/500/800 line caps, Context Freshness, Rule Consistency, VI/EN parity) and guarded Godot tests via `tools/ci/run_tests.py --shard` / `tools/ci/run_godot_guarded.ps1` (`-ProjectPath`, `-TimeoutSec`, `-GodotArgs @(...)`, `NotificationTimeoutSeconds`).
 4. Route post-QA bug fixes back to the **exact owning department** via `send_message`.
 5. Move completed tickets on `docs/studio/SPRINT_BOARD.md` to `In QA` and hand off to `release-gate-qa`.

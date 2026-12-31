@@ -703,6 +703,30 @@ def _parse_files_arg(raw_files) -> list:
     return out
 
 
+def parse_shard_spec(raw: str) -> tuple:
+    """Parse '--shard I/N' (1-indexed, 1 <= I <= N). Returns (shard_index, shard_total)."""
+    spec = (raw or "").strip()
+    m = re.match(r"^(\d+)\s*/\s*(\d+)$", spec)
+    if not m:
+        raise ValueError(f"Expected shard format 'I/N' (e.g. 1/4), got {raw!r}")
+    shard_index = int(m.group(1))
+    shard_total = int(m.group(2))
+    if shard_total < 1 or shard_index < 1 or shard_index > shard_total:
+        raise ValueError(
+            f"Shard index out of range: {shard_index}/{shard_total} (requires 1 <= I <= N, N >= 1)"
+        )
+    return shard_index, shard_total
+
+
+def shard_suites(suites: list, shard_index: int, shard_total: int) -> list:
+    """Partition suites across shard_total shards using balanced round-robin (1-indexed)."""
+    if shard_total < 1 or shard_index < 1 or shard_index > shard_total:
+        raise ValueError(
+            f"Invalid shard slice {shard_index}/{shard_total} (requires 1 <= shard_index <= shard_total)"
+        )
+    return [s for i, s in enumerate(suites) if (i % shard_total) == (shard_index - 1)]
+
+
 def parse_args(argv: list) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Tiered Godot 4.7.2 Headless CI Test Runner for Bus Simulator Viet Nam."
@@ -723,6 +747,11 @@ def parse_args(argv: list) -> argparse.Namespace:
         nargs="*",
         default=None,
         help="Explicit changed-file list (space or comma separated) for deterministic --tier changed runs",
+    )
+    parser.add_argument(
+        "--shard",
+        default="",
+        help="Optional parallel CI shard slice 'I/N' (1-indexed, e.g. 1/4..4/4)",
     )
     parser.add_argument(
         "--dry-run",
@@ -754,6 +783,17 @@ def main(argv: list = None) -> int:
         print(f"[FAIL] --timeout-sec must be > 0 (got {args.timeout_sec})", file=sys.stderr)
         return 2
 
+    shard_index = 1
+    shard_total = 1
+    shard_label = ""
+    if args.shard:
+        try:
+            shard_index, shard_total = parse_shard_spec(args.shard)
+        except ValueError as exc:
+            print(f"[FAIL] Invalid --shard: {exc}", file=sys.stderr)
+            return 2
+        shard_label = f"{shard_index}/{shard_total}"
+
     explicit_files = _parse_files_arg(args.files)
     plan = select_suites(
         tier=args.tier,
@@ -761,7 +801,8 @@ def main(argv: list = None) -> int:
         explicit_files=explicit_files,
         repo_root=REPO_ROOT,
     )
-    suites = plan["suites"]
+    all_selected = plan["suites"]
+    suites = shard_suites(all_selected, shard_index, shard_total) if args.shard else list(all_selected)
 
     if args.dry_run:
         payload = {
@@ -770,25 +811,52 @@ def main(argv: list = None) -> int:
             "base_ref": plan["base_ref"],
             "changed_files": plan["changed_files"],
             "reasons": plan["reasons"],
+            "shard": shard_label,
+            "shard_index": shard_index,
+            "shard_total": shard_total,
+            "total_suite_count": len(all_selected),
             "suite_count": len(suites),
             "suites": suites,
         }
         if args.json:
             print(json.dumps(payload, indent=2))
         else:
+            shard_part = f" shard={shard_label} (total={len(all_selected)})" if shard_label else ""
             print(
-                f"[DRY-RUN] tier={plan['tier']} base_ref={plan['base_ref'] or 'n/a'} "
+                f"[DRY-RUN] tier={plan['tier']} base_ref={plan['base_ref'] or 'n/a'}{shard_part} "
                 f"selected={len(suites)} suite(s)"
             )
             for idx, s in enumerate(suites, 1):
                 lbl = SUITE_LABELS.get(s, s)
                 print(f"  [{idx}/{len(suites)}] {s} -- {lbl}")
-            print(f"SUMMARY: dry_run=true tier={plan['tier']} suites={len(suites)}")
+            sum_shard = f" shard={shard_label}" if shard_label else ""
+            print(f"SUMMARY: dry_run=true tier={plan['tier']}{sum_shard} suites={len(suites)}")
         return 0
 
-    if not suites:
+    if not all_selected:
         print(f"[FAIL] No test suites found for tier '{plan['tier']}'.")
         return 1
+
+    if not suites and shard_label:
+        if args.json:
+            print(json.dumps({
+                "dry_run": False,
+                "tier": plan["tier"],
+                "base_ref": plan["base_ref"],
+                "shard": shard_label,
+                "shard_index": shard_index,
+                "shard_total": shard_total,
+                "total_suite_count": len(all_selected),
+                "suite_count": 0,
+                "passed": 0,
+                "failed": 0,
+                "elapsed_sec": 0.0,
+                "results": [],
+            }, indent=2))
+        else:
+            print(f"[PASS] Shard {shard_label} has 0 assigned suites (total={len(all_selected)}); nothing to run.")
+            print(f"SUMMARY: tier={plan['tier']} shard={shard_label} passed=0/0 failed=0 elapsed=0.00s")
+        return 0
 
     t_start = time.monotonic()
     results = []
@@ -796,8 +864,9 @@ def main(argv: list = None) -> int:
     failed = 0
 
     if not args.json:
+        shard_part = f", shard={shard_label} of {len(all_selected)}" if shard_label else ""
         print(
-            f"[RUNNER] Executing tier={plan['tier']} ({len(suites)} suite(s), "
+            f"[RUNNER] Executing tier={plan['tier']} ({len(suites)} suite(s){shard_part}, "
             f"timeout={args.timeout_sec}s)"
         )
 
@@ -835,6 +904,10 @@ def main(argv: list = None) -> int:
             "dry_run": False,
             "tier": plan["tier"],
             "base_ref": plan["base_ref"],
+            "shard": shard_label,
+            "shard_index": shard_index,
+            "shard_total": shard_total,
+            "total_suite_count": len(all_selected),
             "suite_count": len(suites),
             "passed": passed,
             "failed": failed,
@@ -842,8 +915,9 @@ def main(argv: list = None) -> int:
             "results": results,
         }, indent=2))
     else:
+        sum_shard = f" shard={shard_label}" if shard_label else ""
         print(
-            f"\nSUMMARY: tier={plan['tier']} passed={passed}/{len(suites)} "
+            f"\nSUMMARY: tier={plan['tier']}{sum_shard} passed={passed}/{len(suites)} "
             f"failed={failed} elapsed={total_elapsed:.2f}s"
         )
     return 0 if failed == 0 else 1

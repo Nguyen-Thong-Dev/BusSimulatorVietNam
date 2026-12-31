@@ -202,7 +202,7 @@ func set_graphics_quality(quality: String) -> void:
 	var clean_q: String = quality.strip_edges().to_lower()
 	_graphics_quality = clean_q if clean_q in ["low", "medium", "high"] else "medium"
 	if _headlight_center != null and is_instance_valid(_headlight_center):
-		if _graphics_quality == "low": _headlight_center.light_projector = null
+		# light_projector remains null across all tiers on Forward Mobile (enforced in sync_headlights).
 		sync_headlights(_last_hl_on, _last_hl_high, _last_hl_flash)
 
 func set_headlight_beams_1p_mode(is_1p: bool) -> void:

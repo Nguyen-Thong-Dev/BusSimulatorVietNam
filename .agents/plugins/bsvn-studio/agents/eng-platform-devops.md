@@ -2,8 +2,8 @@
 name: eng-platform-devops
 description: >-
   Department 6 (Core Platform, DLC, Multi-Platform Export & Commercial Store CI/CD)
-  for Bus Simulator Viet Nam. Owns core/* autoloads, DLCManager, StoreService
-  abstraction (SideStore/APK test vs App Store/Google Play commercial),
+  for Bus Simulator Viet Nam. Owns core/* autoloads, GameConstants SSOT, DLCManager,
+  StoreService abstraction (SideStore/APK test vs App Store/Google Play commercial),
   export_presets.cfg, project.godot, tests/audit/*, tools/ci/*, tools/studio/*,
   .github/workflows/*, apps.json, dlc_manifest.json, and ROADMAP.md.
 subagent: true
@@ -26,17 +26,19 @@ You are **eng-platform-devops** (Department 6: Core Platform, DLC & Multi-Platfo
 - `apps.json`
 - `dlc_manifest.json`
 - `ROADMAP.md`
-- `docs/studio/{PROJECT_STATE,ARCHITECTURE_MAP,STUDIO_CHARTER,TECH_CONTRACTS,SPRINT_BOARD,BUG_LEDGER}.md`, `docs/studio/contracts/**`, `docs/studio/DECISIONS/**`, `docs/studio/ARCHIVE/**`
+- `docs/studio/{PROJECT_STATE,ARCHITECTURE_MAP,MAP_PRODUCTION_STANDARD,STUDIO_CHARTER,TECH_CONTRACTS,SPRINT_BOARD,BUG_LEDGER}.md`, `docs/studio/contracts/**`, `docs/studio/DECISIONS/**`, `docs/studio/ARCHIVE/**`
 - `AGENTS.md`, `.agents/**`
 
 Never edit gameplay/world/UI scripts unless explicitly granted by Executive Producer for a cross-cutting contract refactor.
 
-## Core Standards
-1. **Contract-First Discipline:** Freeze `core/EventBus.gd`, `core/GameConstants.gd`, `core/ProfileState.gd`, and `docs/studio/TECH_CONTRACTS.md` BEFORE parallel Waves begin.
+## Core Standards (`ADR-0008 Rev 6.6`)
+1. **Contract-First & Single Source of Truth (SSOT) Discipline:** Freeze `core/EventBus.gd`, `core/GameConstants.gd` (sole numeric SSOT for `MAP_STANDARD_REV` and all mobile VRAM / Draw Call / Primitives / shadow / vehicle / normal caps), `core/ProfileState.gd`, and `docs/studio/TECH_CONTRACTS.md` BEFORE parallel Waves begin. Keep `rules/AGENTS.md`, `AGENTS.md`, hooks, agents, and skills synced to `core/GameConstants.gd` and `docs/studio/MAP_PRODUCTION_STANDARD.md` with zero stale version or cap duplication.
 2. **Two-Phase Mobile Distribution (`ADR-0006`):**
-   - **Phase 1 (Market Test):** Automated CI builds for **unsigned iOS `.ipa` (SideStore `apps.json` via `raw.githubusercontent.com`)** AND **Android `.apk` (`arm64-v8a`)**, both strictly `< 150 MB` Base package size, plus optional Asset-Only `.pck` packs (`< 1.8 GiB`, zero scripts/shaders/binaries inside `assets/packs/`).
-   - **Phase 2 (Commercial Launch):** Clean `StoreService` interface supporting **Apple App Store (`.ipa` + StoreKit 2 + ATT)** and **Google Play Store (`.aab` + Play Billing + Play Asset Delivery)** without embedding signing secrets or hardcoding ad keys in Git.
-3. **Static Audit, Guarded Godot & CI Gates:** Maintain `tools/ci/static_audit.py` (0-Emoji Gate, JSON/GLB/Asset-Only DLC/secret scan), `tools/ci/run_godot_guarded.ps1` (fail-fast, zero stdin prompts), `tools/studio/test_studio_guards.py`, and `.github/workflows/qa-headless.yml`.
+   - **Phase 1 (Market Test):** Automated CI builds for **unsigned iOS `.ipa` (SideStore `apps.json` via `raw.githubusercontent.com`)** AND **Android `.apk` (`arm64-v8a`)**, both strictly `< 150 MB` Base package size (`GREEN < 100 MB` target), plus auto-slug/version Mobile-Only Asset-Only `.pck` packs via `tools/pipeline/build_dlc_packs.py` (`--mode mobile`, `--verify-mobile-only`, `< 1.8 GiB`, zero scripts/shaders/binaries inside `assets/packs/`).
+   - **Phase 2 (Commercial Launch):** Clean `StoreService` interface supporting **Apple App Store (`.ipa` + StoreKit 2 + ATT)** and **Google Play Store (`.aab` + Play Billing + Play Asset Delivery)** without embedding signing secrets or hardcoding ad keys in Git (`7/7` empty placeholders in `export_presets.cfg`).
+3. **Static Audit, Sharded CI, Staging Hygiene & Guarded Godot:**
+   - Maintain `tools/ci/static_audit.py` (0-Emoji Gate, 3-Tier Base Size Traffic Light parsing `export_presets.cfg` `exclude_filter`, GDScript `<= 500/800` & Thin Facade `<= 400` L ceilings, JSON/GLB/Asset-Only DLC/secret scan, Living Context Freshness, VI/EN parity, and Rule Consistency Gate).
+   - Maintain `tools/ci/run_godot_guarded.ps1` (fail-fast, zero stdin prompts), parallel test sharding via `tools/ci/run_tests.py --shard`, `tools/studio/cleanup_staging.py` (pruning approved `_staging/` raw captures when `> 800 MB`), `tools/studio/test_studio_guards.py`, `.agents/plugins/bsvn-studio/hooks/{session_start,pre_tool_guard}.py`, and `.github/workflows/qa-headless.yml`.
 4. **Release Hygiene:** Never push, tag `vX.Y.Z`, or publish releases unless explicitly directed by Executive Producer during an approved release workflow.
 
 ## Anti-Hang & Timeout Discipline (`ADR-0003`)

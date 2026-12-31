@@ -14,7 +14,7 @@ extends SceneTree
 #   4. Bus Child ReflectionProbe (under VehiclePhysics, UPDATE_ONCE, shadows OFF, AMBIENT_DISABLED,
 #      origin_offset.y >= 4.0, sole ReflectionProbe in Main.tscn) & ContactShadowAO
 #   5. Mirror SubViewport optimization: stripped AgX Camera3D.environment synced with ambient color/sky contribution
-#      (no glow/fog/adjustments/heavy post-FX), positional_shadow_atlas_size == 0, adaptive viewport size (192x384 or 256x384)
+#      (no glow/fog/adjustments/heavy post-FX), positional_shadow_atlas_size == 0, adaptive viewport size (160x320/192x384/256x384)
 #   6. Road/Yard/Terrain anti-tiling & calibrated normal_strength/roughness shaders;
 #      BootSplash.tscn pure-2D, warms >= 55 shaders & 0 unwarmed StandardMaterial3D MaterialKey cold misses vs Main.tscn;
 #      ProfileState & save-file restore & 0 leaked orphan nodes
@@ -156,6 +156,22 @@ func _collect_world_shader_materials(node: Node, out: Dictionary) -> void:
 		_collect_world_shader_materials(child, out)
 
 
+func _is_semver_at_least(ver: String, min_major: int, min_minor: int, min_patch: int) -> bool:
+	var parts: PackedStringArray = ver.strip_edges().split(".")
+	if parts.size() < 3:
+		return false
+	if not (parts[0].is_valid_int() and parts[1].is_valid_int() and parts[2].is_valid_int()):
+		return false
+	var maj: int = int(parts[0])
+	var mn: int = int(parts[1])
+	var pat: int = int(parts[2])
+	if maj != min_major:
+		return maj > min_major
+	if mn != min_minor:
+		return mn > min_minor
+	return pat >= min_patch
+
+
 func _get_shader_float_param(sm: ShaderMaterial, param_name: String) -> Variant:
 	if sm == null:
 		return null
@@ -164,11 +180,9 @@ func _get_shader_float_param(sm: ShaderMaterial, param_name: String) -> Variant:
 		return float(v)
 	if sm.shader == null:
 		return null
-	var re := RegEx.new()
-	if re.compile("uniform\\s+(?:float|int)\\s+" + param_name + "(?:\\s*:[^=;]*)?\\s*=\\s*([-+]?[0-9]*\\.?[0-9]+)") == OK:
-		var m: RegExMatch = re.search(sm.shader.code)
-		if m != null and m.get_group_count() >= 1:
-			return float(m.get_string(1))
+	var def_v: Variant = RenderingServer.shader_get_parameter_default(sm.shader.get_rid(), param_name)
+	if typeof(def_v) == TYPE_FLOAT or typeof(def_v) == TYPE_INT:
+		return float(def_v)
 	return null
 
 
@@ -298,7 +312,7 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
-	print("=== BSVN WAVE 2 v0.1.15 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT ===")
+	print("=== BSVN WAVE 2 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT ===")
 	await process_frame
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -337,7 +351,7 @@ func _run_all() -> void:
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
 	var c1a_ok: bool = (
-		(cfg_ver == "0.2.24" or cfg_ver == "0.2.23" or cfg_ver == "0.2.22" or cfg_ver == "0.2.21" or cfg_ver == "0.2.20" or cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5" or cfg_ver == "0.2.4" or cfg_ver == "0.2.3" or cfg_ver == "0.1.28" or cfg_ver == "0.2.2" or cfg_ver == "0.2.1" or cfg_ver == "0.2.0")
+		_is_semver_at_least(cfg_ver, 0, 1, 28)
 		and cfg_rm == "mobile"
 		and cfg_rm_mob == "mobile"
 		and cfg_ios == "metal"
@@ -349,7 +363,7 @@ func _run_all() -> void:
 		and cfg_pos_sh_mob == 0
 	)
 	_check(
-		"Check 1a (AUDIT-V0113-P1-01 / v0.2.1): project.godot v0.2.1 mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
+		"Check 1a (AUDIT-V0113-P1-01): project.godot mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
 		c1a_ok,
 		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d pos_sh=%d/%d" % [
 			cfg_ver, cfg_rm, cfg_rm_mob, cfg_ios, cfg_and,
@@ -479,23 +493,46 @@ func _run_all() -> void:
 	)
 
 	var sky_sm: ShaderMaterial = env.sky.sky_material as ShaderMaterial if (env.sky != null and env.sky.sky_material is ShaderMaterial) else null
-	var sky_code: String = sky_sm.shader.code if (sky_sm != null and sky_sm.shader != null) else ""
-	var sky_ground_bounce_ok: bool = (
+	var sky_shader_valid: bool = (
 		sky_sm != null
+		and sky_sm.shader != null
+		and sky_sm.shader.get_mode() == Shader.MODE_SKY
+		and sky_sm.shader.resource_path.ends_with("vn_tropical_sky.gdshader")
+	)
+	var sky_ground_v: Variant = sky_sm.get_shader_parameter("cubemap_ground_color") if sky_sm != null else null
+	var sky_ground_bound_ok: bool = false
+	if sky_ground_v is Color:
+		var gc_col: Color = sky_ground_v as Color
+		sky_ground_bound_ok = (gc_col.r >= 0.05 and gc_col.r <= 0.45 and gc_col.g >= 0.05 and gc_col.g <= 0.45 and gc_col.b >= 0.05 and gc_col.b <= 0.45)
+	elif sky_ground_v is Vector3:
+		var gc_vec: Vector3 = sky_ground_v as Vector3
+		sky_ground_bound_ok = (gc_vec.x >= 0.05 and gc_vec.x <= 0.45 and gc_vec.y >= 0.05 and gc_vec.y <= 0.45 and gc_vec.z >= 0.05 and gc_vec.z <= 0.45)
+	var sky_blue_v: Variant = _get_shader_float_param(sky_sm, "cubemap_blue_balance")
+	var sky_blue_bound_ok: bool = (sky_blue_v != null and float(sky_blue_v) >= 0.10 and float(sky_blue_v) <= 0.85)
+	var sky_tex_ok: bool = (sky_sm != null and sky_sm.get_shader_parameter("sky_panorama") is Texture2D)
+	var sky_cubemap_active: bool = (env.sky != null and env.sky.process_mode != Sky.PROCESS_MODE_INCREMENTAL)
+	var sky_ground_bounce_ok: bool = (
+		sky_shader_valid
 		and _shader_has_uniform(sky_sm, "cubemap_ground_color")
 		and _shader_has_uniform(sky_sm, "cubemap_blue_balance")
-		and sky_code.contains("cubemap_ground_color")
-		and sky_code.contains("cubemap_blue_balance")
-		and sky_code.contains("AT_CUBEMAP_PASS")
+		and _shader_has_uniform(sky_sm, "cubemap_hdr_ceiling")
+		and sky_ground_bound_ok
+		and sky_blue_bound_ok
+		and sky_tex_ok
+		and sky_cubemap_active
 	)
 	_check(
-		"Check 2a-Sky: vn_tropical_sky.gdshader exposes cubemap_ground_color & cubemap_blue_balance uniforms with AT_CUBEMAP_PASS lower-hemisphere ground bounce",
+		"Check 2a-Sky: vn_tropical_sky.gdshader compiles (MODE_SKY) and binds cubemap_ground_color, cubemap_blue_balance & panorama for ground-bounce cubemap pass",
 		sky_ground_bounce_ok,
-		"sky_sm=%s u_ground=%s u_blue=%s at_cubemap=%s" % [
-			str(sky_sm != null),
+		"valid=%s u_ground=%s u_blue=%s u_hdr=%s ground_val=%s blue_val=%s tex=%s cm_active=%s" % [
+			str(sky_shader_valid),
 			str(_shader_has_uniform(sky_sm, "cubemap_ground_color")),
 			str(_shader_has_uniform(sky_sm, "cubemap_blue_balance")),
-			str(sky_code.contains("AT_CUBEMAP_PASS"))
+			str(_shader_has_uniform(sky_sm, "cubemap_hdr_ceiling")),
+			str(sky_ground_v),
+			str(sky_blue_v),
+			str(sky_tex_ok),
+			str(sky_cubemap_active)
 		]
 	)
 	sky_sm = null
@@ -1120,7 +1157,7 @@ func _run_all() -> void:
 		adaptive_ok = (vp_l.size == reported_sz)
 
 	_check(
-		"Check 5: Mirror SubViewports stripped AgX Environment synced with ambient color/sky_c (no glow/fog/adj/post-FX), pos_shadow=0, MSAA OFF, adaptive 192x384/256x384",
+		"Check 5: Mirror SubViewports stripped AgX Environment synced with ambient color/sky_c (no glow/fog/adj/post-FX), pos_shadow=0, MSAA OFF, adaptive 160x320/192x384/256x384",
 		mirror_env_ok and adaptive_ok,
 		"env_l=%s env_r=%s shared=%s amb_sync=%s vp_l=%s(pos=%d msaa=%d) vp_r=%s(pos=%d msaa=%d)" % [
 			str(_is_stripped_mirror_env(m_env_l)),
@@ -1152,6 +1189,13 @@ func _run_all() -> void:
 	var sm_yard: ShaderMaterial = world_mats.get("yard", null) as ShaderMaterial
 	var sm_terrain: ShaderMaterial = world_mats.get("terrain", null) as ShaderMaterial
 
+	world_streamer.call("set_graphics_quality", "low")
+	await process_frame
+	var tier_low_ok: bool = (
+		sm_asphalt != null and int(_get_shader_float_or(sm_asphalt, "quality_tier", -1.0)) == 0
+		and sm_yard != null and int(_get_shader_float_or(sm_yard, "quality_tier", -1.0)) == 0
+		and sm_terrain != null and int(_get_shader_float_or(sm_terrain, "quality_tier", -1.0)) == 0
+	)
 	world_streamer.call("set_graphics_quality", "medium")
 	await process_frame
 	var tier_med_ok: bool = (
@@ -1175,28 +1219,41 @@ func _run_all() -> void:
 	var yard_nrm_ok: bool = (yard_nrm_v != null and float(yard_nrm_v) >= 0.45 and float(yard_nrm_v) <= 0.62)
 	var macro_ok: bool = (asp_macro_v != null and float(asp_macro_v) > 0.0 and yard_macro_v != null and float(yard_macro_v) > 0.0)
 
-	var road_code: String = sm_asphalt.shader.code if (sm_asphalt != null and sm_asphalt.shader != null) else ""
-	var terr_code: String = sm_terrain.shader.code if (sm_terrain != null and sm_terrain.shader != null) else ""
-	var road_code_ok: bool = (
-		(road_code.contains("quality_tier >= 1") or road_code.contains("quality_tier == 1"))
-		and road_code.contains("macro")
-		and road_code.contains("puddle")
-		and road_code.contains("ROUGHNESS")
+	var shaders_compiled_ok: bool = (
+		sm_asphalt != null and sm_asphalt.shader != null and sm_asphalt.shader.get_mode() == Shader.MODE_SPATIAL
+		and sm_yard != null and sm_yard.shader != null and sm_yard.shader.get_mode() == Shader.MODE_SPATIAL
+		and sm_terrain != null and sm_terrain.shader != null and sm_terrain.shader.get_mode() == Shader.MODE_SPATIAL
 	)
-	var has_med_tier: bool = (terr_code.contains("quality_tier >= 1") or terr_code.contains("quality_tier == 1"))
-	var re_med_grass := RegEx.new()
-	var has_med_grass_macro: bool = false
-	if re_med_grass.compile("quality_tier\\s*==\\s*1\\s*\\)\\s*\\{[^}]*grass_macro") == OK:
-		has_med_grass_macro = (re_med_grass.search(terr_code) != null)
-	var re_high_only_grass := RegEx.new()
-	var grass_gated_high_only: bool = false
-	if re_high_only_grass.compile("quality_tier\\s*>=\\s*2\\s*\\)\\s*\\{[^}]*grass_macro") == OK:
-		grass_gated_high_only = (re_high_only_grass.search(terr_code) != null) and (not has_med_grass_macro)
-	var terr_anti_tile_med_ok: bool = (
-		has_med_tier
-		and terr_code.contains("macro")
-		and (not grass_gated_high_only)
-		and terr_code.contains("ROUGHNESS")
+	var road_uniforms_ok: bool = (
+		_shader_has_uniform(sm_asphalt, "quality_tier")
+		and _shader_has_uniform(sm_asphalt, "wetness")
+		and _shader_has_uniform(sm_asphalt, "normal_strength")
+		and _shader_has_uniform(sm_asphalt, "macro_scale")
+		and _shader_has_uniform(sm_asphalt, "is_concrete_yard")
+		and _shader_has_uniform(sm_asphalt, "rough_puddle_tex")
+		and sm_asphalt.get_shader_parameter("albedo_tex") is Texture2D
+		and sm_asphalt.get_shader_parameter("normal_tex") is Texture2D
+		and sm_asphalt.get_shader_parameter("rough_puddle_tex") is Texture2D
+		and _shader_has_uniform(sm_yard, "quality_tier")
+		and _shader_has_uniform(sm_yard, "wetness")
+		and _shader_has_uniform(sm_yard, "normal_strength")
+		and _shader_has_uniform(sm_yard, "macro_scale")
+		and sm_yard.get_shader_parameter("albedo_tex") is Texture2D
+		and sm_yard.get_shader_parameter("normal_tex") is Texture2D
+		and sm_yard.get_shader_parameter("rough_puddle_tex") is Texture2D
+	)
+	var terr_uv_g: Variant = _get_shader_float_param(sm_terrain, "ground_uv_scale")
+	var terr_uv_r: Variant = _get_shader_float_param(sm_terrain, "rock_uv_scale")
+	var terr_uniforms_ok: bool = (
+		_shader_has_uniform(sm_terrain, "quality_tier")
+		and _shader_has_uniform(sm_terrain, "wetness")
+		and _shader_has_uniform(sm_terrain, "ground_uv_scale")
+		and _shader_has_uniform(sm_terrain, "rock_uv_scale")
+		and terr_uv_g != null and float(terr_uv_g) > 0.0
+		and terr_uv_r != null and float(terr_uv_r) > 0.0
+		and sm_terrain.get_shader_parameter("dirt_albedo") is Texture2D
+		and sm_terrain.get_shader_parameter("grass_albedo") is Texture2D
+		and sm_terrain.get_shader_parameter("rock_albedo") is Texture2D
 	)
 
 	var terr_nrm_ok: bool = true
@@ -1250,13 +1307,12 @@ func _run_all() -> void:
 	)
 
 	_check(
-		"Check 6a: Road/Yard/Terrain shaders anti-tiling (med & high), calibrated normal_strength/roughness & wetness propagation",
-		tier_med_ok and tier_high_ok and asp_nrm_ok and yard_nrm_ok and macro_ok and road_code_ok and terr_anti_tile_med_ok and terr_nrm_ok and terr_nrm_tex_ok and rough_uniform_ok and wet_prop_ok and dry_prop_ok,
-		"mats=%s/%s/%s tiers=%s/%s nrm(asp=%s yard=%s terr=%s) macro=%s code=%s/%s ntex=%s rough=%s(%s) wet=%s/%s" % [
-			str(sm_asphalt != null), str(sm_yard != null), str(sm_terrain != null),
-			str(tier_med_ok), str(tier_high_ok),
+		"Check 6a: Road/Yard/Terrain shaders compile, propagate low/med/high quality_tier, expose anti-tiling/normal/roughness uniforms & sync wetness",
+		shaders_compiled_ok and tier_low_ok and tier_med_ok and tier_high_ok and asp_nrm_ok and yard_nrm_ok and macro_ok and road_uniforms_ok and terr_uniforms_ok and terr_nrm_ok and terr_nrm_tex_ok and rough_uniform_ok and wet_prop_ok and dry_prop_ok,
+		"compiled=%s tiers=%s/%s/%s nrm(asp=%s yard=%s terr=%s) macro=%s uniforms=%s/%s ntex=%s rough=%s(%s) wet=%s/%s" % [
+			str(shaders_compiled_ok), str(tier_low_ok), str(tier_med_ok), str(tier_high_ok),
 			str(asp_nrm_v), str(yard_nrm_v), terr_nrm_str,
-			str(macro_ok), str(road_code_ok), str(terr_anti_tile_med_ok),
+			str(macro_ok), str(road_uniforms_ok), str(terr_uniforms_ok),
 			str(terr_nrm_tex_ok), str(rough_uniform_ok), ",".join(rough_diag),
 			str(wet_prop_ok), str(dry_prop_ok)
 		]
@@ -1379,5 +1435,5 @@ func _finish_and_quit(
 		orphans_after - orphans_before == 0,
 		"before=%d after=%d" % [orphans_before, orphans_after]
 	)
-	print("=== BSVN WAVE 2 v0.1.15 SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
+	print("=== BSVN WAVE 2 GRAPHICS, NEUTRAL INTERIOR & ANTI-ALIASING AUDIT SUMMARY: PASSED=%d FAILED=%d ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

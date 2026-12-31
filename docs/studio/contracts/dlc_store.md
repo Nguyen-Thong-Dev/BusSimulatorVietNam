@@ -1,7 +1,7 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.2.9` | **Owners:** `eng-platform-devops`, `ld-route-designer`
-> **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.0`
+> **Active Version:** `0.2.24` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.6`
 
 ---
 
@@ -10,16 +10,17 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
 
 | Tier | Estimated Base `.ipa`/`.apk` | Exported `assets/` Proxy | Required Action |
 | :---: | :---: | :---: | :--- |
-| **GREEN** | `< 100 MB` | `< 65 MB` | Normal development (current `v0.1.16`: `39.38 MB` `.ipa`, `17.92 MB` `assets/`). |
+| **GREEN** | `< 100 MB` | `< 65 MB` | Normal development (current `v0.2.24` Build `50`: `71.46 MB` `.ipa`, `47.22 MB` Base `assets/` `GREEN`). |
 | **AMBER** | `100 - 124 MB` | `65 - 89 MB` | Early warning emitted by `static_audit.py` & `session_start.py`; schedule `.pck` offload for upcoming routes/coaches. |
 | **RED** | `125 - 149 MB` | `90 - 114 MB` | Mandatory offload of optional expansion routes/coaches into Asset-Only `.pck` before adding new base assets. |
 | **HARD FAIL** | `>= 150 MB` | `>= 115 MB` | CI build fails immediately (`MAX_BASE_BYTES = 157286400` in GitHub Actions & `static_audit.py`). |
 
-- **Base Offline Guarantee:** The Base package ALWAYS includes 100% of game code, shaders, UI/HUD, starter coach (`vn_bluesky_45`), starter corridor (`rt00_test_corridor`), and core traffic archetypes so players can launch and drive immediately with zero internet connection.
+- **Base Offline Guarantee:** The Base package ALWAYS includes 100% of game code, shaders, UI/HUD, starter coach (`vn_bluesky_45`), starter corridor (`rt00_test_corridor`), `3` `2K` HDRI `.exr` skies, `3` `1024` terrain PBRs, and `7` smooth LOD0 `v0.3.0`-ready Base Traffic GLBs so players can launch and drive immediately offline.
+- **Runtime Performance & VRAM Coupling (`core/GameConstants.gd` — `ADR-0008 Rev 6.6`):** Mounted DLC sectors MUST stay within `<= 305` med (`< 350` hard / `<= 400` high) Draw Calls, `<= 335k` med (`<= 360k` hard) 1P Prims, and `<= 260 MB` soft (`<= 300 MB` hard) desktop 720p Vulkan VRAM, with `<= 48 MB` World VN PBR VRAM and `<= 48 MB` World VN disk pool.
 
 ---
 
-## 2. Asset-Only Modular `.pck` DLC Protocol (`core/DLCManager.gd` -> `core/dlc/*` — Shipped `v0.1.17`)
+## 2. Asset-Only Modular `.pck` DLC Protocol (`core/DLCManager.gd` -> `core/dlc/*`)
 - **Asset-Only Security & App Store Rule (Mechanically Enforced):**
   - ZERO `.gd`, `.gdc`, `.gde`, `.gdshader`, `.gdextension`, `.cs`, `.dylib`, `.so`, `.dll`, `.exe`, `.py`, `.sh`, `.ps1` files inside `assets/packs/` or inside any built `.pck` pack (`pre_tool_guard.py` + `static_audit.py`). All executable logic stays signed inside the Base package.
 - **Pack Size & Streaming Constraints:**
@@ -27,12 +28,12 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - Streaming download chunk size: `65,536` bytes (`64 KiB`) written directly to `user://dlc_tmp/<pack_id>.pck.part` (prevents iOS JetSam RAM OOM).
   - Integrity verification: chunked `1,048,576`-byte (`1 MiB`) `SHA-256` verification before atomic rename to `user://dlc/<pack_id>.pck`.
   - Free-space check: require `>= 1.25x` pack size available before starting download.
-- **Content-Granular Pack Strategy (`1 Route = 1 Self-Contained Pack` — Locked `v0.2.9`):**
+- **Content-Granular Pack Strategy (`1 Route = 1 Self-Contained Pack`):**
   - **Route Packs:** Strictly one self-contained `.pck` per major expansion route (`pack_rt01_saigon_dalat.pck`, `pack_rt02_mientay.pck`, `pack_rt03_haivan.pck`, `pack_rt04_bacnam.pck`). Each route pack bundles `res://data/route_manifests/<route_id>.json`, `res://data/routes/<route_id>/*`, `res://assets/routes_baked/<route_id>/*`, its Data-Driven catalog `res://data/world_catalogs/<route_prefix>_*.json` (e.g. `rt01_world_vn.json`), shared `res://assets/world_vn/*`, and optional route-scoped `res://assets/world_vn_<route_prefix>/*` (enforced by `static_audit.py` + `build_dlc_packs.py`).
   - **Fleet Packs:** Expansion coach groups (`pack_fleet_vip_limo.pck`, `pack_fleet_provincial.pck`).
   - **Optional HD Media Packs:** High-definition audio or optional regional prop/skin packs (`pack_audio_hd.pck`).
-  - **Forward-Compatible Dependencies:** Each pack entry in `dlc_manifest.json` supports optional `"depends_on": Array[String]` (default `[]` for 1-route-1-pack self-containment), validated by `DlcManifestLoader.gd` so future Stage B packs can declare pack prerequisites without breaking schema v1.
-- **Shipped `DLCManager` Public API (`v0.1.17` Implementation):**
+  - **Forward-Compatible Dependencies:** Each pack entry in `dlc_manifest.json` supports optional `"depends_on": Array[String]` (default `[]` for 1-route-1-pack self-containment), validated by `DlcManifestLoader.gd`.
+- **Shipped `DLCManager` Public API:**
   - `fetch_manifest(url_override: String = "") -> void` (offline-safe fallback to bundled `dlc_manifest.json`)
   - `list_packs() -> Array[Dictionary]`
   - `get_pack_status(pack_id: String) -> String` (`"not_installed" | "downloading" | "verifying" | "mounted" | "update_available" | "error"`)
@@ -42,13 +43,13 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - `install_and_mount_local_pack(pack_id: String, part_path: String, expected_sha256: String, expected_bytes: int) -> Dictionary`
   - `delete_pack(pack_id: String) -> bool`
   - `get_manifest_info() -> Dictionary`
-  - `is_pack_mounted(pack_id: String) -> bool` (preserved from `v0.1.0` stub)
-  - `resolve_asset_path(res_path: String) -> String` (preserved from `v0.1.0` stub)
-- **Builder Pipeline (`tools/pipeline/build_dlc_packs.py` + `build_rt01_dlc_pck.gd`, upgraded `v0.2.6`):**
-  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist, shrinking `pack_rt01_saigon_dalat.pck` from **`61.66 MB -> 27.64 MB` (`-55.2%`)** while keeping native ETC2 (`compress/mode=2, high_quality=false`, `4.82 bpp`, `0 ms` CPU transcode).
+  - `is_pack_mounted(pack_id: String) -> bool`
+  - `resolve_asset_path(res_path: String) -> String`
+- **Builder Pipeline (`tools/pipeline/build_dlc_packs.py` + `build_rt01_dlc_pck.gd` — `ADR-0008 Rev 6.6`):**
+  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist (keeping native ETC2 `compress/mode=2`, `compress/high_quality=true` on `*_normal.png.import`, `0 ms` CPU transcode). Current `v0.2.24` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`74.50 MB`** (`78,121,344` B, `645` runtime-only files across `22.92 km` 5-sector `rt01`, `240` World VN GLBs + `76` PBRs).
   - Supports `--verify-pck <path> --verify-mobile-only` enforcing `0` `.s3tc`/`.bptc`, `0` raw `.glb`/texture duplicates, `0` forbidden code/shader/binary extensions, `100%` per-entry MD5, `< 1.8 GiB`, and 1 MiB chunked SHA-256. Keep `--mode desktop-qa` (`pack_<route>_desktop_qa.pck`) for standalone PC QA.
-- **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`, shipped `v0.1.22`):**
-  - Accessible from `MainMenu` Left Sidebar (`QUẢN LÝ -> Gói Mở Rộng / DLC`) and `FreeDrivePickerDialog` (`Quản Lý DLC`). Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
+- **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`):**
+  - Accessible from `MainMenu` TopBar cobalt `DLC` button, Left Sidebar (`Gói Mở Rộng / DLC`), and `FreeDrivePickerDialog`. Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
 
 ---
 
@@ -58,7 +59,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.1.17",
+  "base_version": "0.2.24",
   "asset_only": true,
   "size_thresholds_mb": { "green_max": 100, "amber_max": 125, "hard_max": 150 },
   "max_pack_bytes": 1932735283,
