@@ -1183,12 +1183,17 @@ func _run_all() -> void:
 		and road_code.contains("puddle")
 		and road_code.contains("ROUGHNESS")
 	)
+	var has_med_tier: bool = (terr_code.contains("quality_tier >= 1") or terr_code.contains("quality_tier == 1"))
+	var re_med_grass := RegEx.new()
+	var has_med_grass_macro: bool = false
+	if re_med_grass.compile("quality_tier\\s*==\\s*1\\s*\\)\\s*\\{[^}]*grass_macro") == OK:
+		has_med_grass_macro = (re_med_grass.search(terr_code) != null)
 	var re_high_only_grass := RegEx.new()
 	var grass_gated_high_only: bool = false
 	if re_high_only_grass.compile("quality_tier\\s*>=\\s*2\\s*\\)\\s*\\{[^}]*grass_macro") == OK:
-		grass_gated_high_only = (re_high_only_grass.search(terr_code) != null)
+		grass_gated_high_only = (re_high_only_grass.search(terr_code) != null) and (not has_med_grass_macro)
 	var terr_anti_tile_med_ok: bool = (
-		terr_code.contains("quality_tier >= 1")
+		has_med_tier
 		and terr_code.contains("macro")
 		and (not grass_gated_high_only)
 		and terr_code.contains("ROUGHNESS")
