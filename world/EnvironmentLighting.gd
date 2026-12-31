@@ -34,6 +34,8 @@ var _cycle_emit_accum: float = 0.0
 
 var _sky_refresh_pending: bool = false
 var _initial_boot_frames_settled: bool = false
+var _last_global_nf: float = -1.0
+var _last_global_tier: int = -1
 
 
 func _init() -> void:
@@ -52,10 +54,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var sky_was_pending: bool = _sky_refresh_pending
 	if _sky_refresh_pending:
 		# Frame 0 finished refreshing the Sky radiance cubemap in REALTIME mode; return to
-		# cached QUALITY mode with zero per-frame sky cubemap baking. Registered bus
-		# ReflectionProbe stays permanently in UPDATE_ONCE (BUG-V017-001 safety).
+		# cached QUALITY mode with zero per-frame sky cubemap baking.
 		if _sky_presets != null:
 			_sky_presets.set_sky_realtime_refresh(false)
 		_sky_refresh_pending = false
@@ -63,6 +65,8 @@ func _process(delta: float) -> void:
 		_initial_boot_frames_settled = true
 		if _quality_aa != null:
 			_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
+	if _quality_aa != null:
+		_quality_aa.step_probe_rebake(sky_was_pending, _initial_boot_frames_settled)
 	if not _dynamic_cycle_enabled:
 		_sync_process_state()
 		return
@@ -88,8 +92,10 @@ func _exit_tree() -> void:
 	_sky_refresh_pending = false
 	_initial_boot_frames_settled = true
 	_last_sky_preset = -1
-	_cycle_lighting_accum = 0.0
-	_cycle_emit_accum = 0.0
+	_cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
+	_last_global_nf = -1.0; _last_global_tier = -1
+	RenderingServer.global_shader_parameter_set(&"bsvn_night_factor", 0.0)
+	RenderingServer.global_shader_parameter_set(&"bsvn_graphics_tier", 1)
 	set_process(false)
 	if _quality_aa != null:
 		_quality_aa.cleanup()
@@ -102,16 +108,12 @@ func _exit_tree() -> void:
 
 
 func _ensure_submodules() -> void:
-	if _sky_presets == null:
-		_sky_presets = _EnvSkyPresetsScript.new()
-	if _quality_aa == null:
-		_quality_aa = _EnvQualityAAScript.new()
-
+	if _sky_presets == null: _sky_presets = _EnvSkyPresetsScript.new()
+	if _quality_aa == null: _quality_aa = _EnvQualityAAScript.new()
 
 func _ensure_ready_nodes() -> void:
 	_ensure_submodules()
-	if not _sky_presets.has_environment() or _sun_light == null:
-		_ensure_nodes()
+	if not _sky_presets.has_environment() or _sun_light == null: _ensure_nodes()
 
 
 func _ensure_nodes() -> void:
@@ -205,17 +207,19 @@ func set_dynamic_cycle_enabled(enabled: bool) -> void:
 
 func set_hour_of_day(hour_24: float, emit_signal: bool = true) -> void:
 	_ensure_ready_nodes()
+	var prev_nf: float = _EnvSkyPresetsScript.compute_night_factor(_current_hour_24)
 	_current_hour_24 = fposmod(hour_24, 24.0)
-	_cycle_lighting_accum = 0.0
-	_cycle_emit_accum = 0.0
-	_apply_lighting_for_current_hour(emit_signal, false)
-
+	_cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
+	var nf_jump: bool = absf(_EnvSkyPresetsScript.compute_night_factor(_current_hour_24) - prev_nf) >= 0.20
+	_apply_lighting_for_current_hour(emit_signal, nf_jump)
 
 func flush_pending_sky_refresh() -> void:
 	if _sky_refresh_pending and _sky_presets != null:
 		_sky_presets.set_sky_realtime_refresh(false)
 		_sky_refresh_pending = false
-		_sync_process_state()
+	if _quality_aa != null and _quality_aa.has_pending_probe_rebake():
+		_quality_aa.flush_pending_probe_rebake()
+	_sync_process_state()
 
 
 func get_time_preset_label_vi() -> String:
@@ -272,50 +276,49 @@ func get_graphics_quality() -> String:
 	return _quality_aa.get_graphics_quality() if _quality_aa != null else "high"
 
 
-func is_wet_weather_active() -> bool:
-	return _wetness > WET_ACTIVE_THRESHOLD
+func get_active_shadow_atlas_size() -> int: return _quality_aa.get_active_shadow_atlas_size() if _quality_aa != null else GameConstants.REV66_SHADOW_ATLAS_MOBILE_LOW_MED
+func get_active_scaling_mode() -> int: return _quality_aa.get_active_scaling_mode() if _quality_aa != null else Viewport.SCALING_3D_MODE_BILINEAR
+
+func is_wet_weather_active() -> bool: return _wetness > WET_ACTIVE_THRESHOLD
 
 
-func request_reflection_probe_update(_focus_pos: Vector3, _force: bool = false) -> void:
-	# BusReflectionProbe is a child of VehiclePhysics that rides with the bus permanently
-	# in UPDATE_ONCE mode (BUG-V017-001 safety). Keep visibility/intensity synced without
-	# overriding the child probe's local transform or update_mode.
-	if _quality_aa != null:
-		_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
-
+func request_reflection_probe_update(_focus_pos: Vector3, force: bool = false) -> void:
+	if _quality_aa == null: return
+	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
+	if force:
+		_quality_aa.schedule_probe_rebake(1)
+		_sync_process_state()
 
 func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
 	_ensure_submodules()
 	return _quality_aa.compute_target_3d_scale(quality, is_mobile)
 
-
 # ---------------------------------------------------------------------------
 # Internal Delegation Helpers & EventBus Handlers
 # ---------------------------------------------------------------------------
 func _sync_process_state() -> void:
-	set_process(_dynamic_cycle_enabled or _sky_refresh_pending or not _initial_boot_frames_settled)
-
+	var probe_pending: bool = _quality_aa != null and _quality_aa.has_pending_probe_rebake()
+	set_process(_dynamic_cycle_enabled or _sky_refresh_pending or probe_pending or not _initial_boot_frames_settled)
 
 func _schedule_sky_radiance_refresh() -> void:
-	if _sky_presets == null or not _sky_presets.has_environment():
-		return
-	# Pulse Sky PROCESS_MODE_REALTIME for 1 frame so aerial-perspective fog and live sky IBL
-	# match the new Day/Sunset/Night/Wet/HDRI state immediately without touching ReflectionProbe.
+	if _sky_presets == null or not _sky_presets.has_environment(): return
+	# Pulse Sky PROCESS_MODE_REALTIME for 1 frame so sky IBL updates, then trigger a single
+	# UPDATE_ONCE BusReflectionProbe rebake 1 settled frame later (SCEN-v0.2.23-P2-01 fix).
 	_sky_presets.set_sky_realtime_refresh(true)
 	_sky_refresh_pending = true
+	if _quality_aa != null: _quality_aa.schedule_probe_rebake(1)
 	set_process(true)
 
 
 func _apply_quality_hardware_settings(quality: String) -> void:
 	if _sun_light == null or _quality_aa == null:
 		return
+	var tier_int: int = _EnvQualityAAScript.quality_to_tier_int(quality)
+	if tier_int != _last_global_tier:
+		_last_global_tier = tier_int
+		RenderingServer.global_shader_parameter_set(&"bsvn_graphics_tier", tier_int)
 	_quality_aa.apply_quality_hardware_settings(
-		_get_active_viewport(),
-		_sun_light,
-		quality,
-		_current_preset,
-		_wetness,
-		_initial_boot_frames_settled
+		_get_active_viewport(), _sun_light, quality, _current_preset, _wetness, _initial_boot_frames_settled
 	)
 	_sync_process_state()
 
@@ -324,6 +327,9 @@ func _sync_night_shadow_suppression() -> void:
 	if _quality_aa == null:
 		return
 	var nf: float = _EnvSkyPresetsScript.compute_night_factor(_current_hour_24)
+	if not is_equal_approx(nf, _last_global_nf):
+		_last_global_nf = nf
+		RenderingServer.global_shader_parameter_set(&"bsvn_night_factor", nf)
 	_quality_aa.set_night_shadow_suppressed(nf >= GameConstants.NIGHT_SHADOW_OFF_THRESHOLD, _sun_light)
 
 

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
-Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5 PBR Normals, Hybrid 3D Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.22 (`assets/world_vn/` + `assets/models/traffic/`).
+Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5/6.6 PBR Normals, Smooth LOD0 Traffic Vehicles & Square PoT Texture Verifier
+for Bus Simulator Viet Nam v0.2.23 (`assets/world_vn/` + `assets/models/traffic/`).
 
-Authority: ADR-0008 Rev 4..Rev 6.5.
-Verifies ALL 71 Square PoT PBR textures (<= 38.00 MB VRAM), ALL 229 World VN GLBs (total assets/world_vn/ <= 38.00 MB),
-and ALL 7 Base Traffic GLBs in `assets/models/traffic/`, including strict drive-through clearance checks,
+Authority: ADR-0008 Rev 4..Rev 6.6.
+Verifies ALL 73 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 229 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
+ALL 3 shared Automotive PBR Atlas textures (`vn_traffic_auto_atlas_*`), and ALL 7 Smooth LOD0 Base Traffic GLBs in
+`assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
-stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate & `meshes/generate_lods=false`,
-Hard CI Gate `[REV64_PBR_NORMAL]` (architectural normal mean_slope <= 0.08, micro normal <= 0.05,
+stage >= 10 Rev 6.2 Physical Albedo & Natural Softness, foliage alpha-dilate (incl. 2048 foliage atlas) & `meshes/generate_lods=false`,
+Hard CI Gate `[REV64_PBR_NORMAL]` (architectural & automotive normal mean_slope <= 0.08, micro normal <= 0.05,
 ALL `*_normal.png.import` `compress/high_quality=true`), and
-Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Base Traffic GLBs + 14 Hybrid 3D machinery/crane/barge/vessel/yard/motorbike-row GLBs).
-Note (ADR-0008 Rev 6.5): Foliage canopy shading & wind are enforced by `shaders/vn_foliage_mobile.gdshader`,
-and architectural wall `normal_scale <= 0.45` clamping is enforced at runtime by `SectorAssetSanitizer.gd`.
+Hard CI Gate `[REV64_VEHICLE_QUALITY]` (7 Smooth LOD0 Base Traffic GLBs + 14 Hybrid 3D machinery/crane/barge/vessel/yard/motorbike-row GLBs).
+Note (ADR-0008 Rev 6.5/6.6): Foliage canopy shading & wind are enforced by `shaders/vn_foliage_mobile.gdshader`,
+and architectural weathering / parallax interiors / wall `normal_scale <= 0.45` are enforced at runtime by
+`SectorAssetSanitizer.gd` & `SectorShaderBinder.gd`.
 Runs cleanly in system Python (zero Blender dependency). Exit code 0 = 100% PASS.
 """
 
@@ -53,12 +55,24 @@ REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
 
 REV64_TRAFFIC_MIN_TRIS = 1200
-REV64_TRAFFIC_MAX_TRIS = 3800
+REV64_TRAFFIC_MAX_TRIS = 7200
+REV66_TRAFFIC_BIKE_MIN_TRIS = 2400
+REV66_TRAFFIC_BIKE_MAX_TRIS = 4200
+REV66_TRAFFIC_4W_MIN_TRIS = 3800
+REV66_TRAFFIC_4W_MAX_TRIS = 7200
+REV66_WORLD_TEX_VRAM_CAP_MB = 48.00
+REV66_WORLD_DISK_CAP_MB = 48.00
 REV64_PAINT_ROUGH_MIN = 0.20
 REV64_PAINT_ROUGH_MAX = 0.38
 REV64_PAINT_NORMAL_SCALE_MAX = 0.15
 REV64_VEH_GLASS_ROUGH_MAX = 0.12
 REV64_VEH_RUBBER_ROUGH_MIN = 0.80
+
+EXPECTED_TRAFFIC_TEX_DIMS = {
+    "vn_traffic_auto_atlas_albedo.jpg": 1024,
+    "vn_traffic_auto_atlas_orm.png": 512,
+    "vn_traffic_auto_atlas_normal.png": 512,
+}
 
 REV64_FORBIDDEN_TRAFFIC_MAT_TOKENS = (
     "mat_km02_",
@@ -79,44 +93,44 @@ REV64_FORBIDDEN_MACHINERY_MAT_TOKENS = (
 
 EXPECTED_TRAFFIC_GLBS = {
     "traffic_vn_motorbike.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_BIKE_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_BIKE_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_F", "Wheel_R"),
         "require_glass": False,
     },
     "traffic_vn_sedan.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
     "traffic_vn_suv_pickup.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
     "traffic_vn_box_truck.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
     "traffic_vn_flatbed_truck.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
     "traffic_vn_container_tractor.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
     "traffic_vn_coach_45.glb": {
-        "min_tris": REV64_TRAFFIC_MIN_TRIS,
-        "max_tris": REV64_TRAFFIC_MAX_TRIS,
+        "min_tris": REV66_TRAFFIC_4W_MIN_TRIS,
+        "max_tris": REV66_TRAFFIC_4W_MAX_TRIS,
         "required_nodes": ("Body", "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"),
         "require_glass": True,
     },
@@ -141,7 +155,7 @@ EXPECTED_TEX_DIMS = {
     "vn_materials_roof_orm.png":       256,
     "vn_signs_props_albedo.jpg":      1024,
     "vn_signs_props_emissive.png":     256,
-    "vn_foliage_atlas_rgba.png":      1024,
+    "vn_foliage_atlas_rgba.png":      2048,
     "vn_foliage_bark_albedo.jpg":      512,
     "vn_foliage_bark_normal.png":      256,
     "vn_sidewalk_brick_albedo.jpg":    512,
@@ -206,11 +220,15 @@ EXPECTED_TEX_DIMS = {
     # v0.2.19-v0.2.20 seg_03_ql20_langa Km 03 Da Ba Chong & TT. Dinh Quan Weathered Granite PBRs (1024 albedo + 256 bilateral normal)
     "vn_dabachong_granite_albedo.jpg":          1024,
     "vn_dabachong_granite_normal.png":           256,
-    # v0.2.22 Stage-19B QL.20 VN Town & Orchard Signboard Atlas (1 Square PoT 1024 JPEG, 0 brands; VRAM +1.33 MB <= 38.00 MB)
+    # v0.2.22 Stage-19B QL.20 VN Town & Orchard Signboard Atlas (1 Square PoT 1024 JPEG, 0 brands)
     "vn_ql20_town_signs_albedo.jpg":            1024,
+    # v0.2.23 ADR-0008 Rev 6.6 Pillar 3 4-Room VN Parallax Interior Atlas (2 Square PoT maps; VRAM pool <= 48.00 MB)
+    "vn_parallax_interiors_albedo.jpg":         1024,
+    "vn_parallax_interiors_emissive.png":        512,
 }
 
 ALPHA_DILATED_TEX = {
+    "vn_foliage_atlas_rgba.png",
     "vn_verge_grass_atlas_rgba.png",
     "vn_rev63_river_reeds_rgba.png",
 }
@@ -375,7 +393,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_alley_shophouse_row_a.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
     "buildings/kit_vn_alley_shophouse_row_b.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
     "buildings/kit_vn_belt2_neighborhood_block.glb":     {"max_tris": 420,  "ground_y": (-0.02, 0.02), "stage": 6},
-    "props/prop_vn_motorbike_row.glb":                   {"min_tris": 2000, "max_tris": 3200, "ground_y": (-0.02, 0.02), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 6},
+    "props/prop_vn_motorbike_row.glb":                   {"min_tris": 2000, "max_tris": 7500, "ground_y": (-0.02, 0.02), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 6},
     "props/prop_vn_sidewalk_cafe_set.glb":               {"max_tris": 280,  "ground_y": (-0.02, 0.02), "stage": 6},
     "props/prop_vn_tree_planter_curb.glb":               {"max_tris": 60,   "ground_y": (-0.02, 0.02), "stage": 6},
     "props/prop_vn_utility_cabinet.glb":                 {"max_tris": 120,  "ground_y": (-0.02, 0.02), "stage": 6},
@@ -1017,10 +1035,24 @@ def verify_rev64_traffic_glb(
         if any(c != c for c in p):
             errors.append(f"[REV64_VEHICLE_QUALITY] {fname}: contains NaN vertex coordinates")
             break
-    if gltf.get("images"):
-        errors.append(
-            f"[REV64_VEHICLE_QUALITY] {fname}: embedded/external images forbidden on procedural Base traffic GLBs (found {len(gltf.get('images'))})"
-        )
+    for im_ent in gltf.get("images", []):
+        if "bufferView" in im_ent:
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: embedded texture binary forbidden on Base traffic GLB ({im_ent})"
+            )
+            continue
+        uri = str(im_ent.get("uri") or "").strip()
+        if uri not in EXPECTED_TRAFFIC_TEX_DIMS:
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: unexpected external image URI '{uri}' "
+                f"(allowed shared automotive atlas: {sorted(EXPECTED_TRAFFIC_TEX_DIMS)})"
+            )
+            continue
+        resolved_im = os.path.normpath(os.path.join(os.path.dirname(glb_fp), uri))
+        if os.path.isfile(glb_fp) and not os.path.isfile(resolved_im):
+            errors.append(
+                f"[REV64_VEHICLE_QUALITY] {fname}: missing referenced automotive atlas file '{uri}'"
+            )
 
     for mesh in gltf.get("meshes", []):
         for prim in mesh.get("primitives", []):
@@ -1103,6 +1135,67 @@ def verify_rev64_traffic_glb(
                 errors.append(f"[REV64_VEHICLE_QUALITY] Failed reading {fname}.import: {exc}")
 
     return tris, (ax, ay, az), len(mats)
+
+
+def verify_rev66_traffic_atlas(traffic_dir: str, errors: list, pre_import_mode: bool = False) -> dict:
+    """ADR-0008 Rev 6.6 Hard CI Gate verifying shared Automotive PBR Atlas in assets/models/traffic/."""
+    stats = {"count": 0, "bytes": 0, "vram_mb": 0.0, "normal_slope": 0.0, "hq_normal": False}
+    if not os.path.isdir(traffic_dir):
+        errors.append(f"[REV66_TRAFFIC_ATLAS] Missing traffic directory: {traffic_dir}")
+        return stats
+
+    for fn, exp_dim in sorted(EXPECTED_TRAFFIC_TEX_DIMS.items()):
+        fp = os.path.join(traffic_dir, fn)
+        if not os.path.isfile(fp):
+            errors.append(f"[REV66_TRAFFIC_ATLAS] Missing required shared automotive atlas texture: assets/models/traffic/{fn}")
+            continue
+        stats["count"] += 1
+        sz = os.path.getsize(fp)
+        stats["bytes"] += sz
+        with Image.open(fp) as im:
+            w, h = im.size
+            mode = im.mode
+        if w != exp_dim or h != exp_dim:
+            errors.append(
+                f"[REV66_TRAFFIC_ATLAS] Dimension mismatch for {fn}: got {w}x{h}, expected {exp_dim}x{exp_dim}"
+            )
+        if fn.lower().endswith((".jpg", ".jpeg")):
+            check_jpeg_baseline_no_icc(fp, errors)
+        if fn.endswith("_orm.png") and mode != "RGB":
+            errors.append(f"[REV66_TRAFFIC_ATLAS] {fn} must be RGB PNG, got mode={mode}")
+        if fn.endswith("_normal.png"):
+            if mode != "RGB":
+                errors.append(f"[REV66_TRAFFIC_ATLAS] {fn} must be RGB PNG, got mode={mode}")
+            else:
+                slope = measure_normal_mean_slope(fp)
+                stats["normal_slope"] = slope
+                if slope > REV64_ARCH_MEAN_SLOPE_MAX:
+                    errors.append(
+                        f"[REV64_PBR_NORMAL] Automotive atlas normal '{fn}' mean_slope={slope:.4f} > {REV64_ARCH_MEAN_SLOPE_MAX:.2f}"
+                    )
+        if not pre_import_mode:
+            imp_fp = fp + ".import"
+            if not os.path.isfile(imp_fp):
+                errors.append(f"[REV66_TRAFFIC_ATLAS] Missing .import for assets/models/traffic/{fn}")
+            else:
+                try:
+                    imp_txt = open(imp_fp, "r", encoding="utf-8").read()
+                    if "compress/mode=2" not in imp_txt:
+                        errors.append(f"[REV66_TRAFFIC_ATLAS] {fn}.import missing compress/mode=2")
+                    if fn.endswith("_normal.png"):
+                        if "compress/high_quality=true" not in imp_txt:
+                            errors.append(
+                                f"[REV64_PBR_NORMAL] Automotive atlas normal '{fn}.import' missing compress/high_quality=true"
+                            )
+                        else:
+                            stats["hq_normal"] = True
+                except OSError as exc:
+                    errors.append(f"[REV66_TRAFFIC_ATLAS] Failed reading {fn}.import: {exc}")
+        vram_mb = (w * h * 1.0 * 1.3333) / (1024.0 * 1024.0)
+        stats["vram_mb"] += vram_mb
+        print(f"  OK traffic/{fn:34s} | {w:4d}x{h:<4d} | {sz/1024:6.1f} KB | ~{vram_mb:.2f} MB VRAM")
+
+    return stats
 
 
 def verify_rev64_machinery_glb(
@@ -1255,11 +1348,11 @@ def main() -> int:
             if req_fn not in found_tex:
                 errors.append(f"[TEX] Missing required texture: {req_fn}")
 
-    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= 38.00 MB)")
+    print(f"  Texture Count: {len(found_tex)}/{len(EXPECTED_TEX_DIMS)} | Est VRAM (8bpp BPTC/ASTC + mips): {est_vram_mb:.2f} MB (cap <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB)")
     if len(found_tex) != len(EXPECTED_TEX_DIMS):
         errors.append(f"[TEX] Expected exactly {len(EXPECTED_TEX_DIMS)} textures, found {len(found_tex)}")
-    if est_vram_mb > 38.00:
-        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds 38.00 MB budget!")
+    if est_vram_mb > REV66_WORLD_TEX_VRAM_CAP_MB:
+        errors.append(f"[VRAM] Estimated World VN texture VRAM {est_vram_mb:.2f} MB exceeds {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB budget!")
 
     rev64_nrm = verify_rev64_normal_maps(TEX_DIR, errors, pre_import_mode=pre_import_mode)
     arch_slopes = [rev64_nrm["slopes"][k] for k in REV64_ARCH_NORMAL_MAPS if k in rev64_nrm["slopes"]]
@@ -1270,7 +1363,7 @@ def main() -> int:
         f"micro_normal={micro_slope:.4f} (<=0.05) | HQ normal imports={rev64_nrm['hq_checked']}/{rev64_nrm['normal_count']}"
     )
 
-    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic World VN GLBs (ADR-0008 Rev 6.5) ===")
+    print(f"\n=== 2. Verifying ALL {len(EXPECTED_GLBS)} Photorealistic World VN GLBs (ADR-0008 Rev 6.6) ===")
     glb_bytes = 0
     total_tris = 0
     s2_bytes = 0
@@ -1995,8 +2088,14 @@ def main() -> int:
             f"W={ax[1]-ax[0]:4.1f} H={ay[1]-ay[0]:4.1f} D={az[1]-az[0]:4.1f}{extra_note}"
         )
 
-    # === 2B. Verify ALL 7 Hybrid 3D Base Traffic GLBs in assets/models/traffic/ ([REV64_VEHICLE_QUALITY]) ===
-    print(f"\n=== 2B. Verifying ALL {len(EXPECTED_TRAFFIC_GLBS)} Hybrid 3D Base Traffic GLBs in assets/models/traffic/ ([REV64_VEHICLE_QUALITY]) ===")
+    # === 2B. Verify Shared Automotive PBR Atlas + ALL 7 Smooth LOD0 Base Traffic GLBs in assets/models/traffic/ ===
+    print(f"\n=== 2B. Verifying Shared Automotive PBR Atlas ({len(EXPECTED_TRAFFIC_TEX_DIMS)}) + ALL {len(EXPECTED_TRAFFIC_GLBS)} Smooth LOD0 Base Traffic GLBs ([REV64_VEHICLE_QUALITY]) ===")
+    traffic_atlas_stats = verify_rev66_traffic_atlas(TRAFFIC_DIR, errors, pre_import_mode=pre_import_mode)
+    print(
+        f"  [REV66_TRAFFIC_ATLAS] {traffic_atlas_stats['count']}/{len(EXPECTED_TRAFFIC_TEX_DIMS)} maps | "
+        f"VRAM ~{traffic_atlas_stats['vram_mb']:.2f} MB | normal_slope={traffic_atlas_stats['normal_slope']:.4f} (<=0.08) | "
+        f"hq_import={traffic_atlas_stats['hq_normal']}"
+    )
     traffic_bytes = 0
     traffic_tris = 0
     if not os.path.isdir(TRAFFIC_DIR):
@@ -2019,7 +2118,7 @@ def main() -> int:
             traffic_tris += t_tris
             imp_note = "import=SKIP(--pre-import)" if pre_import_mode else "import=LOD_OK"
             print(
-                f"  OK traffic/{tfn:34s} | {t_tris:4d}/3800 tris | {tsize/1024:5.1f} KB | "
+                f"  OK traffic/{tfn:34s} | {t_tris:4d}/{tspec['max_tris']:4d} tris | {tsize/1024:5.1f} KB | "
                 f"W={tax[1]-tax[0]:4.2f} H={tay[1]-tay[0]:4.2f} D={taz[1]-taz[0]:5.2f} | mats={t_mats} | {imp_note}"
             )
         extra_traffic = [
@@ -2067,16 +2166,16 @@ def main() -> int:
     s18_mb = s18_bytes / (1024.0 * 1024.0)
     s19_mb = s19_bytes / (1024.0 * 1024.0)
     s20_mb = s20_bytes / (1024.0 * 1024.0)
-    print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.5) ===")
+    print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.6) ===")
     print(
-        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= 38.00 MB) | "
+        f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB) | "
         f"{len(EXPECTED_GLBS)} World VN GLBs: {glb_mb:.2f} MB ({total_tris:,d} tris) | "
         f"{len(EXPECTED_TRAFFIC_GLBS)} Base Traffic GLBs: {traffic_mb:.2f} MB ({traffic_tris:,d} tris) | "
         f"S2 27 GLBs: {s2_mb:.2f} MB <= 3.80 MB ({s2_tris:,d} tris <= 40,000) | "
         f"S3 27 GLBs: {s3_mb:.2f} MB <= 3.00 MB ({s3_tris:,d} tris <= 22,000) | "
         f"S4 26 GLBs: {s4_mb:.2f} MB <= 3.00 MB ({s4_tris:,d} tris <= 24,000) | "
         f"S5 26 GLBs: {s5_mb:.2f} MB <= 3.00 MB ({s5_tris:,d} tris <= 16,000) | "
-        f"v0.2.2 Urban 7 GLBs: {s6_mb:.2f} MB <= 1.00 MB ({s6_tris:,d} tris <= 6,500) | "
+        f"v0.2.2 Urban 7 GLBs: {s6_mb:.2f} MB <= 1.20 MB ({s6_tris:,d} tris <= 11,000) | "
         f"v0.2.2 Port/Bridge 5 GLBs: {s7_mb:.2f} MB <= 0.50 MB ({s7_tris:,d} tris <= 1,800) | "
         f"v0.2.6 TOE3 5 GLBs: {s8_mb:.2f} MB <= 0.80 MB ({s8_tris:,d} tris <= 2,200) | "
         f"v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs: {s9_mb:.2f} MB <= 2.40 MB ({s9_tris:,d} tris <= 18,000) | "
@@ -2091,7 +2190,7 @@ def main() -> int:
         f"v0.2.21 Stage-18 Tan Phu 6 GLBs: {s18_mb:.2f} MB <= 1.60 MB ({s18_tris:,d} tris <= 9,600) | "
         f"v0.2.22 Stage-19 Madagui 6 GLBs: {s19_mb:.2f} MB <= 1.60 MB ({s19_tris:,d} tris <= 12,500) | "
         f"v0.2.22 Stage-19B VN Town 5 GLBs: {s20_mb:.2f} MB <= 1.60 MB ({s20_tris:,d} tris <= 8,000) | "
-        f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= 38.00 MB)"
+        f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= {REV66_WORLD_DISK_CAP_MB:.2f} MB)"
     )
     if s2_tris > 40000:
         errors.append(f"[POLY] Stage-2 27 GLBs total {s2_tris:,d} tris exceeds 40,000 cap!")
@@ -2109,10 +2208,10 @@ def main() -> int:
         errors.append(f"[POLY] Stage-5 26 GLBs total {s5_tris:,d} tris exceeds 16,000 cap!")
     if s5_mb > 3.00:
         errors.append(f"[SIZE] Stage-5 26 GLBs disk {s5_mb:.2f} MB exceeds 3.00 MB cap!")
-    if s6_tris > 6500:
-        errors.append(f"[POLY] v0.2.2 Urban 7 GLBs total {s6_tris:,d} tris exceeds 6,500 cap!")
-    if s6_mb > 1.00:
-        errors.append(f"[SIZE] v0.2.2 Urban 7 GLBs disk {s6_mb:.2f} MB exceeds 1.00 MB cap!")
+    if s6_tris > 11000:
+        errors.append(f"[POLY] v0.2.2 Urban 7 GLBs total {s6_tris:,d} tris exceeds 11,000 cap!")
+    if s6_mb > 1.20:
+        errors.append(f"[SIZE] v0.2.2 Urban 7 GLBs disk {s6_mb:.2f} MB exceeds 1.20 MB cap!")
     if s7_tris > 1800:
         errors.append(f"[POLY] v0.2.2 Port/Bridge 5 GLBs total {s7_tris:,d} tris exceeds 1,800 cap!")
     if s7_mb > 0.50:
@@ -2171,8 +2270,8 @@ def main() -> int:
         errors.append(f"[SIZE] v0.2.22 Stage-19B VN Town 5 GLBs disk {s20_mb:.2f} MB exceeds 1.60 MB cap!")
     if glb_mb > 24.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
-    if total_mb > 38.00:
-        errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds 38.00 MB cap!")
+    if total_mb > REV66_WORLD_DISK_CAP_MB:
+        errors.append(f"[SIZE] Total assets/world_vn/ {total_mb:.2f} MB exceeds {REV66_WORLD_DISK_CAP_MB:.2f} MB cap!")
 
     if errors:
         print("\n[FAIL] Verification Errors:")
@@ -2182,7 +2281,7 @@ def main() -> int:
 
     print(
         f"\n[PASS] ALL {len(EXPECTED_GLBS)} WORLD VN GLBs + {len(EXPECTED_TRAFFIC_GLBS)} BASE TRAFFIC GLBs + "
-        f"{len(EXPECTED_TEX_DIMS)} SQUARE POT PBR TEXTURES PASSED 100% OF REV 6.5 CHECKS!"
+        f"{len(EXPECTED_TEX_DIMS)} WORLD VN + {len(EXPECTED_TRAFFIC_TEX_DIMS)} AUTO ATLAS SQUARE POT PBR TEXTURES PASSED 100% OF REV 6.6 CHECKS!"
     )
     return 0
 

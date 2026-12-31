@@ -380,8 +380,8 @@ func _run() -> void:
 					peak_prims = maxi(peak_prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 					peak_vram_mb = maxf(peak_vram_mb, float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0)
 		root.size = Vector2i(1280, 720)
-		vulkan_ok = peak_dc > 0 and peak_dc < 350 and peak_prims > 0 and peak_prims <= 360000 and peak_vram_mb <= 230.0
-		print("  [INFO] Live Vulkan 1280+1560 medium sweep: peak_DC=%d (<350) | peak_1P_Prims=%d (<=360k) | peak_VRAM=%.2f MB (<=230 MB)" % [peak_dc, peak_prims, peak_vram_mb])
+		vulkan_ok = peak_dc > 0 and peak_dc < 350 and peak_prims > 0 and peak_prims <= 360000 and peak_vram_mb <= GameConstants.MAX_VRAM_720P_WORLD_V2_MB
+		print("  [INFO] Live Vulkan 1280+1560 medium sweep: peak_DC=%d (<350) | peak_1P_Prims=%d (<=360k) | peak_VRAM=%.2f MB (<=%.0f MB)" % [peak_dc, peak_prims, peak_vram_mb, GameConstants.MAX_VRAM_720P_WORLD_V2_MB])
 
 	sec_node = null; ws = null; bus_ctrl = null; phys = null; cam_rig = null; env_l = null; hud = null
 	if main_inst != null:

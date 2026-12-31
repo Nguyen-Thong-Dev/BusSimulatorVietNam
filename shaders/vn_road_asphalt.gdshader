@@ -1,25 +1,70 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.14 Rev 6.3 Forward Mobile Tiered)
+// Vietnamese Highway Asphalt & Terminal Concrete Apron Shader (v0.2.23 Rev 6.6 Forward Mobile Tiered)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
+// - 8x anisotropic filtering across asphalt, concrete, normal & rough/puddle maps
 // - Physical low grazing specular (dry_spec 0.26/0.24) eliminating silvery washout
-// - Procedural lane wheel-track rutting, polished bitumen sheen & warm curb-gutter dust
+// - Procedural lane wheel-track rutting, asphalt repair patches, tar-sealed crack ribbons (<45 m) & curb-gutter dust
 // - Dual-mode vertex COLOR.a road-edge weathering (inverted: 1.0=clean, 0.55=curb gutter, 0.05=open shoulder)
 // - Weathered concrete yards (Med & High, 0 extra taps): 4.5 m irregular expansion-joint slabs,
 //   domain-warped oil/tire grime patches, hairline cracks (<35 m) & COLOR.a perimeter moss/dust
 // - quality_tier >= 2 (High): multi-scale rotated macro anti-tiling & near-camera (<28m) micro-aggregate normal
 // - quality_tier == 1 (Medium): 3-tap fast path (albedo + rough_puddle + normal) + procedural hash macro variation
-// - High-contrast porous wet darkening & crisp mirror puddles collecting in ruts
+// - High-contrast dark wet bitumen & razor-sharp mirror puddles channeled into lane wheel tracks
+// - Analytical Forward Mobile Bi-LED night cutoff reception (floating-origin rebase immune)
 
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D rough_puddle_tex : filter_linear_mipmap, repeat_enable;
+global uniform vec3 bsvn_hl_pos;
+global uniform vec3 bsvn_hl_fwd;
+global uniform vec3 bsvn_hl_right;
+global uniform vec4 bsvn_hl_params;
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rough_puddle_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float is_concrete_yard = 0.0;
 uniform float wetness = 0.0;
 uniform int quality_tier = 2;
 uniform float normal_strength = 0.55;
 uniform float macro_scale = 0.17;
+
+varying vec3 v_scene_pos;
+
+vec3 eval_biled_cutoff(vec3 scene_pos, vec3 surf_alb, float surf_gain) {
+	if (bsvn_hl_params.w < 0.5) {
+		return vec3(0.0);
+	}
+	vec3 to_p = scene_pos - bsvn_hl_pos;
+	float fwd_d = dot(to_p, bsvn_hl_fwd);
+	if (fwd_d < 1.2 || fwd_d > bsvn_hl_params.z) {
+		return vec3(0.0);
+	}
+	float lat_d = dot(to_p, bsvn_hl_right);
+	float up_d = to_p.y;
+	float hi = clamp(bsvn_hl_params.y, 0.0, 1.0);
+	float half_w = mix(0.42, 0.52, hi) * fwd_d + 1.65;
+	float lat_mask = 1.0 - smoothstep(half_w * 0.72, half_w, abs(lat_d));
+	float step_up = smoothstep(0.0, 2.2, lat_d) * min(lat_d * 0.16, fwd_d * 0.042);
+	float cut_low = -0.022 * fwd_d - 0.08 + step_up;
+	float cut_high = 0.075 * fwd_d + 1.2;
+	float cut_y = mix(cut_low, cut_high, hi);
+	float cut_err = up_d - cut_y;
+	float below_cut = 1.0 - smoothstep(-0.18, 0.16, cut_err);
+	float right_reach = smoothstep(0.0, 3.0, lat_d) * 14.0;
+	float dist_cut_low = 1.0 - smoothstep(38.0, 52.0 + right_reach, fwd_d);
+	float dist_cut_high = 1.0 - smoothstep(82.0, 122.0, fwd_d);
+	float dist_mask = mix(dist_cut_low, dist_cut_high, hi);
+	float near_fade = smoothstep(1.2, 4.5, fwd_d);
+	float atten = mix(1.0 / (1.0 + 0.00045 * fwd_d * fwd_d), 1.0 / (1.0 + 0.00018 * fwd_d * fwd_d), hi);
+	float fringe_band = (1.0 - smoothstep(0.0, 0.24, abs(cut_err))) * (1.0 - hi) * smoothstep(18.0, 48.0, fwd_d) * (1.0 - smoothstep(46.0, 58.0, fwd_d));
+	float boost = mix(1.65, 2.20, hi);
+	vec3 beam_col = vec3(1.0, 0.985, 0.94) * boost + vec3(0.55, 0.72, 1.0) * (fringe_band * 0.24);
+	return surf_alb * beam_col * (bsvn_hl_params.x * lat_mask * below_cut * dist_mask * near_fade * atten * surf_gain);
+}
+
+void vertex() {
+	v_scene_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash_slab(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -50,6 +95,9 @@ void fragment() {
 	float gutter_m = 0.0;
 	float open_m = 0.0;
 	float lot_edge_m = 0.0;
+	float patch_mask = 0.0;
+	float patch_rim = 0.0;
+	float tar_crack = 0.0;
 
 	// Incommensurate rotation matrices prevent harmonic grid beating against orthogonal UVs
 	mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
@@ -133,6 +181,47 @@ void fragment() {
 			float outer_verge_w = smoothstep(0.68, 0.95, raw_edge) * mix(0.25, 0.72, edge_n1);
 			vec3 edge_blend_col = mix(sandy_soil, olive_verge, outer_verge_w);
 			alb = mix(alb, edge_blend_col, open_m * 0.68);
+		}
+
+		// Rev 6.6 Irregular dark asphalt repair patches (~13-17% coverage) + tar-sealed crack ribbons (<45 m, +0 taps)
+		if (quality_tier >= 1) {
+			float clean_lane = 1.0 - open_m * 0.90;
+			float patch_lod = 1.0 - smoothstep(45.0, 145.0, view_dist);
+			if (patch_lod > 0.01 && clean_lane > 0.05) {
+				vec2 p_grid = vec2(UV.x * 1.15, UV.y * 0.24);
+				p_grid.y += hash_slab(vec2(floor(p_grid.x), 7.13)) * 0.65;
+				vec2 pid = floor(p_grid);
+				vec2 pf = fract(p_grid);
+				float ph = hash_slab(pid + vec2(3.1, 11.7));
+				float has_patch = step(0.83, ph);
+				if (has_patch > 0.5) {
+					vec2 pad = vec2(
+						0.09 + hash_slab(pid + vec2(1.9, 4.3)) * 0.13,
+						0.11 + hash_slab(pid + vec2(5.3, 8.7)) * 0.20
+					);
+					float jit = (value_noise(UV * 1.65 + pid * 0.37) - 0.5) * 0.055;
+					vec2 d_edge = min(pf - pad, (1.0 - pad) - pf) + vec2(jit);
+					float box_d = min(d_edge.x, d_edge.y);
+					patch_mask = smoothstep(0.0, 0.032, box_d) * clean_lane * patch_lod;
+					float rim_lod = 1.0 - smoothstep(24.0, 82.0, view_dist);
+					patch_rim = (1.0 - smoothstep(0.0, 0.025, abs(box_d))) * clean_lane * rim_lod;
+					float patch_dark = mix(0.78, 0.86, hash_slab(pid + vec2(9.2, 2.4)));
+					alb *= mix(1.0, patch_dark, patch_mask);
+					alb *= mix(1.0, 0.62, patch_rim * 0.78);
+				}
+			}
+			float crack_lod_a = 1.0 - smoothstep(18.0, 45.0, view_dist);
+			if (crack_lod_a > 0.01 && clean_lane > 0.05) {
+				vec2 cw = vec2(
+					value_noise(UV * 0.62 + vec2(2.3, 8.1)),
+					value_noise(UV * 0.62 + vec2(6.7, 1.4))
+				) - 0.5;
+				float cr_v = value_noise(rot_b * UV * 0.95 + cw * 0.90 + vec2(4.2, 9.1));
+				float cr_line = 1.0 - smoothstep(0.006, 0.024, abs(cr_v - 0.5));
+				float cr_zone = smoothstep(0.55, 0.76, value_noise(rot_a * UV * 0.28 + vec2(1.7, 5.9)));
+				tar_crack = cr_line * cr_zone * crack_lod_a * clean_lane;
+				alb *= mix(1.0, 0.58, tar_crack * 0.82);
+			}
 		}
 	} else {
 		// Terminal & forecourt concrete apron (v0.2.14 Rev 6.3, +0 DC, +0 extra texture taps):
@@ -235,46 +324,48 @@ void fragment() {
 	// Preserve vertex tint (wheel-track wear & pothole darkening from RoadBuilder)
 	alb *= COLOR.rgb;
 
-	// Dynamic wetness & crisp multi-meter puddle basins (biased gently into tire ruts)
+	// Dynamic wetness & razor-sharp mirror puddles channeled strongly into lane wheel tracks
 	float w_clamped = clamp(wetness, 0.0, 1.0);
 	float puddle_w = 0.0;
 	if (w_clamped > 0.001) {
 		if (quality_tier >= 2) {
 			vec2 puddle_uv = rot_a * UV * 0.27 + vec2(0.19, 0.41);
 			float puddle_raw = texture(rough_puddle_tex, puddle_uv).g;
-			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.08) : 0.0;
-			puddle_w = smoothstep(0.46, 0.68, mix(rp.g, puddle_raw, 0.58) + rut_basin) * w_clamped;
+			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.24) : 0.0;
+			puddle_w = smoothstep(0.50, 0.66, mix(rp.g, puddle_raw, 0.55) + rut_basin) * w_clamped;
 		} else if (quality_tier == 1) {
 			float puddle_n = value_noise(rot_a * UV * 0.65 + vec2(0.19, 0.41));
-			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.08) : 0.0;
-			puddle_w = smoothstep(0.46, 0.68, mix(rp.g, puddle_n, 0.50) + rut_basin) * w_clamped;
+			float rut_basin = (is_concrete_yard < 0.5) ? (track_mask * 0.24) : 0.0;
+			puddle_w = smoothstep(0.50, 0.66, mix(rp.g, puddle_n, 0.50) + rut_basin) * w_clamped;
 		} else {
-			puddle_w = smoothstep(0.46, 0.68, rp.g) * w_clamped;
+			puddle_w = smoothstep(0.50, 0.66, rp.g) * w_clamped;
 		}
 		if (is_concrete_yard >= 0.5 && lot_edge_m > 0.001) {
 			puddle_w *= (1.0 - lot_edge_m * 0.65);
 		}
 	}
 
-	// Deep porous wet bitumen/concrete darkening (zero milky washed-out wet road)
-	alb *= mix(1.0, mix(0.56, 0.43, puddle_w), w_clamped * 0.92);
+	// Deep high-contrast porous wet bitumen/concrete darkening (eliminates milky washed-out wet road)
+	alb *= mix(1.0, mix(0.46, 0.34, puddle_w), w_clamped * 0.94);
 
-	// Calibrated dry roughness: dusty shoulders/centers ~0.86..0.90, polished tire tracks ~0.58..0.66
-	// -> crisp damp [0.20..0.32] -> mirror puddle [0.03..0.08]
+	// Calibrated dry roughness: dusty shoulders/centers ~0.86..0.90, asphalt patches ~0.65..0.72,
+	// polished tire tracks ~0.58..0.66 -> crisp damp [0.18..0.30] -> mirror puddle [0.02..0.05]
 	float rp_norm = clamp((rp.r - 0.75) / 0.175, 0.0, 1.0);
 	float base_dry = mix(mix(0.80, 0.88, rp_norm), mix(0.78, 0.87, rp_norm), is_yard);
 	float dry_rough = clamp(base_dry + macro_rough_delta, 0.78, 0.88);
 	if (is_concrete_yard < 0.5) {
 		float track_rough = mix(0.58, 0.66, rp_norm);
 		dry_rough = mix(dry_rough, track_rough, track_mask);
+		dry_rough = mix(dry_rough, mix(0.65, 0.72, rp_norm), patch_mask * 0.85);
+		dry_rough = mix(dry_rough, 0.42, clamp(patch_rim * 0.65 + tar_crack * 0.65, 0.0, 1.0));
 		dry_rough = mix(dry_rough, 0.90, clamp(edge_dust * 0.75 + gutter_m * 0.65, 0.0, 1.0));
 		dry_rough = mix(dry_rough, 0.92, open_m * 0.85);
 	} else {
 		dry_rough = mix(dry_rough, 0.92, lot_edge_m * 0.88);
 	}
 	float rough_norm = clamp((dry_rough - 0.58) / 0.32, 0.0, 1.0);
-	float wet_damp_rough = mix(0.20, 0.32, rough_norm);
-	float puddle_rough = mix(0.03, 0.08, rough_norm);
+	float wet_damp_rough = mix(0.18, 0.30, rough_norm);
+	float puddle_rough = mix(0.02, 0.05, rough_norm);
 	float damp_rough = mix(dry_rough, wet_damp_rough, w_clamped);
 	float final_rough = mix(damp_rough, puddle_rough, puddle_w);
 
@@ -283,8 +374,9 @@ void fragment() {
 	ROUGHNESS = final_rough;
 	float dry_spec = mix(0.26, 0.24, is_yard);
 	dry_spec = mix(dry_spec, 0.12, max(open_m * 0.65, lot_edge_m * 0.60));
-	float damp_spec = mix(dry_spec, 0.56, w_clamped);
-	SPECULAR = mix(damp_spec, 0.88, puddle_w);
+	float damp_spec = mix(dry_spec, 0.58, w_clamped);
+	SPECULAR = mix(damp_spec, 0.94, puddle_w);
+	EMISSION = eval_biled_cutoff(v_scene_pos, alb, 1.15);
 
 	// Multi-scale aggregate normal map (High: dual-tap micro-stone tooth <28m; Medium: single crisp tap; flat mirror on puddles)
 	if (quality_tier >= 2) {
@@ -298,13 +390,13 @@ void fragment() {
 			p_n.xy + m_n.xy * (0.48 * near_micro * mix(1.0, 0.55, is_yard)),
 			max(p_n.z, 0.35)
 		));
-		vec3 n_map = mix(blended_n * 0.5 + 0.5, vec3(0.5, 0.5, 1.0), puddle_w * 0.94);
+		vec3 n_map = mix(blended_n * 0.5 + 0.5, vec3(0.5, 0.5, 1.0), puddle_w * 0.97);
 		NORMAL_MAP = n_map;
 		NORMAL_MAP_DEPTH = normal_strength * mix(1.28, 0.95, far_nrm);
 	} else if (quality_tier == 1) {
 		vec3 n_primary = texture(normal_tex, UV).rgb;
 		float far_nrm = smoothstep(28.0, 110.0, view_dist);
-		NORMAL_MAP = mix(n_primary, vec3(0.5, 0.5, 1.0), puddle_w * 0.94);
+		NORMAL_MAP = mix(n_primary, vec3(0.5, 0.5, 1.0), puddle_w * 0.97);
 		NORMAL_MAP_DEPTH = normal_strength * mix(1.18, 0.95, far_nrm);
 	} else {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);

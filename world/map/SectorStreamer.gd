@@ -129,7 +129,7 @@ func check_and_rebase_origin(focus_pos: Vector3) -> Vector3:
 	return delta
 
 func reset_world_origin() -> Vector3:
-	if route_world_offset.length_squared() <= 1e-8: return Vector3.ZERO
+	if route_world_offset.length_squared() <= 1e-8: RenderingServer.global_shader_parameter_set(&"bsvn_world_origin_offset", Vector3.ZERO); return Vector3.ZERO
 	var delta: Vector3 = route_world_offset
 	if _sectors_container != null and is_instance_valid(_sectors_container): _sectors_container.position = Vector3.ZERO
 	route_world_offset = Vector3.ZERO
@@ -431,6 +431,7 @@ func _apply_all_material_uniforms() -> void:
 	_apply_origin_offset_uniforms()
 
 func _apply_origin_offset_uniforms() -> void:
+	RenderingServer.global_shader_parameter_set(&"bsvn_world_origin_offset", route_world_offset)
 	_road_mats.set_world_origin_offset(route_world_offset)
 	for k: String in ["terrain_4l", "river_water", "horizon_25d"]:
 		var m: Material = _map_mats.get(k, null) as Material
@@ -494,3 +495,4 @@ func _clear_state(free_nodes: bool) -> void:
 	_road_mats.clear_materials(); _road_graph.clear()
 	_route_id = ""; _active_sector_id = ""; _active_sector_idx = -1; _active_zone_id = ""; _active_s_m = 0.0; _has_focus_s = false
 	_last_focus_pos = Vector3(INF, INF, INF); route_world_offset = Vector3.ZERO; _deferred_mount_sid = ""; _vram_retire_frames = 0
+	RenderingServer.global_shader_parameter_set(&"bsvn_world_origin_offset", Vector3.ZERO)

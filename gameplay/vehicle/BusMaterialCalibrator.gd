@@ -7,6 +7,7 @@ extends RefCounted
 
 const WINDSHIELD_FX_SHADER_PATH: String = "res://shaders/vn_windshield_fx.gdshader"
 const HEADLIGHT_BEAM_SHADER_PATH: String = "res://shaders/vn_headlight_beam.gdshader"
+const _CockpitLookDevScript := preload("res://gameplay/vehicle/BusCockpitLookDev.gd")
 
 const COCKPIT_NODE_NAMES: Array[String] = [
 	"Cockpit_Interior", "Dash_Trim_Inlay", "SteeringWheel", "Stalk_Left", "Stalk_Right",
@@ -42,7 +43,9 @@ var _graphics_quality: String = "medium"
 var _last_hl_on: bool = false
 var _last_hl_high: bool = false
 var _last_hl_flash: bool = false
+var _last_hl_globals_active: bool = false
 var _headlight_beams_1p_mode: bool = false
+var _cockpit_lookdev: _CockpitLookDevScript = _CockpitLookDevScript.new()
 var _cabin_light_driver: OmniLight3D = null
 var _cabin_light_passenger: OmniLight3D = null
 var _cockpit_day_fill: OmniLight3D = null
@@ -72,6 +75,7 @@ func cleanup() -> void:
 		_headlight_center.light_energy = 0.0
 	_headlight_center = null
 	_last_hl_on = false; _last_hl_high = false; _last_hl_flash = false
+	_reset_headlight_shader_globals()
 	_release_headlight_beams(false)
 	for ol: OmniLight3D in [_cabin_light_driver, _cabin_light_passenger, _cockpit_day_fill]:
 		if ol != null and is_instance_valid(ol):
@@ -119,8 +123,12 @@ func clear_livery_bindings() -> void:
 			if mi != null and is_instance_valid(mi): mi.set_surface_override_material(surfs[i], null)
 		meshes.clear(); surfs.clear()
 	if _shared_trim_black_mat != null: _shared_trim_black_mat.normal_texture = null
-	if _shared_dash_vinyl_mat != null: _shared_dash_vinyl_mat.normal_texture = null
+	if _shared_dash_vinyl_mat != null:
+		_shared_dash_vinyl_mat.normal_texture = null
+		_shared_dash_vinyl_mat.detail_normal = null
+		_shared_dash_vinyl_mat.detail_mask = null
 	if _shared_dash_trim_mat != null: _shared_dash_trim_mat.albedo_texture = null
+	if _cockpit_lookdev != null: _cockpit_lookdev.cleanup()
 	_shared_livery_material = null; _shared_trim_black_mat = null; _shared_dash_vinyl_mat = null
 	_shared_dash_trim_mat = null; _shared_glass_windshield_mat = null; _shared_glass_tinted_mat = null
 	_cabin_led_emissive_mat = null
@@ -222,7 +230,32 @@ func sync_headlights(headlights_on: bool, high_beam_on: bool, flash_high_beam: b
 			_headlight_center.rotation_degrees.x = -2.2 if is_high else -5.5
 			_headlight_center.light_color = Color(1.0, 0.988, 0.96, 1.0) if is_high else Color(1.0, 0.975, 0.91, 1.0)
 			_headlight_center.light_projector = null
+	sync_headlight_shader_globals()
 	_sync_headlight_beams_state()
+
+func is_headlight_globals_active() -> bool:
+	return _last_hl_globals_active
+
+func sync_headlight_shader_globals() -> void:
+	var beam_on: bool = (_last_hl_on or _last_hl_flash) and (_headlight_center != null and is_instance_valid(_headlight_center))
+	if not beam_on:
+		if _last_hl_globals_active:
+			_reset_headlight_shader_globals()
+		return
+	var is_high: bool = _last_hl_flash or (_last_hl_on and _last_hl_high)
+	var hl_xf: Transform3D = _headlight_center.global_transform if _headlight_center.is_inside_tree() else _headlight_center.transform
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_pos", hl_xf.origin)
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_fwd", (-hl_xf.basis.z).normalized())
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_right", hl_xf.basis.x.normalized())
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_params", Vector4(1.0, 1.0 if is_high else 0.0, 125.0 if is_high else 72.0, 1.0))
+	_last_hl_globals_active = true
+
+func _reset_headlight_shader_globals() -> void:
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_pos", Vector3.ZERO)
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_fwd", Vector3.FORWARD)
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_right", Vector3.RIGHT)
+	RenderingServer.global_shader_parameter_set(&"bsvn_hl_params", Vector4(0.0, 0.0, 72.0, 0.0))
+	_last_hl_globals_active = false
 
 func setup_cabin_lights(physics: Node3D) -> void:
 	if physics == null: return
@@ -257,7 +290,7 @@ func setup_windshield_fx(physics: Node3D, bus_visual: Node3D) -> MeshInstance3D:
 			break
 	if ws_surf < 0 and glass_mi.mesh.get_surface_count() > 1: ws_surf = 1
 	if ws_surf < 0: return null
-	var built_mesh: ArrayMesh = _extract_windshield_fx_mesh(glass_mi.mesh, ws_surf, _compute_transform_to_ancestor(glass_mi, physics))
+	var built_mesh: ArrayMesh = _CockpitLookDevScript.extract_windshield_fx_mesh(glass_mi.mesh, ws_surf, _CockpitLookDevScript.compute_transform_to_ancestor(glass_mi, physics))
 	if built_mesh == null: return null
 	var sh: Shader = ResourceLoader.load(WINDSHIELD_FX_SHADER_PATH, "Shader") as Shader
 	if sh == null: return null
@@ -416,6 +449,16 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 		if mat_name.begins_with("mat_cpv2_"):
 			if _material_has_attr_mismatch(std, fmt):
 				_apply_calibrated_override(mi, s_idx, std.duplicate() as StandardMaterial3D, fmt)
+			elif _cockpit_lookdev != null:
+				_cockpit_lookdev.calibrate_cpv2_material(std, mat_name, fmt)
+			continue
+
+		if mi.name == "Dash_Backlight" and mat_name == "mat_cockpit_ui_atlas" and _cockpit_lookdev != null:
+			_apply_calibrated_override(mi, s_idx, _cockpit_lookdev.get_or_build_gauge_dial_mat(std, fmt), fmt)
+			continue
+
+		if mi.name == "Dash_LCD_Surface" and mat_name == "mat_lens_clear" and _cockpit_lookdev != null:
+			_apply_calibrated_override(mi, s_idx, _cockpit_lookdev.get_or_build_lens_clear_mat(std, fmt), fmt)
 			continue
 
 		if (mi.name == "Cabin_Ceiling_LED" or mi.name == "Cabin_Overhead_Racks") and mat_name == "mat_cockpit_ui_atlas":
@@ -484,13 +527,8 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 				_shared_dash_vinyl_mat.resource_name = "mat_dash_vinyl"
 				_shared_dash_vinyl_mat.cull_mode = BaseMaterial3D.CULL_BACK
 				_shared_dash_vinyl_mat.albedo_color = Color(0.25, 0.25, 0.255, 1.0)
-				_shared_dash_vinyl_mat.roughness = 0.74
-				_shared_dash_vinyl_mat.metallic = 0.0
-				_shared_dash_vinyl_mat.metallic_specular = 0.26
-				if _shared_dash_vinyl_mat.normal_texture == null:
-					_shared_dash_vinyl_mat.normal_texture = _get_or_create_cabin_grain_normal()
-				_shared_dash_vinyl_mat.normal_enabled = true
-				_shared_dash_vinyl_mat.normal_scale = 0.42
+				if _cockpit_lookdev != null:
+					_cockpit_lookdev.apply_dash_vinyl_grain(_shared_dash_vinyl_mat, _get_or_create_cabin_grain_normal(), (fmt & Mesh.ARRAY_FORMAT_TANGENT) != 0)
 			_apply_calibrated_override(mi, s_idx, _shared_dash_vinyl_mat, fmt)
 			continue
 
@@ -499,13 +537,10 @@ func _bind_livery_and_sanitize_mesh(mi: MeshInstance3D, mesh_res: Mesh) -> void:
 				_shared_dash_trim_mat = std.duplicate() as StandardMaterial3D
 				_shared_dash_trim_mat.resource_name = "mat_dash_trim"
 				_shared_dash_trim_mat.cull_mode = BaseMaterial3D.CULL_BACK
-				if _shared_dash_trim_mat.albedo_texture == null:
-					_shared_dash_trim_mat.albedo_color = Color(0.39, 0.39, 0.395, 1.0)
-				else:
-					_shared_dash_trim_mat.albedo_color = Color.WHITE
-				_shared_dash_trim_mat.metallic = 0.12
-				_shared_dash_trim_mat.roughness = 0.44
-				_shared_dash_trim_mat.metallic_specular = 0.35
+				_shared_dash_trim_mat.albedo_color = Color(0.39, 0.39, 0.395, 1.0) if _shared_dash_trim_mat.albedo_texture == null else Color.WHITE
+				_shared_dash_trim_mat.metallic = 0.42
+				_shared_dash_trim_mat.roughness = 0.26
+				_shared_dash_trim_mat.metallic_specular = 0.58
 			_apply_calibrated_override(mi, s_idx, _shared_dash_trim_mat, fmt)
 			continue
 
@@ -527,65 +562,6 @@ func _build_glass_mat(src: StandardMaterial3D, res_name: String, col: Color) -> 
 	mat.clearcoat_roughness = 0.02
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	return mat
-
-
-func _compute_transform_to_ancestor(node: Node3D, ancestor: Node3D) -> Transform3D:
-	var xf: Transform3D = Transform3D.IDENTITY
-	var cur: Node = node
-	while cur != null and cur != ancestor:
-		if cur is Node3D:
-			xf = (cur as Node3D).transform * xf
-		cur = cur.get_parent()
-	return xf
-
-
-func _extract_windshield_fx_mesh(mesh_res: Mesh, surf_idx: int, rel_xf: Transform3D) -> ArrayMesh:
-	var arrays: Array = mesh_res.surface_get_arrays(surf_idx)
-	if arrays.size() <= Mesh.ARRAY_VERTEX:
-		return null
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
-	if verts.is_empty():
-		return null
-	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
-	var tri_total: int = (indices.size() / 3) if not indices.is_empty() else (verts.size() / 3)
-	if tri_total <= 0:
-		return null
-	var n_basis: Basis = rel_xf.basis.inverse().transposed()
-	for pass_idx: int in range(2):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var added_tris: int = 0
-		for ti: int in range(tri_total):
-			var i0: int = indices[ti * 3] if not indices.is_empty() else ti * 3
-			var i1: int = indices[ti * 3 + 1] if not indices.is_empty() else ti * 3 + 1
-			var i2: int = indices[ti * 3 + 2] if not indices.is_empty() else ti * 3 + 2
-			var v0: Vector3 = rel_xf * verts[i0]
-			var v1: Vector3 = rel_xf * verts[i1]
-			var v2: Vector3 = rel_xf * verts[i2]
-			if v0.z >= -5.25 or v1.z >= -5.25 or v2.z >= -5.25:
-				continue
-			var n0: Vector3 = (n_basis * norms[i0]).normalized() if i0 < norms.size() else Vector3.BACK
-			var n1: Vector3 = (n_basis * norms[i1]).normalized() if i1 < norms.size() else Vector3.BACK
-			var n2: Vector3 = (n_basis * norms[i2]).normalized() if i2 < norms.size() else Vector3.BACK
-			var avg_nz: float = (n0.z + n1.z + n2.z) / 3.0
-			# Pass 0 isolates inner (+Z) single-layer windshield pane (no double-layer raindrop ghosting)
-			if pass_idx == 0 and avg_nz <= 0.35:
-				continue
-			if pass_idx == 1 and absf(avg_nz) <= 0.35:
-				continue
-			for k: int in range(3):
-				var vp: Vector3 = (v0 if k == 0 else (v1 if k == 1 else v2)) + Vector3(0.0, 0.0, 0.006)
-				var np: Vector3 = n0 if k == 0 else (n1 if k == 1 else n2)
-				if np.z < 0.0:
-					np = -np
-				st.set_normal(np)
-				st.set_uv(Vector2(clampf((vp.x + 1.18) / 2.36, 0.0, 1.0), clampf((vp.y - 1.25) / 1.52, 0.0, 1.0)))
-				st.add_vertex(vp)
-			added_tris += 1
-		if added_tris > 0:
-			return st.commit()
-	return null
 
 
 func _apply_calibrated_override(mi: MeshInstance3D, s_idx: int, mat: StandardMaterial3D, fmt: int) -> void:
@@ -613,7 +589,7 @@ func _material_has_attr_mismatch(mat: StandardMaterial3D, fmt: int) -> bool:
 		return true
 	if mat.ao_enabled and mat.ao_on_uv2 and (fmt & Mesh.ARRAY_FORMAT_TEX_UV2) == 0:
 		return true
-	if (mat.normal_enabled or mat.clearcoat_enabled) and (fmt & Mesh.ARRAY_FORMAT_TANGENT) == 0:
+	if (mat.normal_enabled or mat.clearcoat_enabled or (mat.detail_enabled and mat.detail_normal != null)) and (fmt & Mesh.ARRAY_FORMAT_TANGENT) == 0:
 		return true
 	return false
 
@@ -623,9 +599,11 @@ func _sanitize_single_material(mat: StandardMaterial3D, fmt: int) -> void:
 		mat.vertex_color_use_as_albedo = false
 	if mat.ao_enabled and mat.ao_on_uv2 and (fmt & Mesh.ARRAY_FORMAT_TEX_UV2) == 0:
 		mat.ao_on_uv2 = false
-	if (mat.normal_enabled or mat.clearcoat_enabled) and (fmt & Mesh.ARRAY_FORMAT_TANGENT) == 0:
+	if (mat.normal_enabled or mat.clearcoat_enabled or (mat.detail_enabled and mat.detail_normal != null)) and (fmt & Mesh.ARRAY_FORMAT_TANGENT) == 0:
 		mat.normal_enabled = false
 		mat.clearcoat_enabled = false
+		mat.detail_enabled = false
+		mat.detail_normal = null
 
 
 func _count_mismatches_recursive(node: Node) -> int:

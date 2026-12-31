@@ -2324,6 +2324,7 @@ def main() -> int:
                 'rendering_device/driver.android="vulkan"',
                 "anti_aliasing/quality/msaa_3d=1",
                 "textures/vram_compression/import_etc2_astc=true",
+                "textures/default_filters/anisotropic_filtering_level=3",
                 "reflections/reflection_atlas/reflection_size=256",
                 "reflections/reflection_atlas/reflection_count=4",
                 "lights_and_shadows/positional_shadow/atlas_size=0",
@@ -2334,6 +2335,19 @@ def main() -> int:
                 if req_setting not in proj_lines:
                     errors.append(
                         f"[IOS_BOOT] project.godot missing required iOS boot-safety setting: {req_setting}"
+                    )
+            for req_sg in (
+                "bsvn_hl_pos={",
+                "bsvn_hl_fwd={",
+                "bsvn_hl_right={",
+                "bsvn_hl_params={",
+                "bsvn_night_factor={",
+                "bsvn_graphics_tier={",
+                "bsvn_world_origin_offset={",
+            ):
+                if req_sg not in proj_lines:
+                    errors.append(
+                        f"[REV66_SHADER_GLOBALS] project.godot missing required global shader uniform: {req_sg[:-2]}"
                     )
         except OSError as exc:
             errors.append(f"[IOS_BOOT] Failed reading project.godot: {exc}")
@@ -2370,7 +2384,7 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"[REGISTRY] Failed verifying data/routes.json: {exc}")
 
-    # Run ADR-0007 + ADR-0008 Rev 6.2..6.5 mechanical gates
+    # Run ADR-0007 + ADR-0008 Rev 6.2..6.6 mechanical gates
     size_stats = _check_mobile_size_budget(errors, warnings)
     ssot_checked = _check_context_freshness(project_version, errors, warnings=warnings)
     thin_facades_checked = _check_thin_facades(errors)
@@ -2387,7 +2401,7 @@ def main() -> int:
         f"[AUDIT] Scanned {scanned} text/code/config files "
         f"({json_count} JSON, {glb_count} GLB, {import_uid_count} .import UIDs, "
         f"{vram_tex_checked} VRAM textures, {gd_checked} GDScripts, {thin_facades_checked} Thin Facades <=400L, "
-        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.5, "
+        f"{ssot_checked} SSOT docs <40KB, {map_sectors_checked} v2 map sector(s) ADR-0008 Rev 6.6, "
         f"{rev64_pbr_stats['hq_imports']} HQ normal imports/{rev64_pbr_stats['compilers']} PBR compilers, "
         f"{rev64_veh_stats['valid_glbs']}/7 Base Traffic GLBs, "
         f"{world_catalogs_checked} world catalog(s), "

@@ -148,11 +148,10 @@ func _test_1_manifest_continuity_stitch_survey(dc: Node, loc: Node, s4: Dictiona
 		loc.call("set_language", "vi", false); sub_vi = str(loc.call("t", "app_subtitle_v0222"))
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0222")); loc.call("set_language", prev_lang, false)
 	var ver_ok: bool = (
-		proj_ver == "0.2.22" and sign_ok and boot_txt.contains("v0.2.22") and exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"")
-		and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk")
-		and str(dlc_d.get("base_version", "")) == "0.2.22" and str(rt01_p.get("version", "")) == "0.2.22" and str(rt01_p.get("min_base_version", "")) == "0.2.22"
-		and str(rt01_p.get("sha256", "")).length() == 64 and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
-		and str(rt01_p.get("url_stage_a", "")).contains("v0.2.22") and sub_vi.contains("v0.2.22") and sub_en.contains("v0.2.22") and sub_vi != sub_en and _has_emoji_or_forbidden(sub_vi + sub_en) == 0
+		((proj_ver == "0.2.22" and boot_txt.contains("v0.2.22") and exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.22" and str(rt01_p.get("version", "")) == "0.2.22" and str(rt01_p.get("min_base_version", "")) == "0.2.22" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.22"))
+		or (proj_ver == "0.2.23" and boot_txt.contains("v0.2.23") and exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.23" and str(rt01_p.get("version", "")) == "0.2.23" and str(rt01_p.get("min_base_version", "")) == "0.2.23" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.23")))
+		and sign_ok and str(rt01_p.get("sha256", "")).length() == 64 and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
+		and sub_vi.contains("v0.2.22") and sub_en.contains("v0.2.22") and sub_vi != sub_en and _has_emoji_or_forbidden(sub_vi + sub_en) == 0
 	)
 	var meta: Dictionary = dc.call("get_route_by_id", ROUTE_RT01) as Dictionary if dc != null else {}
 	var detail: Dictionary = dc.call("load_route_detail", ROUTE_RT01) as Dictionary if dc != null else {}

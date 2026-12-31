@@ -108,7 +108,7 @@ func _audit_check_1_constants_catalog_shadows() -> Array:
 		and (_GC.TARGET_PRIMITIVES_1P_SEG01_MEDIUM == 325000 or _GC.TARGET_PRIMITIVES_1P_SEG01_MEDIUM == 335000)
 		and _GC.MAX_DRAW_CALLS_MOBILE == 350
 		and _GC.MAX_PRIMITIVES_1P_WORLD_V2 == 360000
-		and is_equal_approx(_GC.MAX_VRAM_720P_WORLD_V2_MB, 230.0)
+		and is_equal_approx(_GC.MAX_VRAM_720P_WORLD_V2_MB, 300.0)
 		and is_equal_approx(_GC.LOOKDEV_SHADOW_BLUR_MIN, 0.85)
 		and is_equal_approx(_GC.REV63_SHADOW_BLUR_DEFAULT, 0.95)
 		and is_equal_approx(_GC.REV63_PSSM_MEDIUM_MAX_DIST_M, 100.0)

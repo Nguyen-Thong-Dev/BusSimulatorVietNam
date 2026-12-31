@@ -1,23 +1,63 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Weathered QCVN Thermoplastic Road Paint Shader (v0.2.10 — Forward Mobile Metal/Vulkan safe)
+// Weathered QCVN Thermoplastic Road Paint Shader (v0.2.23 Rev 6.6 — Forward Mobile Metal/Vulkan safe)
 // Zero extra textures (+0 VRAM), zero UV/tangent dependency (road marking meshes pass UV=0
 // and with_tangents=false): computes world-space XZ sampling to blend dusty ivory paint tone,
-// organic multi-scale tire-wear chipping, asphalt aggregate grit bleed-through, rain-gloss
-// transition, and crisp retro-reflective night glow.
+// organic multi-scale tire-crossing wear & peeling [0.64..0.94], asphalt aggregate grit bleed-through,
+// 8x anisotropic filtering, rain-gloss transition, retro-reflective glass-bead night glow,
+// and analytical Forward Mobile Bi-LED cutoff reception (floating-origin rebase immune).
 
-uniform sampler2D asphalt_normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D rough_puddle_tex : filter_linear_mipmap, repeat_enable;
+global uniform vec3 bsvn_hl_pos;
+global uniform vec3 bsvn_hl_fwd;
+global uniform vec3 bsvn_hl_right;
+global uniform vec4 bsvn_hl_params;
+
+uniform sampler2D asphalt_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rough_puddle_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wetness = 0.0;
 uniform float night_factor = 0.0;
 uniform int quality_tier = 2;
 uniform vec3 world_origin_offset = vec3(0.0);
 
 varying vec3 v_world_pos;
+varying vec3 v_scene_pos;
+
+vec3 eval_biled_cutoff(vec3 scene_pos, vec3 surf_alb, float surf_gain) {
+	if (bsvn_hl_params.w < 0.5) {
+		return vec3(0.0);
+	}
+	vec3 to_p = scene_pos - bsvn_hl_pos;
+	float fwd_d = dot(to_p, bsvn_hl_fwd);
+	if (fwd_d < 1.2 || fwd_d > bsvn_hl_params.z) {
+		return vec3(0.0);
+	}
+	float lat_d = dot(to_p, bsvn_hl_right);
+	float up_d = to_p.y;
+	float hi = clamp(bsvn_hl_params.y, 0.0, 1.0);
+	float half_w = mix(0.42, 0.52, hi) * fwd_d + 1.65;
+	float lat_mask = 1.0 - smoothstep(half_w * 0.72, half_w, abs(lat_d));
+	float step_up = smoothstep(0.0, 2.2, lat_d) * min(lat_d * 0.16, fwd_d * 0.042);
+	float cut_low = -0.022 * fwd_d - 0.08 + step_up;
+	float cut_high = 0.075 * fwd_d + 1.2;
+	float cut_y = mix(cut_low, cut_high, hi);
+	float cut_err = up_d - cut_y;
+	float below_cut = 1.0 - smoothstep(-0.18, 0.16, cut_err);
+	float right_reach = smoothstep(0.0, 3.0, lat_d) * 14.0;
+	float dist_cut_low = 1.0 - smoothstep(38.0, 52.0 + right_reach, fwd_d);
+	float dist_cut_high = 1.0 - smoothstep(82.0, 122.0, fwd_d);
+	float dist_mask = mix(dist_cut_low, dist_cut_high, hi);
+	float near_fade = smoothstep(1.2, 4.5, fwd_d);
+	float atten = mix(1.0 / (1.0 + 0.00045 * fwd_d * fwd_d), 1.0 / (1.0 + 0.00018 * fwd_d * fwd_d), hi);
+	float fringe_band = (1.0 - smoothstep(0.0, 0.24, abs(cut_err))) * (1.0 - hi) * smoothstep(18.0, 48.0, fwd_d) * (1.0 - smoothstep(46.0, 58.0, fwd_d));
+	float boost = mix(1.65, 2.20, hi);
+	vec3 beam_col = vec3(1.0, 0.985, 0.94) * boost + vec3(0.55, 0.72, 1.0) * (fringe_band * 0.24);
+	return surf_alb * beam_col * (bsvn_hl_params.x * lat_mask * below_cut * dist_mask * near_fade * atten * surf_gain);
+}
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin_offset;
+	v_scene_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_pos = v_scene_pos + world_origin_offset;
 }
 
 void fragment() {
@@ -58,13 +98,17 @@ void fragment() {
 	vec3 paint_tint = mix(vec3(0.86, 0.85, 0.83), vec3(0.84, 0.83, 0.80), is_white_paint);
 	vec3 base_paint = COLOR.rgb * paint_tint;
 
-	// Broad organic tire-wear chipping & asphalt grit bleed-through [0.72..0.94]
-	float paint_coverage = clamp(mix(0.76, 0.95, wear_blend) * patch_mod - grit_bleed, 0.72, 0.94);
-	vec3 bitumen_under = vec3(0.20, 0.21, 0.22);
+	// Broad organic tire-crossing paint wear, peeling & asphalt grit bleed-through [0.64..0.94]
+	float scuff_a = sin(v_world_pos.x * 2.15 + v_world_pos.z * 1.73 + w_n2 * 1.4);
+	float scuff_b = cos(v_world_pos.x * 3.85 - v_world_pos.z * 3.21 + scuff_a * 0.85);
+	float peel_field = clamp(0.5 + 0.30 * scuff_a + 0.20 * scuff_b, 0.0, 1.0);
+	float tire_peel = smoothstep(0.56, 0.88, peel_field) * (0.35 + 0.65 * (1.0 - wear_blend)) * 0.14 * (0.45 + 0.55 * near_grit);
+	float paint_coverage = clamp(mix(0.74, 0.95, wear_blend) * patch_mod - grit_bleed - tire_peel, 0.64, 0.94);
+	vec3 bitumen_under = vec3(0.18, 0.19, 0.20);
 	vec3 alb = mix(bitumen_under, base_paint, paint_coverage) * micro_grain;
 
 	// Wet darkening when road paint is rain-soaked
-	alb *= mix(1.0, 0.80, w_clamped);
+	alb *= mix(1.0, 0.78, w_clamped);
 
 	// Physical matte dry thermoplastic [0.64..0.76] -> glossy wet [0.14..0.24]
 	float r_var = clamp((rp.r - 0.75) / 0.18, 0.0, 1.0);
@@ -77,6 +121,10 @@ void fragment() {
 	ROUGHNESS = final_rough;
 	SPECULAR = mix(0.30, 0.68, w_clamped);
 
-	// Crisp retro-reflective glass-bead night glow under bus Bi-LED headlights
-	EMISSION = alb * 0.19 * n_clamped;
+	// Crisp retro-reflective glass-bead night glow + boosted sparkle inside Bi-LED headlight cutoff
+	vec3 biled_e = eval_biled_cutoff(v_scene_pos, min(alb, vec3(0.58)), 0.62);
+	float biled_lum = dot(biled_e, vec3(0.333));
+	float bead_sparkle = 0.82 + 0.18 * sin(v_world_pos.x * 19.3 + v_world_pos.z * 23.7);
+	vec3 retro_boost = alb * (0.28 * bead_sparkle * paint_coverage) * clamp(biled_lum * 3.5, 0.0, 1.0);
+	EMISSION = alb * 0.19 * n_clamped + biled_e + retro_boost;
 }

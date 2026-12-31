@@ -203,12 +203,15 @@ func set_dynamic_load(passengers: int, luggage_kg: float, fuel_ratio: float) -> 
 func teleport_to_transform(xf: Transform3D) -> void:
 	if _physics != null: _physics.teleport_pose(xf)
 	if _camera_rig != null: _camera_rig.sync_immediate()
+	if _calibrator != null and _sys != null and (_sys.headlights_on or _sys.flash_high_beam): _calibrator.sync_headlight_shader_globals()
 func rescue_upright(safe_xf: Transform3D) -> void:
 	if _physics != null: _physics.rescue_upright(safe_xf)
 	if _camera_rig != null: _camera_rig.sync_immediate()
+	if _calibrator != null and _sys != null and (_sys.headlights_on or _sys.flash_high_beam): _calibrator.sync_headlight_shader_globals()
 func apply_origin_shift(delta: Vector3) -> void:
 	if _physics != null and is_instance_valid(_physics):
 		_physics.apply_origin_shift(delta)
+	if _calibrator != null and _sys != null and (_sys.headlights_on or _sys.flash_high_beam): _calibrator.sync_headlight_shader_globals()
 
 # Doors, Luggage, Kneeling, Lights, Cabin Lights, Wipers, Horn, Parking & Retarder
 func toggle_front_door() -> bool: return set_front_door_open(not _sys.front_door_open)
@@ -322,6 +325,8 @@ func _process(delta: float) -> void:
 				var refill_rate: float = (0.16 + 0.24 * _windshield_wetness) if _windshield_wetness > 0.03 else 0.50
 				_wiper_clear_mask = move_toward(_wiper_clear_mask, 0.0, dt * refill_rate)
 			_calibrator.update_windshield_fx(_windshield_wetness, w_ang, w_lvl, _wiper_clear_mask, _windshield_night_factor)
+			if _sys.headlights_on or _sys.flash_high_beam:
+				_calibrator.sync_headlight_shader_globals()
 
 func _on_settings_changed() -> void: apply_profile_settings()
 func _on_bus_collision_impact(intensity: float, _integrity_ratio: float, _impact_pos: Vector3) -> void:
@@ -343,6 +348,7 @@ func step_photo_mode_animation(dt: float) -> void:
 	var safe_dt: float = clampf(dt, 0.0001, 0.05)
 	_cockpit_animator.set_lights_state(_sys.headlights_on or _sys.flash_high_beam, _sys.high_beam_on or _sys.flash_high_beam, _sys.turn_dir, _sys.hazard_on, _sys.blink_on, false, false)
 	_cockpit_animator.update_animation(safe_dt)
+	if _calibrator != null and (_sys.headlights_on or _sys.flash_high_beam): _calibrator.sync_headlight_shader_globals()
 func _update_cabin_visibility_for_camera(cam_mode: int) -> void:
 	var is_1p: bool = (cam_mode == GameConstants.CameraMode.COCKPIT_1P)
 	if _cabin_optimizer != null: _cabin_optimizer.set_cabin_visible(not is_1p)

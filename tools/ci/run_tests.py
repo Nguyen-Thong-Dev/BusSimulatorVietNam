@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.22 38th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.23 39th suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -66,6 +66,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_v0220_dabachong_geology_overhaul.gd",
     "tests/domains/test_seg04_km01_tanphu.gd",
     "tests/domains/test_seg04_km02_madagui.gd",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
 )
 
 SUITE_LABELS = {
@@ -107,6 +108,7 @@ SUITE_LABELS = {
     "tests/domains/test_v0220_dabachong_geology_overhaul.gd": "Domain: v0.2.20 BSVN-040 Da Ba Chong Geological & Triplanar Rock Realism Overhaul",
     "tests/domains/test_seg04_km01_tanphu.gd": "Domain: v0.2.21 BSVN-041 seg_04_tanphu_madagui Km 01 Vuon Trai Cay & TT. Tan Phu (19.10 km)",
     "tests/domains/test_seg04_km02_madagui.gd": "Domain: v0.2.22 BSVN-042 seg_04_tanphu_madagui Km 02 Ranh Gioi Lam Dong & Madagui (20.76 km)",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd": "Domain: v0.2.23 BSVN-043 ADR-0008 Rev 6.6 6-Pillar Comprehensive Graphics Overhaul",
 }
 
 MAP_SCALING_SUITES = (
@@ -129,6 +131,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_v0220_dabachong_geology_overhaul.gd",
     "tests/domains/test_seg04_km01_tanphu.gd",
     "tests/domains/test_seg04_km02_madagui.gd",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -141,6 +144,7 @@ ROAD_LEGACY_SUITES = (
     "tests/domains/test_v029_scaling_architecture.gd",
     "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_v0215_rev64_pbr_vehicles.gd",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -152,6 +156,7 @@ GAMEPLAY_SUITES = (
     "tests/domains/test_v0121_core_driving_lifecycle.gd",
     "tests/domains/test_v0127_cockpit_hud_ergonomics.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -182,6 +187,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_v025_mobile_perf_lighting.gd",
     "tests/domains/test_v0214_visual_realism_rev63.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
+    "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

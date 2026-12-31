@@ -132,7 +132,7 @@ func _audit_check_1_constants_facade_batcher() -> Array:
 		is_equal_approx(_GC.REV64_WALL_NORMAL_SCALE_MAX, 0.45)
 		and is_equal_approx(_GC.REV64_WALL_NORMAL_MEAN_SLOPE_MAX, 0.08)
 		and is_equal_approx(_GC.REV64_DETAIL_MICRO_SLOPE_MAX, 0.05)
-		and _GC.REV64_VEHICLE_MIN_TRIS == 1200 and _GC.REV64_VEHICLE_MAX_TRIS == 3800
+		and _GC.REV64_VEHICLE_MIN_TRIS == 1200 and _GC.REV64_VEHICLE_MAX_TRIS == 7200
 		and _GC.MAIN_FACADE_MAX_LINES == 400 and _GC.TARGET_PRIMITIVES_1P_SEG01_MEDIUM == 335000
 	)
 	var main_txt: String = FileAccess.get_file_as_string("res://scenes/Main.gd")

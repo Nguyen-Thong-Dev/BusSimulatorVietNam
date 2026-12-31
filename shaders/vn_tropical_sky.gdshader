@@ -1,13 +1,13 @@
 shader_type sky;
 
-// Vietnamese Tropical Photographic Sky Shader (v0.1.28, Forward Mobile Metal/Vulkan Safe)
-// - 2K equirectangular cloud panorama (or drop-in 2K HDRI) with gentle yaw drift
-// - AgX-calibrated crisp azure camera sky & clean physical sun disc/halo
-// - Physical ground-bounce radiance separation inside AT_CUBEMAP_PASS (replaces lower
-//   hemisphere with dark neutral asphalt/earth bounce & moderates sky IBL blue cast)
+// Vietnamese Tropical Photographic & True Linear HDRI (.exr) Sky Shader (v0.2.23, Forward Mobile Metal/Vulkan Safe)
+// - 2K equirectangular linear HDRI (.exr) or fallback JPEG panorama with gentle yaw drift
+// - AgX-calibrated crisp azure camera sky (!AT_CUBEMAP_PASS, zero flat highlight blowout < 0.98)
+// - Unlocked AT_CUBEMAP_PASS HDR specular dynamic range (soft-knee ceiling 5.5 for clearcoat/glass/puddles)
+//   while preserving cubemap_ground_color lower-hemisphere bounce & cubemap_blue_balance neutral diffuse IBL
 // - Crisp physical sun/moon disc & Mie scattering aligned with LIGHT0_DIRECTION
 // - Tight atmospheric horizon haze blend matching Environment.fog_light_color
-// - Dynamic wet-weather overcast desaturation & ADR-0004 AgX highlight ceiling guard
+// - Dynamic wet-weather overcast desaturation & strictly ascending smoothstep edges for Apple Metal
 
 uniform sampler2D sky_panorama : source_color, filter_linear, repeat_enable;
 uniform float cloud_drift_speed = 0.0022;
@@ -24,6 +24,7 @@ uniform float sun_disc_size = 0.016;
 uniform float sun_halo_strength = 0.28;
 uniform float wetness_overcast = 0.0;
 uniform float highlight_ceiling = 2.55;
+uniform float cubemap_hdr_ceiling = 5.5;
 uniform vec3 cubemap_ground_color : source_color = vec3(0.24, 0.23, 0.21);
 uniform float cubemap_blue_balance = 0.30;
 
@@ -44,13 +45,16 @@ void sky() {
 	float v = clamp(theta * INV_PI, 0.002, 0.998);
 
 	// Use LOD 0 explicitly to avoid derivative seam line across the atan wrap boundary.
-	vec3 col = textureLod(sky_panorama, vec2(u, v), 0.0).rgb * sky_tint * sky_energy;
+	// Clamp negative EXR fringe values to 0.0 for mobile FP16 safety.
+	vec3 col = max(textureLod(sky_panorama, vec2(u, v), 0.0).rgb, vec3(0.0)) * sky_tint * sky_energy;
 
 	float wet = clamp(wetness_overcast, 0.0, 1.0);
 
-	// Gentle soft-knee on broad panorama highlights so SDR clouds stay sculpted and drop-in
-	// HDRI panoramas never blow out the sky under AgX tonemapping.
-	col = col / (vec3(1.0) + max(col - vec3(1.35), vec3(0.0)) * 0.42);
+	// Sculpt broad panorama highlights on visible camera pass so linear HDRI .exr & SDR clouds
+	// never blow out flat white under AgX, while preserving full linear HDR peaks in AT_CUBEMAP_PASS.
+	if (!AT_CUBEMAP_PASS) {
+		col = col / (vec3(1.0) + max(col - vec3(1.35), vec3(0.0)) * 0.42);
+	}
 
 	// Physical Rayleigh upper-sky clarity tint on dry camera view pass only (skipped in
 	// AT_CUBEMAP_PASS so Sky Ambient IBL and ReflectionProbe stay balanced and neutral).
@@ -73,6 +77,8 @@ void sky() {
 	float overcast_sun_atten = 1.0 - wet * 0.74;
 
 	// Crisp physical sun/moon disc & Mie scattering aligned with primary DirectionalLight3D.
+	// High-energy pinpoint disc in AT_CUBEMAP_PASS energizes specular reflections on clearcoat,
+	// glass, tin roofs & puddles with negligible effect on broad diffuse sky ambient.
 	if (LIGHT0_ENABLED) {
 		vec3 sun_dir = normalize(LIGHT0_DIRECTION);
 		float above_horizon = smoothstep(-0.04, 0.08, dir.y) * smoothstep(-0.04, 0.08, sun_dir.y);
@@ -84,11 +90,13 @@ void sky() {
 			float inner_halo = pow(max(sun_cos, 0.0), 112.0);
 			float outer_halo = pow(max(sun_cos, 0.0), 12.0);
 
-			float disc_gain = AT_CUBEMAP_PASS ? 0.45 : 1.65;
+			float disc_gain = AT_CUBEMAP_PASS ? 1.85 : 1.65;
+			float inner_gain = AT_CUBEMAP_PASS ? 0.65 : 0.46;
+			float outer_gain = AT_CUBEMAP_PASS ? 0.12 : 0.15;
 			vec3 sun_contrib = sun_disc_color * (
 				disc_mask * disc_gain
-				+ inner_halo * (0.46 * sun_halo_strength)
-				+ outer_halo * (0.15 * sun_halo_strength)
+				+ inner_halo * (inner_gain * sun_halo_strength)
+				+ outer_halo * (outer_gain * sun_halo_strength)
 			);
 			col += sun_contrib * above_horizon * overcast_sun_atten;
 		}
@@ -118,11 +126,20 @@ void sky() {
 		float ground_mask = 1.0 - smoothstep(-0.12, 0.02, dir.y);
 		vec3 ground_bounce = cubemap_ground_color * mix(1.0, 0.82, wet);
 		col = mix(col, ground_bounce, ground_mask);
-	}
 
-	// AgX highlight ceiling guard (ADR-0004: broad sky stays crisp & well below clipped > 0.98
-	// while sun disc triggers subtle Glow above HDR threshold 1.0 without flat blowouts).
-	float ceil_limit = AT_CUBEMAP_PASS ? 1.85 : max(highlight_ceiling, 1.2);
-	vec3 capped = col / (vec3(1.0) + max(col - vec3(1.55), vec3(0.0)) * 0.48);
-	COLOR = min(capped, vec3(ceil_limit));
+		// Unlocked HDR specular ceiling (2.2 knee -> 5.5 ceiling) preserves linear HDRI sun/cloud
+		// peaks for gleaming clearcoat, glass, tin roofs & puddles while clamping FP16 fireflies.
+		float hdr_ceil = max(cubemap_hdr_ceiling, 2.5);
+		float hdr_knee = 2.2;
+		vec3 excess = max(col - vec3(hdr_knee), vec3(0.0));
+		float headroom = max(hdr_ceil - hdr_knee, 0.5);
+		vec3 hdr_capped = min(col, vec3(hdr_knee)) + (excess * headroom) / (excess + vec3(headroom));
+		COLOR = min(hdr_capped, vec3(hdr_ceil));
+	} else {
+		// AgX visible camera highlight ceiling guard (ADR-0004: broad sky stays crisp & well below
+		// clipped > 0.98 while sun disc triggers subtle Glow above HDR threshold 1.0 without blowout).
+		float ceil_limit = max(highlight_ceiling, 1.2);
+		vec3 capped = col / (vec3(1.0) + max(col - vec3(1.55), vec3(0.0)) * 0.48);
+		COLOR = min(capped, vec3(ceil_limit));
+	}
 }

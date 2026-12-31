@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Forward Mobile Shader Pre-Warmer (v0.2.20 — ADR-0007/ADR-0008 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.2.23 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
-#   up to 11 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
+#   up to 13 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
 #   river water, traffic countdown LED, 2.5D layered horizon, 1P windshield FX, 3P Fresnel
-#   volumetric headlight beam, mobile foliage wind/backlight, and granite triplanar rock via
-#   ResourceLoader.exists guard)
-#   + 66 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
-#   rt01 photoreal GLBs, PBR fences/MSE walls, tinted MultiMeshes & v0.2.5 unlit additive lamp
-#   glow pools -> 77 warmed shaders, 0 cold misses).
+#   volumetric headlight beam, mobile foliage wind/backlight, granite triplanar rock, weathered
+#   architecture, and parallax interior windows via ResourceLoader.exists guard)
+#   + 69 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
+#   rt01 photoreal GLBs, PBR fences/MSE walls, tinted MultiMeshes, v0.2.5 unlit additive lamp
+#   glow pools, v0.2.23 AF-8x road/curb materials & clearcoat Dash_Backlight -> 82 warmed shaders, 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
@@ -24,10 +24,12 @@ const SHADER_WINDSHIELD_FX_PATH: String = "res://shaders/vn_windshield_fx.gdshad
 const SHADER_HEADLIGHT_BEAM_PATH: String = "res://shaders/vn_headlight_beam.gdshader"
 const SHADER_FOLIAGE_MOBILE_PATH: String = "res://shaders/vn_foliage_mobile.gdshader"
 const SHADER_GRANITE_TRIPLANAR_PATH: String = "res://shaders/vn_granite_triplanar.gdshader"
+const SHADER_ARCH_WEATHERED_PATH: String = "res://shaders/vn_arch_weathered_mobile.gdshader"
+const SHADER_PARALLAX_INTERIOR_PATH: String = "res://shaders/vn_parallax_interior.gdshader"
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 66 StandardMaterial3D MaterialKey permutations (+ 11 custom spatial shaders = 77 entries)
+# 69 StandardMaterial3D MaterialKey permutations (+ 13 custom spatial shaders = 82 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -95,6 +97,9 @@ const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{"albT": true, "tr": 2, "cm": 2, "vcol": true},
 	{"albT": true, "ao": true, "uv2": false},
 	{"albT": true, "tr": 1, "sh": 0, "dd": 2, "bm": 1},
+	{"albT": true, "norm": true, "flt": 5, "vcol": true},
+	{"albT": true, "flt": 5, "vcol": true},
+	{"albT": true, "cc": true, "emis": true, "emisT": true, "eo": 1},
 ]
 
 var _dummy_tex: ImageTexture = null
@@ -138,6 +143,8 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 		SHADER_HEADLIGHT_BEAM_PATH,
 		SHADER_FOLIAGE_MOBILE_PATH,
 		SHADER_GRANITE_TRIPLANAR_PATH,
+		SHADER_ARCH_WEATHERED_PATH,
+		SHADER_PARALLAX_INTERIOR_PATH,
 	]:
 		if ResourceLoader.exists(shader_path):
 			var sh: Shader = ResourceLoader.load(shader_path, "Shader") as Shader
@@ -149,6 +156,14 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 				elif shader_path == SHADER_GRANITE_TRIPLANAR_PATH:
 					sm.set_shader_parameter("albedo_tex", _dummy_tex)
 					sm.set_shader_parameter("normal_tex", _dummy_tex)
+				elif shader_path == SHADER_ARCH_WEATHERED_PATH:
+					sm.set_shader_parameter("albedo_tex", _dummy_tex)
+					sm.set_shader_parameter("normal_tex", _dummy_tex)
+					sm.set_shader_parameter("orm_tex", _dummy_tex)
+					sm.set_shader_parameter("emissive_tex", _dummy_tex)
+				elif shader_path == SHADER_PARALLAX_INTERIOR_PATH:
+					sm.set_shader_parameter("interior_albedo_tex", _dummy_tex)
+					sm.set_shader_parameter("interior_emissive_tex", _dummy_tex)
 				_shader_catalog.append(sm)
 				_warm_materials.append(sm)
 

@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.18` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
+> **Active Version:** `0.2.23` | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
 
 ---
 
@@ -172,3 +172,20 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - `build_synced_pole_wire_run(...)` emits synced `prop_vn_utility_pole` (`yaw_rad` cross-arm perpendicular to wire span) + `overhead_wires` (`mode: "pole_span"`, base `[x, ground_y, z]`) avoiding buildings, streetlamps (`>= 2.0 m`), and building-intersecting spans, with `>= 2` connected poles per run.
 - **Remodeled Rubber Plantation & Understory Kit (`assets/world_vn/foliage/`):**
   - `tree_vn_rubber_single.glb` & `forest_vn_rubber_row_3t.glb` (multi-tier spreading crowns, 8-seg curved root-flared trunks with tiled bark UV aligned with `Y=1.15 m` tapping cup, built-in fern/grass ground skirt on `forest_vn_rubber_row_3t`) + new `shrub_vn_rubber_understory_strip.glb` (`1.0-2.5 m` roadside tropical undergrowth strip reusing `vn_foliage_atlas_rgba.png`, `+0 MB` VRAM, registered in `data/world_catalogs/rt01_world_vn.json`).
+
+---
+
+## 12. `v0.2.23` 6-Pillar World Realism, Parallax Interiors, LOD0 Vehicles & Height-Splat Contract (`ADR-0008 Rev 6.6`)
+- **Pillar 2 — Shared Automotive PBR Atlas (`Base`) & Architectural Weathering Shader (`+0 DC`):**
+  - `assets/models/traffic/vn_traffic_auto_atlas_{albedo.jpg (1024), orm.png (512), normal.png (512 HQ)}` shared by all 7 Base Traffic GLBs (original brand-free VN grilles, headlights, taillights, alloy rims, treads, door seams, underbody grime; `tint_rgb`-compatible on `mat_veh_paint`/`mat_veh_cargo_paint`).
+  - `shaders/vn_arch_weathered_mobile.gdshader`: auto-bound by `SectorAssetSanitizer.gd` onto opaque wall/roof surfaces across all 229 GLBs (`Medium` & `High`; fast bypass on `Low` via `bsvn_graphics_tier`), synthesizing local-height ground damp (`VERTEX.y < 0.8 m`, elevation/rebase invariant), vertical rain streaks under sills/eaves, crisp roughness contrast (glass `0.06`, alu `0.30`, corrugated tin `0.42`, lime plaster `0.88`), and Bi-LED night cutoff reception while preserving `COLOR` Vertex AO, `tint_rgb`, `ORM`, and night `emissive`.
+- **Pillar 3 — Parallax Interior Mapping (`shaders/vn_parallax_interior.gdshader`, `+0` tris):**
+  - Single-pass tangent-space 3D interior room projection sampling `assets/world_vn/textures/vn_parallax_interiors_albedo.jpg` (`1024x1024` 2x2 VN shop atlas: Quán Phở, Tiệm Tạp Hóa, Quán Cà Phê, Văn Phòng/Phòng Khách) + `vn_parallax_interiors_emissive.png` (`512x512` night warm glow synced with `bsvn_night_factor`), with day Fresnel glass reflection.
+  - Auto-bound via `SectorAssetSanitizer.gd` to ALL `mat_toe3_reflective_glass` windows AND dedicated ground-floor `mat_vn_shop_parallax` quads on key Belt-1 shophouse rows (`kit_vn_shophouse_row_3u_a/b`, `kit_vn_shophouse_row_4u_low`, `kit_vn_dinhquan_town_shophouse_row`, `kit_vn_ql20_shophouse_row_a/b`).
+- **Pillar 4 — Smooth LOD0 Traffic Vehicles (`4.5k-7k` tris) & `2048x2048` Real-Photo Foliage + Core AO:**
+  - All 7 Base `assets/models/traffic/traffic_vn_*.glb` rebuilt in Blender 5.3 to smooth curved LOD0 (`4,500-7,000` tris for 4-wheelers, `2,800-3,800` tris for `motorbike`, 24-seg circular wheels with alloy spokes & brake rotors, curved wheel arches, A/B/C pillars, dark cabin seats/dash, `Body`+`Wheel_*` `-Z` `v0.3.0` rig, `meshes/generate_lods=true` + aggressive LOD1/LOD2 via `ImporterMesh`).
+  - `assets/world_vn/textures/vn_foliage_atlas_rgba.png` upgraded to `2048x2048` photoreal twig/branch cutout atlas (preserving exact UV quadrants, alpha-dilated) + deep core Vertex AO (`0.35` inner core -> `1.05` sunlit tips) baked into key shade/rubber/orchard trees. PBR pool ceiling expanded `38.00 -> 48.00 MB` in `verify_world_vn_assets.py`.
+- **Pillar 5 — Height-Based Terrain Splat, Asphalt Patches/Wheel-Track Puddles & Worn Markings (`+0 VRAM`, `+0 DC`, Aniso `8x`):**
+  - `shaders/vn_terrain_splat_4l.gdshader` & `vn_terrain_splat.gdshader`: Height-Based Splat Blending + `filter_linear_mipmap_anisotropic` + Bi-LED night cutoff reception.
+  - `shaders/vn_road_asphalt.gdshader`: irregular dark asphalt repair patches, tar-sealed crack seams, high-contrast wheel-track mirror puddles reflecting HDRI sky, `filter_linear_mipmap_anisotropic`, and Bi-LED night cutoff reception.
+  - `shaders/vn_road_markings.gdshader`: natural wheel-path paint wear/peeling, `filter_linear_mipmap_anisotropic`, and Bi-LED night cutoff reception.

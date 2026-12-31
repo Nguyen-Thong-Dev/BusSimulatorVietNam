@@ -1,10 +1,13 @@
 extends RefCounted
 
-# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.20 — ADR-0008 Rev 6.5).
+# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.23 — ADR-0008 Rev 6.6).
 # Provides universal DEM/terrace ground-snapping (incl. 4-corner wide forest clusters),
 # wall normal_scale <= 0.45 & skip-material vcol=false enforcement, automatic triplanar
-# granite shader binding (vn_granite_triplanar.gdshader), and live binding of
+# granite shader binding (vn_granite_triplanar.gdshader), Rev 6.6 architectural weathering
+# & parallax interior auto-binding (via SectorShaderBinder), and live binding of
 # shaders/vn_foliage_mobile.gdshader with quality-tiered wind sway (+0 DC, +0 MB VRAM).
+
+const _ShaderBinder := preload("res://world/map/SectorShaderBinder.gd")
 
 const SHADER_FOLIAGE_MOBILE: String = "res://shaders/vn_foliage_mobile.gdshader"
 const MAT_FOLIAGE_PREFIX: String = "mat_vn_foliage_live_"
@@ -194,12 +197,20 @@ static func build_granite_triplanar_material(src: StandardMaterial3D, sname: Str
 
 
 static func _sanitize_single_material(
-	sm: Material, atype: String, sname: String, is_fol: bool, is_veh: bool, skip_checker: Callable
+	sm: Material, atype: String, sname: String, is_fol: bool, is_veh: bool,
+	skip_checker: Callable, mat_cache: Dictionary
 ) -> Material:
 	if not is_fol and not is_veh and is_granite_triplanar_material(sm, atype, sname):
 		var gm: ShaderMaterial = build_granite_triplanar_material(sm as StandardMaterial3D, sname)
 		if gm != null:
 			return gm
+	if not is_fol and not is_veh:
+		var pm: ShaderMaterial = _ShaderBinder.try_build_parallax_material(sm, atype, sname, is_fol, is_veh, mat_cache)
+		if pm != null:
+			return pm
+		var am: ShaderMaterial = _ShaderBinder.try_build_arch_weathered_material(sm, atype, sname, is_fol, is_veh, skip_checker, mat_cache)
+		if am != null:
+			return am
 	if not (sm is BaseMaterial3D):
 		return null
 	var bm: BaseMaterial3D = sm as BaseMaterial3D
@@ -225,23 +236,24 @@ static func _sanitize_single_material(
 
 
 static func sanitize_mesh_materials(
-	mesh: Mesh, atype: String, is_fol: bool, is_veh: bool, skip_checker: Callable = Callable()
+	mesh: Mesh, atype: String, is_fol: bool, is_veh: bool,
+	skip_checker: Callable = Callable(), mat_cache: Dictionary = {}
 ) -> void:
 	if mesh == null:
 		return
 	for si: int in range(mesh.get_surface_count()):
 		var sname: String = (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else ""
 		var rep: Material = _sanitize_single_material(
-			mesh.surface_get_material(si), atype, sname, is_fol, is_veh, skip_checker
+			mesh.surface_get_material(si), atype, sname, is_fol, is_veh, skip_checker, mat_cache
 		)
 		if rep != null:
 			mesh.surface_set_material(si, rep)
 
 
 static func sanitize_architecture_materials(
-	mesh: Mesh, atype: String, skip_checker: Callable = Callable()
+	mesh: Mesh, atype: String, skip_checker: Callable = Callable(), mat_cache: Dictionary = {}
 ) -> void:
-	sanitize_mesh_materials(mesh, atype, false, false, skip_checker)
+	sanitize_mesh_materials(mesh, atype, false, false, skip_checker, mat_cache)
 
 
 static func _mesh_needs_sanitize(
@@ -251,6 +263,8 @@ static func _mesh_needs_sanitize(
 		var sm: Material = mesh.surface_get_material(si)
 		var sname: String = (mesh as ArrayMesh).surface_get_name(si) if mesh is ArrayMesh else ""
 		if not is_fol and not is_veh and is_granite_triplanar_material(sm, atype, sname):
+			return true
+		if not is_fol and not is_veh and _ShaderBinder.can_upgrade_material(sm, atype, sname, is_fol, is_veh):
 			return true
 		if not (sm is BaseMaterial3D):
 			continue
@@ -265,7 +279,8 @@ static func _mesh_needs_sanitize(
 
 
 static func sanitize_hero_node(
-	node: Node, kind: String, is_fol: bool, is_veh: bool, skip_checker: Callable = Callable()
+	node: Node, kind: String, is_fol: bool, is_veh: bool,
+	skip_checker: Callable = Callable(), mat_cache: Dictionary = {}
 ) -> void:
 	if node == null:
 		return
@@ -275,17 +290,17 @@ static func sanitize_hero_node(
 			if _mesh_needs_sanitize(mi.mesh, kind, is_fol, is_veh, skip_checker):
 				var dm: Mesh = mi.mesh.duplicate() as Mesh
 				if dm != null:
-					sanitize_mesh_materials(dm, kind, is_fol, is_veh, skip_checker)
+					sanitize_mesh_materials(dm, kind, is_fol, is_veh, skip_checker, mat_cache)
 					mi.mesh = dm
 			for si: int in range(mi.mesh.get_surface_count()):
 				var om: Material = mi.get_surface_override_material(si)
 				if om != null:
 					var sn: String = (mi.mesh as ArrayMesh).surface_get_name(si) if mi.mesh is ArrayMesh else ""
-					var rep: Material = _sanitize_single_material(om, kind, sn, is_fol, is_veh, skip_checker)
+					var rep: Material = _sanitize_single_material(om, kind, sn, is_fol, is_veh, skip_checker, mat_cache)
 					if rep != null:
 						mi.set_surface_override_material(si, rep)
 	for ch: Node in node.get_children():
-		sanitize_hero_node(ch, kind, is_fol, is_veh, skip_checker)
+		sanitize_hero_node(ch, kind, is_fol, is_veh, skip_checker, mat_cache)
 
 
 static func bind_foliage_shader(

@@ -12,8 +12,8 @@ const SHADOW_BELT1_KEYWORDS: PackedStringArray = ["shophouse", "townhouse", "hou
 const VCOL_SKIP_MAT_KEYWORDS: PackedStringArray = ["glass", "window", "glaze", "windshield", "rubber", "tire", "wheel", "chrome", "trim", "headlight", "taillight", "light", "lamp", "plate", "grille", "dark_interior", "hydraulic", "steel_cable"]
 const VEH_SMALL_VIS_KW: PackedStringArray = ["motorbike", "parking_car_sedan", "parking_suv_pickup", "traffic_vn_motorbike", "traffic_vn_sedan", "traffic_vn_suv_pickup"]; const VEH_HEAVY_VIS_KW: PackedStringArray = ["parked_box_truck", "parked_flatbed_truck", "parked_chassis_flatbed", "parked_container_tractor", "port_trailer_convoy", "parked_coach", "traffic_vn_box_truck", "traffic_vn_flatbed_truck", "traffic_vn_container_tractor", "traffic_vn_coach_45"]; const CRANE_BARGE_VIS_KW: PackedStringArray = ["tower_crane", "jib_crane", "rtg_gantry_crane", "reach_stacker", "river_barge", "river_crane_barge", "river_tug_barge"]
 const SHADER_TRAFFIC_COUNTDOWN: String = "res://shaders/vn_traffic_countdown.gdshader"; const TEX_SHARED_DETAIL_NORMAL: String = "res://assets/world_vn/textures/vn_detail_micro_normal.png"
-var lamp_positions: PackedVector3Array = PackedVector3Array(); var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null
-func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null; _detail_normal_tex = null
+var lamp_positions: PackedVector3Array = PackedVector3Array(); var _mesh_cache: Dictionary = {}; var _shared_shapes: Dictionary = {}; var _countdown_mat: ShaderMaterial = null; var _detail_normal_tex: Texture2D = null; var _shader_mat_cache: Dictionary = {}
+func clear() -> void: lamp_positions = PackedVector3Array(); _mesh_cache.clear(); _shared_shapes.clear(); _countdown_mat = null; _detail_normal_tex = null; _shader_mat_cache.clear()
 func build_sector_assets(parent: Node3D, sector_data: Dictionary, road_graph: _RoadGraph, dem_mesher: _DemMesher, road_mats: _Mats, seed_lamps: PackedVector3Array, stats: Dictionary, shared_plinths: _Plinths = null) -> PackedVector3Array:
 	clear(); lamp_positions = seed_lamps.duplicate(); var assets_root: Node3D = Node3D.new(); assets_root.name = "SectorAssets"; parent.add_child(assets_root); var col_body: StaticBody3D = StaticBody3D.new(); col_body.name = "SectorPropsCollision"; col_body.collision_layer = _GC.LAYER_STATIC_PROPS; col_body.collision_mask = 0; assets_root.add_child(col_body); var plinths: _Plinths = shared_plinths if shared_plinths != null else _Plinths.new()
 	_build_hero_pois(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, plinths, stats); _build_batched_multimeshes(assets_root, col_body, sector_data, road_graph, dem_mesher, road_mats, plinths, stats)
@@ -87,7 +87,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 		var needs_plinth: bool = is_bldg and not atype.contains("highrise") and not atype.contains("belt3") and not atype.begins_with("kit_toe3_roof") and not atype.begins_with("kit_toe3_awning") and not atype.begins_with("kit_toe3_balcony")
 		if not is_fol and not is_veh and (atype.begins_with("kit_toe3_") or (not atype.begins_with("prop_") and (atype.contains("bon_nuoc") or atype.contains("kcn_bh2_mushroom"))) or _batch_uses_detail_normal(items)): apply_shared_detail_normal(mesh)
 		if is_tinted or _mesh_has_color_array(mesh): _enable_vertex_color_albedo(mesh, not is_tinted, true)
-		_Sanitizer.sanitize_mesh_materials(mesh, atype, is_fol, is_veh, _is_vcol_skip_mat)
+		_Sanitizer.sanitize_mesh_materials(mesh, atype, is_fol, is_veh, _is_vcol_skip_mat, _shader_mat_cache)
 		if atype == "street_lamp" or atype.contains("utility_pole") or atype.contains("lamp_") or atype.contains("median_lamp") or atype.contains("highmast_floodlight"): road_mats.bind_lamp_emissive_to_prop_mesh(mesh)
 		if is_tlight: _bind_countdown_shader_to_mesh(mesh)
 		if is_fol: _Sanitizer.bind_foliage_shader(mesh, 0.65, 0.35 if (atype.begins_with("tree_") or atype.begins_with("forest_") or atype.contains("treeline")) else 0.08, 6.0 if (atype.begins_with("tree_") or atype.begins_with("forest_") or atype.contains("treeline")) else 1.4)
@@ -130,7 +130,7 @@ func _build_batched_multimeshes(parent: Node3D, col_body: StaticBody3D, sector_d
 						if use_cols: mm.set_instance_color(j, cols[j])
 						if is_tlight: mm.set_instance_custom_data(j, Color(customs[j * 4], 0.0, 0.0, 0.0))
 				else: mm.buffer = buf
-				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new(); var ch_bt: int = int(ch.get("bt", 1)); mmi.name = ("MM_%s_%s" % [atype, ck_s]) if subs.size() == 1 else ("MM_%s_%s_%d" % [atype, ck_s, si_sub]); mmi.multimesh = mm; _Mats.configure_geometry_lod(mmi, vis_r, resolve_batch_shadow_mode(atype, "high", ch_bt))
+				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new(); var ch_bt: int = int(ch.get("bt", 1)); mmi.name = ("MM_%s_%s" % [atype, ck_s]) if subs.size() == 1 else ("MM_%s_%s_%d" % [atype, ck_s, si_sub]); mmi.multimesh = mm; _Mats.configure_geometry_lod(mmi, vis_r, resolve_batch_shadow_mode(atype, "high", ch_bt)); if is_veh: mmi.lod_bias = 0.42
 				if _is_mirror_culled_batch(atype, vis_r) or (can_b1_sh and ch_bt >= 2): mmi.layers = _GC.VISUAL_LAYER_WORLD_DETAIL
 				mmi.set_meta("bsvn_prop_type", atype); mmi.set_meta("bsvn_belt_tier", ch_bt); mmi.set_meta("bsvn_mm_buffer", buf); mmi.set_meta("bsvn_mm_aabb", waabb)
 				if use_cols: mmi.set_meta("bsvn_mm_colors", cols)
@@ -371,7 +371,7 @@ func _apply_detail_normal_on_node(node: Node) -> void:
 		var mi: MeshInstance3D = node as MeshInstance3D; var dm: Mesh = mi.mesh.duplicate() as Mesh
 		if dm != null and apply_shared_detail_normal(dm) > 0: mi.mesh = dm
 	for ch: Node in node.get_children(): _apply_detail_normal_on_node(ch)
-static func _sanitize_hero_node(node: Node, kind: String) -> void: _Sanitizer.sanitize_hero_node(node, kind, _is_foliage_type(kind), _is_vehicle_type(kind), _is_vcol_skip_mat)
+func _sanitize_hero_node(node: Node, kind: String) -> void: _Sanitizer.sanitize_hero_node(node, kind, _is_foliage_type(kind), _is_vehicle_type(kind), _is_vcol_skip_mat, _shader_mat_cache)
 static func _batch_has_tints(items: Array) -> bool:
 	for iv: Variant in items:
 		if iv is Dictionary and (iv as Dictionary).get("tint_rgb", null) is Array and ((iv as Dictionary)["tint_rgb"] as Array).size() >= 3: return true

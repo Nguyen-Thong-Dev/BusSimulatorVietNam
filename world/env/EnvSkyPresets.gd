@@ -5,6 +5,9 @@ const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
 const SKY_TEX_SUNSET_PATH: String = "res://assets/textures/sky/sky_vn_sunset.jpg"
 const SKY_TEX_NIGHT_PATH: String = "res://assets/textures/sky/sky_vn_night.jpg"
+const SKY_TEX_DAY_EXR_PATH: String = "res://assets/textures/sky/sky_vn_day.exr"
+const SKY_TEX_SUNSET_EXR_PATH: String = "res://assets/textures/sky/sky_vn_sunset.exr"
+const SKY_TEX_NIGHT_EXR_PATH: String = "res://assets/textures/sky/sky_vn_night.exr"
 const PRESET_HOUR_DAY: float = 9.75; const PRESET_HOUR_SUNSET: float = 17.33; const PRESET_HOUR_NIGHT: float = 21.50
 var _env: Environment = null; var _mirror_env: Environment = null; var _lut_3d: ImageTexture3D = null
 var _sky: Sky = null; var _sky_shader: Shader = null; var _sky_shader_mat: ShaderMaterial = null
@@ -342,27 +345,32 @@ func _load_sky_assets() -> void:
 		_sky_shader = ResourceLoader.load(SKY_SHADER_PATH) as Shader
 
 
+static func resolve_sky_texture_path(preset: int) -> String:
+	var exr_path: String = SKY_TEX_DAY_EXR_PATH
+	var jpg_path: String = SKY_TEX_DAY_PATH
+	match posmod(preset, 3):
+		GameConstants.TimePreset.SUNSET:
+			exr_path = SKY_TEX_SUNSET_EXR_PATH; jpg_path = SKY_TEX_SUNSET_PATH
+		GameConstants.TimePreset.NIGHT:
+			exr_path = SKY_TEX_NIGHT_EXR_PATH; jpg_path = SKY_TEX_NIGHT_PATH
+	return exr_path if ResourceLoader.exists(exr_path) else jpg_path
+
 func _get_or_load_sky_texture(preset: int) -> Texture2D:
 	if _custom_hdri_tex != null:
 		return _custom_hdri_tex
 	var norm_preset: int = posmod(preset, 3)
 	if _active_sky_tex != null and _active_sky_preset == norm_preset:
 		return _active_sky_tex
-	var path: String = SKY_TEX_DAY_PATH
-	match norm_preset:
-		GameConstants.TimePreset.SUNSET:
-			path = SKY_TEX_SUNSET_PATH
-		GameConstants.TimePreset.NIGHT:
-			path = SKY_TEX_NIGHT_PATH
-	_active_sky_tex = null
-	_bound_sky_tex = null
-	_active_sky_preset = -1
-	if _sky_shader_mat != null:
-		_sky_shader_mat.set_shader_parameter("sky_panorama", null)
+	var path: String = resolve_sky_texture_path(norm_preset)
+	var jpg_fallback: String = SKY_TEX_SUNSET_PATH if norm_preset == GameConstants.TimePreset.SUNSET else (SKY_TEX_NIGHT_PATH if norm_preset == GameConstants.TimePreset.NIGHT else SKY_TEX_DAY_PATH)
+	# Always unload prior active sky texture before loading the new one (single active sky in VRAM).
+	_active_sky_tex = null; _bound_sky_tex = null; _active_sky_preset = -1
+	if _sky_shader_mat != null: _sky_shader_mat.set_shader_parameter("sky_panorama", null)
 	if ResourceLoader.exists(path):
 		_active_sky_tex = ResourceLoader.load(path, "Texture2D") as Texture2D
-		if _active_sky_tex != null:
-			_active_sky_preset = norm_preset
+	if _active_sky_tex == null and path != jpg_fallback and ResourceLoader.exists(jpg_fallback):
+		_active_sky_tex = ResourceLoader.load(jpg_fallback, "Texture2D") as Texture2D
+	if _active_sky_tex != null: _active_sky_preset = norm_preset
 	return _active_sky_tex
 
 
@@ -376,9 +384,11 @@ func _configure_sky_shader(sky_tex: Texture2D, state: Dictionary, wetness: float
 	if _bound_sky_tex != sky_tex:
 		_sky_shader_mat.set_shader_parameter("sky_panorama", sky_tex)
 		_bound_sky_tex = sky_tex
+	var is_exr_sky: bool = sky_tex.resource_path.to_lower().ends_with(".exr")
+	var exr_mul: float = (0.36 if _active_sky_preset == GameConstants.TimePreset.SUNSET else (0.48 if _active_sky_preset == GameConstants.TimePreset.NIGHT else 0.90)) if is_exr_sky else 1.0
 	_sky_shader_mat.set_shader_parameter("cloud_drift_speed", float(state["drift_speed"]))
 	_sky_shader_mat.set_shader_parameter("sky_yaw_offset", float(state["yaw_offset"]))
-	_sky_shader_mat.set_shader_parameter("sky_energy", float(state["sky_energy"]))
+	_sky_shader_mat.set_shader_parameter("sky_energy", float(state["sky_energy"]) * exr_mul)
 	_sky_shader_mat.set_shader_parameter("sky_tint", state["sky_tint"] as Color)
 	_sky_shader_mat.set_shader_parameter("zenith_tint", state["zenith_tint"] as Color)
 	_sky_shader_mat.set_shader_parameter("zenith_tint_strength", float(state["zenith_tint_str"]))

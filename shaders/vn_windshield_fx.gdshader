@@ -99,17 +99,46 @@ void fragment() {
 	float nf = clamp(night_factor, 0.0, 1.0);
 	float rain_amt = smoothstep(0.03, 0.12, w);
 
-	// Laminated automotive glass grazing Fresnel + subtle lower dash reflection (100% clear sightline)
+	// Curved laminated automotive glass grazing Fresnel + arched lower dashboard & binnacle hump
+	// + subtle A-pillar side-edge reflection (fades cleanly above UV.y > 0.30; center sightline crystal clear)
 	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
-	float fresnel = pow(1.0 - ndotv, 3.2);
-	float dash_band = 1.0 - smoothstep(0.03, 0.28, UV.y);
-	float dash_contour = 0.82 + 0.18 * sin(UV.x * 3.14159);
-	float dash_refl = dash_band * dash_contour * mix(1.0, 0.24, nf);
+	float fresnel = pow(1.0 - ndotv, 3.0);
+	float horiz_curve = smoothstep(0.32, 0.50, abs(UV.x - 0.5));
+	float center_sight = smoothstep(0.26, 0.36, UV.y)
+		* (1.0 - smoothstep(0.82, 0.94, UV.y))
+		* smoothstep(0.08, 0.18, UV.x)
+		* (1.0 - smoothstep(0.82, 0.92, UV.x));
 
-	vec3 sky_sheen_col = mix(vec3(0.76, 0.85, 0.94), vec3(0.20, 0.28, 0.42), nf);
-	vec3 dash_refl_col = mix(vec3(0.42, 0.39, 0.36), vec3(0.14, 0.15, 0.19), nf);
-	float dry_alpha = clamp(0.015 + fresnel * 0.044 + dash_refl * 0.022, 0.015, 0.065);
-	vec3 dry_col = mix(sky_sheen_col, dash_refl_col, clamp(dash_refl * 0.72, 0.0, 0.75));
+	// Arched wrap-around dashboard silhouette + driver-side (left, u ~ 0.27) instrument binnacle hump
+	float u_clamped = clamp(UV.x, 0.0, 1.0);
+	float binnacle_dx = (u_clamped - 0.27) / 0.135;
+	float binnacle_hump = exp(-binnacle_dx * binnacle_dx) * 0.072;
+	float dash_arch = 0.165 + 0.030 * sin(u_clamped * 3.14159) + binnacle_hump;
+	float dash_edge_hi = clamp(dash_arch + 0.03, 0.16, 0.30);
+	float dash_band = (1.0 - smoothstep(0.02, dash_edge_hi, UV.y)) * (1.0 - smoothstep(0.24, 0.30, UV.y));
+	float dash_vent_rib = 0.90 + 0.10 * cos((u_clamped - 0.5) * 20.0) * (1.0 - smoothstep(0.02, 0.14, UV.y));
+	float dash_base_rim = (1.0 - smoothstep(0.0, 0.07, UV.y)) * 0.22;
+	float dash_refl = clamp(dash_band * dash_vent_rib + dash_base_rim, 0.0, 1.0) * mix(1.0, 0.24, nf);
+
+	// Subtle A-pillar inner trim reflection along left/right curved windshield edges
+	float pillar_l = 1.0 - smoothstep(0.015, 0.105, UV.x);
+	float pillar_r = smoothstep(0.895, 0.985, UV.x);
+	float pillar_refl = max(pillar_l, pillar_r) * (0.45 + 0.55 * (1.0 - smoothstep(0.22, 0.85, UV.y))) * mix(0.68, 0.22, nf);
+
+	// Subtle upper header grazing sheen near roof sun-visor edge
+	float top_band = smoothstep(0.86, 0.99, UV.y) * mix(0.50, 0.16, nf);
+
+	vec3 sky_sheen_col = mix(vec3(0.78, 0.87, 0.96), vec3(0.18, 0.26, 0.42), nf);
+	vec3 dash_refl_col = mix(vec3(0.40, 0.38, 0.35), vec3(0.13, 0.15, 0.19), nf);
+	// Soft night instrument binnacle backlight bounce along lowest driver-side glass margin
+	float binnacle_night_glow = clamp(binnacle_hump * 12.0, 0.0, 1.0) * (1.0 - smoothstep(0.01, 0.19, UV.y)) * nf;
+	dash_refl_col += vec3(0.10, 0.20, 0.34) * binnacle_night_glow * 0.35;
+	vec3 pillar_refl_col = mix(vec3(0.28, 0.29, 0.31), vec3(0.09, 0.11, 0.15), nf);
+
+	float grazing_fresnel = fresnel * mix(0.054, 0.028, center_sight) * (1.0 + horiz_curve * 0.35);
+	float dry_alpha = clamp(0.015 + grazing_fresnel + dash_refl * 0.036 + pillar_refl * 0.024 + top_band * 0.016, 0.015, 0.095);
+	vec3 dry_col = mix(sky_sheen_col, dash_refl_col, clamp(dash_refl * 0.72, 0.0, 0.78));
+	dry_col = mix(dry_col, pillar_refl_col, clamp(pillar_refl * 0.58, 0.0, 0.60));
 
 	vec3 final_col = dry_col;
 	float final_alpha = dry_alpha;

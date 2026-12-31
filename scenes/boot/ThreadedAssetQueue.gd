@@ -57,9 +57,11 @@ const CORE_AUDIO_ASSETS: Array[String] = [
 	"res://assets/audio/collision_impact.wav",
 ]
 
+const SKY_TEX_DAY_EXR_PATH: String = "res://assets/textures/sky/sky_vn_day.exr"
+const SKY_TEX_DAY_JPG_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
+
 const CORE_SKY_ASSETS: Array[String] = [
 	"res://shaders/vn_tropical_sky.gdshader",
-	"res://assets/textures/sky/sky_vn_day.jpg",
 ]
 
 const CORE_PROP_ASSETS: Array[String] = [
@@ -139,6 +141,7 @@ func build_boot_queue(
 
 	candidates.append_array(CORE_AUDIO_ASSETS)
 	candidates.append_array(CORE_SKY_ASSETS)
+	candidates.append(SKY_TEX_DAY_EXR_PATH if ResourceLoader.exists(SKY_TEX_DAY_EXR_PATH) else SKY_TEX_DAY_JPG_PATH)
 	candidates.append_array(CORE_PROP_ASSETS)
 	candidates.append_array(CORE_WORLD_TEXTURE_ASSETS)
 

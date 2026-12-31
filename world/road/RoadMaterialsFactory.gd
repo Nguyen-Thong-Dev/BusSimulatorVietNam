@@ -479,7 +479,7 @@ func _build_markings_material(mark_shader: Shader, asphalt_nrm: Texture2D, aspha
 
 func _build_textured_std_mat(alb: Texture2D, nrm: Texture2D, rough_val: float, nrm_scale: float, tex_tint: Color, flat_col: Color, spec_val: float = 0.22) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true; m.metallic = 0.0; m.metallic_specular = spec_val; m.roughness = rough_val
+	m.vertex_color_use_as_albedo = true; m.metallic = 0.0; m.metallic_specular = spec_val; m.roughness = rough_val; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if alb != null: m.albedo_texture = alb; m.albedo_color = tex_tint
 	else: m.albedo_color = flat_col
 	if nrm != null: m.normal_texture = nrm; m.normal_scale = nrm_scale; m.normal_enabled = quality_tier >= 1

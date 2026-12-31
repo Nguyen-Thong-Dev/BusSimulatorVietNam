@@ -1073,9 +1073,12 @@ def main() -> int:
     vw = _load_verify_world_vn()
     s20_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 20]
     check(
-        "World VN Verifier (Stage-19B): registers 71 PBRs (+vn_ql20_town_signs_albedo.jpg) & 229 GLBs (+5 stage=20)",
-        len(vw.EXPECTED_TEX_DIMS) == 71
+        "World VN Verifier (Rev 6.6): registers 73 PBRs (+2 parallax + 2048 foliage) & 229 GLBs (+5 stage=20)",
+        len(vw.EXPECTED_TEX_DIMS) == 73
         and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
+        and vw.EXPECTED_TEX_DIMS.get("vn_foliage_atlas_rgba.png") == 2048
+        and vw.EXPECTED_TEX_DIMS.get("vn_parallax_interiors_albedo.jpg") == 1024
+        and vw.EXPECTED_TEX_DIMS.get("vn_parallax_interiors_emissive.png") == 512
         and len(vw.EXPECTED_GLBS) == 229
         and len(s20_glbs) == 5,
         f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={s20_glbs}",
@@ -1466,14 +1469,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp_veh:
         good_fp = os.path.join(tmp_veh, "traffic_vn_sedan.glb")
         open(good_fp + ".import", "w", encoding="utf-8").write("meshes/generate_lods=true\n")
-        g_ok, b_ok = _make_synthetic_traffic_gltf(tri_count=1800)
+        g_ok, b_ok = _make_synthetic_traffic_gltf(tri_count=4800)
         v_errs_ok = []
         vw.verify_rev64_traffic_glb(
             g_ok, b_ok, good_fp, "traffic_vn_sedan.glb",
             vw.EXPECTED_TRAFFIC_GLBS["traffic_vn_sedan.glb"], v_errs_ok, pre_import_mode=False,
         )
         check(
-            "World VN Verifier (Rev 6.4): PASS valid Hybrid 3D traffic GLB (1800 tris, Body+Wheels, glossy paint, LODs)",
+            "World VN Verifier (Rev 6.4/6.6): PASS valid Smooth LOD0 traffic GLB (4800 tris, Body+Wheels, glossy paint, LODs)",
             len(v_errs_ok) == 0,
             str(v_errs_ok),
         )
@@ -1637,12 +1640,27 @@ def main() -> int:
     s38 = "tests/domains/test_seg04_km02_madagui.gd"
     check(
         "CI Runner (v0.2.22): 38th suite test_seg04_km02_madagui.gd registered & impact-mapped for map/seg_04_tanphu/madagui",
-        len(avail["all"]) == 38
+        len(avail["all"]) >= 38
         and s38 in avail["all"]
         and s38 in sel_r65_map
         and s38 in sel_v222_s4
         and s38 in sel_v222_kit,
         f"total={len(avail['all'])} map={s38 in sel_r65_map} s4={s38 in sel_v222_s4} kit={s38 in sel_v222_kit}",
+    )
+    sel_v223_sh, _ = rt.map_changed_files_to_suites(["shaders/vn_arch_weathered_mobile.gdshader"], avail, REPO_ROOT)
+    sel_v223_gp, _ = rt.map_changed_files_to_suites(["gameplay/vehicle/BusCockpitLookDev.gd"], avail, REPO_ROOT)
+    sel_v223_rd, _ = rt.map_changed_files_to_suites(["world/road/RoadMaterialsFactory.gd"], avail, REPO_ROOT)
+    s39 = "tests/domains/test_v0223_graphics_overhaul_rev66.gd"
+    check(
+        "CI Runner (v0.2.23): 39th suite test_v0223_graphics_overhaul_rev66.gd registered & impact-mapped for map/env/shader/gameplay/road",
+        len(avail["all"]) == 39
+        and s39 in avail["all"]
+        and s39 in sel_r65_map
+        and s39 in sel_r65_env
+        and s39 in sel_v223_sh
+        and s39 in sel_v223_gp
+        and s39 in sel_v223_rd,
+        f"total={len(avail['all'])} map={s39 in sel_r65_map} env={s39 in sel_r65_env} sh={s39 in sel_v223_sh} gp={s39 in sel_v223_gp} rd={s39 in sel_v223_rd}",
     )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)

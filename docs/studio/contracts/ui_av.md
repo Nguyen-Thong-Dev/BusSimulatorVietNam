@@ -1,6 +1,6 @@
 # Contract 4 — Forward Mobile Graphics, Lighting, Audio, Scene Flow & BUSSID UI/UX
 
-> **Active Version:** `0.2.10` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`, `eng-vehicle-physics`
+> **Active Version:** `0.2.23` | **Owners:** `eng-ux-av`, `eng-platform-devops`, `art-blender-lead`, `eng-world-traffic`, `eng-vehicle-physics`
 
 ---
 
@@ -151,3 +151,19 @@
   - `vn_road_asphalt.gdshader` (`is_concrete_yard >= 0.5`): both `medium` & `high` render irregular `4.5 m` concrete expansion joints, oil/tire grime patches, micro-cracks, and edge moss/dust driven by vertex `COLOR.a` (`+0` DC, `+0` extra textures).
   - `vn_river_water.gdshader`: synthesizes wave-rippled dark-green riverbank treeline reflection along `COLOR.a` (`0` SubViewports, `+0` DC, glossy Fresnel `ROUGHNESS 0.06..0.14` preserved).
   - `vn_horizon_25d.gdshader`: soft top silhouette haze feather + stronger bottom foot melt into `sky_fog_color` (`haze >= 0.65`, `>= 600 m` clearance, `2` DC total, strictly monotonic `smoothstep` edges for iOS Metal).
+
+---
+
+## 11. Frozen `v0.2.23` Comprehensive 6-Pillar Graphics Overhaul Contract (`ADR-0008 Rev 6.6`)
+- **Version, Budgets & 3-Tier Matrix (`Low` / `Medium` / `High`):**
+  - `project.godot` version `0.2.23` (iOS Build `49`, Android `versionCode 49`), `textures/default_filters/anisotropic_filtering_level = 3` (`8x`), plus `7` `[shader_globals]`: `bsvn_hl_pos` (`vec3`), `bsvn_hl_fwd` (`vec3`), `bsvn_hl_right` (`vec3`), `bsvn_hl_params` (`vec4(intensity, high_beam, range_m, active)`), `bsvn_night_factor` (`float`), `bsvn_graphics_tier` (`int`), `bsvn_world_origin_offset` (`vec3`).
+  - Hard VRAM cap raised to **`300.0 MB`** (`GameConstants.MAX_VRAM_720P_WORLD_V2_MB = 300.0`, `Medium` soft target `<= 260.0 MB`, `Medium <= 305 DC / <= 335k Prims`, `High <= 400 DC / <= 360k Prims`), Base `assets/` strictly `< 100 MB GREEN`, `0` ObjectDB/Resource/Orphan leaks.
+- **Pillar 1 — True `2048x1024` HDRI `.exr` Skies, FSR 1.0 / MetalFX Spatial, Dynamic `2048` High Shadows & Anisotropic `8x`:**
+  - `assets/textures/sky/sky_vn_{day,sunset,night}.exr` (`2048x1024` linear HDRI, `hdr_compression=1`, single active sky in VRAM) with unlocked HDR specular range in `shaders/vn_tropical_sky.gdshader` (`AT_CUBEMAP_PASS` allows specular highlights up to `5.5` while keeping diffuse sky ambient neutral).
+  - `world/env/EnvQualityAA.gd`: enables `Viewport.SCALING_3D_MODE_METALFX_SPATIAL` on iOS Metal (`SCALING_3D_MODE_FSR` on `forward_plus` only; safe `SCALING_3D_MODE_BILINEAR` on Forward Mobile Vulkan since FSR 1.0 is Forward+ only in Godot 4.7.2) whenever `scaling_3d_scale < 0.999`, dynamically switches directional shadow atlas size via `RenderingServer.directional_shadow_atlas_set_size(2048, true)` on `High` vs `1024` on `Low`/`Medium` (preserving `project.godot` boot-safe `size.mobile=1024`), and schedules a single synchronous `UPDATE_ONCE` `BusReflectionProbe` rebake 1 frame after sky preset/wetness refreshes.
+  - `world/EnvironmentLighting.gd` syncs global uniforms `bsvn_night_factor` and `bsvn_graphics_tier` (`0/1/2`).
+- **Pillar 6 — Forward Mobile Bi-LED Cutoff & 1P Cockpit Polish (`+0 DC`, `0` extra lights):**
+  - `gameplay/vehicle/BusMaterialCalibrator.gd` & `gameplay/BusController.gd`: preserves `SpotLight3D.light_projector = null` on Forward Mobile, and updates `bsvn_hl_pos`, `bsvn_hl_fwd`, `bsvn_hl_right`, `bsvn_hl_params` every frame when headlights are active (zeroed when OFF/cleanup) so road/markings/terrain/wall shaders render a razor-sharp asymmetric horizontal Bi-LED cutoff (ECE/VN right-side upsweep + subtle blue-violet optical fringe).
+  - `shaders/vn_windshield_fx.gdshader`: upgraded grazing Fresnel lower-dash & A-pillar reflection on 1P laminated glass (100% clear center sightline).
+  - `gameplay/vehicle/BusMaterialCalibrator.gd`: applies fine stitched-leather micro-grain normal (`detail_normal`) on `SteeringWheel` / dash vinyl, sharper tactile roughness contrast (matte dash `0.78`, satin wheel leather `0.46`, brushed satin trim `0.26`), and crisp HDRI acrylic glass reflection (`roughness <= 0.05`, `clearcoat 1.0`) on instrument gauge cover without modifying `vn_bluesky_45.glb`.
+  - `scenes/boot/ShaderPrewarmer.gd`: prewarms `vn_arch_weathered_mobile.gdshader` and `vn_parallax_interior.gdshader` plus `v0.2.23` AF-8x & clearcoat `Dash_Backlight` MaterialKeys (`82/82` warmed shaders, `0` cold misses) and `ThreadedAssetQueue.gd` preloads `sky_vn_day.exr`.

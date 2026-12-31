@@ -1,21 +1,28 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.2.5 Forward Mobile Tiered — ADR-0008 Rev 5.2)
+// Vietnamese 4-Layer DEM Terrain Splat Shader (v0.2.23 Rev 6.6 Forward Mobile Tiered)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM; reuses res://assets/textures/world/*):
 //   COLOR.r = red laterite dirt (dat do bazan)
-//   COLOR.g = lush sunlit Vietnamese grass (calibrated to rich grass albedo, zero neon shift)
+//   COLOR.g = lush sunlit Vietnamese grass (calibrated to muted tropical olive-sage, zero neon shift)
 //   COLOR.b = highland granite rock cliff
 //   COLOR.a = clean urban concrete/asphalt lots & road shoulders (12 m slab lot grid)
+// Rev 6.6 upgrades: 8x anisotropic filtering, pure-ALU Height-Based Splat Blending (depth = 0.14),
+// and analytical Forward Mobile Bi-LED night cutoff reception (floating-origin rebase immune).
 // World-space dual-scale rotated anti-tiling active on High (quality_tier >= 2);
 // fast 1-tap-per-layer + procedural macro break-up + single detail normal on Medium (quality_tier == 1, saves 6 taps).
 
-uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D grass_albedo : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D rock_albedo : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D shoulder_albedo : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+global uniform vec3 bsvn_hl_pos;
+global uniform vec3 bsvn_hl_fwd;
+global uniform vec3 bsvn_hl_right;
+global uniform vec4 bsvn_hl_params;
+
+uniform sampler2D dirt_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D shoulder_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D detail_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform float wetness = 0.0;
 uniform int quality_tier = 2;
@@ -25,9 +32,43 @@ uniform float shoulder_uv_scale = 0.17;
 uniform vec3 world_origin_offset = vec3(0.0);
 
 varying vec3 v_world_pos;
+varying vec3 v_scene_pos;
+
+vec3 eval_biled_cutoff(vec3 scene_pos, vec3 surf_alb, float surf_gain) {
+	if (bsvn_hl_params.w < 0.5) {
+		return vec3(0.0);
+	}
+	vec3 to_p = scene_pos - bsvn_hl_pos;
+	float fwd_d = dot(to_p, bsvn_hl_fwd);
+	if (fwd_d < 1.2 || fwd_d > bsvn_hl_params.z) {
+		return vec3(0.0);
+	}
+	float lat_d = dot(to_p, bsvn_hl_right);
+	float up_d = to_p.y;
+	float hi = clamp(bsvn_hl_params.y, 0.0, 1.0);
+	float half_w = mix(0.42, 0.52, hi) * fwd_d + 1.65;
+	float lat_mask = 1.0 - smoothstep(half_w * 0.72, half_w, abs(lat_d));
+	float step_up = smoothstep(0.0, 2.2, lat_d) * min(lat_d * 0.16, fwd_d * 0.042);
+	float cut_low = -0.022 * fwd_d - 0.08 + step_up;
+	float cut_high = 0.075 * fwd_d + 1.2;
+	float cut_y = mix(cut_low, cut_high, hi);
+	float cut_err = up_d - cut_y;
+	float below_cut = 1.0 - smoothstep(-0.18, 0.16, cut_err);
+	float right_reach = smoothstep(0.0, 3.0, lat_d) * 14.0;
+	float dist_cut_low = 1.0 - smoothstep(38.0, 52.0 + right_reach, fwd_d);
+	float dist_cut_high = 1.0 - smoothstep(82.0, 122.0, fwd_d);
+	float dist_mask = mix(dist_cut_low, dist_cut_high, hi);
+	float near_fade = smoothstep(1.2, 4.5, fwd_d);
+	float atten = mix(1.0 / (1.0 + 0.00045 * fwd_d * fwd_d), 1.0 / (1.0 + 0.00018 * fwd_d * fwd_d), hi);
+	float fringe_band = (1.0 - smoothstep(0.0, 0.24, abs(cut_err))) * (1.0 - hi) * smoothstep(18.0, 48.0, fwd_d) * (1.0 - smoothstep(46.0, 58.0, fwd_d));
+	float boost = mix(1.65, 2.20, hi);
+	vec3 beam_col = vec3(1.0, 0.985, 0.94) * boost + vec3(0.55, 0.72, 1.0) * (fringe_band * 0.24);
+	return surf_alb * beam_col * (bsvn_hl_params.x * lat_mask * below_cut * dist_mask * near_fade * atten * surf_gain);
+}
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin_offset;
+	v_scene_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_pos = v_scene_pos + world_origin_offset;
 }
 
 void fragment() {
@@ -135,6 +176,20 @@ void fragment() {
 	float lot_mod = mix(0.96, 1.04, lot_hash) * lot_seam;
 	shoulder_col *= vec3(1.0 + 0.016 * m2, 1.0 + 0.012 * m1, 1.0 - 0.010 * m3) * lot_mod;
 
+	// Height-Based Splat Blending (depth = 0.14, pure ALU micro-height, +0 extra texture taps)
+	float micro_n = 0.5 + 0.5 * sin(v_world_pos.x * 1.37 + v_world_pos.z * 1.19) * cos(v_world_pos.x * 0.83 - v_world_pos.z * 1.51);
+	float blade_n = 0.5 + 0.5 * sin(v_world_pos.x * 2.41 - v_world_pos.z * 2.13 + micro_n * 1.4);
+	float rock_n = 0.5 + 0.5 * cos(v_world_pos.x * 0.91 + v_world_pos.y * 1.63 - v_world_pos.z * 0.77);
+	float h_dirt = clamp(dot(dirt_col, vec3(0.55, 0.30, 0.15)) * 1.45 + 0.12 * micro_n, 0.0, 0.55);
+	float h_grass = clamp((grass_col.g * 1.65 - grass_col.r * 0.45) + 0.15 * blade_n, 0.0, 0.55);
+	float h_rock = clamp(dot(rock_col, vec3(0.35, 0.35, 0.30)) * 1.55 + 0.18 * rock_n, 0.0, 0.55);
+	float h_shoulder = clamp(dot(shoulder_col, vec3(0.33)) * 1.25 + 0.08 * micro_n, 0.0, 0.55);
+	vec4 h_gate = smoothstep(vec4(0.0), vec4(0.06), w);
+	vec4 wh = w + vec4(h_dirt, h_grass, h_rock, h_shoulder) * h_gate;
+	float ma = max(max(wh.r, wh.g), max(wh.b, wh.a)) - 0.14;
+	vec4 hw = max(wh - vec4(ma), vec4(0.0));
+	w = hw / max(hw.r + hw.g + hw.b + hw.a, 0.001);
+
 	vec3 alb = (dirt_col * w.r + grass_col * w.g + rock_col * w.b + shoulder_col * w.a) * macro_mod;
 
 	// Dynamic rain darkening without black crush under AgX
@@ -154,6 +209,7 @@ void fragment() {
 	ROUGHNESS = final_rough;
 	// Matte dry specular (0.16) prevents silvery grazing washout on grass and earth
 	SPECULAR = mix(0.16, 0.48, w_clamped * (0.65 + 0.35 * w.a));
+	EMISSION = eval_biled_cutoff(v_scene_pos, alb, 0.72);
 
 	// Micro-relief normals (High: detail + rock; Medium: single crisp detail tap, saves 1 tap)
 	if (quality_tier >= 2) {
