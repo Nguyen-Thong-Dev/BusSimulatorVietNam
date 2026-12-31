@@ -388,8 +388,8 @@ func _run_all() -> void:
 
 		# 6g. Active frontier turnaround: non-blocking advisory (can_trigger == false)
 		var tot_len6: float = float(ws.call("get_route_total_length"))
-		var ta_s6: float = 20760.0 if tot_len6 > 20000.0 else (19100.0 if tot_len6 > 18500.0 else (17520.0 if tot_len6 > 17000.0 else (15900.0 if tot_len6 > 15000.0 else (14380.0 if tot_len6 > 13500.0 else (13000.0 if tot_len6 > 12000.0 else (11250.0 if tot_len6 > 10500.0 else (9650.0 if tot_len6 > 9000.0 else (7990.0 if tot_len6 > 7500.0 else (6185.0 if tot_len6 > 5500.0 else 5178.0)))))))))
-		var ta_id6: String = "turnaround_seg04_km02" if tot_len6 > 20000.0 else ("turnaround_seg04_km01" if tot_len6 > 18500.0 else ("turnaround_seg03_km03" if tot_len6 > 17000.0 else ("turnaround_seg03_km02" if tot_len6 > 15000.0 else ("turnaround_seg03_km01" if tot_len6 > 13500.0 else ("turnaround_seg02b_km05" if tot_len6 > 12000.0 else ("turnaround_seg02b_km04" if tot_len6 > 10500.0 else ("turnaround_seg02b_km03" if tot_len6 > 9000.0 else ("turnaround_seg02_km02" if tot_len6 > 7500.0 else ("turnaround_seg02_km01" if tot_len6 > 5500.0 else "turnaround_km05")))))))))
+		var ta_s6: float = 22920.0 if tot_len6 > 22000.0 else (20760.0 if tot_len6 > 20000.0 else (19100.0 if tot_len6 > 18500.0 else (17520.0 if tot_len6 > 17000.0 else (15900.0 if tot_len6 > 15000.0 else (14380.0 if tot_len6 > 13500.0 else (13000.0 if tot_len6 > 12000.0 else (11250.0 if tot_len6 > 10500.0 else (9650.0 if tot_len6 > 9000.0 else (7990.0 if tot_len6 > 7500.0 else (6185.0 if tot_len6 > 5500.0 else 5178.0))))))))))
+		var ta_id6: String = "turnaround_seg04_km03" if tot_len6 > 22000.0 else ("turnaround_seg04_km02" if tot_len6 > 20000.0 else ("turnaround_seg04_km01" if tot_len6 > 18500.0 else ("turnaround_seg03_km03" if tot_len6 > 17000.0 else ("turnaround_seg03_km02" if tot_len6 > 15000.0 else ("turnaround_seg03_km01" if tot_len6 > 13500.0 else ("turnaround_seg02b_km05" if tot_len6 > 12000.0 else ("turnaround_seg02b_km04" if tot_len6 > 10500.0 else ("turnaround_seg02b_km03" if tot_len6 > 9000.0 else ("turnaround_seg02_km02" if tot_len6 > 7500.0 else ("turnaround_seg02_km01" if tot_len6 > 5500.0 else "turnaround_km05"))))))))))
 		await _teleport_and_settle(bus_ctrl, phys, ws, hud, _make_lane_xf(ws, ta_s6, 4.5), 22)
 		if not _field_active or str(_field_info.get("trigger_id", "")) != ta_id6:
 			for _wf6: int in range(6): await process_frame
@@ -552,8 +552,8 @@ func _run_all() -> void:
 	var cat_cnt: int = cat.size(); var tot_cnt: int = int(pw.call("get_total_count"))
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	_check(
-		"Check 8: ShaderPrewarmer builds 82 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings, windshield_fx, foliage_mobile, granite_triplanar, arch_weathered & parallax_interior",
-		cat_cnt == 82 and tot_cnt == 82 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
+		"Check 8: ShaderPrewarmer builds 85 Forward Mobile shaders incl. terrain_4l, river_water, countdown, horizon_25d, road_markings, windshield_fx, foliage_mobile, granite_triplanar, arch_weathered, parallax_interior & detail_enabled",
+		cat_cnt == 85 and tot_cnt == 85 and has_a and has_t and has_t4 and has_rw and has_tc and has_h25 and has_rm and has_wf,
 		"cnt=%d/%d asphalt=%s splat=%s splat4l=%s water=%s countdown=%s horizon25d=%s markings=%s windshield=%s" % [cat_cnt, tot_cnt, str(has_a), str(has_t), str(has_t4), str(has_rw), str(has_tc), str(has_h25), str(has_rm), str(has_wf)]
 	)
 

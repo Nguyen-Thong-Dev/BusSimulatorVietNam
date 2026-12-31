@@ -376,8 +376,8 @@ func _run_suite() -> void:
 
 		# Speed Parity & Active Frontier Turnaround Trigger
 		var tot_len3: float = float(ws.call("get_route_total_length"))
-		var ta_edge3: String = "km02_seg04_turnaround_loop" if tot_len3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_len3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_len3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_len3 > 15000.0 else ("km01_seg03_turnaround_loop" if tot_len3 > 13500.0 else "km05_seg02b_turnaround_loop"))))
-		var ta_exp3: String = "turnaround_seg04_km02" if tot_len3 > 20000.0 else ("turnaround_seg04_km01" if tot_len3 > 18500.0 else ("turnaround_seg03_km03" if tot_len3 > 17000.0 else ("turnaround_seg03_km02" if tot_len3 > 15000.0 else ("turnaround_seg03_km01" if tot_len3 > 13500.0 else "turnaround_seg02b_km05"))))
+		var ta_edge3: String = "km03_seg04_turnaround_loop" if tot_len3 > 22000.0 else ("km02_seg04_turnaround_loop" if tot_len3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_len3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_len3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_len3 > 15000.0 else ("km01_seg03_turnaround_loop" if tot_len3 > 13500.0 else "km05_seg02b_turnaround_loop")))))
+		var ta_exp3: String = "turnaround_seg04_km03" if tot_len3 > 22000.0 else ("turnaround_seg04_km02" if tot_len3 > 20000.0 else ("turnaround_seg04_km01" if tot_len3 > 18500.0 else ("turnaround_seg03_km03" if tot_len3 > 17000.0 else ("turnaround_seg03_km02" if tot_len3 > 15000.0 else ("turnaround_seg03_km01" if tot_len3 > 13500.0 else "turnaround_seg02b_km05")))))
 		var spd_probes: Array = [
 			["flyover", "br_daugiay_ql1a_flyover", 0.50, 2.5, 60.0],
 			["ring", "ml_daugiay_ring_main", 0.50, 0.0, 30.0],

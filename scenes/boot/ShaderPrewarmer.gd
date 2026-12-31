@@ -1,15 +1,16 @@
 extends RefCounted
 
-# Forward Mobile Shader Pre-Warmer (v0.2.23 — ADR-0007/ADR-0008 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.2.24 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
 #   up to 13 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
 #   river water, traffic countdown LED, 2.5D layered horizon, 1P windshield FX, 3P Fresnel
 #   volumetric headlight beam, mobile foliage wind/backlight, granite triplanar rock, weathered
 #   architecture, and parallax interior windows via ResourceLoader.exists guard)
-#   + 69 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
+#   + 72 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
 #   rt01 photoreal GLBs, PBR fences/MSE walls, tinted MultiMeshes, v0.2.5 unlit additive lamp
-#   glow pools, v0.2.23 AF-8x road/curb materials & clearcoat Dash_Backlight -> 82 warmed shaders, 0 cold misses).
+#   glow pools, v0.2.23 AF-8x road/curb materials, clearcoat Dash_Backlight & v0.2.24 cockpit
+#   detail_enabled micro-grain per AUDIT-V0223-P2-02 -> 85 warmed shaders, 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
@@ -29,7 +30,7 @@ const SHADER_PARALLAX_INTERIOR_PATH: String = "res://shaders/vn_parallax_interio
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 69 StandardMaterial3D MaterialKey permutations (+ 13 custom spatial shaders = 82 entries)
+# 72 StandardMaterial3D MaterialKey permutations (+ 13 custom spatial shaders = 85 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -100,6 +101,9 @@ const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{"albT": true, "norm": true, "flt": 5, "vcol": true},
 	{"albT": true, "flt": 5, "vcol": true},
 	{"albT": true, "cc": true, "emis": true, "emisT": true, "eo": 1},
+	{"albT": true, "norm": true, "ao": true, "uv2": false, "det": true},
+	{"albT": true, "norm": true, "det": true},
+	{"norm": true, "det": true},
 ]
 
 var _dummy_tex: ImageTexture = null
@@ -289,6 +293,12 @@ func _create_standard_material_from_spec(spec: Dictionary) -> StandardMaterial3D
 			mat.emission_texture = _dummy_tex
 	if bool(spec.get("vcol", false)):
 		mat.vertex_color_use_as_albedo = true
+	if bool(spec.get("det", false)):
+		mat.detail_enabled = true
+		mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+		mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+		mat.detail_normal = _dummy_tex
+		mat.detail_mask = _dummy_tex
 	return mat
 
 

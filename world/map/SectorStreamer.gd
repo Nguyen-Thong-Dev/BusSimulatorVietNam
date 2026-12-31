@@ -456,7 +456,7 @@ func _sync_far_horizon_rings() -> void:
 			hz.visible = is_act
 			if is_act:
 				var ring: Node3D = hz.get_node_or_null("HorizonFarRing360") as Node3D
-				if ring != null: ring.position = Vector3(fp.x, 0.0, fp.z)
+				if ring != null: ring.position = Vector3(fp.x, maxf(0.0, fp.y - 75.0), fp.z)
 
 func _refresh_pooled_lamps() -> void:
 	var fp: Vector3 = (_last_focus_pos + route_world_offset) if _last_focus_pos.is_finite() else Vector3.ZERO

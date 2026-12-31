@@ -149,7 +149,8 @@ func _test_1_manifest_continuity_stitch_survey(dc: Node, loc: Node, s4: Dictiona
 		loc.call("set_language", "en", false); sub_en = str(loc.call("t", "app_subtitle_v0222")); loc.call("set_language", prev_lang, false)
 	var ver_ok: bool = (
 		((proj_ver == "0.2.22" and boot_txt.contains("v0.2.22") and exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.22" and str(rt01_p.get("version", "")) == "0.2.22" and str(rt01_p.get("min_base_version", "")) == "0.2.22" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.22"))
-		or (proj_ver == "0.2.23" and boot_txt.contains("v0.2.23") and exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.23" and str(rt01_p.get("version", "")) == "0.2.23" and str(rt01_p.get("min_base_version", "")) == "0.2.23" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.23")))
+		or (proj_ver == "0.2.23" and boot_txt.contains("v0.2.23") and exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.23" and str(rt01_p.get("version", "")) == "0.2.23" and str(rt01_p.get("min_base_version", "")) == "0.2.23" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.23"))
+		or (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and exp_txt.contains("short_version=\"0.2.24\"") and exp_txt.contains("version=\"50\"") and exp_txt.contains("version/name=\"0.2.24\"") and exp_txt.contains("version/code=50") and exp_txt.contains("BusSimulatorVietNam-0.2.24-arm64.apk") and str(dlc_d.get("base_version", "")) == "0.2.24" and str(rt01_p.get("version", "")) == "0.2.24" and str(rt01_p.get("min_base_version", "")) == "0.2.24" and str(rt01_p.get("url_stage_a", "")).contains("v0.2.24")))
 		and sign_ok and str(rt01_p.get("sha256", "")).length() == 64 and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
 		and sub_vi.contains("v0.2.22") and sub_en.contains("v0.2.22") and sub_vi != sub_en and _has_emoji_or_forbidden(sub_vi + sub_en) == 0
 	)
@@ -160,7 +161,7 @@ func _test_1_manifest_continuity_stitch_survey(dc: Node, loc: Node, s4: Dictiona
 	for zk: Variant in zones.keys():
 		if bool((zones[zk] as Dictionary).get("selectable", false)): sel_cnt += 1
 	var z_md: Dictionary = zones.get("madagui", {}) as Dictionary
-	var z_md_ok: bool = sel_cnt == 13 and bool(z_md.get("selectable", false)) and str(z_md.get("sector_id", "")) == SEG04_ID and absf(float(z_md.get("s_m", 0.0)) - 20510.0) <= 5.0
+	var z_md_ok: bool = sel_cnt >= 13 and bool(z_md.get("selectable", false)) and str(z_md.get("sector_id", "")) == SEG04_ID and absf(float(z_md.get("s_m", 0.0)) - 20510.0) <= 5.0
 	var ta_poi_gone: bool = true; var ta_edge_gone: bool = true; var ta_iz_gone: bool = true
 	var p_in: Vector3 = Vector3.ZERO; var p_out: Vector3 = Vector3.ZERO; var has_in: bool = false; var has_out: bool = false
 	for pv2: Variant in (detail.get("pois", []) as Array):
@@ -181,7 +182,11 @@ func _test_1_manifest_continuity_stitch_survey(dc: Node, loc: Node, s4: Dictiona
 	var exp_st: Vector3 = Vector3(9701.636, 68.5, -14578.556)
 	var stitch_ok: bool = has_in and has_out and stitch_dy <= 0.001 and stitch_d <= 0.01 and p_in.distance_to(exp_st) <= 0.02
 	var c_out: Dictionary = s4.get("connector_out", {}) as Dictionary; var cout_p: Vector3 = _vec3(c_out.get("pos", []))
-	var cout_ok: bool = str(c_out.get("node_id", "")) == "n_ml_20760" and str(c_out.get("edge_id", "")) == "ml_ql20_s04_madagui_hub" and cout_p.distance_to(Vector3(10932.836, 78.5, -15672.803)) <= 0.02 and absf(float(c_out.get("yaw_rad", 0.0)) - (-1.025)) <= 0.002 and str(c_out.get("profile", "")) == "ql20_2lane" and absf(float(c_out.get("width_m", 0.0)) - 13.0) <= 0.05
+	var km03_ext: bool = float(s4.get("s_end_m", 0.0)) >= 22000.0
+	var cout_ok: bool = (
+		(str(c_out.get("node_id", "")) == "n_ml_22920" and str(c_out.get("profile", "")) == "ql20_2lane" and absf(float(c_out.get("width_m", 0.0)) - 13.0) <= 0.05) if km03_ext
+		else (str(c_out.get("node_id", "")) == "n_ml_20760" and str(c_out.get("edge_id", "")) == "ml_ql20_s04_madagui_hub" and cout_p.distance_to(Vector3(10932.836, 78.5, -15672.803)) <= 0.02 and absf(float(c_out.get("yaw_rad", 0.0)) - (-1.025)) <= 0.002 and str(c_out.get("profile", "")) == "ql20_2lane" and absf(float(c_out.get("width_m", 0.0)) - 13.0) <= 0.05)
+	)
 	var se_root: Dictionary = s4.get("survey_evidence", {}) as Dictionary; var se1: Dictionary = se_root.get("km01", {}) as Dictionary; var se2: Dictionary = se_root.get("km02", {}) as Dictionary
 	var sha1: Dictionary = {}; var sha2: Dictionary = {}
 	for sv1: Variant in (se1.get("streetview_sha256_samples", []) as Array):
@@ -189,12 +194,12 @@ func _test_1_manifest_continuity_stitch_survey(dc: Node, loc: Node, s4: Dictiona
 	for sv2: Variant in (se2.get("streetview_sha256_samples", []) as Array):
 		if sv2 is Dictionary and str((sv2 as Dictionary).get("sha256", "")).length() == 64: sha2[str((sv2 as Dictionary)["sha256"])] = true
 	var sv_ok: bool = int(se1.get("streetview_captures", 0)) >= 25 and sha1.size() >= 16 and int(se2.get("streetview_captures", 0)) == 44 and sha2.size() == 16 and absf(float((se2.get("vertical_profile_lock", {}) as Dictionary).get("max_join_dy_m", 9.0))) <= 0.001
-	var iz_ok: bool = iz_ids.has("fuel_madagui_ql20") and iz_ids.has("rest_madagui_ql20") and iz_ids.has("turnaround_seg04_km02")
+	var iz_ok: bool = iz_ids.has("fuel_madagui_ql20") and iz_ids.has("rest_madagui_ql20") and (iz_ids.has("turnaround_seg04_km03") if km03_ext else iz_ids.has("turnaround_seg04_km02"))
 	var neu_hits: int = _has_emoji_or_forbidden(s4_raw); rg.clear()
 	var ok: bool = (
-		ver_ok and rg_ok and sids.size() == 5 and int(s4.get("index", -1)) == 4 and str(s4.get("stage", "")) == "v0.2.22_km02"
+		ver_ok and rg_ok and sids.size() == 5 and int(s4.get("index", -1)) == 4 and (str(s4.get("stage", "")) == "v0.2.22_km02" or str(s4.get("stage", "")) == "v0.2.24_km03")
 		and float(detail.get("total_length_m", 0.0)) >= 20755.0 and float(meta.get("distance_km", 0.0)) >= 20.76
-		and (detail.get("pois", []) as Array).size() == 53 and is_equal_approx(float(s4.get("s_start_m", 0.0)), 17520.0) and is_equal_approx(float(s4.get("s_end_m", 0.0)), 20760.0)
+		and (detail.get("pois", []) as Array).size() >= 53 and is_equal_approx(float(s4.get("s_start_m", 0.0)), 17520.0) and float(s4.get("s_end_m", 0.0)) >= 20760.0
 		and stitch_ok and ta_poi_gone and ta_edge_gone and ta_iz_gone and iz_ok and cout_ok and z_md_ok and sv_ok
 		and neu_hits == 0 and (s4.get("city_blocks", []) as Array).is_empty() and (s4.get("treeline_curtains", []) as Array).is_empty()
 	)

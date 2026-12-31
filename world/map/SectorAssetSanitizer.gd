@@ -28,11 +28,12 @@ const SNAP_EXCLUDE_KEYWORDS: PackedStringArray = [
 ]
 const SNAP_INCLUDE_CONTAINS: PackedStringArray = [
 	"treeline", "palm", "utility_pole", "sign_speed", "sign_ped", "sign_urban", "qcvn_sign",
+	"pass_convex_mirror", "pass_chevron", "pass_slope_sign", "wild_banana",
 ]
 const SNAP_EXACT_LAMPS: PackedStringArray = [
 	"prop_vn_lamp_single_curved", "prop_vn_lamp_y_arm", "street_lamp",
 ]
-const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "bark", "bamboo"]
+const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "bark", "bamboo", "pass_gabion"]
 
 
 static func _dem_is_ready(dem: RefCounted) -> bool:
@@ -126,7 +127,8 @@ static func snap_instance_transform(
 			if dm <= 2.6 and (k.begins_with("shrub_") or k.contains("lamp")):
 				return xf
 	if is_wide_forest_cluster(k):
-		var min_y: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg)
+		var center_y: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg)
+		var min_y: float = center_y
 		var cx: float = maabb.position.x + maabb.size.x * 0.5
 		var cz: float = maabb.position.z + maabb.size.z * 0.5
 		var hx: float = maabb.size.x * 0.5 * 0.85
@@ -137,13 +139,14 @@ static func snap_instance_transform(
 		]:
 			var wp: Vector3 = xf.basis * corner + xf.origin
 			min_y = minf(min_y, resolve_snapped_ground_y(wp.x, wp.z, dem, paved_lots, xf.origin.y, rg))
-		xf.origin.y = min_y - FOREST_CORNER_SINK_M
+		var max_drop: float = 3.2 if maxf(maabb.size.x, maabb.size.z) >= 28.0 else 2.2
+		xf.origin.y = maxf(min_y, center_y - max_drop) - FOREST_CORNER_SINK_M
 	else:
 		var gy: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg)
 		var sink: float = ROADSIDE_PROP_SINK_M
 		if k.begins_with("tree_") or k.contains("palm"):
 			sink = TREE_SINGLE_SINK_M
-		elif k.begins_with("shrub_"):
+		elif k.begins_with("shrub_") or k.contains("wild_banana"):
 			sink = SHRUB_SINK_M
 		elif k.contains("utility_pole"):
 			sink = POLE_LAMP_SIGN_SINK_M
@@ -326,9 +329,11 @@ static func bind_foliage_shader(
 		mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 		mat.set_shader_parameter("albedo_tint", src.albedo_color)
 		mat.set_shader_parameter("alpha_scissor_threshold", minf(src.alpha_scissor_threshold, 0.28))
-		mat.set_shader_parameter("roughness_val", clampf(src.roughness, 0.55, 0.92))
-		mat.set_shader_parameter("backlight_strength", 0.34)
-		mat.set_shader_parameter("hemisphere_up_blend", 0.55)
+		mat.set_shader_parameter("roughness_val", clampf(maxf(src.roughness, 0.80), 0.72, 0.94))
+		mat.set_shader_parameter("backlight_strength", 0.16)
+		mat.set_shader_parameter("hemisphere_up_blend", 0.28)
+		mat.set_shader_parameter("height_ao_strength", 0.46 if height_scale >= 3.0 else 0.30)
+		mat.set_shader_parameter("height_ao_height", clampf(height_scale * 0.85, 1.0, 6.0))
 		mat.set_shader_parameter("wind_strength", wind_strength)
 		mat.set_shader_parameter("wind_speed", 1.45)
 		mat.set_shader_parameter("wind_height_start", height_start)

@@ -1,5 +1,5 @@
 extends RefCounted
-# Vietnamese Tropical AgX Lighting Presets, Dynamic Day/Night, Global 3D LUT, Night Shadow Fade & Mirror Sync (v0.2.14 Rev 6.3).
+# Vietnamese Tropical AgX Lighting Presets, Dynamic Day/Night, Highland Altitude Mist, Global 3D LUT, Night Shadow Fade & Mirror Sync (v0.2.24).
 const _EnvColorLut := preload("res://world/env/EnvColorLut.gd")
 const SKY_SHADER_PATH: String = "res://shaders/vn_tropical_sky.gdshader"
 const SKY_TEX_DAY_PATH: String = "res://assets/textures/sky/sky_vn_day.jpg"
@@ -9,10 +9,13 @@ const SKY_TEX_DAY_EXR_PATH: String = "res://assets/textures/sky/sky_vn_day.exr"
 const SKY_TEX_SUNSET_EXR_PATH: String = "res://assets/textures/sky/sky_vn_sunset.exr"
 const SKY_TEX_NIGHT_EXR_PATH: String = "res://assets/textures/sky/sky_vn_night.exr"
 const PRESET_HOUR_DAY: float = 9.75; const PRESET_HOUR_SUNSET: float = 17.33; const PRESET_HOUR_NIGHT: float = 21.50
+const HIGHLAND_MIST_START_ALT_M: float = 130.0; const HIGHLAND_MIST_FULL_ALT_M: float = 235.0
 var _env: Environment = null; var _mirror_env: Environment = null; var _lut_3d: ImageTexture3D = null
 var _sky: Sky = null; var _sky_shader: Shader = null; var _sky_shader_mat: ShaderMaterial = null
 var _fallback_sky_mat: ProceduralSkyMaterial = null; var _active_sky_tex: Texture2D = null
 var _bound_sky_tex: Texture2D = null; var _custom_hdri_tex: Texture2D = null; var _active_sky_preset: int = -1
+var _highland_mist_factor: float = 0.0; var _base_fog_density: float = 0.00029
+var _base_fog_color: Color = Color(0.46, 0.66, 0.89, 1.0); var _base_fog_aerial: float = 0.48
 
 func ensure_resources(world_env: WorldEnvironment) -> void:
 	_load_sky_assets()
@@ -27,89 +30,67 @@ func ensure_resources(world_env: WorldEnvironment) -> void:
 
 	if _env == null:
 		_env = Environment.new()
-		_env.background_mode = Environment.BG_SKY
-		_env.sky = _sky
+		_env.background_mode = Environment.BG_SKY; _env.sky = _sky
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 		_env.ambient_light_color = Color(0.84, 0.87, 0.92, 1.0)
 		_env.ambient_light_sky_contribution = 0.48
-		_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-		_env.tonemap_white = 6.5
-		_env.adjustment_enabled = true
-		_env.adjustment_brightness = 1.0
-		_env.adjustment_contrast = 1.05
-		_env.adjustment_saturation = 0.98
+		_env.tonemap_mode = Environment.TONE_MAPPER_AGX; _env.tonemap_white = 6.5
+		_env.adjustment_enabled = true; _env.adjustment_brightness = 1.0
+		_env.adjustment_contrast = 1.05; _env.adjustment_saturation = 0.98
 		_env.adjustment_color_correction = _lut_3d
-		_env.ssao_enabled = false
-		_env.ssil_enabled = false
-		_env.sdfgi_enabled = false
-		_env.volumetric_fog_enabled = false
-		_env.fog_enabled = true
-		_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		_env.ssao_enabled = false; _env.ssil_enabled = false
+		_env.sdfgi_enabled = false; _env.volumetric_fog_enabled = false
+		_env.fog_enabled = true; _env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 		_env.fog_aerial_perspective = 0.48
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-		_env.glow_hdr_threshold = 1.02
-		_env.glow_bloom = 0.05
-		_env.glow_strength = 0.68
-		_env.glow_intensity = 0.34
-
-	if world_env != null and is_instance_valid(world_env):
-		world_env.environment = _env
-
-	if _mirror_env == null:
-		_mirror_env = Environment.new()
-		sync_mirror_environment()
+		_env.glow_hdr_threshold = 1.02; _env.glow_bloom = 0.05
+		_env.glow_strength = 0.68; _env.glow_intensity = 0.34
+	if world_env != null and is_instance_valid(world_env): world_env.environment = _env
+	if _mirror_env == null: _mirror_env = Environment.new(); sync_mirror_environment()
 
 
-func has_environment() -> bool:
-	return _env != null and _sky != null
-
-func get_environment() -> Environment:
-	return _env
+func has_environment() -> bool: return _env != null and _sky != null
+func get_environment() -> Environment: return _env
 
 func get_mirror_environment() -> Environment:
 	sync_mirror_environment()
 	return _mirror_env
 
 func set_custom_hdri_panorama(tex: Texture2D) -> void:
-	_custom_hdri_tex = tex
-	_bound_sky_tex = null
-	if _custom_hdri_tex == null:
-		_active_sky_preset = -1
+	_custom_hdri_tex = tex; _bound_sky_tex = null
+	if _custom_hdri_tex == null: _active_sky_preset = -1
 
 func set_sky_realtime_refresh(enabled: bool) -> void:
-	if _sky != null:
-		_sky.process_mode = Sky.PROCESS_MODE_REALTIME if enabled else Sky.PROCESS_MODE_QUALITY
+	if _sky != null: _sky.process_mode = Sky.PROCESS_MODE_REALTIME if enabled else Sky.PROCESS_MODE_QUALITY
 
-func get_active_sky_preset() -> int:
-	return _active_sky_preset
+func get_active_sky_preset() -> int: return _active_sky_preset
+func get_highland_mist_factor() -> float: return _highland_mist_factor
 
+func set_highland_mist_factor(mist: float) -> void:
+	_highland_mist_factor = clampf(mist, 0.0, 1.0) if is_finite(mist) else 0.0
+
+static func compute_highland_mist_factor(altitude_m: float) -> float:
+	if (not is_finite(altitude_m)) or altitude_m <= HIGHLAND_MIST_START_ALT_M:
+		return 0.0
+	return clampf(smoothstep(HIGHLAND_MIST_START_ALT_M, HIGHLAND_MIST_FULL_ALT_M, altitude_m), 0.0, 1.0)
 
 static func get_preset_hour(preset: int) -> float:
 	match posmod(preset, 3):
-		GameConstants.TimePreset.SUNSET:
-			return PRESET_HOUR_SUNSET
-		GameConstants.TimePreset.NIGHT:
-			return PRESET_HOUR_NIGHT
-		_:
-			return PRESET_HOUR_DAY
-
+		GameConstants.TimePreset.SUNSET: return PRESET_HOUR_SUNSET
+		GameConstants.TimePreset.NIGHT: return PRESET_HOUR_NIGHT
+		_: return PRESET_HOUR_DAY
 
 static func get_sky_preset_for_hour(hour_24: float) -> int:
 	var h: float = fposmod(hour_24, 24.0)
-	if h < 5.5 or h >= 19.0:
-		return GameConstants.TimePreset.NIGHT
-	if h < 6.5 or h >= 16.5:
-		return GameConstants.TimePreset.SUNSET
+	if h < 5.5 or h >= 19.0: return GameConstants.TimePreset.NIGHT
+	if h < 6.5 or h >= 16.5: return GameConstants.TimePreset.SUNSET
 	return GameConstants.TimePreset.DAY
 
 static func compute_night_factor(hour_24: float) -> float:
 	var h: float = fposmod(hour_24, 24.0)
-	if h < 5.0 or h >= 20.0:
-		return 1.0
-	if h < 7.0:
-		return clampf(1.0 - (h - 5.0) * 0.5, 0.0, 1.0)
-	if h < 17.0:
-		return 0.0
+	if h < 5.0 or h >= 20.0: return 1.0
+	if h < 7.0: return clampf(1.0 - (h - 5.0) * 0.5, 0.0, 1.0)
+	if h < 17.0: return 0.0
 	return clampf((h - 17.0) / 3.0, 0.0, 1.0)
 
 
@@ -128,35 +109,26 @@ static func _eval_day_sun_rot(hour_24: float) -> Vector3:
 
 func get_time_preset_label_vi(preset: int) -> String:
 	match preset:
-		GameConstants.TimePreset.SUNSET:
-			return "Chieu"
-		GameConstants.TimePreset.NIGHT:
-			return "Dem"
-		_:
-			return "Ngay"
+		GameConstants.TimePreset.SUNSET: return "Chieu"
+		GameConstants.TimePreset.NIGHT: return "Dem"
+		_: return "Ngay"
 
 
 func sync_mirror_environment() -> void:
 	if _mirror_env == null or _env == null:
 		return
-	_mirror_env.background_mode = Environment.BG_SKY
-	_mirror_env.sky = _sky
+	_mirror_env.background_mode = Environment.BG_SKY; _mirror_env.sky = _sky
 	_mirror_env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	_mirror_env.tonemap_exposure = _env.tonemap_exposure
-	_mirror_env.tonemap_white = _env.tonemap_white
+	_mirror_env.tonemap_exposure = _env.tonemap_exposure; _mirror_env.tonemap_white = _env.tonemap_white
 	_mirror_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_mirror_env.ambient_light_color = _env.ambient_light_color
 	_mirror_env.ambient_light_sky_contribution = _env.ambient_light_sky_contribution
 	_mirror_env.ambient_light_energy = _env.ambient_light_energy
 	# Strictly strip all expensive post-FX, 3D LUT & fog from live side mirrors
-	_mirror_env.glow_enabled = false
-	_mirror_env.fog_enabled = false
-	_mirror_env.adjustment_enabled = false
-	_mirror_env.adjustment_color_correction = null
-	_mirror_env.ssao_enabled = false
-	_mirror_env.ssil_enabled = false
-	_mirror_env.sdfgi_enabled = false
-	_mirror_env.volumetric_fog_enabled = false
+	_mirror_env.glow_enabled = false; _mirror_env.fog_enabled = false
+	_mirror_env.adjustment_enabled = false; _mirror_env.adjustment_color_correction = null
+	_mirror_env.ssao_enabled = false; _mirror_env.ssil_enabled = false
+	_mirror_env.sdfgi_enabled = false; _mirror_env.volumetric_fog_enabled = false
 
 
 func apply_preset(
@@ -289,55 +261,80 @@ func apply_lighting_state(
 
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_aerial_perspective = float(state["fog_aerial_perspective"])
-	_env.fog_light_color = state["horizon_col"] as Color
+	_base_fog_aerial = float(state["fog_aerial_perspective"])
+	_base_fog_color = state["horizon_col"] as Color
+	_base_fog_density = float(state["fog_density"])
 	_env.fog_light_energy = float(state["fog_light_energy"])
-	_env.fog_density = float(state["fog_density"])
 	_env.fog_sky_affect = float(state["fog_sky_affect"])
+	_apply_highland_mist_fog(_highland_mist_factor, _base_fog_density, _base_fog_color, _base_fog_aerial, hour_val)
 
 	var clean_q: String = graphics_quality.strip_edges().to_lower()
-	if clean_q == "low":
-		_env.glow_enabled = false
-	elif clean_q == "medium":
-		_env.glow_enabled = (nf >= 0.45)
-	else:
-		_env.glow_enabled = true
+	_env.glow_enabled = false if clean_q == "low" else ((nf >= 0.45) if clean_q == "medium" else true)
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	_env.glow_intensity = float(state["glow_intensity"])
-	_env.glow_bloom = 0.05
-	_env.glow_hdr_threshold = 1.02
-	_env.glow_strength = 0.68
+	_env.glow_bloom = 0.05; _env.glow_hdr_threshold = 1.02; _env.glow_strength = 0.68
 
 	sync_mirror_environment()
 	return hour_val
 
 
+func apply_highland_mist(altitude_m: float, state: Dictionary, hour_24: float) -> float:
+	_highland_mist_factor = compute_highland_mist_factor(altitude_m)
+	if _env == null:
+		return _highland_mist_factor
+	var base_dens: float = float(state.get("fog_density", _base_fog_density))
+	var base_col: Color = state.get("horizon_col", _base_fog_color) as Color
+	var base_aer: float = float(state.get("fog_aerial_perspective", _base_fog_aerial))
+	_apply_highland_mist_fog(_highland_mist_factor, base_dens, base_col, base_aer, hour_24)
+	return _highland_mist_factor
+
+
+func _apply_highland_mist_fog(mist: float, base_dens: float, base_col: Color, base_aer: float, hour_24: float) -> void:
+	if _env == null:
+		return
+	if mist <= 0.0:
+		_env.fog_density = base_dens
+		_env.fog_light_color = base_col
+		_env.fog_aerial_perspective = base_aer
+		return
+	var h: float = fposmod(hour_24, 24.0)
+	var w_day: float = 0.0; var w_sun: float = 0.0; var w_night: float = 0.0
+	if h < 5.4 or h >= 19.4:
+		w_night = 1.0
+	elif h < 6.0:
+		w_sun = clampf((h - 5.4) / 0.6, 0.0, 1.0); w_night = 1.0 - w_sun
+	elif h < 7.0:
+		w_day = clampf(h - 6.0, 0.0, 1.0); w_sun = 1.0 - w_day
+	elif h <= 16.0:
+		w_day = 1.0
+	elif h < PRESET_HOUR_SUNSET:
+		w_sun = clampf((h - 16.0) / (PRESET_HOUR_SUNSET - 16.0), 0.0, 1.0); w_day = 1.0 - w_sun
+	elif h <= 18.0:
+		w_sun = 1.0
+	else:
+		w_night = clampf((h - 18.0) / 1.4, 0.0, 1.0); w_sun = 1.0 - w_night
+	_env.fog_density = base_dens + (0.00028 * w_day + 0.00022 * w_sun + 0.00008 * w_night) * mist
+	var col_w: float = (0.28 * w_day + 0.22 * w_sun) * mist
+	if col_w > 0.0:
+		var tint: Color = Color(0.76, 0.84, 0.90, 1.0).lerp(Color(0.78, 0.72, 0.78, 1.0), w_sun / maxf(w_day + w_sun, 0.0001))
+		_env.fog_light_color = base_col.lerp(tint, col_w)
+	else:
+		_env.fog_light_color = base_col
+	_env.fog_aerial_perspective = lerpf(base_aer, 0.62 * w_day + 0.56 * w_sun + base_aer * w_night, mist)
+
+
 func cleanup(world_env: WorldEnvironment) -> void:
-	if world_env != null and is_instance_valid(world_env):
-		world_env.environment = null
-	if _env != null:
-		_env.adjustment_color_correction = null
-		_env.sky = null
-	if _mirror_env != null:
-		_mirror_env.adjustment_color_correction = null
-		_mirror_env.sky = null
+	if world_env != null and is_instance_valid(world_env): world_env.environment = null
+	if _env != null: _env.adjustment_color_correction = null; _env.sky = null
+	if _mirror_env != null: _mirror_env.adjustment_color_correction = null; _mirror_env.sky = null
 	_lut_3d = null
-	if _sky != null:
-		_sky.process_mode = Sky.PROCESS_MODE_QUALITY
-		_sky.sky_material = null
-	if _sky_shader_mat != null:
-		_sky_shader_mat.set_shader_parameter("sky_panorama", null)
-		_sky_shader_mat.shader = null
-	_sky_shader_mat = null
-	_fallback_sky_mat = null
-	_sky_shader = null
-	_active_sky_tex = null
-	_bound_sky_tex = null
-	_custom_hdri_tex = null
-	_active_sky_preset = -1
-	_sky = null
-	_env = null
-	_mirror_env = null
+	if _sky != null: _sky.process_mode = Sky.PROCESS_MODE_QUALITY; _sky.sky_material = null
+	if _sky_shader_mat != null: _sky_shader_mat.set_shader_parameter("sky_panorama", null); _sky_shader_mat.shader = null
+	_sky_shader_mat = null; _fallback_sky_mat = null; _sky_shader = null
+	_active_sky_tex = null; _bound_sky_tex = null; _custom_hdri_tex = null; _active_sky_preset = -1
+	_highland_mist_factor = 0.0; _base_fog_density = 0.00029
+	_base_fog_color = Color(0.46, 0.66, 0.89, 1.0); _base_fog_aerial = 0.48
+	_sky = null; _env = null; _mirror_env = null
 
 
 func _load_sky_assets() -> void:
@@ -405,8 +402,7 @@ func _configure_sky_shader(sky_tex: Texture2D, state: Dictionary, wetness: float
 
 
 func _apply_fallback_sky_material(state: Dictionary) -> void:
-	if _fallback_sky_mat == null:
-		return
+	if _fallback_sky_mat == null: return
 	_fallback_sky_mat.sky_top_color = state["fb_sky_top"] as Color
 	_fallback_sky_mat.sky_horizon_color = state["horizon_col"] as Color
 	_fallback_sky_mat.sky_curve = float(state["fb_sky_curve"])

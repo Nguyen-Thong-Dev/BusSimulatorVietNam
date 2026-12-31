@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.23",
+  "base_version": "0.2.24",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.23",
-      "min_base_version": "0.2.23",
-      "bytes": 73761120,
-      "sha256": "92c8024431820c43126f9e76b44f383eec152307711715a6de4493b767d0bb69",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.23/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.24",
+      "min_base_version": "0.2.24",
+      "bytes": 78121344,
+      "sha256": "8da59c0bc15e450e6c15d32b0915703ac6da8208a62b009d1d626ff5b6bd5b0c",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.24/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Dầu Giây - Tân Phú - Madagui (20.76 km)",
-      "title_en": "Real-World HCMC - Dau Giay - Tan Phu - Madagui (20.76 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Dầu Giây - Tân Phú - Madagui - Đèo Chuối (22.92 km)",
+      "title_en": "Real-World HCMC - Dau Giay - Tan Phu - Madagui - Chuoi Pass (22.92 km)",
       "depends_on": []
     }
   ]

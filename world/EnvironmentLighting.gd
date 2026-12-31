@@ -36,6 +36,8 @@ var _sky_refresh_pending: bool = false
 var _initial_boot_frames_settled: bool = false
 var _last_global_nf: float = -1.0
 var _last_global_tier: int = -1
+var _player_altitude_m: float = 0.0
+var _last_applied_altitude_m: float = 0.0
 
 
 func _init() -> void:
@@ -89,22 +91,16 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_disconnect_signals()
-	_sky_refresh_pending = false
-	_initial_boot_frames_settled = true
-	_last_sky_preset = -1
+	_sky_refresh_pending = false; _initial_boot_frames_settled = true; _last_sky_preset = -1
 	_cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
 	_last_global_nf = -1.0; _last_global_tier = -1
+	_player_altitude_m = 0.0; _last_applied_altitude_m = 0.0
 	RenderingServer.global_shader_parameter_set(&"bsvn_night_factor", 0.0)
 	RenderingServer.global_shader_parameter_set(&"bsvn_graphics_tier", 1)
 	set_process(false)
-	if _quality_aa != null:
-		_quality_aa.cleanup()
-		_quality_aa = null
-	if _sky_presets != null:
-		_sky_presets.cleanup(_world_env)
-		_sky_presets = null
-	_world_env = null
-	_sun_light = null
+	if _quality_aa != null: _quality_aa.cleanup(); _quality_aa = null
+	if _sky_presets != null: _sky_presets.cleanup(_world_env); _sky_presets = null
+	_world_env = null; _sun_light = null
 
 
 func _ensure_submodules() -> void:
@@ -169,8 +165,7 @@ func apply_anti_aliasing_mode(mode: String) -> void:
 	_quality_aa.apply_anti_aliasing_hardware(_get_active_viewport(), applied_mode)
 
 
-func get_anti_aliasing_mode() -> String:
-	return _quality_aa.get_anti_aliasing_mode() if _quality_aa != null else "msaa_2x_fxaa"
+func get_anti_aliasing_mode() -> String: return _quality_aa.get_anti_aliasing_mode() if _quality_aa != null else "msaa_2x_fxaa"
 
 func set_custom_hdri_panorama(tex: Texture2D) -> void:
 	_ensure_ready_nodes()
@@ -186,24 +181,14 @@ func register_bus_reflection_probe(probe: ReflectionProbe) -> void:
 	_quality_aa.register_bus_reflection_probe(probe, _current_preset, _wetness, _initial_boot_frames_settled)
 	_sync_process_state()
 
-func get_reflection_probe() -> ReflectionProbe:
-	return _quality_aa.get_reflection_probe() if _quality_aa != null else null
-
-func get_time_preset() -> int:
-	return _current_preset
-
-func get_current_hour_24() -> float:
-	return _current_hour_24
-
-func is_dynamic_cycle_enabled() -> bool:
-	return _dynamic_cycle_enabled
+func get_reflection_probe() -> ReflectionProbe: return _quality_aa.get_reflection_probe() if _quality_aa != null else null
+func get_time_preset() -> int: return _current_preset
+func get_current_hour_24() -> float: return _current_hour_24
+func is_dynamic_cycle_enabled() -> bool: return _dynamic_cycle_enabled
 
 func set_dynamic_cycle_enabled(enabled: bool) -> void:
-	_dynamic_cycle_enabled = enabled
-	_cycle_lighting_accum = 0.0
-	_cycle_emit_accum = 0.0
+	_dynamic_cycle_enabled = enabled; _cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
 	_sync_process_state()
-
 
 func set_hour_of_day(hour_24: float, emit_signal: bool = true) -> void:
 	_ensure_ready_nodes()
@@ -215,41 +200,48 @@ func set_hour_of_day(hour_24: float, emit_signal: bool = true) -> void:
 
 func flush_pending_sky_refresh() -> void:
 	if _sky_refresh_pending and _sky_presets != null:
-		_sky_presets.set_sky_realtime_refresh(false)
-		_sky_refresh_pending = false
-	if _quality_aa != null and _quality_aa.has_pending_probe_rebake():
-		_quality_aa.flush_pending_probe_rebake()
+		_sky_presets.set_sky_realtime_refresh(false); _sky_refresh_pending = false
+	if _quality_aa != null and _quality_aa.has_pending_probe_rebake(): _quality_aa.flush_pending_probe_rebake()
 	_sync_process_state()
-
 
 func get_time_preset_label_vi() -> String:
 	_ensure_submodules()
 	return _sky_presets.get_time_preset_label_vi(_current_preset)
 
+func cycle_time_preset() -> void: set_time_preset((_current_preset + 1) % 3)
 
-func cycle_time_preset() -> void:
-	set_time_preset((_current_preset + 1) % 3)
+func set_player_altitude_m(altitude_m: float, force: bool = false) -> void:
+	if not is_finite(altitude_m):
+		return
+	_player_altitude_m = altitude_m
+	var crossed_lowland: bool = (altitude_m <= _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M and _last_applied_altitude_m > _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M)
+	if not force and not crossed_lowland and absf(altitude_m - _last_applied_altitude_m) < 3.0:
+		return
+	var target_mist: float = _EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m)
+	var prev_mist: float = _sky_presets.get_highland_mist_factor() if _sky_presets != null else 0.0
+	_last_applied_altitude_m = altitude_m
+	if not force and target_mist <= 0.0 and prev_mist <= 0.0:
+		return
+	_ensure_ready_nodes()
+	var state: Dictionary = _sky_presets.evaluate_state_for_hour(_current_hour_24, _wetness)
+	_sky_presets.apply_highland_mist(_player_altitude_m, state, _current_hour_24)
 
+func get_highland_mist_factor() -> float:
+	return _EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m)
 
 func set_time_preset(preset: int) -> void:
 	_ensure_ready_nodes()
-	_current_preset = posmod(preset, 3)
-	_last_sky_preset = _current_preset
-	_cycle_lighting_accum = 0.0
-	_cycle_emit_accum = 0.0
-	_current_hour_24 = _sky_presets.apply_preset(
-		_current_preset, _wetness, _quality_aa.get_graphics_quality(), _sun_light
-	)
+	_current_preset = posmod(preset, 3); _last_sky_preset = _current_preset
+	_cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
+	_last_applied_altitude_m = _player_altitude_m
+	_sky_presets.set_highland_mist_factor(_EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m))
+	_current_hour_24 = _sky_presets.apply_preset(_current_preset, _wetness, _quality_aa.get_graphics_quality(), _sun_light)
 	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
 	_schedule_sky_radiance_refresh()
-	if EventBus != null:
-		EventBus.time_of_day_changed.emit(_current_hour_24)
+	if EventBus != null: EventBus.time_of_day_changed.emit(_current_hour_24)
 
-
-func is_night_shadow_suppressed() -> bool:
-	return _quality_aa.is_night_shadow_suppressed() if _quality_aa != null else false
-
+func is_night_shadow_suppressed() -> bool: return _quality_aa.is_night_shadow_suppressed() if _quality_aa != null else false
 
 func apply_shadow_quality(mode: String) -> void:
 	_ensure_ready_nodes()
@@ -257,10 +249,7 @@ func apply_shadow_quality(mode: String) -> void:
 	_sync_night_shadow_suppression()
 	_quality_aa.apply_shadow_hardware(_sun_light, applied_sh)
 
-
-func get_shadow_quality() -> String:
-	return _quality_aa.get_shadow_quality() if _quality_aa != null else "high"
-
+func get_shadow_quality() -> String: return _quality_aa.get_shadow_quality() if _quality_aa != null else "high"
 
 func apply_graphics_quality(quality: String) -> void:
 	_ensure_ready_nodes()
@@ -271,9 +260,7 @@ func apply_graphics_quality(quality: String) -> void:
 	_apply_quality_hardware_settings(clean_q)
 	_apply_lighting_for_current_hour(false, false)
 
-
-func get_graphics_quality() -> String:
-	return _quality_aa.get_graphics_quality() if _quality_aa != null else "high"
+func get_graphics_quality() -> String: return _quality_aa.get_graphics_quality() if _quality_aa != null else "high"
 
 
 func get_active_shadow_atlas_size() -> int: return _quality_aa.get_active_shadow_atlas_size() if _quality_aa != null else GameConstants.REV66_SHADOW_ATLAS_MOBILE_LOW_MED
@@ -338,17 +325,14 @@ func _apply_lighting_for_current_hour(emit_time_signal: bool, force_sky_refresh:
 	var state: Dictionary = _sky_presets.evaluate_state_for_hour(_current_hour_24, _wetness)
 	var next_sky_preset: int = posmod(int(state.get("sky_preset", GameConstants.TimePreset.DAY)), 3)
 	var sky_preset_changed: bool = (next_sky_preset != _last_sky_preset)
-	_current_preset = next_sky_preset
-	_last_sky_preset = next_sky_preset
-	_sky_presets.apply_lighting_state(
-		state, _sun_light, _wetness, _quality_aa.get_graphics_quality(), next_sky_preset
-	)
+	_current_preset = next_sky_preset; _last_sky_preset = next_sky_preset
+	_last_applied_altitude_m = _player_altitude_m
+	_sky_presets.set_highland_mist_factor(_EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m))
+	_sky_presets.apply_lighting_state(state, _sun_light, _wetness, _quality_aa.get_graphics_quality(), next_sky_preset)
 	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
-	if force_sky_refresh or sky_preset_changed:
-		_schedule_sky_radiance_refresh()
-	if emit_time_signal and EventBus != null:
-		EventBus.time_of_day_changed.emit(_current_hour_24)
+	if force_sky_refresh or sky_preset_changed: _schedule_sky_radiance_refresh()
+	if emit_time_signal and EventBus != null: EventBus.time_of_day_changed.emit(_current_hour_24)
 
 
 func _on_time_preset_requested(preset: int) -> void:

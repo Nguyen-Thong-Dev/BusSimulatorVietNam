@@ -42,14 +42,14 @@ var _surf_half_w: PackedFloat32Array = PackedFloat32Array()
 var _surf_bridge: PackedByteArray = PackedByteArray(); var _surf_mainline: PackedByteArray = PackedByteArray()
 var _surf_edge_idx: PackedInt32Array = PackedInt32Array()
 var _surf_grid: Dictionary = {}
-var _last_lut_idx: int = -1
-var _last_query_pos: Vector3 = Vector3(INF, INF, INF)
+var _flat_terrace_lots: Array[Dictionary] = []
+var _last_lut_idx: int = -1; var _last_query_pos: Vector3 = Vector3(INF, INF, INF)
 
 func clear() -> void:
 	_route_id = ""; _default_spawn_zone = ""; _total_length_m = 0.0
 	_manifest.clear(); _sector_meta.clear(); _sector_json_cache.clear()
 	_sector_edges.clear(); _sector_nodes.clear(); _sector_interacts.clear()
-	_zones.clear(); _pois.clear(); _edges.clear(); _edge_order.clear(); _surf_grid.clear()
+	_zones.clear(); _pois.clear(); _edges.clear(); _edge_order.clear(); _surf_grid.clear(); _flat_terrace_lots.clear()
 	_sector_ids = PackedStringArray()
 	_main_s = PackedFloat32Array(); _main_pos = PackedVector3Array(); _main_fwd = PackedVector3Array()
 	_main_width = PackedFloat32Array(); _main_bank = PackedFloat32Array()
@@ -62,45 +62,31 @@ func clear() -> void:
 func load_route_manifest(route_id: String, route_dict: Dictionary = {}) -> bool:
 	clear()
 	var clean_id: String = route_id.strip_edges()
-	if clean_id.is_empty():
-		return false
-	_route_id = clean_id
-	_manifest = _resolve_manifest_dict(clean_id, route_dict)
-	if _manifest.is_empty():
-		return false
+	if clean_id.is_empty(): return false
+	_route_id = clean_id; _manifest = _resolve_manifest_dict(clean_id, route_dict)
+	if _manifest.is_empty(): return false
 	_default_spawn_zone = str(_manifest.get("default_spawn_zone", _manifest.get("spawn_zone", ""))).strip_edges()
-	_merge_zones(_manifest.get("zones", {}), "")
-	_append_dict_list(_manifest.get("pois", []), _pois)
+	_merge_zones(_manifest.get("zones", {}), ""); _append_dict_list(_manifest.get("pois", []), _pois)
 	var raw_sectors: Variant = _manifest.get("sectors", [])
-	if not (raw_sectors is Array) or (raw_sectors as Array).is_empty():
-		return false
+	if not (raw_sectors is Array) or (raw_sectors as Array).is_empty(): return false
 	var running_s: float = 0.0
 	for raw_s: Variant in (raw_sectors as Array):
-		if not (raw_s is Dictionary):
-			continue
-		var sd: Dictionary = (raw_s as Dictionary).duplicate(true)
-		var sid: String = str(sd.get("id", sd.get("sector_id", ""))).strip_edges()
-		if sid.is_empty():
-			continue
+		if not (raw_s is Dictionary): continue
+		var sd: Dictionary = (raw_s as Dictionary).duplicate(true); var sid: String = str(sd.get("id", sd.get("sector_id", ""))).strip_edges()
+		if sid.is_empty(): continue
 		var jp: String = str(sd.get("json_path", sd.get("data_path", sd.get("path", "")))).strip_edges()
 		sd["json_path"] = jp if not jp.is_empty() else "res://data/routes/%s/sectors/%s.json" % [clean_id, sid]
 		var bp: String = str(sd.get("baked_path", "")).strip_edges()
 		sd["baked_path"] = bp if not bp.is_empty() else "%s/%s/%s.scn" % [_GC.BAKED_ROUTE_CACHE_DIR, clean_id, sid]
-		sd["sector_index"] = _sector_ids.size()
-		_sector_ids.append(sid)
-		_sector_meta[sid] = sd
+		sd["sector_index"] = _sector_ids.size(); _sector_ids.append(sid); _sector_meta[sid] = sd
 		var sec_json: Dictionary = load_sector_json(sid)
-		if sec_json.is_empty():
-			continue
+		if sec_json.is_empty(): continue
 		var s0: float = float(sd.get("s_start_m", sd.get("s_start", sec_json.get("s_start_m", running_s))))
 		running_s = _ingest_sector_graph(sid, sec_json, s0)
-		sd["s_start_m"] = s0
-		sd["s_end_m"] = maxf(running_s, float(sd.get("s_end_m", sd.get("s_end", running_s))))
-		sd["length_m"] = maxf(0.0, float(sd["s_end_m"]) - s0)
-		_sector_meta[sid] = sd
+		sd["s_start_m"] = s0; sd["s_end_m"] = maxf(running_s, float(sd.get("s_end_m", sd.get("s_end", running_s))))
+		sd["length_m"] = maxf(0.0, float(sd["s_end_m"]) - s0); _sector_meta[sid] = sd
 	_total_length_m = _main_s[_main_s.size() - 1] if _main_s.size() >= 2 else float(_manifest.get("total_length_m", 0.0))
-	if _default_spawn_zone.is_empty() and not _zones.is_empty():
-		_default_spawn_zone = str(_zones.keys()[0])
+	if _default_spawn_zone.is_empty() and not _zones.is_empty(): _default_spawn_zone = str(_zones.keys()[0])
 	_build_drivable_surface_grid()
 	return _main_s.size() >= 2 and _total_length_m > 1.0
 
@@ -291,6 +277,12 @@ func query_nearest_drivable_surface(world_xz: Vector2, ignore_edge_id: String = 
 		return {"found": false, "dist_m": INF, "road_y": 0.0, "half_w": 0.0, "bridge": false, "edge_id": "", "center_xz": Vector2.ZERO}
 	return {"found": true, "dist_m": sqrt(best_sq), "road_y": _surf_pos[best_i].y, "half_w": _surf_half_w[best_i], "bridge": _surf_bridge[best_i] != 0, "edge_id": _edge_order[_surf_edge_idx[best_i]], "center_xz": Vector2(_surf_pos[best_i].x, _surf_pos[best_i].z)}
 
+func is_point_on_flat_terrace(world_xz: Vector2) -> bool:
+	for lot: Dictionary in _flat_terrace_lots:
+		if (lot["rect"] as Rect2).has_point(world_xz) and Geometry2D.is_point_in_polygon(world_xz, lot["poly"] as PackedVector2Array):
+			return true
+	return false
+
 func _find_nearest_main_idx(wp: Vector3) -> int:
 	var n: int = _main_pos.size(); var best_i: int = 0; var best_sq: float = INF; var local_ok: bool = false
 	if _last_lut_idx >= 0 and _last_lut_idx < n and _last_query_pos.is_finite() and wp.distance_squared_to(_last_query_pos) <= LOCAL_CURSOR_MAX_SQ:
@@ -315,7 +307,7 @@ func _find_nearest_main_idx(wp: Vector3) -> int:
 	return best_i
 
 func _ingest_sector_graph(sector_id: String, sec_json: Dictionary, s_base: float) -> float:
-	_merge_zones(sec_json.get("zones", {}), sector_id); _append_dict_list(sec_json.get("pois", []), _pois)
+	_merge_zones(sec_json.get("zones", {}), sector_id); _append_dict_list(sec_json.get("pois", []), _pois); _ingest_flat_terrace_lots(sec_json.get("paved_lots", []))
 	var iz: Array[Dictionary] = []; _append_dict_list(sec_json.get("interact_zones", []), iz); _sector_interacts[sector_id] = iz
 	var gsrc: Dictionary = sec_json.get("road_graph", sec_json) as Dictionary
 	var nodes_arr: Array[Dictionary] = []; _append_dict_list(gsrc.get("nodes", sec_json.get("nodes", [])), nodes_arr); _sector_nodes[sector_id] = nodes_arr
@@ -323,17 +315,30 @@ func _ingest_sector_graph(sector_id: String, sec_json: Dictionary, s_base: float
 	var raw_edges: Variant = gsrc.get("edges", sec_json.get("edges", []))
 	if raw_edges is Array:
 		for ev: Variant in (raw_edges as Array):
-			if not (ev is Dictionary):
-				continue
+			if not (ev is Dictionary): continue
 			var ed: Dictionary = _build_edge_entry(sector_id, ev as Dictionary, run_s)
-			if ed.is_empty():
-				continue
+			if ed.is_empty(): continue
 			var eid: String = str(ed["id"])
 			_edges[eid] = ed; _edge_order.append(eid); sec_eids.append(eid)
 			if bool(ed["is_mainline"]):
 				_append_edge_to_mainline(ed, run_s); run_s += float(ed["length_m"])
 	_sector_edges[sector_id] = sec_eids
 	return run_s
+
+func _ingest_flat_terrace_lots(raw_lots: Variant) -> void:
+	if not (raw_lots is Array): return
+	for lv: Variant in (raw_lots as Array):
+		if not (lv is Dictionary) or not bool((lv as Dictionary).get("flat_terrace", false)): continue
+		var rpts: Variant = (lv as Dictionary).get("points_xz", (lv as Dictionary).get("polygon_xz", (lv as Dictionary).get("pts", [])))
+		if not (rpts is Array): continue
+		var poly: PackedVector2Array = PackedVector2Array(); var pmin: Vector2 = Vector2(INF, INF); var pmax: Vector2 = Vector2(-INF, -INF)
+		for pv: Variant in (rpts as Array):
+			if pv is Array and (pv as Array).size() >= 2:
+				var a: Array = pv as Array; var p: Vector2 = Vector2(float(a[0]), float(a[2])) if a.size() >= 3 else Vector2(float(a[0]), float(a[1]))
+				if poly.is_empty() or poly[poly.size() - 1].distance_squared_to(p) > 0.04:
+					poly.append(p); pmin = Vector2(minf(pmin.x, p.x), minf(pmin.y, p.y)); pmax = Vector2(maxf(pmax.x, p.x), maxf(pmax.y, p.y))
+		if poly.size() >= 2 and poly[0].distance_squared_to(poly[poly.size() - 1]) <= 0.04: poly.remove_at(poly.size() - 1)
+		if poly.size() >= 3: _flat_terrace_lots.append({"rect": Rect2(pmin, pmax - pmin).grow(0.5), "poly": poly})
 
 func _build_edge_entry(sector_id: String, raw_e: Dictionary, s_base: float) -> Dictionary:
 	var raw_cps: Variant = raw_e.get("control_points", [])
@@ -464,10 +469,8 @@ static func _bsearch_s(arr: PackedFloat32Array, sq: float) -> int:
 	var lo: int = 0; var hi: int = arr.size() - 2
 	while lo < hi:
 		var mid: int = (lo + hi + 1) >> 1
-		if arr[mid] <= sq:
-			lo = mid
-		else:
-			hi = mid - 1
+		if arr[mid] <= sq: lo = mid
+		else: hi = mid - 1
 	return lo
 
 static func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
@@ -478,19 +481,14 @@ static func _catmull_rom_tan(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3,
 	return 0.5 * ((-p0 + p2) + (4.0 * p0 - 10.0 * p1 + 8.0 * p2 - 2.0 * p3) * t + (-3.0 * p0 + 9.0 * p1 - 9.0 * p2 + 3.0 * p3) * t * t)
 
 static func _compute_banked_frame(forward: Vector3, bank_deg: float) -> Array[Vector3]:
-	var fwd: Vector3 = forward.normalized()
-	var rv: Vector3 = fwd.cross(Vector3.UP)
+	var fwd: Vector3 = forward.normalized(); var rv: Vector3 = fwd.cross(Vector3.UP)
 	rv = rv.normalized() if rv.length_squared() >= 1e-6 else Vector3.RIGHT
-	if absf(bank_deg) > 0.001:
-		rv = rv.rotated(fwd, deg_to_rad(bank_deg)).normalized()
+	if absf(bank_deg) > 0.001: rv = rv.rotated(fwd, deg_to_rad(bank_deg)).normalized()
 	return [fwd, rv, rv.cross(fwd).normalized()]
 
 static func _load_json_dict(res_path: String) -> Dictionary:
-	if res_path.is_empty() or not FileAccess.file_exists(res_path):
-		return {}
+	if res_path.is_empty() or not FileAccess.file_exists(res_path): return {}
 	var f: FileAccess = FileAccess.open(res_path, FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
+	if f == null: return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text()); f.close()
 	return parsed as Dictionary if parsed is Dictionary else {}

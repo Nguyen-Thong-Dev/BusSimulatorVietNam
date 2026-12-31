@@ -60,6 +60,7 @@ ASSET_FOOTPRINTS: dict[str, tuple[float, float]] = {
     "hero_madagui_lamdong_border_gantry": (18.2, 2.4), "hero_madagui_fuel_station": (24.0, 15.0),
     "hero_madagui_eco_forest_gate": (18.0, 6.0), "hero_madagui_rest_stop": (28.0, 15.5),
     "tree_vn_bamboo_clump_tall": (7.6, 7.6), "forest_vn_rainforest_canopy_3t": (14.4, 12.4),
+    "forest_vn_macro_jungle_carpet": (42.0, 36.0), "shrub_vn_pass_verge_ferns_strip": (9.5, 2.6),
     "prop_vn_granite_roadside_boulder": (6.4, 11.2),
 }
 POOLS_MADAGUI, FLAT_ROOFTOP_SLABS = km01.POOLS_TANPHU, km01.FLAT_ROOFTOP_SLABS
@@ -203,11 +204,11 @@ def build_km02_buildings(cor: CorridorFrame, geo_km02: dict[str, Any], road_idx:
 
 
 def build_km02_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_obbs: list[list[tuple[float, float]]], net: dict[str, Any], rev62_fol: list[dict[str, Any]], all_lot_records: list[tuple[bool, float | None, list[tuple[float, float]]]], all_urb_polys: list[list[tuple[float, float]]], pole_lamp_tl_pts: list[tuple[float, float]], veh_pts: list[tuple[float, float]], dem_y_fn: Any, rng: random.Random) -> list[dict[str, Any]]:
-    """Build Madagui tall bamboo, rainforest canopies, >=32 town shade trees, wild banana clumps & lakeside palms."""
+    """Build Madagui tall bamboo, interlocking macro jungle carpets, verge ferns, >=32 town shade trees & palms."""
     all_lot_polys = [(ft, poly) for ft, _, poly in all_lot_records]
     water_polys = [[(float(p[0]), float(p[-1])) for p in rp["points_xz"]] for rp in net["river_polygons"]]
-    groves = {"forest_vn_hill_grove", "forest_vn_bamboo_grove", "kit_vn_riverbank_treeline_grove", "forest_vn_rainforest_canopy_3t"}
-    cands, fol_out, grove_obbs = [], [f for f in rev62_fol if _clear_water(float(f["pos"][0]), float(f["pos"][2]), 9.5 if str(f.get("asset") or "") in groves else 6.0, water_polys)], []
+    groves = {"forest_vn_hill_grove", "forest_vn_bamboo_grove", "kit_vn_riverbank_treeline_grove", "forest_vn_rainforest_canopy_3t", "forest_vn_macro_jungle_carpet"}
+    cands, fol_out, grove_obbs, macro_pts = [], [f for f in rev62_fol if _clear_water(float(f["pos"][0]), float(f["pos"][2]), 9.5 if str(f.get("asset") or "") in groves else 6.0, water_polys)], [], []
     _rain_tint = lambda: [round(rng.uniform(0.78, 1.10), 2), round(rng.uniform(0.86, 1.14), 2), round(rng.uniform(0.76, 1.00), 2)]
 
     def _try_rainforest(s_v: float, lat_v: float, sc_lo: float, sc_hi: float, ast_f: str = "forest_vn_rainforest_canopy_3t") -> None:
@@ -220,17 +221,30 @@ def build_km02_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_ob
         grove_obbs.append(obb)
         fol_out.append({"asset": ast_f, "asset_type": ast_f, "pos": [r2(wx), r2(float(dem_y_fn(wx, wz)) - 0.18), r2(wz)], "yaw_rad": yw, "tilt_x_deg": round(rng.uniform(-1.0, 1.0), 2), "tilt_z_deg": round(rng.uniform(-1.0, 1.0), 2), "scale": [sc, round(clamp(sc * rng.uniform(0.95, 1.12), 0.90, 1.44), 2), sc], "tint_rgb": _rain_tint(), "s_m": r2(s_v), "lateral_m": r2(lat_v), "belt": 2 if abs(lat_v) < 88.0 else 3, "km_tag": "km02"})
 
-    # 1. Lam Dong border & Suoi Da Guoi rainforest + tall bamboo gateway (exclude bridge wings 19,312..19,382!)
+    def _try_macro_carpet(s_v: float, lat_v: float, sc_lo: float = 0.94, sc_hi: float = 1.18, min_sep: float = 28.0) -> None:
+        wx, wz = cor.xz(s_v, lat_v)
+        if not _clear_water(wx, wz, 14.5, water_polys) or any(k2c.dist_to_poly_xz(wx, wz, fp) < 9.0 for _, fp in all_lot_polys): return
+        if any(math.hypot(wx - mx, wz - mz) < min_sep for mx, mz in macro_pts): return
+        sc, yw = round(rng.uniform(sc_lo, sc_hi), 2), round(rng.uniform(-math.pi, math.pi), 3)
+        if road_idx.min_clearance(wx, wz) < 20.0 or not road_idx.obb_clear(wx, wz, 28.0 * sc, 24.0 * sc, yw, min_gap_m=8.0): return
+        obb = obb_corners_xz(wx, wz, 28.0 * sc, 24.0 * sc, yw)
+        if any(obb_overlap_sat(obb, bo, pad=1.8) for bo in bldg_obbs): return
+        macro_pts.append((wx, wz))
+        fol_out.append({"asset": "forest_vn_macro_jungle_carpet", "asset_type": "forest_vn_macro_jungle_carpet", "pos": [r2(wx), r2(float(dem_y_fn(wx, wz)) - 0.25), r2(wz)], "yaw_rad": yw, "tilt_x_deg": round(rng.uniform(-0.8, 0.8), 2), "tilt_z_deg": round(rng.uniform(-0.8, 0.8), 2), "scale": [sc, round(clamp(sc * rng.uniform(0.92, 1.10), 0.84, 1.24), 2), sc], "tint_rgb": _rain_tint(), "s_m": r2(s_v), "lateral_m": r2(lat_v), "belt": 2 if abs(lat_v) < 88.0 else 3, "km_tag": "km02"})
+
+    # 1. Lam Dong border & Suoi Da Guoi rainforest + interlocking macro jungle hills + tall bamboo gateway (exclude bridge wings 19,312..19,382!)
     for side in (-1.0, 1.0):
         for sv_b in range(19112, 19398, 24):
             if 19312 <= sv_b <= 19382: continue
             lat_b = side * (14.5 if 19152 <= sv_b <= 19178 else rng.uniform(13.5, 17.5))
             cands.append({"asset": "tree_vn_bamboo_clump_tall", "s_m": float(sv_b), "lat_m": lat_b, "min_road": 2.6, "min_tree_gap": 7.5, "scale_range": (0.90, 1.16), "tint_rgb": _rain_tint()})
-        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((32.0, 32.0, 0.98, 1.14), (62.0, 42.0, 1.06, 1.24), (102.0, 52.0, 1.16, 1.36))):
-            s_cur = 19116.0 + (rk_i % 2) * (step_r * 0.5)
-            while s_cur <= 19402.0: _try_rainforest(s_cur, side * lat_r, slo, shi); s_cur += step_r
+        s_cur = 19116.0
+        while s_cur <= 19402.0: _try_rainforest(s_cur, side * 32.0, 0.98, 1.14); s_cur += 36.0
+        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((52.0, 33.0, 0.94, 1.12), (86.0, 35.0, 1.00, 1.16), (122.0, 36.0, 1.04, 1.18), (160.0, 38.0, 1.06, 1.18), (200.0, 38.0, 1.08, 1.18))):
+            s_cur = 19112.0 + (rk_i % 2) * (step_r * 0.5)
+            while s_cur <= 19402.0: _try_macro_carpet(s_cur + rng.uniform(-3.0, 3.0), side * (lat_r + rng.uniform(-2.5, 2.5)), slo, shi); s_cur += step_r
 
-    # 1b. Suoi Da Guoi curved-bank lush dressing (ferns/understory on clay slopes, bamboo & bend-closing jungle)
+    # 1b. Suoi Da Guoi curved-bank lush dressing (ferns/understory on clay slopes, bamboo & bend-closing macro jungle)
     for side in (-1.0, 1.0):
         for al_u in (22.0, 34.0, 48.0, 64.0, 82.0, 102.0, 122.0, 140.0):
             lv = side * al_u; sc_c, hw_c = k2c.creek_s_hw(lv)
@@ -245,21 +259,26 @@ def build_km02_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_ob
             lv = side * al_b; sc_c, hw_c = k2c.creek_s_hw(lv)
             for sgn_b in (-1.0, 1.0): cands.append({"asset": "tree_vn_bamboo_clump_tall", "s_m": r2(sc_c + sgn_b * (hw_c + 8.8)), "lat_m": lv, "min_road": 4.5, "min_tree_gap": 7.5, "scale_range": (0.94, 1.20), "tint_rgb": _rain_tint()})
         cands.append({"asset": "tree_vn_bamboo_clump_tall", "s_m": 19298.0, "lat_m": side * 154.0, "min_road": 4.5, "min_tree_gap": 7.0, "scale_range": (1.05, 1.24), "tint_rgb": _rain_tint()})
-        for al_f in (34.0, 70.0, 108.0):
+        for al_f in (34.0, 70.0):
             lv = side * al_f; sc_c, hw_c = k2c.creek_s_hw(lv)
-            for sgn_b in (-1.0, 1.0): _try_rainforest(sc_c + sgn_b * (hw_c + 17.0), lv, 1.10, 1.32)
+            for sgn_b in (-1.0, 1.0): _try_rainforest(sc_c + sgn_b * (hw_c + 17.0), lv, 1.08, 1.28)
         for sv_end, lv_end in ((19284.0, 158.0), (19306.0, 158.0), (19334.0, 148.0), (19362.0, 138.0), (19298.0, 174.0), (19336.0, 170.0)):
-            _try_rainforest(sv_end, side * lv_end, 1.18, 1.38)
+            _try_macro_carpet(sv_end, side * lv_end, 0.96, 1.16)
 
-    # 2. 5x-6x Denser TT. Madaguoi curbside shade trees (>=32 mature trees) + towering rainforest wall behind town roofs!
+    # 2. 5x-6x Denser TT. Madaguoi curbside shade trees (>=32 mature trees) + interlocking macro jungle wall behind town roofs (|lat| >= 58 m)!
     town_t = ("tree_vn_oil_shade", "tree_vn_tamarind_overhang", "tree_vn_terminalia_canopy", "tree_vn_toe3_spherical_canopy")
     side_skips = (k2c.S_LEHONGPHONG_W, k2c.S_TRANBINHTRONG_W, k2c.S_PHANCHUTRINH_W, k2c.S_NGUYENDU_W, k2c.S_PHUNGHUNG_E)
     town_trees, town_tree_pts = [], []
     for side in (-1.0, 1.0):
-        # Towering dark-green rainforest & hill grove canopy wall behind TT. Madaguoi roofs!
-        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((42.0, 60.0, 1.22, 1.42), (96.0, 70.0, 1.26, 1.46))):
-            s_cur = 19412.0 + (rk_i % 2) * (step_r * 0.5)
-            while s_cur <= 20370.0: _try_rainforest(s_cur + rng.uniform(-4.0, 4.0), side * (lat_r + rng.uniform(-4.0, 4.0)), slo, shi); s_cur += step_r
+        # Near dark-green rainforest canopy behind town roofs + interlocking macro jungle wall (trim unseen outer carpets behind town rows for Suite 38 <= 330k Prims!)
+        s_cur = 19412.0
+        while s_cur <= 20370.0: _try_rainforest(s_cur + rng.uniform(-4.0, 4.0), side * (44.0 + rng.uniform(-3.0, 3.0)), 1.16, 1.34); s_cur += 58.0
+        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((70.0, 36.0, 0.94, 1.14), (108.0, 38.0, 1.00, 1.18), (152.0, 40.0, 1.04, 1.18), (194.0, 40.0, 1.06, 1.18))):
+            s_cur = 19410.0 + (rk_i % 2) * (step_r * 0.5)
+            while s_cur <= 20380.0:
+                if not ((lat_r >= 100.0 and 19430.0 <= s_cur <= 20250.0) or (lat_r >= 180.0 and 20250.0 <= s_cur <= 20380.0)):
+                    _try_macro_carpet(s_cur + rng.uniform(-3.0, 3.0), side * (lat_r + rng.uniform(-3.0, 3.0)), slo, shi)
+                s_cur += step_r
         s_t, ti = 19412.0 + (12.0 if side > 0 else 0.0), 0
         while s_t <= 20266.0:
             if not any(abs(s_t - sj) <= 16.0 for sj in side_skips):
@@ -278,17 +297,46 @@ def build_km02_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_ob
         cands.append({"asset": ast_pk, "s_m": sv_pk, "lat_m": lv_pk, "min_road": 2.4, "min_tree_gap": 6.0})
     for i_p, sv_p in enumerate(range(20462, 20618, 22)):
         cands.append({"asset": "tree_vn_coconut_palm" if i_p % 2 == 0 else "tree_vn_royal_palm", "s_m": float(sv_p), "lat_m": -14.2, "min_road": 2.4, "min_tree_gap": 6.5, "scale_range": (0.94, 1.14)})
-    for sv_lk in range(20465, 20635, 38): _try_rainforest(float(sv_lk), -158.0, 1.16, 1.38)
+    for rk_l, (lat_l, step_l) in enumerate(((-160.0, 32.0), (-196.0, 34.0))):
+        for sv_lk in range(20455 + rk_l * 16, 20645, int(step_l)): _try_macro_carpet(float(sv_lk), lat_l, 0.94, 1.16)
 
-    # 3. Madagui Eco Forest Gate, Rest Stop bamboo, wild banana clumps (~32) & rainforest foothills -> foot of Deo Chuoi
+    # 3. Madagui Eco Forest Gate, Rest Stop bamboo, wild banana clumps (~32) & macro jungle foothills -> foot of Deo Chuoi
     for sv_b, lv_b in ((20472.0, 14.8), (20492.0, 15.6), (20510.0, 16.5), (20516.0, 28.5), (20544.0, 28.5), (20548.0, 36.0), (20572.0, 37.5), (20605.0, 38.5), (20638.0, 37.5), (20672.0, 16.0), (20698.0, 15.5), (20724.0, 15.5), (20702.0, -15.5), (20728.0, -15.5)):
         cands.append({"asset": "tree_vn_bamboo_clump_tall", "s_m": sv_b, "lat_m": lv_b, "min_road": 2.8, "min_tree_gap": 7.0, "scale_range": (0.94, 1.16), "tint_rgb": _rain_tint()})
     for side in (-1.0, 1.0):
-        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((44.0, 36.0, 1.04, 1.22), (82.0, 46.0, 1.14, 1.34), (120.0, 54.0, 1.22, 1.42))):
+        s_cur = 20468.0
+        while s_cur <= 20760.0: _try_rainforest(s_cur, side * 40.0, 1.02, 1.18); s_cur += 36.0
+        for rk_i, (lat_r, step_r, slo, shi) in enumerate(((52.0, 33.0, 0.94, 1.12), (86.0, 35.0, 1.00, 1.16), (122.0, 36.0, 1.04, 1.18), (160.0, 38.0, 1.06, 1.18), (200.0, 38.0, 1.08, 1.18))):
             s_cur = 20468.0 + (rk_i % 2) * (step_r * 0.5)
-            while s_cur <= 20885.0: _try_rainforest(s_cur, side * lat_r, slo, shi); s_cur += step_r
-    for gi, lv in enumerate(range(-112, 116, 36)):
-        if abs(lv) >= 18: _try_rainforest(20832.0 + (gi % 2) * 18.0, float(lv), 1.18, 1.38)
+            while s_cur <= 20865.0:
+                if not (side > 0.0 and lat_r >= 190.0 and s_cur <= 20760.0):
+                    _try_macro_carpet(s_cur + rng.uniform(-3.0, 3.0), side * (lat_r + rng.uniform(-2.5, 2.5)), slo, shi)
+                s_cur += step_r
+    for gi, lv in enumerate(range(-128, 132, 34)):
+        if abs(lv) >= 24: _try_macro_carpet(20838.0 + (gi % 2) * 18.0, float(lv), 0.96, 1.16)
+
+    # 3b. Tangential rural roadside verge ferns along border hills (19,112..19,310) & Eco Forest foothills (20,468..20,745)
+    verge_ferns, fern_pts = [], []
+    for side in (-1.0, 1.0):
+        for s_lo, s_hi, step_f in ((19112.0, 19310.0, 11.2), (20468.0, 20745.0, 11.4)):
+            sf = s_lo + (4.5 if side > 0 else 0.0)
+            while sf <= s_hi:
+                if (19152.0 <= sf <= 19178.0) or (side < 0 and 20445.0 <= sf <= 20640.0): sf += step_f; continue
+                sv_f = sf + rng.uniform(-0.9, 0.9); lv_f = side * rng.uniform(9.4, 11.8); fx, fz = cor.xz(sv_f, lv_f)
+                sc_x, sc_y, sc_z = round(rng.uniform(0.92, 1.18), 2), round(rng.uniform(0.86, 1.14), 2), round(rng.uniform(0.92, 1.15), 2)
+                # GLB local X = 9.5 m strip length -> yaw = cor.yaw + +-pi/2 aligns 9.5 m strip tangentially along QL.20!
+                yw_f = round(wrap_pi(cor.yaw_at(sv_f) + (math.pi * 0.5 if rng.random() < 0.5 else -math.pi * 0.5) + rng.uniform(-0.12, 0.12)), 4)
+                if (_clear_water(fx, fz, 5.0, water_polys) and road_idx.min_clearance(fx, fz) >= 2.4 and road_idx.min_sidewalk_clearance(fx, fz) >= 0.7
+                        and road_idx.obb_clear(fx, fz, 9.5 * sc_x, 2.6 * sc_z, yw_f, min_gap_m=1.1)
+                        and not any(k2c.dist_to_poly_xz(fx, fz, fp) < 5.5 for _, fp in all_lot_polys)
+                        and not any(k2c.dist_to_poly_xz(fx, fz, up) < 1.5 for up in all_urb_polys)
+                        and not any(math.hypot(fx - vx, fz - vz) < 6.0 for vx, vz in veh_pts)
+                        and not any(math.hypot(fx - px, fz - pz) < 1.9 for px, pz in pole_lamp_tl_pts)
+                        and not any(math.hypot(fx - ox, fz - oz) < 7.5 for ox, oz in fern_pts)
+                        and not any(obb_overlap_sat(obb_corners_xz(fx, fz, 9.5 * sc_x, 2.6 * sc_z, yw_f), bo, pad=0.8) for bo in bldg_obbs)):
+                    fern_pts.append((fx, fz))
+                    verge_ferns.append({"asset": "shrub_vn_pass_verge_ferns_strip", "asset_type": "shrub_vn_pass_verge_ferns_strip", "pos": [r2(fx), r2(float(dem_y_fn(fx, fz)) - 0.10), r2(fz)], "yaw_rad": yw_f, "scale": [sc_x, sc_y, sc_z], "tint_rgb": _rain_tint(), "s_m": r2(sv_f), "lateral_m": r2(lv_f), "belt": 1, "km_tag": "km02"})
+                sf += step_f
 
     bananas, banana_pts = [], []
     for side in (-1.0, 1.0):
@@ -310,15 +358,15 @@ def build_km02_foliage(cor: CorridorFrame, road_idx: RoadClearanceIndex, bldg_ob
     existing_pts = [(float(f["pos"][0]), float(f["pos"][2]), 5.6) for f in fol_out if not str(f.get("asset") or "").startswith("shrub_")] + [(tx, tz, 5.5) for tx, tz in town_tree_pts]
     placed = place_organic_foliage(cor, cands, road_idx, bldg_obbs, rng, existing_pts=existing_pts, min_road=2.2, min_tree_gap=6.2, dem_y_fn=dem_y_fn)
     out_fol: list[dict[str, Any]] = []
-    for f in fol_out + placed + town_trees + bananas:
+    for f in fol_out + placed + town_trees + bananas + verge_ferns:
         ast, fx, fz = str(f.get("asset") or ""), float(f["pos"][0]), float(f["pos"][2])
-        w_margin = 9.0 if ast in groves else (4.8 if "palm" in ast else (6.0 if ast.startswith("tree_") else (4.6 if ast == "foliage_vn_banana_clump" else 4.2)))
+        w_margin = 14.0 if ast == "forest_vn_macro_jungle_carpet" else (9.0 if ast in groves else (4.8 if "palm" in ast else (6.0 if ast.startswith("tree_") else (4.6 if ast == "foliage_vn_banana_clump" else 4.2))))
         if not _clear_water(fx, fz, w_margin, water_polys): continue
         if ast.startswith("shrub_") and (any(k2c.dist_to_poly_xz(fx, fz, fp) < 5.5 for _, fp in all_lot_polys) or any(k2c.dist_to_poly_xz(fx, fz, up) < 1.5 for up in all_urb_polys)): continue
         if ast.startswith("tree_") and any(k2c.dist_to_poly_xz(fx, fz, fp) < 1.6 for is_ft, fp in all_lot_polys if is_ft): continue
-        if ast in groves or ast in ("shrub_vn_rubber_understory_strip", "foliage_vn_banana_clump") or (f in town_trees) or not any(obb_overlap_sat(obb_corners_xz(fx, fz, 1.2, 1.2, 0.0), bo, pad=1.6 if ast.startswith("shrub_") else 2.6) for bo in bldg_obbs):
+        if ast in groves or ast in ("shrub_vn_rubber_understory_strip", "shrub_vn_pass_verge_ferns_strip", "foliage_vn_banana_clump") or (f in town_trees) or not any(obb_overlap_sat(obb_corners_xz(fx, fz, 1.2, 1.2, 0.0), bo, pad=1.6 if ast.startswith("shrub_") else 2.6) for bo in bldg_obbs):
             al = abs(float(f.get("lateral_m", 0.0)))
-            f["belt"] = max(2, int(f.get("belt", 2))) if (ast in groves or ast == "shrub_vn_rubber_understory_strip") else ((1 if al <= 22.0 else 2) if ast == "tree_vn_bamboo_clump_tall" else (1 if al <= 34.0 else 2))
+            f["belt"] = max(2, int(f.get("belt", 2))) if (ast in groves or ast == "shrub_vn_rubber_understory_strip") else (1 if ast == "shrub_vn_pass_verge_ferns_strip" else ((1 if al <= 22.0 else 2) if ast == "tree_vn_bamboo_clump_tall" else (1 if al <= 34.0 else 2)))
             f["km_tag"] = "km02"; out_fol.append(f)
     return out_fol
 
@@ -515,7 +563,9 @@ def sync_manifests_km02(cor: CorridorFrame, net: dict[str, Any], connector_in: d
     ]
     cps_add = [{"x": r2(cor.xz(float(sv), 0.0)[0]), "y": r2(k2c.y_ground_full(float(sv))), "z": r2(cor.xz(float(sv), 0.0)[1]), "width_m": r2(k2c.width_km02(float(sv))), "bank_deg": 0.0, "zone": "ranh_gioi_lam_dong" if sv < k2c.S_TOWN_START else ("tt_madagui" if sv < k2c.S_TOWN_END else "madagui")} for sv in range(19120, 20761, 20)]
     sector_entry = {"id": k2c.SECTOR_ID, "index": 4, "s_start_m": k2c.S_SEC_START_M, "s_end_m": k2c.S_END_M, "data_path": f"res://data/routes/rt01_saigon_dalat/sectors/{k2c.SECTOR_ID}.json", "json_path": f"res://data/routes/rt01_saigon_dalat/sectors/{k2c.SECTOR_ID}.json", "baked_path": f"res://assets/routes_baked/rt01_saigon_dalat/{k2c.SECTOR_ID}.scn", "connector_in": connector_in, "connector_out": net["connector_out"]}
-    res = sync_route_manifests(ROUTE_MANIFEST_PATH, CATALOG_MANIFEST_PATH, sector_entry, DISPLAY_NAME_VI, k2c.S_END_M, zones_update=zones_update, pois_replace_ids=("poi_seg04_km01_turnaround", "poi_seg04_km02_turnaround"), pois_add=pois_add, control_points_replace_zones=("ranh_gioi_lam_dong", "tt_madagui", "tram_xang_madagui", "madagui", "rest_madagui_ql20"), control_points_add=cps_add, expected_selectable_zones=SELECTABLE_ZONES_13)
+    rm_cur = json.load(open(ROUTE_MANIFEST_PATH, "r", encoding="utf-8"))
+    exp_sel = (*SELECTABLE_ZONES_13, "deo_chuoi") if isinstance((rm_cur.get("zones") or {}).get("deo_chuoi"), dict) and rm_cur["zones"]["deo_chuoi"].get("selectable") is True else SELECTABLE_ZONES_13
+    res = sync_route_manifests(ROUTE_MANIFEST_PATH, CATALOG_MANIFEST_PATH, sector_entry, DISPLAY_NAME_VI, k2c.S_END_M, zones_update=zones_update, pois_replace_ids=("poi_seg04_km01_turnaround", "poi_seg04_km02_turnaround"), pois_add=pois_add, control_points_replace_zones=("ranh_gioi_lam_dong", "tt_madagui", "tram_xang_madagui", "madagui", "rest_madagui_ql20"), control_points_add=cps_add, expected_selectable_zones=exp_sel)
     for mp in (ROUTE_MANIFEST_PATH, CATALOG_MANIFEST_PATH):
         doc = json.load(open(mp, "r", encoding="utf-8")); doc["display_name_en"] = DISPLAY_NAME_EN; _atomic_write_json(mp, doc)
     return res
@@ -628,7 +678,7 @@ def main() -> int:
           f"     madagui spawn #13 (s={k2c.S_SPAWN_MADAGUI_M}m, lat=+3.2m): pos={[r2(sx_sp + srx * 3.2), r2(sy_sp), r2(sz_sp + srz * 3.2)]} yaw={round(cor.yaw_at(k2c.S_SPAWN_MADAGUI_M), 4)}\n"
           f"     LIVE POIs: fuel_madagui_ql20={net['fuel_lane_pos']} (edge_s={net['fuel_edge_s']}) | rest_madagui_ql20={net['rest_lane_pos']} (edge_s={net['rest_edge_s']})\n"
           f"     Km 02 max_grade={k2_grade:.2f}% ({g_eid} s={g_s}m) | nodes={len(sector_payload['road_graph']['nodes'])} edges={len(all_edges)} aprons={len(all_aprons)}\n"
-          f"     Stage19: bamboo={_cnt(all_fol,'tree_vn_bamboo_clump_tall')} rainforest3t={_cnt(all_fol,'forest_vn_rainforest_canopy_3t')} reeds_suoi={ws['reeds_suoi_count']} reeds_lake={ws['reeds_lake_count']} heroes={len(all_heroes)}\n"
+          f"     Stage19+20: bamboo={_cnt(all_fol,'tree_vn_bamboo_clump_tall')} rainforest3t={_cnt(all_fol,'forest_vn_rainforest_canopy_3t')} macro_carpet={_cnt(all_fol,'forest_vn_macro_jungle_carpet')} verge_ferns={_cnt(all_fol,'shrub_vn_pass_verge_ferns_strip')} reeds_suoi={ws['reeds_suoi_count']} reeds_lake={ws['reeds_lake_count']} heroes={len(all_heroes)}\n"
           f"     Totals: bldg={len(all_bldgs)} fol={len(all_fol)} props={len(all_props)} (veh={len(veh_props)}, TL={audit_res['traffic_lights']}) wires={len(sector_payload['overhead_wires'])}\n"
           f"     Poles/Wires seg_04: poles={pw_s04['poles']} wires={pw_s04['pole_wires']} issues={pw_s04['total_issues']} (0/0/0/0/0/0/0)\n"
           f"     Audit: overlaps={audit_res['overlap_count']} apron_issues={audit_res['apron_issue_count']} max_step={audit_res['max_step_m']:.4f}m dem_poke={audit_res['max_dem_poke']:+.3f}m unique_GLBs={audit_res['unique_assets']}\n"

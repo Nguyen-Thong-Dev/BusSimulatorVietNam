@@ -159,6 +159,7 @@ func initialize_world() -> Dictionary:
 		if _driving_hud != null and is_instance_valid(_driving_hud):
 			_driving_hud.call("update_route_progress", progress)
 	update_reflection_probe(bus_pos, true)
+	sync_environment_altitude(bus_pos)
 	return {"route_id": active_route_id, "spawn_zone": initial_spawn_zone, "field_interact": _field_interact}
 
 
@@ -224,6 +225,11 @@ func update_reflection_probe(focus_pos: Vector3, force: bool = false) -> void:
 		_env_lighting.call("request_reflection_probe_update", focus_pos, force)
 
 
+func sync_environment_altitude(bus_pos: Vector3) -> void:
+	if _env_lighting != null and is_instance_valid(_env_lighting) and _env_lighting.has_method("set_player_altitude_m"):
+		_env_lighting.call("set_player_altitude_m", bus_pos.y)
+
+
 func sync_bus_wetness() -> void:
 	if _bus_controller == null or not is_instance_valid(_bus_controller):
 		return
@@ -282,6 +288,7 @@ func handle_sandbox_teleport(zone_id: String) -> void:
 	_world_streamer.call("update_focus_position", bus_pos, true)
 	arm_deferred_tp(spawn_xf)
 	update_reflection_probe(bus_pos, true)
+	sync_environment_altitude(bus_pos)
 	var progress: Dictionary = _world_streamer.call("get_nearest_route_progress", bus_pos) as Dictionary
 	sync_bus_road_zone(str(progress.get("zone_id", zone_id)))
 	if _driving_hud != null and is_instance_valid(_driving_hud):
@@ -314,8 +321,11 @@ func compute_offroad_dist_m(bus_pos: Vector3, progress: Dictionary) -> float:
 		return dist_m
 	var rg: RefCounted = ss.call("get_road_graph") as RefCounted
 	var roff: Vector3 = ss.call("get_route_world_offset") as Vector3 if ss.has_method("get_route_world_offset") else Vector3.ZERO
+	var world_xz: Vector2 = Vector2(bus_pos.x + roff.x, bus_pos.z + roff.z)
+	if rg != null and rg.has_method("is_point_on_flat_terrace") and bool(rg.call("is_point_on_flat_terrace", world_xz)):
+		return 0.0
 	if rg != null and rg.has_method("query_nearest_drivable_surface"):
-		var ns: Dictionary = rg.call("query_nearest_drivable_surface", Vector2(bus_pos.x + roff.x, bus_pos.z + roff.z)) as Dictionary
+		var ns: Dictionary = rg.call("query_nearest_drivable_surface", world_xz) as Dictionary
 		if bool(ns.get("found", false)):
 			return maxf(0.0, float(ns.get("dist_m", dist_m)) - float(ns.get("half_w", 0.0)))
 	return dist_m

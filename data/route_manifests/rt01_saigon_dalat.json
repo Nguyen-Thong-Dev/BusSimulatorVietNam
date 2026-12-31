@@ -1,16 +1,16 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM -> Dầu Giây -> Tân Phú -> Madagui",
+  "display_name": "TP.HCM -> Dầu Giây -> Tân Phú -> Madagui -> Đèo Chuối",
   "region": "Dong Nam Bo - Tay Nguyen",
-  "distance_km": 20.76,
+  "distance_km": 22.92,
   "difficulty": "standard",
-  "has_mountain_pass": false,
+  "has_mountain_pass": true,
   "is_closed_loop": false,
   "has_toll_bot": true,
   "detail_path": "res://data/routes/rt01_saigon_dalat/route_manifest.json",
   "baked_cache_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_01_tphcm_bxmd.scn",
   "base_fare_vnd": 320000,
-  "length_km": 20.76,
-  "display_name_en": "HCMC -> Dau Giay -> Tan Phu -> Madagui"
+  "length_km": 22.92,
+  "display_name_en": "HCMC -> Dau Giay -> Tan Phu -> Madagui -> Deo Chuoi"
 }

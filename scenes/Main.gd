@@ -153,6 +153,7 @@ func restart_trip() -> void:
 	if _world_session != null:
 		_world_session.arm_deferred_tp(spawn_xf)
 		_world_session.update_reflection_probe(bus_pos, true)
+		_world_session.sync_environment_altitude(bus_pos)
 		_world_session.reset_trip_tracker(bus_pos)
 	if _driving_hud != null and is_instance_valid(_driving_hud):
 		_driving_hud.reset_trip_hud()
@@ -297,6 +298,8 @@ func _process(delta: float) -> void:
 			var offroad_dist_m: float = _world_session.compute_offroad_dist_m(bus_pos, progress) if _world_session != null else 0.0
 			if _world_session != null:
 				_world_session.sync_bus_road_zone(str(progress.get("zone_id", _initial_spawn_zone)))
+				if _world_session.has_method("sync_environment_altitude"):
+					_world_session.sync_environment_altitude(bus_pos)
 			if _driving_hud != null and is_instance_valid(_driving_hud):
 				_driving_hud.update_route_progress(progress)
 			if _rescue_helper != null:

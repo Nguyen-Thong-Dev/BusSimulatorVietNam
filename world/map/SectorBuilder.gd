@@ -9,7 +9,7 @@ const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res
 const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _Guardrails := preload("res://world/road/RoadGuardrailsSigns.gd")
 const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _DemMesher := preload("res://world/map/DemTerrainMesher.gd")
 const _RiverBridge := preload("res://world/map/RiverBridgeBuilder.gd"); const _AssetBatcher := preload("res://world/map/SectorAssetBatcher.gd")
-const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd"); const _StaticMerger := preload("res://world/map/SectorStaticMerger.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd"); const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd")
+const _JunctionMesher := preload("res://world/map/RoadJunctionMesher.gd"); const _StaticMerger := preload("res://world/map/SectorStaticMerger.gd"); const _LampPools := preload("res://world/map/SectorLampPoolBuilder.gd"); const _Plinths := preload("res://world/map/BuildingPlinthMesher.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd"); const _MountainPass := preload("res://world/map/MountainPassMesher.gd")
 const SHADER_TERRAIN_4L: String = "res://shaders/vn_terrain_splat_4l.gdshader"; const SHADER_RIVER_WATER: String = "res://shaders/vn_river_water.gdshader"
 const PATH_CITY_MESHER: String = "res://world/map/CityBlockMesher.gd"; const PATH_STREET_MESHER: String = "res://world/map/StreetDetailMesher.gd"; const PATH_UNDERPASS_MESHER: String = "res://world/map/UnderpassBuilder.gd"
 const PATH_URBAN_MESHER: String = "res://world/map/UrbanGroundLotMesher.gd"; const PATH_HORIZON_MESHER: String = "res://world/map/Horizon25DBackdrop.gd"; const PATH_VERGE_SCATTER: String = "res://world/map/RoadsideVergeScatter.gd"
@@ -55,7 +55,6 @@ func _run_optional_mesher(path: String, method_name: String, sector_root: Node3D
 		if res is AABB: out = res as AABB
 	if mod != null and mod.has_method("clear"): mod.call("clear")
 	return out
-
 func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary], sector_data: Dictionary, mats: _Mats, plinths: _Plinths, stats: Dictionary) -> AABB:
 	var road_root: Node3D = Node3D.new(); road_root.name = "RoadNetwork"; parent.add_child(road_root)
 	var asph_c: Dictionary = {}; var plaza_c: Dictionary = {}; var mk_c: Dictionary = {}; var cb_c: Dictionary = {}
@@ -65,7 +64,7 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 	var cnt: Dictionary = {"asphalt": 0, "plaza": 0, "marks": 0, "curb": 0, "sw": 0, "gravel": 0, "median": 0, "rail": 0, "delin": 0, "planter": 0}
 	var aabb: AABB = AABB(); var has_b: bool = false; var sec_s0: float = float(sector_data.get("s_start_m", 0.0))
 	var raw_edges: Dictionary = _build_raw_edge_map(sector_data); var apron_zones: Array[Dictionary] = _JunctionMesher.parse_apron_zones(sector_data); var up_spans: Dictionary = _Underpass.build_edge_spans(sector_data, rg); var has_up: bool = not up_spans.is_empty()
-	var cw_s_list: PackedFloat32Array = _emit_crosswalks(mk_c, rg, sector_data, sec_s0, cnt); var median_breaks: Array[Vector2] = _build_median_breaks(sector_data, cw_s_list); var mp_cfg: Dictionary = _parse_median_planter_cfg(sector_data)
+	var cw_s_list: PackedFloat32Array = _emit_crosswalks(mk_c, rg, sector_data, sec_s0, cnt); _MountainPass.emit_rumble_strips(mk_c, rg, sector_data, cnt); var median_breaks: Array[Vector2] = _build_median_breaks(sector_data, cw_s_list); var mp_cfg: Dictionary = _parse_median_planter_cfg(sector_data)
 	for ed: Dictionary in edges:
 		var eid: String = str(ed["id"]); var prof: String = str(ed.get("profile", "urban_4lane")); var raw_ed: Dictionary = raw_edges.get(eid, ed) as Dictionary
 		var is_br: bool = bool(ed.get("bridge", false)); var is_plaza: bool = (prof == "plaza_apron"); var is_exp6: bool = (prof == "express_6lane"); var is_turn: bool = (prof == "turnaround_loop")
@@ -102,7 +101,9 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 			_emit_express_outer_dividers(md_c, dl_c, col_bar, rg, ed, sts, sec_s0, median_breaks, apron_zones, cnt, ed_up)
 		if (prof == "urban_4lane" or is_plaza or prof == "side_road" or prof == "frontage_2lane" or is_turn) and not is_br and not is_up_edge:
 			_emit_curbs_sidewalks(cb_c, sw_c, gr_c, col_road, rg, ed, sts, out_sh, sw_side, apron_zones, cnt, ed_up, has_up)
-		if (prof == "highway_4lane" or prof == "pass_2lane") and not is_br and not is_up_edge:
+		if prof == "pass_2lane" and not is_br and not is_up_edge and _MountainPass.has_pass_config(sector_data, ed, raw_ed):
+			_MountainPass.build_pass_road_edges(rl_c, dl_c, cb_c, md_c, mk_c, col_road, col_bar, rg, ed, sts, sector_data, apron_zones, cnt, plinths, func(p0: Vector3, p1: Vector3, od: Vector3) -> bool: return _JunctionMesher.is_seg_in_apron_zones(p0, p1, apron_zones, od, 1.5) or (bool(ed.get("is_mainline", false)) and _MountainPass.is_branch_opening_on_side(rg, eid, p0, p1, od, has_up)))
+		elif (prof == "highway_4lane" or prof == "pass_2lane") and not is_br and not is_up_edge:
 			_emit_guardrails(rl_c, dl_c, col_bar, rg, ed, sts, apron_zones, cnt, plinths, ed_up, has_up)
 	_emit_explicit_guardrails(rl_c, dl_c, col_bar, rg, sector_data, apron_zones, cnt, plinths)
 	var sc_off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -124,7 +125,6 @@ func _build_road_network(parent: Node3D, rg: _RoadGraph, edges: Array[Dictionary
 	_Mesher.add_concave_collision_body(road_root, "RoadBarrierCollision", col_bar, _GC.LAYER_STATIC_PROPS)
 	stats["road_triangles"] = int(cnt["asphalt"]) + int(cnt["plaza"]); stats["curb_sidewalk_triangles"] = int(cnt["curb"]) + int(cnt["sw"]) + int(cnt["gravel"]); stats["guardrail_triangles"] = int(cnt["rail"]) + int(cnt["delin"])
 	return aabb
-
 func _emit_qcvn_markings(st: SurfaceTool, rg: _RoadGraph, a: Dictionary, b: Dictionary, ed: Dictionary, apron_zones: Array[Dictionary], cnt: Dictionary) -> void:
 	var wa: float = float(a["width_m"]); var wb: float = float(b["width_m"]); var is_br: bool = bool(ed.get("bridge", false))
 	var yl: float = 0.024 if is_br else 0.018; var eid: String = str(ed.get("id", "")); var is_ml: bool = bool(ed.get("is_mainline", false))
@@ -156,7 +156,6 @@ func _emit_qcvn_markings(st: SurfaceTool, rg: _RoadGraph, a: Dictionary, b: Dict
 		_add_stripe(st, a, b, -0.14, -0.14, 0.12, cy, yl); _add_stripe(st, a, b, 0.14, 0.14, 0.12, cy, yl); cnt["marks"] = int(cnt["marks"]) + 4
 	elif maxi(1, int(ed.get("lanes_fwd", 2))) >= 2 and is_dash:
 		_add_stripe(st, a, b, 0.0, 0.0, 0.14, cw, yl); cnt["marks"] = int(cnt["marks"]) + 2
-
 static func _build_raw_edge_map(sector_data: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var raw_arr: Variant = (sector_data.get("road_graph", sector_data) as Dictionary).get("edges", sector_data.get("edges", []))

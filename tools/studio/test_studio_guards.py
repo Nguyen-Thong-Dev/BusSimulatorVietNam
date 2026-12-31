@@ -1072,16 +1072,21 @@ def main() -> int:
     # 4.2. verify_world_vn_assets.py ADR-0008 Rev 6.1 Baked Vertex AO & Reflective Glass Unit Tests
     vw = _load_verify_world_vn()
     s20_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 20]
+    s21_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 21]
     check(
-        "World VN Verifier (Rev 6.6): registers 73 PBRs (+2 parallax + 2048 foliage) & 229 GLBs (+5 stage=20)",
-        len(vw.EXPECTED_TEX_DIMS) == 73
+        "World VN Verifier (v0.2.24): registers 76 PBRs (+3 Deo Chuoi pass PBRs) & 240 GLBs (+5 stage=20, +11 stage=21)",
+        len(vw.EXPECTED_TEX_DIMS) == 76
         and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_foliage_atlas_rgba.png") == 2048
         and vw.EXPECTED_TEX_DIMS.get("vn_parallax_interiors_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_parallax_interiors_emissive.png") == 512
-        and len(vw.EXPECTED_GLBS) == 229
-        and len(s20_glbs) == 5,
-        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={s20_glbs}",
+        and vw.EXPECTED_TEX_DIMS.get("vn_pass_qcvn_signs_albedo.jpg") == 1024
+        and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_albedo.jpg") == 512
+        and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_normal.png") == 256
+        and len(vw.EXPECTED_GLBS) == 240
+        and len(s20_glbs) == 5
+        and len(s21_glbs) == 11,
+        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)}",
     )
     gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
     ao_errs_flat = []
@@ -1653,7 +1658,7 @@ def main() -> int:
     s39 = "tests/domains/test_v0223_graphics_overhaul_rev66.gd"
     check(
         "CI Runner (v0.2.23): 39th suite test_v0223_graphics_overhaul_rev66.gd registered & impact-mapped for map/env/shader/gameplay/road",
-        len(avail["all"]) == 39
+        len(avail["all"]) >= 39
         and s39 in avail["all"]
         and s39 in sel_r65_map
         and s39 in sel_r65_env
@@ -1661,6 +1666,19 @@ def main() -> int:
         and s39 in sel_v223_gp
         and s39 in sel_v223_rd,
         f"total={len(avail['all'])} map={s39 in sel_r65_map} env={s39 in sel_r65_env} sh={s39 in sel_v223_sh} gp={s39 in sel_v223_gp} rd={s39 in sel_v223_rd}",
+    )
+    sel_v224_s4, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/seg_04_tanphu/build_seg04_km03.py"], avail, REPO_ROOT)
+    sel_v224_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_seg04_km03_deochuoi_kit.py"], avail, REPO_ROOT)
+    s40 = "tests/domains/test_seg04_km03_deochuoi.gd"
+    check(
+        "CI Runner (v0.2.24): 40th suite test_seg04_km03_deochuoi.gd registered & impact-mapped for map/env/seg_04_tanphu/deochuoi",
+        len(avail["all"]) == 40
+        and s40 in avail["all"]
+        and s40 in sel_r65_map
+        and s40 in sel_r65_env
+        and s40 in sel_v224_s4
+        and s40 in sel_v224_kit,
+        f"total={len(avail['all'])} map={s40 in sel_r65_map} env={s40 in sel_r65_env} s4={s40 in sel_v224_s4} kit={s40 in sel_v224_kit}",
     )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)

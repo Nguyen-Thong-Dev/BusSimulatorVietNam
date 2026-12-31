@@ -362,8 +362,8 @@ func _run_suite() -> void:
 		var fuel_ok: bool = fuel_hd_ok and _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and f_avail and f_exec and float(phys.call("get_fuel_ratio")) >= 0.995
 
 		var tot_s3: float = float(ws.call("get_route_total_length"))
-		var ta_edge_s3: String = "km02_seg04_turnaround_loop" if tot_s3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop")))
-		var ta_exp_s3: String = "turnaround_seg04_km02" if tot_s3 > 20000.0 else ("turnaround_seg04_km01" if tot_s3 > 18500.0 else ("turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01")))
+		var ta_edge_s3: String = "km03_seg04_turnaround_loop" if tot_s3 > 22000.0 else ("km02_seg04_turnaround_loop" if tot_s3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop"))))
+		var ta_exp_s3: String = "turnaround_seg04_km03" if tot_s3 > 22000.0 else ("turnaround_seg04_km02" if tot_s3 > 20000.0 else ("turnaround_seg04_km01" if tot_s3 > 18500.0 else ("turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01"))))
 		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_edge_s3, float(rg.call("get_edge_length", ta_edge_s3)) * 0.5) as Dictionary
 		if tot_s3 > 18500.0:
 			ws.call("update_focus_position", (ta_smp["pos"] as Vector3) - (ws.call("get_route_world_offset") as Vector3), true)

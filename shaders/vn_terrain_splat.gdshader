@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.2.23 Rev 6.6)
+// Vietnamese 3-Layer World-Space Terrain & Highland Cut-Bank Splat Shader (v0.2.24 Overhaul)
 // Forward Mobile Vulkan/Metal safe (+0 Draw Calls, +0 extra VRAM):
 //   COLOR.r = red laterite dirt & crushed gravel verge
-//   COLOR.g = lush sunlit Vietnamese grass (calibrated muted olive-sage)
+//   COLOR.g = natural sunlit Vietnamese grass (calibrated for Poly Haven photo grass under AgX)
 //   COLOR.b = Central Highlands granite/laterite rock cliff
 //   COLOR.a = subtle macro shade [0.75..1.10]
-// Rev 6.6 upgrades: 8x anisotropic filtering, pure-ALU Height-Based Splat Blending (depth = 0.14),
-// and analytical Forward Mobile Bi-LED night cutoff reception (floating-origin rebase immune).
+// Upgrades: 8x anisotropic filtering, pure-ALU non-periodic 2D value-noise fBm breakup,
+// 1-step rotated macro anti-tiling on Medium (quality_tier == 1, +2 taps),
+// slope-adaptive UV projection on steep slopes (0 taps on flat plains),
+// Height-Based Splat Blending (depth = 0.14), and Bi-LED night cutoff reception.
 
 global uniform vec3 bsvn_hl_pos;
 global uniform vec3 bsvn_hl_fwd;
@@ -28,6 +30,31 @@ uniform vec3 world_origin_offset = vec3(0.0);
 
 varying vec3 v_world_pos;
 varying vec3 v_scene_pos;
+varying vec3 v_world_normal;
+
+float hash21(vec2 p) {
+	vec2 q = fract(p * vec2(123.34, 456.21));
+	q += dot(q, q + vec2(45.32));
+	return fract(q.x * q.y);
+}
+
+float vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm2(vec2 p) {
+	float v = 0.56 * vnoise2(p);
+	v += 0.30 * vnoise2(p * 2.07 + vec2(13.7, 29.3));
+	v += 0.14 * vnoise2(p * 4.19 + vec2(41.1, 7.9));
+	return v;
+}
 
 vec3 eval_biled_cutoff(vec3 scene_pos, vec3 surf_alb, float surf_gain) {
 	if (bsvn_hl_params.w < 0.5) {
@@ -64,6 +91,8 @@ vec3 eval_biled_cutoff(vec3 scene_pos, vec3 surf_alb, float surf_gain) {
 void vertex() {
 	v_scene_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_pos = v_scene_pos + world_origin_offset;
+	vec3 wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	v_world_normal = (dot(wn, wn) > 1e-6) ? normalize(wn) : vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
@@ -81,14 +110,14 @@ void fragment() {
 	vec3 grass_col = texture(grass_albedo, uv_ground).rgb;
 	vec3 rock_col = texture(rock_albedo, uv_rock).rgb;
 	float view_dist = length(VERTEX);
+	mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
+	mat2 rot_b = mat2(vec2(0.544639, 0.838671), vec2(-0.838671, 0.544639));
 
-	// Multi-scale rotated macro anti-tiling active on BOTH medium (tier 1) AND high (tier 2)
-	if (quality_tier >= 1) {
+	// Full dual-scale rotated anti-tiling on High (tier >= 2);
+	// 1-step rotated macro anti-tiling on grass & dirt (+2 taps) + non-periodic fBm on Medium (tier == 1)
+	if (quality_tier >= 2) {
 		float far_blend = smoothstep(28.0, 145.0, view_dist);
-		mat2 rot_a = mat2(vec2(0.866025, -0.5), vec2(0.5, 0.866025));
-		mat2 rot_b = mat2(vec2(0.544639, 0.838671), vec2(-0.838671, 0.544639));
 
-		// Grass: dual-scale rotated detail breakup eliminates meadow & distant valley horizon tiling
 		vec2 grass_macro_uv1 = rot_a * uv_ground * 0.27 + vec2(0.29, 0.61);
 		vec2 grass_macro_uv2 = rot_b * uv_ground * 0.095 + vec2(0.73, 0.17);
 		vec3 grass_macro1 = texture(grass_albedo, grass_macro_uv1).rgb;
@@ -96,48 +125,61 @@ void fragment() {
 		vec3 grass_macro = mix(grass_macro1, grass_macro2, mix(0.45, 0.58, far_blend));
 		grass_col = mix(grass_col, grass_macro, mix(0.36, 0.78, far_blend));
 
-		// Red laterite dirt/gravel: rotated macro breakup eliminates shoulder pebble repetition
 		vec2 dirt_macro_uv = rot_b * uv_ground * 0.31 + vec2(0.41, 0.23);
 		vec3 dirt_macro = texture(dirt_albedo, dirt_macro_uv, 1.0).rgb;
 		dirt_col = mix(dirt_col, dirt_macro, mix(0.32, 0.58, far_blend));
 
-		// Highland granite/laterite rock cliff: rotated macro strata breakup eliminates block tiling
 		vec2 rock_macro_uv = rot_a * uv_rock * 0.34 + vec2(0.17, 0.53);
 		vec3 rock_macro = texture(rock_albedo, rock_macro_uv, 1.0).rgb;
 		rock_col = mix(rock_col, rock_macro, mix(0.30, 0.55, far_blend));
+	} else if (quality_tier == 1) {
+		float far_blend = smoothstep(28.0, 145.0, view_dist);
+		vec2 grass_uv_m = rot_a * uv_ground * 0.29 + vec2(0.29, 0.61);
+		vec3 grass_macro = texture(grass_albedo, grass_uv_m, 0.8).rgb;
+		grass_col = mix(grass_col, grass_macro, mix(0.34, 0.74, far_blend));
+
+		vec2 dirt_uv_m = rot_a * uv_ground * 0.29 + vec2(0.41, 0.23);
+		vec3 dirt_macro = texture(dirt_albedo, dirt_uv_m, 0.8).rgb;
+		dirt_col = mix(dirt_col, dirt_macro, mix(0.30, 0.58, far_blend));
+
+		float brk = fbm2(v_world_pos.xz * 0.032 + vec2(7.3, 19.1));
+		rock_col *= mix(1.0, mix(0.92, 1.08, brk), mix(0.28, 0.56, far_blend));
 	}
 
-	// Organic multi-frequency domain-warped world-space tonal & roughness breakup
-	// (covers 30m hillside patches, 120m valley swells, and 350m+ horizon ridges)
-	float m1 = sin(v_world_pos.x * 0.023 + v_world_pos.z * 0.017);
-	float m2 = cos(v_world_pos.x * 0.011 - v_world_pos.z * 0.029);
-	float m3 = sin((v_world_pos.x * 0.82 - v_world_pos.z * 0.57) * 0.0067);
-	float m4 = cos((v_world_pos.x * 0.41 + v_world_pos.z * 0.91) * 0.047 + m1 * 1.15);
-	float m_elev = sin(v_world_pos.y * 0.24 + v_world_pos.x * 0.019 - v_world_pos.z * 0.015);
-	float macro_field = clamp(0.5 + 0.24 * (m1 * m2) + 0.16 * m3 + 0.12 * m4, 0.0, 1.0);
+	// Slope-Adaptive UV Projection (zero extra taps on flat terrain where slope_t <= 0.01)
+	float slope_f = clamp(1.0 - abs(v_world_normal.y), 0.0, 1.0);
+	float slope_t = smoothstep(0.20, 0.52, slope_f);
+	if (slope_t > 0.01) {
+		vec2 uv_slope = vec2((v_world_pos.x + v_world_pos.z) * 0.70710678, v_world_pos.y) * ground_uv_scale * 1.15;
+		dirt_col = mix(dirt_col, texture(dirt_albedo, uv_slope).rgb, slope_t);
+		grass_col = mix(grass_col, texture(grass_albedo, uv_slope).rgb, slope_t);
+	}
+
+	// Non-periodic multi-scale world-space tonal & roughness breakup (pure ALU +0 taps)
+	float macro_lo = vnoise2(v_world_pos.xz * 0.0085 + vec2(3.1, 7.4));
+	float macro_mid = fbm2(v_world_pos.xz * 0.028 + vec2(19.2, 5.7));
+	float m_elev = vnoise2(vec2(v_world_pos.y * 0.14, (v_world_pos.x - v_world_pos.z) * 0.015)) * 2.0 - 1.0;
+	float macro_field = clamp(0.42 * macro_lo + 0.58 * macro_mid, 0.0, 1.0);
 	float macro_mod = mix(0.88, 1.12, macro_field);
 
-	// Authentic muted tropical olive-sage grass (zero uniform golf-course turf), red laterite & highland rock
+	// Authentic muted tropical olive-sage grass compatible with photo-real ground textures under AgX
 	grass_col *= vec3(0.86, 0.90, 0.76);
-	grass_col *= vec3(1.0 + 0.044 * m3 + 0.022 * m4, 1.0 + 0.024 * m1 - 0.016 * m4, 1.0 - 0.028 * m3);
+	grass_col *= vec3(1.0 + 0.048 * (macro_lo - 0.5), 1.0 + 0.030 * (macro_mid - 0.5), 1.0 - 0.034 * (macro_lo - 0.5));
 
-	// Multi-frequency 6..20 m domain-warped organic grass breakup (pure ALU, +0 extra texture taps)
+	// Pure-ALU non-periodic domain-warped 6..20 m organic grass breakup (+0 extra texture taps)
 	vec2 wp_xz = v_world_pos.xz;
-	float warp_x = sin(wp_xz.x * 0.17 + wp_xz.y * 0.23) * 1.45 + cos(wp_xz.x * 0.085 - wp_xz.y * 0.13) * 1.90;
-	float warp_z = cos(wp_xz.x * 0.21 - wp_xz.y * 0.16) * 1.45 + sin(wp_xz.x * 0.12 + wp_xz.y * 0.09) * 1.90;
-	vec2 p_warp = wp_xz + vec2(warp_x, warp_z);
+	vec2 warp = vec2(
+		vnoise2(wp_xz * 0.065 + vec2(11.3, 4.7)) - 0.5,
+		vnoise2(wp_xz * 0.065 + vec2(27.9, 18.1)) - 0.5
+	) * 5.2;
+	vec2 p_warp = wp_xz + warp;
 
-	float dry_a = sin(p_warp.x * 0.34 + p_warp.y * 0.26) * cos(p_warp.x * 0.22 - p_warp.y * 0.37);
-	float dry_b = sin(p_warp.x * 0.61 - p_warp.y * 0.53 + dry_a * 1.35);
-	float dry_c = cos(p_warp.x * 0.94 + p_warp.y * 0.82 - dry_b * 0.85);
-	float dry_patch = smoothstep(0.46, 0.84, clamp(0.5 + 0.32 * dry_a + 0.22 * dry_b + 0.12 * dry_c, 0.0, 1.0)) * 0.38;
+	float dry_n = fbm2(p_warp * 0.115 + vec2(5.4, 21.8));
+	float dry_patch = smoothstep(0.48, 0.78, dry_n) * 0.36;
+	float bare_n = fbm2(p_warp * 0.145 + vec2(37.2, 13.6));
+	float bare_earth_patch = smoothstep(0.56, 0.84, bare_n) * 0.26;
 
-	float bare_a = cos(p_warp.x * 0.43 - p_warp.y * 0.39 + 1.7);
-	float bare_b = sin(p_warp.x * 0.78 + p_warp.y * 0.67 + bare_a * 1.4);
-	float bare_c = cos(p_warp.x * 1.05 - p_warp.y * 0.91 + 0.8);
-	float bare_earth_patch = smoothstep(0.56, 0.90, clamp(0.5 + 0.30 * (bare_a * bare_b) + 0.22 * bare_b + 0.14 * bare_c, 0.0, 1.0)) * 0.28;
-
-	// Sun-parched golden-straw grass patches (0..38%) preserving blade micro-contrast + worn laterite earth bleed (0..28%)
+	// Sun-parched golden-straw patches preserving blade micro-contrast + worn laterite earth bleed
 	float grass_luma = dot(grass_col, vec3(0.299, 0.587, 0.114));
 	float blade_detail = mix(0.68, 1.32, clamp(grass_luma * 8.5, 0.0, 1.0));
 	vec3 straw_col = vec3(0.145, 0.118, 0.048) * blade_detail;
@@ -145,13 +187,13 @@ void fragment() {
 	vec3 worn_earth = mix(dirt_col * 0.72, vec3(0.125, 0.102, 0.060), 0.45);
 	grass_col = mix(grass_col, worn_earth, bare_earth_patch);
 
-	dirt_col *= vec3(1.0 + 0.045 * m4, 1.0 + 0.020 * m1, 1.0 - 0.030 * m2);
-	rock_col *= vec3(1.0 + 0.055 * m_elev, 1.0 + 0.030 * m_elev - 0.020 * m3, 1.0 - 0.035 * m_elev);
+	dirt_col *= vec3(1.0 + 0.048 * (macro_mid - 0.5), 1.0 + 0.022 * (macro_lo - 0.5), 1.0 - 0.032 * (macro_mid - 0.5));
+	rock_col *= vec3(1.0 + 0.055 * m_elev, 1.0 + 0.030 * m_elev - 0.020 * (macro_lo - 0.5), 1.0 - 0.035 * m_elev);
 
-	// Height-Based Splat Blending (depth = 0.14, pure ALU micro-height, +0 extra texture taps)
-	float micro_n = 0.5 + 0.5 * sin(v_world_pos.x * 1.37 + v_world_pos.z * 1.19) * cos(v_world_pos.x * 0.83 - v_world_pos.z * 1.51);
-	float blade_n = 0.5 + 0.5 * sin(v_world_pos.x * 2.41 - v_world_pos.z * 2.13 + micro_n * 1.4);
-	float rock_n = 0.5 + 0.5 * cos(v_world_pos.x * 0.91 + v_world_pos.y * 1.63 - v_world_pos.z * 0.77);
+	// Height-Based Splat Blending (depth = 0.14, pure-ALU non-periodic micro-height, +0 taps)
+	float micro_n = vnoise2(v_world_pos.xz * 0.72 + vec2(3.7, 9.1));
+	float blade_n = vnoise2(v_world_pos.xz * 1.45 + vec2(17.3, 5.2));
+	float rock_n = vnoise2(vec2((v_world_pos.x - v_world_pos.z) * 0.42, v_world_pos.y * 0.85));
 	float h_dirt = clamp(dot(dirt_col, vec3(0.55, 0.30, 0.15)) * 1.45 + 0.12 * micro_n, 0.0, 0.55);
 	float h_grass = clamp((grass_col.g * 1.65 - grass_col.r * 0.45) + 0.15 * blade_n, 0.0, 0.55);
 	float h_rock = clamp(dot(rock_col, vec3(0.35, 0.35, 0.30)) * 1.55 + 0.18 * rock_n, 0.0, 0.55);
@@ -181,8 +223,7 @@ void fragment() {
 	SPECULAR = mix(0.16, 0.44, w_clamped);
 	EMISSION = eval_biled_cutoff(v_scene_pos, alb, 0.72);
 
-	// Blend ground detail normal (0.52 micro-relief) with highland rock cliff normal (0.85 depth);
-	// gently relax sub-pixel ground micro-normal past 45m to eliminate distant valley grazing stripes
+	// Blend ground detail normal (0.52 micro-relief) with highland rock cliff normal (0.85 depth)
 	if (quality_tier >= 1) {
 		vec3 n_detail = texture(detail_normal, uv_ground * 1.45).rgb;
 		float detail_far_fade = smoothstep(45.0, 160.0, view_dist);

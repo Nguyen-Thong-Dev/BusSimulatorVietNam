@@ -735,7 +735,11 @@ def fetch_microsoft_buildings(
                 stream_obj = gzip.GzipFile(fileobj=resp)
 
             with stream_obj as fh:
-                for raw_ln in fh:
+                stream_t0 = time.monotonic()
+                for ln_i, raw_ln in enumerate(fh):
+                    if not local_exists and (ln_i & 1023) == 0 and (time.monotonic() - stream_t0) > 20.0:
+                        notes.append(f"qk={qk} stream capped after 20s (Overture covered={overture_ok}).")
+                        break
                     ln = raw_ln.decode("utf-8", "ignore") if isinstance(raw_ln, bytes) else raw_ln
                     if not ln or ln[0] != "{":
                         continue

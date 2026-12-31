@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5/6.6 PBR Normals, Smooth LOD0 Traffic Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.23 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.24 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.6.
-Verifies ALL 73 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 229 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
+Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 240 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
 ALL 3 shared Automotive PBR Atlas textures (`vn_traffic_auto_atlas_*`), and ALL 7 Smooth LOD0 Base Traffic GLBs in
 `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
@@ -50,6 +50,7 @@ REV64_ARCH_NORMAL_MAPS = (
     "vn_ql20_rubber_bark_normal.png",
     "vn_langa_raft_pbr_normal.png",
     "vn_dabachong_granite_normal.png",
+    "vn_pass_gabion_wall_normal.png",
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
@@ -225,6 +226,10 @@ EXPECTED_TEX_DIMS = {
     # v0.2.23 ADR-0008 Rev 6.6 Pillar 3 4-Room VN Parallax Interior Atlas (2 Square PoT maps; VRAM pool <= 48.00 MB)
     "vn_parallax_interiors_albedo.jpg":         1024,
     "vn_parallax_interiors_emissive.png":        512,
+    # v0.2.24 Stage-20 Mountain Pass Reusable PBRs (3 Square PoT maps: gabion/concrete retaining wall + QCVN pass signs)
+    "vn_pass_gabion_wall_albedo.jpg":            512,
+    "vn_pass_gabion_wall_normal.png":            256,
+    "vn_pass_qcvn_signs_albedo.jpg":            1024,
 }
 
 ALPHA_DILATED_TEX = {
@@ -249,10 +254,10 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_shop_steel_depot.glb":  {"max_tris": 2000, "ground_y": (0.0, 0.05), "stage": 1},
     "buildings/kit_vn_machinery_yard.glb":    {"max_tris": 2800, "ground_y": (0.0, 0.05), "stage": 1},
     "buildings/kit_vn_highrise_tower.glb":    {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
-    "foliage/tree_vn_oil_shade.glb":          {"max_tris": 850,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
-    "foliage/tree_vn_royal_palm.glb":         {"max_tris": 680,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
-    "foliage/shrub_vn_bougainvillea.glb":     {"max_tris": 420,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
-    "foliage/shrub_vn_conical_bxmd.glb":      {"max_tris": 340,  "ground_y": (0.0, 0.05), "foliage": True, "stage": 1},
+    "foliage/tree_vn_oil_shade.glb":          {"max_tris": 850,  "ground_y": (0.0, 0.05), "foliage": True, "require_color_0": True, "stage": 1},
+    "foliage/tree_vn_royal_palm.glb":         {"max_tris": 680,  "ground_y": (0.0, 0.05), "foliage": True, "require_color_0": True, "stage": 1},
+    "foliage/shrub_vn_bougainvillea.glb":     {"max_tris": 420,  "ground_y": (0.0, 0.05), "foliage": True, "require_color_0": True, "stage": 1},
+    "foliage/shrub_vn_conical_bxmd.glb":      {"max_tris": 340,  "ground_y": (0.0, 0.05), "foliage": True, "require_color_0": True, "stage": 1},
     "props/prop_vn_traffic_light.glb":        {"max_tris": 480,  "ground_y": (0.0, 0.05), "stage": 1},
     "props/prop_vn_lamp_y_arm.glb":           {"max_tris": 380,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
     "props/prop_vn_lamp_single_curved.glb":   {"max_tris": 320,  "ground_y": (0.0, 0.05), "lamp": True, "stage": 1},
@@ -283,9 +288,9 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_kcn_warehouse_twin.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 2},
     "buildings/kit_vn_belt3_cluster_urban.glb":   {"max_tris": 220,  "ground_y": (-0.08, 0.04), "stage": 2},
     # 3 Stage-2 Foliage / Forest
-    "foliage/tree_vn_coconut_palm.glb":           {"max_tris": 260,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
-    "foliage/tree_vn_banyan_dense.glb":           {"max_tris": 340,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
-    "foliage/forest_vn_hill_grove.glb":           {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 2},
+    "foliage/tree_vn_coconut_palm.glb":           {"max_tris": 260,  "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "stage": 2},
+    "foliage/tree_vn_banyan_dense.glb":           {"max_tris": 340,  "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "stage": 2},
+    "foliage/forest_vn_hill_grove.glb":           {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "stage": 2},
     # 4 Stage-2 Highway Props
     "props/prop_vn_billboard_truss.glb":          {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 2},
     "props/prop_vn_tower_crane.glb":              {"min_tris": 1200, "max_tris": 3800, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 2},
@@ -316,8 +321,8 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_highrise_bienhoa_grey.glb":      {"max_tris": 520,  "ground_y": (-0.08, 0.04), "stage": 3},
     "buildings/kit_vn_belt3_port_horizon.glb":         {"max_tris": 160,  "ground_y": (-0.08, 0.04), "stage": 3},
     # 2 Stage-3 Foliage GLBs
-    "foliage/tree_vn_tamarind_overhang.glb":        {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
-    "foliage/shrub_vn_highway_hedge.glb":           {"max_tris": 140,  "ground_y": (-0.08, 0.04), "foliage": True, "stage": 3},
+    "foliage/tree_vn_tamarind_overhang.glb":        {"max_tris": 320,  "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "stage": 3},
+    "foliage/shrub_vn_highway_hedge.glb":           {"max_tris": 140,  "ground_y": (-0.08, 0.04), "foliage": True, "require_color_0": True, "stage": 3},
     # 5 Stage-3 Highway & Port Props
     "props/prop_vn_billboard_frame_bare.glb":       {"max_tris": 360,  "ground_y": (-0.08, 0.04), "stage": 3},
     "props/prop_vn_billboard_safety_mono.glb":      {"max_tris": 450,  "ground_y": (-0.08, 0.04), "stage": 3},
@@ -349,7 +354,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_eastbank_port_shed.glb":      {"max_tris": 380,  "ground_y": (-0.05, 0.04), "stage": 4},
     "buildings/kit_vn_river_seawall_wharf.glb":     {"max_tris": 220,  "ground_y": (-1.05, -0.95), "stage": 4},
     # 1 Stage-4 Foliage
-    "foliage/kit_vn_riverbank_treeline_grove.glb":  {"max_tris": 320,  "ground_y": (-0.05, 0.04), "foliage": True, "stage": 4},
+    "foliage/kit_vn_riverbank_treeline_grove.glb":  {"max_tris": 340,  "ground_y": (-0.05, 0.04), "foliage": True, "require_color_0": True, "stage": 4},
     # 5 Stage-4 Bridge / River / Highway Props
     "props/prop_vn_highmast_floodlight.glb":        {"max_tris": 260,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
     "props/prop_vn_bridge_lamp_single.glb":         {"max_tris": 160,  "ground_y": (-0.05, 0.04), "lamp": True, "stage": 4},
@@ -381,7 +386,7 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_bienhoa_commercial_2f_corner.glb": {"max_tris": 520, "ground_y": (-0.05, 0.04), "stage": 5},
     "buildings/kit_vn_belt3_kcn_industrial_cluster.glb": {"max_tris": 200, "ground_y": (-0.05, 0.04), "stage": 5},
     # 1 Stage-5 Foliage
-    "foliage/tree_vn_terminalia_canopy.glb":             {"max_tris": 340, "ground_y": (-0.05, 0.04), "foliage": True, "stage": 5},
+    "foliage/tree_vn_terminalia_canopy.glb":             {"max_tris": 340, "ground_y": (-0.05, 0.04), "foliage": True, "require_color_0": True, "stage": 5},
     # 5 Stage-5 Street & Interchange Props
     "props/prop_vn_orange_white_barrier_row.glb":        {"max_tris": 220, "ground_y": (-0.05, 0.04), "stage": 5},
     "props/prop_vn_sidewalk_drink_stall.glb":            {"max_tris": 380, "ground_y": (-0.05, 0.04), "stage": 5},
@@ -518,6 +523,18 @@ EXPECTED_GLBS = {
     "props/prop_vn_shop_signboard_cluster.glb":          {"min_tris": 280,  "max_tris": 720,  "ground_y": (-0.30, 0.05),  "require_color_0": True, "require_baked_ao": True, "stage": 20},
     "foliage/foliage_vn_banana_clump.glb":               {"min_tris": 240,  "max_tris": 520,  "max_mats": 2, "ground_y": (-0.42, -0.24), "foliage": True, "alpha_cutoff_range": (0.20, 0.50), "require_color_0": True, "stage": 20},
     "props/prop_vn_orchard_b40_fence.glb":               {"min_tris": 220,  "max_tris": 580,  "ground_y": (-0.40, -0.20), "require_color_0": True, "require_baked_ao": True, "stage": 20},
+    # --- v0.2.24 STAGE-20 MOUNTAIN PASS KIT (stage=21): 11 Reusable Highland Pass & Macro Foliage GLBs (+3 PBRs) ---
+    "buildings/kit_vn_pass_rock_cut_cliff.glb":          {"min_tris": 700,  "max_tris": 1250, "ground_y": (-1.25, -1.15), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "buildings/kit_vn_pass_gabion_retaining_wall.glb":   {"min_tris": 550,  "max_tris": 950,  "ground_y": (-1.05, -0.95), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "props/prop_vn_pass_convex_mirror.glb":              {"min_tris": 420,  "max_tris": 680,  "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "props/prop_vn_pass_chevron_sign.glb":               {"min_tris": 180,  "max_tris": 340,  "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "props/prop_vn_pass_chevron_sign_left.glb":          {"min_tris": 180,  "max_tris": 340,  "ground_y": (-0.40, -0.30), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "props/prop_vn_pass_slope_sign_set.glb":             {"min_tris": 320,  "max_tris": 520,  "ground_y": (-0.90, -0.80), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "foliage/foliage_vn_wild_banana_slope_clump.glb":    {"min_tris": 420,  "max_tris": 620,  "max_mats": 2, "ground_y": (-0.65, -0.55), "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 21},
+    "foliage/forest_vn_macro_jungle_carpet.glb":         {"min_tris": 220,  "max_tris": 320,  "max_mats": 2, "ground_y": (0.0, 0.05),    "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 21},
+    "foliage/shrub_vn_pass_verge_ferns_strip.glb":       {"min_tris": 150,  "max_tris": 240,  "max_mats": 1, "ground_y": (0.0, 0.05),    "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 21},
+    "heroes/hero_deochuoi_summit_viewpoint.glb":         {"min_tris": 2200, "max_tris": 3100, "ground_y": (-0.45, -0.35), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    "heroes/hero_deochuoi_escape_ramp_portal.glb":       {"min_tris": 900,  "max_tris": 1500, "ground_y": (-0.80, -0.70), "require_color_0": True, "require_baked_ao": True, "stage": 21},
 }
 
 
@@ -1404,6 +1421,8 @@ def main() -> int:
     s19_tris = 0
     s20_bytes = 0
     s20_tris = 0
+    s21_bytes = 0
+    s21_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1475,6 +1494,9 @@ def main() -> int:
         elif spec.get("stage") == 20:
             s20_bytes += fsize
             s20_tris += tris
+        elif spec.get("stage") == 21:
+            s21_bytes += fsize
+            s21_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -1541,15 +1563,15 @@ def main() -> int:
             if not has_lamp_em:
                 errors.append(f"[LAMP] {rel} missing untextured emissive 'mat_lamp_emissive' material!")
 
-        # Vertex color COLOR_0 check for TOE3 MultiMesh tint_rgb-ready kits
-        if spec.get("require_color_0"):
+        # Vertex color COLOR_0 check for TOE3 MultiMesh tint_rgb-ready kits & 100% (32/32) foliage GLBs
+        if spec.get("require_color_0") or spec.get("foliage"):
             has_c0 = all(
                 "COLOR_0" in prim.get("attributes", {})
                 for mesh in gltf.get("meshes", [])
                 for prim in mesh.get("primitives", [])
             )
             if not has_c0:
-                errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3 tinting!")
+                errors.append(f"[COLOR_0] {rel} missing required COLOR_0 vertex color stream for TOE3/foliage AO!")
 
         # Specific clearance & contract checks (Stage 1..17 + Rev 6.1 Baked AO & Glass + Rev 6.4/6.5 Machinery & Foliage LODs)
         extra_note = ""
@@ -2082,6 +2104,21 @@ def main() -> int:
             if min_clear < 6.10:
                 errors.append(f"[CLEAR] Madagui Rest Stop canopy clearance {min_clear:.2f}m < 6.10m")
             extra_note += f" | bay_W>=24m clear_H={min_clear:.2f}m"
+        # --- v0.2.24 seg_04_tanphu_madagui KM 03 DEO CHUOI STRICT CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_deochuoi_escape_ramp_portal.glb":
+            blockers = [p for p in pts if abs(p[0]) < 5.10 and 0.05 < p[1] < 6.00]
+            over = [p[1] for p in pts if abs(p[0]) < 5.10 and p[1] > 1.00]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Deo Chuoi Escape Ramp Portal |X|<5.10 Y<6.00 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.00:
+                errors.append(f"[CLEAR] Deo Chuoi Escape Ramp Portal clearance {min_clear:.2f}m < 6.00m")
+            extra_note += f" | clear_W>=10.2m clear_H={min_clear:.2f}m"
+        elif rel == "heroes/hero_deochuoi_summit_viewpoint.glb":
+            bay_blockers = [p for p in pts if p[2] > 3.80 and p[1] > 0.05]
+            if bay_blockers:
+                errors.append(f"[CLEAR] Deo Chuoi Summit Viewpoint front coach bay Z>3.80 obstructed by {len(bay_blockers)} verts!")
+            extra_note += f" | front_bay_Z_max={az[1]:.2f}m<=3.80m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -2166,6 +2203,7 @@ def main() -> int:
     s18_mb = s18_bytes / (1024.0 * 1024.0)
     s19_mb = s19_bytes / (1024.0 * 1024.0)
     s20_mb = s20_bytes / (1024.0 * 1024.0)
+    s21_mb = s21_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.6) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB) | "
@@ -2190,6 +2228,7 @@ def main() -> int:
         f"v0.2.21 Stage-18 Tan Phu 6 GLBs: {s18_mb:.2f} MB <= 1.60 MB ({s18_tris:,d} tris <= 9,600) | "
         f"v0.2.22 Stage-19 Madagui 6 GLBs: {s19_mb:.2f} MB <= 1.60 MB ({s19_tris:,d} tris <= 12,500) | "
         f"v0.2.22 Stage-19B VN Town 5 GLBs: {s20_mb:.2f} MB <= 1.60 MB ({s20_tris:,d} tris <= 8,000) | "
+        f"v0.2.24 Stage-20 Mountain Pass 11 GLBs: {s21_mb:.2f} MB <= 1.60 MB ({s21_tris:,d} tris <= 10,500) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= {REV66_WORLD_DISK_CAP_MB:.2f} MB)"
     )
     if s2_tris > 40000:
@@ -2268,6 +2307,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.22 Stage-19B VN Town 5 GLBs total {s20_tris:,d} tris exceeds 8,000 cap!")
     if s20_mb > 1.60:
         errors.append(f"[SIZE] v0.2.22 Stage-19B VN Town 5 GLBs disk {s20_mb:.2f} MB exceeds 1.60 MB cap!")
+    if s21_tris > 10500:
+        errors.append(f"[POLY] v0.2.24 Stage-20 Mountain Pass 11 GLBs total {s21_tris:,d} tris exceeds 10,500 cap!")
+    if s21_mb > 1.60:
+        errors.append(f"[SIZE] v0.2.24 Stage-20 Mountain Pass 11 GLBs disk {s21_mb:.2f} MB exceeds 1.60 MB cap!")
     if glb_mb > 24.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
     if total_mb > REV66_WORLD_DISK_CAP_MB:

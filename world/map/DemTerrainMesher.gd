@@ -6,11 +6,11 @@ const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; 
 const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0; const HERO_PAD_DROP_M: float = 0.14; const HERO_PAD_TAPER_M: float = 22.0; const RIVER_BED_DEPTH_M: float = 2.4; const RIVER_BANK_TAPER_M: float = 16.0; const RIVER_SPLAT_BAND_M: float = 28.0; const DEFAULT_WATER_Y_M: float = 1.8; const FAR_SKIRT_MARGIN_M: float = 2300.0; const FAR_SKIRT_STEP_M: float = 160.0; const FAR_CORE_SKIP_M: float = 105.0; const FAR_SKIRT_TILE_M: float = 1200.0; const COARSE_CELL_M: float = 540.0; const GND_CELL_M: float = 48.0; const UP_BLND_M: float = 12.0
 var _nx: int = 0; var _nz: int = 0; var _rows_s_to_n: bool = true; var _has_dem: bool = false; var _x_min: float = 0.0; var _x_max: float = 1.0; var _z_min: float = 0.0; var _z_max: float = 1.0; var _water_y_m: float = DEFAULT_WATER_Y_M; var _heights: PackedFloat32Array = PackedFloat32Array(); var _river_polys: Array[Dictionary] = []; var _hero_pads: Array[Dictionary] = []; var _flat_lot_pads: Array[Dictionary] = []; var _apron_pads: Array[Dictionary] = []; var _landuse_polys: Array[Dictionary] = []; var _up_troughs: Array[Dictionary] = []
 var _coarse_xz: PackedVector2Array = PackedVector2Array(); var _coarse_hw: PackedFloat32Array = PackedFloat32Array(); var _coarse_y: PackedFloat32Array = PackedFloat32Array(); var _coarse_grid: Dictionary = {}; var _scenic_pos: PackedVector3Array = PackedVector3Array(); var _scenic_p1: PackedVector3Array = PackedVector3Array(); var _scenic_hw: PackedFloat32Array = PackedFloat32Array(); var _scenic_grid: Dictionary = {}
-var _gnd_pos: PackedVector3Array = PackedVector3Array(); var _gnd_p1: PackedVector3Array = PackedVector3Array(); var _gnd_hw: PackedFloat32Array = PackedFloat32Array(); var _gnd_eidx: PackedInt32Array = PackedInt32Array(); var _gnd_elev: PackedByteArray = PackedByteArray(); var _gnd_eid_names: PackedStringArray = PackedStringArray(); var _gnd_grid: Dictionary = {}
+var _gnd_pos: PackedVector3Array = PackedVector3Array(); var _gnd_p1: PackedVector3Array = PackedVector3Array(); var _gnd_hw: PackedFloat32Array = PackedFloat32Array(); var _gnd_ry: PackedFloat32Array = PackedFloat32Array(); var _gnd_eidx: PackedInt32Array = PackedInt32Array(); var _gnd_elev: PackedByteArray = PackedByteArray(); var _gnd_eid_names: PackedStringArray = PackedStringArray(); var _gnd_grid: Dictionary = {}
 var _road_graph: _RoadGraph = null; var _prepared_sid: String = ""; var _prepared_ok: bool = false; var _sector_index: int = 0; var _has_clip_in: bool = false; var _clip_in_pos: Vector2 = Vector2.ZERO; var _clip_in_tan: Vector2 = Vector2(0.0, -1.0); var _has_clip_out: bool = false; var _clip_out_pos: Vector2 = Vector2.ZERO; var _clip_out_tan: Vector2 = Vector2(0.0, -1.0)
 func clear() -> void:
 	_nx = 0; _nz = 0; _has_dem = false; _water_y_m = DEFAULT_WATER_Y_M; _heights = PackedFloat32Array(); _has_clip_in = false; _has_clip_out = false; _river_polys.clear(); _hero_pads.clear(); _flat_lot_pads.clear(); _apron_pads.clear(); _landuse_polys.clear(); _up_troughs.clear(); _coarse_xz = PackedVector2Array(); _coarse_hw = PackedFloat32Array(); _coarse_y = PackedFloat32Array(); _coarse_grid.clear()
-	_gnd_pos = PackedVector3Array(); _gnd_p1 = PackedVector3Array(); _gnd_hw = PackedFloat32Array(); _gnd_eidx = PackedInt32Array(); _gnd_elev = PackedByteArray(); _gnd_eid_names = PackedStringArray(); _gnd_grid.clear(); _scenic_pos = PackedVector3Array(); _scenic_p1 = PackedVector3Array(); _scenic_hw = PackedFloat32Array(); _scenic_grid.clear(); _road_graph = null; _prepared_sid = ""; _prepared_ok = false; _sector_index = 0
+	_gnd_pos = PackedVector3Array(); _gnd_p1 = PackedVector3Array(); _gnd_hw = PackedFloat32Array(); _gnd_ry = PackedFloat32Array(); _gnd_eidx = PackedInt32Array(); _gnd_elev = PackedByteArray(); _gnd_eid_names = PackedStringArray(); _gnd_grid.clear(); _scenic_pos = PackedVector3Array(); _scenic_p1 = PackedVector3Array(); _scenic_hw = PackedFloat32Array(); _scenic_grid.clear(); _road_graph = null; _prepared_sid = ""; _prepared_ok = false; _sector_index = 0
 func _collect_all_edges(rg: _RoadGraph) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if rg != null:
@@ -222,20 +222,20 @@ func _build_far_vista_skirt(parent: Node3D, bounds: Dictionary, mat_t4l: Materia
 	return tris
 static func _emit_far_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> int: _Mesher.add_quad_oriented(st, a, b, c, d, Vector2(a.x * 0.02, a.z * 0.02), Vector2(b.x * 0.02, b.z * 0.02), Vector2(c.x * 0.02, c.z * 0.02), Vector2(d.x * 0.02, d.z * 0.02), ca, cb, cc, cd, Vector3.UP); return 2
 func _build_non_bridge_grid(rg: _RoadGraph, edges: Array[Dictionary]) -> void:
-	_gnd_pos = PackedVector3Array(); _gnd_p1 = PackedVector3Array(); _gnd_hw = PackedFloat32Array(); _gnd_eidx = PackedInt32Array(); _gnd_elev = PackedByteArray(); _gnd_eid_names = PackedStringArray(); _gnd_grid.clear()
+	_gnd_pos = PackedVector3Array(); _gnd_p1 = PackedVector3Array(); _gnd_hw = PackedFloat32Array(); _gnd_ry = PackedFloat32Array(); _gnd_eidx = PackedInt32Array(); _gnd_elev = PackedByteArray(); _gnd_eid_names = PackedStringArray(); _gnd_grid.clear()
 	for ed: Dictionary in edges:
 		if bool(ed.get("bridge", false)): continue
 		var eid: String = str(ed["id"]); var lm: float = float(ed.get("length_m", 0.0))
 		if lm <= 0.05: continue
-		var eidx: int = _gnd_eid_names.size(); _gnd_eid_names.append(eid); var prev_p: Vector3 = Vector3.ZERO; var prev_hw: float = 4.0; var prev_el: int = 0; var has_p: bool = false; var s: float = 0.0
+		var eidx: int = _gnd_eid_names.size(); _gnd_eid_names.append(eid); var pbit: int = 4 if (str(ed.get("profile", "")).strip_edges().to_lower() == "pass_2lane") else 0; var prev_p: Vector3 = Vector3.ZERO; var prev_hw: float = 4.0; var prev_ry: float = 0.0; var prev_el: int = 0; var has_p: bool = false; var s: float = 0.0
 		while s <= lm + 0.05:
-			var sc: float = minf(s, lm); var smp: Dictionary = rg.sample_edge_frame(eid, sc); var p: Vector3 = smp["pos"] as Vector3; var hw: float = float(smp["width_m"]) * 0.5
+			var sc: float = minf(s, lm); var smp: Dictionary = rg.sample_edge_frame(eid, sc); var p: Vector3 = smp["pos"] as Vector3; var hw: float = float(smp["width_m"]) * 0.5; var ry_s: float = (smp["right"] as Vector3).y
 			var el: int = 2 if _Underpass.is_sunken_sample(_up_troughs, eid, sc, p.y) else (1 if (p.y - sample_dem_raw_y(p.x, p.z) > ELEV_APPROACH_THRESH_M) else 0)
-			if has_p: _append_gnd_seg(prev_p, p, 0.5 * (prev_hw + hw), eidx, 2 if (prev_el == 2 or el == 2) else (1 if (prev_el != 0 and el != 0) else 0))
-			prev_p = p; prev_hw = hw; prev_el = el; has_p = true
+			if has_p: _append_gnd_seg(prev_p, p, 0.5 * (prev_hw + hw), 0.5 * (prev_ry + ry_s), eidx, (2 if (prev_el == 2 or el == 2) else (1 if (prev_el != 0 and el != 0) else 0)) | pbit)
+			prev_p = p; prev_hw = hw; prev_ry = ry_s; prev_el = el; has_p = true
 			if s >= lm: break
 			s = minf(s + 5.0, lm)
-func _append_gnd_seg(p0: Vector3, p1: Vector3, hw: float, eidx: int, elev: int) -> void: var idx: int = _gnd_pos.size(); _gnd_pos.append(p0); _gnd_p1.append(p1); _gnd_hw.append(hw); _gnd_eidx.append(eidx); _gnd_elev.append(elev); _grid_put(_gnd_grid, 0.5 * (p0.x + p1.x), 0.5 * (p0.z + p1.z), GND_CELL_M, idx)
+func _append_gnd_seg(p0: Vector3, p1: Vector3, hw: float, ry_s: float, eidx: int, elev: int) -> void: var idx: int = _gnd_pos.size(); _gnd_pos.append(p0); _gnd_p1.append(p1); _gnd_hw.append(hw); _gnd_ry.append(ry_s); _gnd_eidx.append(eidx); _gnd_elev.append(elev); _grid_put(_gnd_grid, 0.5 * (p0.x + p1.x), 0.5 * (p0.z + p1.z), GND_CELL_M, idx)
 func _blend_ground_roads(pt: Vector2, y: float) -> float:
 	if _gnd_pos.is_empty(): return y
 	var cx: int = int(floor(pt.x / GND_CELL_M)); var cz: int = int(floor(pt.y / GND_CELL_M))
@@ -244,19 +244,21 @@ func _blend_ground_roads(pt: Vector2, y: float) -> float:
 		var cell: Vector2i = Vector2i(cx + (d % 3) - 1, cz + int(d / 3) - 1)
 		if not _gnd_grid.has(cell): continue
 		for idx: int in (_gnd_grid[cell] as PackedInt32Array):
-			var hw: float = _gnd_hw[idx]; var max_r: float = hw + ROAD_STAMP_MARGIN_M + ROAD_STAMP_TAPER_M; var proj: Vector3 = _project_seg_xz(pt, _gnd_pos[idx], _gnd_p1[idx])
+			var hw: float = _gnd_hw[idx]; var ry_s: float = _gnd_ry[idx]; var raw_el: int = _gnd_elev[idx]; var is_pass: bool = (raw_el & 4) != 0; var hw_eff: float = hw + (2.4 if (is_pass or absf(ry_s) > 0.004) else 0.0); var max_r: float = hw_eff + ROAD_STAMP_MARGIN_M + ROAD_STAMP_TAPER_M; var p0: Vector3 = _gnd_pos[idx]; var p1: Vector3 = _gnd_p1[idx]; var proj: Vector3 = _project_seg_xz(pt, p0, p1)
 			if proj.x > max_r * max_r: continue
-			var dm: float = sqrt(proj.x); var eidx: int = _gnd_eidx[idx]; var fk: int = seen_e.find(eidx)
+			var dm: float = sqrt(proj.x); var py_eff: float = proj.y - (0.30 if (is_pass and dm >= hw - 1.2) else 0.0)
+			if absf(ry_s) > 0.004: var abx: float = p1.x - p0.x; var abz: float = p1.z - p0.z; var lat_s: float = ((pt.x - p0.x) * (-abz) + (pt.y - p0.z) * abx) / maxf(sqrt(abx * abx + abz * abz), 1e-4); py_eff += clampf(lat_s, -(hw + 2.0), hw + 2.0) * ry_s - (0.28 if (not is_pass and absf(lat_s) >= hw - 1.2) else 0.0)
+			var eidx: int = _gnd_eidx[idx]; var fk: int = seen_e.find(eidx)
 			if fk >= 0:
-				if dm < seen_d[fk]: seen_d[fk] = dm; seen_y[fk] = proj.y; seen_hw[fk] = hw; seen_el[fk] = _gnd_elev[idx]
-			else: seen_e.append(eidx); seen_d.append(dm); seen_y.append(proj.y); seen_hw.append(hw); seen_el.append(_gnd_elev[idx])
+				if dm < seen_d[fk]: seen_d[fk] = dm; seen_y[fk] = py_eff; seen_hw[fk] = hw_eff; seen_el[fk] = raw_el
+			else: seen_e.append(eidx); seen_d.append(dm); seen_y.append(py_eff); seen_hw.append(hw_eff); seen_el.append(raw_el)
 	if seen_e.is_empty(): return y
 	var in_riv: bool = _is_inside_river(pt.x, pt.y); var w_sum: float = 0.0; var ty_sum: float = 0.0; var max_a: float = 0.0; var min_ceil: float = INF
 	for k: int in range(seen_e.size()):
-		var dm: float = seen_d[k]; var hw: float = seen_hw[k]
+		var dm: float = seen_d[k]; var hw: float = seen_hw[k]; var el_k: int = seen_el[k]
 		if in_riv and dm > hw + 1.5: continue
-		if seen_el[k] != 2 and dm <= hw + 4.5: min_ceil = minf(min_ceil, seen_y[k] - 0.14)
-		if seen_el[k] != 0: continue
+		if (el_k & 3) != 2 and dm <= hw + 4.5: min_ceil = minf(min_ceil, seen_y[k] - (0.30 if (el_k & 4) != 0 else 0.14))
+		if (el_k & 3) != 0: continue
 		var cr: float = hw + ROAD_STAMP_MARGIN_M; var alpha: float = 1.0 if dm <= cr else (1.0 - _smoothstep(cr, cr + ROAD_STAMP_TAPER_M, dm))
 		if alpha <= 0.0: continue
 		var dw: float = maxf(0.0, dm - hw) + 0.6; var w: float = alpha / (dw * dw); w_sum += w; ty_sum += w * (seen_y[k] - ROAD_STAMP_DROP_M); max_a = maxf(max_a, alpha)
@@ -268,7 +270,7 @@ func _is_near_ground_road(pt: Vector2, pad_m: float) -> bool:
 		var cell: Vector2i = Vector2i(cx + (d % 3) - 1, cz + int(d / 3) - 1)
 		if not _gnd_grid.has(cell): continue
 		for idx: int in (_gnd_grid[cell] as PackedInt32Array):
-			if _gnd_elev[idx] != 0: continue
+			if (_gnd_elev[idx] & 3) != 0: continue
 			var lim: float = maxf(0.1, _gnd_hw[idx] + pad_m)
 			if _project_seg_xz(pt, _gnd_pos[idx], _gnd_p1[idx]).x <= lim * lim: return true
 	return false
@@ -278,7 +280,7 @@ func _single_ground_road_id(rg: _RoadGraph, pt: Vector2) -> int:
 		var cell: Vector2i = Vector2i(cx + (d % 3) - 1, cz + int(d / 3) - 1)
 		if not _gnd_grid.has(cell): continue
 		for idx: int in (_gnd_grid[cell] as PackedInt32Array):
-			if _gnd_elev[idx] != 0: continue
+			if (_gnd_elev[idx] & 3) != 0: continue
 			var in_lim: float = _gnd_hw[idx] - ROAD_VIS_SKIP_INSET_M
 			if in_lim > 0.2 and _project_seg_xz(pt, _gnd_pos[idx], _gnd_p1[idx]).x <= in_lim * in_lim:
 				var eidx: int = _gnd_eidx[idx]
@@ -491,8 +493,8 @@ static func _eval_splat_color(pos: Vector3, d_edge: float, slope_up: float, near
 		elif landuse_grp == "dry_meadow": w_r = 0.36; w_g = 0.58; w_a = 0.06
 		elif landuse_grp == "gravel_yard": w_r = 0.30; w_g = 0.14; w_b = 0.10; w_a = 0.46
 		if d_edge < 6.0: var sh_t: float = _smoothstep(6.0, 0.0, d_edge); w_a = lerpf(w_a, 0.65, sh_t); w_g *= (1.0 - 0.68 * sh_t)
-	var slope: float = sqrt(maxf(0.0, 1.0 - clampf(slope_up, 0.0, 1.0) * clampf(slope_up, 0.0, 1.0)))
-	if slope > 0.35: var rk_t: float = clampf((slope - 0.35) / 0.35, 0.0, 1.0); w_b = lerpf(w_b, 0.62, rk_t); w_r = lerpf(w_r, 0.28, rk_t); w_g *= (1.0 - 0.82 * rk_t); w_a *= (1.0 - 0.72 * rk_t)
+	var slope: float = sqrt(maxf(0.0, 1.0 - clampf(slope_up, 0.0, 1.0) * clampf(slope_up, 0.0, 1.0))); var rk_g: bool = (landuse_grp == "green"); var rk_s0: float = 0.58 if rk_g else 0.35
+	if slope > rk_s0: var rk_t: float = clampf((slope - rk_s0) / 0.35, 0.0, 1.0); w_b = lerpf(w_b, 0.32 if rk_g else 0.62, rk_t); w_r = lerpf(w_r, 0.20 if rk_g else 0.28, rk_t); w_g *= (1.0 - (0.42 if rk_g else 0.82) * rk_t); w_a *= (1.0 - 0.72 * rk_t)
 	if near_river: w_r = maxf(w_r, 0.56); w_g *= 0.44
 	var s: float = maxf(w_r + w_g + w_b + w_a, 0.001); return Color(w_r / s, w_g / s, w_b / s, w_a / s)
 static func _smoothstep(e0: float, e1: float, x: float) -> float: var t: float = clampf((x - e0) / maxf(e1 - e0, 1e-6), 0.0, 1.0); return t * t * (3.0 - 2.0 * t)

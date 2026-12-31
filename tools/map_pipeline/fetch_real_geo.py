@@ -287,6 +287,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_04_tanphu_madagui_km03": {
+        "title": "Seg 04 Km 03: QL.20 Deo Chuoi (Chan Deo -> Cua Tay Ao -> Dinh Deo Chuoi 350m -> Cua Ngo Da M'ri, s=20760..22960m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.3860, 107.5430, 11.4045, 107.5700],
+        # Same route origin as seg_01..seg_04_km02 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_20760",
+            "s_m": 20760.0,
+            "pos": [10932.836, 78.5, -15672.803],
+            "yaw_rad": -1.025,
+        },
+        # Real-world QL.20 trace along OSM way 245940980 (Deo Chuoi): Foot (11.39080, 107.54720) -> winding S-curves & hairpins -> Summit (11.39764, 107.56461) -> North crest (11.39920, 107.56510) (~2.45 km)
+        "trace_start": [11.39080, 107.54720],
+        "trace_end": [11.39920, 107.56510],
+        "river_water_y_m": 62.0,
+        "bridge_clearance_m": 10.5,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.020,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

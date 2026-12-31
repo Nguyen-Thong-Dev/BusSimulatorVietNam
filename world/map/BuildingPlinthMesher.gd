@@ -50,6 +50,8 @@ const SKIP_KEYWORDS: PackedStringArray = [
 	"tong_kho_dai_an", "metro_suoi_tien", "pedestrian_overpass",
 	"langa_floating_raft", "langa_raft_cluster", "langa_fishing_boat", "langa_old_bridge", "langa_bridge_portal",
 	"boulder", "granite", "chevron_cliff",
+	"pass_rock_cut_cliff", "pass_gabion_retaining_wall", "deochuoi_summit_viewpoint",
+	"deochuoi_escape_ramp_portal", "wild_banana",
 ]
 
 # Solid terminal buildings on flat plazas: skip tall foundation box plinths (0 driveway risk),

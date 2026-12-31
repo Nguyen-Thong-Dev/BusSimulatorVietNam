@@ -86,6 +86,8 @@
     "hero_madagui_fuel_station": "res://assets/world_vn/heroes/hero_madagui_fuel_station.glb",
     "hero_madagui_eco_forest_gate": "res://assets/world_vn/heroes/hero_madagui_eco_forest_gate.glb",
     "hero_madagui_rest_stop": "res://assets/world_vn/heroes/hero_madagui_rest_stop.glb",
+    "hero_deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
+    "hero_deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb",
     "kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
     "kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
     "kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -163,6 +165,8 @@
     "kit_vn_dinhquan_town_shophouse_row": "res://assets/world_vn/modular/kit_vn_dinhquan_town_shophouse_row.glb",
     "kit_vn_ql20_shophouse_row_a": "res://assets/world_vn/buildings/kit_vn_ql20_shophouse_row_a.glb",
     "kit_vn_ql20_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_ql20_shophouse_row_b.glb",
+    "kit_vn_pass_rock_cut_cliff": "res://assets/world_vn/buildings/kit_vn_pass_rock_cut_cliff.glb",
+    "kit_vn_pass_gabion_retaining_wall": "res://assets/world_vn/buildings/kit_vn_pass_gabion_retaining_wall.glb",
     "tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
     "tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
     "shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -192,6 +196,9 @@
     "tree_vn_bamboo_clump_tall": "res://assets/world_vn/foliage/tree_vn_bamboo_clump_tall.glb",
     "forest_vn_rainforest_canopy_3t": "res://assets/world_vn/foliage/forest_vn_rainforest_canopy_3t.glb",
     "foliage_vn_banana_clump": "res://assets/world_vn/foliage/foliage_vn_banana_clump.glb",
+    "foliage_vn_wild_banana_slope_clump": "res://assets/world_vn/foliage/foliage_vn_wild_banana_slope_clump.glb",
+    "forest_vn_macro_jungle_carpet": "res://assets/world_vn/foliage/forest_vn_macro_jungle_carpet.glb",
+    "shrub_vn_pass_verge_ferns_strip": "res://assets/world_vn/foliage/shrub_vn_pass_verge_ferns_strip.glb",
     "prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
     "prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
     "prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -241,6 +248,10 @@
     "prop_vn_durian_fruit_stall": "res://assets/world_vn/props/prop_vn_durian_fruit_stall.glb",
     "prop_vn_shop_signboard_cluster": "res://assets/world_vn/props/prop_vn_shop_signboard_cluster.glb",
     "prop_vn_orchard_b40_fence": "res://assets/world_vn/props/prop_vn_orchard_b40_fence.glb",
+    "prop_vn_pass_convex_mirror": "res://assets/world_vn/props/prop_vn_pass_convex_mirror.glb",
+    "prop_vn_pass_chevron_sign": "res://assets/world_vn/props/prop_vn_pass_chevron_sign.glb",
+    "prop_vn_pass_chevron_sign_left": "res://assets/world_vn/props/prop_vn_pass_chevron_sign_left.glb",
+    "prop_vn_pass_slope_sign_set": "res://assets/world_vn/props/prop_vn_pass_slope_sign_set.glb",
     "traffic_vn_motorbike": "res://assets/models/traffic/traffic_vn_motorbike.glb",
     "traffic_vn_sedan": "res://assets/models/traffic/traffic_vn_sedan.glb",
     "traffic_vn_suv_pickup": "res://assets/models/traffic/traffic_vn_suv_pickup.glb",
@@ -350,7 +361,11 @@
     "hero_madagui_eco_forest_gate": "res://assets/world_vn/heroes/hero_madagui_eco_forest_gate.glb",
     "madagui_eco_forest_gate": "res://assets/world_vn/heroes/hero_madagui_eco_forest_gate.glb",
     "hero_madagui_rest_stop": "res://assets/world_vn/heroes/hero_madagui_rest_stop.glb",
-    "madagui_rest_stop": "res://assets/world_vn/heroes/hero_madagui_rest_stop.glb"
+    "madagui_rest_stop": "res://assets/world_vn/heroes/hero_madagui_rest_stop.glb",
+    "hero_deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
+    "deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
+    "hero_deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb",
+    "deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb"
   },
   "batch_glb_map": {
     "shophouse_row_3u_a": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_a.glb",
@@ -383,9 +398,20 @@
     "ql20_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_ql20_shophouse_row_b.glb",
     "shop_signboard_cluster": "res://assets/world_vn/props/prop_vn_shop_signboard_cluster.glb",
     "banana_clump": "res://assets/world_vn/foliage/foliage_vn_banana_clump.glb",
-    "orchard_b40_fence": "res://assets/world_vn/props/prop_vn_orchard_b40_fence.glb"
+    "orchard_b40_fence": "res://assets/world_vn/props/prop_vn_orchard_b40_fence.glb",
+    "pass_rock_cut_cliff": "res://assets/world_vn/buildings/kit_vn_pass_rock_cut_cliff.glb",
+    "pass_gabion_retaining_wall": "res://assets/world_vn/buildings/kit_vn_pass_gabion_retaining_wall.glb",
+    "pass_convex_mirror": "res://assets/world_vn/props/prop_vn_pass_convex_mirror.glb",
+    "pass_chevron_sign": "res://assets/world_vn/props/prop_vn_pass_chevron_sign.glb",
+    "pass_chevron_sign_left": "res://assets/world_vn/props/prop_vn_pass_chevron_sign_left.glb",
+    "pass_slope_sign_set": "res://assets/world_vn/props/prop_vn_pass_slope_sign_set.glb",
+    "wild_banana_slope_clump": "res://assets/world_vn/foliage/foliage_vn_wild_banana_slope_clump.glb",
+    "macro_jungle_carpet": "res://assets/world_vn/foliage/forest_vn_macro_jungle_carpet.glb",
+    "pass_verge_ferns_strip": "res://assets/world_vn/foliage/shrub_vn_pass_verge_ferns_strip.glb"
   },
   "hero_pad_rules": [
+    ["deochuoi_summit_viewpoint", 0.0],
+    ["deochuoi_escape_ramp_portal", 0.0],
     ["madagui_rest_stop", 22.0],
     ["madagui_fuel_station", 18.0],
     ["madagui_eco_forest_gate", 12.0],
@@ -474,7 +500,9 @@
     "kcn_vertical",
     "fruit_stall",
     "raft_cluster",
-    "fishing_boat"
+    "fishing_boat",
+    "pass_rock_cut_cliff",
+    "pass_gabion_retaining_wall"
   ],
   "no_collider_keywords": [
     "bridge_pier",
@@ -532,7 +560,12 @@
     "forest_vn_rainforest_canopy_3t",
     "shop_signboard_cluster",
     "banana_clump",
-    "orchard_b40_fence"
+    "orchard_b40_fence",
+    "pass_chevron_sign",
+    "pass_chevron_sign_left",
+    "wild_banana_slope_clump",
+    "forest_vn_macro_jungle_carpet",
+    "shrub_vn_pass_verge_ferns_strip"
   ],
   "batch_skip_collider_keywords": [
     "shrub",
@@ -632,7 +665,7 @@
     ["bon_nuoc_ne_park_gateway", 520.0],
     ["gantry_bon_nuoc_qcvn", 520.0],
     ["shrub_vn_toe3_conical_topiary", 180.0],
-    ["forest_vn_bamboo_grove", 340.0],
+    ["forest_vn_bamboo_grove", 460.0],
     ["kit_vn_corrugated_lot_fence", 240.0],
     ["tamhiep_roundabout_island", 560.0],
     ["tamhiep_portal_gantry", 520.0],
@@ -686,7 +719,7 @@
     ["tanphu_market_hall", 420.0],
     ["tanphu_cattien_gantry", 420.0],
     ["tree_vn_bamboo_clump_tall", 225.0],
-    ["forest_vn_rainforest_canopy_3t", 230.0],
+    ["forest_vn_rainforest_canopy_3t", 430.0],
     ["madagui_lamdong_border_gantry", 420.0],
     ["madagui_fuel_station", 420.0],
     ["madagui_eco_forest_gate", 420.0],
@@ -695,9 +728,22 @@
     ["ql20_shophouse_row_b", 265.0],
     ["shop_signboard_cluster", 165.0],
     ["banana_clump", 185.0],
-    ["orchard_b40_fence", 170.0]
+    ["orchard_b40_fence", 170.0],
+    ["pass_rock_cut_cliff", 340.0],
+    ["pass_gabion_retaining_wall", 280.0],
+    ["pass_convex_mirror", 165.0],
+    ["pass_chevron_sign", 220.0],
+    ["pass_chevron_sign_left", 220.0],
+    ["pass_slope_sign_set", 220.0],
+    ["wild_banana_slope_clump", 235.0],
+    ["deochuoi_summit_viewpoint", 420.0],
+    ["deochuoi_escape_ramp_portal", 360.0],
+    ["forest_vn_macro_jungle_carpet", 520.0],
+    ["shrub_vn_pass_verge_ferns_strip", 145.0]
   ],
   "vis_range_hero_rules": [
+    ["deochuoi_summit_viewpoint", 420.0],
+    ["deochuoi_escape_ramp_portal", 360.0],
     ["madagui_lamdong_border_gantry", 420.0],
     ["madagui_fuel_station", 420.0],
     ["madagui_eco_forest_gate", 420.0],
@@ -747,13 +793,22 @@
     ["gara_binh_an", 480.0]
   ],
   "vis_range_batch_rules": [
+    ["pass_rock_cut_cliff", 340.0],
+    ["pass_gabion_retaining_wall", 280.0],
+    ["pass_convex_mirror", 165.0],
+    ["pass_chevron_sign", 220.0],
+    ["pass_chevron_sign_left", 220.0],
+    ["pass_slope_sign_set", 220.0],
+    ["wild_banana_slope_clump", 235.0],
+    ["forest_vn_macro_jungle_carpet", 520.0],
+    ["shrub_vn_pass_verge_ferns_strip", 145.0],
     ["ql20_shophouse_row_a", 265.0],
     ["ql20_shophouse_row_b", 265.0],
     ["shop_signboard_cluster", 165.0],
     ["banana_clump", 185.0],
     ["orchard_b40_fence", 170.0],
     ["tree_vn_bamboo_clump_tall", 225.0],
-    ["forest_vn_rainforest_canopy_3t", 230.0],
+    ["forest_vn_rainforest_canopy_3t", 430.0],
     ["tree_vn_orchard_durian_rambutan", 225.0],
     ["forest_vn_orchard_grove_3t", 230.0],
     ["prop_vn_durian_fruit_stall", 175.0],
@@ -782,7 +837,7 @@
     ["viaduct", 440.0],
     ["overpass_gantry", 440.0],
     ["bridge_entry_gantry", 440.0],
-    ["forest", 360.0],
+    ["forest", 480.0],
     ["parked_box_truck", 200.0],
     ["parked_flatbed_truck", 200.0],
     ["parked_chassis_flatbed", 200.0],
@@ -801,6 +856,8 @@
     ["traffic_vn_suv_pickup", 120.0]
   ],
   "custom_box_colliders": [
+    ["deochuoi_summit_viewpoint", [["deochuoi_vp_pavilion", [15.0, 5.2, 8.3], [-3.0, 2.6, -1.35]], ["deochuoi_vp_stele", [5.7, 4.2, 7.0], [8.65, 2.1, -2.0]], ["deochuoi_vp_rail", [24.0, 1.3, 0.5], [0.0, 0.65, -6.15]]]],
+    ["deochuoi_escape_ramp_portal", [["deochuoi_esc_pier_l", [1.1, 7.2, 1.4], [-5.9, 3.6, 0.0]], ["deochuoi_esc_pier_r", [1.1, 7.2, 1.4], [5.9, 3.6, 0.0]], ["deochuoi_esc_beam", [13.0, 1.1, 1.2], [0.0, 6.55, 0.0]]]],
     ["ql20_shophouse_row_a", [["ql20_shophouse_row_a_col", [20.0, 7.2, 9.0], [0.0, 3.6, 0.0]]]],
     ["ql20_shophouse_row_b", [["ql20_shophouse_row_b_col", [22.0, 7.6, 9.0], [0.0, 3.8, 0.0]]]],
     ["madagui_lamdong_border_gantry", [["madagui_gantry_pier_l", [1.3, 6.4, 1.4], [-8.35, 3.2, 0.0]], ["madagui_gantry_pier_r", [1.3, 6.4, 1.4], [8.35, 3.2, 0.0]]]],
@@ -852,6 +909,8 @@
     ["underbridge_clearance_sign", [["underbridge_sign_leg", [0.5, 5.2, 0.5], [-5.5, 2.6, 0.0]], ["underbridge_sign_leg", [0.5, 5.2, 0.5], [5.5, 2.6, 0.0]]]]
   ],
   "custom_cyl_colliders": [
+    ["pass_convex_mirror", "cyl_pass_convex_mirror", 0.12, 3.2, 1.6],
+    ["pass_slope_sign", "cyl_pass_slope_sign", 0.10, 3.4, 1.7],
     ["daugiay_roundabout_island", "dg_roundabout_island", 15.5, 2.0, 1.0],
     ["tamhiep_roundabout_island", "th_roundabout_island", 17.5, 1.8, 0.9],
     ["vungtau_roundabout_park", "vt_roundabout_park", 11.5, 2.5, 1.25]
@@ -884,6 +943,7 @@
     ["eastbank_port_colonnade", [18.0, 12.0, 14.0]]
   ],
   "hero_lamp_rules": [
+    ["deochuoi_summit_viewpoint", [[-6.0, 3.85, 2.2], [1.0, 3.85, 2.2]]],
     ["madagui_fuel_station", [[-5.0, 5.8, 3.6], [5.0, 5.8, 3.6]]],
     ["madagui_eco_forest_gate", [[-6.2, 4.2, 1.2], [6.2, 4.2, 1.2]]],
     ["madagui_rest_stop", [[-7.5, 5.85, 3.6], [0.0, 5.85, 3.6], [7.5, 5.85, 3.6]]],
