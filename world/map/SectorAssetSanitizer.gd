@@ -28,7 +28,7 @@ const SNAP_EXCLUDE_KEYWORDS: PackedStringArray = [
 ]
 const SNAP_INCLUDE_CONTAINS: PackedStringArray = [
 	"treeline", "palm", "utility_pole", "sign_speed", "sign_ped", "sign_urban", "qcvn_sign",
-	"pass_convex_mirror", "pass_chevron", "pass_slope_sign", "wild_banana",
+	"pass_convex_mirror", "pass_chevron", "pass_slope_sign", "wild_banana", "banana_clump",
 ]
 const SNAP_EXACT_LAMPS: PackedStringArray = [
 	"prop_vn_lamp_single_curved", "prop_vn_lamp_y_arm", "street_lamp",
@@ -146,7 +146,7 @@ static func snap_instance_transform(
 		var sink: float = ROADSIDE_PROP_SINK_M
 		if k.begins_with("tree_") or k.contains("palm"):
 			sink = TREE_SINGLE_SINK_M
-		elif k.begins_with("shrub_") or k.contains("wild_banana"):
+		elif k.begins_with("shrub_") or k.contains("wild_banana") or k.contains("banana_clump"):
 			sink = SHRUB_SINK_M
 		elif k.contains("utility_pole"):
 			sink = POLE_LAMP_SIGN_SINK_M

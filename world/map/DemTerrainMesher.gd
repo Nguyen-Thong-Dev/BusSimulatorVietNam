@@ -1,6 +1,5 @@
 extends RefCounted
-# Unified Surface Field 2-Tier Real-DEM Terrain Mesher for Map Engine v2 (v0.2.13 — ADR-0008).
-# Near 0..200m (8m/16m + rim lip + underpass cut) & Far Vista Skirt +/-2,300m (edge-locked 20..160m quadtree).
+# Unified Surface Field 2-Tier Real-DEM Terrain Mesher (v0.2.25 — ADR-0008): Near 0..200m (8/16m + rim/underpass) & Far Skirt +/-2,300m.
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd"); const _RoadGraph := preload("res://world/map/RoadGraph.gd"); const _Catalog := preload("res://world/map/SectorAssetCatalog.gd"); const _Underpass := preload("res://world/map/UnderpassBuilder.gd")
 const NEAR_CORRIDOR_MAX_M: float = 200.0; const NEAR_GRID_STEP_M: float = 16.0; const NEAR_SUBDIV_DIST_M: float = 44.0; const NEAR_CHUNK_TILE_M: float = 550.0; const COLLISION_MAX_DIST_M: float = 135.0; const ELEV_APPROACH_THRESH_M: float = 1.35; const ROAD_STAMP_MARGIN_M: float = 3.4; const ROAD_STAMP_TAPER_M: float = 16.0; const ROAD_STAMP_DROP_M: float = 0.08; const ROAD_VIS_SKIP_INSET_M: float = 1.2; const SCENIC_STEP_M: float = 6.0; const SCENIC_MARGIN_M: float = 2.4; const SCENIC_TAPER_M: float = 8.0; const SCENIC_DROP_M: float = 0.08; const FLAT_PAD_DROP_M: float = 0.04
 const FLAT_PAD_TAPER_M: float = 10.0; const FLAT_PAD_RECT_GROW_M: float = 14.0; const HERO_PAD_DROP_M: float = 0.14; const HERO_PAD_TAPER_M: float = 22.0; const RIVER_BED_DEPTH_M: float = 2.4; const RIVER_BANK_TAPER_M: float = 16.0; const RIVER_SPLAT_BAND_M: float = 28.0; const DEFAULT_WATER_Y_M: float = 1.8; const FAR_SKIRT_MARGIN_M: float = 2300.0; const FAR_SKIRT_STEP_M: float = 160.0; const FAR_CORE_SKIP_M: float = 105.0; const FAR_SKIRT_TILE_M: float = 1200.0; const COARSE_CELL_M: float = 540.0; const GND_CELL_M: float = 48.0; const UP_BLND_M: float = 12.0
@@ -230,7 +229,8 @@ func _build_non_bridge_grid(rg: _RoadGraph, edges: Array[Dictionary]) -> void:
 		var eidx: int = _gnd_eid_names.size(); _gnd_eid_names.append(eid); var pbit: int = 4 if (str(ed.get("profile", "")).strip_edges().to_lower() == "pass_2lane") else 0; var prev_p: Vector3 = Vector3.ZERO; var prev_hw: float = 4.0; var prev_ry: float = 0.0; var prev_el: int = 0; var has_p: bool = false; var s: float = 0.0
 		while s <= lm + 0.05:
 			var sc: float = minf(s, lm); var smp: Dictionary = rg.sample_edge_frame(eid, sc); var p: Vector3 = smp["pos"] as Vector3; var hw: float = float(smp["width_m"]) * 0.5; var ry_s: float = (smp["right"] as Vector3).y
-			var el: int = 2 if _Underpass.is_sunken_sample(_up_troughs, eid, sc, p.y) else (1 if (p.y - sample_dem_raw_y(p.x, p.z) > ELEV_APPROACH_THRESH_M) else 0)
+			var dy_r: float = p.y - sample_dem_raw_y(p.x, p.z); var el: int = 2 if _Underpass.is_sunken_sample(_up_troughs, eid, sc, p.y) else (1 if dy_r > ELEV_APPROACH_THRESH_M else 0); var oq: Dictionary = rg.query_nearest_drivable_surface(Vector2(p.x, p.z), eid) if (el == 0 and dy_r > 0.45) else {}
+			if bool(oq.get("found", false)) and not bool(oq.get("bridge", false)) and float(oq.get("dist_m", INF)) <= hw + float(oq.get("half_w", 0.0)) + 6.0 and p.y - float(oq.get("road_y", p.y)) > 0.45: el = 1
 			if has_p: _append_gnd_seg(prev_p, p, 0.5 * (prev_hw + hw), 0.5 * (prev_ry + ry_s), eidx, (2 if (prev_el == 2 or el == 2) else (1 if (prev_el != 0 and el != 0) else 0)) | pbit)
 			prev_p = p; prev_hw = hw; prev_ry = ry_s; prev_el = el; has_p = true
 			if s >= lm: break

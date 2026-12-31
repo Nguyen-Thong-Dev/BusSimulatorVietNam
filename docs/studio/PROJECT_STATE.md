@@ -5,17 +5,17 @@
 ---
 
 ## 1. Live Release & Build Baseline
-- **Active Version:** `0.2.24` (Build `50` — **DONE — RELEASED 3/3 QA** `v0.2.24` SideStore `.ipa 71.46 MB` + Android `.apk 105.02 MB` + Mobile-Only `.pck 74.50 MB` + `chore(studio)` Spring Cleaning & Governance Sync).
-- **Latest Milestone (`BSVN-044`, `v0.2.24` Build `50`):** Closed Sector 5 `seg_04_tanphu_madagui` Km 03 Đèo Chuối (`20.76 -> 22.92 km`, `seg_04 = 5.40 km`, `14` selectable zones, `57` POIs, locked `connector_out n_ml_22920`) + Terrain/Foliage/Shader/Macro-Jungle Overhaul: `MountainPassMesher.gd` (`304 L`), bank/pass-aware `DemTerrainMesher.gd`, alt-tracking `HorizonFarRing360`, steep-slope `SectorAssetSanitizer.gd`, photo-real `1024` terrain PBRs (`0` polka-dots) + `2048` micro-leaf foliage atlas (`32/32` foliage `COLOR_0` AO), `240` World VN + `7` Base LOD0 Traffic GLBs + `76` PBRs (`44.08 <= 48.00 MB` VRAM, `34.92 <= 48.00 MB` disk), `+161.5 m` (`10.13%`), `Cầu Cạn` (`52 m`), flush Escape Ramp, LIVE `rest_deochuoi_summit +6h`, Highland Mist (`Y>130 m`), `85/85` prewarmed shaders, `0/0/0/0/0/0/0/0` 5-sector poles/wires/lamps (`523` poles), `40/40` CI, `93/93` Guards, `41/41` Kit, Unanimous 3/3 QA (`226 DC / 328.1k <= 335k Prims / 248.3 MB < 260 MB` VRAM, `6x A`, `0` orphans).
-- **Shipped History (`v0.1.0 - v0.2.23`):** Playable Base (`vn_bluesky_45` `60.8k` tris, Cockpit v2, 17 t ECAS/ESC, 32-stream audio, 3 Menu BGM tracks, BUSSID x TOE3 UI, `rt00_test_corridor` `4.54 km`) + `rt01_saigon_dalat` `seg_01..seg_04` Km 01-02 (`20.76 km`) + `v0.2.23` 6-Pillar Graphics Overhaul (`ADR-0008 Rev 6.6`: `3` CC0 `2K` `.exr` HDRIs, Aniso `8x`, `1024/2048` shadows, `vn_arch_weathered_mobile`, `vn_parallax_interior`, `7` LOD0 Traffic GLBs, Height-Splat, Bi-LED cutoff). Full logs: `ARCHIVE/CHANGELOG_v0.1.md` & `ARCHIVE/CHANGELOG_v0.2.md`.
+- **Active Version:** `0.2.25` (Build `51` — **DONE — RELEASED 3/3 QA** — `BSVN-045` `seg_01-seg_02b` Rev 6.6 Realism Overhaul, Mobile-Only `.pck 76.53 MB`; prior baseline: `v0.2.24` Build `50` `.ipa 71.46 MB` + Android `.apk 105.02 MB`).
+- **Completed Milestone (`BSVN-045`, `v0.2.25` Build `51` — DONE 3/3 QA PASS: `PASS_WITH_P2` / `PASS` `6x A` / `PASS_WITH_P2`, `0` P0, `0` P1):** Upgraded `seg_01_tphcm_bxmd`, `seg_02_bienhoa_daugay` & `seg_02b_tamhiep_daugiay` (`Km 0.00 - 13.00`, preserving locked `n_ml_5200..n_ml_13000` within `0.000 m`) to `ADR-0008 Rev 6.6` fidelity: `+4` Stage-21 Urban/KCN GLBs (`kit_vn_urban_shophouse_row_a/b`, `kit_vn_ql1a_highway_showroom`, `kit_vn_kcn_rev66_factory_complex` -> `244` World VN + `7` Base LOD0 Traffic GLBs + `76` PBRs `44.08 <= 48.00 MB` VRAM, `36.15 <= 48.00 MB` disk), upgraded `13` urban/KCN GLBs & `foliage_vn_wild_banana_slope_clump` AO lift (`0.22 -> 0.34`), dense biome foliage & `landuse_zones` (`seg_01: 582 bldgs / 116 LU / 1,508 fol / 84 S21`, `seg_02: 279 bldgs / 102 B1 / 0 wall_4m / 72 LU / 1,021 fol / 62 S21`, `seg_02b: 989 bldgs / 124 LU / 1,657 fol / 63 S21`), float32-safe `hash21` (`mod(p, 2048.0)`, `0.1031`) in both terrain splat shaders, `aerial_elev` in `vn_horizon_25d`, `RiverBridgeBuilder` soffit bounce & lowered abutment cap, `DemTerrainMesher` Amata curb fix, `SectorAssetSanitizer` banana snap, Suite 41 (`test_v0225_seg01_02_rev66_overhaul.gd` -> `41` CI suites, Live Vulkan peak `275 DC <= 305 / 328,503 Prims <= 335k / fresh 247.6 MB < 260 MB / stream 270.5 MB <= 300 MB / 0 orphans`), closing `MAP-SEG01-02-OVERHAUL-P2` (`11/11`), `AUDIT-V0224-R4-P2-01` & `QA-V0224-R4-P2-01`.
+- **Shipped Baseline (`v0.1.0 - v0.2.24` Build `50` — DONE 3/3 QA):** Playable Base (`vn_bluesky_45` `60.8k` tris, Cockpit v2, 17 t ECAS/ESC, 32-stream audio, 3 Menu BGM tracks, BUSSID x TOE3 UI, `rt00_test_corridor` `4.54 km`) + `rt01_saigon_dalat` `seg_01..seg_04` (`22.92 km`, `14` zones, `57` POIs, locked `n_ml_22920`, `MountainPassMesher.gd`, `1024` photo terrain, `2048` micro-leaf foliage `32/32` AO, `85/85` shaders, `v0.2.23` Rev 6.6 6-Pillar Graphics Overhaul). Full logs: `ARCHIVE/CHANGELOG_v0.1.md` & `ARCHIVE/CHANGELOG_v0.2.md`.
 - **Engine, Renderer & Budgets (`GameConstants.gd` / `ADR-0008 Rev 6.6`):** Godot `4.7.2` Forward Mobile (`metal` iOS, `vulkan` Android, `MSAA 2x`, `AgX`, Aniso `8x`, `SSAO/SSIL/SDFGI/VolFog=false`); live Vulkan `medium <= 305 DC / <= 335k Prims (360k hard) / <= 260 MB soft (300 MB hard)` (`high <= 400 DC / <= 360k / 2048 sh`).
 - **Distribution & Governance:** Stage A Market Test (SideStore `.ipa` + Android `.apk` + Mobile-Only `.pck`); Stage B App Store / Google Play (`StoreService`) deferred to `v1.0.0+` (`ADR-0006`). `ADR-0001..0008 Rev 6.6` active (9 plugin agents, 5 SOP skills, up to 12 parallel shards, Single Blender MCP lock, 3-Pillar Read-Only QA veto).
 
 ---
 
 ## 2. Mobile Size Budget & 3-Tier DLC Traffic Light (`ADR-0002` + `ADR-0007`)
-- **Last Shipped Base (`v0.2.24` Build `50`):** iOS `.ipa` **`71.46 MB`** (`GREEN`) | Android `.apk` **`105.02 MB`** (`< 150 MB`) | Exported Base `assets/` = **`47.22 MB` GREEN** (`100%` offline playable Base: `vn_bluesky_45`, `rt00_test_corridor`, `3` `2K` `.exr` skies, `3` `1024` terrain PBRs, `7` LOD0 Base Traffic GLBs `2.67 MB` + `1024` Auto Atlas).
-- **Asset-Only Mobile-Only Route DLC (`dlc_manifest.json`):** **`pack_rt01_saigon_dalat.pck`** (`v0.2.24`, `min_base_version: "0.2.24"`, `depends_on: []`) — **`74.50 MB`** (`78,121,344` B), `645` runtime-only files (`76` `.etc2.ctex`, `240` imported `.scn`, `5` baked `.scn`, `0` `.s3tc`/raw `.glb`/raw textures/code; SHA-256 `8da59c0b...`; `< 1.8 GiB` cap).
+- **Base Package (`v0.2.25` Build `51` 3/3 QA PASS; last published `v0.2.24` B50):** iOS `.ipa` **`71.46 MB`** (`GREEN`) | Android `.apk` **`105.02 MB`** (`< 150 MB`) | Exported Base `assets/` = **`47.22 MB` GREEN** (`100%` offline playable Base: `vn_bluesky_45`, `rt00_test_corridor`, `3` `2K` `.exr` skies, `3` `1024` terrain PBRs, `7` LOD0 Base Traffic GLBs `2.67 MB` + `1024` Auto Atlas).
+- **Asset-Only Mobile-Only Route DLC (`dlc_manifest.json`):** **`pack_rt01_saigon_dalat.pck`** (`v0.2.25`, `min_base_version: "0.2.25"`, `depends_on: []`) — **`76.53 MB`** (`80,242,712` B), `653` runtime-only files (`76` `.etc2.ctex`, `244` imported `.scn`, `5` baked `.scn`, `320` `.import`, `8` JSON; `0` `.s3tc`/raw `.glb`/raw textures/code; SHA-256 `a5717319...`; `< 1.8 GiB` cap).
 - **Thresholds & Hygiene:** `GREEN < 100 MB` | `AMBER 100-124 MB` | `RED 125-149 MB` | `HARD FAIL >= 150 MB`. `0.00 MB` staging bloat in `assets/` (use `tools/studio/cleanup_staging.py` for `_staging/`).
 
 ---
@@ -32,24 +32,23 @@
 
 ---
 
-## 4. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `10` Actionable P2s, Triaged `33 -> 10`)
-*Full details in `docs/studio/BUG_LEDGER.md`; triage audit trail (`10` `SUPERSEDED/WONTFIX`, `1` `FIXED` `AUDIT-V025-P2-01`, `3 -> 1` UI merge, `11 -> 1` map consolidation) in `docs/studio/ARCHIVE/BUG_LEDGER_v0.1_v0.2_TRIAGED.md`.*
-1. `AUDIT-V0224-R4-P2-01` — Terrain `hash21` float32 precision beyond `60-100 km` (fix before `seg_05..08`).
-2. `AUDIT-V0223-P2-04` — Three `2K` `.exr` skies `compress/mode=0` Base size watch (Base `GREEN 47.22 MB`).
-3. `QA-V0224-R4-P2-01` — Optional wild banana underside AO lift (`0.22 -> 0.34`) & Hairpin-1 saddle polish.
-4. `MAP-SEG01-02-OVERHAUL-P2` — Consolidated `11` minor cosmetic `seg_01..seg_02b` items queued for `BSVN-045`.
-5. `UI-FULLMAP-LABELS-P2` — Consolidated `HudFullRouteMap` POI label collision at overview/zoomed views.
-6. `BUG-V0112-P2-01` — Resting 1P `SteeringWheel` rim occludes `40-80 km/h` gauge.
-7. `BUG-V0120-P2-01` — Cockpit gauge ridge & `Seat_Driver` lower cushion macro bevel polish.
-8. `AUDIT-V0125-P2-02` — `1560x720` right-hand steer `hud_scale=1.30` `3 px` safe-area graze.
-9. `SCEN-v0.1.25-P2-01` — `1560x720` left-hand steer `hud_scale=1.30` brake slop vs `Btn_Retarder`.
-10. `BUG-V0125-P2-01` — `BootSplash` `33 DC` label outline batching (`33 << 350`, `0` leaks).
+## 4. Open Non-Blocking `P2` Backlog (`0` P0, `0` P1 — `9` Actionable P2s; Closed `MAP-SEG01-02-OVERHAUL-P2` [11], `AUDIT-V0224-R4-P2-01` & `QA-V0224-R4-P2-01` in `v0.2.25`)
+*Full details in `docs/studio/BUG_LEDGER.md`; prior triage audit trail in `docs/studio/ARCHIVE/BUG_LEDGER_v0.1_v0.2_TRIAGED.md`.*
+1. `AUDIT-V0225-P2-01` — `v0225_seg01_02_rev66_overhaul.py` imports helpers from historical `v0215_rev64_overhaul.py` (extract to `corridor_kit/` before `seg_05`).
+2. `SCEN-v0.2.25-P2-02` — Dual-sector overlap VRAM `271.0-286.7 MB` vs `260 MB` soft target during rapid streaming (fresh-boot `247.6 MB < 260`, hard cap `<= 300 MB` PASS).
+3. `AUDIT-V0223-P2-04` — Three `2K` `.exr` skies `compress/mode=0` Base size watch (Base `GREEN 47.22 MB`).
+4. `UI-FULLMAP-LABELS-P2` — Consolidated `HudFullRouteMap` POI label collision at overview/zoomed views.
+5. `BUG-V0112-P2-01` — Resting 1P `SteeringWheel` rim occludes `40-80 km/h` gauge.
+6. `BUG-V0120-P2-01` — Cockpit gauge ridge & `Seat_Driver` lower cushion macro bevel polish.
+7. `AUDIT-V0125-P2-02` — `1560x720` right-hand steer `hud_scale=1.30` `3 px` safe-area graze.
+8. `SCEN-v0.1.25-P2-01` — `1560x720` left-hand steer `hud_scale=1.30` brake slop vs `Btn_Retarder`.
+9. `BUG-V0125-P2-01` — `BootSplash` `33 DC` label outline batching (`33 << 350`, `0` leaks).
 
 ---
 
 ## 5. Next Priority Milestones (`ROADMAP.md` & `ADR-0008 Rev 6.6`)
-1. **NEXT (`v0.2.25` — `BSVN-045`, `seg_01 - seg_02` Rev 6.6 Overhaul):** Upgrade `seg_01_tphcm_bxmd`, `seg_02_bienhoa_daugay` & `seg_02b_tamhiep_daugiay` (`Km 0.00 - 13.00`, preserving `n_ml_5200..n_ml_13000`) to `v0.2.24` Rev 6.6 terrain, foliage, shophouse & Belt 2-3 fidelity, closing `MAP-SEG01-02-OVERHAUL-P2`.
-2. **FOLLOWING (`v0.2.26` — `BSVN-046`, `seg_05_deo_baoloc`):** TT. Đạ M'ri -> Đèo Bảo Lộc stitched flush (`dy=0.000 m`) onto locked `n_ml_22920` (`[11992.345, 235.5, -16922.212]`, `yaw_rad: -0.676`, `ql20_2lane 13.0 m`), reusing `MountainPassMesher.gd`, Highland Mist & Stage-20 Kit (closing `AUDIT-V0224-R4-P2-01`).
+1. **SHIPPED (`v0.2.25` Build `51` — `BSVN-045`, DONE — RELEASED 3/3 QA):** `seg_01 - seg_02b` (`Km 0.00 - 13.00`) Rev 6.6 Realism Overhaul & P2 cleanup (`MAP-SEG01-02-OVERHAUL-P2`, `AUDIT-V0224-R4-P2-01`, `QA-V0224-R4-P2-01`).
+2. **NEXT (`v0.2.26` — `BSVN-046`, `seg_05_deo_baoloc`):** TT. Đạ M'ri -> Đèo Bảo Lộc stitched flush (`dy=0.000 m`) onto locked `n_ml_22920` (`[11992.345, 235.5, -16922.212]`, `yaw_rad: -0.676`, `ql20_2lane 13.0 m`), reusing `MountainPassMesher.gd`, Highland Mist & Stage-20 Kit.
 3. **UPCOMING (`v0.3.0` -> `v0.4.0`):** Mixed Traffic AI (`world/traffic/`) & Passenger Boarding / VND Economy (`world/economy/`); 3D Garage & Fleet (`vn_limousine_24`), PNG Livery Manager, Dynamic Weather & Public Market Test.
 4. **STAGE B (`v1.0.0+`):** Commercial `StoreService` (StoreKit 2 + Play Billing), Privacy/ATT, modular Vietnam `.pck` expansions (`rt02..rt04`).
 

@@ -37,9 +37,9 @@ varying vec3 v_scene_pos;
 varying vec3 v_world_normal;
 
 float hash21(vec2 p) {
-	vec2 q = fract(p * vec2(123.34, 456.21));
-	q += dot(q, q + vec2(45.32));
-	return fract(q.x * q.y);
+	vec2 q = fract(mod(p, 2048.0) * vec2(0.1031, 0.1030));
+	q += dot(q, q.yx + vec2(33.33));
+	return fract((q.x + q.y) * q.x);
 }
 
 float vnoise2(vec2 p) {

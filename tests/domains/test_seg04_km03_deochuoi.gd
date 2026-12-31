@@ -167,7 +167,7 @@ func _test_1_continuity_stitch_grades_zone14_survey(dc: Node, s4: Dictionary, s4
 		if not exp_txt.contains(sk): sign_ok = false
 	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var boot_txt: String = FileAccess.get_file_as_string("res://scenes/BootSplash.tscn")
-	var ver_ok: bool = proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and str(dlc_d.get("base_version", "")) == "0.2.24" and str(rt01_p.get("version", "")) == "0.2.24" and str(rt01_p.get("min_base_version", "")) == "0.2.24"
+	var ver_ok: bool = (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and str(dlc_d.get("base_version", "")) == "0.2.24" and str(rt01_p.get("version", "")) == "0.2.24" and str(rt01_p.get("min_base_version", "")) == "0.2.24") or (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25") and str(dlc_d.get("base_version", "")) == "0.2.25" and str(rt01_p.get("version", "")) == "0.2.25" and str(rt01_p.get("min_base_version", "")) == "0.2.25")
 	var dlc_ok: bool = ver_ok and sign_ok and str(rt01_p.get("sha256", "")).length() == 64 and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
 	var meta: Dictionary = dc.call("get_route_by_id", ROUTE_RT01) as Dictionary if dc != null else {}
 	var detail: Dictionary = dc.call("load_route_detail", ROUTE_RT01) as Dictionary if dc != null else {}

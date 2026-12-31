@@ -167,6 +167,10 @@
     "kit_vn_ql20_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_ql20_shophouse_row_b.glb",
     "kit_vn_pass_rock_cut_cliff": "res://assets/world_vn/buildings/kit_vn_pass_rock_cut_cliff.glb",
     "kit_vn_pass_gabion_retaining_wall": "res://assets/world_vn/buildings/kit_vn_pass_gabion_retaining_wall.glb",
+    "kit_vn_urban_shophouse_row_a": "res://assets/world_vn/buildings/kit_vn_urban_shophouse_row_a.glb",
+    "kit_vn_urban_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_urban_shophouse_row_b.glb",
+    "kit_vn_ql1a_highway_showroom": "res://assets/world_vn/buildings/kit_vn_ql1a_highway_showroom.glb",
+    "kit_vn_kcn_rev66_factory_complex": "res://assets/world_vn/buildings/kit_vn_kcn_rev66_factory_complex.glb",
     "tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
     "tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
     "shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -407,7 +411,11 @@
     "pass_slope_sign_set": "res://assets/world_vn/props/prop_vn_pass_slope_sign_set.glb",
     "wild_banana_slope_clump": "res://assets/world_vn/foliage/foliage_vn_wild_banana_slope_clump.glb",
     "macro_jungle_carpet": "res://assets/world_vn/foliage/forest_vn_macro_jungle_carpet.glb",
-    "pass_verge_ferns_strip": "res://assets/world_vn/foliage/shrub_vn_pass_verge_ferns_strip.glb"
+    "pass_verge_ferns_strip": "res://assets/world_vn/foliage/shrub_vn_pass_verge_ferns_strip.glb",
+    "urban_shophouse_row_a": "res://assets/world_vn/buildings/kit_vn_urban_shophouse_row_a.glb",
+    "urban_shophouse_row_b": "res://assets/world_vn/buildings/kit_vn_urban_shophouse_row_b.glb",
+    "ql1a_highway_showroom": "res://assets/world_vn/buildings/kit_vn_ql1a_highway_showroom.glb",
+    "kcn_rev66_factory_complex": "res://assets/world_vn/buildings/kit_vn_kcn_rev66_factory_complex.glb"
   },
   "hero_pad_rules": [
     ["deochuoi_summit_viewpoint", 0.0],
@@ -793,6 +801,9 @@
     ["gara_binh_an", 480.0]
   ],
   "vis_range_batch_rules": [
+    ["urban_shophouse_row_a", 265.0],
+    ["urban_shophouse_row_b", 265.0],
+    ["kcn_rev66_factory_complex", 450.0],
     ["pass_rock_cut_cliff", 340.0],
     ["pass_gabion_retaining_wall", 280.0],
     ["pass_convex_mirror", 165.0],

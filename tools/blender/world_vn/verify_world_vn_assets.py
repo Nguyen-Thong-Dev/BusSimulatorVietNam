@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5/6.6 PBR Normals, Smooth LOD0 Traffic Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.24 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.25 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.6.
-Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 240 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
+Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 244 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
 ALL 3 shared Automotive PBR Atlas textures (`vn_traffic_auto_atlas_*`), and ALL 7 Smooth LOD0 Base Traffic GLBs in
 `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
@@ -248,7 +248,7 @@ EXPECTED_GLBS = {
     "landmarks/hero_red_showroom_corner.glb": {"max_tris": 2600, "ground_y": (0.0, 0.05), "stage": 1},
     "landmarks/hero_gantry_qcvn_km01.glb":    {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
     "buildings/kit_vn_townhouse_a.glb":       {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
-    "buildings/kit_vn_townhouse_b.glb":       {"max_tris": 2600, "ground_y": (0.0, 0.05), "stage": 1},
+    "buildings/kit_vn_townhouse_b.glb":       {"max_tris": 2600, "ground_y": (0.0, 0.05), "require_color_0": True, "require_baked_ao": True, "stage": 1},
     "buildings/kit_vn_townhouse_c.glb":       {"max_tris": 2200, "ground_y": (0.0, 0.05), "stage": 1},
     "buildings/kit_vn_corner_cafe.glb":       {"max_tris": 2400, "ground_y": (0.0, 0.05), "stage": 1},
     "buildings/kit_vn_shop_steel_depot.glb":  {"max_tris": 2000, "ground_y": (0.0, 0.05), "stage": 1},
@@ -280,9 +280,9 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_crimson_metal_hall.glb":    {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_excavator_yard_orange.glb": {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
     "buildings/kit_vn_excavator_yard_teal.glb":   {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
-    "buildings/kit_vn_warehouse_rusty_crane.glb": {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "stage": 2},
+    "buildings/kit_vn_warehouse_rusty_crane.glb": {"min_tris": 3000, "max_tris": 7500, "ground_y": (-0.08, 0.04), "rev64_machinery": True, "require_color_0": True, "require_baked_ao": True, "stage": 2},
     "buildings/kit_vn_corner_house_concrete.glb": {"max_tris": 1800, "ground_y": (-0.08, 0.04), "stage": 2},
-    "buildings/kit_vn_shophouse_1f_tin.glb":      {"max_tris": 1500, "ground_y": (-0.08, 0.04), "stage": 2},
+    "buildings/kit_vn_shophouse_1f_tin.glb":      {"max_tris": 1500, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 2},
     "buildings/kit_vn_house_2f_thai_roof.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_house_3f_shutter.glb":      {"max_tris": 1900, "ground_y": (-0.08, 0.04), "stage": 2},
     "buildings/kit_vn_kcn_warehouse_twin.glb":    {"max_tris": 1900, "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 2},
@@ -315,9 +315,9 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_aggregate_yard_fence.glb":       {"max_tris": 800,  "ground_y": (-0.08, 0.04), "stage": 3},
     "buildings/kit_vn_tire_rim_shop_tanvan.glb":       {"max_tris": 1000, "ground_y": (-0.08, 0.04), "stage": 3},
     "buildings/kit_vn_eatery_com_binh_dan.glb":        {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 3},
-    "buildings/kit_vn_blue_tin_garage_shop.glb":       {"max_tris": 850,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_blue_tin_garage_shop.glb":       {"max_tris": 850,  "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 3},
     "buildings/kit_vn_tanvan_townhouse_2f_balcony.glb": {"max_tris": 900, "ground_y": (-0.08, 0.04), "stage": 3},
-    "buildings/kit_vn_tanvan_shophouse_3f_glass.glb":  {"max_tris": 900,  "ground_y": (-0.08, 0.04), "stage": 3},
+    "buildings/kit_vn_tanvan_shophouse_3f_glass.glb":  {"max_tris": 900,  "ground_y": (-0.08, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 3},
     "buildings/kit_vn_highrise_bienhoa_grey.glb":      {"max_tris": 520,  "ground_y": (-0.08, 0.04), "stage": 3},
     "buildings/kit_vn_belt3_port_horizon.glb":         {"max_tris": 160,  "ground_y": (-0.08, 0.04), "stage": 3},
     # 2 Stage-3 Foliage GLBs
@@ -376,14 +376,14 @@ EXPECTED_GLBS = {
     "heroes/hero_kcn_bienhoa_gateway.glb":          {"max_tris": 520,  "ground_y": (-0.05, 0.04), "stage": 5},
     # 10 Stage-5 Buildings / Commercial / Industrial / Belt-3
     "buildings/kit_vn_dongnai_toll_canopy.glb":          {"max_tris": 580, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_bienhoa_shophouse_4f_cream.glb":   {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_shophouse_4f_cream.glb":   {"max_tris": 1500, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
     "buildings/kit_vn_vungtau_fuel_canopy_nw.glb":       {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_kcn_showroom_white_blue.glb":      {"max_tris": 560, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_kcn_showroom_white_blue.glb":      {"max_tris": 1100, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
     "buildings/kit_vn_kcn_factory_white_tall.glb":       {"max_tris": 1500, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
     "buildings/kit_vn_kcn_solar_factory_silos.glb":      {"max_tris": 640, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_bienhoa_shop_striped_awning.glb":  {"max_tris": 480, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_bienhoa_terrace_3f_balcony.glb":   {"max_tris": 580, "ground_y": (-0.05, 0.04), "stage": 5},
-    "buildings/kit_vn_bienhoa_commercial_2f_corner.glb": {"max_tris": 520, "ground_y": (-0.05, 0.04), "stage": 5},
+    "buildings/kit_vn_bienhoa_shop_striped_awning.glb":  {"max_tris": 1100, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
+    "buildings/kit_vn_bienhoa_terrace_3f_balcony.glb":   {"max_tris": 1350, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
+    "buildings/kit_vn_bienhoa_commercial_2f_corner.glb": {"max_tris": 1400, "ground_y": (-0.05, 0.04), "require_color_0": True, "require_baked_ao": True, "stage": 5},
     "buildings/kit_vn_belt3_kcn_industrial_cluster.glb": {"max_tris": 200, "ground_y": (-0.05, 0.04), "stage": 5},
     # 1 Stage-5 Foliage
     "foliage/tree_vn_terminalia_canopy.glb":             {"max_tris": 340, "ground_y": (-0.05, 0.04), "foliage": True, "require_color_0": True, "stage": 5},
@@ -397,7 +397,7 @@ EXPECTED_GLBS = {
     # --- v0.2.2 KM 01 REALISM UPGRADE: 7 URBAN LIFE GLBs (3 Buildings, 4 Props; sedan moved to Base traffic/) ---
     "buildings/kit_vn_alley_shophouse_row_a.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
     "buildings/kit_vn_alley_shophouse_row_b.glb":        {"max_tris": 1100, "ground_y": (-0.02, 0.02), "stage": 6},
-    "buildings/kit_vn_belt2_neighborhood_block.glb":     {"max_tris": 420,  "ground_y": (-0.02, 0.02), "stage": 6},
+    "buildings/kit_vn_belt2_neighborhood_block.glb":     {"max_tris": 600,  "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 6},
     "props/prop_vn_motorbike_row.glb":                   {"min_tris": 2000, "max_tris": 7500, "ground_y": (-0.02, 0.02), "rev64_machinery": True, "rev64_pure_machinery": True, "stage": 6},
     "props/prop_vn_sidewalk_cafe_set.glb":               {"max_tris": 280,  "ground_y": (-0.02, 0.02), "stage": 6},
     "props/prop_vn_tree_planter_curb.glb":               {"max_tris": 60,   "ground_y": (-0.02, 0.02), "stage": 6},
@@ -535,6 +535,11 @@ EXPECTED_GLBS = {
     "foliage/shrub_vn_pass_verge_ferns_strip.glb":       {"min_tris": 150,  "max_tris": 240,  "max_mats": 1, "ground_y": (0.0, 0.05),    "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 21},
     "heroes/hero_deochuoi_summit_viewpoint.glb":         {"min_tris": 2200, "max_tris": 3100, "ground_y": (-0.45, -0.35), "require_color_0": True, "require_baked_ao": True, "stage": 21},
     "heroes/hero_deochuoi_escape_ramp_portal.glb":       {"min_tris": 900,  "max_tris": 1500, "ground_y": (-0.80, -0.70), "require_color_0": True, "require_baked_ao": True, "stage": 21},
+    # --- v0.2.25 STAGE-21 URBAN & KCN REV 6.6 KIT (stage=22): 4 Reusable Urban Shophouse, Showroom & KCN Complex GLBs (+0 PBRs) ---
+    "buildings/kit_vn_urban_shophouse_row_a.glb":        {"min_tris": 1400, "max_tris": 2200, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
+    "buildings/kit_vn_urban_shophouse_row_b.glb":        {"min_tris": 1400, "max_tris": 2200, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
+    "buildings/kit_vn_ql1a_highway_showroom.glb":        {"min_tris": 1100, "max_tris": 1900, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
+    "buildings/kit_vn_kcn_rev66_factory_complex.glb":    {"min_tris": 1500, "max_tris": 2300, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
 }
 
 
@@ -1423,6 +1428,8 @@ def main() -> int:
     s20_tris = 0
     s21_bytes = 0
     s21_tris = 0
+    s22_bytes = 0
+    s22_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1497,6 +1504,9 @@ def main() -> int:
         elif spec.get("stage") == 21:
             s21_bytes += fsize
             s21_tris += tris
+        elif spec.get("stage") == 22:
+            s22_bytes += fsize
+            s22_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -2204,6 +2214,7 @@ def main() -> int:
     s19_mb = s19_bytes / (1024.0 * 1024.0)
     s20_mb = s20_bytes / (1024.0 * 1024.0)
     s21_mb = s21_bytes / (1024.0 * 1024.0)
+    s22_mb = s22_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.6) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB) | "
@@ -2229,6 +2240,7 @@ def main() -> int:
         f"v0.2.22 Stage-19 Madagui 6 GLBs: {s19_mb:.2f} MB <= 1.60 MB ({s19_tris:,d} tris <= 12,500) | "
         f"v0.2.22 Stage-19B VN Town 5 GLBs: {s20_mb:.2f} MB <= 1.60 MB ({s20_tris:,d} tris <= 8,000) | "
         f"v0.2.24 Stage-20 Mountain Pass 11 GLBs: {s21_mb:.2f} MB <= 1.60 MB ({s21_tris:,d} tris <= 10,500) | "
+        f"v0.2.25 Stage-21 Urban/KCN 4 GLBs: {s22_mb:.2f} MB <= 1.20 MB ({s22_tris:,d} tris <= 8,600) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= {REV66_WORLD_DISK_CAP_MB:.2f} MB)"
     )
     if s2_tris > 40000:
@@ -2311,6 +2323,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.24 Stage-20 Mountain Pass 11 GLBs total {s21_tris:,d} tris exceeds 10,500 cap!")
     if s21_mb > 1.60:
         errors.append(f"[SIZE] v0.2.24 Stage-20 Mountain Pass 11 GLBs disk {s21_mb:.2f} MB exceeds 1.60 MB cap!")
+    if s22_tris > 8600:
+        errors.append(f"[POLY] v0.2.25 Stage-21 Urban/KCN 4 GLBs total {s22_tris:,d} tris exceeds 8,600 cap!")
+    if s22_mb > 1.20:
+        errors.append(f"[SIZE] v0.2.25 Stage-21 Urban/KCN 4 GLBs disk {s22_mb:.2f} MB exceeds 1.20 MB cap!")
     if glb_mb > 24.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
     if total_mb > REV66_WORLD_DISK_CAP_MB:

@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.24 40th suite).
+# Strict canonical order for all domain + audit suites (including v0.2.25 41st suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -68,6 +68,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg04_km02_madagui.gd",
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
+    "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
 )
 
 SUITE_LABELS = {
@@ -111,6 +112,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg04_km02_madagui.gd": "Domain: v0.2.22 BSVN-042 seg_04_tanphu_madagui Km 02 Ranh Gioi Lam Dong & Madagui (20.76 km)",
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd": "Domain: v0.2.23 BSVN-043 ADR-0008 Rev 6.6 6-Pillar Comprehensive Graphics Overhaul",
     "tests/domains/test_seg04_km03_deochuoi.gd": "Domain: v0.2.24 BSVN-044 seg_04_tanphu_madagui Km 03 Deo Chuoi Mountain Pass (22.92 km)",
+    "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd": "Domain: v0.2.25 BSVN-045 seg_01-seg_02b ADR-0008 Rev 6.6 Realism Overhaul (0.00-13.00 km)",
 }
 
 MAP_SCALING_SUITES = (
@@ -135,6 +137,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg04_km02_madagui.gd",
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
+    "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -192,6 +195,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_v0218_engine_realism_rev65.gd",
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
+    "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -423,6 +427,30 @@ def map_changed_files_to_suites(changed_files, available: dict, repo_root: str =
                 if s in all_set:
                     selected_set.add(s)
             reasons.append(f"seg04_tanphu_madagui_deochuoi:{rel}")
+            continue
+
+        # 3d. v0.2.25 seg_01 / seg_02 / seg_02b Rev 6.6 overhaul & Stage-21 Urban/KCN builders -> Suite 41.
+        if (
+            not low.startswith("docs/")
+            and any(
+                tok in low
+                for tok in (
+                    "seg_01",
+                    "seg_02",
+                    "seg_02b",
+                    "v0225",
+                    "stage21",
+                    "vn_terrain_splat",
+                    "vn_horizon_25d",
+                    "riverbridgebuilder",
+                    "sectorassetsanitizer",
+                )
+            )
+        ):
+            s41 = "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd"
+            if s41 in all_set:
+                selected_set.add(s41)
+            reasons.append(f"v0225_seg01_02_overhaul:{rel}")
             continue
 
         # 4. Legacy road / rt00 domain.

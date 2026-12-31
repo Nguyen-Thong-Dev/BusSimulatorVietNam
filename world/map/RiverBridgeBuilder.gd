@@ -246,8 +246,8 @@ static func _emit_smooth_box_girder_seg(
 	var f_avg: Vector3 = (pb - pa).normalized() if pa.distance_squared_to(pb) > 1e-6 else ua.cross(ra).normalized()
 	var cant_w: float = minf(2.1, hw * 0.24); var haunch_hw: float = hw - cant_w
 	var bot_hw: float = maxf(1.6, haunch_hw - g_depth * 0.36)
-	var c_lip: Color = Color(0.78, 0.77, 0.74); var c_h: Color = Color(0.68, 0.67, 0.64)
-	var c_w: Color = Color(0.72, 0.71, 0.68); var c_s: Color = Color(0.68, 0.67, 0.64)
+	var c_lip: Color = Color(0.78, 0.77, 0.74); var c_h: Color = Color(0.74, 0.73, 0.70)
+	var c_w: Color = Color(0.75, 0.74, 0.71); var c_s: Color = Color(0.76, 0.75, 0.72)
 	var ua_s: float = sa * 0.16; var ub_s: float = sb * 0.16
 	for side: float in [-1.0, 1.0]:
 		var t0: Vector3 = pa + ra * (side * hw) - ua * 0.05; var t1: Vector3 = pb + rb * (side * hw) - ub * 0.05
@@ -270,7 +270,7 @@ static func _emit_box_girder_endcap(
 	st_c: SurfaceTool, p: Vector3, r: Vector3, u: Vector3,
 	hw: float, haunch_hw: float, bot_hw: float, g_depth: float, n_out: Vector3
 ) -> void:
-	var c_top: Color = Color(0.74, 0.73, 0.70); var c_mid: Color = Color(0.68, 0.67, 0.64); var c_bot: Color = Color(0.60, 0.59, 0.56)
+	var c_top: Color = Color(0.76, 0.75, 0.72); var c_mid: Color = Color(0.72, 0.71, 0.68); var c_bot: Color = Color(0.68, 0.67, 0.64)
 	var tl: Vector3 = p - r * hw - u * 0.05; var tr: Vector3 = p + r * hw - u * 0.05
 	var fl: Vector3 = p - r * hw - u * 0.28; var fr: Vector3 = p + r * hw - u * 0.28
 	var hl: Vector3 = p - r * haunch_hw - u * 0.46; var hr: Vector3 = p + r * haunch_hw - u * 0.46
@@ -328,7 +328,7 @@ static func _emit_curved_parapet_seg(
 
 static func _emit_abutment_walls(st_c: SurfaceTool, rg: _RoadGraph, eid: String, s0: float, s1: float, deck_w: float, wy: float) -> void:
 	var c_ab: Color = Color(0.68, 0.67, 0.64); var c_wg: Color = Color(0.64, 0.63, 0.60); var z0: Vector2 = Vector2.ZERO
-	var hw: float = deck_w * 0.5; var ab_hw: float = hw + 0.70; var cos_f: float = cos(ABUTMENT_FLARE_RAD); var sin_f: float = sin(ABUTMENT_FLARE_RAD)
+	var hw: float = deck_w * 0.5; var ab_hw: float = hw + 0.55; var cos_f: float = cos(ABUTMENT_FLARE_RAD); var sin_f: float = sin(ABUTMENT_FLARE_RAD)
 	for end_cfg: Vector2 in [Vector2(s0, -1.0), Vector2(s1, 1.0)]:
 		var smp: Dictionary = _sample_bridge(rg, eid, end_cfg.x); var p: Vector3 = smp["pos"] as Vector3
 		var fv: Vector3 = smp["forward"] as Vector3; var rv: Vector3 = smp["right"] as Vector3
@@ -336,11 +336,11 @@ static func _emit_abutment_walls(st_c: SurfaceTool, rg: _RoadGraph, eid: String,
 		var rh: Vector3 = Vector3(rv.x, 0.0, rv.z); rh = rh.normalized() if rh.length_squared() > 1e-6 else Vector3.RIGHT
 		var out_d: Vector3 = fh * end_cfg.y; var bot_y: float = minf(wy - 4.5, p.y - 14.0)
 		var deck_y_in: float = (_sample_bridge(rg, eid, clampf(end_cfg.x - end_cfg.y * 2.5, s0, s1))["pos"] as Vector3).y
-		var top_y_f: float = minf(p.y - 0.06, deck_y_in - 0.08); var top_y_b: float = p.y - 0.06
+		var top_y_f: float = minf(p.y - 0.14, deck_y_in - 0.16); var top_y_b: float = p.y - 0.14
 		var pb_xz: Vector3 = p + out_d * 6.0
 		var bq: Dictionary = rg.query_nearest_drivable_surface(Vector2(pb_xz.x, pb_xz.z), eid)
 		if bool(bq.get("found", false)) and not bool(bq.get("bridge", false)) and float(bq.get("dist_m", INF)) <= hw + 2.5 and absf(float(bq["road_y"]) - p.y) < 2.5:
-			top_y_b = minf(top_y_b, float(bq["road_y"]) - 0.12)
+			top_y_b = minf(top_y_b, float(bq["road_y"]) - 0.18)
 		var p_f: Vector3 = Vector3(p.x, 0.0, p.z) - out_d * 2.5; var p_b: Vector3 = Vector3(p.x, 0.0, p.z) + out_d * 6.0
 		var fl0: Vector3 = p_f - rh * ab_hw + Vector3(0.0, bot_y, 0.0); var fl1: Vector3 = p_f - rh * ab_hw + Vector3(0.0, top_y_f, 0.0)
 		var fr0: Vector3 = p_f + rh * ab_hw + Vector3(0.0, bot_y, 0.0); var fr1: Vector3 = p_f + rh * ab_hw + Vector3(0.0, top_y_f, 0.0)
@@ -356,7 +356,7 @@ static func _emit_abutment_walls(st_c: SurfaceTool, rg: _RoadGraph, eid: String,
 		var wing_top0: float = lerpf(top_y_f, top_y_b, 7.7 / 8.5); var top_y1: float = maxf(bot_y + 1.5, wing_top0 - 4.0)
 		for side: float in [-1.0, 1.0]:
 			var w_dir: Vector3 = (out_d * cos_f + rh * (side * sin_f)).normalized()
-			var w0: Vector3 = Vector3(p.x, 0.0, p.z) + rh * (side * (hw + 0.35)) + out_d * 5.2
+			var w0: Vector3 = Vector3(p.x, 0.0, p.z) + rh * (side * (hw + 0.25)) + out_d * 5.2
 			var flared_clear: bool = true
 			for tf: float in [0.5, 0.75, 1.0]:
 				var tp: Vector3 = w0 + w_dir * (ABUTMENT_WING_LEN_M * tf)

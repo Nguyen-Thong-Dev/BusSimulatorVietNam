@@ -9,9 +9,9 @@
 | Area | Path | Responsibility |
 | :--- | :--- | :--- |
 | **CI & Guards** | `tools/ci/static_audit.py` | Master static gate: 0-Emoji, JSON/GLB/UID/VRAM PoT, Thin Facades, SSOT Freshness, Mobile Size Light, Rev 6.0-6.6 gates, VI/EN parity. |
-| **CI & Guards** | `tools/ci/run_tests.py` | Tiered headless Godot runner (`--tier smoke|changed|domains|all`, `--shard` parallel sharding across `40` suites) w/ git-diff impact map. |
+| **CI & Guards** | `tools/ci/run_tests.py` | Tiered headless Godot runner (`--tier smoke|changed|domains|all`, `--shard` parallel sharding across `41` suites) w/ git-diff impact map. |
 | **CI & Guards** | `tools/ci/run_godot_guarded.ps1` | Mandatory Windows Godot wrapper (`ADR-0003`: `-TimeoutSec`, child-PID cleanup, fatal/leak parser). |
-| **Studio QA** | `tools/studio/test_studio_guards.py` | Guard regression tests (`102/102`) for `pre_tool_guard.py`, `session_start.py`, and `static_audit.py`. |
+| **Studio QA** | `tools/studio/test_studio_guards.py` | Guard regression tests (`103/103`) for `pre_tool_guard.py`, `session_start.py`, and `static_audit.py`. |
 | **Studio QA** | `tools/studio/test_corridor_kit.py` | Unit tests (`43/43`) for `corridor_kit/*` geometry, clearance, scenery, packaging, and `run_tests.py --shard`. |
 | **Studio Ops** | `tools/studio/cleanup_staging.py` | Dry-run-safe `_staging/` cleanup & archival utility (prunes stale QA/temp artifacts without touching blueprints). |
 | **Studio Ops** | `tools/studio/workflows/{wave_dispatch,release_gate}.py` | Post-wave `git diff` Write-Whitelist auditor & 3-pillar release-gate helper. |
@@ -29,11 +29,12 @@
 
 ---
 
-## 2. Active Per-Sector & Fleet Builders
+## 2. Active Per-Sector & Overhaul Builders
 
 | Scope | Paths | Notes |
 | :--- | :--- | :--- |
-| **`seg_02` & `seg_02b`** | `tools/map_pipeline/seg_02_bienhoa/*`, `seg_02b_tamhiep/*`, `tools/blender/world_vn/seg_02/*` | Sectors 2-3 (`Km 5.20 - 13.00`); target inputs for `BSVN-045` Rev 6.6 overhaul. |
+| **`seg_01 - seg_02b` Overhaul (`v0.2.25`)** | `tools/map_pipeline/v0225_seg01_02_rev66_overhaul.py`, `tools/blender/world_vn/build_v0225_stage21_urban_kcn_kit.py` | Deterministic `BSVN-045` Rev 6.6 overhaul (`Km 0.00 - 13.00`, preserving `n_ml_5200..n_ml_13000`) & Stage-21 Urban/KCN GLB kit (`+4` GLBs -> `244`). |
+| **`seg_02` & `seg_02b`** | `tools/map_pipeline/seg_02_bienhoa/*`, `seg_02b_tamhiep/*`, `tools/blender/world_vn/seg_02/*` | Sectors 2-3 (`Km 5.20 - 13.00`); source sector builders upgraded by `v0225_seg01_02_rev66_overhaul.py`. |
 | **`seg_03` (`QL.20`)** | `tools/map_pipeline/seg_03_ql20/*`, `tools/blender/world_vn/build_seg03_km01..03_*_kit.py` | Sector 4 (`Km 13.00 - 17.52`: Kiệm Tân, Cầu La Ngà, Đá Ba Chồng, TT. Định Quán). |
 | **`seg_04` (`Tân Phú - Đèo Chuối`)** | `tools/map_pipeline/seg_04_tanphu/*`, `tools/blender/world_vn/{build_seg04_*,build_stage19b_*,build_v0224_*,compile_ql20_*,compile_stage20_*,compile_v0224_*}.py` | Sector 5 (`Km 17.52 - 22.92`) + Stage-20 Mountain Pass & Terrain/Foliage/Macro-Jungle kit (`v0.2.21 - v0.2.24`). |
 | **Base Traffic Fleet** | `tools/blender/traffic/build_v0223_traffic_lod0_vehicles.py`, `tools/blender/world_vn/upgrade_v0223_parallax_and_foliage_ao.py` | Active Rev 6.6 smooth curved LOD0 builders for the `7` Base Traffic GLBs (`v0.3.0`-ready) & parallax/foliage AO. |

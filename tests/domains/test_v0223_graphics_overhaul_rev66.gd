@@ -119,7 +119,7 @@ func _run_check_1_constants_and_project(is_headless: bool) -> void:
 	)
 	_check(
 		"Check 1: Constants & project.godot v0.2.23+ (AF=3, mobile_sh=1024, 7 shader_globals, VRAM 260/300 MB, 7200 tris)",
-		(proj_ver == "0.2.23" or proj_ver == "0.2.24") and af_lvl == 3 and sh_mob == 1024 and missing_globals.is_empty() and consts_ok,
+		(proj_ver == "0.2.23" or proj_ver == "0.2.24" or proj_ver == "0.2.25") and af_lvl == 3 and sh_mob == 1024 and missing_globals.is_empty() and consts_ok,
 		"ver=%s af=%d sh_mob=%d missing_globals=%s consts=%s" % [proj_ver, af_lvl, sh_mob, str(missing_globals), str(consts_ok)]
 	)
 

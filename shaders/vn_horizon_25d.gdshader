@@ -16,6 +16,7 @@ uniform vec3 world_origin_offset = vec3(0.0);
 uniform vec3 sky_fog_color = vec3(0.54, 0.70, 0.88);
 uniform float use_sky_fog_color = 0.0;
 
+varying vec3 v_scene_pos;
 varying vec3 v_world_pos;
 
 float hash11(float p) {
@@ -65,7 +66,8 @@ vec4 eval_procedural_horizon(float u_in, float h_up, float is_forest) {
 }
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_origin_offset;
+	v_scene_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_pos = v_scene_pos + world_origin_offset;
 }
 
 void fragment() {
@@ -115,8 +117,12 @@ void fragment() {
 	float upper_grad = smoothstep(0.38, 0.94, h_up);
 	float top_feather = clamp(sil_edge_fade * 0.85 + upper_grad * 0.38, 0.0, 0.92) * night_damp;
 	float haze_amt = clamp(mix(haze_depth * 0.88, 0.95, low_mist * 0.58) + w * 0.14, 0.0, 0.95);
-	vec3 col = mix(lit_col, haze_col, haze_amt);
-	col = mix(col, haze_col, clamp(foot_melt * 0.62, 0.0, 0.78));
+	// High-elevation aerial grounding (BUG-V022-P2-02): blend Mid-Ribbon bottom foot gently into olive DEM plain (>=24 m above base; 0% effect at 1P/3P eye level, FarRing360, or night)
+	float aerial_elev = smoothstep(24.0, 48.0, CAMERA_POSITION_WORLD.y - v_scene_pos.y) * (1.0 - step(0.80, haze_depth));
+	float aerial_foot_band = max(1.0 - smoothstep(0.0, 0.34, h_up), foot_melt * 0.85);
+	vec3 foot_haze_col = mix(haze_col, haze_col * vec3(0.76, 0.80, 0.72), aerial_elev * 0.55 * (1.0 - nf));
+	vec3 col = mix(lit_col, mix(haze_col, foot_haze_col, aerial_foot_band), haze_amt);
+	col = mix(col, foot_haze_col, clamp(foot_melt * 0.62, 0.0, 0.78));
 	col = mix(col, haze_col, top_feather * 0.76);
 
 	// Crisp procedural distant Saigon/Bien Hoa city window micro-lights at night

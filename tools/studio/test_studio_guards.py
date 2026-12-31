@@ -1087,8 +1087,9 @@ def main() -> int:
     vw = _load_verify_world_vn()
     s20_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 20]
     s21_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 21]
+    s22_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 22]
     check(
-        "World VN Verifier (v0.2.24): registers 76 PBRs (+3 Deo Chuoi pass PBRs) & 240 GLBs (+5 stage=20, +11 stage=21)",
+        "World VN Verifier (v0.2.25): registers 76 PBRs & 244 GLBs (+5 stage=20, +11 stage=21, +4 stage=22 Stage-21 Urban/KCN)",
         len(vw.EXPECTED_TEX_DIMS) == 76
         and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_foliage_atlas_rgba.png") == 2048
@@ -1097,10 +1098,11 @@ def main() -> int:
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_qcvn_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_albedo.jpg") == 512
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_normal.png") == 256
-        and len(vw.EXPECTED_GLBS) == 240
+        and len(vw.EXPECTED_GLBS) == 244
         and len(s20_glbs) == 5
-        and len(s21_glbs) == 11,
-        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)}",
+        and len(s21_glbs) == 11
+        and len(s22_glbs) == 4,
+        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)} s22={len(s22_glbs)}",
     )
     gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
     ao_errs_flat = []
@@ -1686,13 +1688,31 @@ def main() -> int:
     s40 = "tests/domains/test_seg04_km03_deochuoi.gd"
     check(
         "CI Runner (v0.2.24): 40th suite test_seg04_km03_deochuoi.gd registered & impact-mapped for map/env/seg_04_tanphu/deochuoi",
-        len(avail["all"]) == 40
+        len(avail["all"]) >= 40
         and s40 in avail["all"]
         and s40 in sel_r65_map
         and s40 in sel_r65_env
         and s40 in sel_v224_s4
         and s40 in sel_v224_kit,
         f"total={len(avail['all'])} map={s40 in sel_r65_map} env={s40 in sel_r65_env} s4={s40 in sel_v224_s4} kit={s40 in sel_v224_kit}",
+    )
+    sel_v225_ov, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/v0225_seg01_02_rev66_overhaul.py"], avail, REPO_ROOT)
+    sel_v225_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_v0225_stage21_urban_kcn_kit.py"], avail, REPO_ROOT)
+    sel_v225_sh, _ = rt.map_changed_files_to_suites(["shaders/vn_terrain_splat_4l.gdshader"], avail, REPO_ROOT)
+    sel_v225_hz, _ = rt.map_changed_files_to_suites(["shaders/vn_horizon_25d.gdshader"], avail, REPO_ROOT)
+    sel_v225_rb, _ = rt.map_changed_files_to_suites(["world/map/RiverBridgeBuilder.gd"], avail, REPO_ROOT)
+    s41 = "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd"
+    check(
+        "CI Runner (v0.2.25): 41st suite test_v0225_seg01_02_rev66_overhaul.gd registered & impact-mapped for map/seg_01-02b/v0225/stage21/shaders/bridge",
+        len(avail["all"]) == 41
+        and s41 in avail["all"]
+        and s41 in sel_r65_map
+        and s41 in sel_v225_ov
+        and s41 in sel_v225_kit
+        and s41 in sel_v225_sh
+        and s41 in sel_v225_hz
+        and s41 in sel_v225_rb,
+        f"total={len(avail['all'])} map={s41 in sel_r65_map} ov={s41 in sel_v225_ov} kit={s41 in sel_v225_kit} sh={s41 in sel_v225_sh} hz={s41 in sel_v225_hz} rb={s41 in sel_v225_rb}",
     )
 
     # 5.7. ADR-0008 Rev 6.6 Rule Consistency Gate & Permanent DLC Builder Unit Tests
