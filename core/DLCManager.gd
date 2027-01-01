@@ -18,6 +18,7 @@ var _mounter: RefCounted = null
 var _downloader: RefCounted = null
 var _manifest: Dictionary = {}
 var _pack_statuses: Dictionary = {}
+var _pack_errors: Dictionary = {}
 
 func _ready() -> void:
 	set_process(false)
@@ -75,8 +76,14 @@ func list_packs() -> Array[Dictionary]:
 		entry["mounted"] = is_pack_mounted(pid)
 		entry["installed"] = bool(_mounter.call("is_installed_on_disk", pid))
 		entry["installed_version"] = str(meta.get("version", ""))
+		entry["last_error"] = get_last_error(pid)
 		result.append(entry)
 	return result
+
+func get_last_error(pack_id: String) -> String:
+	if not DlcManifestLoaderScript.is_valid_pack_id(pack_id):
+		return ""
+	return str(_pack_errors.get(pack_id, ""))
 
 func get_pack_status(pack_id: String) -> String:
 	return DlcManifestLoaderScript.status_to_string(get_pack_status_code(pack_id))
@@ -95,20 +102,25 @@ func download_pack(pack_id: String) -> Error:
 	if entry.is_empty():
 		return ERR_DOES_NOT_EXIST
 	if DlcManifestLoaderScript.compare_semver(DlcManifestLoaderScript.get_project_version(), str(entry.get("min_base_version", "0.1.0"))) < 0:
+		_record_pack_error(pack_id, "base_version_too_old")
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return ERR_UNAVAILABLE
 	var pack_bytes: int = int(entry.get("bytes", 0))
 	if pack_bytes <= 0 or pack_bytes > GameConstants.DLC_MAX_PACK_BYTES:
+		_record_pack_error(pack_id, "invalid_pack_bytes")
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return ERR_INVALID_DATA
 	var space_check: Dictionary = _verifier.call("check_free_space", GameConstants.DLC_USER_DIR, pack_bytes) as Dictionary
 	if not bool(space_check.get("ok", false)):
+		_record_pack_error(pack_id, str(space_check.get("reason", "insufficient_space")))
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return ERR_OUT_OF_MEMORY
 	var start_err: Error = _downloader.call("start_download", entry, str(_manifest.get("stage", "stage_a_market_test"))) as Error
 	if start_err != OK:
+		_record_pack_error(pack_id, "start_download_err_%d" % int(start_err))
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return start_err
+	_pack_errors.erase(pack_id)
 	set_process(true)
 	_set_pack_status(pack_id, GameConstants.DlcPackStatus.DOWNLOADING)
 	_emit_progress(pack_id, 0, pack_bytes)
@@ -122,6 +134,7 @@ func cancel_download(pack_id: String) -> void:
 	if not bool(_downloader.call("has_active_downloads")):
 		set_process(false)
 	if cancelled:
+		_pack_errors.erase(pack_id)
 		_set_pack_status(pack_id, _compute_idle_status(pack_id))
 
 func mount_pack(pack_id: String) -> bool:
@@ -130,11 +143,13 @@ func mount_pack(pack_id: String) -> bool:
 		return false
 	if bool(_mounter.call("is_mounted", pack_id)):
 		mounted_packs[pack_id] = true
+		_pack_errors.erase(pack_id)
 		return true
 	if not bool(_mounter.call("is_installed_on_disk", pack_id)):
 		return false
 	var entry: Dictionary = DlcManifestLoaderScript.find_pack_entry(_manifest, pack_id)
 	if not entry.is_empty() and DlcManifestLoaderScript.compare_semver(DlcManifestLoaderScript.get_project_version(), str(entry.get("min_base_version", "0.1.0"))) < 0:
+		_record_pack_error(pack_id, "base_version_too_old")
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return false
 	var meta: Dictionary = _mounter.call("get_installed_meta", pack_id) as Dictionary
@@ -147,9 +162,11 @@ func mount_pack(pack_id: String) -> bool:
 		str(meta.get("version", entry.get("version", "0.1.0")))
 	) as Dictionary
 	if not bool(res.get("ok", false)):
+		_record_pack_error(pack_id, str(res.get("reason", "mount_failed")))
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return false
 	mounted_packs[pack_id] = true
+	_pack_errors.erase(pack_id)
 	_set_pack_status(pack_id, _compute_idle_status(pack_id))
 	return true
 
@@ -161,9 +178,11 @@ func install_and_mount_local_pack(pack_id: String, part_path: String, expected_s
 	var version: String = str(DlcManifestLoaderScript.find_pack_entry(_manifest, pack_id).get("version", "0.1.0"))
 	var res: Dictionary = _mounter.call("install_and_mount_part", pack_id, part_path, expected_sha256, expected_bytes, version) as Dictionary
 	if not bool(res.get("ok", false)):
+		_record_pack_error(pack_id, str(res.get("reason", "install_failed")))
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return res
 	mounted_packs[pack_id] = true
+	_pack_errors.erase(pack_id)
 	_set_pack_status(pack_id, GameConstants.DlcPackStatus.MOUNTED)
 	return res
 
@@ -174,6 +193,7 @@ func delete_pack(pack_id: String) -> bool:
 	cancel_download(pack_id)
 	var deleted: bool = bool(_mounter.call("delete_pack_files", pack_id))
 	mounted_packs.erase(pack_id)
+	_pack_errors.erase(pack_id)
 	_set_pack_status(pack_id, GameConstants.DlcPackStatus.NOT_INSTALLED)
 	return deleted
 
@@ -202,6 +222,7 @@ func _cleanup_submodules() -> void:
 	_verifier = null
 	_manifest_loader = null
 	_pack_statuses.clear()
+	_pack_errors.clear()
 	mounted_packs.clear()
 
 func _on_download_progress(pack_id: String, downloaded: int, total: int) -> void:
@@ -214,6 +235,7 @@ func _on_download_completed(result: Dictionary) -> void:
 	if pack_id.is_empty():
 		return
 	if not bool(result.get("ok", false)):
+		_record_pack_error(pack_id, str(result.get("reason", "download_failed")))
 		_set_pack_status(pack_id, GameConstants.DlcPackStatus.ERROR)
 		return
 	var entry: Dictionary = DlcManifestLoaderScript.find_pack_entry(_manifest, pack_id)
@@ -276,6 +298,14 @@ func _set_pack_status(pack_id: String, status_code: int) -> void:
 	_pack_statuses[pack_id] = status_code
 	if prev != status_code and EventBus != null:
 		EventBus.dlc_pack_status_changed.emit(pack_id, status_code)
+
+func _record_pack_error(pack_id: String, reason: String) -> void:
+	var clean_reason: String = reason.strip_edges()
+	if clean_reason.is_empty():
+		clean_reason = "unknown_error"
+	if DlcManifestLoaderScript.is_valid_pack_id(pack_id):
+		_pack_errors[pack_id] = clean_reason
+	push_warning("[DLCManager] Pack '%s' failed: %s" % [pack_id, clean_reason])
 
 func _emit_progress(pack_id: String, downloaded: int, total: int) -> void:
 	if EventBus != null:

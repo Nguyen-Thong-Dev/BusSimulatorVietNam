@@ -1961,6 +1961,49 @@ def main() -> int:
             f"rejected_update={rejected_update} man_errs={bad_man_errs}",
         )
 
+    # 5.8. Android Export Permissions Gate (v0.2.26 hotfix)
+    ep_missing_inet = (
+        "[preset.0.options]\npermissions/internet=true\n"
+        "[preset.1.options]\nversion/code=52\npermissions/access_network_state=true\n"
+    )
+    ep_errs_missing = []
+    sa._check_android_export_permissions(ep_missing_inet, ep_errs_missing)
+    check(
+        "Android Export Perms Gate: FAIL when permissions/internet=true missing from [preset.1.options]",
+        len(ep_errs_missing) == 1
+        and "[EXPORT_PRESETS]" in ep_errs_missing[0]
+        and "permissions/internet" in ep_errs_missing[0],
+        str(ep_errs_missing),
+    )
+
+    ep_false_inet = (
+        "[preset.1.options]\nversion/code=52\n"
+        "permissions/internet=false\n"
+        "permissions/access_network_state=true\n"
+    )
+    ep_errs_false = []
+    sa._check_android_export_permissions(ep_false_inet, ep_errs_false)
+    check(
+        "Android Export Perms Gate: FAIL when permissions/internet=false in [preset.1.options]",
+        len(ep_errs_false) == 1
+        and "[EXPORT_PRESETS]" in ep_errs_false[0]
+        and "permissions/internet" in ep_errs_false[0],
+        str(ep_errs_false),
+    )
+
+    ep_valid_perms = (
+        "[preset.1.options]\nversion/code=52\n"
+        "permissions/access_network_state=true\n"
+        "permissions/internet=true\n"
+    )
+    ep_errs_valid = []
+    sa._check_android_export_permissions(ep_valid_perms, ep_errs_valid)
+    check(
+        "Android Export Perms Gate: PASS when permissions/internet=true & permissions/access_network_state=true present",
+        len(ep_errs_valid) == 0,
+        str(ep_errs_valid),
+    )
+
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):
         p_fail = subprocess.run(

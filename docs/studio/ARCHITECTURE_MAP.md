@@ -1,11 +1,11 @@
 # Architecture & Module Map — Bus Simulator Viet Nam
 
-> **Tier-1 Fast-Boot Context (`< 9 KB`):** Authoritative map of every directory, `15` Thin Facades (`< 400 L`), and `101` domain submodules (`v0.2.25` B51 3/3 QA PASS, `ADR-0008 Rev 6.6` — `22.92 km` 5-sector `rt01`, `244` World VN + `7` LOD0 Base Traffic GLBs + `76` PBRs, `85` prewarmed shaders, `41` CI suites).
+> **Tier-1 Fast-Boot Context (`< 9 KB`):** Authoritative map of every directory, `15` Thin Facades (`< 400 L`), and `101` domain submodules (`v0.2.26` B52 3/3 QA PASS, `ADR-0008 Rev 6.6` — `22.92 km` 5-sector `rt01`, `244` World VN + `7` LOD0 Base Traffic GLBs + `76` PBRs, `85` prewarmed shaders, `41` CI suites).
 > **Rule (`ADR-0007`):** Keep entry scripts `< 400 L` (`scenes/Main.gd <= 400 L` hard CI lock); place domain logic in `150-500` L submodules (`<= 800` hard cap, `0` monoliths).
 
 ---
 
-## 1. Domain-Modular Repository Tree (`v0.2.25` B51 3/3 QA PASS)
+## 1. Domain-Modular Repository Tree (`v0.2.26` B52 3/3 QA PASS)
 
 ```text
 C:\BusSimulatorVietNam\
@@ -18,8 +18,8 @@ C:\BusSimulatorVietNam\
 |   |-- EventBus.gd / GameConstants.gd # Global signals (+ world_origin_rebased); Rev 6.6 budgets, layers, v0.3.0+ caps
 |   |-- DataCatalog.gd (113 L)         # Thin Facade -> core/registry/{BusRegistry,RouteRegistry,ContentRegistry}
 |   |-- ProfileState.gd                # SAVE_VERSION=3 -> ProfileSerializer, ProfileShaderCache
-|   |-- DLCManager.gd (282 L)          # Thin Facade -> core/dlc/{DlcManifestLoader,DlcVerifier,DlcPackMounter,DlcDownloader}
-|   |-- Localization.gd                # VI/EN lookup (442 keys + 8 tips, 100% parity)
+|   |-- DLCManager.gd (312 L)          # Thin Facade -> core/dlc/{DlcManifestLoader,DlcVerifier,DlcPackMounter,DlcDownloader}
+|   |-- Localization.gd                # VI/EN lookup (449 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd / MenuBgm.gd          # Global UI/horn-preview SFX + 3-track Menu BGM (0 leaks)
 |   `-- store/                         # [Stage B v1.0+] StoreService (StoreKit 2 / Play Billing)
 |
@@ -74,4 +74,4 @@ C:\BusSimulatorVietNam\
 - **Thin Facades (`0` Monoliths):** All `15` entry scripts `< 400 L` (`Main.gd = 358 <= 400 L`), `101` submodules `<= 500 L` soft / `<= 800 L` hard (`static_audit.py`).
 - **Content Registry (`core/registry/*`, `data/world_catalogs/*`):** Data-driven buses, routes, `base_props.json` + DLC `rtXX_world_vn.json`, auto-reloaded on `DLC_MOUNTED`.
 - **Tooling & Staging:** See `tools/README.md` (active reusable libs vs per-sector vs legacy one-offs) and `tools/studio/cleanup_staging.py`.
-- **Test Tiering & Sharding (`tools/ci/run_tests.py`):** `--tier smoke|changed|domains|all` + `--shard <idx>/<total>` across `41` Godot suites (`103/103` Guards, `43/43` Kit).
+- **Test Tiering & Sharding (`tools/ci/run_tests.py`):** `--tier smoke|changed|domains|all` + `--shard <idx>/<total>` across `41` Godot suites (`106/106` Guards, `43/43` Kit).

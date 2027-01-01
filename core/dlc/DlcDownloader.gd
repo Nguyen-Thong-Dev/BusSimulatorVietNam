@@ -79,13 +79,14 @@ func start_download(pack_entry: Dictionary, stage: String = "stage_a_market_test
 	if abs_tmp_dir.is_empty():
 		return ERR_CANT_CREATE
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(abs_tmp_dir)
-	if mk_err != OK:
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
 		return mk_err
 	_remove_file_if_exists(part_path)
 
 	var req := HTTPRequest.new()
 	req.name = "DlcHttp_" + pack_id
 	req.use_threads = false
+	req.accept_gzip = false
 	req.download_chunk_size = GameConstants.DLC_STREAM_CHUNK_BYTES
 	req.download_file = part_path
 	req.body_size_limit = GameConstants.DLC_MAX_PACK_BYTES
@@ -270,9 +271,11 @@ func _on_manifest_request_completed(
 	_manifest_cb = Callable()
 	_manifest_req_cb = Callable()
 
+	var ok: bool = result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300
+	if not ok:
+		push_warning("[DlcDownloader] Remote manifest fetch failed: result=%d status=%d" % [result, response_code])
 	if not user_cb.is_valid():
 		return
-	var ok: bool = result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300
 	var raw_text: String = body.get_string_from_utf8() if ok else ""
 	user_cb.call(ok, raw_text)
 

@@ -194,6 +194,25 @@ func _run_all() -> void:
 		"minfo=%s" % str(minfo)
 	)
 
+	# 1b. Android export preset explicitly declares INTERNET & ACCESS_NETWORK_STATE permissions (v0.2.26)
+	var ep_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
+	var in_android_opts: bool = false
+	var has_inet_perm: bool = false
+	var has_net_state_perm: bool = false
+	for raw_ln: String in ep_txt.split("\n"):
+		var ln: String = raw_ln.strip_edges()
+		if ln.begins_with("[") and ln.ends_with("]"):
+			in_android_opts = (ln == "[preset.1.options]")
+		elif in_android_opts and ln == "permissions/internet=true":
+			has_inet_perm = true
+		elif in_android_opts and ln == "permissions/access_network_state=true":
+			has_net_state_perm = true
+	_check(
+		"export_presets.cfg [preset.1.options] enables permissions/internet=true & permissions/access_network_state=true",
+		has_inet_perm and has_net_state_perm,
+		"internet=%s access_network_state=%s" % [str(has_inet_perm), str(has_net_state_perm)]
+	)
+
 	# Clean any leftover test scratch files before starting
 	var abs_tmp_dir: String = ProjectSettings.globalize_path(DLC_TMP_DIR)
 	DirAccess.make_dir_recursive_absolute(abs_tmp_dir)
@@ -250,6 +269,19 @@ func _run_all() -> void:
 	var wrong_sha: String = _flip_first_hex_nibble(valid_sha)
 	var sha_fail_v: Dictionary = verifier.call("verify_pack_file", TMP_PART_PATH, wrong_sha, file_bytes) as Dictionary
 	var sha_fail_install: Dictionary = dlc.call("install_and_mount_local_pack", TEST_PACK_ID, TMP_PART_PATH, wrong_sha, file_bytes) as Dictionary if dlc != null else {}
+	var err_after_sha: String = str(dlc.call("get_last_error", TEST_PACK_ID)) if dlc != null else ""
+	var rt01_sha_fail: Dictionary = dlc.call("install_and_mount_local_pack", RT01_PACK_ID, TMP_PART_PATH, wrong_sha, file_bytes) as Dictionary if dlc != null else {}
+	var rt01_err_on_fail: String = str(dlc.call("get_last_error", RT01_PACK_ID)) if dlc != null else ""
+	var list_err_on_fail: String = ""
+	if dlc != null:
+		for p_err_item: Dictionary in (dlc.call("list_packs") as Array):
+			if str(p_err_item.get("id", "")) == RT01_PACK_ID: list_err_on_fail = str(p_err_item.get("last_error", "")); break
+		dlc.call("delete_pack", RT01_PACK_ID)
+	var rt01_err_after_del: String = str(dlc.call("get_last_error", RT01_PACK_ID)) if dlc != null else "missing"
+	var list_err_after_del: String = "missing"
+	if dlc != null:
+		for p_clr_item: Dictionary in (dlc.call("list_packs") as Array):
+			if str(p_clr_item.get("id", "")) == RT01_PACK_ID: list_err_after_del = str(p_clr_item.get("last_error", "missing")); break
 	_check(
 		"DlcVerifier & DLCManager reject mismatched SHA-256",
 		(not bool(sha_fail_v.get("ok", true)))
@@ -311,6 +343,18 @@ func _run_all() -> void:
 			str(install_res), str(mounted_flag), status_str, str(pck_exists_final), str(part_moved_away), str(saw_mounted_signal)
 		]
 	)
+	var err_after_mount: String = str(dlc.call("get_last_error", TEST_PACK_ID)) if dlc != null else "missing"
+	var invalid_id_err: String = str(dlc.call("get_last_error", "../evil")) if dlc != null else "missing"
+	_check(
+		"DLCManager.get_last_error() captures sha256_mismatch, exposes last_error in list_packs() & clears on mount/delete",
+		err_after_sha == "sha256_mismatch" and (not bool(rt01_sha_fail.get("ok", true)))
+		and rt01_err_on_fail == "sha256_mismatch" and list_err_on_fail == "sha256_mismatch"
+		and rt01_err_after_del == "" and list_err_after_del == ""
+		and err_after_mount == "" and invalid_id_err == "",
+		"test='%s' rt01='%s' list='%s' del='%s'/'%s' mnt='%s' bad='%s'" % [
+			err_after_sha, rt01_err_on_fail, list_err_on_fail, rt01_err_after_del, list_err_after_del, err_after_mount, invalid_id_err
+		]
+	)
 
 	var mounted_bus: Dictionary = dc.call("get_bus_by_id", TEST_BUS_ID) as Dictionary if dc != null else {}
 	var dynamic_bus_ok: bool = (
@@ -340,7 +384,7 @@ func _run_all() -> void:
 	var rt01_meta_ok: bool = (
 		not rt01_entry.is_empty()
 		and str(rt01_entry.get("kind", "")) == "route"
-		and (rt01_ver == "0.2.25" or rt01_ver == "0.2.24" or rt01_ver == "0.2.23" or rt01_ver == "0.2.22" or rt01_ver == "0.2.21" or rt01_ver == "0.2.20" or rt01_ver == "0.2.19" or rt01_ver == "0.2.18" or rt01_ver == "0.2.17" or rt01_ver == "0.2.16" or rt01_ver == "0.2.15" or rt01_ver == "0.2.14" or rt01_ver == "0.2.13" or rt01_ver == "0.2.12" or rt01_ver == "0.2.11" or rt01_ver == "0.2.10" or rt01_ver == "0.2.9" or rt01_ver == "0.2.8" or rt01_ver == "0.2.7" or rt01_ver == "0.2.6" or rt01_ver == "0.2.5" or rt01_ver == "0.2.4" or rt01_ver == "0.2.3" or rt01_ver == "0.2.2")
+		and (rt01_ver == "0.2.26" or rt01_ver == "0.2.25" or rt01_ver == "0.2.24" or rt01_ver == "0.2.23" or rt01_ver == "0.2.22" or rt01_ver == "0.2.21" or rt01_ver == "0.2.20" or rt01_ver == "0.2.19" or rt01_ver == "0.2.18" or rt01_ver == "0.2.17" or rt01_ver == "0.2.16" or rt01_ver == "0.2.15" or rt01_ver == "0.2.14" or rt01_ver == "0.2.13" or rt01_ver == "0.2.12" or rt01_ver == "0.2.11" or rt01_ver == "0.2.10" or rt01_ver == "0.2.9" or rt01_ver == "0.2.8" or rt01_ver == "0.2.7" or rt01_ver == "0.2.6" or rt01_ver == "0.2.5" or rt01_ver == "0.2.4" or rt01_ver == "0.2.3" or rt01_ver == "0.2.2")
 		and loader_scr != null and bool(loader_scr.call("is_valid_sha256", rt01_sha))
 		and rt01_bytes > 0 and rt01_bytes < DLC_MAX_PACK_BYTES
 		and rt01_url.begins_with("https://github.com/") and rt01_url.ends_with("/pack_rt01_saigon_dalat.pck")

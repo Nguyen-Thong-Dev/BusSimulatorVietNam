@@ -45,6 +45,8 @@ const STRINGS: Dictionary = {
 	"app_subtitle_v0222": {"vi": "Xe Khách 45 Chỗ - v0.2.22 (Ranh Giới Lâm Đồng & Madagui)", "en": "45-Seat Touring Coach - v0.2.22 (Lam Dong Border & Madagui)"},
 	"app_subtitle_v0223": {"vi": "Xe Khách 45 Chỗ - v0.2.23 (Đại Tu Đồ Họa Toàn Diện 6 Trụ)", "en": "45-Seat Touring Coach - v0.2.23 (6-Pillar Graphics Overhaul)"},
 	"app_subtitle_v0224": {"vi": "Xe Khách 45 Chỗ - v0.2.24 (Đèo Chuối & Cửa Ngõ Cao Nguyên)", "en": "45-Seat Touring Coach - v0.2.24 (Chuoi Pass & Highland Gateway)"},
+	"app_subtitle_v0225": {"vi": "Xe Khách 45 Chỗ - v0.2.25 (Đại Tu Đô Thị & KCN)", "en": "45-Seat Touring Coach - v0.2.25 (Urban & KCN Overhaul)"},
+	"app_subtitle_v0226": {"vi": "Xe Khách 45 Chỗ - v0.2.26 (Sửa Tải DLC Android)", "en": "45-Seat Touring Coach - v0.2.26 (Android DLC Fix)"},
 	"app_subtitle_fmt": {"vi": "Xe Khách 45 Chỗ - v%s", "en": "45-Seat Touring Coach - v%s"},
 	"boot_init": {"vi": "Đang khởi tạo hệ thống...", "en": "Initializing systems..."},
 	"boot_shader_check": {"vi": "Đang kiểm tra bộ nhớ đệm đồ họa...", "en": "Checking shader cache..."},
@@ -399,6 +401,11 @@ const STRINGS: Dictionary = {
 	"dlc_toast_deleted": {"vi": "Đã gỡ gói DLC và giải phóng bộ nhớ", "en": "DLC pack removed cleanly"},
 	"dlc_toast_mounted": {"vi": "Đã gắn gói DLC vào trò chơi", "en": "DLC pack mounted into game"},
 	"dlc_toast_err": {"vi": "Không thể thực hiện thao tác gói DLC", "en": "DLC pack operation failed"},
+	"dlc_err_network": {"vi": "Lỗi mạng - không thể kết nối máy chủ tải gói", "en": "Network error - unable to reach download server"},
+	"dlc_err_space": {"vi": "Không đủ dung lượng bộ nhớ trống trên thiết bị", "en": "Not enough free storage space on device"},
+	"dlc_err_version": {"vi": "Cần cập nhật phiên bản ứng dụng mới hơn để tải gói này", "en": "A newer app version is required for this pack"},
+	"dlc_err_verify": {"vi": "Tệp tải về bị lỗi kiểm tra SHA-256 - vui lòng thử lại", "en": "Downloaded file failed SHA-256 check - please retry"},
+	"dlc_err_mount": {"vi": "Không thể gắn gói .pck vào trò chơi - vui lòng thử lại", "en": "Could not mount .pck pack - please retry"},
 
 	# --- v0.1.23 Onboarding Hints, PauseMenu Pro (Photo Mode), Full-Screen Route Map & QCVN Speed Limit ---
 	"hint_badge": {"vi": "GỢI Ý", "en": "TIP"},

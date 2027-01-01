@@ -190,6 +190,16 @@ jobs:
           git checkout -- export_presets.cfg
           test -f "$OUT_APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$OUT_APK"
+          APK_PERMS="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump permissions "$OUT_APK")"
+          echo "[PERMS] Compiled AndroidManifest permissions for ${OUT_APK}:"
+          echo "$APK_PERMS"
+          for req_perm in "android.permission.INTERNET" "android.permission.ACCESS_NETWORK_STATE"; do
+            if ! printf '%s\n' "$APK_PERMS" | grep -Eq "uses-permission:.*['\"]${req_perm}['\"]"; then
+              echo "[FAIL] Compiled APK missing required Android permission: ${req_perm}"
+              exit 1
+            fi
+          done
+          echo "[PASS] Compiled APK declares android.permission.INTERNET & android.permission.ACCESS_NETWORK_STATE."
 
       - name: Cleanup Ephemeral Signing Files
         if: always()

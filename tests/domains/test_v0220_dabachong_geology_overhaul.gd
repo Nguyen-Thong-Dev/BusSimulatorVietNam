@@ -164,6 +164,7 @@ func _test_1_version_prewarmer_plinth_catalog(loc: Node) -> Array:
 			or (proj_ver == "0.2.23" and boot_txt.contains("v0.2.23") and exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk"))
 			or (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and exp_txt.contains("short_version=\"0.2.24\"") and exp_txt.contains("version=\"50\"") and exp_txt.contains("version/name=\"0.2.24\"") and exp_txt.contains("version/code=50") and exp_txt.contains("BusSimulatorVietNam-0.2.24-arm64.apk"))
 			or (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25") and exp_txt.contains("short_version=\"0.2.25\"") and exp_txt.contains("version=\"51\"") and exp_txt.contains("version/name=\"0.2.25\"") and exp_txt.contains("version/code=51") and exp_txt.contains("BusSimulatorVietNam-0.2.25-arm64.apk"))
+			or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26") and exp_txt.contains("short_version=\"0.2.26\"") and exp_txt.contains("version=\"52\"") and exp_txt.contains("version/name=\"0.2.26\"") and exp_txt.contains("version/code=52") and exp_txt.contains("BusSimulatorVietNam-0.2.26-arm64.apk"))
 		) and sign_ok
 		and sub_vi.contains("v0.2.20") and sub_en.contains("v0.2.20") and sub_vi != sub_en and (not _has_emoji(sub_vi)) and (not _has_emoji(sub_en))
 	)

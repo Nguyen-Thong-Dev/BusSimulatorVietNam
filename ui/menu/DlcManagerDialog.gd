@@ -233,8 +233,14 @@ func _build_pack_card(pack: Dictionary) -> void:
 	var st_vis: Dictionary = _get_status_visual(status_code)
 	if is_installed and (not is_mounted) and status_code == GameConstants.DlcPackStatus.NOT_INSTALLED:
 		st_vis = {"key": "dlc_status_installed_unmounted", "col": GameTheme.COL_TEXT_AMBER}
-	var lbl_status: Label = _add_label(meta_row, _loc(str(st_vis["key"])), 13, st_vis["col"] as Color, false, true)
+	var st_text: String = _loc(str(st_vis["key"]))
+	if status_code == GameConstants.DlcPackStatus.ERROR:
+		var err_hint: String = _format_error_hint(_get_pack_error_code(pid, pack))
+		if not err_hint.is_empty():
+			st_text = "%s: %s" % [st_text, err_hint]
+	var lbl_status: Label = _add_label(meta_row, st_text, 13, st_vis["col"] as Color, false, true, true)
 	lbl_status.name = "StatusLabel_" + pid
+	lbl_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_row_status_labels[pid] = lbl_status
 
 	# --- Context Action Buttons (46px thumb-sized) ---
@@ -297,7 +303,7 @@ func _on_pack_action(pid: String, action: String) -> void:
 			var err: Error = DLCManager.download_pack(pid)
 			GameTheme.emit_ui_sfx("ui_confirm" if err == OK else "ui_back")
 			if err != OK:
-				_show_toast(_loc("dlc_toast_err"), 2.4)
+				_show_toast(_error_toast_text(pid), 3.2)
 		"cancel":
 			GameTheme.emit_ui_sfx("ui_back")
 			_pack_progress.erase(pid)
@@ -305,7 +311,7 @@ func _on_pack_action(pid: String, action: String) -> void:
 		"mount":
 			var ok_m: bool = DLCManager.mount_pack(pid)
 			GameTheme.emit_ui_sfx("ui_confirm" if ok_m else "ui_back")
-			_show_toast(_loc("dlc_toast_mounted" if ok_m else "dlc_toast_err"), 2.2)
+			_show_toast(_loc("dlc_toast_mounted") if ok_m else _error_toast_text(pid), 2.2 if ok_m else 3.2)
 		"delete":
 			_pack_progress.erase(pid)
 			var ok_d: bool = DLCManager.delete_pack(pid)
@@ -315,8 +321,14 @@ func _on_pack_action(pid: String, action: String) -> void:
 		refresh_packs()
 
 func _on_pack_status_changed(pack_id: String, status_code: int) -> void:
+	var was_active_dl: bool = _pack_progress.has(pack_id)
 	if status_code != GameConstants.DlcPackStatus.DOWNLOADING and status_code != GameConstants.DlcPackStatus.VERIFYING:
 		_pack_progress.erase(pack_id)
+	if is_open():
+		if status_code == GameConstants.DlcPackStatus.ERROR:
+			_show_toast(_error_toast_text(pack_id), 3.2)
+		elif status_code == GameConstants.DlcPackStatus.MOUNTED and was_active_dl:
+			_show_toast(_loc("dlc_toast_mounted"), 2.4)
 	refresh_packs()
 
 func _on_pack_progress(pack_id: String, downloaded_bytes: int, total_bytes: int) -> void:
@@ -442,6 +454,34 @@ func _invoke_cb(key: String) -> void:
 func _show_toast(msg: String, duration_sec: float = 2.0) -> void:
 	var cb: Variant = _callbacks.get("toast", null)
 	if cb is Callable and (cb as Callable).is_valid(): (cb as Callable).call(msg, duration_sec)
+
+func _get_pack_error_code(pid: String, pack: Dictionary = {}) -> String:
+	var code: String = str(pack.get("last_error", "")).strip_edges()
+	if code.is_empty() and DLCManager != null and DLCManager.has_method("get_last_error"):
+		code = str(DLCManager.call("get_last_error", pid)).strip_edges()
+	return code
+
+func _format_error_hint(err_code: String) -> String:
+	var c: String = err_code.strip_edges().to_lower()
+	if c.is_empty():
+		return ""
+	if c.begins_with("http_result_") or c.begins_with("start_download_err_") or c == "download_failed":
+		return _loc("dlc_err_network")
+	match c:
+		"insufficient_space", "dir_unreadable", "invalid_dir":
+			return _loc("dlc_err_space")
+		"base_version_too_old":
+			return _loc("dlc_err_version")
+		"sha256_mismatch", "size_mismatch", "invalid_pck_magic", "empty_file", "invalid_expected_sha256", "invalid_expected_bytes", "file_missing", "file_unreadable", "sha256_compute_failed", "verify_failed":
+			return _loc("dlc_err_verify")
+		"load_resource_pack_failed", "atomic_install_failed", "mount_failed", "install_failed":
+			return _loc("dlc_err_mount")
+		_:
+			return ""
+
+func _error_toast_text(pid: String) -> String:
+	var hint: String = _format_error_hint(_get_pack_error_code(pid))
+	return hint if not hint.is_empty() else _loc("dlc_toast_err")
 
 func _loc(key: String) -> String:
 	return Localization.t(key) if Localization != null else key

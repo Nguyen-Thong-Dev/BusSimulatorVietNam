@@ -2305,6 +2305,41 @@ def _check_rule_consistency_gate(errors: list, repo_root: str = REPO_ROOT) -> di
     }
 
 
+def _check_android_export_permissions(ep_text: str, errors: list) -> None:
+    """Enforce that Android [preset.1.options] explicitly enables INTERNET & ACCESS_NETWORK_STATE
+    so Godot's exported AndroidManifest.xml allows HTTPS DLC downloads."""
+    in_android_opts = False
+    found_android_opts = False
+    opts = {}
+    for raw_ln in ep_text.splitlines():
+        ln = raw_ln.strip()
+        if not ln or ln.startswith("#") or ln.startswith(";"):
+            continue
+        if ln.startswith("[") and ln.endswith("]"):
+            sec = ln[1:-1].strip()
+            in_android_opts = (sec == "preset.1.options")
+            if in_android_opts:
+                found_android_opts = True
+            continue
+        if in_android_opts and "=" in ln:
+            k, v = ln.split("=", 1)
+            opts[k.strip()] = v.strip()
+
+    if not found_android_opts:
+        errors.append(
+            "[EXPORT_PRESETS] Missing [preset.1.options] (Android) section in export_presets.cfg"
+        )
+        return
+
+    for req_key in ("permissions/internet", "permissions/access_network_state"):
+        val = opts.get(req_key)
+        if val != "true":
+            errors.append(
+                f"[EXPORT_PRESETS] Android [preset.1.options] must set {req_key}=true "
+                f"(found {val!r}); required for Android HTTPS DLC downloads"
+            )
+
+
 def main() -> int:
     errors = []
     warnings = []
@@ -2531,7 +2566,9 @@ def main() -> int:
     if os.path.isfile(export_presets_path):
         try:
             with open(export_presets_path, "r", encoding="utf-8") as epf:
-                ep_lines = [ln.strip() for ln in epf.read().splitlines() if ln.strip()]
+                ep_text = epf.read()
+            ep_lines = [ln.strip() for ln in ep_text.splitlines() if ln.strip()]
+            _check_android_export_permissions(ep_text, errors)
             staging_excl_count = sum(
                 1
                 for ln in ep_lines

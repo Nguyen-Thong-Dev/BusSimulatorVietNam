@@ -1,6 +1,6 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.2.24` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **Active Version:** `0.2.26` | **Owners:** `eng-platform-devops`, `ld-route-designer`
 > **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.6`
 
 ---
@@ -10,7 +10,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
 
 | Tier | Estimated Base `.ipa`/`.apk` | Exported `assets/` Proxy | Required Action |
 | :---: | :---: | :---: | :--- |
-| **GREEN** | `< 100 MB` | `< 65 MB` | Normal development (current `v0.2.24` Build `50`: `71.46 MB` `.ipa`, `47.22 MB` Base `assets/` `GREEN`). |
+| **GREEN** | `< 100 MB` | `< 65 MB` | Normal development (current `v0.2.25` Build `51`: `71.46 MB` `.ipa`, `105.02 MB` `.apk`, `47.22 MB` Base `assets/` `GREEN`). |
 | **AMBER** | `100 - 124 MB` | `65 - 89 MB` | Early warning emitted by `static_audit.py` & `session_start.py`; schedule `.pck` offload for upcoming routes/coaches. |
 | **RED** | `125 - 149 MB` | `90 - 114 MB` | Mandatory offload of optional expansion routes/coaches into Asset-Only `.pck` before adding new base assets. |
 | **HARD FAIL** | `>= 150 MB` | `>= 115 MB` | CI build fails immediately (`MAX_BASE_BYTES = 157286400` in GitHub Actions & `static_audit.py`). |
@@ -43,10 +43,12 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - `install_and_mount_local_pack(pack_id: String, part_path: String, expected_sha256: String, expected_bytes: int) -> Dictionary`
   - `delete_pack(pack_id: String) -> bool`
   - `get_manifest_info() -> Dictionary`
+  - `get_last_error(pack_id: String) -> String` (machine-readable failure code cleared on retry/mount/delete; surfaced via `DlcManagerDialog` VI/EN hints)
   - `is_pack_mounted(pack_id: String) -> bool`
   - `resolve_asset_path(res_path: String) -> String`
+- **Android Manifest Network Gate (`v0.2.26`):** `export_presets.cfg` `[preset.1.options]` MUST explicitly set `permissions/internet=true` and `permissions/access_network_state=true` (enforced by `static_audit.py`, `test_dlc_registry.gd`, and `aapt2 dump permissions` in `build-android-apk.yml`).
 - **Builder Pipeline (`tools/pipeline/build_dlc_packs.py` + `build_rt01_dlc_pck.gd` — `ADR-0008 Rev 6.6`):**
-  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist (keeping native ETC2 `compress/mode=2`, `compress/high_quality=true` on `*_normal.png.import`, `0 ms` CPU transcode). Current `v0.2.24` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`74.50 MB`** (`78,121,344` B, `645` runtime-only files across `22.92 km` 5-sector `rt01`, `240` World VN GLBs + `76` PBRs).
+  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist (keeping native ETC2 `compress/mode=2`, `compress/high_quality=true` on `*_normal.png.import`, `0 ms` CPU transcode). Current `v0.2.25` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`76.53 MB`** (`80,242,712` B, `653` runtime-only files across `22.92 km` 5-sector `rt01`, `244` World VN GLBs + `76` PBRs; compatible with Base `0.2.25+`).
   - Supports `--verify-pck <path> --verify-mobile-only` enforcing `0` `.s3tc`/`.bptc`, `0` raw `.glb`/texture duplicates, `0` forbidden code/shader/binary extensions, `100%` per-entry MD5, `< 1.8 GiB`, and 1 MiB chunked SHA-256. Keep `--mode desktop-qa` (`pack_<route>_desktop_qa.pck`) for standalone PC QA.
 - **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`):**
   - Accessible from `MainMenu` TopBar cobalt `DLC` button, Left Sidebar (`Gói Mở Rộng / DLC`), and `FreeDrivePickerDialog`. Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
@@ -59,7 +61,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.24",
+  "base_version": "0.2.26",
   "asset_only": true,
   "size_thresholds_mb": { "green_max": 100, "amber_max": 125, "hard_max": 150 },
   "max_pack_bytes": 1932735283,
