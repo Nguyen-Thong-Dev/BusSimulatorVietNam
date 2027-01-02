@@ -1,9 +1,9 @@
 {
   "id": "rt01_saigon_dalat",
   "format_version": 2,
-  "display_name": "TP.HCM -> Dầu Giây -> Tân Phú -> Madagui -> Đèo Chuối",
+  "display_name": "TP.HCM -> Dầu Giây -> Tân Phú -> Đèo Chuối -> Chân Đèo Bảo Lộc",
   "is_closed_loop": false,
-  "total_length_m": 22920.0,
+  "total_length_m": 24580.0,
   "default_spawn_zone": "bxmd_moi",
   "origin_gps": {
     "lat": 10.8794,
@@ -866,6 +866,61 @@
         0.0,
         -0.7801
       ]
+    },
+    "tt_damri": {
+      "label_vi": "TT. Đạ M'ri (QL.20)",
+      "label_en": "Da M'ri Town (QL.20)",
+      "sector_id": "seg_05_deo_baoloc",
+      "s_m": 23260.0,
+      "s_start": 22920.0,
+      "s_end": 23680.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 50,
+      "selectable": false
+    },
+    "tram_xang_damri": {
+      "label_vi": "Trạm Xăng Dầu Đạ M'ri",
+      "label_en": "Da M'ri Fuel Station",
+      "sector_id": "seg_05_deo_baoloc",
+      "s_m": 23780.0,
+      "s_start": 23680.0,
+      "s_end": 23930.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 50,
+      "selectable": false
+    },
+    "cau_damre": {
+      "label_vi": "Cầu Đạ M'Rê",
+      "label_en": "Da M'Re Bridge",
+      "sector_id": "seg_05_deo_baoloc",
+      "s_m": 23951.0,
+      "s_start": 23930.0,
+      "s_end": 23972.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 50,
+      "selectable": false
+    },
+    "deo_baoloc_foot": {
+      "label_vi": "Chân Đèo Bảo Lộc (QL.20)",
+      "label_en": "Bao Loc Pass Foot (QL.20)",
+      "sector_id": "seg_05_deo_baoloc",
+      "s_m": 24040.0,
+      "s_start": 23972.0,
+      "s_end": 24250.0,
+      "lateral_offset_m": 3.2,
+      "speed_limit_kmh": 40,
+      "selectable": true
+    },
+    "deo_baoloc_climb": {
+      "label_vi": "Cửa Ngõ Leo Đèo Bảo Lộc",
+      "label_en": "Bao Loc Pass Opening Climb",
+      "sector_id": "seg_05_deo_baoloc",
+      "s_m": 24360.0,
+      "s_start": 24250.0,
+      "s_end": 24580.0,
+      "lateral_offset_m": 2.6,
+      "speed_limit_kmh": 40,
+      "selectable": false
     }
   },
   "pois": [
@@ -1430,14 +1485,64 @@
       "zone_id": "dinh_deochuoi"
     },
     {
-      "id": "poi_seg04_km03_turnaround",
+      "id": "poi_tt_damri",
+      "kind": "landmark",
+      "label_vi": "TT. Đạ M'ri - Ngã Ba Nguyễn Văn Cừ",
+      "label_en": "Da M'ri Town - Nguyen Van Cu Jct",
+      "s_m": 23269.0,
+      "x": 12194.27,
+      "z": -17206.06,
+      "zone_id": "tt_damri"
+    },
+    {
+      "id": "poi_tram_xang_damri",
+      "kind": "fuel",
+      "label_vi": "Trạm Xăng Dầu Đạ M'ri (QL.20)",
+      "label_en": "Da M'ri Fuel Station (QL.20)",
+      "s_m": 23780.0,
+      "x": 12492.68,
+      "z": -17620.25,
+      "zone_id": "tram_xang_damri"
+    },
+    {
+      "id": "poi_cau_damre",
+      "kind": "landmark",
+      "label_vi": "Cầu Đạ M'Rê - Suối Đạ M'Rê",
+      "label_en": "Da M'Re Bridge & Stream",
+      "s_m": 23951.0,
+      "x": 12630.55,
+      "z": -17723.25,
+      "zone_id": "cau_damre"
+    },
+    {
+      "id": "poi_chan_deo_baoloc_rest",
+      "kind": "rest",
+      "label_vi": "Trạm Dừng Chân & Kiểm Tra Phanh Chân Đèo Bảo Lộc (+6h)",
+      "label_en": "Bao Loc Pass Foot Rest & Brake-Check Bay (+6h)",
+      "s_m": 24115.0,
+      "x": 12761.94,
+      "z": -17822.9,
+      "zone_id": "deo_baoloc_foot"
+    },
+    {
+      "id": "poi_cong_deo_baoloc",
+      "kind": "pass",
+      "label_vi": "Cổng Chào QCVN Đèo Bảo Lộc (Dài 10km - Dốc 10%)",
+      "label_en": "Bao Loc Pass QCVN Gateway (10 km / 10% Grade)",
+      "s_m": 24230.0,
+      "x": 12833.65,
+      "z": -17914.43,
+      "zone_id": "deo_baoloc_foot"
+    },
+    {
+      "id": "poi_seg05_km01_turnaround",
       "kind": "terminal",
-      "label_vi": "Đỉnh Đèo Chuối - Cửa Ngõ Đạ M'ri (Quay Đầu Km 22.92)",
-      "label_en": "Chuoi Pass - Da M'ri Gate (Km 22.92 Turnaround)",
-      "s_m": 22910.0,
-      "x": 11986.09,
-      "z": -16914.41,
-      "zone_id": "deo_chuoi"
+      "label_vi": "Cửa Ngõ Đèo Bảo Lộc (Quay Đầu Km 24.58)",
+      "label_en": "Bao Loc Pass Opening Climb (Km 24.58 Turnaround)",
+      "s_m": 24570.0,
+      "x": 13117.27,
+      "z": -18083.96,
+      "zone_id": "deo_baoloc_climb"
     }
   ],
   "control_points": [
@@ -10216,6 +10321,670 @@
       "width_m": 13.0,
       "bank_deg": 0.0,
       "zone": "deo_chuoi"
+    },
+    {
+      "x": 12004.86,
+      "y": 235.22,
+      "z": -16937.81,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12017.37,
+      "y": 234.95,
+      "z": -16953.41,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12029.88,
+      "y": 234.57,
+      "z": -16969.01,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12042.39,
+      "y": 234.19,
+      "z": -16984.61,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12054.9,
+      "y": 233.81,
+      "z": -17000.21,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12067.42,
+      "y": 233.43,
+      "z": -17015.81,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12079.89,
+      "y": 233.05,
+      "z": -17031.44,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12092.14,
+      "y": 232.67,
+      "z": -17047.24,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12104.09,
+      "y": 232.29,
+      "z": -17063.27,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12115.72,
+      "y": 231.91,
+      "z": -17079.54,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12127.03,
+      "y": 231.53,
+      "z": -17096.03,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12138.01,
+      "y": 231.15,
+      "z": -17112.74,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12148.66,
+      "y": 230.63,
+      "z": -17129.66,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12159.01,
+      "y": 230.1,
+      "z": -17146.77,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12169.23,
+      "y": 229.58,
+      "z": -17163.95,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12179.45,
+      "y": 229.05,
+      "z": -17181.13,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12189.67,
+      "y": 228.75,
+      "z": -17198.32,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12199.89,
+      "y": 228.75,
+      "z": -17215.51,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12210.11,
+      "y": 228.4,
+      "z": -17232.7,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12220.32,
+      "y": 227.91,
+      "z": -17249.89,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12230.54,
+      "y": 227.42,
+      "z": -17267.07,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12240.76,
+      "y": 226.93,
+      "z": -17284.26,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12250.98,
+      "y": 226.47,
+      "z": -17301.45,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12261.19,
+      "y": 226.0,
+      "z": -17318.64,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12271.41,
+      "y": 226.0,
+      "z": -17335.83,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12281.63,
+      "y": 226.0,
+      "z": -17353.02,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12291.87,
+      "y": 226.0,
+      "z": -17370.2,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12302.28,
+      "y": 226.0,
+      "z": -17387.27,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12313.18,
+      "y": 226.0,
+      "z": -17404.04,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12324.64,
+      "y": 226.03,
+      "z": -17420.44,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12336.63,
+      "y": 226.1,
+      "z": -17436.44,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12349.14,
+      "y": 226.17,
+      "z": -17452.04,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12362.17,
+      "y": 226.23,
+      "z": -17467.21,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12375.7,
+      "y": 226.3,
+      "z": -17481.94,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12389.7,
+      "y": 226.37,
+      "z": -17496.22,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12404.11,
+      "y": 226.44,
+      "z": -17510.09,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12418.67,
+      "y": 226.5,
+      "z": -17523.81,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tt_damri"
+    },
+    {
+      "x": 12433.23,
+      "y": 226.61,
+      "z": -17537.51,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12447.79,
+      "y": 226.74,
+      "z": -17551.22,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12462.36,
+      "y": 226.8,
+      "z": -17564.93,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12476.92,
+      "y": 226.8,
+      "z": -17578.64,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12491.48,
+      "y": 226.8,
+      "z": -17592.35,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12506.05,
+      "y": 226.8,
+      "z": -17606.05,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12520.61,
+      "y": 226.8,
+      "z": -17619.76,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12535.17,
+      "y": 226.8,
+      "z": -17633.47,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12549.74,
+      "y": 226.8,
+      "z": -17647.18,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12564.3,
+      "y": 226.99,
+      "z": -17660.89,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12578.86,
+      "y": 227.42,
+      "z": -17674.59,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12593.41,
+      "y": 228.03,
+      "z": -17688.29,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12607.98,
+      "y": 228.37,
+      "z": -17702.0,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "tram_xang_damri"
+    },
+    {
+      "x": 12622.54,
+      "y": 228.5,
+      "z": -17715.71,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "cau_damre"
+    },
+    {
+      "x": 12637.1,
+      "y": 228.5,
+      "z": -17729.41,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "cau_damre"
+    },
+    {
+      "x": 12651.66,
+      "y": 228.5,
+      "z": -17743.12,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12666.23,
+      "y": 228.5,
+      "z": -17756.83,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12680.79,
+      "y": 228.61,
+      "z": -17770.54,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12695.35,
+      "y": 229.1,
+      "z": -17784.24,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12709.9,
+      "y": 229.8,
+      "z": -17797.94,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12724.46,
+      "y": 229.8,
+      "z": -17811.65,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12739.03,
+      "y": 229.8,
+      "z": -17825.36,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12753.59,
+      "y": 229.8,
+      "z": -17839.07,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12768.15,
+      "y": 229.8,
+      "z": -17852.78,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12782.72,
+      "y": 229.8,
+      "z": -17866.48,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12797.28,
+      "y": 229.88,
+      "z": -17880.19,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12811.83,
+      "y": 230.65,
+      "z": -17893.89,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12826.38,
+      "y": 231.5,
+      "z": -17907.58,
+      "width_m": 13.0,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12840.93,
+      "y": 232.5,
+      "z": -17921.28,
+      "width_m": 12.52,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_foot"
+    },
+    {
+      "x": 12855.46,
+      "y": 233.66,
+      "z": -17934.96,
+      "width_m": 11.54,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12870.0,
+      "y": 235.0,
+      "z": -17948.64,
+      "width_m": 10.73,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12884.53,
+      "y": 236.32,
+      "z": -17962.32,
+      "width_m": 10.6,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12899.06,
+      "y": 237.66,
+      "z": -17975.99,
+      "width_m": 10.6,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12913.59,
+      "y": 238.99,
+      "z": -17989.67,
+      "width_m": 10.68,
+      "bank_deg": 0.17,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12928.14,
+      "y": 240.41,
+      "z": -18003.32,
+      "width_m": 11.35,
+      "bank_deg": 2.55,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12943.11,
+      "y": 241.93,
+      "z": -18016.49,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12958.94,
+      "y": 243.44,
+      "z": -18028.61,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12975.58,
+      "y": 244.96,
+      "z": -18039.6,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 12992.95,
+      "y": 246.48,
+      "z": -18049.38,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13010.97,
+      "y": 247.99,
+      "z": -18057.92,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13029.55,
+      "y": 249.51,
+      "z": -18065.17,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13048.59,
+      "y": 250.97,
+      "z": -18071.09,
+      "width_m": 11.6,
+      "bank_deg": 3.5,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13068.01,
+      "y": 252.28,
+      "z": -18075.66,
+      "width_m": 11.58,
+      "bank_deg": 3.44,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13087.67,
+      "y": 253.43,
+      "z": -18079.13,
+      "width_m": 10.99,
+      "bank_deg": 1.21,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13107.4,
+      "y": 254.0,
+      "z": -18082.35,
+      "width_m": 10.6,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
+    },
+    {
+      "x": 13127.14,
+      "y": 254.0,
+      "z": -18085.57,
+      "width_m": 10.6,
+      "bank_deg": 0.0,
+      "zone": "deo_baoloc_climb"
     }
   ],
   "sectors": [
@@ -10434,8 +11203,55 @@
         "profile": "ql20_2lane",
         "width_m": 13.0
       }
+    },
+    {
+      "id": "seg_05_deo_baoloc",
+      "index": 5,
+      "s_start_m": 22920.0,
+      "s_end_m": 24580.0,
+      "data_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_05_deo_baoloc.json",
+      "json_path": "res://data/routes/rt01_saigon_dalat/sectors/seg_05_deo_baoloc.json",
+      "baked_path": "res://assets/routes_baked/rt01_saigon_dalat/seg_05_deo_baoloc.scn",
+      "connector_in": {
+        "node_id": "n_ml_22920",
+        "edge_id": "ml_ql20_s04_deochuoi_exit",
+        "s_m": 22920.0,
+        "pos": [
+          11992.345,
+          235.5,
+          -16922.212
+        ],
+        "tangent": [
+          0.6257,
+          0.0,
+          -0.7801
+        ],
+        "yaw_rad": -0.676,
+        "yaw_deg": -38.73,
+        "profile": "ql20_2lane",
+        "width_m": 13.0
+      },
+      "connector_out": {
+        "node_id": "n_ml_24580",
+        "edge_id": "ml_ql20_s05_baoloc_climb1",
+        "s_m": 24580.0,
+        "pos": [
+          13127.139,
+          254.0,
+          -18085.568
+        ],
+        "tangent": [
+          0.9869,
+          0.0,
+          -0.1611
+        ],
+        "yaw_rad": -1.409,
+        "yaw_deg": -80.73,
+        "profile": "pass_2lane",
+        "width_m": 10.6
+      }
     }
   ],
-  "display_name_en": "HCMC -> Dau Giay -> Tan Phu -> Madagui -> Deo Chuoi",
+  "display_name_en": "HCMC -> Dau Giay -> Tan Phu -> Deo Chuoi -> Bao Loc Pass Foot",
   "has_mountain_pass": true
 }

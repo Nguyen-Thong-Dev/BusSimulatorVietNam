@@ -69,10 +69,9 @@ func initialize_route(route_id: String, route_dict: Dictionary = {}, force_proce
 	route_world_offset = Vector3.ZERO; _sectors_container.position = Vector3.ZERO
 	_road_mats.init_shared_materials()
 	_map_mats = _SectorBuilder.create_map_materials(_road_mats)
-	if not _map_mats.has("traffic_countdown"):
-		_map_mats["traffic_countdown"] = _build_countdown_material(_road_mats.night_factor)
-	if not _map_mats.has("horizon_25d"):
-		_map_mats["horizon_25d"] = _Horizon25D.create_horizon_material(_road_mats.night_factor, _road_mats.wetness)
+	if not _map_mats.has("traffic_countdown"): _map_mats["traffic_countdown"] = _build_countdown_material(_road_mats.night_factor)
+	if not _map_mats.has("horizon_25d"): _map_mats["horizon_25d"] = _Horizon25D.create_horizon_material(_road_mats.night_factor, _road_mats.wetness)
+	if not _map_mats.has("valley_mist"): _map_mats["valley_mist"] = _Horizon25D.create_valley_mist_material(_road_mats.wetness)
 	_apply_all_material_uniforms()
 	var sids: PackedStringArray = _road_graph.get_sector_ids()
 	if sids.is_empty(): clear_world(); return false
@@ -373,9 +372,9 @@ func _restore_multimesh_meta(mmi: MultiMeshInstance3D) -> void:
 
 func _rebind_countdown_subtree(node: Node) -> void:
 	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		if str(mi.get_meta("bsvn_mat_key", "")) == "horizon_25d" and _map_mats.has("horizon_25d") and mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			mi.mesh.surface_set_material(0, _map_mats["horizon_25d"] as Material)
+		var mi: MeshInstance3D = node as MeshInstance3D; var mk: String = str(mi.get_meta("bsvn_mat_key", ""))
+		if (mk == "horizon_25d" or mk == "valley_mist") and _map_mats.has(mk) and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			mi.mesh.surface_set_material(0, _map_mats[mk] as Material)
 		_rebind_countdown_on_node(mi)
 	elif node is MultiMeshInstance3D: _rebind_countdown_on_node(node)
 	for ch: Node in node.get_children(): _rebind_countdown_subtree(ch)
@@ -428,6 +427,8 @@ func _apply_all_material_uniforms() -> void:
 		var sf: float = _Horizon25D.compute_sunset_factor(nf)
 		hsm.set_shader_parameter("night_factor", nf); hsm.set_shader_parameter("sunset_factor", sf); hsm.set_shader_parameter("wetness", _road_mats.wetness)
 		_Horizon25D.sync_horizon_sky_fog(hsm, self)
+	var vm: Material = _map_mats.get("valley_mist", null) as Material
+	if vm is ShaderMaterial: (vm as ShaderMaterial).set_shader_parameter("wetness", _road_mats.wetness)
 	_apply_origin_offset_uniforms()
 
 func _apply_origin_offset_uniforms() -> void:

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5/6.6 PBR Normals, Smooth LOD0 Traffic Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.27 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.28 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.6.
-Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 248 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
+Verifies ALL 81 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 254 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
 ALL 3 shared Automotive PBR Atlas textures (`vn_traffic_auto_atlas_*`), and ALL 7 Smooth LOD0 Base Traffic GLBs in
 `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
@@ -51,6 +51,8 @@ REV64_ARCH_NORMAL_MAPS = (
     "vn_langa_raft_pbr_normal.png",
     "vn_dabachong_granite_normal.png",
     "vn_pass_gabion_wall_normal.png",
+    "vn_baoloc_basalt_cliff_normal.png",
+    "vn_baoloc_mossy_bark_normal.png",
 )
 REV64_ARCH_MEAN_SLOPE_MAX = 0.08
 REV64_MICRO_MEAN_SLOPE_MAX = 0.05
@@ -230,6 +232,12 @@ EXPECTED_TEX_DIMS = {
     "vn_pass_gabion_wall_albedo.jpg":            512,
     "vn_pass_gabion_wall_normal.png":            256,
     "vn_pass_qcvn_signs_albedo.jpg":            1024,
+    # v0.2.28 Stage-23A Deo Bao Loc Master Mountain Pass PBRs (5 Square PoT maps: wet basalt, mossy bark, QCVN Bao Loc signs/trim)
+    "vn_baoloc_basalt_cliff_albedo.jpg":        1024,
+    "vn_baoloc_basalt_cliff_normal.png":         512,
+    "vn_baoloc_mossy_bark_albedo.jpg":           256,
+    "vn_baoloc_mossy_bark_normal.png":           256,
+    "vn_baoloc_pass_signs_albedo.jpg":          1024,
 }
 
 ALPHA_DILATED_TEX = {
@@ -545,6 +553,13 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_belt3_kcn_horizon_strip.glb":      {"min_tris": 240, "max_tris": 360, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 23},
     "buildings/kit_vn_belt2_town_roofline_strip.glb":    {"min_tris": 280, "max_tris": 390, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 23},
     "foliage/forest_vn_belt3_canopy_strip.glb":          {"min_tris": 220, "max_tris": 340, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 23},
+    # --- v0.2.28 STAGE-23A DEO BAO LOC HIGHLAND & PASS KIT (stage=24): 6 Reusable Mountain Pass & Rainforest GLBs (+5 PBRs) ---
+    "buildings/kit_vn_baoloc_wet_basalt_cliff.glb":      {"min_tris": 900,  "max_tris": 1450, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 24},
+    "buildings/kit_vn_pass_concrete_buttress_wall.glb":  {"min_tris": 650,  "max_tris": 1050, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 24},
+    "foliage/tree_vn_baoloc_rainforest_giant.glb":       {"min_tris": 700,  "max_tris": 1150, "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "alpha_cutoff_range": (0.35, 0.50), "require_color_0": True, "stage": 24},
+    "foliage/forest_vn_baoloc_ridge_massif.glb":         {"min_tris": 500,  "max_tris": 900,  "max_mats": 2, "ground_y": (-0.02, 0.02), "foliage": True, "alpha_cutoff_range": (0.35, 0.50), "require_color_0": True, "stage": 24},
+    "heroes/hero_baoloc_foot_gateway_gantry.glb":        {"min_tris": 1000, "max_tris": 1650, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 24},
+    "heroes/hero_baoloc_foot_rest_station.glb":          {"min_tris": 2200, "max_tris": 3400, "ground_y": (-0.02, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 24},
 }
 
 
@@ -1355,7 +1370,7 @@ def main() -> int:
                 errors.append(f"[TEX] {fn} must be RGBA PNG, got mode={mode}")
             if fn in ALPHA_DILATED_TEX and mode == "RGBA":
                 verify_alpha_dilated_rgba(fp, fn, errors)
-            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png", "vn_langa_raft_pbr_normal.png", "vn_dabachong_granite_normal.png"):
+            if fn in ("vn_detail_micro_normal.png", "vn_rev63_street_chaos_normal.png", "vn_rev63_riverbank_stone_normal.png", "vn_ql20_rubber_bark_normal.png", "vn_langa_raft_pbr_normal.png", "vn_dabachong_granite_normal.png", "vn_baoloc_basalt_cliff_normal.png", "vn_baoloc_mossy_bark_normal.png"):
                 if mode != "RGB":
                     errors.append(f"[TEX] {fn} must be RGB PNG, got mode={mode}")
                 else:
@@ -1437,6 +1452,8 @@ def main() -> int:
     s22_tris = 0
     s23_bytes = 0
     s23_tris = 0
+    s24_bytes = 0
+    s24_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1517,6 +1534,9 @@ def main() -> int:
         elif spec.get("stage") == 23:
             s23_bytes += fsize
             s23_tris += tris
+        elif spec.get("stage") == 24:
+            s24_bytes += fsize
+            s24_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -2139,6 +2159,16 @@ def main() -> int:
             if bay_blockers:
                 errors.append(f"[CLEAR] Deo Chuoi Summit Viewpoint front coach bay Z>3.80 obstructed by {len(bay_blockers)} verts!")
             extra_note += f" | front_bay_Z_max={az[1]:.2f}m<=3.80m"
+        # --- v0.2.28 seg_05_deo_baoloc KM 01 STAGE-23A STRICT DRIVE-THROUGH CLEARANCE CHECKS ---
+        elif rel == "heroes/hero_baoloc_foot_gateway_gantry.glb":
+            blockers = [p for p in pts if abs(p[0]) < 7.60 and p[1] < 6.40]
+            over = [p[1] for p in pts if abs(p[0]) < 7.60]
+            min_clear = min(over) if over else 0.0
+            if blockers:
+                errors.append(f"[CLEAR] Bao Loc Foot Gateway Gantry span |X|<7.60 Y<6.40 obstructed by {len(blockers)} verts!")
+            if min_clear < 6.40:
+                errors.append(f"[CLEAR] Bao Loc Foot Gateway Gantry overhead clearance {min_clear:.2f}m < 6.40m")
+            extra_note += f" | clear_W>=15.2m clear_H={min_clear:.2f}m"
 
         print(
             f"  OK {rel:44s} | {tris:5d}/{spec['max_tris']:5d} tris | {fsize/1024:6.1f} KB | "
@@ -2226,6 +2256,7 @@ def main() -> int:
     s21_mb = s21_bytes / (1024.0 * 1024.0)
     s22_mb = s22_bytes / (1024.0 * 1024.0)
     s23_mb = s23_bytes / (1024.0 * 1024.0)
+    s24_mb = s24_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.6) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB) | "
@@ -2253,6 +2284,7 @@ def main() -> int:
         f"v0.2.24 Stage-20 Mountain Pass 11 GLBs: {s21_mb:.2f} MB <= 1.60 MB ({s21_tris:,d} tris <= 10,500) | "
         f"v0.2.25 Stage-21 Urban/KCN 4 GLBs: {s22_mb:.2f} MB <= 1.20 MB ({s22_tris:,d} tris <= 8,600) | "
         f"v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs: {s23_mb:.2f} MB <= 0.50 MB ({s23_tris:,d} tris <= 1,500) | "
+        f"v0.2.28 Stage-23A Bao Loc 6 GLBs: {s24_mb:.2f} MB <= 1.50 MB ({s24_tris:,d} tris <= 9,600) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= {REV66_WORLD_DISK_CAP_MB:.2f} MB)"
     )
     if s2_tris > 40000:
@@ -2343,6 +2375,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs total {s23_tris:,d} tris exceeds 1,500 cap!")
     if s23_mb > 0.50:
         errors.append(f"[SIZE] v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs disk {s23_mb:.2f} MB exceeds 0.50 MB cap!")
+    if s24_tris > 9600:
+        errors.append(f"[POLY] v0.2.28 Stage-23A Bao Loc 6 GLBs total {s24_tris:,d} tris exceeds 9,600 cap!")
+    if s24_mb > 1.50:
+        errors.append(f"[SIZE] v0.2.28 Stage-23A Bao Loc 6 GLBs disk {s24_mb:.2f} MB exceeds 1.50 MB cap!")
     if glb_mb > 24.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
     if total_mb > REV66_WORLD_DISK_CAP_MB:

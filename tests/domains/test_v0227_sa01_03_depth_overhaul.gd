@@ -254,7 +254,7 @@ func _audit_check_2_universal_ground_snap_and_caps() -> Array:
 	var lines_ok: bool = san_l > 0 and san_l <= 500 and bat_l > 0 and bat_l <= 500 and hor_l > 0 and hor_l <= 500 and env_l > 0 and env_l <= 500
 	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var boot_txt: String = FileAccess.get_file_as_string("res://scenes/BootSplash.tscn"); var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
-	var ver_ok: bool = proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version/code=53")
+	var ver_ok: bool = (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version/code=53")) or (proj_ver == "0.2.28" and boot_txt.contains("v0.2.28") and exp_txt.contains("short_version=\"0.2.28\"") and exp_txt.contains("version/code=54"))
 	return [snap_miss.is_empty() and deck_ok and lines_ok and ver_ok, "miss=%s deck=%s ver=%s L=(san=%d,bat=%d,hor=%d,env=%d)" % [str(snap_miss), str(deck_ok), str(ver_ok), san_l, bat_l, hor_l, env_l]]
 
 func _audit_check_3_sa01_03_structural_depth_invariants() -> Array:

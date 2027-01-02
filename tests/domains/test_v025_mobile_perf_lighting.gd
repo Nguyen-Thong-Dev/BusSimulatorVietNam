@@ -122,7 +122,7 @@ func _run_suite() -> void:
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var exp_txt: String = FileAccess.get_file_as_string("res://export_presets.cfg")
 	var exp_ok: bool = (
-		(exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version=\"53\"") and exp_txt.contains("version/name=\"0.2.27\"") and exp_txt.contains("version/code=53") and exp_txt.contains("BusSimulatorVietNam-0.2.27-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.26\"") and exp_txt.contains("version=\"52\"") and exp_txt.contains("version/name=\"0.2.26\"") and exp_txt.contains("version/code=52") and exp_txt.contains("BusSimulatorVietNam-0.2.26-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.25\"") and exp_txt.contains("version=\"51\"") and exp_txt.contains("version/name=\"0.2.25\"") and exp_txt.contains("version/code=51") and exp_txt.contains("BusSimulatorVietNam-0.2.25-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.24\"") and exp_txt.contains("version=\"50\"") and exp_txt.contains("version/name=\"0.2.24\"") and exp_txt.contains("version/code=50") and exp_txt.contains("BusSimulatorVietNam-0.2.24-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk")) or (
+		(exp_txt.contains("short_version=\"0.2.28\"") and exp_txt.contains("version=\"54\"") and exp_txt.contains("version/name=\"0.2.28\"") and exp_txt.contains("version/code=54") and exp_txt.contains("BusSimulatorVietNam-0.2.28-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version=\"53\"") and exp_txt.contains("version/name=\"0.2.27\"") and exp_txt.contains("version/code=53") and exp_txt.contains("BusSimulatorVietNam-0.2.27-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.26\"") and exp_txt.contains("version=\"52\"") and exp_txt.contains("version/name=\"0.2.26\"") and exp_txt.contains("version/code=52") and exp_txt.contains("BusSimulatorVietNam-0.2.26-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.25\"") and exp_txt.contains("version=\"51\"") and exp_txt.contains("version/name=\"0.2.25\"") and exp_txt.contains("version/code=51") and exp_txt.contains("BusSimulatorVietNam-0.2.25-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.24\"") and exp_txt.contains("version=\"50\"") and exp_txt.contains("version/name=\"0.2.24\"") and exp_txt.contains("version/code=50") and exp_txt.contains("BusSimulatorVietNam-0.2.24-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk")) or (exp_txt.contains("short_version=\"0.2.22\"") and exp_txt.contains("version=\"48\"") and exp_txt.contains("version/name=\"0.2.22\"") and exp_txt.contains("version/code=48") and exp_txt.contains("BusSimulatorVietNam-0.2.22-arm64.apk")) or (
 			exp_txt.contains("short_version=\"0.2.21\"")
 			and exp_txt.contains("version=\"47\"")
 			and exp_txt.contains("version/name=\"0.2.21\"")
@@ -249,9 +249,9 @@ func _run_suite() -> void:
 		var rver: String = str(rt01_p.get("version", ""))
 		var rmin: String = str(rt01_p.get("min_base_version", ""))
 		man_ok = (
-			(mbv == "0.2.27" or mbv == "0.2.26" or mbv == "0.2.25" or mbv == "0.2.24" or mbv == "0.2.23" or mbv == "0.2.22" or mbv == "0.2.21" or mbv == "0.2.20" or mbv == "0.2.19" or mbv == "0.2.18" or mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
-			and (rver == "0.2.27" or rver == "0.2.26" or rver == "0.2.25" or rver == "0.2.24" or rver == "0.2.23" or rver == "0.2.22" or rver == "0.2.21" or rver == "0.2.20" or rver == "0.2.19" or rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
-			and (rmin == "0.2.27" or rmin == "0.2.26" or rmin == "0.2.25" or rmin == "0.2.24" or rmin == "0.2.23" or rmin == "0.2.22" or rmin == "0.2.21" or rmin == "0.2.20" or rmin == "0.2.19" or rmin == "0.2.18" or rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
+			(mbv == "0.2.28" or mbv == "0.2.27" or mbv == "0.2.26" or mbv == "0.2.25" or mbv == "0.2.24" or mbv == "0.2.23" or mbv == "0.2.22" or mbv == "0.2.21" or mbv == "0.2.20" or mbv == "0.2.19" or mbv == "0.2.18" or mbv == "0.2.17" or mbv == "0.2.16" or mbv == "0.2.15" or mbv == "0.2.14" or mbv == "0.2.13" or mbv == "0.2.12" or mbv == "0.2.11" or mbv == "0.2.10" or mbv == "0.2.9" or mbv == "0.2.8" or mbv == "0.2.7" or mbv == "0.2.6" or mbv == "0.2.5")
+			and (rver == "0.2.28" or rver == "0.2.27" or rver == "0.2.26" or rver == "0.2.25" or rver == "0.2.24" or rver == "0.2.23" or rver == "0.2.22" or rver == "0.2.21" or rver == "0.2.20" or rver == "0.2.19" or rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6" or rver == "0.2.5")
+			and (rmin == "0.2.28" or rmin == "0.2.27" or rmin == "0.2.26" or rmin == "0.2.25" or rmin == "0.2.24" or rmin == "0.2.23" or rmin == "0.2.22" or rmin == "0.2.21" or rmin == "0.2.20" or rmin == "0.2.19" or rmin == "0.2.18" or rmin == "0.2.17" or rmin == "0.2.16" or rmin == "0.2.15" or rmin == "0.2.14" or rmin == "0.2.13" or rmin == "0.2.12" or rmin == "0.2.11" or rmin == "0.2.10" or rmin == "0.2.9" or rmin == "0.2.8" or rmin == "0.2.7" or rmin == "0.2.6" or rmin == "0.2.5")
 			and str(rt01_p.get("sha256", "")).length() == 64
 			and int(rt01_p.get("bytes", 0)) > 0
 		)
@@ -279,7 +279,7 @@ func _run_suite() -> void:
 	)
 	_check(
 		"Check 1: Version parity, 5-layer masks & v0.2.5/v0.2.14 GameConstants",
-		(cfg_ver == "0.2.27" or cfg_ver == "0.2.26" or cfg_ver == "0.2.25" or cfg_ver == "0.2.24" or cfg_ver == "0.2.23" or cfg_ver == "0.2.22" or cfg_ver == "0.2.21" or cfg_ver == "0.2.20" or cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
+		(cfg_ver == "0.2.28" or cfg_ver == "0.2.27" or cfg_ver == "0.2.26" or cfg_ver == "0.2.25" or cfg_ver == "0.2.24" or cfg_ver == "0.2.23" or cfg_ver == "0.2.22" or cfg_ver == "0.2.21" or cfg_ver == "0.2.20" or cfg_ver == "0.2.19" or cfg_ver == "0.2.18" or cfg_ver == "0.2.17" or cfg_ver == "0.2.16" or cfg_ver == "0.2.15" or cfg_ver == "0.2.14" or cfg_ver == "0.2.13" or cfg_ver == "0.2.12" or cfg_ver == "0.2.11" or cfg_ver == "0.2.10" or cfg_ver == "0.2.9" or cfg_ver == "0.2.8" or cfg_ver == "0.2.7" or cfg_ver == "0.2.6" or cfg_ver == "0.2.5") and exp_ok and man_ok and sub_vi.contains("v0.2.5") and sub_en.contains("v0.2.5") and gc_ok,
 		"ver=%s exp=%s man=%s sub=[%s|%s] gc=%s" % [cfg_ver, str(exp_ok), str(man_ok), sub_vi, sub_en, str(gc_ok)]
 	)
 
@@ -564,7 +564,7 @@ func _run_suite() -> void:
 		"mob_med=%s mob_low=%s mob_hi=%s desk_med=%s" % [str(mob_med_ok), str(mob_low_ok), str(mob_hi_ok), str(desk_med_ok)]
 	)
 
-	# CHECK 6 (Standalone): ShaderPrewarmer 85/85 + quality_tier==1 shaders + AUDIT-V0128-P2-01 guard
+	# CHECK 6 (Standalone): ShaderPrewarmer 86/86 + quality_tier==1 shaders + AUDIT-V0128-P2-01 guard
 	var pw_scr: Script = load(PATH_PREWARMER) as Script
 	var pw: RefCounted = pw_scr.new() as RefCounted
 	var cat: Array[Material] = pw.call("build_catalog", true) as Array[Material]
@@ -575,7 +575,7 @@ func _run_suite() -> void:
 			add_count += 1
 		elif mat is ShaderMaterial and (mat as ShaderMaterial).shader != null and (mat as ShaderMaterial).shader.resource_path.ends_with("vn_headlight_beam.gdshader"):
 			has_beam_sh = true
-	var pw_ok: bool = (cat.size() == 85 and int(pw.call("get_total_count")) == 85 and add_count >= 1 and has_beam_sh)
+	var pw_ok: bool = (cat.size() == 86 and int(pw.call("get_total_count")) == 86 and add_count >= 1 and has_beam_sh)
 	pw.call("release"); pw = null; pw_scr = null; cat = []
 	var road_sh: String = FileAccess.get_file_as_string("res://shaders/vn_road_asphalt.gdshader")
 	var terr_sh: String = FileAccess.get_file_as_string("res://shaders/vn_terrain_splat_4l.gdshader")
@@ -597,7 +597,7 @@ func _run_suite() -> void:
 	)
 	eq = null; eq_scr = null
 	_check(
-		"Check 6: ShaderPrewarmer 85/85 (vn_headlight_beam + lamp glow + granite triplanar + arch weathered + parallax + AF/Dash + detail_enabled), medium quality_tier==1 shaders, atan guard & mobile medium 0.70 scale",
+		"Check 6: ShaderPrewarmer 86/86 (vn_headlight_beam + lamp glow + granite triplanar + arch weathered + parallax + AF/Dash + detail_enabled), medium quality_tier==1 shaders, atan guard & mobile medium 0.70 scale",
 		pw_ok and sh_ok and res_sync_ok,
 		"pw=%s(add=%d beam=%s) sh=%s res_sync=%s" % [str(pw_ok), add_count, str(has_beam_sh), str(sh_ok), str(res_sync_ok)]
 	)

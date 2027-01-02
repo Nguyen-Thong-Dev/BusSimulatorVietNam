@@ -1089,9 +1089,10 @@ def main() -> int:
     s21_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 21]
     s22_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 22]
     s23_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 23]
+    s24_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 24]
     check(
-        "World VN Verifier (v0.2.27): registers 76 PBRs & 248 GLBs (+5 stage=20, +11 stage=21, +4 stage=22, +4 stage=23 Belt 2-3 Depth)",
-        len(vw.EXPECTED_TEX_DIMS) == 76
+        "World VN Verifier (v0.2.28): registers 81 PBRs & 254 GLBs (+5 stage=20, +11 stage=21, +4 stage=22, +4 stage=23, +6 stage=24 Deo Bao Loc)",
+        len(vw.EXPECTED_TEX_DIMS) == 81
         and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_foliage_atlas_rgba.png") == 2048
         and vw.EXPECTED_TEX_DIMS.get("vn_parallax_interiors_albedo.jpg") == 1024
@@ -1099,12 +1100,18 @@ def main() -> int:
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_qcvn_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_albedo.jpg") == 512
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_normal.png") == 256
-        and len(vw.EXPECTED_GLBS) == 248
+        and vw.EXPECTED_TEX_DIMS.get("vn_baoloc_basalt_cliff_albedo.jpg") == 1024
+        and vw.EXPECTED_TEX_DIMS.get("vn_baoloc_basalt_cliff_normal.png") == 512
+        and vw.EXPECTED_TEX_DIMS.get("vn_baoloc_pass_signs_albedo.jpg") == 1024
+        and vw.EXPECTED_TEX_DIMS.get("vn_baoloc_mossy_bark_albedo.jpg") == 256
+        and vw.EXPECTED_TEX_DIMS.get("vn_baoloc_mossy_bark_normal.png") == 256
+        and len(vw.EXPECTED_GLBS) == 254
         and len(s20_glbs) == 5
         and len(s21_glbs) == 11
         and len(s22_glbs) == 4
-        and len(s23_glbs) == 4,
-        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)} s22={len(s22_glbs)} s23={len(s23_glbs)}",
+        and len(s23_glbs) == 4
+        and len(s24_glbs) == 6,
+        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)} s22={len(s22_glbs)} s23={len(s23_glbs)} s24={len(s24_glbs)}",
     )
     gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
     ao_errs_flat = []
@@ -1720,16 +1727,19 @@ def main() -> int:
     sel_v227_sp, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/corridor_kit/spatial_solver.py"], avail, REPO_ROOT)
     sel_v227_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_v0227_belt23_depth_kit.py"], avail, REPO_ROOT)
     s42 = "tests/domains/test_v0227_sa01_03_depth_overhaul.gd"
+    s43 = "tests/domains/test_seg05_km01_baoloc_foot.gd"
     check(
-        "CI Runner (v0.2.27): 42nd suite test_v0227_sa01_03_depth_overhaul.gd registered & impact-mapped for map/env/v0227/spatial_solver/belt23",
-        len(avail["all"]) == 42
+        "CI Runner (v0.2.28): 43rd suite test_seg05_km01_baoloc_foot.gd & 42nd suite registered & impact-mapped for map/env/v0227/spatial_solver/belt23",
+        len(avail["all"]) == 43
         and s42 in avail["all"]
+        and s43 in avail["all"]
         and s42 in sel_r65_map
+        and s43 in sel_r65_map
         and s42 in sel_r65_env
         and s42 in sel_v227_ov
         and s42 in sel_v227_sp
         and s42 in sel_v227_kit,
-        f"total={len(avail['all'])} map={s42 in sel_r65_map} env={s42 in sel_r65_env} ov={s42 in sel_v227_ov} sp={s42 in sel_v227_sp} kit={s42 in sel_v227_kit}",
+        f"total={len(avail['all'])} s42={s42 in avail['all']} s43={s43 in avail['all']} map={s43 in sel_r65_map} env={s42 in sel_r65_env} ov={s42 in sel_v227_ov} sp={s42 in sel_v227_sp} kit={s42 in sel_v227_kit}",
     )
 
     # 5.6b. v0.2.27 [REV67_ZERO_FLOAT_CLIP] Static Audit Synthetic PASS/FAIL Gate Test

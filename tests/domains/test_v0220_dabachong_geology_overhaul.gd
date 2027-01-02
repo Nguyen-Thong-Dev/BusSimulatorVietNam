@@ -164,7 +164,7 @@ func _test_1_version_prewarmer_plinth_catalog(loc: Node) -> Array:
 			or (proj_ver == "0.2.23" and boot_txt.contains("v0.2.23") and exp_txt.contains("short_version=\"0.2.23\"") and exp_txt.contains("version=\"49\"") and exp_txt.contains("version/name=\"0.2.23\"") and exp_txt.contains("version/code=49") and exp_txt.contains("BusSimulatorVietNam-0.2.23-arm64.apk"))
 			or (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and exp_txt.contains("short_version=\"0.2.24\"") and exp_txt.contains("version=\"50\"") and exp_txt.contains("version/name=\"0.2.24\"") and exp_txt.contains("version/code=50") and exp_txt.contains("BusSimulatorVietNam-0.2.24-arm64.apk"))
 			or (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25") and exp_txt.contains("short_version=\"0.2.25\"") and exp_txt.contains("version=\"51\"") and exp_txt.contains("version/name=\"0.2.25\"") and exp_txt.contains("version/code=51") and exp_txt.contains("BusSimulatorVietNam-0.2.25-arm64.apk"))
-			or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version=\"53\"") and exp_txt.contains("version/name=\"0.2.27\"") and exp_txt.contains("version/code=53") and exp_txt.contains("BusSimulatorVietNam-0.2.27-arm64.apk")) or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26") and exp_txt.contains("short_version=\"0.2.26\"") and exp_txt.contains("version=\"52\"") and exp_txt.contains("version/name=\"0.2.26\"") and exp_txt.contains("version/code=52") and exp_txt.contains("BusSimulatorVietNam-0.2.26-arm64.apk"))
+			or (proj_ver == "0.2.28" and boot_txt.contains("v0.2.28") and exp_txt.contains("short_version=\"0.2.28\"") and exp_txt.contains("version=\"54\"") and exp_txt.contains("version/name=\"0.2.28\"") and exp_txt.contains("version/code=54") and exp_txt.contains("BusSimulatorVietNam-0.2.28-arm64.apk")) or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and exp_txt.contains("short_version=\"0.2.27\"") and exp_txt.contains("version=\"53\"") and exp_txt.contains("version/name=\"0.2.27\"") and exp_txt.contains("version/code=53") and exp_txt.contains("BusSimulatorVietNam-0.2.27-arm64.apk")) or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26") and exp_txt.contains("short_version=\"0.2.26\"") and exp_txt.contains("version=\"52\"") and exp_txt.contains("version/name=\"0.2.26\"") and exp_txt.contains("version/code=52") and exp_txt.contains("BusSimulatorVietNam-0.2.26-arm64.apk"))
 		) and sign_ok
 		and sub_vi.contains("v0.2.20") and sub_en.contains("v0.2.20") and sub_vi != sub_en and (not _has_emoji(sub_vi)) and (not _has_emoji(sub_en))
 	)
@@ -174,7 +174,7 @@ func _test_1_version_prewarmer_plinth_catalog(loc: Node) -> Array:
 		if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path == SHADER_GRANITE:
 			has_gran_sh = true; break
 	var pre_cnt: int = cat.size(); var pre_tot: int = int(pre.get_total_count()); pre.release()
-	var pre_ok: bool = pre_cnt == 85 and pre_tot == 85 and has_gran_sh
+	var pre_ok: bool = pre_cnt == 86 and pre_tot == 86 and has_gran_sh
 	var plinth_ok: bool = (
 		_Plinth.SKIP_KEYWORDS.has("boulder") and _Plinth.SKIP_KEYWORDS.has("granite") and _Plinth.SKIP_KEYWORDS.has("chevron_cliff")
 		and _Plinth._should_skip_kind("hero_dabachong_three_boulders") and _Plinth._should_skip_kind("hero_dabachong_chevron_cliff")

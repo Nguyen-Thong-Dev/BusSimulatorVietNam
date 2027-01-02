@@ -52,6 +52,8 @@ const SKIP_KEYWORDS: PackedStringArray = [
 	"boulder", "granite", "chevron_cliff",
 	"pass_rock_cut_cliff", "pass_gabion_retaining_wall", "deochuoi_summit_viewpoint",
 	"deochuoi_escape_ramp_portal", "wild_banana",
+	"baoloc_wet_basalt_cliff", "pass_concrete_buttress_wall",
+	"baoloc_foot_gateway_gantry", "baoloc_foot_rest_station",
 ]
 
 # Solid terminal buildings on flat plazas: skip tall foundation box plinths (0 driveway risk),

@@ -18,23 +18,26 @@ const RETAIN_DROP_M: float = 5.00; const RETAIN_BATTER_M: float = 0.85; const RE
 const DRAIN_LIP_W_M: float = 0.20; const DRAIN_CHAN_IN_W_M: float = 0.36; const DRAIN_CHAN_OUT_W_M: float = 0.75; const DRAIN_OUTER_RIM_W_M: float = 1.00
 const DRAIN_DEPTH_M: float = -0.22; const DRAIN_RIM_Y_M: float = 0.08; const TOE_WALL_H_M: float = 0.95; const TOE_WALL_BATTER_M: float = 0.22
 const TOE_BENCH_OUT_M: float = 2.05; const RUMBLE_LIFT_M: float = 0.024; const UV_CONC_SCALE: float = 0.25
+const CONCRETE_APRON_LIFT_M: float = 0.012; const CONCRETE_APRON_INSET_M: float = 0.12; const UV_APRON_SCALE: float = 0.14
 
 const COL_STEEL_FACE: Color = Color(0.84, 0.86, 0.88, 1.0); const COL_STEEL_BACK: Color = Color(0.62, 0.64, 0.66, 1.0)
 const COL_DELIN_R: Color = Color(0.96, 0.18, 0.14, 1.0); const COL_DELIN_W: Color = Color(0.98, 0.98, 0.96, 1.0)
 const COL_COPE_TOP: Color = Color(0.76, 0.75, 0.72, 1.0); const COL_RETAIN_HI: Color = Color(0.68, 0.66, 0.62, 1.0); const COL_RETAIN_LO: Color = Color(0.42, 0.43, 0.38, 1.0)
 const COL_GUTTER_LIP: Color = Color(0.75, 0.74, 0.70, 1.0); const COL_GUTTER_MOSS: Color = Color(0.41, 0.45, 0.36, 1.0)
 const COL_TOE_HI: Color = Color(0.70, 0.69, 0.65, 1.0); const COL_TOE_LO: Color = Color(0.50, 0.51, 0.46, 1.0); const COL_RUMBLE_Y: Color = Color(0.98, 0.80, 0.14, 1.0)
+const COL_APRON_MID: Color = Color(0.72, 0.71, 0.68, 1.0); const COL_APRON_EDGE: Color = Color(0.58, 0.58, 0.55, 1.0)
 
 
 static func has_pass_config(sector_data: Dictionary, ed: Dictionary, raw_ed: Dictionary = {}) -> bool:
 	if ed.has("pass_sides") or raw_ed.has("pass_sides"): return true
-	var raw_spans: Variant = sector_data.get("mountain_pass_spans", [])
-	if not (raw_spans is Array) or (raw_spans as Array).is_empty(): return false
 	var eid: String = str(ed.get("id", "")).strip_edges()
-	for sv: Variant in (raw_spans as Array):
-		if sv is Dictionary:
-			var seid: String = str((sv as Dictionary).get("edge_id", "")).strip_edges()
-			if seid.is_empty() or seid == eid: return true
+	for list_k: String in ["mountain_pass_spans", "concrete_hairpin_spans"]:
+		var raw_spans: Variant = sector_data.get(list_k, [])
+		if not (raw_spans is Array) or (raw_spans as Array).is_empty(): continue
+		for sv: Variant in (raw_spans as Array):
+			if sv is Dictionary:
+				var seid: String = str((sv as Dictionary).get("edge_id", "")).strip_edges()
+				if seid.is_empty() or seid == eid: return true
 	return false
 
 
@@ -86,6 +89,10 @@ static func build_pass_road_edges(
 				_emit_taluy_am_seg(_get_chunk_st(rl_c, cidx), _get_chunk_st(dl_c, cidx), _get_chunk_st(md_c, cidx), col_road, col_bar, a, b, side, i, cap_s, cap_e, cnt, plinths)
 			elif m == 2:
 				_emit_taluy_duong_seg(_get_chunk_st(cb_c, cidx), _get_chunk_st(md_c, cidx), col_road, col_bar, a, b, side, cap_s, cap_e, cnt)
+
+	var apron_spans: Array[Dictionary] = _parse_concrete_apron_spans(sector_data, ed, sts)
+	if not apron_spans.is_empty():
+		_emit_concrete_aprons(md_c, sts, apron_spans, cnt)
 
 
 static func emit_rumble_strips(mk_c: Dictionary, rg: RefCounted, sector_data: Dictionary, cnt: Dictionary) -> void:
@@ -155,11 +162,18 @@ static func _emit_taluy_am_seg(
 	var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3; var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
 	var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3; var wa: float = float(a["width_m"]); var wb: float = float(b["width_m"])
 	var sa: float = float(a["s_local"]); var sb: float = float(b["s_local"]); var r_avg: Vector3 = (ra + rb).normalized(); var u_avg: Vector3 = (ua + ub).normalized()
-	var out_n: Vector3 = r_avg * side; var in_n: Vector3 = -out_n; var dp: Vector3 = pb - pa; var f_avg: Vector3 = dp.normalized() if dp.length_squared() > 1e-6 else Vector3.FORWARD
+	var dp: Vector3 = pb - pa; var f_avg: Vector3 = dp.normalized() if dp.length_squared() > 1e-6 else Vector3.FORWARD
 
 	# W-beam steel guardrail + posts + QCVN delineators + 1.15 m barrier containment
 	var q0: Vector3 = pa + ra * (side * (wa * 0.5 + GUARDRAIL_OFFSET_M)); var q1: Vector3 = pb + rb * (side * (wb * 0.5 + GUARDRAIL_OFFSET_M))
-	if plinths != null and plinths.has_method("add_guardrail_contact_strip"): plinths.call("add_guardrail_contact_strip", q0, q1, r_avg, u_avg)
+	var out_n: Vector3 = r_avg * side
+	if absf(wb - wa) > 0.02:
+		var q_f: Vector3 = q1 - q0
+		if q_f.length_squared() > 1e-6:
+			var en: Vector3 = q_f.normalized().cross(u_avg) * side
+			if en.length_squared() > 1e-6: out_n = en.normalized()
+	var in_n: Vector3 = -out_n
+	if plinths != null and plinths.has_method("add_guardrail_contact_strip"): plinths.call("add_guardrail_contact_strip", q0, q1, out_n * side, u_avg)
 	var b0: Vector3 = q0 + ra * (side * 0.08); var b1: Vector3 = q1 + rb * (side * 0.08)
 	_Mesher.add_quad_oriented(st_rl, q0 + ua * 0.42, q0 + ua * 0.78, q1 + ub * 0.78, q1 + ub * 0.42, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, COL_STEEL_FACE, COL_STEEL_FACE, COL_STEEL_FACE, COL_STEEL_FACE, in_n)
 	_Mesher.add_quad_oriented(st_rl, b0 + ua * 0.42, b1 + ub * 0.42, b1 + ub * 0.78, b0 + ua * 0.78, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, COL_STEEL_BACK, COL_STEEL_BACK, COL_STEEL_BACK, COL_STEEL_BACK, out_n)
@@ -197,11 +211,18 @@ static func _emit_taluy_duong_seg(
 	var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3; var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
 	var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3; var hwa: float = float(a["width_m"]) * 0.5; var hwb: float = float(b["width_m"]) * 0.5
 	var sa: float = float(a["s_local"]); var sb: float = float(b["s_local"]); var r_avg: Vector3 = (ra + rb).normalized(); var u_avg: Vector3 = (ua + ub).normalized()
-	var out_n: Vector3 = r_avg * side; var in_n: Vector3 = -out_n; var dp: Vector3 = pb - pa; var f_avg: Vector3 = dp.normalized() if dp.length_squared() > 1e-6 else Vector3.FORWARD
+	var dp: Vector3 = pb - pa; var f_avg: Vector3 = dp.normalized() if dp.length_squared() > 1e-6 else Vector3.FORWARD
 	var ua0: float = sa * UV_CONC_SCALE; var ub0: float = sb * UV_CONC_SCALE
 
 	# Concrete V-drain gutter: 0.20 m lip -> 0.55 m channel (-0.22 m) -> 0.25 m rise (+0.08 m)
 	var g0a: Vector3 = pa + ra * (side * (hwa - 0.04)) - ua * 0.005; var g0b: Vector3 = pb + rb * (side * (hwb - 0.04)) - ub * 0.005
+	var out_n: Vector3 = r_avg * side
+	if absf(hwb - hwa) > 0.01:
+		var g_f: Vector3 = g0b - g0a
+		if g_f.length_squared() > 1e-6:
+			var en: Vector3 = g_f.normalized().cross(u_avg) * side
+			if en.length_squared() > 1e-6: out_n = en.normalized()
+	var in_n: Vector3 = -out_n
 	var g1a: Vector3 = pa + ra * (side * (hwa + DRAIN_LIP_W_M)) - ua * 0.04; var g1b: Vector3 = pb + rb * (side * (hwb + DRAIN_LIP_W_M)) - ub * 0.04
 	var g2a: Vector3 = pa + ra * (side * (hwa + DRAIN_CHAN_IN_W_M)) + ua * DRAIN_DEPTH_M; var g2b: Vector3 = pb + rb * (side * (hwb + DRAIN_CHAN_IN_W_M)) + ub * DRAIN_DEPTH_M
 	var g3a: Vector3 = pa + ra * (side * (hwa + DRAIN_CHAN_OUT_W_M)) + ua * DRAIN_DEPTH_M; var g3b: Vector3 = pb + rb * (side * (hwb + DRAIN_CHAN_OUT_W_M)) + ub * DRAIN_DEPTH_M
@@ -240,8 +261,124 @@ static func _parse_pass_spans(sector_data: Dictionary, ed: Dictionary, sts: Arra
 		if not seid.is_empty() and seid != eid: continue
 		var s0: float = float(sd.get("s_start_m", sd.get("s_start", 0.0))); var s1: float = float(sd.get("s_end_m", sd.get("s_end", elen)))
 		if s1 > elen + 1.0 and eg0 > 0.0 and s0 >= eg0 - 1.0: s0 -= eg0; s1 -= eg0
-		if s1 > s0: out.append({"s0": s0, "s1": s1, "uphill": clampi(int(sd.get("uphill_side", 0)), -1, 1)})
+		if s1 > s0 and (sd.has("uphill_side") or not _span_wants_concrete_apron(sd)):
+			out.append({"s0": s0, "s1": s1, "uphill": clampi(int(sd.get("uphill_side", 0)), -1, 1)})
 	return out
+
+
+static func _span_wants_concrete_apron(sd: Dictionary) -> bool:
+	if str(sd.get("surface_accent", "")).strip_edges().to_lower() == "concrete_apron": return true
+	var ca: Variant = sd.get("concrete_apron", false)
+	if typeof(ca) == TYPE_BOOL: return bool(ca)
+	if ca is String:
+		var s: String = (ca as String).strip_edges().to_lower()
+		return not s.is_empty() and s != "false" and s != "none" and s != "off" and s != "0"
+	if ca is Dictionary: return bool((ca as Dictionary).get("enabled", true))
+	return false
+
+
+static func _normalize_apron_side(raw_side: Variant, turn_sign: int) -> String:
+	if typeof(raw_side) == TYPE_INT or typeof(raw_side) == TYPE_FLOAT:
+		var iv: int = int(raw_side)
+		return "left" if iv < 0 else ("right" if iv > 0 else "full")
+	var s: String = str(raw_side).strip_edges().to_lower()
+	if s == "left" or s == "right" or s == "both" or s == "full": return s
+	if s == "inner": return "right" if turn_sign > 0 else ("left" if turn_sign < 0 else "full")
+	if s == "outer": return "left" if turn_sign > 0 else ("right" if turn_sign < 0 else "full")
+	return "full"
+
+
+static func _compute_span_turn_sign(sts: Array[Dictionary], s0: float, s1: float) -> int:
+	var acc: float = 0.0
+	for i: int in range(sts.size() - 1):
+		var a: Dictionary = sts[i]; var b: Dictionary = sts[i + 1]
+		var sm: float = 0.5 * (float(a["s_local"]) + float(b["s_local"]))
+		if sm < s0 - 0.05 or sm > s1 + 0.05: continue
+		var fa: Vector3 = a["forward"] as Vector3; var fb: Vector3 = b["forward"] as Vector3
+		var r_avg: Vector3 = ((a["right"] as Vector3) + (b["right"] as Vector3)).normalized()
+		acc += (fb - fa).dot(r_avg)
+	return 1 if acc > 1e-4 else (-1 if acc < -1e-4 else 0)
+
+
+static func _parse_concrete_apron_spans(sector_data: Dictionary, ed: Dictionary, sts: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var eid: String = str(ed.get("id", "")).strip_edges(); var elen: float = float(ed.get("length_m", float(sts[sts.size() - 1]["s_local"])))
+	var eg0: float = float(ed.get("s_global_start", float(sts[0].get("s_global", sector_data.get("s_start_m", 0.0)))))
+	for src_pair: Array in [["mountain_pass_spans", false], ["concrete_hairpin_spans", true]]:
+		var raw: Variant = sector_data.get(str(src_pair[0]), [])
+		if not (raw is Array): continue
+		var is_dedicated: bool = bool(src_pair[1])
+		for sv: Variant in (raw as Array):
+			if not (sv is Dictionary): continue
+			var sd: Dictionary = sv as Dictionary; var seid: String = str(sd.get("edge_id", "")).strip_edges()
+			if not seid.is_empty() and seid != eid: continue
+			if is_dedicated:
+				if not bool(sd.get("enabled", true)): continue
+			elif not _span_wants_concrete_apron(sd): continue
+			var s0: float = float(sd.get("s_start_m", sd.get("s_start", 0.0))); var s1: float = float(sd.get("s_end_m", sd.get("s_end", elen)))
+			if s1 > elen + 1.0 and eg0 > 0.0 and s0 >= eg0 - 1.0: s0 -= eg0; s1 -= eg0
+			if s1 <= s0: continue
+			var ca_v: Variant = sd.get("concrete_apron", null)
+			var ca_d: Dictionary = ca_v as Dictionary if ca_v is Dictionary else {}
+			var raw_side: Variant = ca_d.get("side", sd.get("apron_side", sd.get("side", ca_v if ca_v is String else "full")))
+			var t_sign: int = _compute_span_turn_sign(sts, s0, s1) if (raw_side is String and (str(raw_side).strip_edges().to_lower() == "inner" or str(raw_side).strip_edges().to_lower() == "outer")) else 0
+			var side_mode: String = _normalize_apron_side(raw_side, t_sign)
+			var w_m: float = maxf(0.0, float(ca_d.get("width_m", sd.get("apron_width_m", sd.get("width_m", 0.0)))))
+			var inset_m: float = clampf(float(ca_d.get("inset_m", sd.get("apron_inset_m", sd.get("inset_m", CONCRETE_APRON_INSET_M)))), 0.0, 1.0)
+			var lift_m: float = clampf(float(ca_d.get("lift_m", sd.get("apron_lift_m", CONCRETE_APRON_LIFT_M))), 0.008, 0.015)
+			out.append({"s0": s0, "s1": s1, "side_mode": side_mode, "width_m": w_m, "inset": inset_m, "lift": lift_m})
+	return out
+
+
+static func _resolve_apron_strips(hwa: float, hwb: float, sp: Dictionary) -> Array:
+	var ins: float = float(sp["inset"]); var w_req: float = float(sp["width_m"]); var sm: String = str(sp["side_mode"])
+	var lim_a: float = maxf(0.5, hwa - ins); var lim_b: float = maxf(0.5, hwb - ins)
+	if sm == "full" or (sm == "both" and w_req <= 0.1):
+		return [[-lim_a, lim_a, -lim_b, lim_b]]
+	if sm == "both":
+		if w_req >= minf(lim_a, lim_b) - 0.15: return [[-lim_a, lim_a, -lim_b, lim_b]]
+		return [[-lim_a, minf(0.0, -lim_a + w_req), -lim_b, minf(0.0, -lim_b + w_req)], [maxf(0.0, lim_a - w_req), lim_a, maxf(0.0, lim_b - w_req), lim_b]]
+	if sm == "left":
+		return [[-lim_a, minf(lim_a, -lim_a + w_req) if w_req > 0.1 else 0.0, -lim_b, minf(lim_b, -lim_b + w_req) if w_req > 0.1 else 0.0]]
+	return [[maxf(-lim_a, lim_a - w_req) if w_req > 0.1 else 0.0, lim_a, maxf(-lim_b, lim_b - w_req) if w_req > 0.1 else 0.0, lim_b]]
+
+
+static func _emit_concrete_aprons(md_c: Dictionary, sts: Array[Dictionary], apron_spans: Array[Dictionary], cnt: Dictionary) -> void:
+	for i: int in range(sts.size() - 1):
+		var a: Dictionary = sts[i]; var b: Dictionary = sts[i + 1]
+		var sa: float = float(a["s_local"]); var sb: float = float(b["s_local"]); var s_mid: float = 0.5 * (sa + sb)
+		var hit_sp: Dictionary = {}
+		for sp: Dictionary in apron_spans:
+			if s_mid >= float(sp["s0"]) - 0.05 and s_mid <= float(sp["s1"]) + 0.05: hit_sp = sp; break
+		if hit_sp.is_empty(): continue
+		var pa: Vector3 = a["pos"] as Vector3; var pb: Vector3 = b["pos"] as Vector3
+		var ra: Vector3 = a["right"] as Vector3; var rb: Vector3 = b["right"] as Vector3
+		var ua: Vector3 = a["up"] as Vector3; var ub: Vector3 = b["up"] as Vector3
+		var u_avg: Vector3 = (ua + ub).normalized(); var lift: float = float(hit_sp["lift"])
+		var hwa: float = float(a["width_m"]) * 0.5; var hwb: float = float(b["width_m"]) * 0.5
+		var va: float = sa * UV_APRON_SCALE; var vb: float = sb * UV_APRON_SCALE
+		var st_md: SurfaceTool = _get_chunk_st(md_c, _tile_key_xz(0.5 * (pa + pb)))
+		var strips: Array = _resolve_apron_strips(hwa, hwb, hit_sp)
+		var n_sub: int = 4 if (strips.size() == 1 and float((strips[0] as Array)[0]) < -0.5 and float((strips[0] as Array)[1]) > 0.5) else 2
+		for strip: Array in strips:
+			var la0: float = float(strip[0]); var la1: float = float(strip[1])
+			var lb0: float = float(strip[2]); var lb1: float = float(strip[3])
+			if maxf(la1 - la0, lb1 - lb0) < 0.15: continue
+			for k: int in range(n_sub):
+				var t0: float = float(k) / float(n_sub); var t1: float = float(k + 1) / float(n_sub)
+				var xa0: float = lerpf(la0, la1, t0); var xa1: float = lerpf(la0, la1, t1)
+				var xb0: float = lerpf(lb0, lb1, t0); var xb1: float = lerpf(lb0, lb1, t1)
+				var c0: Color = COL_APRON_EDGE if k == 0 else COL_APRON_MID
+				var c1: Color = COL_APRON_EDGE if k == n_sub - 1 else COL_APRON_MID
+				var p00: Vector3 = pa + ra * xa0 + ua * lift; var p01: Vector3 = pa + ra * xa1 + ua * lift
+				var p10: Vector3 = pb + rb * xb0 + ub * lift; var p11: Vector3 = pb + rb * xb1 + ub * lift
+				_Mesher.add_quad_oriented(
+					st_md, p00, p10, p11, p01,
+					Vector2(xa0 * UV_APRON_SCALE, va), Vector2(xb0 * UV_APRON_SCALE, vb),
+					Vector2(xb1 * UV_APRON_SCALE, vb), Vector2(xa1 * UV_APRON_SCALE, va),
+					c0, c0, c1, c1, u_avg
+				)
+				cnt["median"] = int(cnt.get("median", 0)) + 2
 
 
 static func _resolve_edge_pass_sides(sector_data: Dictionary, ed: Dictionary, eid: String) -> Variant:

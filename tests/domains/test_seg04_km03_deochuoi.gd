@@ -167,7 +167,7 @@ func _test_1_continuity_stitch_grades_zone14_survey(dc: Node, s4: Dictionary, s4
 		if not exp_txt.contains(sk): sign_ok = false
 	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
 	var boot_txt: String = FileAccess.get_file_as_string("res://scenes/BootSplash.tscn")
-	var ver_ok: bool = (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and str(dlc_d.get("base_version", "")) == "0.2.24" and str(rt01_p.get("version", "")) == "0.2.24" and str(rt01_p.get("min_base_version", "")) == "0.2.24") or (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25") and str(dlc_d.get("base_version", "")) == "0.2.25" and str(rt01_p.get("version", "")) == "0.2.25" and str(rt01_p.get("min_base_version", "")) == "0.2.25") or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26") and str(dlc_d.get("base_version", "")) == "0.2.26" and (str(rt01_p.get("version", "")) == "0.2.26" or str(rt01_p.get("version", "")) == "0.2.25") and (str(rt01_p.get("min_base_version", "")) == "0.2.26" or str(rt01_p.get("min_base_version", "")) == "0.2.25")) or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and str(dlc_d.get("base_version", "")) == "0.2.27" and str(rt01_p.get("version", "")) == "0.2.27" and str(rt01_p.get("min_base_version", "")) == "0.2.27")
+	var ver_ok: bool = (proj_ver == "0.2.24" and boot_txt.contains("v0.2.24") and str(dlc_d.get("base_version", "")) == "0.2.24" and str(rt01_p.get("version", "")) == "0.2.24" and str(rt01_p.get("min_base_version", "")) == "0.2.24") or (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25") and str(dlc_d.get("base_version", "")) == "0.2.25" and str(rt01_p.get("version", "")) == "0.2.25" and str(rt01_p.get("min_base_version", "")) == "0.2.25") or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26") and str(dlc_d.get("base_version", "")) == "0.2.26" and (str(rt01_p.get("version", "")) == "0.2.26" or str(rt01_p.get("version", "")) == "0.2.25") and (str(rt01_p.get("min_base_version", "")) == "0.2.26" or str(rt01_p.get("min_base_version", "")) == "0.2.25")) or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27") and str(dlc_d.get("base_version", "")) == "0.2.27" and str(rt01_p.get("version", "")) == "0.2.27" and str(rt01_p.get("min_base_version", "")) == "0.2.27") or (proj_ver == "0.2.28" and boot_txt.contains("v0.2.28") and str(dlc_d.get("base_version", "")) == "0.2.28" and str(rt01_p.get("version", "")) == "0.2.28" and str(rt01_p.get("min_base_version", "")) == "0.2.28")
 	var dlc_ok: bool = ver_ok and sign_ok and str(rt01_p.get("sha256", "")).length() == 64 and int(rt01_p.get("bytes", 0)) > 50000000 and int(rt01_p.get("bytes", 0)) < _GC.DLC_MAX_PACK_BYTES
 	var meta: Dictionary = dc.call("get_route_by_id", ROUTE_RT01) as Dictionary if dc != null else {}
 	var detail: Dictionary = dc.call("load_route_detail", ROUTE_RT01) as Dictionary if dc != null else {}
@@ -175,8 +175,9 @@ func _test_1_continuity_stitch_grades_zone14_survey(dc: Node, s4: Dictionary, s4
 	var sids: PackedStringArray = rg.get_sector_ids(); var zones: Dictionary = rg.get_zones_info(); var sel_cnt: int = 0
 	for zk: Variant in zones.keys():
 		if bool((zones[zk] as Dictionary).get("selectable", false)): sel_cnt += 1
+	var has_seg05: bool = sids.has("seg_05_deo_baoloc")
 	var z_dc: Dictionary = zones.get("deo_chuoi", {}) as Dictionary
-	var z14_ok: bool = sel_cnt == 14 and bool(z_dc.get("selectable", false)) and str(z_dc.get("sector_id", "")) == SEG04_ID and absf(float(z_dc.get("s_m", 0.0)) - 20820.0) <= 5.0 and int(z_dc.get("speed_limit_kmh", 0)) == 40
+	var z14_ok: bool = sel_cnt >= 14 and bool(z_dc.get("selectable", false)) and str(z_dc.get("sector_id", "")) == SEG04_ID and absf(float(z_dc.get("s_m", 0.0)) - 20820.0) <= 5.0 and int(z_dc.get("speed_limit_kmh", 0)) == 40
 	var ta2_poi_gone: bool = true; var ta2_edge_gone: bool = true; var ta2_iz_gone: bool = true; var has_ta3_edge: bool = false
 	var p_in: Vector3 = Vector3.ZERO; var p_out: Vector3 = Vector3.ZERO; var has_in: bool = false; var has_out: bool = false
 	for pv2: Variant in (detail.get("pois", []) as Array):
@@ -217,12 +218,13 @@ func _test_1_continuity_stitch_grades_zone14_survey(dc: Node, s4: Dictionary, s4
 	for sv3: Variant in (se3.get("streetview_sha256_samples", []) as Array):
 		if sv3 is Dictionary and str((sv3 as Dictionary).get("sha256", "")).length() == 64: sha3[str((sv3 as Dictionary)["sha256"])] = true
 	var sv_ok: bool = int(se1.get("streetview_captures", 0)) >= 25 and int(se2.get("streetview_captures", 0)) == 44 and int(se3.get("streetview_captures", 0)) == 36 and int(se3.get("streetview_stops", 0)) == 9 and sha3.size() == 16 and str(se3.get("side_road_survey_note", "")).length() >= 20 and absf(float((se3.get("vertical_profile_lock", {}) as Dictionary).get("max_join_dy_m", 9.0))) <= 0.001
-	var iz_ok: bool = iz_ids.has("fuel_madagui_ql20") and iz_ids.has("rest_madagui_ql20") and iz_ids.has("rest_deochuoi_summit") and iz_ids.has("turnaround_seg04_km03") and has_ta3_edge
+	var ta3_ok: bool = ((not iz_ids.has("turnaround_seg04_km03")) and (not has_ta3_edge)) if has_seg05 else (iz_ids.has("turnaround_seg04_km03") and has_ta3_edge)
+	var iz_ok: bool = iz_ids.has("fuel_madagui_ql20") and iz_ids.has("rest_madagui_ql20") and iz_ids.has("rest_deochuoi_summit") and ta3_ok
 	var neu_hits: int = _has_emoji_or_forbidden(s4_raw); rg.clear()
 	var ok: bool = (
-		dlc_ok and rg_ok and sids.size() == 5 and int(s4.get("index", -1)) == 4 and str(s4.get("stage", "")) == "v0.2.24_km03"
+		dlc_ok and rg_ok and sids.size() >= 5 and int(s4.get("index", -1)) == 4 and str(s4.get("stage", "")) == "v0.2.24_km03"
 		and float(detail.get("total_length_m", 0.0)) >= 22915.0 and float(meta.get("distance_km", 0.0)) >= 22.92 and bool(meta.get("has_mountain_pass", false))
-		and (detail.get("pois", []) as Array).size() == 57 and is_equal_approx(float(s4.get("s_start_m", 0.0)), 17520.0) and is_equal_approx(float(s4.get("s_end_m", 0.0)), 22920.0)
+		and (detail.get("pois", []) as Array).size() >= 57 and is_equal_approx(float(s4.get("s_start_m", 0.0)), 17520.0) and is_equal_approx(float(s4.get("s_end_m", 0.0)), 22920.0)
 		and stitch_ok and grade_ok and ta2_poi_gone and ta2_edge_gone and ta2_iz_gone and iz_ok and cout_ok and z14_ok and sv_ok
 		and neu_hits == 0 and str(s4.get("far_ring_band", "")) == "forest" and (s4.get("city_blocks", []) as Array).is_empty() and (s4.get("treeline_curtains", []) as Array).is_empty()
 	)
@@ -281,6 +283,7 @@ func _test_2_mountain_pass_mesher_rumbles_pokes_clearance(s4: Dictionary, scan4:
 				if not rh.is_empty() and (rh["position"] as Vector3).y > pt.y + 0.16: pokes += 1
 		for eid: String in ["sr_deochuoi_escape_ramp", "sr_deochuoi_summit_rest", "km03_seg04_turnaround_loop"]:
 			var elen: float = float(rg.call("get_edge_length", eid))
+			if elen <= 0.1: continue
 			var step_m: float = 1.0 if eid == "sr_deochuoi_escape_ramp" else (elen / 8.0)
 			var prev_hy: float = NAN; var sq_e: float = 0.0
 			while sq_e <= elen + 0.05:
@@ -385,7 +388,7 @@ func _test_4_highland_mist_and_shader_prewarmer(main_inst: Node, env_l: Node, bu
 	var night_ok: bool = n_sh_off and nl.x == 0 and (day_fill == null or day_fill.light_energy <= 0.001) and nl.y <= 2 and nl.z <= 1
 	env_l.call("set_time_preset", _GC.TimePreset.DAY); bus_ctrl.call("set_headlights", false); bus_ctrl.call("set_high_beam", false); bus_ctrl.call("set_cabin_light_mode", _GC.CabinLightMode.OFF)
 	var mist_ok: bool = f_low == 0.0 and f_130 == 0.0 and f_mid > 0.35 and f_mid < 0.70 and f_hi >= 0.95 and fog_hi > fog_low and no_vol_fog and mir_no_fog
-	# ShaderPrewarmer 85/85 (AUDIT-V0223-P2-02)
+	# ShaderPrewarmer 86/86 (AUDIT-V0223-P2-02 + v0.2.28 vn_valley_mist)
 	var pw: RefCounted = _Prewarmer.new()
 	pw.call("build_catalog", false)
 	var pw_total: int = int(pw.call("get_total_count"))
@@ -395,7 +398,7 @@ func _test_4_highland_mist_and_shader_prewarmer(main_inst: Node, env_l: Node, bu
 		await process_frame
 	var pw_warmed: int = int(pw.call("get_warmed_count"))
 	pw.call("release"); pw = null
-	var pw_ok: bool = pw_total == 85 and pw_warmed == 85
+	var pw_ok: bool = pw_total == 86 and pw_warmed == 86
 	return [mist_ok and night_ok and pw_ok, "mist=%s(low=%.2f,130=%.2f,mid=%.2f,hi=%.2f,fog=%.5f->%.5f,novol=%s,mir=%s) night=%s(sh=%s,mir=%d,lmp=%d,sp=%d) pw=%d/%d" % [
 		str(mist_ok), f_low, f_130, f_mid, f_hi, fog_low, fog_hi, str(no_vol_fog), str(mir_no_fog), str(night_ok), str(n_sh_off), nl.x, nl.y, nl.z, pw_warmed, pw_total]]
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.27",
+  "base_version": "0.2.28",
   "asset_only": true,
   "size_thresholds_mb": {
     "green_max": 100,
@@ -16,14 +16,14 @@
     {
       "id": "pack_rt01_saigon_dalat",
       "kind": "route",
-      "version": "0.2.27",
-      "min_base_version": "0.2.27",
-      "bytes": 83185748,
-      "sha256": "c64a52bd61bea459a21927478096c6c0257ef01b720a1e0ecf2b3d1308d890a1",
-      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.27/pack_rt01_saigon_dalat.pck",
+      "version": "0.2.28",
+      "min_base_version": "0.2.28",
+      "bytes": 88854632,
+      "sha256": "6d6fa13b0f8a335d01072256c94861043811ceeb0fa2e4f98fb8fc9d9f4fcb97",
+      "url_stage_a": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.28/pack_rt01_saigon_dalat.pck",
       "url_stage_b": "",
-      "title_vi": "Tuyến Thật TP.HCM - Dầu Giây - Tân Phú - Madagui - Đèo Chuối (22.92 km)",
-      "title_en": "Real-World HCMC - Dau Giay - Tan Phu - Madagui - Chuoi Pass (22.92 km)",
+      "title_vi": "Tuyến Thật TP.HCM - Dầu Giây - Madagui - Đèo Chuối - Đèo Bảo Lộc (24.58 km)",
+      "title_en": "Real-World HCMC - Dau Giay - Madagui - Deo Chuoi - Deo Bao Loc (24.58 km)",
       "depends_on": []
     }
   ]

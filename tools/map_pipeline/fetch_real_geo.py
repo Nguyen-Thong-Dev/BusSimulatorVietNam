@@ -308,6 +308,27 @@ SEGMENT_PRESETS: dict[str, dict[str, Any]] = {
         "dem_zoom": 14,
         "vista_margin_deg": 0.020,
     },
+    "seg_05_deo_baoloc_km01": {
+        "title": "Seg 05 Km 01: QL.20 TT. Da M'ri -> Cau Da M'Re -> Chan Deo Bao Loc (s=22920..24500m)",
+        "route_id": "rt01_saigon_dalat",
+        "bbox": [11.4145, 107.6700, 11.4335, 107.6960],
+        # Same route origin as seg_01..seg_04 for world-space catalog consistency
+        "origin_lat": 10.8794,
+        "origin_lon": 106.8143,
+        "connector_in": {
+            "node_id": "n_ml_22920",
+            "s_m": 22920.0,
+            "pos": [11992.345, 235.5, -16922.212],
+            "yaw_rad": -0.676,
+        },
+        # Real-world QL.20 trace: TT. Da M'ri Fuel & town strip (11.41916, 107.67601) -> Cau Da M'Re (11.42426, 107.68402) -> Chan Deo Bao Loc climb entry (11.42656, 107.69102) (~1.87 km)
+        "trace_start": [11.41916, 107.67601],
+        "trace_end": [11.42656, 107.69102],
+        "river_water_y_m": 218.0,
+        "bridge_clearance_m": 9.5,
+        "dem_zoom": 14,
+        "vista_margin_deg": 0.025,
+    },
 }
 
 # Backward-compatible alias for earlier v0.2.6 pilot preset name

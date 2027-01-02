@@ -169,7 +169,7 @@ func _audit_check_2_shader_bridge_line_guards() -> Array:
 	var rb_txt: String = FileAccess.get_file_as_string("res://world/map/RiverBridgeBuilder.gd")
 	var boot_txt: String = FileAccess.get_file_as_string("res://scenes/BootSplash.tscn")
 	var proj_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	var ver_ok: bool = (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25")) or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26")) or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27"))
+	var ver_ok: bool = (proj_ver == "0.2.25" and boot_txt.contains("v0.2.25")) or (proj_ver == "0.2.26" and boot_txt.contains("v0.2.26")) or (proj_ver == "0.2.28" and boot_txt.contains("v0.2.28")) or (proj_ver == "0.2.27" and boot_txt.contains("v0.2.27"))
 	var hash4_ok: bool = sh4_txt.contains("mod(p, 2048.0)") and sh4_txt.contains("0.1031")
 	var hash3_ok: bool = sh3_txt.contains("mod(p, 2048.0)") and sh3_txt.contains("0.1031")
 	var aerial_ok: bool = hz_txt.contains("aerial_elev")

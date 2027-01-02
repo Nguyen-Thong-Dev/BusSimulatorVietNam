@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.27 42nd suite).
+# Strict canonical order for all domain + audit suites (including v0.2.28 43rd suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -70,6 +70,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
+    "tests/domains/test_seg05_km01_baoloc_foot.gd",
 )
 
 SUITE_LABELS = {
@@ -115,6 +116,7 @@ SUITE_LABELS = {
     "tests/domains/test_seg04_km03_deochuoi.gd": "Domain: v0.2.24 BSVN-044 seg_04_tanphu_madagui Km 03 Deo Chuoi Mountain Pass (22.92 km)",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd": "Domain: v0.2.25 BSVN-045 seg_01-seg_02b ADR-0008 Rev 6.6 Realism Overhaul (0.00-13.00 km)",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd": "Domain: v0.2.27 BSVN-046 SA_01..03 Universal Ground-Snap, Zero-Clip & 3-Layer Depth Overhaul",
+    "tests/domains/test_seg05_km01_baoloc_foot.gd": "Domain: v0.2.28 BSVN-047 seg_05_deo_baoloc Km 01 TT. Da M'ri -> Cau Da M'Re -> Chan Deo Bao Loc (24.58 km)",
 }
 
 MAP_SCALING_SUITES = (
@@ -141,6 +143,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
+    "tests/domains/test_seg05_km01_baoloc_foot.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -200,6 +203,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
+    "tests/domains/test_seg05_km01_baoloc_foot.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

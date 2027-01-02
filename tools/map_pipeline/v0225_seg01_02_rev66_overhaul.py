@@ -51,7 +51,19 @@ from corridor_kit import (  # noqa: E402
     segment_intersects_poly_xz,
     wrap_pi,
 )
-import v0215_rev64_overhaul as v0215  # noqa: E402
+from corridor_kit.asset_bounds import (  # noqa: E402
+    ALL_PARKED_VEHICLES,
+    BASE_CATALOG_PATH,
+    FALLBACK_VEHICLE_AABBS,
+    TOWER_CRANE_MAST_AABB,
+    get_asset_type,
+    glb_true_max_y,
+    godot_obb_xz,
+    item_xz_yaw_scale,
+    load_catalog_true_aabbs,
+    make_dem_sampler,
+    set_asset_type,
+)
 import v0218_pole_wire_overhaul as v0218  # noqa: E402
 
 V0225_TAG = "v0225_rev66"
@@ -186,61 +198,21 @@ def _load_glb_tris() -> dict[str, int]:
     return out
 
 
-def _glb_true_max_y(path: str) -> float | None:
-    """Walk glTF 2.0 node transforms to compute exact local max_y (true roof height)."""
-    try:
-        with open(path, "rb") as f:
-            hdr = f.read(20)
-            if len(hdr) < 20 or hdr[:4] != b"glTF":
-                return None
-            g = json.loads(f.read(struct.unpack("<I", hdr[12:16])[0]).decode("utf-8"))
-    except Exception:
-        return None
-    nodes, meshes, accs = g.get("nodes", ()), g.get("meshes", ()), g.get("accessors", ())
-    ys: list[float] = []
-    ident = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
-
-    def _visit(nid: int, pmat: list[list[float]]) -> None:
-        if nid < 0 or nid >= len(nodes):
-            return
-        nd = nodes[nid]
-        wmat = v0215._mat4_mul(pmat, v0215._node_local_mat4(nd))
-        if "mesh" in nd and 0 <= int(nd["mesh"]) < len(meshes):
-            for prim in meshes[int(nd["mesh"])].get("primitives", ()):
-                pi = (prim.get("attributes") or {}).get("POSITION")
-                if pi is not None and 0 <= int(pi) < len(accs):
-                    acc = accs[int(pi)]
-                    if "min" in acc and "max" in acc:
-                        mn, mx = acc["min"], acc["max"]
-                        for cx in (float(mn[0]), float(mx[0])):
-                            for cy in (float(mn[1]), float(mx[1])):
-                                for cz in (float(mn[2]), float(mx[2])):
-                                    _, wy, _ = v0215._mat4_transform_pt(wmat, cx, cy, cz)
-                                    ys.append(wy)
-        for ch in nd.get("children", ()):
-            _visit(int(ch), wmat)
-
-    scenes = g.get("scenes", ())
-    roots = scenes[int(g.get("scene", 0))].get("nodes", ()) if scenes else range(len(nodes))
-    for rn in roots:
-        _visit(int(rn), ident)
-    return round(max(ys), 3) if ys else None
-
-
 def _load_glb_max_y() -> dict[str, float]:
     out: dict[str, float] = {}
     cache: dict[str, float] = {}
-    for cp in (v0215.BASE_CATALOG_PATH, CATALOG_PATH):
+    for cp in (BASE_CATALOG_PATH, CATALOG_PATH):
         if not os.path.isfile(cp):
             continue
-        cat = json.load(open(cp, "r", encoding="utf-8")).get("asset_catalog") or {}
+        with open(cp, "r", encoding="utf-8") as f:
+            cat = json.load(f).get("asset_catalog") or {}
         for aid, res_p in cat.items():
             absp = os.path.join(REPO_ROOT, *str(res_p).replace("res://", "").split("/"))
             if absp in cache:
                 out[aid] = cache[absp]
                 continue
             if os.path.isfile(absp):
-                my = _glb_true_max_y(absp)
+                my = glb_true_max_y(absp)
                 if my is not None:
                     cache[absp] = my
                     out[aid] = my
@@ -250,7 +222,7 @@ def _load_glb_max_y() -> dict[str, float]:
 def _is_frozen_prop(item: Any) -> bool:
     if not isinstance(item, dict):
         return False
-    at = v0215._get_asset_type(item).lower()
+    at = get_asset_type(item).lower()
     return any(k in at for k in FROZEN_PROP_KW)
 
 
@@ -327,7 +299,7 @@ class SectorContext:
         self.cor = CorridorFrame.from_control_points(float(sector["s_start_m"]), ml_cps, lambda _s: 10.0)
         self.road_drv = RoadClearanceIndex(edges, [], aprons)
         self.road_full = RoadClearanceIndex(edges, scenic, aprons)
-        self.dem_y, self.dem_bbox = v0215._make_dem_sampler(sector["dem_heightfield"])
+        self.dem_y, self.dem_bbox = make_dem_sampler(sector["dem_heightfield"])
         self.all_lots = _extract_poly_bboxes(sector.get("paved_lots") or [])
         self.flat_lots = _extract_poly_bboxes(
             sector.get("paved_lots") or [], lambda lt: bool(lt.get("flat_terrace", False)) or lt.get("kind") == "port_quay"
@@ -353,8 +325,8 @@ class SectorContext:
         for h in sector.get("hero_placements") or ():
             if not isinstance(h, dict) or not h.get("pos"):
                 continue
-            at = v0215._get_asset_type(h)
-            x, z, yaw, sx, sz = v0215._item_xz_yaw_scale(h)
+            at = get_asset_type(h)
+            x, z, yaw, sx, sz = item_xz_yaw_scale(h)
             rad = float(h.get("pad_radius_m", 0.0))
             if rad > 1.0:
                 self.hero_pads.append((x, z, rad))
@@ -362,7 +334,7 @@ class SectorContext:
                 continue
             bb = aabbs.get(at)
             if bb is not None:
-                self.hero_obbs.append((x, z, v0215.godot_obb_xz(x, z, bb, yaw, sx, sz)))
+                self.hero_obbs.append((x, z, godot_obb_xz(x, z, bb, yaw, sx, sz)))
 
         # Utility poles, lamps, HV pylons, non-HV overhead wire spans, parked vehicles, tower crane masts
         self.poles: list[tuple[float, float, list[tuple[float, float]]]] = []
@@ -372,19 +344,19 @@ class SectorContext:
         for pr in sector.get("props") or ():
             if not isinstance(pr, dict) or not pr.get("pos"):
                 continue
-            at = v0215._get_asset_type(pr)
-            x, z, yaw, sx, sz = v0215._item_xz_yaw_scale(pr)
+            at = get_asset_type(pr)
+            x, z, yaw, sx, sz = item_xz_yaw_scale(pr)
             if v0218._is_utility_pole(pr):
                 self.poles.append((x, z, obb_corners_xz(x, z, 0.70, 0.70, 0.0)))
             if v0218._is_streetlamp(pr):
                 self.lamps.append((x, z))
             if v0218._is_hv_pylon(pr):
                 self.hv_pylons.append((x, float(pr["pos"][1]), z))
-            if at in v0215.ALL_PARKED_VEHICLES:
-                bb = aabbs.get(at, v0215.FALLBACK_VEHICLE_AABBS.get(at, (-1.2, 1.2, -2.5, 2.5)))
-                self.veh_obbs.append((x, z, v0215.godot_obb_xz(x, z, bb, yaw, sx, sz), 0.55))
+            if at in ALL_PARKED_VEHICLES:
+                bb = aabbs.get(at, FALLBACK_VEHICLE_AABBS.get(at, (-1.2, 1.2, -2.5, 2.5)))
+                self.veh_obbs.append((x, z, godot_obb_xz(x, z, bb, yaw, sx, sz), 0.55))
             elif at == "prop_vn_tower_crane":
-                self.veh_obbs.append((x, z, v0215.godot_obb_xz(x, z, v0215.TOWER_CRANE_MAST_AABB, yaw, 1.0, 1.0), 2.2))
+                self.veh_obbs.append((x, z, godot_obb_xz(x, z, TOWER_CRANE_MAST_AABB, yaw, 1.0, 1.0), 2.2))
 
         self.wire_segs: list[tuple[float, float, float, float]] = []
         for w in sector.get("overhead_wires") or ():
@@ -419,7 +391,7 @@ class SectorContext:
         pts: list[tuple[float, float]] = []
         for src in (self.sector.get("foliage") or (), extra_fol):
             for f in src:
-                if isinstance(f, dict) and v0215._get_asset_type(f).startswith("tree_") and isinstance(f.get("pos"), (list, tuple)) and len(f["pos"]) >= 3:
+                if isinstance(f, dict) and get_asset_type(f).startswith("tree_") and isinstance(f.get("pos"), (list, tuple)) and len(f["pos"]) >= 3:
                     pts.append((float(f["pos"][0]), float(f["pos"][2])))
         self.tree_pts = pts
 
@@ -428,12 +400,12 @@ class SectorContext:
         for idx, b in enumerate(self.sector.get("buildings") or ()):
             if not isinstance(b, dict) or not b.get("pos"):
                 continue
-            at = v0215._get_asset_type(b)
+            at = get_asset_type(b)
             bb = self.aabbs.get(at)
             if bb is None:
                 continue
-            x, z, yaw, sx, sz = v0215._item_xz_yaw_scale(b)
-            self.bldg_obbs[idx] = (x, z, v0215.godot_obb_xz(x, z, bb, yaw, sx, sz))
+            x, z, yaw, sx, sz = item_xz_yaw_scale(b)
+            self.bldg_obbs[idx] = (x, z, godot_obb_xz(x, z, bb, yaw, sx, sz))
 
     def in_dem(self, x: float, z: float, pad: float = 22.0) -> bool:
         b = self.dem_bbox
@@ -472,7 +444,7 @@ class SectorContext:
         bb = self.aabbs.get(asset)
         if bb is None:
             return None
-        obb = v0215.godot_obb_xz(x, z, bb, yaw, sx, sz)
+        obb = godot_obb_xz(x, z, bb, yaw, sx, sz)
         spts = _obb_samples(obb, x, z)
         for px, pz in spts:
             if self.seg01_intrudes_out(px, pz, False):
@@ -522,8 +494,8 @@ class SectorContext:
         bb = self.aabbs.get(asset, (-1.5, 1.5, -1.5, 1.5))
         is_carpet = (asset == "forest_vn_macro_jungle_carpet")
         sf = 0.62 if is_carpet else (0.85 if asset.startswith("forest_") else 1.0)
-        obb = v0215.godot_obb_xz(x, z, bb, yaw, sc * sf, sc * sf)
-        full_obb = v0215.godot_obb_xz(x, z, bb, yaw, sc, sc)
+        obb = godot_obb_xz(x, z, bb, yaw, sc * sf, sc * sf)
+        full_obb = godot_obb_xz(x, z, bb, yaw, sc, sc)
         spts = _obb_samples(obb, x, z)
         lot_pts = _obb_samples(full_obb, x, z) if not asset.startswith("forest_") else spts
         for px, pz in spts:
@@ -568,7 +540,7 @@ class SectorContext:
         if any(math.hypot(x - px, z - pz) < min_prop_gap for px, pz in existing_props):
             return False
         bb = self.aabbs.get(asset, (-1.6, 1.6, -0.8, 0.8))
-        obb = v0215.godot_obb_xz(x, z, bb, yaw, sc, sc)
+        obb = godot_obb_xz(x, z, bb, yaw, sc, sc)
         spts = [(x, z), *obb]
         for px, pz in spts:
             if self.seg01_intrudes_out(px, pz, True):
@@ -694,7 +666,7 @@ def _scatter_street_props(
         (float(p["pos"][0]), float(p["pos"][2]))
         for p in (ctx.sector.get("props") or ())
         if isinstance(p, dict) and isinstance(p.get("pos"), (list, tuple)) and len(p["pos"]) >= 3
-        and any(k in v0215._get_asset_type(p) for k in ("signboard", "awning_stall", "clutter_pots", "b40_fence", "cafe_set"))
+        and any(k in get_asset_type(p) for k in ("signboard", "awning_stall", "clutter_pots", "b40_fence", "cafe_set"))
     ]
     counts: dict[str, int] = {k: 0 for k in targets}
     asset_order = [k for k, v in targets.items() if v > 0]
@@ -706,7 +678,7 @@ def _scatter_street_props(
     for b in ctx.sector.get("buildings") or ():
         if not isinstance(b, dict) or not b.get("pos") or int(b.get("belt", 1)) != 1:
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if not any(k in at for k in ("shophouse", "showroom", "townhouse", "eatery", "cafe", "commercial", "kcn_rev66", "terrace", "bon_nuoc")):
             continue
         sm, lm = ctx.cor.to_slat(float(b["pos"][0]), float(b["pos"][2]))
@@ -855,7 +827,7 @@ def _collect_existing_fol_pts(sector: dict[str, Any]) -> list[tuple[float, float
     for f in sector.get("foliage") or ():
         if not isinstance(f, dict) or not f.get("pos"):
             continue
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         rad = 6.5 if at.startswith("forest_") else (2.5 if at.startswith("tree_") else 1.8)
         pts.append((float(f["pos"][0]), float(f["pos"][2]), rad))
     return pts
@@ -870,7 +842,7 @@ def _sync_rooftop_ac_props(
     kept: list[dict[str, Any]] = []
     bldgs = sector.get("buildings") or []
     for pr in sector.get("props") or ():
-        if not (isinstance(pr, dict) and v0215._get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos")):
+        if not (isinstance(pr, dict) and get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos")):
             kept.append(pr)
             continue
         px, py, pz = float(pr["pos"][0]), float(pr["pos"][1]), float(pr["pos"][2])
@@ -883,7 +855,7 @@ def _sync_rooftop_ac_props(
         if supp_b is None:
             removed += 1
             continue
-        bat = v0215._get_asset_type(supp_b)
+        bat = get_asset_type(supp_b)
         if bat in NO_ROOFTOP_AC_BUILDINGS:
             removed += 1
             continue
@@ -906,19 +878,19 @@ def _clear_trees_from_buildings(sector: dict[str, Any], ctx: SectorContext) -> t
     kept: list[dict[str, Any]] = []
     # Track seg_02 Suite 24 required toe3 tree counts so we never drop below >= 2 each
     toe3_counts = collections.Counter(
-        v0215._get_asset_type(f) for f in (sector.get("foliage") or ()) if isinstance(f, dict)
+        get_asset_type(f) for f in (sector.get("foliage") or ()) if isinstance(f, dict)
     )
     stall_pts = [
         (float(p["pos"][0]), float(p["pos"][2]))
         for p in (sector.get("props") or ())
-        if isinstance(p, dict) and v0215._get_asset_type(p) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster")
+        if isinstance(p, dict) and get_asset_type(p) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster")
         and isinstance(p.get("pos"), (list, tuple)) and len(p["pos"]) >= 3
     ]
     for f in sector.get("foliage") or ():
-        if not (isinstance(f, dict) and v0215._get_asset_type(f).startswith("tree_") and f.get("pos")):
+        if not (isinstance(f, dict) and get_asset_type(f).startswith("tree_") and f.get("pos")):
             kept.append(f)
             continue
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         fx, fz = float(f["pos"][0]), float(f["pos"][2])
         pbox = [(fx - 0.4, fz - 0.4), (fx + 0.4, fz - 0.4), (fx + 0.4, fz + 0.4), (fx - 0.4, fz + 0.4)]
         clips = any(
@@ -990,15 +962,15 @@ def _clear_stalls_from_trees(sector: dict[str, Any], ctx: SectorContext) -> tupl
     other_props = [
         (float(p["pos"][0]), float(p["pos"][2]))
         for p in (sector.get("props") or ())
-        if isinstance(p, dict) and v0215._get_asset_type(p) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster")
+        if isinstance(p, dict) and get_asset_type(p) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster")
         and isinstance(p.get("pos"), (list, tuple)) and len(p["pos"]) >= 3
     ]
     for pr in sector.get("props") or ():
-        if not (isinstance(pr, dict) and v0215._get_asset_type(pr) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster") and pr.get("pos")):
+        if not (isinstance(pr, dict) and get_asset_type(pr) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster") and pr.get("pos")):
             kept.append(pr)
             continue
-        at = v0215._get_asset_type(pr)
-        px, pz, pyaw, sc, _ = v0215._item_xz_yaw_scale(pr)
+        at = get_asset_type(pr)
+        px, pz, pyaw, sc, _ = item_xz_yaw_scale(pr)
         too_close = any(abs(px - tx) < 3.2 and abs(pz - tz) < 3.2 and math.hypot(px - tx, pz - tz) < 3.2 for tx, tz in ctx.tree_pts)
         if not too_close:
             kept.append(pr)
@@ -1026,12 +998,12 @@ def _clear_stalls_from_trees(sector: dict[str, Any], ctx: SectorContext) -> tupl
 
 def _calc_km01_tris(sector: dict[str, Any], tris_map: dict[str, int]) -> tuple[int, int]:
     bt = sum(
-        tris_map.get(v0215._get_asset_type(b), 0)
+        tris_map.get(get_asset_type(b), 0)
         for b in (sector.get("buildings") or ())
         if isinstance(b, dict) and float(b.get("s_m", 9999.0)) < 1250.0
     )
     ft = sum(
-        tris_map.get(v0215._get_asset_type(f), 0)
+        tris_map.get(get_asset_type(f), 0)
         for f in (sector.get("foliage") or ())
         if isinstance(f, dict) and float(f.get("s_m", 9999.0)) < 1250.0
     )
@@ -1040,12 +1012,12 @@ def _calc_km01_tris(sector: dict[str, Any], tris_map: dict[str, int]) -> tuple[i
 
 def _calc_s_band_tris(sector: dict[str, Any], tris_map: dict[str, int], s0: float, s1: float) -> tuple[int, int]:
     bt = sum(
-        tris_map.get(v0215._get_asset_type(b), 0)
+        tris_map.get(get_asset_type(b), 0)
         for b in (sector.get("buildings") or ())
         if isinstance(b, dict) and s0 <= float(b.get("s_m", -1.0)) <= s1
     )
     ft = sum(
-        tris_map.get(v0215._get_asset_type(f), 0)
+        tris_map.get(get_asset_type(f), 0)
         for f in (sector.get("foliage") or ())
         if isinstance(f, dict) and s0 <= float(f.get("s_m", -1.0)) <= s1
     )
@@ -1081,7 +1053,7 @@ def overhaul_seg01(
         if not isinstance(pr, dict) or not pr.get("pos"):
             kept_s1_props.append(pr)
             continue
-        pat = v0215._get_asset_type(pr)
+        pat = get_asset_type(pr)
         px, pz = float(pr["pos"][0]), float(pr["pos"][2])
         if pat in ("prop_vn_motorbike_row", "prop_vn_parking_suv_pickup", "prop_vn_parking_car_sedan", "prop_vn_port_trailer_convoy", "prop_vn_parked_container_tractor", "prop_vn_reach_stacker_port") and any(
             math.hypot(px - rx, pz - rz) < 0.6 for rx, rz in SEG01_REDUNDANT_VEH_XZ
@@ -1126,10 +1098,10 @@ def overhaul_seg01(
             continue
         dy_c = float(ctx.dem_y(x, z))
         if y > dy_c + 0.10:
-            at = v0215._get_asset_type(b)
+            at = get_asset_type(b)
             bb = aabbs.get(at, (-6.0, 6.0, -5.0, 5.0))
-            _, _, yw, sx, sz = v0215._item_xz_yaw_scale(b)
-            obb = v0215.godot_obb_xz(x, z, bb, yw, sx, sz)
+            _, _, yw, sx, sz = item_xz_yaw_scale(b)
+            obb = godot_obb_xz(x, z, bb, yw, sx, sz)
             b["pos"][1] = ctx.seat_y(x, z, obb, belt=2)
             p2_seated_cnt += 1
 
@@ -1142,7 +1114,7 @@ def overhaul_seg01(
     for idx, b in enumerate(bldgs):
         if not isinstance(b, dict) or not b.get("pos") or int(b.get("belt", 1)) != 2:
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         x, z = float(b["pos"][0]), float(b["pos"][2])
         sm, lm = ctx.cor.to_slat(x, z)
         if at in ("kit_vn_alley_shophouse_row_a", "kit_vn_alley_shophouse_row_b"):
@@ -1157,10 +1129,10 @@ def overhaul_seg01(
                     k1_trimmed += 1
                 else:
                     # Compact 412-tri Belt-2 neighborhood block (saves -554..-580 tris each!)
-                    _, _, yw, _, _ = v0215._item_xz_yaw_scale(b)
+                    _, _, yw, _, _ = item_xz_yaw_scale(b)
                     obb = ctx.can_place_building(x, z, yw, "kit_vn_belt2_neighborhood_block", 0.85, 0.85, ignore_ids=merged_del | {idx}, min_road=2.0, min_sw=0.0, check_all_lots=False, pad_bldg=0.10)
                     if obb is not None:
-                        v0215._set_asset_type(b, "kit_vn_belt2_neighborhood_block")
+                        set_asset_type(b, "kit_vn_belt2_neighborhood_block")
                         b["scale"] = [0.85, 1.0, 0.85]
                         ctx.bldg_obbs[idx] = (x, z, obb)
                         ba_b2_downgraded += 1
@@ -1197,10 +1169,10 @@ def overhaul_seg01(
     for idx, b in enumerate(bldgs):
         if idx in merged_del or not isinstance(b, dict) or not b.get("pos") or int(b.get("belt", 1)) > 2:
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at not in ("kit_vn_shophouse_row_3u_a", "kit_vn_shophouse_row_3u_b"):
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, _ = ctx.cor.to_slat(x, z)
         if not (520.0 <= sm <= 5180.0):
             continue
@@ -1221,7 +1193,7 @@ def overhaul_seg01(
         for tgt in cands:
             obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids=merged_del | {idx}, min_road=2.0, min_sw=0.2, check_all_lots=False, pad_bldg=0.10)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = _make_tint_arch(x, z, tgt)
                 b["use_detail_normal"] = True
@@ -1234,10 +1206,10 @@ def overhaul_seg01(
     for idx, b in enumerate(bldgs):
         if idx in merged_del or not isinstance(b, dict) or not b.get("pos") or int(b.get("belt", 1)) != 1:
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at != "kit_vn_townhouse_b":
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, _ = ctx.cor.to_slat(x, z)
         if not (450.0 <= sm <= 1050.0) or math.hypot(x - SEG01_CLOSEUP_SHOP_XZ[0], z - SEG01_CLOSEUP_SHOP_XZ[1]) < 18.0:
             continue
@@ -1251,7 +1223,7 @@ def overhaul_seg01(
             for sc_try in (1.0, 0.90, 0.80):
                 obb = ctx.can_place_building(x, z, yw, tgt, sc_try, sc_try, ignore_ids=merged_del | {idx}, min_road=2.0, min_sw=0.2, check_all_lots=False, pad_bldg=0.05)
                 if obb is not None:
-                    v0215._set_asset_type(b, tgt)
+                    set_asset_type(b, tgt)
                     b["scale"] = [sc_try, 1.0, sc_try]
                     b["tint_rgb"] = _make_tint_arch(x, z, tgt)
                     b["use_detail_normal"] = True
@@ -1270,10 +1242,10 @@ def overhaul_seg01(
         for idx, b in enumerate(bldgs):
             if idx in merged_del or not isinstance(b, dict) or not b.get("pos") or int(b.get("belt", 1)) != 1:
                 continue
-            at = v0215._get_asset_type(b)
+            at = get_asset_type(b)
             if at not in narrow_src:
                 continue
-            x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+            x, z, yw, _, _ = item_xz_yaw_scale(b)
             sm, lm = ctx.cor.to_slat(x, z)
             if sm >= 1230.0 or math.hypot(x - SEG01_CLOSEUP_SHOP_XZ[0], z - SEG01_CLOSEUP_SHOP_XZ[1]) < 18.0:
                 continue
@@ -1307,7 +1279,7 @@ def overhaul_seg01(
             t_asset = pref[_shash("seg01_k1_tgt", mx, mz) % len(pref)]
             obb = ctx.can_place_building(mx, mz, myaw, t_asset, 1.0, 1.0, ignore_ids=merged_del | {i0, i1}, min_road=2.2, min_sw=0.4, check_all_lots=False, pad_bldg=0.25)
             if obb is not None:
-                v0215._set_asset_type(bldgs[i0], t_asset)
+                set_asset_type(bldgs[i0], t_asset)
                 bldgs[i0]["pos"] = [r2(mx), ctx.seat_y(mx, mz, obb, belt=1), r2(mz)]
                 bldgs[i0]["yaw_rad"] = myaw
                 bldgs[i0]["s_m"] = r2(ms)
@@ -1337,8 +1309,8 @@ def overhaul_seg01(
     for idx, b in enumerate(bldgs):
         if idx in merged_del or not isinstance(b, dict) or not b.get("pos"):
             continue
-        at = v0215._get_asset_type(b)
-        x, z, yw, sx, sz = v0215._item_xz_yaw_scale(b)
+        at = get_asset_type(b)
+        x, z, yw, sx, sz = item_xz_yaw_scale(b)
         sm, lm = ctx.cor.to_slat(x, z)
         belt = int(b.get("belt", 1))
         side = 1 if lm >= 0.0 else -1
@@ -1374,7 +1346,7 @@ def overhaul_seg01(
             cand_yaw = yw
             obb = ctx.can_place_building(x, z, cand_yaw, tgt, 1.0, 1.0, ignore_ids=merged_del | {idx}, min_road=2.2, min_sw=0.4 if belt == 1 else 0.0, check_all_lots=False, pad_bldg=0.18 if belt == 1 else 0.30)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = tint
                 b["use_detail_normal"] = True
@@ -1396,7 +1368,7 @@ def overhaul_seg01(
         if not isinstance(f, dict) or not f.get("pos"):
             kept_s1_fol.append(f)
             continue
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         x, z = float(f["pos"][0]), float(f["pos"][2])
         sm, lm = ctx.cor.to_slat(x, z)
         if at == "forest_vn_hill_grove" and 400.0 <= sm <= 1220.0 and abs(lm) >= 60.0 and (_shash("seg01_k1_ftrim", x, z) % 100) < 68:
@@ -1414,7 +1386,7 @@ def overhaul_seg01(
             h = _shash("seg01_carpet", x, z)
             low_poly_zone = (1220.0 <= sm <= 3550.0 and abs(lm) >= 50.0)
             if (low_poly_zone or (abs(lm) >= 56.0 and (h % 100) < 42)) and ctx.road_full.min_clearance(x, z) >= 24.0 and _pts_clear_polys([(x, z)], ctx.rivers, 16.0):
-                v0215._set_asset_type(f, "forest_vn_macro_jungle_carpet")
+                set_asset_type(f, "forest_vn_macro_jungle_carpet")
                 f["scale"] = [0.95, 0.95, 0.95]
                 s1_carpet_conv += 1
         kept_s1_fol.append(f)
@@ -1496,7 +1468,7 @@ def overhaul_seg01(
         if not isinstance(f, dict) or not f.get("pos"):
             continue
         sm, lm = ctx.cor.to_slat(float(f["pos"][0]), float(f["pos"][2]))
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         alat = abs(lm)
         if at.startswith(("forest_", "shrub_", "foliage_")) or alat >= 20.0:
             f["belt"] = 3 if alat >= 95.0 else 2
@@ -1559,7 +1531,7 @@ def overhaul_seg02(
     weed_rm = 0
     kept_fol = []
     for f in sector.get("foliage") or ():
-        if isinstance(f, dict) and v0215._get_asset_type(f) == "shrub_vn_toe3_verge_weed_c" and f.get("pos"):
+        if isinstance(f, dict) and get_asset_type(f) == "shrub_vn_toe3_verge_weed_c" and f.get("pos"):
             if not _pts_clear_polys([(float(f["pos"][0]), float(f["pos"][2]))], ctx.all_lots, 1.0):
                 weed_rm += 1
                 continue
@@ -1570,8 +1542,8 @@ def overhaul_seg02(
     del_ids: set[int] = set()
 
     # 1. Collapse ALL 13 fragmented modular shack clusters (wall_4m + roof + awning + balcony) into cohesive KCN complexes
-    wall_idxs = [i for i, b in enumerate(bldgs) if isinstance(b, dict) and v0215._get_asset_type(b) == "kit_toe3_facade_wall_4m"]
-    frag_comp_idxs = [i for i, b in enumerate(bldgs) if isinstance(b, dict) and v0215._get_asset_type(b) in FRAG_MODULAR_SET]
+    wall_idxs = [i for i, b in enumerate(bldgs) if isinstance(b, dict) and get_asset_type(b) == "kit_toe3_facade_wall_4m"]
+    frag_comp_idxs = [i for i, b in enumerate(bldgs) if isinstance(b, dict) and get_asset_type(b) in FRAG_MODULAR_SET]
     clusters: list[list[int]] = []
     seen_w: set[int] = set()
     for wi in wall_idxs:
@@ -1619,7 +1591,7 @@ def overhaul_seg02(
     wg_replaced = 0
     wg_removed = 0
     for idx, b in enumerate(bldgs):
-        if idx in del_ids or not isinstance(b, dict) or v0215._get_asset_type(b) != "kit_toe3_kcn_factory_wall_gate":
+        if idx in del_ids or not isinstance(b, dict) or get_asset_type(b) != "kit_toe3_kcn_factory_wall_gate":
             continue
         sm = float(b.get("s_m", 0.0))
         lm = float(b.get("lateral_m", 0.0))
@@ -1658,7 +1630,7 @@ def overhaul_seg02(
     # 3. Remove 22 of 28 loose kit_vn_corrugated_lot_fence (keep 6 anchored fences <= 8)
     fence_removed = 0
     for idx, b in enumerate(bldgs):
-        if idx in del_ids or not isinstance(b, dict) or v0215._get_asset_type(b) != "kit_vn_corrugated_lot_fence":
+        if idx in del_ids or not isinstance(b, dict) or get_asset_type(b) != "kit_vn_corrugated_lot_fence":
             continue
         sm = float(b.get("s_m", 0.0))
         if any(abs(sm - ks) <= 1.2 for ks in SEG02_KEEP_FENCES_S):
@@ -1672,7 +1644,7 @@ def overhaul_seg02(
         if idx in del_ids or not isinstance(b, dict) or not b.get("pos"):
             continue
         bx, bz = float(b["pos"][0]), float(b["pos"][2])
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if (at == "kit_toe3_bon_nuoc_shophouse_3f" and math.hypot(bx - SEG02_P201_CLIP_SHOP_XZ[0], bz - SEG02_P201_CLIP_SHOP_XZ[1]) < 1.0) or (
             at == "kit_vn_shophouse_1f_tin" and math.hypot(bx - SEG02_LEGACY_OV_SHACK_XZ[0], bz - SEG02_LEGACY_OV_SHACK_XZ[1]) < 1.0
         ):
@@ -1684,14 +1656,14 @@ def overhaul_seg02(
     for idx, b in enumerate(bldgs):
         if idx in del_ids or not isinstance(b, dict) or int(b.get("belt", 2)) != 1:
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at not in ("kit_vn_shophouse_row_3u_a", "kit_vn_shophouse_row_3u_b", "kit_vn_shophouse_row_4u_low"):
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         tgt = "kit_vn_ql1a_highway_showroom"
         obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids=del_ids | {idx}, min_road=2.2, min_sw=0.4, check_all_lots=False, pad_bldg=0.35)
         if obb is not None:
-            v0215._set_asset_type(b, tgt)
+            set_asset_type(b, tgt)
             b["scale"] = [1.0, 1.0, 1.0]
             b["tint_rgb"] = _make_tint_arch(x, z, f"{tgt}_{idx}")
             ctx.bldg_obbs[idx] = (x, z, obb)
@@ -1707,10 +1679,10 @@ def overhaul_seg02(
     for idx, b in enumerate(bldgs):
         if idx in del_ids or not isinstance(b, dict) or not b.get("pos"):
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at not in kcn_legacy_src:
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, lm = ctx.cor.to_slat(x, z)
         if sm >= 7820.0 and lm < -20.0:
             continue  # Handled in NW An Binh urban corner step 5 below
@@ -1728,7 +1700,7 @@ def overhaul_seg02(
         for tgt in dict.fromkeys(cands):
             obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids=del_ids | {idx}, min_road=2.2, min_sw=0.0, check_all_lots=False, pad_bldg=0.35)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = _make_tint_arch(x, z, tgt)
                 b["use_detail_normal"] = True
@@ -1755,10 +1727,10 @@ def overhaul_seg02(
     for idx, b in enumerate(bldgs):
         if idx in del_ids or not isinstance(b, dict) or not b.get("pos"):
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at not in s2_early_consolidate_map:
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, _ = ctx.cor.to_slat(x, z)
         if at in ("kit_vn_crimson_metal_hall", "kit_vn_kcn_warehouse_twin"):
             if not (5400.0 <= sm <= 5950.0):
@@ -1772,7 +1744,7 @@ def overhaul_seg02(
             for sc_try in (1.0, 0.85, 0.72, 0.60, 0.50):
                 obb = ctx.can_place_building(x, z, yw, cand_t, sc_try, sc_try, ignore_ids=del_ids | {idx}, min_road=2.0, min_sw=0.0, check_all_lots=False, pad_bldg=0.05)
                 if obb is not None:
-                    v0215._set_asset_type(b, cand_t)
+                    set_asset_type(b, cand_t)
                     b["scale"] = [sc_try, 1.0, sc_try]
                     b["tint_rgb"] = _make_tint_arch(x, z, cand_t)
                     b["use_detail_normal"] = True
@@ -1793,9 +1765,9 @@ def overhaul_seg02(
     for idx, b in enumerate(bldgs):
         if idx in del_ids or not isinstance(b, dict) or not b.get("pos"):
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, lm = ctx.cor.to_slat(x, z)
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if not (sm >= 7820.0 and lm < -20.0):
             continue
         if at in bn_map:
@@ -1807,7 +1779,7 @@ def overhaul_seg02(
         for tgt in dict.fromkeys(cands):
             obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids=del_ids | {idx}, min_road=2.0, min_sw=0.3, check_all_lots=False, pad_bldg=0.15)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = _make_tint_arch(x, z, tgt)
                 b["use_detail_normal"] = True
@@ -1833,7 +1805,7 @@ def overhaul_seg02(
     for b in sector["buildings"]:
         if not isinstance(b, dict) or not b.get("pos"):
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         sm, lm = ctx.cor.to_slat(float(b["pos"][0]), float(b["pos"][2]))
         b["s_m"], b["lateral_m"] = r2(sm), r2(lm)
         if at == "kit_toe3_kcn_factory_wall_gate" and abs(lm) >= 50.0:
@@ -1875,11 +1847,11 @@ def overhaul_seg02(
         # Strictly enforce p2_04_ok: abs(lateral_m) >= 40.0 => belt >= 2!
         if abs(lm) >= 40.0:
             f["belt"] = 3 if abs(lm) >= 95.0 else max(2, int(f.get("belt", 2)))
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         h = _shash("seg02_fol_div", x, z, at)
         if at in toe3_keep_pct and (h % 100) >= toe3_keep_pct[at]:
             nt = SHADE_TREE_POOL[h % len(SHADE_TREE_POOL)]
-            v0215._set_asset_type(f, nt)
+            set_asset_type(f, nt)
             sc = round(0.86 + ((h >> 8) % 34) * 0.01, 2)
             f["scale"] = [sc, round(clamp(sc * 1.02, 0.85, 1.22), 2), sc]
             r_c = round(0.80 + ((h >> 16) % 28) * 0.01, 2)
@@ -1889,11 +1861,11 @@ def overhaul_seg02(
             tree_div_cnt += 1
         elif at in ("forest_vn_bamboo_grove", "kit_vn_riverbank_treeline_grove") and sm <= 6300.0:
             # Consolidate 2 single-instance foliage types in s<=6300 into already-batched macro_jungle_carpet (-2..-4 DC!)
-            v0215._set_asset_type(f, "forest_vn_macro_jungle_carpet")
+            set_asset_type(f, "forest_vn_macro_jungle_carpet")
             f["scale"] = [0.95, 0.95, 0.95]
             s2_carpet_conv += 1
         elif at == "forest_vn_hill_grove" and abs(lm) >= 60.0 and (h % 100) < 35 and ctx.road_full.min_clearance(x, z) >= 22.0:
-            v0215._set_asset_type(f, "forest_vn_macro_jungle_carpet")
+            set_asset_type(f, "forest_vn_macro_jungle_carpet")
             f["scale"] = [0.95, 0.95, 0.95]
             s2_carpet_conv += 1
 
@@ -1964,7 +1936,7 @@ def overhaul_seg02(
         lm = abs(float(f.get("lateral_m", 0.0)))
         if not (5350.0 <= sm <= 6000.0):
             continue
-        at = v0215._get_asset_type(f)
+        at = get_asset_type(f)
         if at in s2_unify_b2_all:
             f["belt"] = 3 if lm >= 95.0 else 2
         elif at in s2_unify_b2_24:
@@ -1976,7 +1948,7 @@ def overhaul_seg02(
     if not dry_run:
         _atomic_write_json(SEG02_PATH, sector)
     early_b1_types = sorted({
-        v0215._get_asset_type(b) for b in sector["buildings"]
+        get_asset_type(b) for b in sector["buildings"]
         if isinstance(b, dict) and int(b.get("belt", 2)) <= 1 and float(b.get("s_m", 9999.0)) <= 6350.0
     })
     return {
@@ -2012,7 +1984,7 @@ def overhaul_seg02b(
     weed_rm = 0
     kept_fol = []
     for f in sector.get("foliage") or ():
-        if isinstance(f, dict) and v0215._get_asset_type(f) == "shrub_vn_toe3_verge_weed_c" and f.get("pos"):
+        if isinstance(f, dict) and get_asset_type(f) == "shrub_vn_toe3_verge_weed_c" and f.get("pos"):
             if not _pts_clear_polys([(float(f["pos"][0]), float(f["pos"][2]))], ctx.all_lots, 1.0):
                 weed_rm += 1
                 continue
@@ -2023,7 +1995,7 @@ def overhaul_seg02b(
     honai_ac_rm = 0
     kept_props = []
     for pr in sector.get("props") or ():
-        if isinstance(pr, dict) and v0215._get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos"):
+        if isinstance(pr, dict) and get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos"):
             sm, lm = ctx.cor.to_slat(float(pr["pos"][0]), float(pr["pos"][2]))
             if 11000.0 <= sm <= 11220.0 and lm > 15.0:
                 honai_ac_rm += 1
@@ -2036,14 +2008,14 @@ def overhaul_seg02b(
     for idx, b in enumerate(bldgs):
         if not isinstance(b, dict) or not b.get("pos"):
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, lm = ctx.cor.to_slat(x, z)
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if 11040.0 <= sm <= 11170.0 and 50.0 <= lm <= 95.0 and at in ("kit_vn_belt2_neighborhood_block", "kit_toe3_bon_nuoc_shophouse_3f"):
             tgt = "kit_vn_kcn_rev66_factory_complex" if at == "kit_vn_belt2_neighborhood_block" else "kit_vn_ql1a_highway_showroom"
             obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids={idx}, min_road=2.2, min_sw=0.0, check_all_lots=False, pad_bldg=0.30)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = _make_tint_arch(x, z, tgt)
                 b["use_detail_normal"] = True
@@ -2060,10 +2032,10 @@ def overhaul_seg02b(
     for idx, b in enumerate(bldgs):
         if not isinstance(b, dict) or not b.get("pos"):
             continue
-        at = v0215._get_asset_type(b)
+        at = get_asset_type(b)
         if at not in swap_src:
             continue
-        x, z, yw, _, _ = v0215._item_xz_yaw_scale(b)
+        x, z, yw, _, _ = item_xz_yaw_scale(b)
         sm, lm = ctx.cor.to_slat(x, z)
         belt = int(b.get("belt", 1))
         side = 1 if lm >= 0.0 else -1
@@ -2086,7 +2058,7 @@ def overhaul_seg02b(
         for tgt in dict.fromkeys(cands):
             obb = ctx.can_place_building(x, z, yw, tgt, 1.0, 1.0, ignore_ids={idx}, min_road=2.2, min_sw=0.4 if belt == 1 else 0.0, check_all_lots=False, pad_bldg=0.30)
             if obb is not None:
-                v0215._set_asset_type(b, tgt)
+                set_asset_type(b, tgt)
                 b["scale"] = [1.0, 1.0, 1.0]
                 b["tint_rgb"] = tint
                 b["use_detail_normal"] = True
@@ -2098,13 +2070,13 @@ def overhaul_seg02b(
     # Convert ~45 outer forest_vn_hill_grove -> forest_vn_macro_jungle_carpet
     s2b_carpet_conv = 0
     for f in sector.get("foliage") or ():
-        if not isinstance(f, dict) or not f.get("pos") or v0215._get_asset_type(f) != "forest_vn_hill_grove":
+        if not isinstance(f, dict) or not f.get("pos") or get_asset_type(f) != "forest_vn_hill_grove":
             continue
         x, z = float(f["pos"][0]), float(f["pos"][2])
         _, lm = ctx.cor.to_slat(x, z)
         h = _shash("seg02b_carpet", x, z)
         if abs(lm) >= 56.0 and (h % 100) < 35 and ctx.road_full.min_clearance(x, z) >= 22.0 and _pts_clear_polys([(x, z)], ctx.rivers, 12.0):
-            v0215._set_asset_type(f, "forest_vn_macro_jungle_carpet")
+            set_asset_type(f, "forest_vn_macro_jungle_carpet")
             f["scale"] = [0.95, 0.95, 0.95]
             s2b_carpet_conv += 1
 
@@ -2204,8 +2176,8 @@ def _sector_snapshot_stats(sector: dict[str, Any], tris_map: dict[str, int]) -> 
     fol = sector.get("foliage") or []
     props = sector.get("props") or []
     lu = sector.get("landuse_zones") or []
-    bc = collections.Counter(v0215._get_asset_type(b) for b in bldgs if isinstance(b, dict))
-    fc = collections.Counter(v0215._get_asset_type(f) for f in fol if isinstance(f, dict))
+    bc = collections.Counter(get_asset_type(b) for b in bldgs if isinstance(b, dict))
+    fc = collections.Counter(get_asset_type(f) for f in fol if isinstance(f, dict))
     b_belts = collections.Counter(int(b.get("belt", 1)) for b in bldgs if isinstance(b, dict))
     s21 = {k: bc.get(k, 0) for k in STAGE21_ASSETS}
     k1_bt, k1_ft = _calc_km01_tris(sector, tris_map)
@@ -2256,7 +2228,7 @@ def _verify_sector(
     bldgs_raw = sector.get("buildings") or []
     touched_bldg_ids = {
         idx for idx, b in enumerate(bldgs_raw)
-        if isinstance(b, dict) and (b.get("v0225_tag") == V0225_TAG or v0215._get_asset_type(b) in STAGE21_ASSETS)
+        if isinstance(b, dict) and (b.get("v0225_tag") == V0225_TAG or get_asset_type(b) in STAGE21_ASSETS)
     }
     b_ov_total = 0
     b_ov_touched = 0
@@ -2278,11 +2250,11 @@ def _verify_sector(
     for f in sector.get("foliage") or ():
         if not (isinstance(f, dict) and f.get("v0225_tag") == V0225_TAG and f.get("pos")):
             continue
-        at = v0215._get_asset_type(f)
-        x, z, yw, sx, sz = v0215._item_xz_yaw_scale(f)
+        at = get_asset_type(f)
+        x, z, yw, sx, sz = item_xz_yaw_scale(f)
         bb = aabbs.get(at, (-1.5, 1.5, -1.5, 1.5))
         sf = 0.62 if at == "forest_vn_macro_jungle_carpet" else (0.85 if at.startswith("forest_") else 1.0)
-        pts_chk = _obb_samples(v0215.godot_obb_xz(x, z, bb, yw, sx * sf, sz * sf), x, z)
+        pts_chk = _obb_samples(godot_obb_xz(x, z, bb, yw, sx * sf, sz * sf), x, z)
         if not _pts_clear_polys(pts_chk, ctx.all_lots, 2.49):
             fol_lot_bad += 1
         _, lm = ctx.cor.to_slat(x, z)
@@ -2295,7 +2267,7 @@ def _verify_sector(
     # 1) floating_rooftop_ac == 0 (0 orphaned, 0 on NO_ROOFTOP_AC_BUILDINGS, 0 > 0.30m off true roof height)
     floating_ac = 0
     for pr in sector.get("props") or ():
-        if not (isinstance(pr, dict) and v0215._get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos")):
+        if not (isinstance(pr, dict) and get_asset_type(pr) == "prop_vn_rooftop_tank_ac_cluster" and pr.get("pos")):
             continue
         px, py, pz = float(pr["pos"][0]), float(pr["pos"][1]), float(pr["pos"][2])
         pbox = [(px - 0.3, pz - 0.3), (px + 0.3, pz - 0.3), (px + 0.3, pz + 0.3), (px - 0.3, pz + 0.3)]
@@ -2307,7 +2279,7 @@ def _verify_sector(
         if supp_b is None:
             floating_ac += 1
             continue
-        bat = v0215._get_asset_type(supp_b)
+        bat = get_asset_type(supp_b)
         sc = supp_b.get("scale", 1.0)
         sc_y = float(sc[1]) if isinstance(sc, (list, tuple)) and len(sc) >= 2 else (float(sc) if isinstance(sc, (int, float)) else 1.0)
         ry = float(supp_b["pos"][1]) + float(max_y_map.get(bat, 8.0)) * sc_y
@@ -2318,7 +2290,7 @@ def _verify_sector(
     tree_bldg_clips = 0
     tree_xz: list[tuple[float, float]] = []
     for f in sector.get("foliage") or ():
-        if not (isinstance(f, dict) and v0215._get_asset_type(f).startswith("tree_") and f.get("pos")):
+        if not (isinstance(f, dict) and get_asset_type(f).startswith("tree_") and f.get("pos")):
             continue
         fx, fz = float(f["pos"][0]), float(f["pos"][2])
         tree_xz.append((fx, fz))
@@ -2327,7 +2299,7 @@ def _verify_sector(
             tree_bldg_clips += 1
     tree_stall_clips = 0
     for pr in sector.get("props") or ():
-        if not (isinstance(pr, dict) and v0215._get_asset_type(pr) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster") and pr.get("pos")):
+        if not (isinstance(pr, dict) and get_asset_type(pr) in ("prop_vn_sidewalk_awning_stall", "prop_vn_shop_signboard_cluster") and pr.get("pos")):
             continue
         px, pz = float(pr["pos"][0]), float(pr["pos"][2])
         if any(abs(px - tx) < 3.0 and abs(pz - tz) < 3.0 and math.hypot(px - tx, pz - tz) < 3.0 for tx, tz in tree_xz):
@@ -2362,14 +2334,14 @@ def _verify_sector(
         )
         bad_shop_b = sum(
             1 for b in (sector.get("buildings") or ())
-            if isinstance(b, dict) and v0215._get_asset_type(b) in ("kit_vn_urban_shophouse_row_a", "kit_vn_urban_shophouse_row_b")
+            if isinstance(b, dict) and get_asset_type(b) in ("kit_vn_urban_shophouse_row_a", "kit_vn_urban_shophouse_row_b")
             and not (float(b.get("s_m", 0.0)) >= 7820.0 and float(b.get("lateral_m", 0.0)) < -20.0)
         )
         if bad_buf_b != 0 or bad_shop_b != 0:
             raise AssertionError(f"seg_02 Wave 2B green-buffer guard FAILED: buf_b={bad_buf_b} bad_shop={bad_shop_b}")
         bad_kcn = sum(
             1 for b in (sector.get("buildings") or ())
-            if isinstance(b, dict) and v0215._get_asset_type(b) == "kit_toe3_kcn_factory_wall_gate"
+            if isinstance(b, dict) and get_asset_type(b) == "kit_toe3_kcn_factory_wall_gate"
             and abs(float(b.get("lateral_m", 0.0))) >= 50.0 and int(b.get("belt", 1)) == 1
         )
         bad_fol = sum(
@@ -2378,8 +2350,8 @@ def _verify_sector(
         )
         if bad_kcn != 0 or bad_fol != 0:
             raise AssertionError(f"seg_02 p2_04_ok FAILED: bad_kcn={bad_kcn} bad_fol={bad_fol}")
-        bc = collections.Counter(v0215._get_asset_type(b) for b in sector["buildings"])
-        fc = collections.Counter(v0215._get_asset_type(f) for f in sector["foliage"])
+        bc = collections.Counter(get_asset_type(b) for b in sector["buildings"])
+        fc = collections.Counter(get_asset_type(f) for f in sector["foliage"])
         for req_k, cnt in (
             ("kit_toe3_kcn_factory_wall_gate", bc["kit_toe3_kcn_factory_wall_gate"]),
             ("tree_vn_toe3_frangipani_verge", fc["tree_vn_toe3_frangipani_verge"]),
@@ -2390,7 +2362,7 @@ def _verify_sector(
                 raise AssertionError(f"seg_02 Suite 24 asset guard FAILED: {req_k}={cnt} < 2")
 
         early_b1_t = {
-            v0215._get_asset_type(b) for b in sector["buildings"]
+            get_asset_type(b) for b in sector["buildings"]
             if isinstance(b, dict) and int(b.get("belt", 2)) <= 1 and float(b.get("s_m", 9999.0)) <= 6350.0
         }
         if len(early_b1_t) > 4:
@@ -2399,12 +2371,12 @@ def _verify_sector(
     elif sid == "seg_02b_tamhiep_daugiay":
         bad_boug = sum(
             1 for f in (sector.get("foliage") or ())
-            if isinstance(f, dict) and v0215._get_asset_type(f) == "shrub_vn_bougainvillea"
+            if isinstance(f, dict) and get_asset_type(f) == "shrub_vn_bougainvillea"
             and f.get("pos") and not _pts_clear_polys([(float(f["pos"][0]), float(f["pos"][2]))], ctx.km05_no_boug, 0.0)
         )
         bad_weed = sum(
             1 for f in (sector.get("foliage") or ())
-            if isinstance(f, dict) and v0215._get_asset_type(f) == "shrub_vn_toe3_verge_weed_c"
+            if isinstance(f, dict) and get_asset_type(f) == "shrub_vn_toe3_verge_weed_c"
             and f.get("pos") and not _pts_clear_polys([(float(f["pos"][0]), float(f["pos"][2]))], ctx.all_lots, 0.0)
         )
         if bad_boug != 0 or bad_weed != 0:
@@ -2422,7 +2394,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Compute & verify without writing JSON files.")
     args = parser.parse_args()
 
-    aabbs = v0215.load_catalog_true_aabbs()
+    aabbs = load_catalog_true_aabbs()
     tris_map = _load_glb_tris()
     max_y_map = _load_glb_max_y()
     results = [

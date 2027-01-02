@@ -172,6 +172,7 @@ const STRINGS: Dictionary = {
 	"zone_kcn_bien_hoa": {"vi": "QL.1A - KCN Biên Hòa", "en": "QL.1A - Bien Hoa IP"},
 	"zone_tram_dung_bien_hoa": {"vi": "Trạm Dừng Nghỉ Biên Hòa", "en": "Bien Hoa Coach Rest Stop"},
 	"zone_deo_chuoi": {"vi": "Đèo Chuối (QL.20)", "en": "Chuoi Mountain Pass (QL.20)"},
+	"zone_deo_baoloc_foot": {"vi": "Chân Đèo Bảo Lộc (QL.20)", "en": "Bao Loc Pass Foot (QL.20)"},
 	"time_day": {"vi": "Ban Ngày", "en": "Day"},
 	"time_sunset": {"vi": "Hoàng Hôn", "en": "Sunset"},
 	"time_night": {"vi": "Ban Đêm", "en": "Night"},

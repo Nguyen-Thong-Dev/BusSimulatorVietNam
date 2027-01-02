@@ -20,7 +20,7 @@ const ELEVATED_DECK_PAD_M: float = 1.2; const MAX_SLOPE_TILT_RAD: float = deg_to
 const SNAP_EXCLUDE_KEYWORDS: PackedStringArray = [
 	"hyacinth", "bridge_lamp", "bridge_camera", "median_lamp",
 	"rooftop", "ac_unit", "highmast", "river_buoy",
-	"gantry_qcvn", "overpass_gantry",
+	"gantry_qcvn", "overpass_gantry", "gateway_gantry",
 	"bridge_entry_gantry", "border_gantry", "portal_gantry",
 ]
 const SNAP_INCLUDE_CONTAINS: PackedStringArray = [
@@ -54,7 +54,7 @@ const PROP_SINK_04_KW: PackedStringArray = [
 	"durian_fruit_stall", "granite_roadside_boulder", "tree_planter_curb",
 	"roadwork_barrier", "orange_white_barrier", "port_quay_bollard", "sidewalk_",
 ]
-const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "bark", "bamboo", "pass_gabion"]
+const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "basalt", "bark", "bamboo", "pass_gabion"]
 
 
 static func _dem_is_ready(dem: RefCounted) -> bool:
@@ -238,7 +238,7 @@ static func snap_instance_transform(
 	if k.contains("river_reeds"):
 		var gy_r: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
 		if is_finite(gy_r):
-			var wy: float = float(dem.call("get_water_y_m")) if dem.has_method("get_water_y_m") else 1.8
+			var wy: float = float(dem.call("get_water_y_at", xf.origin.x, xf.origin.z)) if dem.has_method("get_water_y_at") else (float(dem.call("get_water_y_m")) if dem.has_method("get_water_y_m") else 1.8)
 			if absf(gy_r - wy) <= 0.85: xf.origin.y = minf(gy_r, wy + 0.15) - 0.10
 			elif gy_r > wy + 0.85: xf.origin.y = gy_r - 0.15
 			else: xf.origin.y = wy - 0.15
@@ -283,8 +283,9 @@ static func is_granite_triplanar_material(sm: Material, _atype: String = "", sna
 		return false
 	var tex_p: String = std.albedo_texture.resource_path.to_lower()
 	if not tex_p.is_empty():
-		return tex_p.contains("granite")
-	return (std.resource_name + " " + sname).to_lower().contains("granite")
+		return tex_p.contains("granite") or tex_p.contains("basalt")
+	var nm: String = (std.resource_name + " " + sname).to_lower()
+	return nm.contains("granite") or nm.contains("basalt")
 
 
 static func build_granite_triplanar_material(src: StandardMaterial3D, sname: String = "") -> ShaderMaterial:

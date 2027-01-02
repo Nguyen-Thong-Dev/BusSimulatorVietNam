@@ -362,8 +362,8 @@ func _run_suite() -> void:
 		var fuel_ok: bool = fuel_hd_ok and _grounded_count(phys) == 4 and float(phys.call("get_integrity_ratio")) >= 0.999 and f_avail and f_exec and float(phys.call("get_fuel_ratio")) >= 0.995
 
 		var tot_s3: float = float(ws.call("get_route_total_length"))
-		var ta_edge_s3: String = "km03_seg04_turnaround_loop" if tot_s3 > 22000.0 else ("km02_seg04_turnaround_loop" if tot_s3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop"))))
-		var ta_exp_s3: String = "turnaround_seg04_km03" if tot_s3 > 22000.0 else ("turnaround_seg04_km02" if tot_s3 > 20000.0 else ("turnaround_seg04_km01" if tot_s3 > 18500.0 else ("turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01"))))
+		var ta_edge_s3: String = "km01_seg05_turnaround_loop" if tot_s3 > 24000.0 else ("km03_seg04_turnaround_loop" if tot_s3 > 22000.0 else ("km02_seg04_turnaround_loop" if tot_s3 > 20000.0 else ("km01_seg04_turnaround_loop" if tot_s3 > 18500.0 else ("km03_seg03_turnaround_loop" if tot_s3 > 17000.0 else ("km02_seg03_turnaround_loop" if tot_s3 > 15000.0 else "km01_seg03_turnaround_loop")))))
+		var ta_exp_s3: String = "turnaround_seg05_km01" if tot_s3 > 24000.0 else ("turnaround_seg04_km03" if tot_s3 > 22000.0 else ("turnaround_seg04_km02" if tot_s3 > 20000.0 else ("turnaround_seg04_km01" if tot_s3 > 18500.0 else ("turnaround_seg03_km03" if tot_s3 > 17000.0 else ("turnaround_seg03_km02" if tot_s3 > 15000.0 else "turnaround_seg03_km01")))))
 		var ta_smp: Dictionary = rg.call("sample_edge_frame", ta_edge_s3, float(rg.call("get_edge_length", ta_edge_s3)) * 0.5) as Dictionary
 		if tot_s3 > 18500.0:
 			ws.call("update_focus_position", (ta_smp["pos"] as Vector3) - (ws.call("get_route_world_offset") as Vector3), true)
@@ -372,7 +372,7 @@ func _run_suite() -> void:
 		var deep_loaded: PackedStringArray = await _wait_sectors_idle(ws, 4000)
 		fic.call("step_interaction", 0.016); var ta_info: Dictionary = fic.call("get_active_trigger_info") as Dictionary
 		var ta_ok: bool = (
-			_grounded_count(phys) == 4 and (deep_loaded.has(SEG03_ID) or deep_loaded.has("seg_04_tanphu_madagui")) and deep_loaded.size() <= 2
+			_grounded_count(phys) == 4 and (deep_loaded.has(SEG03_ID) or deep_loaded.has("seg_04_tanphu_madagui") or deep_loaded.has("seg_05_deo_baoloc")) and deep_loaded.size() <= 2
 			and not deep_loaded.has(SEG02_ID) and not deep_loaded.has(SEG01_ID)
 			and str(ta_info.get("trigger_id", "")) == ta_exp_s3
 			and str(ta_info.get("kind", "")) == "turnaround" and not bool(ta_info.get("can_trigger", true))

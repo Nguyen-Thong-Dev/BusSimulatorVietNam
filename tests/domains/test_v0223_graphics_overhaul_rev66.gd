@@ -119,7 +119,7 @@ func _run_check_1_constants_and_project(is_headless: bool) -> void:
 	)
 	_check(
 		"Check 1: Constants & project.godot v0.2.23+ (AF=3, mobile_sh=1024, 7 shader_globals, VRAM 260/300 MB, 7200 tris)",
-		(proj_ver == "0.2.23" or proj_ver == "0.2.24" or proj_ver == "0.2.25" or proj_ver == "0.2.27" or proj_ver == "0.2.26") and af_lvl == 3 and sh_mob == 1024 and missing_globals.is_empty() and consts_ok,
+		(proj_ver == "0.2.23" or proj_ver == "0.2.24" or proj_ver == "0.2.25" or proj_ver == "0.2.28" or proj_ver == "0.2.27" or proj_ver == "0.2.26") and af_lvl == 3 and sh_mob == 1024 and missing_globals.is_empty() and consts_ok,
 		"ver=%s af=%d sh_mob=%d missing_globals=%s consts=%s" % [proj_ver, af_lvl, sh_mob, str(missing_globals), str(consts_ok)]
 	)
 
@@ -237,7 +237,7 @@ func _run_check_3_pillar2_3_weathering_parallax() -> void:
 			pw_done = true; break
 	var pw_warmed: int = pw.get_warmed_count()
 	pw.release(); pw = null; cat = []
-	var prewarmer_ok: bool = (pw_total == 85 and pw_warmed == 85 and pw_done and has_arch and has_plx)
+	var prewarmer_ok: bool = (pw_total == 86 and pw_warmed == 86 and pw_done and has_arch and has_plx)
 
 	var mat_cache: Dictionary = {}
 	var dummy_alb: ImageTexture = _make_dummy_tex(8, 8, Color(0.75, 0.72, 0.68, 1.0))
@@ -273,7 +273,7 @@ func _run_check_3_pillar2_3_weathering_parallax() -> void:
 	)
 	mat_cache.clear()
 	_check(
-		"Check 3: Pillar 2 & 3 Arch Weathering + Parallax shaders, 85/85 Prewarmer & SectorShaderBinder cache/clamp",
+		"Check 3: Pillar 2 & 3 Arch Weathering + Parallax shaders, 86/86 Prewarmer & SectorShaderBinder cache/clamp",
 		shaders_ok and prewarmer_ok and arch_bind_ok and plx_bind_ok,
 		"sh=%s pw=%s(%d/%d) arch=%s(nrm=%.2f) plx=%s(refl=%.2f/%.2f)" % [
 			str(shaders_ok), str(prewarmer_ok), pw_warmed, pw_total, str(arch_bind_ok), w_nrm_s, str(plx_bind_ok), g_refl, s_refl

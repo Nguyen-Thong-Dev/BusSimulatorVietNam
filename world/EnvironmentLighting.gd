@@ -214,7 +214,7 @@ func set_player_altitude_m(altitude_m: float, force: bool = false) -> void:
 	if not is_finite(altitude_m):
 		return
 	_player_altitude_m = altitude_m
-	var crossed_lowland: bool = (altitude_m <= _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M and _last_applied_altitude_m > _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M)
+	var crossed_lowland: bool = (altitude_m <= _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M and _last_applied_altitude_m > _EnvSkyPresetsScript.HIGHLAND_MIST_START_ALT_M) or (altitude_m <= _EnvSkyPresetsScript.HIGH_PASS_START_ALT_M and _last_applied_altitude_m > _EnvSkyPresetsScript.HIGH_PASS_START_ALT_M)
 	if not force and not crossed_lowland and absf(altitude_m - _last_applied_altitude_m) < 3.0:
 		return
 	var target_mist: float = _EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m)
@@ -229,12 +229,16 @@ func set_player_altitude_m(altitude_m: float, force: bool = false) -> void:
 func get_highland_mist_factor() -> float:
 	return _EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m)
 
+func get_high_pass_factor() -> float:
+	return _EnvSkyPresetsScript.compute_high_pass_factor(_player_altitude_m)
+
 func set_time_preset(preset: int) -> void:
 	_ensure_ready_nodes()
 	_current_preset = posmod(preset, 3); _last_sky_preset = _current_preset
 	_cycle_lighting_accum = 0.0; _cycle_emit_accum = 0.0
 	_last_applied_altitude_m = _player_altitude_m
 	_sky_presets.set_highland_mist_factor(_EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m))
+	_sky_presets.set_high_pass_factor(_EnvSkyPresetsScript.compute_high_pass_factor(_player_altitude_m))
 	_current_hour_24 = _sky_presets.apply_preset(_current_preset, _wetness, _quality_aa.get_graphics_quality(), _sun_light)
 	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)
@@ -328,6 +332,7 @@ func _apply_lighting_for_current_hour(emit_time_signal: bool, force_sky_refresh:
 	_current_preset = next_sky_preset; _last_sky_preset = next_sky_preset
 	_last_applied_altitude_m = _player_altitude_m
 	_sky_presets.set_highland_mist_factor(_EnvSkyPresetsScript.compute_highland_mist_factor(_player_altitude_m))
+	_sky_presets.set_high_pass_factor(_EnvSkyPresetsScript.compute_high_pass_factor(_player_altitude_m))
 	_sky_presets.apply_lighting_state(state, _sun_light, _wetness, _quality_aa.get_graphics_quality(), next_sky_preset)
 	_sync_night_shadow_suppression()
 	_quality_aa.sync_registered_probe_state(_current_preset, _wetness, _initial_boot_frames_settled)

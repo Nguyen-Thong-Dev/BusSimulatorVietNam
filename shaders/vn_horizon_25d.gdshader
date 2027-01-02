@@ -80,6 +80,7 @@ void fragment() {
 	float win_strength = clamp(COLOR.b, 0.0, 1.0);
 	float v_local = clamp(UV.y, 0.0, 1.0);
 	float h_up = 1.0 - v_local;
+	float skirt_t = smoothstep(1.0, 2.2, UV.y);
 
 	vec4 base_s;
 	if (has_texture > 0.5) {
@@ -88,6 +89,9 @@ void fragment() {
 		base_s = texture(horizon_albedo, vec2(UV.x, mix(v_min, v_max, v_local)));
 	} else {
 		base_s = eval_procedural_horizon(UV.x, h_up, is_forest);
+	}
+	if (UV.y > 0.995) {
+		base_s.a = max(base_s.a, smoothstep(0.995, 1.04, UV.y));
 	}
 
 	// Floating-origin-safe world-space tonal modulation
@@ -134,6 +138,14 @@ void fragment() {
 	vec3 col = mix(lit_col, foot_haze_col, haze_amt);
 	col = mix(col, foot_haze_col, clamp(foot_melt * 0.58 + foot_earth_grad * 0.22, 0.0, 0.82));
 	col = mix(col, haze_col, clamp(top_feather * 0.88, 0.0, 0.94));
+	if (skirt_t > 0.001) {
+		vec3 abyss_day = mix(foot_haze_col, haze_col * vec3(0.84, 0.90, 0.97), 0.72);
+		vec3 abyss_sun = mix(foot_haze_col, haze_col * vec3(0.86, 0.82, 0.86), 0.68);
+		vec3 abyss_night = haze_col * vec3(0.72, 0.78, 0.90);
+		vec3 abyss_col = mix(abyss_day, abyss_night, nf);
+		abyss_col = mix(abyss_col, abyss_sun, sf * (1.0 - nf * 0.45));
+		col = mix(col, abyss_col, skirt_t * 0.85);
+	}
 
 	// Crisp procedural distant Saigon/Bien Hoa city window micro-lights at night
 	if (nf > 0.15 && win_strength > 0.01) {

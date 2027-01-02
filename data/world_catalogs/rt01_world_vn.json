@@ -88,6 +88,8 @@
     "hero_madagui_rest_stop": "res://assets/world_vn/heroes/hero_madagui_rest_stop.glb",
     "hero_deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
     "hero_deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb",
+    "hero_baoloc_foot_gateway_gantry": "res://assets/world_vn/heroes/hero_baoloc_foot_gateway_gantry.glb",
+    "hero_baoloc_foot_rest_station": "res://assets/world_vn/heroes/hero_baoloc_foot_rest_station.glb",
     "kit_vn_townhouse_a": "res://assets/world_vn/buildings/kit_vn_townhouse_a.glb",
     "kit_vn_townhouse_b": "res://assets/world_vn/buildings/kit_vn_townhouse_b.glb",
     "kit_vn_townhouse_c": "res://assets/world_vn/buildings/kit_vn_townhouse_c.glb",
@@ -174,6 +176,8 @@
     "kit_vn_belt3_urban_horizon_strip": "res://assets/world_vn/buildings/kit_vn_belt3_urban_horizon_strip.glb",
     "kit_vn_belt3_kcn_horizon_strip": "res://assets/world_vn/buildings/kit_vn_belt3_kcn_horizon_strip.glb",
     "kit_vn_belt2_town_roofline_strip": "res://assets/world_vn/buildings/kit_vn_belt2_town_roofline_strip.glb",
+    "kit_vn_baoloc_wet_basalt_cliff": "res://assets/world_vn/buildings/kit_vn_baoloc_wet_basalt_cliff.glb",
+    "kit_vn_pass_concrete_buttress_wall": "res://assets/world_vn/buildings/kit_vn_pass_concrete_buttress_wall.glb",
     "tree_vn_oil_shade": "res://assets/world_vn/foliage/tree_vn_oil_shade.glb",
     "tree_vn_royal_palm": "res://assets/world_vn/foliage/tree_vn_royal_palm.glb",
     "shrub_vn_bougainvillea": "res://assets/world_vn/foliage/shrub_vn_bougainvillea.glb",
@@ -207,6 +211,8 @@
     "forest_vn_macro_jungle_carpet": "res://assets/world_vn/foliage/forest_vn_macro_jungle_carpet.glb",
     "shrub_vn_pass_verge_ferns_strip": "res://assets/world_vn/foliage/shrub_vn_pass_verge_ferns_strip.glb",
     "forest_vn_belt3_canopy_strip": "res://assets/world_vn/foliage/forest_vn_belt3_canopy_strip.glb",
+    "tree_vn_baoloc_rainforest_giant": "res://assets/world_vn/foliage/tree_vn_baoloc_rainforest_giant.glb",
+    "forest_vn_baoloc_ridge_massif": "res://assets/world_vn/foliage/forest_vn_baoloc_ridge_massif.glb",
     "prop_vn_traffic_light": "res://assets/world_vn/props/prop_vn_traffic_light.glb",
     "prop_vn_lamp_y_arm": "res://assets/world_vn/props/prop_vn_lamp_y_arm.glb",
     "prop_vn_lamp_single_curved": "res://assets/world_vn/props/prop_vn_lamp_single_curved.glb",
@@ -373,7 +379,11 @@
     "hero_deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
     "deochuoi_summit_viewpoint": "res://assets/world_vn/heroes/hero_deochuoi_summit_viewpoint.glb",
     "hero_deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb",
-    "deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb"
+    "deochuoi_escape_ramp_portal": "res://assets/world_vn/heroes/hero_deochuoi_escape_ramp_portal.glb",
+    "hero_baoloc_foot_gateway_gantry": "res://assets/world_vn/heroes/hero_baoloc_foot_gateway_gantry.glb",
+    "baoloc_foot_gateway_gantry": "res://assets/world_vn/heroes/hero_baoloc_foot_gateway_gantry.glb",
+    "hero_baoloc_foot_rest_station": "res://assets/world_vn/heroes/hero_baoloc_foot_rest_station.glb",
+    "baoloc_foot_rest_station": "res://assets/world_vn/heroes/hero_baoloc_foot_rest_station.glb"
   },
   "batch_glb_map": {
     "shophouse_row_3u_a": "res://assets/world_vn/buildings/kit_vn_shophouse_row_3u_a.glb",
@@ -423,9 +433,15 @@
     "belt3_urban_horizon_strip": "res://assets/world_vn/buildings/kit_vn_belt3_urban_horizon_strip.glb",
     "belt3_kcn_horizon_strip": "res://assets/world_vn/buildings/kit_vn_belt3_kcn_horizon_strip.glb",
     "belt2_town_roofline_strip": "res://assets/world_vn/buildings/kit_vn_belt2_town_roofline_strip.glb",
-    "belt3_canopy_strip": "res://assets/world_vn/foliage/forest_vn_belt3_canopy_strip.glb"
+    "belt3_canopy_strip": "res://assets/world_vn/foliage/forest_vn_belt3_canopy_strip.glb",
+    "baoloc_wet_basalt_cliff": "res://assets/world_vn/buildings/kit_vn_baoloc_wet_basalt_cliff.glb",
+    "pass_concrete_buttress_wall": "res://assets/world_vn/buildings/kit_vn_pass_concrete_buttress_wall.glb",
+    "baoloc_rainforest_giant": "res://assets/world_vn/foliage/tree_vn_baoloc_rainforest_giant.glb",
+    "baoloc_ridge_massif": "res://assets/world_vn/foliage/forest_vn_baoloc_ridge_massif.glb"
   },
   "hero_pad_rules": [
+    ["baoloc_foot_gateway_gantry", 0.0],
+    ["baoloc_foot_rest_station", 0.0],
     ["deochuoi_summit_viewpoint", 0.0],
     ["deochuoi_escape_ramp_portal", 0.0],
     ["madagui_rest_stop", 22.0],
@@ -519,6 +535,8 @@
     "fishing_boat",
     "pass_rock_cut_cliff",
     "pass_gabion_retaining_wall",
+    "baoloc_wet_basalt_cliff",
+    "pass_concrete_buttress_wall",
     "town_roofline"
   ],
   "no_collider_keywords": [
@@ -586,7 +604,9 @@
     "belt3_urban_horizon_strip",
     "belt3_kcn_horizon_strip",
     "belt2_town_roofline_strip",
-    "belt3_canopy_strip"
+    "belt3_canopy_strip",
+    "tree_vn_baoloc_rainforest_giant",
+    "forest_vn_baoloc_ridge_massif"
   ],
   "batch_skip_collider_keywords": [
     "shrub",
@@ -608,7 +628,20 @@
     "belt3_urban_horizon_strip",
     "belt3_kcn_horizon_strip",
     "belt2_town_roofline_strip",
-    "belt3_canopy_strip"
+    "belt3_canopy_strip",
+    "baoloc_ridge_massif"
+  ],
+  "plinth_skip_keywords": [
+    "baoloc_wet_basalt_cliff",
+    "pass_concrete_buttress_wall",
+    "baoloc_foot_gateway_gantry",
+    "baoloc_foot_rest_station"
+  ],
+  "shadow_off_keywords": [
+    "forest_vn_baoloc_ridge_massif"
+  ],
+  "mirror_cull_keywords": [
+    "forest_vn_baoloc_ridge_massif"
   ],
   "bridge_river_vis_keywords": [
     "bridge_pier",
@@ -768,9 +801,17 @@
     ["belt3_urban_horizon_strip", 640.0],
     ["belt3_kcn_horizon_strip", 660.0],
     ["belt2_town_roofline_strip", 580.0],
-    ["belt3_canopy_strip", 660.0]
+    ["belt3_canopy_strip", 660.0],
+    ["baoloc_wet_basalt_cliff", 360.0],
+    ["pass_concrete_buttress_wall", 340.0],
+    ["tree_vn_baoloc_rainforest_giant", 380.0],
+    ["forest_vn_baoloc_ridge_massif", 1500.0],
+    ["baoloc_foot_gateway_gantry", 480.0],
+    ["baoloc_foot_rest_station", 440.0]
   ],
   "vis_range_hero_rules": [
+    ["baoloc_foot_gateway_gantry", 480.0],
+    ["baoloc_foot_rest_station", 440.0],
     ["deochuoi_summit_viewpoint", 420.0],
     ["deochuoi_escape_ramp_portal", 360.0],
     ["madagui_lamdong_border_gantry", 420.0],
@@ -822,6 +863,10 @@
     ["gara_binh_an", 480.0]
   ],
   "vis_range_batch_rules": [
+    ["baoloc_wet_basalt_cliff", 360.0],
+    ["pass_concrete_buttress_wall", 340.0],
+    ["tree_vn_baoloc_rainforest_giant", 380.0],
+    ["forest_vn_baoloc_ridge_massif", 1500.0],
     ["urban_shophouse_row_a", 335.0],
     ["urban_shophouse_row_b", 335.0],
     ["kcn_rev66_factory_complex", 450.0],
@@ -892,6 +937,8 @@
     ["traffic_vn_suv_pickup", 120.0]
   ],
   "custom_box_colliders": [
+    ["baoloc_foot_gateway_gantry", [["baoloc_gw_pier_l", [1.30, 8.80, 1.84], [-8.35, 4.40, 0.0]], ["baoloc_gw_pier_r", [1.30, 8.80, 1.84], [8.35, 4.40, 0.0]], ["baoloc_gw_beam", [18.00, 2.50, 1.40], [0.0, 7.75, 0.10]]]],
+    ["baoloc_foot_rest_station", [["baoloc_rest_cafe", [17.0, 4.2, 4.6], [-3.6, 2.1, -2.7]], ["baoloc_rest_col_l", [0.50, 4.2, 0.50], [-12.1, 2.1, 4.45]], ["baoloc_rest_col_r", [0.50, 4.2, 0.50], [4.9, 2.1, 4.45]], ["baoloc_rest_fruit_stall", [3.1, 3.4, 3.6], [7.15, 1.7, 2.6]], ["baoloc_rest_brake_bay", [3.8, 4.2, 7.2], [10.9, 2.1, -1.4]]]],
     ["deochuoi_summit_viewpoint", [["deochuoi_vp_pavilion", [15.0, 5.2, 8.3], [-3.0, 2.6, -1.35]], ["deochuoi_vp_stele", [5.7, 4.2, 7.0], [8.65, 2.1, -2.0]], ["deochuoi_vp_rail", [24.0, 1.3, 0.5], [0.0, 0.65, -6.15]]]],
     ["deochuoi_escape_ramp_portal", [["deochuoi_esc_pier_l", [1.1, 7.2, 1.4], [-5.9, 3.6, 0.0]], ["deochuoi_esc_pier_r", [1.1, 7.2, 1.4], [5.9, 3.6, 0.0]], ["deochuoi_esc_beam", [13.0, 1.1, 1.2], [0.0, 6.55, 0.0]]]],
     ["ql20_shophouse_row_a", [["ql20_shophouse_row_a_col", [20.0, 7.2, 9.0], [0.0, 3.6, 0.0]]]],
@@ -979,6 +1026,7 @@
     ["eastbank_port_colonnade", [18.0, 12.0, 14.0]]
   ],
   "hero_lamp_rules": [
+    ["baoloc_foot_rest_station", [[-6.8, 3.92, 2.4], [1.2, 3.92, 2.4]]],
     ["deochuoi_summit_viewpoint", [[-6.0, 3.85, 2.2], [1.0, 3.85, 2.2]]],
     ["madagui_fuel_station", [[-5.0, 5.8, 3.6], [5.0, 5.8, 3.6]]],
     ["madagui_eco_forest_gate", [[-6.2, 4.2, 1.2], [6.2, 4.2, 1.2]]],

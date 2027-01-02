@@ -1,16 +1,16 @@
 extends RefCounted
 
-# Forward Mobile Shader Pre-Warmer (v0.2.24 — ADR-0007/ADR-0008 BootSplash Submodule)
+# Forward Mobile Shader Pre-Warmer (v0.2.28 — ADR-0007/ADR-0008 BootSplash Submodule)
 # - Pure resource/RID pre-warmer: strictly 0 Node3D, 0 SubViewport, 0 scene-tree side effects.
 # - Builds the Forward Mobile SceneForwardMobileShaderRD catalog:
-#   up to 13 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
-#   river water, traffic countdown LED, 2.5D layered horizon, 1P windshield FX, 3P Fresnel
-#   volumetric headlight beam, mobile foliage wind/backlight, granite triplanar rock, weathered
-#   architecture, and parallax interior windows via ResourceLoader.exists guard)
+#   up to 14 custom spatial .gdshader materials (asphalt, road markings, 3L splat, 4L splat,
+#   river water, traffic countdown LED, 2.5D layered horizon, valley mist sheet, 1P windshield FX,
+#   3P Fresnel volumetric headlight beam, mobile foliage wind/backlight, granite triplanar rock,
+#   weathered architecture, and parallax interior windows via ResourceLoader.exists guard)
 #   + 72 StandardMaterial3D MaterialKey permutations (incl. tr=4 CULL_BACK per BUG-V0113-P1-01,
 #   rt01 photoreal GLBs, PBR fences/MSE walls, tinted MultiMeshes, v0.2.5 unlit additive lamp
 #   glow pools, v0.2.23 AF-8x road/curb materials, clearcoat Dash_Backlight & v0.2.24 cockpit
-#   detail_enabled micro-grain per AUDIT-V0223-P2-02 -> 85 warmed shaders, 0 cold misses).
+#   detail_enabled micro-grain per AUDIT-V0223-P2-02 -> 86 warmed shaders, 0 cold misses).
 # - 2-subphase Warm-vs-Cold batching (batch_size 20 warm/headless, 4 cold) so Frame draw
 #   runs BaseMaterial3D::flush_changes() before SurfaceTool 1-tri pipeline commits.
 
@@ -21,6 +21,7 @@ const SHADER_TERRAIN_SPLAT_4L_PATH: String = "res://shaders/vn_terrain_splat_4l.
 const SHADER_RIVER_WATER_PATH: String = "res://shaders/vn_river_water.gdshader"
 const SHADER_TRAFFIC_COUNTDOWN_PATH: String = "res://shaders/vn_traffic_countdown.gdshader"
 const SHADER_HORIZON_25D_PATH: String = "res://shaders/vn_horizon_25d.gdshader"
+const SHADER_VALLEY_MIST_PATH: String = "res://shaders/vn_valley_mist.gdshader"
 const SHADER_WINDSHIELD_FX_PATH: String = "res://shaders/vn_windshield_fx.gdshader"
 const SHADER_HEADLIGHT_BEAM_PATH: String = "res://shaders/vn_headlight_beam.gdshader"
 const SHADER_FOLIAGE_MOBILE_PATH: String = "res://shaders/vn_foliage_mobile.gdshader"
@@ -30,7 +31,7 @@ const SHADER_PARALLAX_INTERIOR_PATH: String = "res://shaders/vn_parallax_interio
 const WARM_OR_HEADLESS_SHADER_BATCH_SIZE: int = 20
 const COLD_SHADER_BATCH_SIZE: int = 4
 
-# 72 StandardMaterial3D MaterialKey permutations (+ 13 custom spatial shaders = 85 entries)
+# 72 StandardMaterial3D MaterialKey permutations (+ 14 custom spatial shaders = 86 entries)
 const STANDARD_MATERIAL_SPECS: Array[Dictionary] = [
 	{},
 	{"vcol": true},
@@ -143,6 +144,7 @@ func build_catalog(is_cold_shader_cache: bool) -> Array[Material]:
 		SHADER_RIVER_WATER_PATH,
 		SHADER_TRAFFIC_COUNTDOWN_PATH,
 		SHADER_HORIZON_25D_PATH,
+		SHADER_VALLEY_MIST_PATH,
 		SHADER_WINDSHIELD_FX_PATH,
 		SHADER_HEADLIGHT_BEAM_PATH,
 		SHADER_FOLIAGE_MOBILE_PATH,

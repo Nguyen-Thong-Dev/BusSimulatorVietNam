@@ -1058,14 +1058,54 @@ def test_spatial_solver_module() -> None:
     )
 
 
+def test_asset_bounds_module() -> None:
+    print("[7/7] Testing corridor_kit.asset_bounds (AUDIT-V0225-P2-01) ...")
+    from corridor_kit.asset_bounds import (
+        ALL_PARKED_VEHICLES,
+        get_asset_type,
+        godot_obb_xz,
+        item_xz_yaw_scale,
+        load_catalog_true_aabbs,
+        make_dem_sampler,
+        obb_min_dist_xz,
+    )
+
+    aabbs = load_catalog_true_aabbs()
+    check(
+        "asset_bounds.load_catalog_true_aabbs loads >=250 World VN + Base Traffic GLBs incl. Stage-23A",
+        len(aabbs) >= 250
+        and "kit_vn_baoloc_wet_basalt_cliff" in aabbs
+        and "hero_baoloc_foot_gateway_gantry" in aabbs
+        and "traffic_vn_coach_45" in aabbs,
+        f"count={len(aabbs)}",
+    )
+    o1 = godot_obb_xz(0.0, 0.0, (-2.0, 2.0, -3.0, 3.0), 0.0, 1.0, 1.0)
+    o2 = godot_obb_xz(6.0, 0.0, (-1.0, 1.0, -1.0, 1.0), 0.0, 1.0, 1.0)
+    d12 = obb_min_dist_xz(o1, o2)
+    sam, _ = make_dem_sampler({
+        "bbox_xz": {"x_min": 0.0, "x_max": 100.0, "z_min": -100.0, "z_max": 0.0},
+        "nx": 2, "nz": 2, "rows_s_to_n": [[10.0, 20.0], [30.0, 40.0]],
+    })
+    it = {"asset": "prop_vn_parked_coach", "pos": [10.0, 0.0, -20.0], "yaw_rad": 0.5, "scale": [1.2, 1.0, 1.5]}
+    check(
+        "asset_bounds OBB distance, item pose & bilinear DEM sampler accurate",
+        abs(d12 - 3.0) < 1e-4
+        and get_asset_type(it) in ALL_PARKED_VEHICLES
+        and item_xz_yaw_scale(it) == (10.0, -20.0, 0.5, 1.2, 1.5)
+        and abs(sam(50.0, -50.0) - 25.0) < 1e-4,
+        f"d12={d12:.3f}, dem_mid={sam(50.0, -50.0):.2f}",
+    )
+
+
 def main() -> int:
-    print("=== BSVN v0.2.27 CORRIDOR KIT (REV 6.6 + SPATIAL SOLVER), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
+    print("=== BSVN v0.2.28 CORRIDOR KIT (REV 6.6 + SPATIAL SOLVER + ASSET BOUNDS), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
     test_geometry_module()
     test_clearance_module()
     test_scenery_module()
     test_packaging_module()
     test_archive_streetview_and_ci_runner()
     test_spatial_solver_module()
+    test_asset_bounds_module()
     print(f"=== BSVN CORRIDOR KIT SUMMARY: PASSED={_PASSED} FAILED={_FAILED} ===")
     return 0 if _FAILED == 0 else 1
 

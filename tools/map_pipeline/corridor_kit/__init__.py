@@ -1,6 +1,7 @@
-"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.4).
+"""Reusable corridor assembly toolkit for Bus Simulator Viet Nam (ADR-0008 Rev 6.6).
 
 Submodules:
+  - asset_bounds : glTF 2.0 node-transformed AABB/max_y, Godot 4 OBB, item-pose & DEM sampler helpers
   - geometry  : VerticalProfile, CorridorFrame, natural horizon berms & conditioned DEM heightfields
   - clearance : OBB SAT, 1-/2-sided sidewalk RoadClearanceIndex, turn radius & FacadeDiversityTracker
   - scenery   : Real footprints, 3-tier foliage, Belt 2-3 sightlines, open-lot breakers, QCVN lights
@@ -11,6 +12,30 @@ Submodules:
 
 from __future__ import annotations
 
+from .asset_bounds import (
+    ALL_PARKED_VEHICLES,
+    BASE_CATALOG_PATH,
+    CAR_FAMILY,
+    FALLBACK_VEHICLE_AABBS,
+    RETARGETED_TRUCKS,
+    RETARGETED_VEHICLES,
+    RT01_CATALOG_PATH,
+    TOWER_CRANE_MAST_AABB,
+    TRUCK_FAMILY,
+    TYPE_KEYS,
+    get_asset_type,
+    glb_true_aabb_xz,
+    glb_true_max_y,
+    godot_obb_xz,
+    item_xz_yaw_scale,
+    load_catalog_true_aabbs,
+    make_dem_sampler,
+    mat4_mul,
+    mat4_transform_pt,
+    node_local_mat4,
+    obb_min_dist_xz,
+    set_asset_type,
+)
 from .clearance import (
     FacadeDiversityTracker,
     RoadClearanceIndex,
@@ -75,16 +100,26 @@ from .spatial_solver import (
 )
 
 __all__ = [
+    "ALL_PARKED_VEHICLES",
+    "BASE_CATALOG_PATH",
     "BELT23_FOOTPRINTS",
+    "CAR_FAMILY",
     "CorridorFrame",
     "DEFAULT_VERGE_TYPES",
     "EMOJI_RE",
+    "FALLBACK_VEHICLE_AABBS",
     "FOLIAGE_PALETTES",
     "FacadeDiversityTracker",
     "KmSlice",
     "NEUTRALITY_RE",
+    "RETARGETED_TRUCKS",
+    "RETARGETED_VEHICLES",
     "REV63_ROOFTOP_SLABS",
+    "RT01_CATALOG_PATH",
     "RoadClearanceIndex",
+    "TOWER_CRANE_MAST_AABB",
+    "TRUCK_FAMILY",
+    "TYPE_KEYS",
     "VN_CAR_TINTS",
     "VN_COACH_TINTS",
     "VN_TRUCK_TINTS",
@@ -101,14 +136,25 @@ __all__ = [
     "fill_belt23_sightlines",
     "fill_belt25_verticality",
     "fold_vietnamese_diacritics",
+    "get_asset_type",
+    "glb_true_aabb_xz",
+    "glb_true_max_y",
+    "godot_obb_xz",
+    "item_xz_yaw_scale",
     "load_catalog_aabbs_3d",
+    "load_catalog_true_aabbs",
     "load_sector_prefix_and_strip_frontier",
+    "make_dem_sampler",
     "make_natural_horizon_berm_fn",
     "make_qcvn_traffic_light",
     "make_verge_clutter_config",
+    "mat4_mul",
+    "mat4_transform_pt",
     "merge_km_slices",
     "min_edge_turn_radius",
+    "node_local_mat4",
     "obb_corners_xz",
+    "obb_min_dist_xz",
     "obb_overlap_sat",
     "pick_parked_car_type_and_tint",
     "pick_parked_truck_type_and_tint",
@@ -121,6 +167,7 @@ __all__ = [
     "scatter_riverbank_reeds",
     "scatter_vn_street_clutter",
     "segment_intersects_poly_xz",
+    "set_asset_type",
     "smoothstep",
     "solve_sector_spatial",
     "sync_route_manifests",
