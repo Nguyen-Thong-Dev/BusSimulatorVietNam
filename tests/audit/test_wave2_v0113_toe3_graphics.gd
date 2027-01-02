@@ -347,6 +347,8 @@ func _run_all() -> void:
 	var cfg_msaa: int = int(str(cfg.get("rendering/anti_aliasing/quality/msaa_3d", "-1")))
 	var cfg_refl_sz: int = int(str(cfg.get("rendering/reflections/reflection_atlas/reflection_size", "-1")))
 	var cfg_refl_cnt: int = int(str(cfg.get("rendering/reflections/reflection_atlas/reflection_count", "-1")))
+	var cfg_dir_sh: int = int(str(cfg.get("rendering/lights_and_shadows/directional_shadow/size", "-1")))
+	var cfg_dir_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/directional_shadow/size.mobile", "-1")))
 	var cfg_pos_sh: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size", "-1")))
 	var cfg_pos_sh_mob: int = int(str(cfg.get("rendering/lights_and_shadows/positional_shadow/atlas_size.mobile", "-1")))
 
@@ -359,15 +361,17 @@ func _run_all() -> void:
 		and cfg_msaa == 1
 		and cfg_refl_sz == 256
 		and cfg_refl_cnt == 4
+		and cfg_dir_sh == 1024
+		and cfg_dir_sh_mob == 1024
 		and cfg_pos_sh == 0
 		and cfg_pos_sh_mob == 0
 	)
 	_check(
-		"Check 1a (AUDIT-V0113-P1-01): project.godot mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, positional_shadow=0",
+		"Check 1a (AUDIT-V0113-P1-01): project.godot mobile renderer, iOS metal, Android vulkan, msaa_3d=1 (MSAA_2X), 256px/4 atlas, dir_shadow=1024, positional_shadow=0",
 		c1a_ok,
-		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d pos_sh=%d/%d" % [
+		"ver=%s rm=%s/%s ios=%s and=%s msaa=%d refl=%d/%d dir_sh=%d/%d pos_sh=%d/%d" % [
 			cfg_ver, cfg_rm, cfg_rm_mob, cfg_ios, cfg_and,
-			cfg_msaa, cfg_refl_sz, cfg_refl_cnt, cfg_pos_sh, cfg_pos_sh_mob
+			cfg_msaa, cfg_refl_sz, cfg_refl_cnt, cfg_dir_sh, cfg_dir_sh_mob, cfg_pos_sh, cfg_pos_sh_mob
 		]
 	)
 
@@ -435,17 +439,21 @@ func _run_all() -> void:
 		_finish_and_quit(ps, saved_profile, had_save_file_before, save_file_path, orphans_before)
 		return
 
-	# Check 1b: Heavy post-FX strictly disabled & live boot root.msaa_3d == Viewport.MSAA_2X + platform default FXAA
+	# Check 1b: Heavy post-FX strictly disabled & unified mobile boot defaults (medium, msaa_2x, dir_shadow=1024)
+	var boot_q: String = str(env_l.call("get_graphics_quality")) if env_l.has_method("get_graphics_quality") else ""
+	var boot_aa: String = str(env_l.call("get_anti_aliasing_mode")) if env_l.has_method("get_anti_aliasing_mode") else ""
+	var boot_sh: int = int(env_l.call("get_active_shadow_atlas_size")) if env_l.has_method("get_active_shadow_atlas_size") else -1
 	var boot_msaa_ok: bool = (root.msaa_3d == Viewport.MSAA_2X)
-	var expected_boot_ssaa: int = Viewport.SCREEN_SPACE_AA_DISABLED if OS.has_feature("mobile") else Viewport.SCREEN_SPACE_AA_FXAA
-	var boot_ssaa_ok: bool = (root.screen_space_aa == expected_boot_ssaa)
+	var boot_ssaa_ok: bool = (root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED)
+	var boot_mobile_ok: bool = (boot_q == "medium" and boot_aa == "msaa_2x" and boot_sh == 1024)
 	_check(
-		"Check 1b: SSAO/SSIL/SDFGI/Volumetric Fog disabled & live boot root.msaa_3d==MSAA_2X + platform screen_space_aa parity",
-		_env_has_heavy_postfx_disabled(env) and boot_msaa_ok and boot_ssaa_ok,
-		"ssao=%s ssil=%s sdfgi=%s volfog=%s root_msaa=%d(exp=%d) root_ssaa=%d(exp=%d)" % [
+		"Check 1b: SSAO/SSIL/SDFGI/Volumetric Fog disabled & unified mobile boot (medium, msaa_2x, dir_shadow=1024, SCREEN_SPACE_AA_DISABLED)",
+		_env_has_heavy_postfx_disabled(env) and boot_msaa_ok and boot_ssaa_ok and boot_mobile_ok,
+		"ssao=%s ssil=%s sdfgi=%s volfog=%s q=%s aa=%s sh=%d root_msaa=%d(exp=%d) root_ssaa=%d(exp=%d)" % [
 			str(env.ssao_enabled), str(env.ssil_enabled),
 			str(env.sdfgi_enabled), str(env.volumetric_fog_enabled),
-			root.msaa_3d, Viewport.MSAA_2X, root.screen_space_aa, expected_boot_ssaa
+			boot_q, boot_aa, boot_sh,
+			root.msaa_3d, Viewport.MSAA_2X, root.screen_space_aa, Viewport.SCREEN_SPACE_AA_DISABLED
 		]
 	)
 

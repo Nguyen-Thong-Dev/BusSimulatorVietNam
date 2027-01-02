@@ -9,6 +9,8 @@ extends Control
 signal photo_mode_closed(return_to_pause: bool)
 signal photo_saved(path: String, ok: bool)
 
+const _MobileSafeArea := preload("res://core/MobileSafeArea.gd")
+
 const CAM_DEFAULTS: Dictionary = {"yaw": 36.0, "pitch": 10.0, "dist": 12.5, "height": 1.65, "fov": 46.0}
 const PITCH_RANGE_RAD: Vector2 = Vector2(deg_to_rad(-10.0), deg_to_rad(62.0))
 const DIST_RANGE_M: Vector2 = Vector2(5.5, 28.0)
@@ -216,7 +218,7 @@ func _on_drag_area_gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
 		_handle_pointer_move(sd.index, sd.position, sd.relative); return
-	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	if event.device == InputEvent.DEVICE_ID_EMULATION or not GameConstants.allow_dev_desktop_input(): return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -372,13 +374,9 @@ func _make_lbl(fs: int, col: Color, disp: bool, h_align: HorizontalAlignment = H
 	GameTheme.style_label(l, fs, col, disp, true); return l
 func _update_layout(vp: Vector2) -> void:
 	if vp.x <= 1.0 or vp.y <= 1.0: return
-	var ml: float = 14.0; var mt: float = 8.0; var mr: float = 14.0; var mb: float = 8.0
-	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-		var ws: Vector2i = DisplayServer.window_get_size(); var sa: Rect2i = DisplayServer.get_display_safe_area()
-		if ws.x > 0 and ws.y > 0 and sa.size.x > 0 and sa.size.y > 0:
-			var sx: float = vp.x / float(ws.x); var sy: float = vp.y / float(ws.y)
-			ml = maxf(ml, clampf(float(sa.position.x) * sx, 0.0, vp.x * 0.08) + 8.0); mt = maxf(mt, clampf(float(sa.position.y) * sy, 0.0, vp.y * 0.06) + 6.0)
-			mr = maxf(mr, clampf(float(ws.x - sa.end.x) * sx, 0.0, vp.x * 0.08) + 8.0); mb = maxf(mb, clampf(float(ws.y - sa.end.y) * sy, 0.0, vp.y * 0.08) + 6.0)
+	var sa: Vector4 = _MobileSafeArea.get_margins(vp, 0.08, 0.08)
+	var ml: float = maxf(14.0, sa.x + 8.0); var mt: float = maxf(8.0, minf(sa.y, vp.y * 0.06) + 6.0)
+	var mr: float = maxf(14.0, sa.z + 8.0); var mb: float = maxf(8.0, sa.w + 6.0)
 	var usable_w: float = maxf(vp.x - ml - mr, 320.0); var tb: PanelContainer = _ui.get("top_bar", null) as PanelContainer
 	if tb != null: tb.position = Vector2(ml, mt); tb.size = Vector2(usable_w, maxf(54.0, tb.get_combined_minimum_size().y))
 	var dk: PanelContainer = _ui.get("dock", null) as PanelContainer

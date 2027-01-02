@@ -1,6 +1,6 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.28` Build `54` (`BSVN-047` `seg_05_deo_baoloc` Km 01 TT. Đạ M'ri -> Cầu Đạ M'Rê -> Chân Đèo Bảo Lộc, `24.58 km`) — DONE — 3/3 QA PASS!** (`PASS_WITH_P2` / `PASS` `6x A` / `PASS_WITH_P2`, `0` P0, `0` P1; awaiting Founder sign-off before commit/tag/push).
+> **Current State:** **`v0.2.28` Build `54` (`BSVN-047` `seg_05_deo_baoloc` Km 01 + Studio v2 + 100% Mobile-Only Runtime & 4-Pillar QA Gate) — DONE — 4/4 QA PASS!** (`PASS` / `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1; ready for `BSVN-047b` Km 02 kickoff).
 > **Next Queued Sprint:** **`BSVN-047b` (`v0.2.29` — `seg_05_deo_baoloc` Km 02 Hạ Đèo & Thác Đá Bàn)** stitched flush (`dy=0.000 m`) onto locked `n_ml_24580`.
 > **Size Policy (`ADR-0007` + `ADR-0008 Rev 6.6`):** Keep this board strictly `< 14 KB` (proactive archive warning `> 30 KB`, hard `< 40 KB` CI cap). Archived releases live in `docs/studio/ARCHIVE/CHANGELOG_v0.2.md` (`v0.2.1 - v0.2.23`) and `docs/studio/ARCHIVE/CHANGELOG_v0.1.md` (`v0.0.0 - v0.1.27`).
 
@@ -11,14 +11,14 @@
 | :--- | :---: | :--- | :--- | :--- |
 | `BSVN-047..050` | `v0.2.28 - v0.2.31` | **Sequential Modular `rt01_saigon_dalat` Remaining Sectors (`seg_05` -> `seg_09`, `~32.8 km` total):** `seg_05` Đèo Bảo Lộc (`v0.2.28`, from `n_ml_22920`), `seg_06` TP. Bảo Lộc + Tea Hills (`v0.2.29`), `seg_07` Di Linh + Đức Trọng (`v0.2.30`), `seg_08-09` Đèo Prenn & TP. Đà Lạt (`v0.2.31`) in Mobile-Only `pack_rt01_saigon_dalat.pck` | `ld-route-designer` | `art-blender-lead`, `eng-world-traffic`, `eng-ux-av` |
 | `BSVN-030` | `v0.3.0` | Vietnamese Mixed Traffic AI (`world/traffic/`: 7 shared Base `assets/models/traffic/` LOD0 vehicles + traffic lights consuming `RoadGraph`), Terminal Passenger Boarding/Alighting (`45` seat anchors) & Full VND Economy (`world/economy/`) | `eng-world-traffic` | `ld-route-designer`, `art-blender-lead`, `eng-ux-av` |
-| `BSVN-040` | `v0.4.0` | Full 3D Garage & Fleet Expansion (`vn_limousine_24` VIP Sleeper via Content Registry), Community PNG Livery Manager UI, Dynamic Rain/Fog Weather & Public Market Test Release on iOS SideStore `.ipa` & Android `.apk` | `eng-ux-av` | All Depts + 3-Pillar Read-Only QA |
+| `BSVN-040` | `v0.4.0` | Full 3D Garage & Fleet Expansion (`vn_limousine_24` VIP Sleeper via Content Registry), Community PNG Livery Manager UI, Dynamic Rain/Fog Weather & Public Market Test Release on iOS SideStore `.ipa` & Android `.apk` | `eng-ux-av` | All Depts + 4-Pillar Read-Only QA |
 
 ---
 
 ## Backlog — Stage B: Commercial Scale & App Store / Google Play (DEFERRED until Stage A Sign-Off)
 | ID | Milestone | Summary | Lead Dept | Supporting Depts |
 | :--- | :---: | :--- | :--- | :--- |
-| `BSVN-100` | `v1.0.0` | Commercial `StoreService` (`core/store/`: StoreKit 2 iOS + Google Play Billing Android + Optional Rewarded Ads), Privacy/ATT/Data-Safety Compliance, Signed App Store `.ipa` & Google Play `.aab` | `eng-platform-devops` | `eng-ux-av`, All 3 QA Pillars |
+| `BSVN-100` | `v1.0.0` | Commercial `StoreService` (`core/store/`: StoreKit 2 iOS + Google Play Billing Android + Optional Rewarded Ads), Privacy/ATT/Data-Safety Compliance, Signed App Store `.ipa` & Google Play `.aab` | `eng-platform-devops` | `eng-ux-av`, All 4 QA Pillars |
 | `BSVN-110` | `v1.0.0+` | Modular Asset-Only `.pck` Vietnam Expansion Routes (Mien Tay `rt02`, Deo Hai Van `rt03`, Bac-Nam `rt04`) + Expansion Fleet Packs | `ld-route-designer` | `art-blender-lead`, `eng-world-traffic` |
 
 ---
@@ -29,16 +29,19 @@
 ---
 
 ## In Progress
-- *(Empty — `v0.2.28` Build `54` completed 3/3 QA PASS; ready for Founder sign-off & `BSVN-047b` Km 02 kickoff.)*
+- *(Empty — `v0.2.28` Build `54` + Mobile-Only & 4-Pillar QA Upgrade completed 4/4 QA PASS; ready for `BSVN-047b` Km 02 kickoff.)*
 
 ---
 
 ## In QA
-- *(Empty — `BSVN-047` promoted to Done after unanimous Round-2 3/3 QA sign-off.)*
+- *(Empty — promoted to Done after unanimous 4/4 QA sign-off.)*
 
 ---
 
 ## Done (Recent Milestones — Prior `v0.2.1 - v0.2.23` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+- **`refactor(mobile)` (`v0.2.28` Build `54` — 100% Mobile-Only Runtime Unification, 4-Pillar Independent QA Gate & 3 Mobile UI P2 Fixes — 2027-01-02) — DONE — 4/4 Unanimous QA PASS (`PASS` / `PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1):**
+  - Unified runtime strictly to Android & iOS Mobile Profile (`medium` default, `0.60/0.70/0.80` scales, `1024` shadow, `160x320 /3` mirrors, `GameConstants.allow_dev_desktop_input()`, `0` PC hints in VI/EN, Dave Hoskins `vn_horizon_25d`); added `core/MobileSafeArea.gd` (`119 L`) & `ui/hud/HudFullMapLabelPlacer.gd` (`177 L`) closing **`AUDIT-V0125-P2-02`**, **`SCEN-v0.1.25-P2-01`**, and **`UI-FULLMAP-LABELS-P2`** (`32/32` 4-aspect UI matrix `0` overlaps, Suite 44 -> `44/44` CI PASS).
+  - Upgraded QA to **4 Independent Read-Only Pillars (`ADR-0004 Rev 3` + `ADR-0005 Rev 2`)** adding **`qa-visual-world-inspector`** (Pillar 4), reusable `tools/qa/*` harnesses (`0 B` in APK/IPA), stdlib `[AUDIO_DSP]` + `[SHADER_PORTABILITY]`/`[MOBILE_ONLY_GUARD]` CI guards (`132/132` Guards), 4-corner steep slope/pylon/shrub/verge ground-snap (`SectorAssetBatcher`/`SectorAssetSanitizer`/`RoadsideVergeScatter <= 500 L`) fixing `11/11` rendered-mesh floaters (`1,808` swept, **`0` P1**, `max_float=0.217 m`), GLES3 Android smoke (`0` shader errs), 3x VRAM Soak (`268.2 MB <= 300 MB`), S1..S7 + **S5b Cold-Start DLC HTTP Hot-Mount (`pack_rt01 81.75 MB`, `266bb090...`, `0` restart)**, and `36/36` Live PNGs dual-inspected by QA + Producer.
 - **`BSVN-047` (`v0.2.28`, iOS Build `54` / Android `versionCode 54` + Mobile-Only `pack_rt01_saigon_dalat.pck` `84.74 MB` — 2027-01-02) — DONE — 3/3 QA PASS (`PASS_WITH_P2` / `PASS` `6x A` / `PASS_WITH_P2`, `0` P0, `0` P1 after Round-2 Remediation):**
   - Opened Sector 6 **`seg_05_deo_baoloc` Km 01** (`22.92 -> 24.58 km`, `+1.66 km`, `6` sectors, `15` selectable zones incl. Zone #15 `deo_baoloc_foot`, `62` POIs, locked `connector_out n_ml_24580` `[13127.139, 254.0, -18085.568]`, `yaw_rad: -1.409`, `pass_2lane 10.6 m`), cleanly retiring `seg_04`'s temporary frontier turnaround (`dy=0.000 m`), backed by Stage A `44` Google Street View `1024x576` (`9` mainline + `2` Fishbone `8` side-road, `16/16` SHA-256) + Esri `z18` + `350` footprints.
   - **Engine & Shader Foundation:** `DemTerrainMesher.gd` (`500 L`: `get_water_y_at(x, z)` closing **`AUDIT-V0227-P2-03b`** + crack-free adaptive `20 m` steep-ridge `DemFarVistaSkirt` splitting closing `QA-V0228-P1-01`), `SectorAssetSanitizer.gd` (`492 L`: basalt triplanar + multi-water reeds), `MountainPassMesher.gd` (`441 L`: `2+1` flare & flush concrete hairpin apron `md_c`), `EnvSkyPresets.gd` (`493 L`) + `EnvironmentLighting.gd` (`385 L`) 2-tier Highland Mist (`260-620 m`, Đèo Chuối untouched), abyss-proof `HorizonFarRing360` (`y_base=-260 m`) + pure-ALU float32/Adreno-safe `vn_valley_mist.gdshader` (`ShaderPrewarmer 86/86`, baked & procedural rebind in `SectorStreamer.gd`), and `corridor_kit/asset_bounds.py` (`318 L`, closing **`AUDIT-V0225-P2-01`**).

@@ -381,7 +381,7 @@ def build_s05_heroes_and_river_scene(cor: CorridorFrame, net: dict[str, Any], ro
             for sgn in (-1.0, 1.0):
                 sb = sc_c + sgn * (hw_c + 2.8); bx, bz = cor.xz(sb, lb)
                 if road_idx.min_clearance(bx, bz) >= 4.5:
-                    water_props.append({"asset": "prop_vn_granite_roadside_boulder", "asset_type": "prop_vn_granite_roadside_boulder", "pos": [r2(bx), r2(float(dem_y_fn(bx, bz)) - 0.35), r2(bz)], "yaw_rad": round(wrap_pi(cor.yaw_at(sb) + dyw * sgn), 4), "scale": [r2(sc_b), r2(sc_b), r2(sc_b)], "s_m": r2(sb), "lateral_m": r2(lb), "belt": 1, "no_ground_snap": True, "km_tag": "km01"})
+                    water_props.append({"asset": "prop_vn_granite_roadside_boulder", "asset_type": "prop_vn_granite_roadside_boulder", "pos": [r2(bx), r2(min(float(dem_y_fn(bx, bz)), WATER_Y_DAMRE_M) - 1.55), r2(bz)], "yaw_rad": round(wrap_pi(cor.yaw_at(sb) + dyw * sgn), 4), "scale": [r2(sc_b), r2(sc_b), r2(sc_b)], "s_m": r2(sb), "lateral_m": r2(lb), "belt": 1, "no_ground_snap": True, "km_tag": "km01"})
 
     br_yaw = round(cor.yaw_at(0.5 * (S_BRIDGE_START + S_BRIDGE_END)), 4)
     for sv_l in (23938.0, 23964.0):

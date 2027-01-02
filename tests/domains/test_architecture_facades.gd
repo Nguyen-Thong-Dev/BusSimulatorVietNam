@@ -51,7 +51,7 @@ const FACADE_SPECS: Array[Dictionary] = [
 		"name": "DrivingHUD",
 		"path": "res://ui/DrivingHUD.gd",
 		"methods": ["bind_bus", "bind_context", "set_hud_visible_for_modal", "update_route_progress", "show_toast", "get_hud_layout_rects", "open_seat_mirror_panel", "close_seat_mirror_panel", "get_onboarding_hints", "set_trip_distance_m", "reset_trip_hud", "get_speed_sign_state"],
-		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudActionInput.gd", "res://ui/hud/HudSeatMirrorPanel.gd", "res://ui/hud/HudReverseCamOverlay.gd", "res://ui/hud/HudOnboardingHints.gd", "res://ui/hud/HudFullRouteMap.gd", "res://ui/hud/HudSpeedSignOdometer.gd", "res://ui/hud/HudFieldInteractPill.gd"],
+		"submodules": ["res://ui/hud/HudSdfBatcher.gd", "res://ui/hud/HudLayout.gd", "res://ui/hud/HudTopCluster.gd", "res://ui/hud/HudMiniMap2D.gd", "res://ui/hud/HudSteeringControls.gd", "res://ui/hud/HudPedalsGearbox.gd", "res://ui/hud/HudActionClusters.gd", "res://ui/hud/HudActionInput.gd", "res://ui/hud/HudSeatMirrorPanel.gd", "res://ui/hud/HudReverseCamOverlay.gd", "res://ui/hud/HudOnboardingHints.gd", "res://ui/hud/HudFullRouteMap.gd", "res://ui/hud/HudFullMapLabelPlacer.gd", "res://ui/hud/HudSpeedSignOdometer.gd", "res://ui/hud/HudFieldInteractPill.gd"],
 	},
 	{
 		"name": "PauseMenu",
@@ -230,6 +230,31 @@ func _run_all() -> void:
 		"Core Thin Facades line budget strictly < 400 lines (ADR-0007 / v0.1.25)",
 		facade_caps_ok,
 		", ".join(facade_cap_diag)
+	)
+
+	var helper_caps_ok: bool = true
+	var helper_cap_diag: Array[String] = []
+	for hspec: Array in [
+		["res://core/MobileSafeArea.gd", 120, ["get_margins", "set_qa_override_preset", "clear_qa_override"]],
+		["res://ui/hud/HudFullMapLabelPlacer.gd", 180, ["build_and_place", "place_labels", "extract_poi_rects"]],
+	]:
+		var hp: String = str(hspec[0])
+		var hmax: int = int(hspec[1])
+		var hreq: Array = hspec[2] as Array
+		var hscr: Script = load(hp) as Script
+		var hcomp: bool = (hscr != null and hscr.can_instantiate())
+		var hmiss: Array[String] = _missing_script_methods(hscr, hreq) if hscr != null else ["<null>"]
+		var hf: FileAccess = FileAccess.open(hp, FileAccess.READ)
+		var hraw: String = hf.get_as_text().trim_suffix("\n").trim_suffix("\r") if hf != null else ""
+		var hlines: int = (hraw.split("\n").size() if not hraw.is_empty() else 0) if hf != null else -1
+		if hf != null: hf.close()
+		if (not hcomp) or (not hmiss.is_empty()) or hlines <= 0 or hlines > hmax:
+			helper_caps_ok = false
+		helper_cap_diag.append("%s=%d/%dL(ok=%s,miss=%s)" % [hp.get_file(), hlines, hmax, str(hcomp), str(hmiss)])
+	_check(
+		"MobileSafeArea (<=120 L) & HudFullMapLabelPlacer (<=180 L) compile, expose methods & stay within line caps",
+		helper_caps_ok,
+		", ".join(helper_cap_diag)
 	)
 
 	# Verify autoload live has_method() parity for DataCatalog & DLCManager

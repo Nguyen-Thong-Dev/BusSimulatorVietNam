@@ -8,8 +8,8 @@ const VALID_QUALITIES: Array[String] = ["low", "medium", "high"]
 const VALID_AA_MODES: Array[String] = ["off", "fxaa", "msaa_2x", "msaa_2x_fxaa"]
 const VALID_SHADOW_QUALITIES: Array[String] = ["off", "low", "high"]
 
-var _graphics_quality: String = "high"
-var _anti_aliasing_mode: String = "msaa_2x_fxaa"
+var _graphics_quality: String = "medium"
+var _anti_aliasing_mode: String = "msaa_2x"
 var _shadow_quality: String = "high"
 var _night_shadow_suppressed: bool = false
 var _reflection_probe: ReflectionProbe = null
@@ -29,7 +29,7 @@ func sanitize_quality(quality: String) -> String:
 	var clean: String = quality.strip_edges().to_lower()
 	if clean in VALID_QUALITIES:
 		return clean
-	return "high"
+	return "medium"
 
 
 func recommended_aa_for_quality(quality: String) -> String:
@@ -85,7 +85,7 @@ func read_profile_shadow_quality(fallback_quality: String) -> String:
 
 
 func initialize_from_profile() -> void:
-	var initial_quality: String = ProfileState.graphics_quality if ProfileState != null else "high"
+	var initial_quality: String = ProfileState.graphics_quality if ProfileState != null else "medium"
 	_graphics_quality = sanitize_quality(initial_quality)
 	_anti_aliasing_mode = read_profile_aa_mode(_graphics_quality)
 	_shadow_quality = read_profile_shadow_quality(_graphics_quality)
@@ -131,22 +131,22 @@ func is_night_shadow_suppressed() -> bool:
 	return _night_shadow_suppressed
 
 
-func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+func compute_target_3d_scale(quality: String, _is_mobile: bool = true) -> float:
 	if _resolution_scale_override > 0.0:
-		return clampf(_resolution_scale_override, 0.70, 1.0)
+		return clampf(_resolution_scale_override, GameConstants.MOBILE_RES_SCALE_MIN, GameConstants.MOBILE_RES_SCALE_MAX)
 	match sanitize_quality(quality):
 		"low":
-			return 0.55 if is_mobile else 0.75
+			return GameConstants.MOBILE_RES_SCALE_LOW
 		"medium":
-			return 0.70 if is_mobile else 1.0
+			return GameConstants.MOBILE_RES_SCALE_MEDIUM
 		_:
-			return 0.80 if is_mobile else 1.0
+			return GameConstants.MOBILE_RES_SCALE_HIGH
 
 
-func resolve_active_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+func resolve_active_3d_scale(quality: String, _is_mobile: bool = true) -> float:
 	if ProfileState != null and bool(ProfileState.get("resolution_scale_custom")):
-		return clampf(float(ProfileState.get("resolution_scale")), 0.70, 1.00)
-	return compute_target_3d_scale(quality, is_mobile)
+		return clampf(float(ProfileState.get("resolution_scale")), GameConstants.MOBILE_RES_SCALE_MIN, GameConstants.MOBILE_RES_SCALE_MAX)
+	return compute_target_3d_scale(quality, _is_mobile)
 
 
 static func quality_to_tier_int(quality: String) -> int:
@@ -170,10 +170,6 @@ static func resolve_scaling_3d_mode(target_scale: float, render_method: String =
 		osn = OS.get_name()
 	if osn == "iOS" and rm != "gl_compatibility" and ClassDB.class_has_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL"):
 		return int(ClassDB.class_get_integer_constant(&"Viewport", &"SCALING_3D_MODE_METALFX_SPATIAL"))
-	# Godot 4.7.2 Forward Mobile rejects SCALING_3D_MODE_FSR (Forward+ only); gracefully fall back
-	# to Bilinear on Forward Mobile Vulkan/Android/Desktop to guarantee 0 runtime engine warnings.
-	if rm == "forward_plus":
-		return Viewport.SCALING_3D_MODE_FSR
 	return Viewport.SCALING_3D_MODE_BILINEAR
 
 
@@ -190,12 +186,10 @@ func apply_resolution_scale_hardware(vp: Viewport, quality: String = "") -> void
 		return
 	var clean_q: String = sanitize_quality(quality) if not quality.is_empty() else _graphics_quality
 	vp.positional_shadow_atlas_size = 0
-	var target_scale: float = resolve_active_3d_scale(clean_q, OS.has_feature("mobile"))
+	var target_scale: float = resolve_active_3d_scale(clean_q)
 	vp.scaling_3d_scale = target_scale
 	var target_mode: int = resolve_scaling_3d_mode(target_scale)
 	vp.scaling_3d_mode = target_mode as Viewport.Scaling3DMode
-	if target_mode == Viewport.SCALING_3D_MODE_FSR:
-		vp.fsr_sharpness = GameConstants.REV66_FSR_SHARPNESS_DEFAULT
 	_active_scaling_mode = target_mode
 
 
@@ -327,7 +321,7 @@ func sync_registered_probe_state(preset: int, wetness: float, boot_settled: bool
 	# Keep visibility/intensity synced and queue a single rebake if waking from hidden dirty state.
 	if _reflection_probe == null or not is_instance_valid(_reflection_probe):
 		return
-	var defer_probe_on_boot: bool = OS.has_feature("mobile") and (not boot_settled)
+	var defer_probe_on_boot: bool = not boot_settled
 	var was_visible: bool = _reflection_probe.visible
 	var want_visible: bool = not (defer_probe_on_boot or _graphics_quality == "low")
 	_reflection_probe.visible = want_visible
@@ -363,7 +357,7 @@ func trigger_registered_probe_single_rebake() -> bool:
 func step_probe_rebake(sky_was_pending: bool, boot_settled: bool) -> bool:
 	if _probe_rebake_countdown <= 0:
 		return false
-	if sky_was_pending or (OS.has_feature("mobile") and not boot_settled):
+	if sky_was_pending or (not boot_settled):
 		return false
 	_probe_rebake_countdown -= 1
 	if _probe_rebake_countdown > 0:

@@ -144,9 +144,8 @@ func apply_viewport_quality() -> void:
 	if sub_viewport == null:
 		return
 	var qual: String = ProfileState.graphics_quality if ProfileState != null else "medium"
-	var is_mobile: bool = OS.has_feature("mobile")
 	sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if qual == "low" else Viewport.MSAA_2X
-	sub_viewport.scaling_3d_scale = (0.72 if is_mobile else 0.85) if qual == "low" else (0.85 if is_mobile else 1.0)
+	sub_viewport.scaling_3d_scale = 0.72 if qual == "low" else 0.85
 
 func apply_livery_texture(tex: Texture2D) -> bool:
 	if tex == null:
@@ -713,7 +712,7 @@ func _on_drag_area_gui_input(event: InputEvent) -> void:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
 		if sd.index == _drag_touch_id:
 			_apply_drag_delta(sd.relative.x)
-	elif event.device == InputEvent.DEVICE_ID_EMULATION:
+	elif event.device == InputEvent.DEVICE_ID_EMULATION or not GameConstants.allow_dev_desktop_input():
 		return
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton

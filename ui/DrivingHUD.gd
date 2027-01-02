@@ -175,7 +175,7 @@ func _sync_field_pill_visibility() -> void:
 func _is_press_in_field_pill(event: InputEvent) -> bool:
 	if _field_pill == null or not is_instance_valid(_field_pill): return false
 	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed: return bool(_field_pill.call("is_point_inside", (event as InputEventScreenTouch).position))
-	if event is InputEventMouseButton:
+	if GameConstants.allow_dev_desktop_input() and event is InputEventMouseButton:
 		var mev: InputEventMouseButton = event as InputEventMouseButton
 		if mev.device != InputEvent.DEVICE_ID_EMULATION and mev.button_index == MOUSE_BUTTON_LEFT and mev.pressed: return bool(_field_pill.call("is_point_inside", mev.position))
 	return false
@@ -320,7 +320,7 @@ func _check_and_queue_dirty_layers() -> void:
 	if (mask & _LayoutScript.DIRTY_DYNAMIC) != 0 and _dyn_canvas != null and is_instance_valid(_dyn_canvas): _dyn_canvas.queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey:
+	if GameConstants.allow_dev_desktop_input() and event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE:
 			if EventBus != null:
@@ -334,7 +334,7 @@ func _input(event: InputEvent) -> void:
 	_actions.handle_input_event(event, get_viewport(), _bus, _bus_phys, _get_camera_rig(), _hud_clean_mode)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if get_tree().paused or _hud_hidden_for_modal:
+	if (not GameConstants.allow_dev_desktop_input()) or get_tree().paused or _hud_hidden_for_modal:
 		return
 	_actions.handle_unhandled_key(event, _bus, _bus_phys, _get_camera_rig())
 

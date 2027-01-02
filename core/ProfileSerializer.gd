@@ -223,7 +223,7 @@ static func apply_from_dictionary(ps: Node, d: Dictionary) -> void:
 	ps.draw_distance_mode = loaded_dd if loaded_dd in ["near", "medium", "far"] else ps.DEFAULT_DRAW_DISTANCE_MODE
 	ps.resolution_scale_custom = safe_bool(d, "resolution_scale_custom", false)
 	var def_res: float = float(ps.call("get_recommended_resolution_scale_for_quality", ps.graphics_quality))
-	ps.resolution_scale = clampf(safe_float(d, "resolution_scale", def_res), 0.70, 1.00)
+	ps.resolution_scale = clampf(safe_float(d, "resolution_scale", def_res), GameConstants.MOBILE_RES_SCALE_MIN, GameConstants.MOBILE_RES_SCALE_MAX)
 	ps.show_fps_counter = safe_bool(d, "show_fps_counter", ps.DEFAULT_SHOW_FPS_COUNTER)
 	ps.dynamic_day_night_cycle = safe_bool(d, "dynamic_day_night_cycle", ps.DEFAULT_DYNAMIC_DAY_NIGHT_CYCLE)
 	ps.target_fps = clampi(safe_int(d, "target_fps", ps.DEFAULT_TARGET_FPS), 30, 120)

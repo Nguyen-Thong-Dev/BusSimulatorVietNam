@@ -58,8 +58,9 @@ func compute_analog_pedal(pos: Vector2, rect: Rect2) -> float:
 
 func update_pedals(dt: float) -> void:
 	var psens: float = get_pedal_sensitivity()
-	var kb_gas_target: float = 1.0 if (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) else 0.0
-	var kb_brk_target: float = 1.0 if (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) else 0.0
+	var dev_kb: bool = GameConstants.allow_dev_desktop_input()
+	var kb_gas_target: float = 1.0 if (dev_kb and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))) else 0.0
+	var kb_brk_target: float = 1.0 if (dev_kb and (Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))) else 0.0
 	key_throttle = move_toward(key_throttle, kb_gas_target, 5.5 * psens * dt)
 	key_brake = move_toward(key_brake, kb_brk_target, 7.0 * psens * dt)
 	final_throttle = clampf(maxf(touch_throttle, key_throttle), 0.0, 1.0)
@@ -154,7 +155,9 @@ func try_pointer_down(
 		active_fingers[finger_id] = {"role": "gas"}
 		touch_throttle = compute_analog_pedal(pos, lay.rect_gas)
 		return true
-	if lay.rect_brake.grow(8.0).has_point(pos):
+	# Cap top & inward touch slop on brake pedal so 3D cockpit Btn_Retarder stays 100% unobstructed (SCEN-v0.1.25-P2-01)
+	var brk_hit: Rect2 = lay.rect_brake.grow_individual(3.0 if lay.steer_side_left else 8.0, 2.0, 8.0 if lay.steer_side_left else 3.0, 8.0)
+	if brk_hit.has_point(pos):
 		active_fingers[finger_id] = {"role": "brake"}
 		touch_brake = compute_analog_pedal(pos, lay.rect_brake)
 		return true

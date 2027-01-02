@@ -8,6 +8,8 @@ extends Control
 
 signal panel_visibility_changed(is_open: bool)
 
+const _MobileSafeAreaScript := preload("res://core/MobileSafeArea.gd")
+
 const TAB_SEAT: int = 0
 const TAB_MIRROR_L: int = 1
 const TAB_MIRROR_R: int = 2
@@ -129,14 +131,12 @@ func select_tab(tab_idx: int) -> void:
 func update_panel_layout(vp: Vector2) -> void:
 	if _card == null or not is_instance_valid(_card) or vp.x <= 1.0 or vp.y <= 1.0:
 		return
-	var pad_b: float = 14.0
-	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-		var win_sz: Vector2i = DisplayServer.window_get_size()
-		var safe: Rect2i = DisplayServer.get_display_safe_area()
-		if win_sz.y > 0 and safe.size.y > 0:
-			pad_b = maxf(14.0, clampf(float(win_sz.y - safe.end.y) * (vp.y / float(win_sz.y)), 0.0, vp.y * 0.08) + 8.0)
-	var w: float = minf(PANEL_WIDTH, vp.x - 24.0)
-	var h: float = minf(PANEL_HEIGHT, vp.y - pad_b - 24.0)
+	var safe_m: Vector4 = _MobileSafeAreaScript.get_margins(vp, 0.12, 0.08)
+	var pad_x: float = maxf(12.0, maxf(safe_m.x, safe_m.z) + 8.0)
+	var pad_t: float = maxf(24.0, safe_m.y + 8.0)
+	var pad_b: float = maxf(14.0, safe_m.w + 8.0)
+	var w: float = minf(PANEL_WIDTH, vp.x - pad_x * 2.0)
+	var h: float = minf(PANEL_HEIGHT, vp.y - pad_b - pad_t)
 	var eff_h: float = maxf(h, _card.get_combined_minimum_size().y)
 	_card.size = Vector2(w, eff_h)
 	_card.position = Vector2((vp.x - w) * 0.5, vp.y - eff_h - pad_b)

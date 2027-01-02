@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.28 43rd suite).
+# Strict canonical order for all domain + audit suites (including 44th Mobile-Only & UI Matrix suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -71,6 +71,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
     "tests/domains/test_seg05_km01_baoloc_foot.gd",
+    "tests/domains/test_mobile_only_and_ui_matrix.gd",
 )
 
 SUITE_LABELS = {
@@ -117,6 +118,7 @@ SUITE_LABELS = {
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd": "Domain: v0.2.25 BSVN-045 seg_01-seg_02b ADR-0008 Rev 6.6 Realism Overhaul (0.00-13.00 km)",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd": "Domain: v0.2.27 BSVN-046 SA_01..03 Universal Ground-Snap, Zero-Clip & 3-Layer Depth Overhaul",
     "tests/domains/test_seg05_km01_baoloc_foot.gd": "Domain: v0.2.28 BSVN-047 seg_05_deo_baoloc Km 01 TT. Da M'ri -> Cau Da M'Re -> Chan Deo Bao Loc (24.58 km)",
+    "tests/domains/test_mobile_only_and_ui_matrix.gd": "Domain: 100% Mobile-Only Runtime, MobileSafeArea & 4-Aspect UI Matrix",
 }
 
 MAP_SCALING_SUITES = (
@@ -169,6 +171,7 @@ GAMEPLAY_SUITES = (
     "tests/domains/test_v0127_cockpit_hud_ergonomics.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
+    "tests/domains/test_mobile_only_and_ui_matrix.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -182,6 +185,7 @@ UI_SUITES = (
     "tests/domains/test_v0127_cockpit_hud_ergonomics.gd",
     "tests/domains/test_v029_scaling_architecture.gd",
     "tests/domains/test_v0218_engine_realism_rev65.gd",
+    "tests/domains/test_mobile_only_and_ui_matrix.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -204,6 +208,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
     "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
     "tests/domains/test_seg05_km01_baoloc_foot.gd",
+    "tests/domains/test_mobile_only_and_ui_matrix.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 

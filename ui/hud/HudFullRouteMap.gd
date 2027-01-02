@@ -2,13 +2,11 @@ class_name HudFullRouteMap
 extends Control
 
 # Interactive Full-Screen Route Map Overlay (v0.1.23 - BSVN-0123)
-# Direct viewport-centered sculpted card (no CenterContainer trap, never sets self.size),
-# batched 3-DC 2D canvas, zone-colored spline, QCVN speed signs, bilingual POIs, live bus arrow,
-# pan/pinch/wheel zoom, and tap-to-pin waypoint (no teleport) synced to live 2D Mini-Map.
-
 signal map_visibility_changed(is_open: bool)
 
 const _BatcherScript := preload("res://ui/hud/HudSdfBatcher.gd")
+const _MobileSafeAreaScript := preload("res://core/MobileSafeArea.gd")
+const _LabelPlacerScript := preload("res://ui/hud/HudFullMapLabelPlacer.gd")
 const DEFAULT_ROUTE_JSON_PATH: String = "res://data/routes/rt00_test_corridor.json"
 const MIN_ZOOM: float = 0.6
 const MAX_ZOOM: float = 4.5
@@ -24,7 +22,7 @@ const POI_COLORS: Dictionary = {"terminal": Color(0.22, 0.86, 0.46, 1.0), "fuel"
 
 var _bus: Node = null
 var _bus_phys: Node3D = null
-var _st: Dictionary = {"id": "", "name": "", "closed": true, "len_m": 0.0, "bmin": Vector2(-100.0, -100.0), "bmax": Vector2(100.0, 100.0), "center": Vector2.ZERO, "zoom": 1.0, "pan": Vector2.ZERO, "fit": 0.4, "pinch": -1.0, "arm": 0, "clean": false, "woff": Vector2.ZERO}
+var _st: Dictionary = {"id": "", "name": "", "closed": true, "len_m": 0.0, "bmin": Vector2(-100.0, -100.0), "bmax": Vector2(100.0, 100.0), "center": Vector2.ZERO, "zoom": 1.0, "pan": Vector2.ZERO, "fit": 0.4, "pinch": -1.0, "arm": 0, "clean": false, "woff": Vector2.ZERO, "lbl_dirty": true}
 var _pts: PackedVector2Array = PackedVector2Array()
 var _pt_s: PackedFloat32Array = PackedFloat32Array()
 var _pt_zones: PackedStringArray = PackedStringArray()
@@ -32,6 +30,7 @@ var _zones: Dictionary = {}
 var _zone_limits: Dictionary = {}
 var _zone_signs: Array[Dictionary] = []
 var _pois: Array[Dictionary] = []
+var _last_poi_label_rects: Array[Rect2] = []
 var _wp: Dictionary = {"active": false, "world_xz": Vector2.ZERO, "s_m": 0.0, "distance_m": 0.0, "label": "", "zone_id": "", "poi_idx": -1}
 var _pointers: Dictionary = {}
 var _batcher: _BatcherScript = _BatcherScript.new()
@@ -52,10 +51,9 @@ func _exit_tree() -> void: cleanup()
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_SIZE_CHANGED and not bool(_st["clean"]): _apply_layout(get_viewport_rect().size)
 func _input(event: InputEvent) -> void:
-	if visible and event is InputEventKey:
-		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and (kev.keycode == KEY_ESCAPE or kev.keycode == KEY_M):
-			close_map(); get_viewport().set_input_as_handled()
+	if not (visible and GameConstants.allow_dev_desktop_input() and event is InputEventKey): return
+	var kev: InputEventKey = event as InputEventKey
+	if kev.pressed and not kev.echo and (kev.keycode == KEY_ESCAPE or kev.keycode == KEY_M): close_map(); get_viewport().set_input_as_handled()
 func cleanup() -> void:
 	if bool(_st["clean"]): return
 	_st["clean"] = true; _st["arm"] = int(_st["arm"]) + 1; _st["woff"] = Vector2.ZERO
@@ -67,14 +65,14 @@ func cleanup() -> void:
 		for pair: Array in [[_map_canvas.draw, _on_map_canvas_draw], [_map_canvas.gui_input, _on_map_canvas_gui_input], [_map_canvas.resized, _on_map_canvas_resized]]:
 			if (pair[0] as Signal).is_connected(pair[1] as Callable): (pair[0] as Signal).disconnect(pair[1] as Callable)
 	for b: Button in _buttons:
-		if b != null and is_instance_valid(b):
-			for c: Dictionary in b.pressed.get_connections(): b.pressed.disconnect(c["callable"])
-			b.icon = null
-			for k: String in ["normal", "hover", "pressed", "disabled"]: b.remove_theme_stylebox_override(k)
+		if b == null or not is_instance_valid(b): continue
+		for c: Dictionary in b.pressed.get_connections(): b.pressed.disconnect(c["callable"])
+		b.icon = null
+		for k: String in ["normal", "hover", "pressed", "disabled"]: b.remove_theme_stylebox_override(k)
 	for p: PanelContainer in _panels:
 		if p != null and is_instance_valid(p): p.remove_theme_stylebox_override("panel")
 	if _batcher != null: _batcher.cleanup(); _batcher = null
-	for arr: Array in [_buttons, _panels, _atlases, _zone_signs, _pois]: arr.clear()
+	for arr: Array in [_buttons, _panels, _atlases, _zone_signs, _pois, _last_poi_label_rects]: arr.clear()
 	for dct: Dictionary in [_sb, _ui, _pointers, _zones, _zone_limits]: dct.clear()
 	_pts.clear(); _pt_s.clear(); _pt_zones.clear(); _bus = null; _bus_phys = null; _card = null; _map_canvas = null
 func bind_context(bus_ctrl: Node, route_id: String = "") -> void:
@@ -87,15 +85,12 @@ func bind_context(bus_ctrl: Node, route_id: String = "") -> void:
 	else: _refresh_status_and_legend(); _queue_canvas_redraw()
 func load_route(route_id: String) -> void:
 	var req_id: String = route_id.strip_edges()
-	if req_id.is_empty() and ProfileState != null and ProfileState.pending_launch_config is Dictionary:
-		req_id = str(ProfileState.pending_launch_config.get("route_id", "")).strip_edges()
+	if req_id.is_empty() and ProfileState != null and ProfileState.pending_launch_config is Dictionary: req_id = str(ProfileState.pending_launch_config.get("route_id", "")).strip_edges()
 	var prev_id: String = str(_st["id"]); var root: Dictionary = _resolve_route_dict(req_id)
 	_pts.clear(); _pt_s.clear(); _pt_zones.clear(); _zones.clear(); _zone_limits.clear(); _zone_signs.clear(); _pois.clear()
 	for zk: Variant in GameConstants.ZONE_SPEED_LIMITS_KMH.keys(): _zone_limits[str(zk)] = float(GameConstants.ZONE_SPEED_LIMITS_KMH[zk])
-	if root.is_empty():
-		_st["id"] = req_id if not req_id.is_empty() else "rt00_test_corridor"; _st["name"] = _st["id"]; apply_translations(); return
-	_st["id"] = str(root.get("id", req_id if not req_id.is_empty() else "rt00_test_corridor")).strip_edges()
-	_st["name"] = str(root.get("display_name", _st["id"])).strip_edges()
+	if root.is_empty(): _st["id"] = req_id if not req_id.is_empty() else "rt00_test_corridor"; _st["name"] = _st["id"]; apply_translations(); return
+	_st["id"] = str(root.get("id", req_id if not req_id.is_empty() else "rt00_test_corridor")).strip_edges(); _st["name"] = str(root.get("display_name", _st["id"])).strip_edges()
 	_st["closed"] = bool(root.get("is_closed_loop", true)); _st["len_m"] = float(root.get("total_length_m", 0.0))
 	if root.get("zones", null) is Dictionary:
 		var rz: Dictionary = root["zones"] as Dictionary
@@ -137,6 +132,11 @@ func get_zoom() -> float: return float(_st["zoom"])
 func get_pan_offset() -> Vector2: return _st["pan"] as Vector2
 func has_waypoint() -> bool: return bool(_wp["active"])
 func get_poi_count() -> int: return _pois.size()
+func get_last_drawn_poi_label_rects() -> Array[Rect2]:
+	if bool(_st.get("lbl_dirty", true)) and not _pois.is_empty():
+		var fb: Font = (_ui.get("f_body") as Font) if (_ui.get("f_body") is Font) else get_theme_default_font()
+		if fb != null: _recompute_base_fit_scale(); _compute_placed_labels(_get_canvas_size(), fb)
+	return _last_poi_label_rects.duplicate()
 func set_world_origin_offset(offset: Vector3) -> void:
 	var nw: Vector2 = Vector2(offset.x, offset.z) if offset.is_finite() else Vector2.ZERO
 	var prev: Vector2 = _st.get("woff", Vector2.ZERO) as Vector2; _st["woff"] = nw
@@ -236,8 +236,10 @@ func _build_ui() -> void:
 func _apply_layout(vp_raw: Vector2) -> void:
 	if _card == null or not is_instance_valid(_card): return
 	var vp: Vector2 = vp_raw if (vp_raw.x > 1.0 and vp_raw.y > 1.0) else Vector2(1280.0, 720.0)
-	var csz: Vector2 = Vector2(floor(clampf(minf(vp.x * 0.92, 1140.0), minf(520.0, vp.x - 16.0), vp.x - 16.0)), floor(clampf(minf(vp.y * 0.88, 640.0), minf(400.0, vp.y - 16.0), vp.y - 16.0)))
-	_card.custom_minimum_size = csz; _card.size = csz; _card.position = ((vp - csz) * 0.5).floor()
+	var sm: Vector4 = _MobileSafeAreaScript.get_margins(vp, 0.10, 0.08)
+	var ml: float = maxf(8.0, sm.x + 8.0); var mt: float = maxf(8.0, sm.y + 8.0); var aw: float = maxf(320.0, vp.x - ml - maxf(8.0, sm.z + 8.0)); var ah: float = maxf(320.0, vp.y - mt - maxf(8.0, sm.w + 8.0))
+	var csz: Vector2 = Vector2(floor(clampf(minf(aw * 0.94, 1140.0), minf(520.0, aw), aw)), floor(clampf(minf(ah * 0.90, 640.0), minf(400.0, ah), ah)))
+	_card.custom_minimum_size = csz; _card.size = csz; _card.position = Vector2(floor(ml + (aw - csz.x) * 0.5), floor(mt + (ah - csz.y) * 0.5))
 	_layout_zoom_buttons(); _recompute_base_fit_scale(); _queue_canvas_redraw()
 func _layout_zoom_buttons() -> void:
 	if _map_canvas == null: return
@@ -354,40 +356,34 @@ func _on_map_canvas_draw() -> void:
 		var segs: int = n if bool(_st["closed"]) else (n - 1); var szm: float = sqrt(zoom)
 		for i: int in range(segs): b.push_seg(_world_to_canvas(_pts[i]), _world_to_canvas(_pts[(i + 1) % n]), clampf(9.2 * szm, 7.0, 17.0), Color(0.02, 0.025, 0.035, 0.95))
 		for i: int in range(segs): b.push_seg(_world_to_canvas(_pts[i]), _world_to_canvas(_pts[(i + 1) % n]), clampf(4.4 * szm, 3.2, 8.6), ZONE_COLORS.get(_pt_zones[i], Color(0.84, 0.86, 0.90, 1.0)) as Color)
-	var sign_draws: Array[Dictionary] = []; var label_draws: Array[Dictionary] = []
+	var sign_draws: Array[Dictionary] = []
 	for sd: Dictionary in _zone_signs:
 		var sc: Vector2 = _world_to_canvas(sd["world_xz"] as Vector2) + (sd["normal"] as Vector2) * 20.0
 		b.push_disc(sc + Vector2(0.0, 1.5), 15.0, 16, Color(0.0, 0.0, 0.0, 0.42)); b.push_disc(sc, 14.2, 16, Color(0.98, 0.98, 0.99, 1.0)); b.push_disc(sc, 13.0, 16, Color(0.84, 0.12, 0.14, 1.0)); b.push_disc(sc, 9.8, 16, Color(0.98, 0.98, 0.99, 1.0))
 		sign_draws.append({"pos": sc, "txt": str(_display_speed_limit(float(sd["limit_kmh"])))})
-	var max_lbl_w: float = minf(248.0, maxf(120.0, cs.x - 12.0))
 	for pd: Dictionary in _pois:
 		var pc: Vector2 = _world_to_canvas(Vector2(float(pd["x"]), float(pd["z"]))); var pcol: Color = POI_COLORS.get(str(pd["kind"]), GameTheme.COL_AMBER_BRIGHT) as Color
 		b.push_disc(pc, 11.0, 12, Color(pcol.r, pcol.g, pcol.b, 0.28)); b.push_disc(pc, 7.2, 12, Color(0.98, 0.99, 1.0, 1.0)); b.push_disc(pc, 5.2, 12, pcol)
-		var ltxt: String = _poi_label(pd); var lsw: float = f_body.get_string_size(ltxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x; var tw: float = clampf(lsw + 14.0, 44.0, max_lbl_w)
-		var bx: float = clampf(pc.x - tw * 0.5, 6.0, maxf(6.0, cs.x - tw - 6.0)); var by: float = clampf(pc.y - 28.0, 6.0, maxf(6.0, cs.y - 24.0))
-		var box: Rect2 = Rect2(bx, by, tw, 18.0)
-		b.push_quad(box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), Color(0.06, 0.075, 0.10, 0.86)); label_draws.append({"box": box, "txt": ltxt, "col": Color(0.96, 0.97, 0.99, 1.0), "sw": lsw})
 	if bool(_wp["active"]):
 		var wc: Vector2 = _world_to_canvas(_wp["world_xz"] as Vector2)
 		b.push_disc(wc, 18.0, 18, Color(0.18, 0.94, 0.72, 0.24)); b.push_arc(wc, 14.5, 0.0, TAU, 18, 2.0, Color(0.32, 0.96, 0.80, 0.90))
 		for dm: Array in [[10.2, Color(0.98, 0.99, 1.0, 1.0)], [7.8, GameTheme.COL_AMBER_BRIGHT], [4.0, Color(0.18, 0.92, 0.68, 1.0)]]:
 			var dr: float = float(dm[0]); b.push_quad(wc + Vector2(0.0, -dr), wc + Vector2(dr, 0.0), wc + Vector2(0.0, dr), wc + Vector2(-dr, 0.0), dm[1] as Color)
-		var wtxt: String = str(_wp["label"]); var wsw: float = f_body.get_string_size(wtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x; var wtw: float = clampf(wsw + 14.0, 56.0, max_lbl_w)
-		var wx: float = clampf(wc.x - wtw * 0.5, 6.0, maxf(6.0, cs.x - wtw - 6.0)); var wy: float = clampf(wc.y + 15.0, 6.0, maxf(6.0, cs.y - 25.0))
-		var wbox: Rect2 = Rect2(wx, wy, wtw, 19.0)
-		b.push_quad(wbox.position, Vector2(wbox.end.x, wbox.position.y), wbox.end, Vector2(wbox.position.x, wbox.end.y), Color(0.06, 0.14, 0.13, 0.92)); label_draws.append({"box": wbox, "txt": wtxt, "col": Color(0.68, 1.0, 0.88, 1.0), "sw": wsw})
+	var label_draws: Array[Dictionary] = _compute_placed_labels(cs, f_body)
+	_LabelPlacerScript.queue_batch_shapes(b, label_draws)
 	var bc: Vector2 = _world_to_canvas(_get_bus_world_xz()); var fwd: Vector2 = _get_bus_heading_xz(); var rgt: Vector2 = Vector2(-fwd.y, fwd.x); b.push_disc(bc, 16.5, 16, Color(1.0, 0.50, 0.12, 0.28))
 	var tip: Vector2 = bc + fwd * 14.0; var wl: Vector2 = bc - fwd * 9.5 - rgt * 9.5; var wr: Vector2 = bc - fwd * 9.5 + rgt * 9.5; var notch: Vector2 = bc - fwd * 3.8
 	b.push_tri(tip + fwd * 2.2, wr + rgt * 2.0 - fwd * 1.4, notch - fwd * 1.6, Color(0.98, 0.99, 1.0, 1.0)); b.push_tri(tip + fwd * 2.2, notch - fwd * 1.6, wl - rgt * 2.0 - fwd * 1.4, Color(0.98, 0.99, 1.0, 1.0))
 	b.push_tri(tip, wr, notch, _BatcherScript.COL_CRIMSON_HI); b.push_tri(tip, notch, wl, _BatcherScript.COL_AMBER_HI)
 	b.flush_static(_map_canvas.get_canvas_item())
 	for sd_d: Dictionary in sign_draws: _map_canvas.draw_string(f_disp, (sd_d["pos"] as Vector2) + Vector2(-16.0, 4.5), str(sd_d["txt"]), HORIZONTAL_ALIGNMENT_CENTER, 32.0, 12, Color(0.06, 0.07, 0.09, 1.0))
-	for ld: Dictionary in label_draws:
-		var r: Rect2 = ld["box"] as Rect2
-		var tx_off: float = clampf((r.size.x - float(ld.get("sw", r.size.x))) * 0.5, 6.0, r.size.x * 0.5)
-		_map_canvas.draw_string(f_body, Vector2(r.position.x + tx_off, r.position.y + 13.0), str(ld["txt"]), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 10.0, 11, ld["col"] as Color)
+	_LabelPlacerScript.draw_labels_text(_map_canvas, f_body, label_draws)
 
-# --- Touch & Mouse Input (DEVICE_ID_EMULATION Guarded) ---
+func _compute_placed_labels(cs: Vector2, f_body: Font) -> Array[Dictionary]:
+	var placed: Array[Dictionary] = _LabelPlacerScript.build_and_place(_pois, _wp, _world_to_canvas, _poi_label, f_body, cs, _ui)
+	_last_poi_label_rects = _LabelPlacerScript.extract_poi_rects(placed); _st["lbl_dirty"] = false
+	return placed
+
 func _on_map_canvas_gui_input(event: InputEvent) -> void:
 	if not visible or _map_canvas == null: return
 	if event is InputEventScreenTouch:
@@ -396,13 +392,13 @@ func _on_map_canvas_gui_input(event: InputEvent) -> void:
 		var dev: InputEventScreenDrag = event as InputEventScreenDrag
 		if _pointers.has(dev.index): _pointer_move(dev.index, dev.position, dev.relative)
 		_map_canvas.accept_event()
-	elif event is InputEventMouseButton:
+	elif GameConstants.allow_dev_desktop_input() and event is InputEventMouseButton:
 		var mev: InputEventMouseButton = event as InputEventMouseButton
 		if mev.device == InputEvent.DEVICE_ID_EMULATION: return
 		if mev.pressed and (mev.button_index == MOUSE_BUTTON_WHEEL_UP or mev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			set_zoom(float(_st["zoom"]) * (1.18 if mev.button_index == MOUSE_BUTTON_WHEEL_UP else (1.0 / 1.18))); _map_canvas.accept_event()
 		elif mev.button_index == MOUSE_BUTTON_LEFT: _on_ptr_btn(MOUSE_FINGER_ID, mev.pressed, mev.position); _map_canvas.accept_event()
-	elif event is InputEventMouseMotion:
+	elif GameConstants.allow_dev_desktop_input() and event is InputEventMouseMotion:
 		var mmev: InputEventMouseMotion = event as InputEventMouseMotion
 		if mmev.device != InputEvent.DEVICE_ID_EMULATION and _pointers.has(MOUSE_FINGER_ID): _pointer_move(MOUSE_FINGER_ID, mmev.position, mmev.relative); _map_canvas.accept_event()
 func _on_ptr_btn(fid: int, pressed: bool, pos: Vector2) -> void:
@@ -483,6 +479,7 @@ func _wire_signals(do_conn: bool) -> void:
 		if do_conn and not EventBus.is_connected(sn, cb): EventBus.connect(sn, cb)
 		elif not do_conn and EventBus.is_connected(sn, cb): EventBus.disconnect(sn, cb)
 func _queue_canvas_redraw() -> void:
+	_st["lbl_dirty"] = true
 	if _map_canvas != null and is_instance_valid(_map_canvas) and _map_canvas.is_inside_tree(): _map_canvas.queue_redraw()
 func _is_mph() -> bool: return ProfileState != null and ProfileState.speed_unit == "mph"
 func _display_speed_limit(lim: float) -> int: return int(round(lim * GameConstants.KMH_TO_MPH if _is_mph() else lim))

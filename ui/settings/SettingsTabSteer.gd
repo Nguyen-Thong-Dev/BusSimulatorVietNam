@@ -322,11 +322,9 @@ func _sample_gyro_raw_tilt() -> float:
 		g = Input.get_accelerometer()
 	if g.length_squared() < 0.01:
 		return 0.0
-	if OS.has_feature("mobile"):
-		var orient: int = DisplayServer.screen_get_orientation()
-		var sign_dir: float = -1.0 if orient == DisplayServer.SCREEN_REVERSE_LANDSCAPE else 1.0
-		return (g.y * sign_dir) / 6.2
-	return g.x / 6.2
+	var orient: int = DisplayServer.screen_get_orientation() if DisplayServer.get_name() != "headless" else DisplayServer.SCREEN_LANDSCAPE
+	var sign_dir: float = -1.0 if orient == DisplayServer.SCREEN_REVERSE_LANDSCAPE else 1.0
+	return (g.y * sign_dir) / 6.2
 
 
 func _loc(key: String) -> String:

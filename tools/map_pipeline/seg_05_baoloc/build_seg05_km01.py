@@ -400,7 +400,7 @@ def build_s05_foliage_and_massifs(cor: CorridorFrame, road_idx: RoadClearanceInd
         sc = round(rng.uniform(sc_lo, sc_hi), 2); yw = round(wrap_pi(math.atan2(-gx / max(gmag, 1e-5), -gz / max(gmag, 1e-5)) if is_steep else rng.uniform(-math.pi, math.pi)), 3)
         if any(obb_overlap_sat(obb_corners_xz(wx, wz, 22.0 * sc, 18.0 * sc, yw), bo, pad=0.8) for bo in bldg_obbs): return
         macro_pts.append((wx, wz))
-        ent_m: dict[str, Any] = {"asset": "forest_vn_macro_jungle_carpet", "asset_type": "forest_vn_macro_jungle_carpet", "pos": [r2(wx), r2(yc - (1.45 if is_steep else 0.45)), r2(wz)], "yaw_rad": yw, "scale": [round(sc * (0.90 if is_steep else 1.0), 2), round(sc * (1.20 if is_steep else 1.06), 2), round(sc * (0.90 if is_steep else 1.0), 2)], "tint_rgb": _pt(), "s_m": r2(s_val), "lateral_m": r2(l_val), "belt": 2 if abs(l_val) < 96.0 else 3, "km_tag": "km01"}
+        ent_m: dict[str, Any] = {"asset": "forest_vn_macro_jungle_carpet", "asset_type": "forest_vn_macro_jungle_carpet", "pos": [r2(wx), r2(yc - (2.45 if is_steep else 0.45)), r2(wz)], "yaw_rad": yw, "scale": [round(sc * (0.90 if is_steep else 1.0), 2), round(sc * (1.20 if is_steep else 1.06), 2), round(sc * (0.90 if is_steep else 1.0), 2)], "tint_rgb": _pt(), "s_m": r2(s_val), "lateral_m": r2(l_val), "belt": 2 if abs(l_val) < 96.0 else 3, "km_tag": "km01"}
         if is_steep: ent_m["no_ground_snap"] = True; ent_m["pitch_rad"] = round(clamp(sl_rad * 0.30, 0.0, math.radians(12.0)), 4)
         fol_out.append(ent_m)
 

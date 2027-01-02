@@ -45,7 +45,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_initial_boot_frames_settled = not OS.has_feature("mobile")
+	_initial_boot_frames_settled = false
 	_dynamic_cycle_enabled = bool(ProfileState.dynamic_day_night_cycle) if ProfileState != null else true
 	_ensure_nodes()
 	_connect_signals()
@@ -165,7 +165,7 @@ func apply_anti_aliasing_mode(mode: String) -> void:
 	_quality_aa.apply_anti_aliasing_hardware(_get_active_viewport(), applied_mode)
 
 
-func get_anti_aliasing_mode() -> String: return _quality_aa.get_anti_aliasing_mode() if _quality_aa != null else "msaa_2x_fxaa"
+func get_anti_aliasing_mode() -> String: return _quality_aa.get_anti_aliasing_mode() if _quality_aa != null else "msaa_2x"
 
 func set_custom_hdri_panorama(tex: Texture2D) -> void:
 	_ensure_ready_nodes()
@@ -199,6 +199,9 @@ func set_hour_of_day(hour_24: float, emit_signal: bool = true) -> void:
 	_apply_lighting_for_current_hour(emit_signal, nf_jump)
 
 func flush_pending_sky_refresh() -> void:
+	if not _initial_boot_frames_settled:
+		_initial_boot_frames_settled = true
+		if _quality_aa != null: _quality_aa.sync_registered_probe_state(_current_preset, _wetness, true)
 	if _sky_refresh_pending and _sky_presets != null:
 		_sky_presets.set_sky_realtime_refresh(false); _sky_refresh_pending = false
 	if _quality_aa != null and _quality_aa.has_pending_probe_rebake(): _quality_aa.flush_pending_probe_rebake()
@@ -264,7 +267,7 @@ func apply_graphics_quality(quality: String) -> void:
 	_apply_quality_hardware_settings(clean_q)
 	_apply_lighting_for_current_hour(false, false)
 
-func get_graphics_quality() -> String: return _quality_aa.get_graphics_quality() if _quality_aa != null else "high"
+func get_graphics_quality() -> String: return _quality_aa.get_graphics_quality() if _quality_aa != null else "medium"
 
 
 func get_active_shadow_atlas_size() -> int: return _quality_aa.get_active_shadow_atlas_size() if _quality_aa != null else GameConstants.REV66_SHADOW_ATLAS_MOBILE_LOW_MED
@@ -280,9 +283,9 @@ func request_reflection_probe_update(_focus_pos: Vector3, force: bool = false) -
 		_quality_aa.schedule_probe_rebake(1)
 		_sync_process_state()
 
-func compute_target_3d_scale(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+func compute_target_3d_scale(quality: String, _is_mobile: bool = true) -> float:
 	_ensure_submodules()
-	return _quality_aa.compute_target_3d_scale(quality, is_mobile)
+	return _quality_aa.compute_target_3d_scale(quality, _is_mobile)
 
 # ---------------------------------------------------------------------------
 # Internal Delegation Helpers & EventBus Handlers

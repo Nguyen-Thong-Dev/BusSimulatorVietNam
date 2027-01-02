@@ -20,11 +20,16 @@ varying vec3 v_scene_pos;
 varying vec3 v_world_pos;
 
 float hash11(float p) {
-	return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
+	float x = fract(mod(p, 2048.0) * 0.1031);
+	x *= x + 33.33;
+	x *= x + x;
+	return fract(x);
 }
 
 float hash21(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+	vec3 p3 = fract(vec3(mod(p, 2048.0).xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
 }
 
 // Seamless periodic Saigon/Bien Hoa skyline + tropical treeline fallback when texture is absent

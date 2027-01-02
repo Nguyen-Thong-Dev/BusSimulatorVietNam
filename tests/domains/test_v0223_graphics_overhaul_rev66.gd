@@ -191,7 +191,7 @@ func _run_check_2_pillar1_sky_scaling_shadows(is_headless: bool) -> void:
 	var aa_ok: bool = (
 		sh_low == 1024 and sh_med == 1024 and sh_high == 2048
 		and mode_ios == exp_ios and mode_mob == Viewport.SCALING_3D_MODE_BILINEAR
-		and mode_fp == Viewport.SCALING_3D_MODE_FSR and mode_native == Viewport.SCALING_3D_MODE_BILINEAR
+		and mode_fp == Viewport.SCALING_3D_MODE_BILINEAR and mode_native == Viewport.SCALING_3D_MODE_BILINEAR
 	)
 	var env_ok: bool = (
 		nf_day <= 0.01 and nf_night >= 0.99 and tier_med == 1 and tier_high == 2

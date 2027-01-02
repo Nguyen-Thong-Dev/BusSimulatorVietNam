@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import wave
 import zlib
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -1728,11 +1729,13 @@ def main() -> int:
     sel_v227_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_v0227_belt23_depth_kit.py"], avail, REPO_ROOT)
     s42 = "tests/domains/test_v0227_sa01_03_depth_overhaul.gd"
     s43 = "tests/domains/test_seg05_km01_baoloc_foot.gd"
+    s44 = "tests/domains/test_mobile_only_and_ui_matrix.gd"
     check(
         "CI Runner (v0.2.28): 43rd suite test_seg05_km01_baoloc_foot.gd & 42nd suite registered & impact-mapped for map/env/v0227/spatial_solver/belt23",
-        len(avail["all"]) == 43
+        len(avail["all"]) >= 44
         and s42 in avail["all"]
         and s43 in avail["all"]
+        and s44 in avail["all"]
         and s42 in sel_r65_map
         and s43 in sel_r65_map
         and s42 in sel_r65_env
@@ -2439,6 +2442,258 @@ def main() -> int:
             and any("[I18N]" in e and "410 lines" in e for e in i_errs_emoji),
             str(i_errs_emoji),
         )
+
+    # 5.13. Shader Portability Guard Sandbox & Live Repo Tests ([SHADER_PORTABILITY])
+    with tempfile.TemporaryDirectory() as tmp_sh:
+        sh_dir = os.path.join(tmp_sh, "shaders")
+        os.makedirs(sh_dir, exist_ok=True)
+
+        # Positive synthetic shader: clamped pow, ok-pow escape hatch, Dave Hoskins hash, ascending smoothstep, 12 samplers/varyings
+        good_sh = (
+            "shader_type spatial;\n"
+            + "".join(f"uniform sampler2D s_{i};\n" for i in range(12))
+            + "".join(f"varying float v_{i};\n" for i in range(12))
+            + "float hash21(vec2 p) {\n"
+            + "  vec2 q = fract(mod(p, 2048.0) * vec2(0.1031, 0.1030));\n"
+            + "  q += dot(q, q.yx + vec2(33.33));\n"
+            + "  return fract((q.x + q.y) * q.x);\n"
+            + "}\n"
+            + "void fragment() {\n"
+            + "  float a = pow(max(UV.x, 0.0001), 2.1);\n"
+            + "  float b = pow(clamp(UV.y, 0.001, 1.0), 2.1);\n"
+            + "  float c = pow(UV.x - 0.5, 2.1); // shader-lint: ok-pow\n"
+            + "  float d = smoothstep(0.1, 0.9, UV.x);\n"
+            + "  ALBEDO = vec3(a + b + c + d + hash21(UV));\n"
+            + "}\n"
+        )
+        open(os.path.join(sh_dir, "good_mobile.gdshader"), "w", encoding="utf-8").write(good_sh)
+        sh_e_ok, sh_w_ok = [], []
+        sa.check_shader_portability(tmp_sh, sh_e_ok, sh_w_ok)
+        check("Shader Portability Guard: PASS valid mobile shader (clamped pow, ok-pow, Dave Hoskins hash, 12/12 caps)", len(sh_e_ok) == 0, str(sh_e_ok))
+
+        # Negative synthetic shader: unguarded pow, legacy 43758.5453 hash, inverted smoothstep, >12 samplers/varyings
+        bad_sh = (
+            "shader_type spatial;\n"
+            + "".join(f"uniform sampler2D s_{i};\n" for i in range(13))
+            + "".join(f"varying float v_{i};\n" for i in range(13))
+            + "float bad_hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n"
+            + "void fragment() {\n"
+            + "  float x = dot(NORMAL, VIEW);\n"
+            + "  float p_bad = pow(x, 2.1);\n"
+            + "  float s_bad = smoothstep(1.0, 0.5, UV.x);\n"
+            + "  ALBEDO = vec3(p_bad + s_bad + bad_hash(UV));\n"
+            + "}\n"
+        )
+        open(os.path.join(sh_dir, "bad_mobile.gdshader"), "w", encoding="utf-8").write(bad_sh)
+        sh_e_bad, sh_w_bad = [], []
+        sa.check_shader_portability(tmp_sh, sh_e_bad, sh_w_bad)
+        check(
+            "Shader Portability Guard: FAIL unguarded pow(x, 2.1), legacy 43758.5453 hash, inverted smoothstep & >12 caps",
+            any("[SHADER_PORTABILITY]" in e and "pow()" in e for e in sh_e_bad)
+            and any("[SHADER_PORTABILITY]" in e and "43758.5453" in e for e in sh_e_bad)
+            and any("[SHADER_PORTABILITY]" in e and "smoothstep(1.0, 0.5" in e for e in sh_e_bad)
+            and any("[SHADER_PORTABILITY]" in e and "13 uniform samplers" in e for e in sh_e_bad)
+            and any("[SHADER_PORTABILITY]" in e and "13 varying" in e for e in sh_e_bad),
+            str(sh_e_bad),
+        )
+
+        # Live repo shaders check (zero false positives across all real shaders; catches vn_horizon_25d legacy hash until Phase 2 fix)
+        hz_path = os.path.join(REPO_ROOT, "shaders", "vn_horizon_25d.gdshader")
+        hz_has_legacy_hash = os.path.isfile(hz_path) and "43758.5453" in open(hz_path, "r", encoding="utf-8").read()
+        live_sh_errs, live_sh_warns = [], []
+        live_sh_stats = sa.check_shader_portability(REPO_ROOT, live_sh_errs, live_sh_warns)
+        unexpected_sh_errs = (
+            [e for e in live_sh_errs if "vn_horizon_25d.gdshader" not in e or "periodic hash" not in e]
+            if hz_has_legacy_hash
+            else live_sh_errs
+        )
+        check(
+            "Shader Portability Guard (Live Repo): 0 false positives across all 15 real shaders",
+            live_sh_stats["shaders_checked"] >= 15 and len(unexpected_sh_errs) == 0,
+            f"stats={live_sh_stats} unexpected={unexpected_sh_errs}",
+        )
+
+    # 5.14. Mobile-Only Compliance Guard Sandbox Tests ([MOBILE_ONLY_GUARD])
+    with tempfile.TemporaryDirectory() as tmp_mob:
+        for d in ("core", "ui/menu", "world", "dist/dlc"):
+            os.makedirs(os.path.join(tmp_mob, *d.split("/")), exist_ok=True)
+        open(os.path.join(tmp_mob, "core", "GameConstants.gd"), "w", encoding="utf-8").write(
+            'extends Node\nstatic func allow_dev_desktop_input() -> bool:\n\treturn not OS.has_feature("mobile")\n'
+        )
+        open(os.path.join(tmp_mob, "core", "MobileSafeArea.gd"), "w", encoding="utf-8").write(
+            'extends Node\nstatic func is_mobile() -> bool:\n\treturn OS.has_feature("mobile")\n'
+        )
+        open(os.path.join(tmp_mob, "ui", "menu", "MenuTopBar.gd"), "w", encoding="utf-8").write(
+            'extends Control\n# OS.has_feature("pc") comment ignored\nfunc f() -> bool:\n\treturn OS.has_feature("ios")\n'
+        )
+        good_ep = (
+            '[preset.0]\nname="iOS"\nplatform="iOS"\n[preset.0.options]\narchitecture/arm64=true\n'
+            'application/min_ios_version="16.0"\nprivacy/file_timestamp_access_reasons=1\n\n'
+            '[preset.1]\nname="Android"\nplatform="Android"\n[preset.1.options]\n'
+            'architectures/arm64-v8a=true\narchitectures/x86=false\narchitectures/x86_64=false\n'
+        )
+        open(os.path.join(tmp_mob, "export_presets.cfg"), "w", encoding="utf-8").write(good_ep)
+        pck_bytes = b"GDPC_TEST_MOBILE_PAYLOAD_V1"
+        pck_path = os.path.join(tmp_mob, "dist", "dlc", "pack_demo.pck")
+        open(pck_path, "wb").write(pck_bytes)
+        pck_sha = hashlib.sha256(pck_bytes).hexdigest()
+        open(os.path.join(tmp_mob, "dlc_manifest.json"), "w", encoding="utf-8").write(
+            json.dumps({"packs": [{"id": "pack_demo", "bytes": len(pck_bytes), "sha256": pck_sha}]})
+        )
+        open(os.path.join(tmp_mob, "apps.json"), "w", encoding="utf-8").write(
+            json.dumps({
+                "apps": [{
+                    "bundleIdentifier": "com.bsvnstudio.bussimulatorvietnam",
+                    "downloadURL": "https://github.com/Nguyen-Thong-Dev/BusSimulatorVietNam/releases/download/v0.2.28/app.ipa",
+                    "size": 74948924,
+                }]
+            })
+        )
+        m_e_ok, m_w_ok = [], []
+        m_s_ok = sa.check_mobile_only_compliance(tmp_mob, m_e_ok, m_w_ok)
+        check(
+            "Mobile-Only Guard: PASS allowlisted mobile feature, iOS/Android presets, valid .pck SHA-256 & apps.json",
+            len(m_e_ok) == 0 and m_s_ok["pcks_verified"] == 1 and m_s_ok["apps_ok"],
+            f"errs={m_e_ok} stats={m_s_ok}",
+        )
+
+        # Negative cases: PC feature, FSR, forward_plus, unapproved mobile branch, Desktop preset, bad .pck SHA-256, bad apps.json
+        open(os.path.join(tmp_mob, "world", "BadMobile.gd"), "w", encoding="utf-8").write(
+            'extends Node\nfunc bad():\n'
+            '\tvar a = OS.has_feature("pc")\n'
+            '\tvar b = Viewport.SCALING_3D_MODE_FSR\n'
+            '\tvar c = "forward_plus"\n'
+            '\tvar d = OS.has_feature("mobile")\n'
+        )
+        bad_ep = (
+            good_ep
+            + '\n[preset.2]\nname="Windows Desktop"\nplatform="Windows Desktop"\n[preset.2.options]\n'
+        )
+        open(os.path.join(tmp_mob, "export_presets.cfg"), "w", encoding="utf-8").write(bad_ep)
+        open(os.path.join(tmp_mob, "dlc_manifest.json"), "w", encoding="utf-8").write(
+            json.dumps({"packs": [{"id": "pack_demo", "bytes": len(pck_bytes), "sha256": "0" * 64}]})
+        )
+        open(os.path.join(tmp_mob, "apps.json"), "w", encoding="utf-8").write(
+            json.dumps({"apps": [{"bundleIdentifier": "com.wrong.id", "downloadURL": "", "size": 160 * 1024 * 1024}]})
+        )
+        m_e_bad, m_w_bad = [], []
+        sa.check_mobile_only_compliance(tmp_mob, m_e_bad, m_w_bad)
+        check(
+            "Mobile-Only Guard: FAIL PC feature, FSR, forward_plus, unapproved mobile branch, Desktop preset & bad .pck SHA-256",
+            any('OS.has_feature("pc")' in e for e in m_e_bad)
+            and any("SCALING_3D_MODE_FSR" in e for e in m_e_bad)
+            and any("forward_plus" in e for e in m_e_bad)
+            and any('Unapproved OS.has_feature("mobile")' in e for e in m_e_bad)
+            and any("Windows Desktop" in e for e in m_e_bad)
+            and any("SHA-256 mismatch" in e for e in m_e_bad)
+            and any("bundleIdentifier" in e for e in m_e_bad),
+            str(m_e_bad),
+        )
+
+    # 5.15. Audio DSP & Container Guard Sandbox & Live Repo Tests ([AUDIO_DSP])
+    def _write_synth_wav(path: str, samples: list, sr: int = 22050) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        pcm = b"".join(struct.pack("<h", max(-32768, min(32767, int(round(s * 32767.0))))) for s in samples)
+        with wave.open(path, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(pcm)
+
+    def _write_audio_import(audio_dir: str, fname: str) -> None:
+        open(os.path.join(audio_dir, f"{fname}.import"), "w", encoding="utf-8").write(
+            f'[remap]\nuid="uid://test_{fname}"\n[deps]\nsource_file="res://assets/audio/{fname}"\n'
+        )
+
+    with tempfile.TemporaryDirectory() as tmp_aud:
+        aud_dir = os.path.join(tmp_aud, "assets", "audio")
+        os.makedirs(os.path.join(tmp_aud, "world"), exist_ok=True)
+        os.makedirs(aud_dir, exist_ok=True)
+        sr_t, n_t = 22050, 2205
+        clean_sine = [0.5 * math.sin(2.0 * math.pi * 100.0 * i / sr_t) for i in range(n_t)]
+        _write_synth_wav(os.path.join(aud_dir, "clean_loop.wav"), clean_sine, sr=sr_t)
+        _write_audio_import(aud_dir, "clean_loop.wav")
+        open(os.path.join(tmp_aud, "world", "AudioManager.gd"), "w", encoding="utf-8").write(
+            'extends Node\nconst STREAM_SPECS: Array[Array] = [\n\t["clean_loop", "clean_loop.wav", true],\n]\n'
+        )
+        ae_ok, aw_ok = [], []
+        as_ok = sa.check_audio_dsp(tmp_aud, ae_ok, aw_ok)
+        check("Audio DSP Guard: PASS clean mastered looping WAV + valid .import", len(ae_ok) == 0 and as_ok["loop_wav_count"] == 1, f"errs={ae_ok} stats={as_ok}")
+
+        # Negative WAVs + corrupt OGG
+        clipped = [1.0 * math.sin(2.0 * math.pi * 100.0 * i / sr_t) for i in range(n_t)]
+        _write_synth_wav(os.path.join(aud_dir, "clipped.wav"), clipped, sr=sr_t)
+        bad_loop = [0.5 * math.cos(2.0 * math.pi * 0.5 * i / (n_t - 1)) for i in range(n_t)]  # +0.5 -> -0.5 wrap step = 1.0!
+        _write_synth_wav(os.path.join(aud_dir, "bad_loop.wav"), bad_loop, sr=sr_t)
+        _write_synth_wav(os.path.join(aud_dir, "silent.wav"), [0.0] * n_t, sr=sr_t)
+        open(os.path.join(aud_dir, "corrupt.ogg"), "wb").write(b"NOT_AN_OGG_FILE_PAYLOAD_" + b"\x00" * 64)
+        open(os.path.join(tmp_aud, "world", "AudioManager.gd"), "w", encoding="utf-8").write(
+            'extends Node\nconst STREAM_SPECS: Array[Array] = [\n'
+            '\t["clean_loop", "clean_loop.wav", true],\n'
+            '\t["bad_loop", "bad_loop.wav", true],\n]\n'
+        )
+        _write_audio_import(aud_dir, "bad_loop.wav")
+        ae_bad, aw_bad = [], []
+        sa.check_audio_dsp(tmp_aud, ae_bad, aw_bad)
+        check(
+            "Audio DSP Guard: FAIL clipped 0.0 dBFS WAV, bad loop-seam click WAV, silent WAV & corrupt OGG",
+            any("clipped.wav" in e and "clipping" in e for e in ae_bad)
+            and any("bad_loop.wav" in e and "loop click" in e for e in ae_bad)
+            and any("silent.wav" in e and "silent" in e for e in ae_bad)
+            and any("corrupt.ogg" in e and "OggS" in e for e in ae_bad),
+            str(ae_bad),
+        )
+
+        # Live repo assets/audio/ check (40 referenced files, 14 WAV + 26 OGG -> 0 errors)
+        ae_live, aw_live = [], []
+        as_live = sa.check_audio_dsp(REPO_ROOT, ae_live, aw_live)
+        check(
+            "Audio DSP Guard (Live Repo): PASS all 40 referenced real assets/audio/ WAV & OGG files (0 errors)",
+            len(ae_live) == 0 and as_live["wav_count"] >= 14 and as_live["ogg_count"] >= 26 and as_live["referenced_count"] >= 40,
+            f"stats={as_live} errs={ae_live}",
+        )
+        # Stdlib-only CI purity check (AUDIT-QAV4-P1-01): audio_dsp_guard MUST NOT import numpy!
+        dsp_src = open(os.path.join(REPO_ROOT, "tools", "ci", "audit", "audio_dsp_guard.py"), "r", encoding="utf-8").read()
+        p_nonp = subprocess.run(
+            [
+                sys.executable, "-B", "-c",
+                "import sys; sys.modules['numpy']=None; sys.path.insert(0, r'tools/ci'); "
+                "import static_audit; errs=[]; s=static_audit.check_audio_dsp(errors=errs); "
+                "assert len(errs)==0 and s['wav_count']>=14, f'{errs} {s}'",
+            ],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        check(
+            "Audio DSP Guard (CI Stdlib Purity): runs 0-error with numpy blocked (AUDIT-QAV4-P1-01)",
+            ("import numpy" not in dsp_src) and p_nonp.returncode == 0,
+            f"rc={p_nonp.returncode} err={p_nonp.stderr.strip()[:200]}",
+        )
+
+    # 5.16. Shared-Engine Blast Radius Detector Tests
+    br_hit = sa.detect_shared_engine_blast_radius(
+        ["world/map/DemTerrainMesher.gd", "data/routes/rt01_saigon_dalat/sectors/seg_05_deo_baoloc.json"]
+    )
+    br_generic = sa.detect_shared_engine_blast_radius(["world/env/EnvSkyPresets.gd"])
+    br_shader = sa.detect_shared_engine_blast_radius(["shaders/vn_horizon_25d.gdshader", "world/EnvironmentLighting.gd"])
+    br_clean = sa.detect_shared_engine_blast_radius(["ui/hud/HudLayout.gd", "data/locales/vi.json"])
+    check(
+        "Shared-Engine Blast Radius: detects DemTerrainMesher/EnvSkyPresets/shaders/EnvironmentLighting & ignores non-engine edits",
+        br_hit["has_blast_radius"]
+        and br_hit["triggered_scripts"] == ["DemTerrainMesher.gd"]
+        and br_hit["prev_sector"] == "seg_04"
+        and br_hit["prior_sectors"] == ["seg_01", "seg_02", "seg_03", "seg_04"]
+        and br_generic["has_blast_radius"]
+        and "seg_prev" in br_generic["required_regression_targets"]
+        and br_shader["has_blast_radius"]
+        and "vn_horizon_25d.gdshader" in br_shader["triggered_scripts"]
+        and "EnvironmentLighting.gd" in br_shader["triggered_scripts"]
+        and not br_clean["has_blast_radius"]
+        and br_clean["required_regression_targets"] == [],
+        f"hit={br_hit} generic={br_generic} shader={br_shader} clean={br_clean}",
+    )
 
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):

@@ -442,7 +442,7 @@ static func _build_lot_tri_grid(parent: Node3D) -> Dictionary:
 			var faces: PackedVector3Array = (ch as MeshInstance3D).mesh.get_faces()
 			for fi: int in range(0, faces.size(), 3):
 				var a: Vector3 = faces[fi]; var b: Vector3 = faces[fi + 1]; var c: Vector3 = faces[fi + 2]; var cr: Vector3 = (b - a).cross(c - a)
-				if cr.length_squared() < 1e-6 or absf(cr.normalized().y) < 0.5: continue
+				if cr.length_squared() < 1e-6 or absf(cr.normalized().y) < 0.20: continue
 				var rec: Array = [a, b, c]; var x0: int = int(floor(minf(a.x, minf(b.x, c.x)) / 16.0)); var x1: int = int(floor(maxf(a.x, maxf(b.x, c.x)) / 16.0)); var z0: int = int(floor(minf(a.z, minf(b.z, c.z)) / 16.0)); var z1: int = int(floor(maxf(a.z, maxf(b.z, c.z)) / 16.0))
 				for cz: int in range(z0, z1 + 1):
 					for cx: int in range(x0, x1 + 1): var k: Vector2i = Vector2i(cx, cz); var arr: Array = grid.get(k, []) as Array; arr.append(rec); grid[k] = arr

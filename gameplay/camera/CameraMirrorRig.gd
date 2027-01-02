@@ -107,7 +107,7 @@ func sync_from_profile() -> void:
 		_l_pitch_offset_deg = 0.0
 		_r_yaw_offset_deg = 0.0
 		_r_pitch_offset_deg = 0.0
-		apply_graphics_quality("high")
+		apply_graphics_quality("medium")
 
 
 func set_mirrors_enabled(enabled: bool) -> void:
@@ -140,8 +140,7 @@ func set_mirror_environment(env: Environment) -> void:
 
 func apply_graphics_quality(quality: String, mobile_override: int = -1) -> void:
 	var clean_q: String = quality.strip_edges().to_lower()
-	var is_mob: bool = OS.has_feature("mobile") if mobile_override < 0 else (mobile_override > 0)
-	var use_opt: bool = is_mob and (clean_q in ["low", "medium"])
+	var use_opt: bool = (mobile_override != 0) and (clean_q in ["low", "medium"])
 	var target_size: Vector2i = MIRROR_VP_SIZE_MOBILE_OPT if use_opt else MIRROR_VP_SIZE
 	var target_far: float = MIRROR_FAR_MOBILE_OPT_M if use_opt else MIRROR_FAR_M
 	_mirror_cadence_divisor = 3 if use_opt else 2

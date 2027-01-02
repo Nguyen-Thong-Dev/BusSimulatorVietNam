@@ -110,8 +110,8 @@ func build(modal: Node, parent: Control) -> Control:
 	_lbl_hud_opacity_val = r8["value_label"] as Label
 	_slider_hud_opacity = r8["slider"] as HSlider
 
-	# Row 9: Resolution Scale (70..100%, step 5% -> ProfileState.resolution_scale + custom flag)
-	var r9: Dictionary = _modal.call("add_slider_row", box, 70.0, 100.0, 5.0, _on_res_scale_changed, 186.0, 48.0, 17)
+	# Row 9: Resolution Scale (60..100%, step 5% -> ProfileState.resolution_scale + custom flag)
+	var r9: Dictionary = _modal.call("add_slider_row", box, 60.0, 100.0, 5.0, _on_res_scale_changed, 186.0, 48.0, 17)
 	_lbl_res_scale = r9["label"] as Label
 	_lbl_res_scale_val = r9["value_label"] as Label
 	_slider_res_scale = r9["slider"] as HSlider
@@ -198,7 +198,7 @@ func sync_from_profile() -> void:
 	_modal.call("set_active_index", _traffic_btns, _mode_to_index(TRAFFIC_MODES, ProfileState.traffic_density, 2), true)
 	_sync_pct_slider(_slider_hud_scale, _lbl_hud_scale_val, clampi(int(round(ProfileState.hud_scale * 100.0)), 80, 130))
 	_sync_pct_slider(_slider_hud_opacity, _lbl_hud_opacity_val, clampi(int(round(ProfileState.hud_opacity * 100.0)), 35, 100))
-	_sync_pct_slider(_slider_res_scale, _lbl_res_scale_val, clampi(int(round(ProfileState.resolution_scale * 100.0)), 70, 100))
+	_sync_pct_slider(_slider_res_scale, _lbl_res_scale_val, clampi(int(round(ProfileState.resolution_scale * 100.0)), 60, 100))
 	_modal.call("set_toggle_visual", _btn_mirrors, _loc("set_mirror_3d"), ProfileState.mirrors_enabled)
 	_modal.call("set_toggle_visual", _btn_pip_mirror, _loc("set_mirror_pip"), ProfileState.right_pip_mirror_enabled)
 	_modal.call("set_toggle_visual", _btn_hide_aux, _loc("set_hide_aux"), ProfileState.hide_aux_hud_in_cockpit)
@@ -301,11 +301,10 @@ func _recommended_shadow_for_quality(quality: String) -> String:
 func _recommended_res_scale_for_quality(quality: String) -> float:
 	if ProfileState != null and ProfileState.has_method("get_recommended_resolution_scale_for_quality"):
 		return float(ProfileState.call("get_recommended_resolution_scale_for_quality", quality))
-	var is_mobile: bool = OS.has_feature("mobile")
 	match quality.strip_edges().to_lower():
-		"low": return 0.70 if is_mobile else 0.75
-		"medium": return 0.70 if is_mobile else 1.00
-		_: return 0.80 if is_mobile else 1.00
+		"low": return GameConstants.MOBILE_RES_SCALE_LOW
+		"medium": return GameConstants.MOBILE_RES_SCALE_MEDIUM
+		_: return GameConstants.MOBILE_RES_SCALE_HIGH
 
 
 func _on_fps_selected(idx: int) -> void:
@@ -325,7 +324,7 @@ func _on_quality_selected(idx: int) -> void:
 	var quality: String = _index_to_quality(clamped)
 	var suggested_aa: String = _recommended_aa_for_quality(quality)
 	var suggested_shadow: String = _recommended_shadow_for_quality(quality)
-	var suggested_res: float = clampf(_recommended_res_scale_for_quality(quality), 0.70, 1.00)
+	var suggested_res: float = clampf(_recommended_res_scale_for_quality(quality), GameConstants.MOBILE_RES_SCALE_MIN, GameConstants.MOBILE_RES_SCALE_MAX)
 	ProfileState.graphics_quality = quality
 	ProfileState.set("anti_aliasing_mode", suggested_aa)
 	ProfileState.shadow_quality = suggested_shadow
@@ -334,7 +333,7 @@ func _on_quality_selected(idx: int) -> void:
 	_modal.call("set_active_index", _quality_btns, clamped)
 	_modal.call("set_active_index", _aa_btns, _mode_to_index(AA_MODES, suggested_aa, 2), true)
 	_modal.call("set_active_index", _shadow_btns, _mode_to_index(SHADOW_MODES, suggested_shadow, 2))
-	_sync_pct_slider(_slider_res_scale, _lbl_res_scale_val, clampi(int(round(suggested_res * 100.0)), 70, 100))
+	_sync_pct_slider(_slider_res_scale, _lbl_res_scale_val, clampi(int(round(suggested_res * 100.0)), 60, 100))
 	GameTheme.emit_ui_sfx("ui_toggle")
 	_modal.call("commit_settings_change")
 
@@ -386,12 +385,12 @@ func _on_hud_opacity_changed(val: float) -> void:
 
 
 func _on_res_scale_changed(val: float) -> void:
-	var pct: int = clampi(int(round(val)), 70, 100)
+	var pct: int = clampi(int(round(val)), 60, 100)
 	if _lbl_res_scale_val != null:
 		_lbl_res_scale_val.text = "%d%%" % pct
 	if _is_updating() or ProfileState == null:
 		return
-	ProfileState.resolution_scale = clampf(float(pct) / 100.0, 0.70, 1.00)
+	ProfileState.resolution_scale = clampf(float(pct) / 100.0, GameConstants.MOBILE_RES_SCALE_MIN, GameConstants.MOBILE_RES_SCALE_MAX)
 	ProfileState.resolution_scale_custom = true
 	_modal.call("commit_settings_change")
 

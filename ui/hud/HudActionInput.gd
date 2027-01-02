@@ -65,8 +65,9 @@ func clear_touches(bus: Node) -> void:
 func update_continuous_inputs(bus: Node, _cam_rig: Node) -> void:
 	var act: RefCounted = _get_actions()
 	if act == null: return
+	var dev_kb: bool = GameConstants.allow_dev_desktop_input()
 	var prev_key_horn: bool = key_horn_active
-	key_horn_active = Input.is_key_pressed(KEY_H)
+	key_horn_active = dev_kb and Input.is_key_pressed(KEY_H)
 	if key_horn_active and not prev_key_horn:
 		var k_idx: int = _resolve_active_horn_idx(act)
 		act.set("selected_horn_idx", k_idx)
@@ -76,14 +77,14 @@ func update_continuous_inputs(bus: Node, _cam_rig: Node) -> void:
 	if desired_horn != bool(act.get("sent_horn_active")) or (desired_horn and cur_horn_id != str(act.get("sent_horn_id"))):
 		act.call("emit_horn_state", desired_horn, cur_horn_id, bus)
 
-	key_flash_active = _event_key_j_active or Input.is_key_pressed(KEY_J)
+	key_flash_active = dev_kb and (_event_key_j_active or Input.is_key_pressed(KEY_J))
 	var desired_flash: bool = touch_flash_active or key_flash_active
 	if desired_flash != bool(act.get("sent_flash_active")):
 		act.call("emit_flash_beam_state", desired_flash, bus)
 		if _hud != null and is_instance_valid(_hud) and _hud.has_method("_mark_static_dirty"): _hud.call("_mark_static_dirty")
 
 	if _top != null and _pedals != null:
-		var pressing_gas: bool = (_pedals.final_throttle > 0.05) or (_pedals.touch_throttle > 0.05) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+		var pressing_gas: bool = (_pedals.final_throttle > 0.05) or (_pedals.touch_throttle > 0.05) or (dev_kb and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 		if pressing_gas:
 			if _top.engine_state == GameConstants.EngineState.OFF:
 				_top.trigger_engine_off_gas_prompt(_hud)
@@ -93,6 +94,15 @@ func update_continuous_inputs(bus: Node, _cam_rig: Node) -> void:
 
 
 func handle_input_event(event: InputEvent, vp: Viewport, bus: Node, bus_phys: Node3D, cam_rig: Node, hud_clean_mode: bool) -> void:
+	if event is InputEventScreenTouch:
+		var tev: InputEventScreenTouch = event as InputEventScreenTouch
+		if tev.pressed: _on_pointer_down(tev.index, tev.position, vp, bus, bus_phys, cam_rig, hud_clean_mode)
+		else: _on_pointer_up(tev.index, tev.position, vp, bus, cam_rig)
+		return
+	if event is InputEventScreenDrag:
+		var dev: InputEventScreenDrag = event as InputEventScreenDrag
+		_on_pointer_move(dev.index, dev.position, dev.relative, bus, cam_rig); return
+	if not GameConstants.allow_dev_desktop_input(): return
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.keycode == KEY_J and not kev.echo:
@@ -103,15 +113,7 @@ func handle_input_event(event: InputEvent, vp: Viewport, bus: Node, bus_phys: No
 			if _hud != null and is_instance_valid(_hud) and _hud.has_method("_mark_static_dirty"): _hud.call("_mark_static_dirty")
 			if vp != null: vp.set_input_as_handled()
 		return
-	if event is InputEventScreenTouch:
-		var tev: InputEventScreenTouch = event as InputEventScreenTouch
-		if tev.pressed: _on_pointer_down(tev.index, tev.position, vp, bus, bus_phys, cam_rig, hud_clean_mode)
-		else: _on_pointer_up(tev.index, tev.position, vp, bus, cam_rig)
-		return
-	if event is InputEventScreenDrag:
-		var dev: InputEventScreenDrag = event as InputEventScreenDrag
-		_on_pointer_move(dev.index, dev.position, dev.relative, bus, cam_rig); return
-	# Guarded desktop Mouse handling -- STRICTLY reject iOS/Android emulated mouse events!
+	# Guarded dev-desktop Mouse handling -- STRICTLY reject iOS/Android emulated mouse events!
 	if event is InputEventMouseButton:
 		var mev: InputEventMouseButton = event as InputEventMouseButton
 		if mev.device == InputEvent.DEVICE_ID_EMULATION: return
@@ -132,6 +134,7 @@ func handle_input_event(event: InputEvent, vp: Viewport, bus: Node, bus_phys: No
 
 
 func handle_unhandled_key(event: InputEvent, bus: Node, bus_phys: Node3D, cam_rig: Node) -> void:
+	if not GameConstants.allow_dev_desktop_input(): return
 	var act: RefCounted = _get_actions()
 	if not (event is InputEventKey) or act == null:
 		return

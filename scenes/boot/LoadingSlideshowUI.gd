@@ -5,6 +5,8 @@ extends RefCounted
 # 3-slide crossfade + Ken Burns zoom, winged emblem, soft edge feather vignette,
 # crisp outlined floating location/tips/status over full-bleed artwork & slim translucent bar.
 
+const _MobileSafeArea := preload("res://core/MobileSafeArea.gd")
+
 const SLIDE_HOLD_SEC: float = 2.6
 const SLIDE_FADE_SEC: float = 0.55
 const KEN_BURNS_MIN_SCALE: float = 1.00
@@ -121,20 +123,7 @@ func apply_safe_area_layout() -> void:
 	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
 		vp_size = Vector2(1280.0, 720.0)
 
-	# Guard DisplayServer.get_display_safe_area() strictly to mobile (SCEN-v0.1.6-P2-01).
-	var safe: Vector4 = Vector4.ZERO
-	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-		var win_size: Vector2i = DisplayServer.window_get_size()
-		var sr: Rect2i = DisplayServer.get_display_safe_area()
-		if win_size.x > 0 and win_size.y > 0 and sr.size.x > 0 and sr.size.y > 0:
-			var sx: float = vp_size.x / float(win_size.x)
-			var sy: float = vp_size.y / float(win_size.y)
-			safe = Vector4(
-				clampf(float(sr.position.x) * sx, 0.0, vp_size.x * 0.12),
-				clampf(float(sr.position.y) * sy, 0.0, vp_size.y * 0.10),
-				clampf(float(win_size.x - sr.end.x) * sx, 0.0, vp_size.x * 0.12),
-				clampf(float(win_size.y - sr.end.y) * sy, 0.0, vp_size.y * 0.10)
-			)
+	var safe: Vector4 = _MobileSafeArea.get_margins(vp_size, 0.12, 0.10)
 
 	var wide_pad: float = 44.0 if (vp_size.x / maxf(vp_size.y, 1.0)) >= 2.0 else 28.0
 	var pad_l: float = maxf(wide_pad, safe.x + 16.0)

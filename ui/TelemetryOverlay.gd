@@ -7,6 +7,7 @@ extends Control
 # - Caches _font_hdr & _font_body once in _ready() (zero disk loads in _draw(), AUDIT-V0116-P1-01)
 # - Delegates 4-wheel ECAS schematic, rotated wheels, G-force & metrics rendering to ui/hud/TelemetryChartDrawer.gd
 
+const _MobileSafeArea := preload("res://core/MobileSafeArea.gd")
 const _ChartDrawerScript := preload("res://ui/hud/TelemetryChartDrawer.gd")
 
 const PANEL_WIDTH: float = 508.0
@@ -182,22 +183,7 @@ func _notification(what: int) -> void:
 
 
 func _compute_safe_margins(vp: Vector2) -> Vector4:
-	# Guard DisplayServer.get_display_safe_area() to non-headless mobile (SCEN-v0.1.6-P2-01)
-	if not (OS.has_feature("mobile") and DisplayServer.get_name() != "headless"):
-		return Vector4.ZERO
-	var win_size: Vector2i = DisplayServer.window_get_size()
-	if win_size.x <= 0 or win_size.y <= 0:
-		return Vector4.ZERO
-	var safe: Rect2i = DisplayServer.get_display_safe_area()
-	if safe.size.x <= 0 or safe.size.y <= 0:
-		return Vector4.ZERO
-	var sx: float = vp.x / float(win_size.x)
-	var sy: float = vp.y / float(win_size.y)
-	var left: float = clampf(float(safe.position.x) * sx, 0.0, vp.x * 0.12)
-	var top: float = clampf(float(safe.position.y) * sy, 0.0, vp.y * 0.10)
-	var right: float = clampf(float(win_size.x - safe.end.x) * sx, 0.0, vp.x * 0.12)
-	var bottom: float = clampf(float(win_size.y - safe.end.y) * sy, 0.0, vp.y * 0.10)
-	return Vector4(left, top, right, bottom)
+	return _MobileSafeArea.get_margins(vp, 0.12, 0.10)
 
 
 func _update_layout() -> void:

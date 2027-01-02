@@ -8,13 +8,14 @@
 
 | Area | Path | Responsibility |
 | :--- | :--- | :--- |
-| **CI & Guards** | `tools/ci/static_audit.py`, `tools/ci/audit/` | Master static gate & modular audit checks: 0-Emoji, JSON/GLB/UID/VRAM PoT, Thin Facades, SSOT Freshness, Mobile Size Light, Rev 6.0-6.6 gates, VI/EN parity. |
+| **CI & Guards** | `tools/ci/static_audit.py`, `tools/ci/audit/` | Master static gate & modular audit checks: 0-Emoji, JSON/GLB/UID/VRAM PoT, Thin Facades, SSOT Freshness, Zero-Drift, Mobile Size Light, Metal/GLES3 Shader & Zero-PC-Branch (`shader_and_mobile_guard.py`), Audio/DSP (`audio_dsp_guard.py`), Rev 6.6 & VI/EN parity. |
 | **CI & Guards** | `tools/ci/run_tests.py` | Tiered headless Godot runner (`--tier smoke|changed|domains|all`, `--shard` parallel sharding) with git-diff impact map. |
 | **CI & Guards** | `tools/ci/run_godot_guarded.ps1` | Mandatory Windows Godot wrapper (`ADR-0003`: `-TimeoutSec`, child-PID cleanup, fatal/leak parser, zero stdin prompts). |
 | **Studio QA** | `tools/studio/test_studio_guards.py` | Guard regression tests for `pre_tool_guard.py`, `session_start.py`, `static_audit.py`, and `build_dlc_packs.py`. |
 | **Studio QA** | `tools/studio/test_corridor_kit.py` | Unit tests for `corridor_kit/*` geometry, clearance, scenery, spatial solver, asset bounds, packaging, and `run_tests.py --shard`. |
+| **4-Pillar QA** | `tools/qa/*` (`README.md`, `qa_package_shader_audit.py`, `qa_mobile_perf_ui_audio.gd`, `qa_mobile_ui_audio_probes.gd`, `qa_scenario_driver.gd`, `qa_scenario_suites.gd`, `run_cold_start_dlc_test.py`, `qa_world_raycast_audit.gd`, `qa_world_shot_catalog.gd`) | Reusable read-only 4-pillar QA harnesses (`0 B` in APK/IPA): shader/package audit, 5-state FPS + 3x VRAM soak + GLES3 + 4-aspect UI + Audio/DSP, pure multi-touch S1..S7 + Cold-Start DLC HTTP hot-mount, 3D rendered-mesh raycast sweep & dual-scale captures. |
 | **Studio Ops** | `tools/studio/cleanup_staging.py` | Dry-run-safe `_staging/` cleanup & archival utility (prunes stale QA/temp artifacts without touching blueprints). |
-| **Studio Ops** | `tools/studio/workflows/{wave_dispatch,release_gate}.py` | Post-wave `git diff` Write-Whitelist auditor & 3-pillar release-gate helper. |
+| **Studio Ops** | `tools/studio/workflows/{wave_dispatch,release_gate}.py` | Post-wave `git diff` Write-Whitelist auditor & 4-pillar release-gate helper (`ADR-0005 Rev 2`). |
 | **Packaging** | `tools/pipeline/build_dlc_packs.py` | Asset-Only `.pck` builder & validator (`--build-route-pck`, `--mode mobile|desktop-qa`, `--verify-mobile-only`, 1 MiB SHA-256). |
 | **Packaging** | `tools/pipeline/build_rt01_dlc_pck.gd` | Godot `PCKPacker` worker invoked by `build_dlc_packs.py` to strip PC `.s3tc`/raw `.glb`/raw textures. |
 | **Packaging** | `tools/pipeline/bake_route_cache.gd` | Pre-bakes `rt00` and `rt01` sectors into runtime `.scn` files (`bsvn_mm_buffer` preserved under `--headless`). |

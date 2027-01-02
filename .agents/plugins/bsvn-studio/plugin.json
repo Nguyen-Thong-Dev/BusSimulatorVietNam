@@ -2,15 +2,15 @@
   "name": "bsvn-studio",
   "displayName": "Bus Simulator Viet Nam Studio",
   "version": "1.0.0",
-  "description": "Dedicated independent AI game studio bundle for Bus Simulator Viet Nam (Godot 4.7.2 / iOS SideStore & App Store + Android APK & Google Play): 6 vehicle/route/world/AV/platform departments, 3 read-only veto QA gatekeepers (Code Audit, Live Visual/Telemetry, and Adversarial Scenario Playtester), 5 SOP skills (incl. vietnam-map-production ADR-0008 Rev 5), and safety/anti-hang guard hooks.",
+  "description": "Dedicated independent AI game studio bundle for Bus Simulator Viet Nam (Godot 4.7.2 / Mobile-Only: iOS SideStore & App Store + Android APK & Google Play): 6 vehicle/route/world/AV/platform departments, 4 read-only veto QA gatekeepers (Code Audit, Mobile Runtime Technical QA, Adversarial Scenario Playtester, and Visual World Inspector), 5 SOP skills (incl. vietnam-map-production ADR-0008 Rev 6.6), and safety/anti-hang guard hooks.",
   "author": {
     "name": "Nguyen-Thong-Dev",
     "url": "https://github.com/Nguyen-Thong-Dev"
   },
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Boot studio session: read SPRINT_BOARD.md, BUG_LEDGER.md, and report current readiness for v0.1.0",
+    "Boot studio session: read PROJECT_STATE.md, SPRINT_BOARD.md, BUG_LEDGER.md, and report current release readiness",
     "Plan a new sprint wave with strict disjoint Write Whitelists and freeze TECH_CONTRACTS.md",
-    "Run the 3-pillar independent Release Gate QA (qa-code-auditor + qa-gameplay-tester + qa-scenario-playtester)"
+    "Run the 4-pillar independent Release Gate QA (qa-code-auditor + qa-gameplay-tester + qa-scenario-playtester + qa-visual-world-inspector)"
   ]
 }

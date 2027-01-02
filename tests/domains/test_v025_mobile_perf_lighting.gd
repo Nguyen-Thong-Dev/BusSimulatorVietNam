@@ -527,31 +527,32 @@ func _run_suite() -> void:
 		await process_frame
 	await create_timer(0.10).timeout
 
-	# CHECK 4 (Standalone): CameraMirrorRig mobile low/medium vs high/desktop
+	# CHECK 4 (Standalone): CameraMirrorRig default mobile low/medium (160x320 /3) vs high & explicit mobile_override=0
 	var mir_scr: Script = load(PATH_MIRROR_RIG) as Script
 	var mir_holder: Node = Node.new()
 	root.add_child(mir_holder)
 	var mrig: RefCounted = mir_scr.new() as RefCounted
 	mrig.call("ensure_viewports", mir_holder)
-	mrig.call("apply_graphics_quality", "medium", 1)
+	mrig.call("apply_graphics_quality", "medium")
 	var mob_med_ok: bool = (
 		(mrig.call("get_mirror_viewport_size") as Vector2i) == Vector2i(160, 320)
 		and is_equal_approx(float(mrig.call("get_mirror_far_m")), 100.0)
 		and int(mrig.call("get_mirror_cadence_divisor")) == 3
 	)
-	mrig.call("apply_graphics_quality", "low", 1)
+	mrig.call("apply_graphics_quality", "low")
 	var mob_low_ok: bool = (
 		(mrig.call("get_mirror_viewport_size") as Vector2i) == Vector2i(160, 320)
+		and is_equal_approx(float(mrig.call("get_mirror_far_m")), 100.0)
 		and int(mrig.call("get_mirror_cadence_divisor")) == 3
 	)
-	mrig.call("apply_graphics_quality", "high", 1)
+	mrig.call("apply_graphics_quality", "high")
 	var mob_hi_ok: bool = (
 		(mrig.call("get_mirror_viewport_size") as Vector2i) == Vector2i(256, 384)
 		and is_equal_approx(float(mrig.call("get_mirror_far_m")), 130.0)
 		and int(mrig.call("get_mirror_cadence_divisor")) == 2
 	)
 	mrig.call("apply_graphics_quality", "medium", 0)
-	var desk_med_ok: bool = (
+	var ovr_off_ok: bool = (
 		(mrig.call("get_mirror_viewport_size") as Vector2i) == Vector2i(256, 384)
 		and int(mrig.call("get_mirror_cadence_divisor")) == 2
 	)
@@ -559,9 +560,9 @@ func _run_suite() -> void:
 	mrig = null; mir_scr = null
 	root.remove_child(mir_holder); mir_holder.free(); mir_holder = null
 	_check(
-		"Check 4: CameraMirrorRig mobile low/medium (160x320, 100m, 20Hz/3) vs high/desktop (256x384, 130m, 30Hz/2)",
-		mob_med_ok and mob_low_ok and mob_hi_ok and desk_med_ok,
-		"mob_med=%s mob_low=%s mob_hi=%s desk_med=%s" % [str(mob_med_ok), str(mob_low_ok), str(mob_hi_ok), str(desk_med_ok)]
+		"Check 4: CameraMirrorRig default mobile low/medium (160x320, 100m, 20Hz/3) vs high & mobile_override=0 (256x384, 130m, 30Hz/2)",
+		mob_med_ok and mob_low_ok and mob_hi_ok and ovr_off_ok,
+		"mob_med=%s mob_low=%s mob_hi=%s ovr_off=%s" % [str(mob_med_ok), str(mob_low_ok), str(mob_hi_ok), str(ovr_off_ok)]
 	)
 
 	# CHECK 6 (Standalone): ShaderPrewarmer 86/86 + quality_tier==1 shaders + AUDIT-V0128-P2-01 guard
@@ -591,13 +592,18 @@ func _run_suite() -> void:
 	var eq_scr: Script = load(PATH_ENV_QUALITY) as Script
 	var eq: RefCounted = eq_scr.new() as RefCounted
 	var res_sync_ok: bool = (
-		is_equal_approx(float(eq.call("compute_target_3d_scale", "medium", true)), 0.70)
+		is_equal_approx(float(eq.call("compute_target_3d_scale", "low")), 0.60)
+		and is_equal_approx(float(eq.call("compute_target_3d_scale", "medium")), 0.70)
+		and is_equal_approx(float(eq.call("compute_target_3d_scale", "high")), 0.80)
 		and ps != null
-		and is_equal_approx(float(ps.call("get_recommended_resolution_scale_for_quality", "medium", true)), 0.70)
+		and is_equal_approx(float(ps.call("get_recommended_resolution_scale_for_quality", "low")), 0.60)
+		and is_equal_approx(float(ps.call("get_recommended_resolution_scale_for_quality", "medium")), 0.70)
+		and is_equal_approx(float(ps.call("get_recommended_resolution_scale_for_quality", "high")), 0.80)
+		and is_equal_approx(float(ps.call("get_recommended_resolution_scale_for_quality", "medium", false)), 0.70)
 	)
 	eq = null; eq_scr = null
 	_check(
-		"Check 6: ShaderPrewarmer 86/86 (vn_headlight_beam + lamp glow + granite triplanar + arch weathered + parallax + AF/Dash + detail_enabled), medium quality_tier==1 shaders, atan guard & mobile medium 0.70 scale",
+		"Check 6: ShaderPrewarmer 86/86 (vn_headlight_beam + lamp glow + granite triplanar + arch weathered + parallax + AF/Dash + detail_enabled), medium quality_tier==1 shaders, atan guard & unified mobile 0.60/0.70/0.80 scale",
 		pw_ok and sh_ok and res_sync_ok,
 		"pw=%s(add=%d beam=%s) sh=%s res_sync=%s" % [str(pw_ok), add_count, str(has_beam_sh), str(sh_ok), str(res_sync_ok)]
 	)

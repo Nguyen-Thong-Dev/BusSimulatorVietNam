@@ -255,6 +255,8 @@ func _wire_signals(do_connect: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not GameConstants.allow_dev_desktop_input():
+		return
 	if event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
 		if key_ev.pressed and not key_ev.echo and (key_ev.keycode == KEY_ESCAPE or key_ev.keycode == KEY_M):

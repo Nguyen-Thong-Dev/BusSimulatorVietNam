@@ -563,7 +563,7 @@ def main() -> int:
         f"ADR-0008 {gc_info} (SSOT: core/GameConstants.gd + MAP_PRODUCTION_STANDARD.md). "
         "Tier-1 Boot: docs/studio/{PROJECT_STATE.md,ARCHITECTURE_MAP.md,MAP_PRODUCTION_STANDARD.md}; "
         "Tier-2 on demand. Map km -> load skill vietnam-map-production (Stage A survey_evidence gated). "
-        "0-Emoji, run_godot_guarded.ps1, 3-Pillar Read-Only QA."
+        "0-Emoji, run_godot_guarded.ps1, 4-Pillar Read-Only QA."
     )
     out = {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
     sys.stdout.write(json.dumps(out, ensure_ascii=True))

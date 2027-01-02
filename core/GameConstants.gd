@@ -61,7 +61,16 @@ const REV66_TRAFFIC_LOD0_MAX_TRIS: int = 7200
 const REV66_SHADOW_ATLAS_MOBILE_LOW_MED: int = 1024
 const REV66_SHADOW_ATLAS_MOBILE_HIGH: int = 2048
 const REV66_ANISO_FILTER_LEVEL: int = 3
-const REV66_FSR_SHARPNESS_DEFAULT: float = 0.30
+# --- Mobile-Only Resolution Scale & QA SSOT Thresholds ---
+const MOBILE_RES_SCALE_LOW: float = 0.60
+const MOBILE_RES_SCALE_MEDIUM: float = 0.70
+const MOBILE_RES_SCALE_HIGH: float = 0.80
+const MOBILE_RES_SCALE_MIN: float = 0.60
+const MOBILE_RES_SCALE_MAX: float = 1.00
+const QA_WORLD_RAYCAST_FLOAT_P1_M: float = 0.25
+const QA_WORLD_RAYCAST_SLOPE_GAP_P1_M: float = 0.40
+const QA_WORLD_RAYCAST_TOE_WALL_P1_M: float = 0.75
+const QA_AUDIO_PEAK_MAX_DB: float = -0.3
 const REV64_VEHICLE_PAINT_ROUGH_MIN: float = 0.20
 const REV64_VEHICLE_PAINT_ROUGH_MAX: float = 0.38
 const REV64_VEHICLE_PAINT_NORMAL_SCALE_MAX: float = 0.15
@@ -269,3 +278,7 @@ const DLC_TMP_DIR: String = "user://dlc_tmp"
 const DLC_MANIFEST_RES_PATH: String = "res://dlc_manifest.json"
 const DLC_MANIFEST_CACHE_PATH: String = "user://dlc/manifest_cache.json"
 const DLC_REMOTE_MANIFEST_URL: String = "https://raw.githubusercontent.com/Nguyen-Thong-Dev/BusSimulatorVietNam/main/dlc_manifest.json"
+
+
+static func allow_dev_desktop_input() -> bool:
+	return OS.is_debug_build() and not OS.has_feature("mobile")

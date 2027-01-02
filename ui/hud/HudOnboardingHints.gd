@@ -6,6 +6,8 @@ extends Control
 #   1280x720 & 1560x720, Left & Right steer, and hud_scale 0.80..1.30.
 # - Satin-Glass pill: 0 DC when hidden, 4 DC when visible (z_index font batching), 0 emojis, 0 leaks.
 
+const _MobileSafeAreaScript := preload("res://core/MobileSafeArea.gd")
+
 const HINT_ENGINE_START: String = "engine_start"
 const HINT_RELEASE_PARK_SHIFT_D: String = "release_park_shift_d"
 const HINT_COCKPIT_3D_SWITCHES: String = "cockpit_3d_switches"
@@ -232,7 +234,7 @@ func _apply_layout(vp: Vector2, steer_r: Rect2, brake_r: Rect2, gas_r: Rect2, sa
 			_lbl_body.custom_minimum_size = Vector2(maxf(180.0, card_w - BODY_OVERHEAD_W), 0.0)
 			_lbl_body.add_theme_font_size_override("font_size", 12)
 		card_h = clampf(maxf(CARD_MIN_H, _card.get_combined_minimum_size().y), CARD_MIN_H, 60.0)
-		card_y = vp.y - 68.0
+		card_y = clampf(vp.y - pad_b - card_h, vp.y - 96.0, vp.y - 68.0)
 	else:
 		card_w = clampf(avail_w, CARD_MIN_W, CARD_MAX_W); card_x = gap_left + (avail_w - card_w) * 0.5
 		if _lbl_body != null and is_instance_valid(_lbl_body):
@@ -304,11 +306,4 @@ func _loc(key: String, fallback: String) -> String:
 	return fallback
 
 func _compute_mobile_safe_margins(vp: Vector2) -> Vector4:
-	if not (OS.has_feature("mobile") and DisplayServer.get_name() != "headless"): return Vector4.ZERO
-	var win_sz: Vector2i = DisplayServer.window_get_size(); var safe: Rect2i = DisplayServer.get_display_safe_area()
-	if win_sz.x <= 0 or win_sz.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0: return Vector4.ZERO
-	var sx: float = vp.x / float(win_sz.x); var sy: float = vp.y / float(win_sz.y)
-	return Vector4(
-		clampf(float(safe.position.x) * sx, 0.0, vp.x * 0.12), clampf(float(safe.position.y) * sy, 0.0, vp.y * 0.10),
-		clampf(float(win_sz.x - safe.end.x) * sx, 0.0, vp.x * 0.12), clampf(float(win_sz.y - safe.end.y) * sy, 0.0, vp.y * 0.10)
-	)
+	return _MobileSafeAreaScript.get_margins(vp, 0.12, 0.10)

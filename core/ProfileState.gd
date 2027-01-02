@@ -3,6 +3,7 @@ extends Node
 # Player Career, Fleet, Livery, Driving & Dynamic Load Persistence (Autoload: ProfileState)
 # Single Source of Truth: docs/studio/TECH_CONTRACTS.md (Section 7, Section 12, Section 14 & Section 15)
 
+const _GC := preload("res://core/GameConstants.gd")
 const _ShaderCacheScript := preload("res://core/ProfileShaderCache.gd")
 const _SerializerScript := preload("res://core/ProfileSerializer.gd")
 
@@ -44,7 +45,7 @@ const DEFAULT_BALANCE_VND: int = 25000000
 const DEFAULT_ACTIVE_BUS_ID: String = "vn_bluesky_45"
 const DEFAULT_ACTIVE_LIVERY_PATH: String = "res://assets/textures/liveries/vn_bluesky_45_default.png"
 const DEFAULT_MASTER_VOLUME: float = 0.85
-const DEFAULT_GRAPHICS_QUALITY: String = "high"
+const DEFAULT_GRAPHICS_QUALITY: String = "medium"
 const DEFAULT_TARGET_FPS: int = 60
 const DEFAULT_STEERING_MODE: int = GameConstants.SteeringMode.WHEEL
 const DEFAULT_GEARBOX_MODE: int = GameConstants.GearboxMode.AUTO
@@ -167,7 +168,7 @@ var _shader_cache_cold_this_boot: bool = true
 
 
 static func get_platform_default_graphics_quality() -> String:
-	return "medium" if OS.has_feature("mobile") else DEFAULT_GRAPHICS_QUALITY
+	return DEFAULT_GRAPHICS_QUALITY
 
 static func get_recommended_aa_for_quality(quality: String) -> String:
 	match quality.strip_edges().to_lower():
@@ -178,11 +179,11 @@ static func get_recommended_aa_for_quality(quality: String) -> String:
 static func get_platform_default_anti_aliasing_mode() -> String:
 	return get_recommended_aa_for_quality(get_platform_default_graphics_quality())
 
-static func get_recommended_resolution_scale_for_quality(quality: String, is_mobile: bool = OS.has_feature("mobile")) -> float:
+static func get_recommended_resolution_scale_for_quality(quality: String, _is_mobile: bool = true) -> float:
 	match quality.strip_edges().to_lower():
-		"low": return 0.70 if is_mobile else 0.75
-		"medium": return 0.70 if is_mobile else 1.00
-		_: return 0.80 if is_mobile else 1.00
+		"low": return _GC.MOBILE_RES_SCALE_LOW
+		"medium": return _GC.MOBILE_RES_SCALE_MEDIUM
+		_: return _GC.MOBILE_RES_SCALE_HIGH
 
 static func get_platform_default_resolution_scale() -> float:
 	return get_recommended_resolution_scale_for_quality(get_platform_default_graphics_quality())

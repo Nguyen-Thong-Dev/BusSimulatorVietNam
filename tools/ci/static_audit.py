@@ -14,6 +14,8 @@ Delegates all domain checks to modular packages under tools/ci/audit/ (each <= 5
   - map_rev66.py         : zero retro boxes, Rev 6.1..6.6 map standard, neutrality & imports
   - sector_vram_guard.py : Per-Sector & Adjacent-Pair VRAM Footprint Guard + Top 5 culprits
   - zero_drift.py        : 2-Layer Zero-Drift CI Lock (plugin rules + live studio docs)
+  - shader_and_mobile_guard.py : Adreno/Metal shader portability, Mobile-Only & blast-radius guards
+  - audio_dsp_guard.py   : Pure-Python/numpy WAV DSP & Ogg Vorbis container integrity guard
 """
 
 import os
@@ -122,6 +124,31 @@ from audit.sector_vram_guard import (  # noqa: E402, F401
     SECTOR_VRAM_WARN_MB,
     check_sector_vram_footprints,
 )
+from audit.audio_dsp_guard import (  # noqa: E402, F401
+    AUDIO_SAMPLE_RATE_MAX,
+    AUDIO_SAMPLE_RATE_MIN,
+    OGG_MAX_CHANNELS,
+    OGG_MIN_CHANNELS,
+    OGG_MIN_DURATION_SEC,
+    WAV_LOOP_MAX_WRAP_STEP,
+    WAV_MAX_DC_OFFSET,
+    WAV_MAX_PEAK_DBFS,
+    WAV_MIN_DURATION_SEC,
+    WAV_MIN_RMS_DBFS,
+    check_audio_dsp,
+    parse_audio_references,
+)
+from audit.shader_and_mobile_guard import (  # noqa: E402, F401
+    APPS_JSON_EXPECTED_BUNDLE_ID,
+    APPS_JSON_MAX_SIZE_BYTES,
+    MOBILE_FEATURE_ALLOWLIST,
+    SHADER_MAX_SAMPLERS,
+    SHADER_MAX_VARYINGS,
+    SHARED_ENGINE_BLAST_SCRIPTS,
+    check_mobile_only_compliance,
+    check_shader_portability,
+    detect_shared_engine_blast_radius,
+)
 from audit.zero_drift import (  # noqa: E402, F401
     check_zero_drift,
     check_zero_drift_docs,
@@ -171,6 +198,9 @@ def main() -> int:
     )
     vram_stats = check_sector_vram_footprints(REPO_ROOT, errors, warnings)
     drift_stats = check_zero_drift(REPO_ROOT, errors, project_version=project_version)
+    shader_stats = check_shader_portability(REPO_ROOT, errors, warnings)
+    mobile_stats = check_mobile_only_compliance(REPO_ROOT, errors, warnings)
+    audio_stats = check_audio_dsp(REPO_ROOT, errors, warnings)
 
     ipa_str = (
         f"{size_stats['last_ipa_mb']:.2f} MB"
@@ -202,6 +232,24 @@ def main() -> int:
         f"DLC_TIER={size_stats['tier']} (Green<100 / Amber 100-124 / Red>=125 / HardFail>=150 MB)."
     )
     print(_format_sector_vram_line(vram_stats))
+    print(
+        f"[SHADER_MOBILE] Shaders={shader_stats['shaders_checked']} "
+        f"(pow={shader_stats['pow_checked']}, smoothstep={shader_stats['smoothstep_checked']}, "
+        f"max_samplers={shader_stats['max_samplers']}/{SHADER_MAX_SAMPLERS}, "
+        f"max_varyings={shader_stats['max_varyings']}/{SHADER_MAX_VARYINGS}, "
+        f"err={shader_stats['shader_errors']}) | "
+        f"MobileGuard: {mobile_stats['gd_scanned']} GD, {mobile_stats['presets_checked']} presets, "
+        f"{mobile_stats['pcks_verified']} local .pck(s), apps_ok={mobile_stats['apps_ok']}, "
+        f"err={mobile_stats['mobile_errors']}."
+    )
+    print(
+        f"[AUDIO_DSP] Referenced={audio_stats['referenced_count']} | "
+        f"WAV={audio_stats['wav_count']} (loop={audio_stats['loop_wav_count']}, "
+        f"max_peak={audio_stats['max_wav_peak_db']:.2f}dBFS, min_rms={audio_stats['min_wav_rms_db']:.2f}dBFS, "
+        f"max_dc={audio_stats['max_dc_offset']:.4f}) | "
+        f"OGG={audio_stats['ogg_count']} | err={audio_stats['audio_errors']} "
+        f"({audio_stats['elapsed_ms']:.1f}ms)."
+    )
     for w in warnings:
         print(f"[WARN] {w}")
     if errors:
@@ -212,7 +260,7 @@ def main() -> int:
 
     print(
         "[PASS] Static Audit, 0-Emoji, Asset-Only DLC, Secret, Size, Modularity, "
-        "Context, I18N, Sector VRAM & Zero-Drift Gates PASSED (0 errors)."
+        "Context, I18N, Sector VRAM, Zero-Drift, Shader/Mobile & Audio DSP Gates PASSED (0 errors)."
     )
     return 0
 

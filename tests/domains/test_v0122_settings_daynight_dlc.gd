@@ -43,6 +43,12 @@ func _find_first_hslider(node: Node) -> HSlider:
 	return null
 
 
+func _collect_hsliders(node: Node, out: Array[HSlider]) -> void:
+	if node == null: return
+	if node is HSlider: out.append(node as HSlider)
+	for ch: Node in node.get_children(): _collect_hsliders(ch, out)
+
+
 func _collect_buttons_by_text(node: Node, out: Array[Button]) -> void:
 	if node == null: return
 	if node is Button: out.append(node as Button)
@@ -103,9 +109,11 @@ func _run_all() -> void:
 			and bool(ps.get("realism_traffic_fines")) == true
 			and is_equal_approx(float(ps.get("hud_opacity")), 1.00)
 			and str(ps.get("traffic_density")) == "medium"
+			and str(ps.get("graphics_quality")) == "medium"
+			and str(ps.get("anti_aliasing_mode")) == "msaa_2x"
 			and str(ps.get("shadow_quality")) == "high"
 			and str(ps.get("draw_distance_mode")) == "medium"
-			and is_equal_approx(float(ps.get("resolution_scale")), 1.00)
+			and is_equal_approx(float(ps.get("resolution_scale")), 0.70)
 			and bool(ps.get("resolution_scale_custom")) == false
 			and bool(ps.get("show_fps_counter")) == false
 			and bool(ps.get("dynamic_day_night_cycle")) == true
@@ -129,7 +137,7 @@ func _run_all() -> void:
 		ps.set("traffic_density", "high")
 		ps.set("shadow_quality", "low")
 		ps.set("draw_distance_mode", "far")
-		ps.set("resolution_scale", 0.80)
+		ps.set("resolution_scale", 0.60)
 		ps.set("resolution_scale_custom", true)
 		ps.set("show_fps_counter", true)
 		ps.set("dynamic_day_night_cycle", false)
@@ -147,7 +155,7 @@ func _run_all() -> void:
 			and str(ps.get("traffic_density")) == "high"
 			and str(ps.get("shadow_quality")) == "low"
 			and str(ps.get("draw_distance_mode")) == "far"
-			and is_equal_approx(float(ps.get("resolution_scale")), 0.80)
+			and is_equal_approx(float(ps.get("resolution_scale")), 0.60)
 			and bool(ps.get("resolution_scale_custom")) == true
 			and bool(ps.get("show_fps_counter")) == true
 			and bool(ps.get("dynamic_day_night_cycle")) == false
@@ -346,6 +354,9 @@ func _run_all() -> void:
 		var gtab: Control = smodal.find_child("GraphicsEnvTab", true, false) as Control
 		var first_sl: HSlider = _find_first_hslider(gtab)
 		var first_ok: bool = (first_sl != null and is_equal_approx(first_sl.min_value, 80.0) and is_equal_approx(first_sl.max_value, 130.0))
+		var g_sliders: Array[HSlider] = []
+		_collect_hsliders(gtab, g_sliders)
+		var res_sl_ok: bool = (g_sliders.size() >= 3 and is_equal_approx(g_sliders[2].min_value, 60.0) and is_equal_approx(g_sliders[2].max_value, 100.0))
 		var fps_tgl: Button = smodal.find_child("FpsCounterToggle", true, false) as Button
 		var fps_t_ok: bool = (fps_tgl is _ToggleSwitchScript)
 		if fps_tgl != null:
@@ -367,15 +378,18 @@ func _run_all() -> void:
 		var dd_far: bool = is_equal_approx(float(ws.call("get_subchunk_visible_distance_m")), 620.0)
 		ps.set("draw_distance_mode", "medium"); if eb != null: eb.emit_signal("settings_changed"); await process_frame
 		var dd_med: bool = is_equal_approx(float(ws.call("get_subchunk_visible_distance_m")), 420.0)
-		# Live resolution_scale custom override
+		# Live resolution_scale custom override (60..100% mobile range)
+		ps.set("resolution_scale", 0.60); ps.set("resolution_scale_custom", true)
+		if eb != null: eb.emit_signal("settings_changed"); await process_frame
+		var rs_lo_ok: bool = is_equal_approx(root.scaling_3d_scale, 0.60)
 		ps.set("resolution_scale", 0.75); ps.set("resolution_scale_custom", true)
 		if eb != null: eb.emit_signal("settings_changed"); await process_frame
-		var rs_ok: bool = is_equal_approx(root.scaling_3d_scale, 0.75)
-		ps.set("resolution_scale", 1.00); ps.set("resolution_scale_custom", false)
+		var rs_ok: bool = rs_lo_ok and is_equal_approx(root.scaling_3d_scale, 0.75)
+		ps.set("resolution_scale", 0.70); ps.set("resolution_scale_custom", false)
 		if eb != null: eb.emit_signal("settings_changed"); await process_frame
-		tab2_ok = first_ok and fps_t_ok and sh_off and sh_low and sh_hi and dd_near and dd_far and dd_med and rs_ok
-		tab2_diag = "first=%s fps=%s sh=%s/%s/%s dd=%s/%s/%s rs=%s" % [str(first_ok), str(fps_t_ok), str(sh_off), str(sh_low), str(sh_hi), str(dd_near), str(dd_far), str(dd_med), str(rs_ok)]
-		gtab = null; first_sl = null; fps_tgl = null; sun = null
+		tab2_ok = first_ok and res_sl_ok and fps_t_ok and sh_off and sh_low and sh_hi and dd_near and dd_far and dd_med and rs_ok
+		tab2_diag = "first=%s res_sl=%s fps=%s sh=%s/%s/%s dd=%s/%s/%s rs=%s" % [str(first_ok), str(res_sl_ok), str(fps_t_ok), str(sh_off), str(sh_low), str(sh_hi), str(dd_near), str(dd_far), str(dd_med), str(rs_ok)]
+		gtab = null; first_sl = null; g_sliders.clear(); fps_tgl = null; sun = null
 	_check("Check 6: Tab 2 Graphics live Shadows (off/low/high), Draw Distance (260/420/620m), Res Scale & FPS Toggle", tab2_ok, tab2_diag)
 
 	# CHECK 7: Tab 3 Dynamic Day/Night Toggle, About/Privacy Sub-Modal, Reset Settings & 2-Step Reset Save

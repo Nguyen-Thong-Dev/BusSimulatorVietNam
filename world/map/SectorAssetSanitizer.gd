@@ -58,18 +58,13 @@ const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite"
 
 
 static func _dem_is_ready(dem: RefCounted) -> bool:
-	if dem == null or not dem.has_method("sample_ground_y"):
-		return false
+	if dem == null or not dem.has_method("sample_ground_y"): return false
 	var prep: Variant = dem.get("_prepared_ok")
-	if typeof(prep) == TYPE_BOOL:
-		return bool(prep) or bool(dem.get("_has_dem"))
-	return true
-
+	return (bool(prep) or bool(dem.get("_has_dem"))) if typeof(prep) == TYPE_BOOL else true
 
 static func _has_any_kw(k: String, kws: PackedStringArray) -> bool:
 	for kw: String in kws:
-		if k.contains(kw):
-			return true
+		if k.contains(kw): return true
 	return false
 
 
@@ -133,7 +128,7 @@ static func resolve_snapped_ground_y(
 			best_y = maxf(best_y, gy + 0.085)
 	if not lot_grid.is_empty():
 		var my: float = sample_lot_tri_y(lot_grid, x, z, maxf(best_y, gy) + 0.55)
-		if is_finite(my) and my >= best_y - 3.5:
+		if is_finite(my) and my >= best_y - 8.0:
 			best_y = my
 	if allow_elevated_deck:
 		var use_rg: RefCounted = rg if rg != null else (dem.get("_road_graph") as RefCounted if (dem != null and dem.get("_road_graph") is RefCounted) else null)
@@ -209,11 +204,14 @@ static func _snap_slope_tilt_prop(
 		var pitch_x: float = clampf(atan2(0.5 * (y00 + y10) - 0.5 * (y01 + y11), span_z), -MAX_SLOPE_TILT_RAD, MAX_SLOPE_TILT_RAD)
 		xf.basis = (xf.basis.orthonormalized() * Basis.from_euler(Vector3(pitch_x, 0.0, roll_z))).scaled_local(xf.basis.get_scale())
 	var seat_y: float = yc
+	var by_l: float = maxf(0.0, maabb.position.y)
 	for pair: Array in [
-		[Vector3(cx - hx, 0.0, cz - hz), y00], [Vector3(cx + hx, 0.0, cz - hz), y10],
-		[Vector3(cx - hx, 0.0, cz + hz), y01], [Vector3(cx + hx, 0.0, cz + hz), y11],
+		[Vector3(cx - hx, by_l, cz - hz), y00], [Vector3(cx + hx, by_l, cz - hz), y10],
+		[Vector3(cx - hx, by_l, cz + hz), y01], [Vector3(cx + hx, by_l, cz + hz), y11],
 	]:
-		seat_y = minf(seat_y, float(pair[1]) - (xf.basis * (pair[0] as Vector3)).y)
+		var lc: Vector3 = pair[0] as Vector3; var wc: Vector3 = xf.basis * lc + xf.origin
+		var yp: float = minf(float(pair[1]), resolve_snapped_ground_y(wc.x, wc.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid))
+		seat_y = minf(seat_y, yp - (xf.basis * lc).y)
 	xf.origin.y = seat_y - (FENCE_SINK_M if k.contains("fence") else SLOPE_SHRUB_SINK_M)
 	return xf
 
@@ -246,10 +244,16 @@ static func snap_instance_transform(
 	if is_wide_forest_cluster(k):
 		var cmy: Vector2 = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid)
 		xf.origin.y = (maxf(cmy.y, cmy.x - FOREST_SANITY_DROP_M) if is_finite(cmy.y) else cmy.x) - FOREST_CORNER_SINK_M
-	elif _has_any_kw(k, BELT23_CLUSTER_KW):
-		xf.origin.y = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid).y - BELT23_SINK_M
+	elif _has_any_kw(k, BELT23_CLUSTER_KW) or k.contains("hv_lattice_pylon") or k.contains("telecom_tower_lattice"):
+		var cmy_b: Vector2 = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid)
+		if k.contains("telecom_tower") and absf(xf.origin.y - cmy_b.x) > 4.5: return xf
+		xf.origin.y = cmy_b.y - (0.14 if (k.contains("pylon") or k.contains("tower")) else BELT23_SINK_M)
 	elif _has_any_kw(k, SLOPE_TILT_PROP_KW):
 		return _snap_slope_tilt_prop(k, xf, maabb, rg, dem, paved_lots, lot_grid)
+	elif k.begins_with("shrub_") or k.begins_with("grass_"):
+		var cmy_s: Vector2 = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid)
+		var sk: float = 0.14 if (cmy_s.x - cmy_s.y > 0.12) else (SHRUB_SINK_M if k.begins_with("shrub_") else GRASS_SINK_M)
+		xf.origin.y = cmy_s.y - sk
 	elif k.begins_with("tree_") or k.contains("palm"):
 		var gy_t: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
 		if maxf(maabb.size.x * xf.basis.x.length(), maabb.size.z * xf.basis.z.length()) >= TREE_WIDE_AABB_M:

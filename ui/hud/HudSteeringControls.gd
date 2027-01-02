@@ -55,11 +55,9 @@ func sample_gyro_raw_tilt() -> float:
 		g = Input.get_accelerometer()
 	if g.length_squared() < 0.01:
 		return 0.0
-	if OS.has_feature("mobile"):
-		var orient: int = DisplayServer.screen_get_orientation()
-		var sign_dir: float = -1.0 if orient == DisplayServer.SCREEN_REVERSE_LANDSCAPE else 1.0
-		return (g.y * sign_dir) / 6.2
-	return g.x / 6.2
+	var orient: int = DisplayServer.screen_get_orientation() if DisplayServer.get_name() != "headless" else DisplayServer.SCREEN_LANDSCAPE
+	var sign_dir: float = -1.0 if orient == DisplayServer.SCREEN_REVERSE_LANDSCAPE else 1.0
+	return (g.y * sign_dir) / 6.2
 
 
 func calibrate_gyro_zero() -> void:
@@ -174,10 +172,11 @@ func update_steering(dt: float, steer_mode: int) -> float:
 		gyro_zero_offset = clampf(ProfileState.gyro_zero_offset, -0.80, 0.80)
 
 	var kb_steer_target: float = 0.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		kb_steer_target -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		kb_steer_target += 1.0
+	if GameConstants.allow_dev_desktop_input():
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			kb_steer_target -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			kb_steer_target += 1.0
 	var kb_steer_rate: float = 5.5 if absf(kb_steer_target) > 0.01 else (6.0 * auto_center_mult)
 	key_steer = move_toward(key_steer, kb_steer_target, kb_steer_rate * dt)
 

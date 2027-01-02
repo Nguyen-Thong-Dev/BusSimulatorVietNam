@@ -124,36 +124,34 @@ func _validate_ground_y(x: float, z: float, rg: _RoadGraph, dem: _DemMesher, fil
 	if _in_poly_list(pt2, filters["river_polys"] as Array): return INF
 	var nr: Dictionary = rg.query_nearest_drivable_surface(pt2)
 	if bool(nr.get("found", false)):
-		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + (8.0 if bool(nr.get("bridge", false)) else ROAD_CLEAR_PAD_M): return INF
+		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + (10.0 if bool(nr.get("bridge", false)) else ROAD_CLEAR_PAD_M): return INF
 	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return INF
 	if _Underpass.pt_in_padded_trough(filters["up_troughs"] as Array, pt2, 4.0): return INF
 	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return INF
 	if _in_poly_list(pt2, filters["paved_lots"] as Array, 1.50) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return INF
-	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return INF
-	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return INF
-	var lg: Dictionary = filters.get("lot_grid", {}) as Dictionary
+	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array) or _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return INF
+	var lg: Dictionary = filters.get("lot_grid", {}) as Dictionary; var wy_lim: float = float(filters["water_y"]) + WATER_CLEAR_M
 	if not lg.is_empty():
 		var my: float = _Sanitizer.sample_lot_tri_y(lg, x, z, gy + 0.55)
 		if is_finite(my):
-			if absf(my - gy) > 0.35 or my <= float(filters["water_y"]) + WATER_CLEAR_M: return INF
+			if absf(my - gy) > 0.35 or my <= wy_lim: return INF
 			gy = my
-	return gy
+	var min_gy: float = gy
+	for off: Vector2 in [Vector2(-0.65, -0.65), Vector2(0.65, -0.65), Vector2(-0.65, 0.65), Vector2(0.65, 0.65)]:
+		var cy: float = _Sanitizer.sample_lot_tri_y(lg, x + off.x, z + off.y, gy + 1.0) if not lg.is_empty() else dem.sample_ground_y(x + off.x, z + off.y)
+		if not is_finite(cy): cy = dem.sample_ground_y(x + off.x, z + off.y)
+		if not is_finite(cy) or cy <= wy_lim or gy - cy > 0.45: return INF
+		min_gy = minf(min_gy, cy)
+	return min_gy
 
 
 func _make_tuft_record(x: float, gy: float, z: float, is_anchor: bool, base_col: Color, n_types: int, rng: RandomNumberGenerator) -> Array:
 	var su: float = rng.randf_range(0.65, 0.95) if is_anchor else rng.randf_range(0.50, 0.78)
 	var sc: Vector3 = Vector3(su * rng.randf_range(1.20, 1.55), su * rng.randf_range(0.42, 0.68), su * rng.randf_range(1.20, 1.55)) if is_anchor else Vector3(su * rng.randf_range(1.25, 1.60), su * rng.randf_range(0.36, 0.58), su * rng.randf_range(1.25, 1.60))
-	var b: Basis = Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU))
-	b = b * Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-4.0, 4.0)), 0.0, deg_to_rad(rng.randf_range(-4.0, 4.0))))
+	var b: Basis = Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis.from_euler(Vector3(deg_to_rad(rng.randf_range(-4.0, 4.0)), 0.0, deg_to_rad(rng.randf_range(-4.0, 4.0))))
 	var xf: Transform3D = Transform3D(b.scaled_local(sc), Vector3(x, gy - GROUND_EMBED_M, z))
-	var col: Color = Color(
-		clampf(base_col.r + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
-		clampf(base_col.g + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT),
-		clampf(base_col.b + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), 1.0
-	)
-	var tidx: int = rng.randi_range(0, n_types - 1)
-	if not is_anchor and n_types >= 2 and rng.randf() < 0.78:
-		tidx = rng.randi_range(0, mini(1, n_types - 1))
+	var col: Color = Color(clampf(base_col.r + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), clampf(base_col.g + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), clampf(base_col.b + rng.randf_range(-0.04, 0.04), MIN_TINT, MAX_TINT), 1.0)
+	var tidx: int = rng.randi_range(0, mini(1, n_types - 1)) if (not is_anchor and n_types >= 2 and rng.randf() < 0.78) else rng.randi_range(0, n_types - 1)
 	return [tidx, xf, col]
 
 

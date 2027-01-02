@@ -4,6 +4,7 @@ extends Control
 # Commercial Sculpted 2.5D Hybrid Garage Main Menu Thin Facade (v0.1.25 — ADR-0007)
 # Orchestrates 7 RefCounted submodules under ui/menu/ wired to DataCatalog & DLCManager.
 
+const _MobileSafeArea := preload("res://core/MobileSafeArea.gd")
 const _MenuTopBarScript := preload("res://ui/menu/MenuTopBar.gd")
 const _MenuSidebarScript := preload("res://ui/menu/MenuSidebar.gd")
 const _Garage3DTurntableScript := preload("res://ui/menu/Garage3DTurntable.gd")
@@ -170,7 +171,7 @@ func _handle_back_navigation(allow_quit_at_root: bool = false) -> bool:
 	return false
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
+	if not GameConstants.allow_dev_desktop_input() or not (event is InputEventKey):
 		return
 	var kev: InputEventKey = event as InputEventKey
 	if not kev.pressed or kev.echo or kev.keycode != KEY_ESCAPE:
@@ -208,20 +209,11 @@ func _apply_safe_area_layout() -> void:
 		vp_sz = Vector2(1280.0, 720.0)
 	_last_viewport_size = vp_sz
 
-	_safe_left = 0.0
-	_safe_right = 0.0
-	_safe_top = 0.0
-	_safe_bottom = 0.0
-	if OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
-		var win_sz: Vector2i = DisplayServer.window_get_size()
-		var safe: Rect2i = DisplayServer.get_display_safe_area()
-		if win_sz.x > 0 and win_sz.y > 0 and safe.size.x > 0 and safe.size.y > 0:
-			var sx: float = vp_sz.x / float(win_sz.x)
-			var sy: float = vp_sz.y / float(win_sz.y)
-			_safe_left = clampf(float(safe.position.x) * sx, 0.0, 64.0)
-			_safe_top = clampf(float(safe.position.y) * sy, 0.0, 32.0)
-			_safe_right = clampf(float(maxi(win_sz.x - (safe.position.x + safe.size.x), 0)) * sx, 0.0, 64.0)
-			_safe_bottom = clampf(float(maxi(win_sz.y - (safe.position.y + safe.size.y), 0)) * sy, 0.0, 32.0)
+	var safe_m: Vector4 = _MobileSafeArea.get_margins(vp_sz, 0.12, 0.10, 64.0, 32.0)
+	_safe_left = safe_m.x
+	_safe_top = safe_m.y
+	_safe_right = safe_m.z
+	_safe_bottom = safe_m.w
 
 	if _top_bar_ui != null:
 		_top_bar_ui.apply_layout(vp_sz, _safe_left, _safe_right, _safe_top)
