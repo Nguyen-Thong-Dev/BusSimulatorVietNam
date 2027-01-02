@@ -1,37 +1,58 @@
 extends RefCounted
 
-# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.23 — ADR-0008 Rev 6.6).
-# Provides universal DEM/terrace ground-snapping (incl. 4-corner wide forest clusters),
-# wall normal_scale <= 0.45 & skip-material vcol=false enforcement, automatic triplanar
-# granite shader binding (vn_granite_triplanar.gdshader), Rev 6.6 architectural weathering
-# & parallax interior auto-binding (via SectorShaderBinder), and live binding of
-# shaders/vn_foliage_mobile.gdshader with quality-tiered wind sway (+0 DC, +0 MB VRAM).
+# Engine-Enforced Realism Sanitizer for Real-World Map Engine v2 (v0.2.27 — ADR-0008 Rev 6.6).
+# Provides universal DEM/terrace/lot-mesh ground-snapping (4-corner wide forests/Belt-2-3,
+# <=12 deg slope tilt on wide shrubs/fences, river_reeds waterline, elevated deck guard),
+# wall normal_scale <= 0.45 & skip-material vcol=false enforcement, triplanar granite &
+# Rev 6.6 weathering/parallax auto-binding, and vn_foliage_mobile live wind (+0 DC, +0 VRAM).
 
 const _ShaderBinder := preload("res://world/map/SectorShaderBinder.gd")
 
-const SHADER_FOLIAGE_MOBILE: String = "res://shaders/vn_foliage_mobile.gdshader"
-const MAT_FOLIAGE_PREFIX: String = "mat_vn_foliage_live_"
-const SHADER_GRANITE_TRIPLANAR: String = "res://shaders/vn_granite_triplanar.gdshader"
-const MAT_GRANITE_PREFIX: String = "mat_vn_granite_triplanar_"
-const ARCH_NORMAL_SCALE_MAX: float = 0.45
-const SPECIAL_NORMAL_SCALE_MAX: float = 0.65
-const FOREST_CORNER_SINK_M: float = 0.35
-const TREE_SINGLE_SINK_M: float = 0.18
-const SHRUB_SINK_M: float = 0.10
-const POLE_LAMP_SIGN_SINK_M: float = 0.0
-const ROADSIDE_PROP_SINK_M: float = 0.04
-const ELEVATED_DECK_PAD_M: float = 4.2
+const SHADER_FOLIAGE_MOBILE: String = "res://shaders/vn_foliage_mobile.gdshader"; const MAT_FOLIAGE_PREFIX: String = "mat_vn_foliage_live_"
+const SHADER_GRANITE_TRIPLANAR: String = "res://shaders/vn_granite_triplanar.gdshader"; const MAT_GRANITE_PREFIX: String = "mat_vn_granite_triplanar_"
+const ARCH_NORMAL_SCALE_MAX: float = 0.45; const SPECIAL_NORMAL_SCALE_MAX: float = 0.65
+const FOREST_CORNER_SINK_M: float = 0.35; const FOREST_SANITY_DROP_M: float = 24.0; const BELT23_SINK_M: float = 0.25
+const TREE_SINGLE_SINK_M: float = 0.18; const TREE_WIDE_AABB_M: float = 5.5; const TREE_ROOT_RAD_M: float = 1.25
+const SHRUB_SINK_M: float = 0.10; const GRASS_SINK_M: float = 0.06; const SLOPE_SHRUB_SINK_M: float = 0.12; const FENCE_SINK_M: float = 0.08
+const POLE_LAMP_SIGN_SINK_M: float = 0.0; const ROADSIDE_PROP_SINK_M: float = 0.04
+const ELEVATED_DECK_PAD_M: float = 1.2; const MAX_SLOPE_TILT_RAD: float = deg_to_rad(12.0)
 
 const SNAP_EXCLUDE_KEYWORDS: PackedStringArray = [
-	"hyacinth", "river_reeds", "bridge_lamp", "bridge_camera", "median_lamp",
-	"gantry", "rooftop", "ac_unit", "highmast", "planter",
+	"hyacinth", "bridge_lamp", "bridge_camera", "median_lamp",
+	"rooftop", "ac_unit", "highmast", "river_buoy",
+	"gantry_qcvn", "overpass_gantry",
+	"bridge_entry_gantry", "border_gantry", "portal_gantry",
 ]
 const SNAP_INCLUDE_CONTAINS: PackedStringArray = [
-	"treeline", "palm", "utility_pole", "sign_speed", "sign_ped", "sign_urban", "qcvn_sign",
-	"pass_convex_mirror", "pass_chevron", "pass_slope_sign", "wild_banana", "banana_clump",
+	"treeline", "palm", "wild_banana", "banana_clump", "river_reeds",
+	"utility_pole", "lamp_single_curved", "lamp_y_arm", "street_lamp",
+	"shop_signboard_cluster", "sign_speed", "sign_ped", "sign_urban", "qcvn_sign",
+	"underbridge_clearance_sign", "gantry_ql1_ql51_sign", "gantry_lane_blue", "gantry_bon_nuoc_qcvn",
+	"pass_convex_mirror", "pass_chevron", "pass_slope_sign",
+	"billboard", "sidewalk_clutter", "sidewalk_awning", "sidewalk_cafe", "sidewalk_drink",
+	"bus_stop_shelter", "utility_cabinet", "yard_guard_booth", "durian_fruit_stall",
+	"granite_roadside_boulder", "roadwork_barrier", "orange_white_barrier",
+	"traffic_light", "tree_planter_curb", "hv_lattice_pylon", "telecom_tower_lattice",
+	"orchard_b40_fence", "corrugated_lot_fence", "aggregate_yard_fence",
+	"port_quay_bollard_fender", "port_cargo_stack", "tower_crane",
+	"belt2_neighborhood_block", "belt2_town_roofline",
+	"belt3_", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette",
 ]
-const SNAP_EXACT_LAMPS: PackedStringArray = [
-	"prop_vn_lamp_single_curved", "prop_vn_lamp_y_arm", "street_lamp",
+const ELEVATED_DECK_ELIGIBLE_KW: PackedStringArray = [
+	"utility_pole", "lamp_single_curved", "lamp_y_arm", "street_lamp",
+	"traffic_light", "sign_speed", "sign_ped", "sign_urban", "qcvn_sign",
+]
+const BELT23_CLUSTER_KW: PackedStringArray = [
+	"belt2_", "belt3_", "midrise_cluster", "skyline_cluster", "kcn_vertical_silhouette",
+]
+const SLOPE_TILT_PROP_KW: PackedStringArray = [
+	"shrub_vn_highway_hedge", "shrub_vn_rubber_understory_strip", "shrub_vn_pass_verge_ferns_strip",
+	"banana_clump", "wild_banana", "orchard_b40_fence", "corrugated_lot_fence", "aggregate_yard_fence",
+]
+const PROP_SINK_04_KW: PackedStringArray = [
+	"hv_lattice_pylon", "telecom_tower", "utility_cabinet", "yard_guard_booth",
+	"durian_fruit_stall", "granite_roadside_boulder", "tree_planter_curb",
+	"roadwork_barrier", "orange_white_barrier", "port_quay_bollard", "sidewalk_",
 ]
 const SPECIAL_NORMAL_KEYWORDS: PackedStringArray = ["riverbank_stone", "granite", "bark", "bamboo", "pass_gabion"]
 
@@ -45,8 +66,39 @@ static func _dem_is_ready(dem: RefCounted) -> bool:
 	return true
 
 
+static func _has_any_kw(k: String, kws: PackedStringArray) -> bool:
+	for kw: String in kws:
+		if k.contains(kw):
+			return true
+	return false
+
+
+static func sample_lot_tri_y(lot_grid: Dictionary, px: float, pz: float, max_y: float = INF) -> float:
+	var cell: Variant = lot_grid.get(Vector2i(int(floor(px / 16.0)), int(floor(pz / 16.0))), null)
+	var best: float = -INF
+	if not (cell is Array):
+		return best
+	for tv: Variant in (cell as Array):
+		var t: Array = tv as Array
+		var a: Vector3 = t[0] as Vector3; var b: Vector3 = t[1] as Vector3; var c: Vector3 = t[2] as Vector3
+		var v0x: float = b.x - a.x; var v0z: float = b.z - a.z
+		var v1x: float = c.x - a.x; var v1z: float = c.z - a.z
+		var v2x: float = px - a.x; var v2z: float = pz - a.z
+		var den: float = v0x * v1z - v1x * v0z
+		if absf(den) < 1e-8:
+			continue
+		var u: float = (v2x * v1z - v1x * v2z) / den
+		var v: float = (v0x * v2z - v2x * v0z) / den
+		if u >= -1e-4 and v >= -1e-4 and u + v <= 1.0001:
+			var ty: float = a.y + u * (b.y - a.y) + v * (c.y - a.y)
+			if ty <= max_y:
+				best = maxf(best, ty)
+	return best
+
+
 static func resolve_snapped_ground_y(
-	x: float, z: float, dem: RefCounted, paved_lots: Array, fallback_y: float, rg: RefCounted = null
+	x: float, z: float, dem: RefCounted, paved_lots: Array, fallback_y: float,
+	rg: RefCounted = null, allow_elevated_deck: bool = true, lot_grid: Dictionary = {}
 ) -> float:
 	var gy: float = fallback_y
 	if _dem_is_ready(dem):
@@ -56,53 +108,53 @@ static func resolve_snapped_ground_y(
 	var best_y: float = gy
 	if not paved_lots.is_empty():
 		var pt2: Vector2 = Vector2(x, z)
-		var matched: bool = false
+		var flat_y: float = -INF
+		var has_slope_lot: bool = false
 		for lv: Variant in paved_lots:
 			if not (lv is Dictionary):
 				continue
 			var lr: Dictionary = lv as Dictionary
-			if not bool(lr.get("is_flat", false)):
-				continue
 			if x < float(lr.get("min_x", INF)) or x > float(lr.get("max_x", -INF)):
 				continue
 			if z < float(lr.get("min_z", INF)) or z > float(lr.get("max_z", -INF)):
 				continue
 			var poly_v: Variant = lr.get("poly", null)
-			if not (poly_v is PackedVector2Array):
+			if not (poly_v is PackedVector2Array) or not Geometry2D.is_point_in_polygon(pt2, poly_v as PackedVector2Array):
 				continue
-			if not Geometry2D.is_point_in_polygon(pt2, poly_v as PackedVector2Array):
-				continue
-			var top_y: float = float(lr.get("top_y", -INF))
-			if is_finite(top_y) and top_y >= gy - 0.25:
-				best_y = maxf(best_y, top_y) if matched else top_y
-				matched = true
-	var use_rg: RefCounted = rg if rg != null else (dem.get("_road_graph") as RefCounted if (dem != null and dem.get("_road_graph") is RefCounted) else null)
-	if use_rg != null and use_rg.has_method("query_nearest_drivable_surface"):
-		var nq: Dictionary = use_rg.call("query_nearest_drivable_surface", Vector2(x, z)) as Dictionary
-		if bool(nq.get("found", false)) and not bool(nq.get("bridge", false)):
-			var dm: float = float(nq.get("dist_m", INF))
-			var hw: float = float(nq.get("half_w", 0.0))
-			var ry: float = float(nq.get("road_y", nq.get("y", INF)))
-			if dm <= hw + ELEVATED_DECK_PAD_M and is_finite(ry) and ry > best_y + 0.55 and absf(fallback_y - ry) <= 1.0:
-				return ry
+			if bool(lr.get("is_flat", false)):
+				var top_y: float = float(lr.get("top_y", -INF))
+				if is_finite(top_y) and top_y >= gy - 0.25:
+					flat_y = maxf(flat_y, top_y)
+			else:
+				has_slope_lot = true
+		if is_finite(flat_y):
+			best_y = flat_y
+		if has_slope_lot:
+			best_y = maxf(best_y, gy + 0.085)
+	if not lot_grid.is_empty():
+		var my: float = sample_lot_tri_y(lot_grid, x, z, maxf(best_y, gy) + 0.55)
+		if is_finite(my) and my >= best_y - 3.5:
+			best_y = my
+	if allow_elevated_deck:
+		var use_rg: RefCounted = rg if rg != null else (dem.get("_road_graph") as RefCounted if (dem != null and dem.get("_road_graph") is RefCounted) else null)
+		if use_rg != null and use_rg.has_method("query_nearest_drivable_surface"):
+			var nq: Dictionary = use_rg.call("query_nearest_drivable_surface", Vector2(x, z)) as Dictionary
+			if bool(nq.get("found", false)) and not bool(nq.get("bridge", false)):
+				var dm: float = float(nq.get("dist_m", INF))
+				var hw: float = float(nq.get("half_w", 0.0))
+				var ry: float = float(nq.get("road_y", nq.get("y", INF)))
+				if dm <= hw + ELEVATED_DECK_PAD_M and is_finite(ry) and ry > best_y + 0.55 and absf(fallback_y - ry) <= 0.65:
+					return ry
 	return best_y
 
 
 static func is_ground_snapped_asset(atype: String) -> bool:
 	var k: String = atype.strip_edges().to_lower()
-	if k.is_empty():
+	if k.is_empty() or _has_any_kw(k, SNAP_EXCLUDE_KEYWORDS):
 		return false
-	for ex: String in SNAP_EXCLUDE_KEYWORDS:
-		if k.contains(ex):
-			return false
-	if k.begins_with("tree_") or k.begins_with("forest_") or k.begins_with("shrub_"):
+	if k.begins_with("tree_") or k.begins_with("forest_") or k.begins_with("shrub_") or k.begins_with("grass_"):
 		return true
-	if SNAP_EXACT_LAMPS.has(k):
-		return true
-	for inc: String in SNAP_INCLUDE_CONTAINS:
-		if k.contains(inc):
-			return true
-	return false
+	return _has_any_kw(k, SNAP_INCLUDE_CONTAINS)
 
 
 static func is_wide_forest_cluster(atype: String) -> bool:
@@ -110,9 +162,65 @@ static func is_wide_forest_cluster(atype: String) -> bool:
 	return k.begins_with("forest_") or k.contains("treeline")
 
 
+static func _is_elevated_deck_eligible(k: String) -> bool:
+	return _has_any_kw(k, ELEVATED_DECK_ELIGIBLE_KW)
+
+
+static func _sample_4corner_min_y(
+	xf: Transform3D, maabb: AABB, rg: RefCounted, dem: RefCounted, paved_lots: Array, lot_grid: Dictionary
+) -> Vector2:
+	var cy: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var min_y: float = cy
+	var cx: float = maabb.position.x + maabb.size.x * 0.5; var cz: float = maabb.position.z + maabb.size.z * 0.5
+	var hx: float = maabb.size.x * 0.5 * 0.95; var hz: float = maabb.size.z * 0.5 * 0.95
+	for pt: Vector3 in [
+		Vector3(cx - hx, 0.0, cz - hz), Vector3(cx + hx, 0.0, cz - hz),
+		Vector3(cx - hx, 0.0, cz + hz), Vector3(cx + hx, 0.0, cz + hz),
+		Vector3(cx - hx, 0.0, cz), Vector3(cx + hx, 0.0, cz),
+		Vector3(cx, 0.0, cz - hz), Vector3(cx, 0.0, cz + hz),
+	]:
+		var wp: Vector3 = xf.basis * pt + xf.origin
+		min_y = minf(min_y, resolve_snapped_ground_y(wp.x, wp.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid))
+	return Vector2(cy, min_y)
+
+
+static func _snap_slope_tilt_prop(
+	k: String, xf: Transform3D, maabb: AABB, rg: RefCounted, dem: RefCounted, paved_lots: Array, lot_grid: Dictionary
+) -> Transform3D:
+	var cx: float = maabb.position.x + maabb.size.x * 0.5
+	var cz: float = maabb.position.z + maabb.size.z * 0.5
+	var hx: float = maxf(0.25, maabb.size.x * 0.5 * 0.85)
+	var hz: float = maxf(0.25, maabb.size.z * 0.5 * 0.85)
+	var yc: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var p00: Vector3 = xf.basis * Vector3(cx - hx, 0.0, cz - hz) + xf.origin
+	var p10: Vector3 = xf.basis * Vector3(cx + hx, 0.0, cz - hz) + xf.origin
+	var p01: Vector3 = xf.basis * Vector3(cx - hx, 0.0, cz + hz) + xf.origin
+	var p11: Vector3 = xf.basis * Vector3(cx + hx, 0.0, cz + hz) + xf.origin
+	var y00: float = resolve_snapped_ground_y(p00.x, p00.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var y10: float = resolve_snapped_ground_y(p10.x, p10.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var y01: float = resolve_snapped_ground_y(p01.x, p01.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var y11: float = resolve_snapped_ground_y(p11.x, p11.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+	var min_y: float = minf(yc, minf(minf(y00, y10), minf(y01, y11)))
+	var max_y: float = maxf(yc, maxf(maxf(y00, y10), maxf(y01, y11)))
+	if max_y - min_y > 0.12:
+		var span_x: float = maxf(0.5, 2.0 * hx * xf.basis.x.length())
+		var span_z: float = maxf(0.5, 2.0 * hz * xf.basis.z.length())
+		var roll_z: float = clampf(atan2(0.5 * (y10 + y11) - 0.5 * (y00 + y01), span_x), -MAX_SLOPE_TILT_RAD, MAX_SLOPE_TILT_RAD)
+		var pitch_x: float = clampf(atan2(0.5 * (y00 + y10) - 0.5 * (y01 + y11), span_z), -MAX_SLOPE_TILT_RAD, MAX_SLOPE_TILT_RAD)
+		xf.basis = (xf.basis.orthonormalized() * Basis.from_euler(Vector3(pitch_x, 0.0, roll_z))).scaled_local(xf.basis.get_scale())
+	var seat_y: float = yc
+	for pair: Array in [
+		[Vector3(cx - hx, 0.0, cz - hz), y00], [Vector3(cx + hx, 0.0, cz - hz), y10],
+		[Vector3(cx - hx, 0.0, cz + hz), y01], [Vector3(cx + hx, 0.0, cz + hz), y11],
+	]:
+		seat_y = minf(seat_y, float(pair[1]) - (xf.basis * (pair[0] as Vector3)).y)
+	xf.origin.y = seat_y - (FENCE_SINK_M if k.contains("fence") else SLOPE_SHRUB_SINK_M)
+	return xf
+
+
 static func snap_instance_transform(
 	atype: String, item_d: Dictionary, xf: Transform3D, maabb: AABB,
-	rg: RefCounted, dem: RefCounted, paved_lots: Array
+	rg: RefCounted, dem: RefCounted, paved_lots: Array, lot_grid: Dictionary = {}
 ) -> Transform3D:
 	if not _dem_is_ready(dem) or bool(item_d.get("no_ground_snap", false)) or not is_ground_snapped_asset(atype):
 		return xf
@@ -122,34 +230,37 @@ static func snap_instance_transform(
 		if bool(nq.get("found", false)):
 			var dm: float = float(nq.get("dist_m", INF))
 			var hw: float = float(nq.get("half_w", 0.0))
-			if bool(nq.get("bridge", false)) and dm <= hw + 3.0:
+			var ry_b: float = float(nq.get("road_y", nq.get("y", xf.origin.y)))
+			if bool(nq.get("bridge", false)) and dm <= hw + ELEVATED_DECK_PAD_M and absf(xf.origin.y - ry_b) <= 0.65 and not k.contains("river_reeds"):
 				return xf
 			if dm <= 2.6 and (k.begins_with("shrub_") or k.contains("lamp")):
 				return xf
+	if k.contains("river_reeds"):
+		var gy_r: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+		if is_finite(gy_r):
+			var wy: float = float(dem.call("get_water_y_m")) if dem.has_method("get_water_y_m") else 1.8
+			if absf(gy_r - wy) <= 0.85: xf.origin.y = minf(gy_r, wy + 0.15) - 0.10
+			elif gy_r > wy + 0.85: xf.origin.y = gy_r - 0.15
+			else: xf.origin.y = wy - 0.15
+		return xf
 	if is_wide_forest_cluster(k):
-		var center_y: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg)
-		var min_y: float = center_y
-		var cx: float = maabb.position.x + maabb.size.x * 0.5
-		var cz: float = maabb.position.z + maabb.size.z * 0.5
-		var hx: float = maabb.size.x * 0.5 * 0.85
-		var hz: float = maabb.size.z * 0.5 * 0.85
-		for corner: Vector3 in [
-			Vector3(cx - hx, 0.0, cz - hz), Vector3(cx + hx, 0.0, cz - hz),
-			Vector3(cx - hx, 0.0, cz + hz), Vector3(cx + hx, 0.0, cz + hz),
-		]:
-			var wp: Vector3 = xf.basis * corner + xf.origin
-			min_y = minf(min_y, resolve_snapped_ground_y(wp.x, wp.z, dem, paved_lots, xf.origin.y, rg))
-		var max_drop: float = 3.2 if maxf(maabb.size.x, maabb.size.z) >= 28.0 else 2.2
-		xf.origin.y = maxf(min_y, center_y - max_drop) - FOREST_CORNER_SINK_M
+		var cmy: Vector2 = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid)
+		xf.origin.y = (maxf(cmy.y, cmy.x - FOREST_SANITY_DROP_M) if is_finite(cmy.y) else cmy.x) - FOREST_CORNER_SINK_M
+	elif _has_any_kw(k, BELT23_CLUSTER_KW):
+		xf.origin.y = _sample_4corner_min_y(xf, maabb, rg, dem, paved_lots, lot_grid).y - BELT23_SINK_M
+	elif _has_any_kw(k, SLOPE_TILT_PROP_KW):
+		return _snap_slope_tilt_prop(k, xf, maabb, rg, dem, paved_lots, lot_grid)
+	elif k.begins_with("tree_") or k.contains("palm"):
+		var gy_t: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, false, lot_grid)
+		if maxf(maabb.size.x * xf.basis.x.length(), maabb.size.z * xf.basis.z.length()) >= TREE_WIDE_AABB_M:
+			for off: Vector2 in [Vector2(TREE_ROOT_RAD_M, 0.0), Vector2(-TREE_ROOT_RAD_M, 0.0), Vector2(0.0, TREE_ROOT_RAD_M), Vector2(0.0, -TREE_ROOT_RAD_M)]:
+				gy_t = minf(gy_t, resolve_snapped_ground_y(xf.origin.x + off.x, xf.origin.z + off.y, dem, paved_lots, xf.origin.y, rg, false, lot_grid))
+		xf.origin.y = gy_t - TREE_SINGLE_SINK_M
 	else:
-		var gy: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg)
-		var sink: float = ROADSIDE_PROP_SINK_M
-		if k.begins_with("tree_") or k.contains("palm"):
-			sink = TREE_SINGLE_SINK_M
-		elif k.begins_with("shrub_") or k.contains("wild_banana") or k.contains("banana_clump"):
-			sink = SHRUB_SINK_M
-		elif k.contains("utility_pole"):
-			sink = POLE_LAMP_SIGN_SINK_M
+		var gy: float = resolve_snapped_ground_y(xf.origin.x, xf.origin.z, dem, paved_lots, xf.origin.y, rg, _is_elevated_deck_eligible(k), lot_grid)
+		if k.contains("telecom_tower") and absf(xf.origin.y - gy) > 4.5:
+			return xf
+		var sink: float = SHRUB_SINK_M if k.begins_with("shrub_") else (GRASS_SINK_M if k.begins_with("grass_") else (ROADSIDE_PROP_SINK_M if _has_any_kw(k, PROP_SINK_04_KW) else POLE_LAMP_SIGN_SINK_M))
 		xf.origin.y = gy - sink
 	return xf
 
@@ -345,17 +456,12 @@ static func bind_foliage_shader(
 
 static func resolve_wind_strength(graphics_quality: String) -> float:
 	var q: String = graphics_quality.strip_edges().to_lower()
-	if q == "low":
-		return 0.0
-	if q == "high":
-		return 1.0
-	return 0.65
+	return 0.0 if q == "low" else (1.0 if q == "high" else 0.65)
 
 
 static func apply_foliage_wind_to_tree(node: Node, graphics_quality: String) -> void:
-	if node == null or not is_instance_valid(node):
-		return
-	_apply_wind_recursive(node, resolve_wind_strength(graphics_quality))
+	if node != null and is_instance_valid(node):
+		_apply_wind_recursive(node, resolve_wind_strength(graphics_quality))
 
 
 static func _apply_wind_recursive(node: Node, ws: float) -> void:

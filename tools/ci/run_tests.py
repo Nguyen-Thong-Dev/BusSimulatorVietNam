@@ -27,7 +27,7 @@ GUARDED_GODOT_PS1 = os.path.join(REPO_ROOT, "tools", "ci", "run_godot_guarded.ps
 
 SMOKE_SUITE = "tests/smoke/test_core_smoke.gd"
 
-# Strict canonical order for all domain + audit suites (including v0.2.25 41st suite).
+# Strict canonical order for all domain + audit suites (including v0.2.27 42nd suite).
 CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_dlc_registry.gd",
     "tests/domains/test_architecture_facades.gd",
@@ -69,6 +69,7 @@ CANONICAL_DOMAIN_SUITES = (
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
+    "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
 )
 
 SUITE_LABELS = {
@@ -113,6 +114,7 @@ SUITE_LABELS = {
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd": "Domain: v0.2.23 BSVN-043 ADR-0008 Rev 6.6 6-Pillar Comprehensive Graphics Overhaul",
     "tests/domains/test_seg04_km03_deochuoi.gd": "Domain: v0.2.24 BSVN-044 seg_04_tanphu_madagui Km 03 Deo Chuoi Mountain Pass (22.92 km)",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd": "Domain: v0.2.25 BSVN-045 seg_01-seg_02b ADR-0008 Rev 6.6 Realism Overhaul (0.00-13.00 km)",
+    "tests/domains/test_v0227_sa01_03_depth_overhaul.gd": "Domain: v0.2.27 BSVN-046 SA_01..03 Universal Ground-Snap, Zero-Clip & 3-Layer Depth Overhaul",
 }
 
 MAP_SCALING_SUITES = (
@@ -138,6 +140,7 @@ MAP_SCALING_SUITES = (
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
+    "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -196,6 +199,7 @@ ENV_LIGHTING_SUITES = (
     "tests/domains/test_v0223_graphics_overhaul_rev66.gd",
     "tests/domains/test_seg04_km03_deochuoi.gd",
     "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
+    "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
     "tests/domains/test_architecture_facades.gd",
 )
 
@@ -429,7 +433,7 @@ def map_changed_files_to_suites(changed_files, available: dict, repo_root: str =
             reasons.append(f"seg04_tanphu_madagui_deochuoi:{rel}")
             continue
 
-        # 3d. v0.2.25 seg_01 / seg_02 / seg_02b Rev 6.6 overhaul & Stage-21 Urban/KCN builders -> Suite 41.
+        # 3d. v0.2.25-v0.2.27 seg_01..seg_03 overhaul & Stage-21/22 builders -> Suites 41-42.
         if (
             not low.startswith("docs/")
             and any(
@@ -438,8 +442,12 @@ def map_changed_files_to_suites(changed_files, available: dict, repo_root: str =
                     "seg_01",
                     "seg_02",
                     "seg_02b",
+                    "seg_03",
                     "v0225",
+                    "v0227",
                     "stage21",
+                    "belt23_depth",
+                    "spatial_solver",
                     "vn_terrain_splat",
                     "vn_horizon_25d",
                     "riverbridgebuilder",
@@ -447,10 +455,13 @@ def map_changed_files_to_suites(changed_files, available: dict, repo_root: str =
                 )
             )
         ):
-            s41 = "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd"
-            if s41 in all_set:
-                selected_set.add(s41)
-            reasons.append(f"v0225_seg01_02_overhaul:{rel}")
+            for s_ov in (
+                "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd",
+                "tests/domains/test_v0227_sa01_03_depth_overhaul.gd",
+            ):
+                if s_ov in all_set:
+                    selected_set.add(s_ov)
+            reasons.append(f"v0225_v0227_sa01_03_overhaul:{rel}")
             continue
 
         # 4. Legacy road / rt00 domain.

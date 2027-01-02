@@ -93,9 +93,9 @@ func _run_suite() -> void:
 		ps.call("reset_to_defaults")
 
 	# CHECK 1: Version parity (incl. 0.2.14 Build 40) & GameConstants budgets / Look-Dev invariants
-	var allowed_vers: Array[String] = ["0.2.26", "0.2.25", "0.2.24", "0.2.23", "0.2.22", "0.2.21", "0.2.20", "0.2.19", "0.2.18", "0.2.17", "0.2.16", "0.2.15", "0.2.14", "0.2.13", "0.2.12", "0.2.11", "0.2.10", "0.2.9", "0.2.8", "0.2.7", "0.2.6", "0.2.5", "0.2.4", "0.2.3", "0.1.28"]
+	var allowed_vers: Array[String] = ["0.2.27", "0.2.26", "0.2.25", "0.2.24", "0.2.23", "0.2.22", "0.2.21", "0.2.20", "0.2.19", "0.2.18", "0.2.17", "0.2.16", "0.2.15", "0.2.14", "0.2.13", "0.2.12", "0.2.11", "0.2.10", "0.2.9", "0.2.8", "0.2.7", "0.2.6", "0.2.5", "0.2.4", "0.2.3", "0.1.28"]
 	var allowed_builds: Array = [
-		["0.2.26", "52"], ["0.2.25", "51"], ["0.2.24", "50"], ["0.2.23", "49"], ["0.2.22", "48"], ["0.2.21", "47"], ["0.2.20", "46"], ["0.2.19", "45"], ["0.2.18", "44"], ["0.2.17", "43"], ["0.2.16", "42"], ["0.2.15", "41"], ["0.2.14", "40"], ["0.2.13", "39"], ["0.2.12", "38"], ["0.2.11", "37"], ["0.2.10", "36"], ["0.2.9", "35"], ["0.2.8", "34"], ["0.2.7", "33"],
+		["0.2.27", "53"], ["0.2.26", "52"], ["0.2.25", "51"], ["0.2.24", "50"], ["0.2.23", "49"], ["0.2.22", "48"], ["0.2.21", "47"], ["0.2.20", "46"], ["0.2.19", "45"], ["0.2.18", "44"], ["0.2.17", "43"], ["0.2.16", "42"], ["0.2.15", "41"], ["0.2.14", "40"], ["0.2.13", "39"], ["0.2.12", "38"], ["0.2.11", "37"], ["0.2.10", "36"], ["0.2.9", "35"], ["0.2.8", "34"], ["0.2.7", "33"],
 		["0.2.6", "32"], ["0.2.5", "31"], ["0.2.4", "30"], ["0.2.3", "29"], ["0.1.28", "28"],
 	]
 	var cfg_ver: String = str(ProjectSettings.get_setting("application/config/version", ""))
@@ -276,8 +276,8 @@ func _run_suite() -> void:
 			and env.ambient_light_sky_contribution >= 0.42 and env.ambient_light_sky_contribution <= 0.55
 			and env.ambient_light_energy >= 0.22 and env.ambient_light_energy <= 0.36
 			and sun.shadow_opacity >= 0.88
-			and env.fog_aerial_perspective >= 0.44 and env.fog_aerial_perspective <= 0.54
-			and env.fog_density <= 0.00034
+			and env.fog_aerial_perspective >= 0.44 and env.fog_aerial_perspective <= 0.60
+			and env.fog_density <= 0.00050
 			and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			and is_equal_approx(sun.directional_shadow_max_distance, 106.0)
 			and sun.directional_shadow_split_1 >= 0.20 and sun.directional_shadow_split_1 <= 0.28
@@ -295,7 +295,7 @@ func _run_suite() -> void:
 			sun.light_energy >= 2.10 and sun.light_energy <= 2.40
 			and env.ambient_light_sky_contribution >= 0.40 and env.ambient_light_sky_contribution <= 0.55
 			and sun.shadow_opacity >= 0.84
-			and env.fog_aerial_perspective >= 0.46 and env.fog_aerial_perspective <= 0.56
+			and env.fog_aerial_perspective >= 0.46 and env.fog_aerial_perspective <= 0.60
 			and env.adjustment_contrast >= 1.04 and env.adjustment_contrast <= 1.12
 			and env.adjustment_saturation >= 1.02 and env.adjustment_saturation <= 1.10
 			and env.adjustment_color_correction is ImageTexture3D

@@ -36,7 +36,7 @@ class _MockFlatDem extends RefCounted:
 
 class _MockElevatedRoadGraph extends RefCounted:
 	func query_nearest_drivable_surface(_pt2: Vector2, _ignore_edge_id: String = "", _exclude_mainline: bool = false) -> Dictionary:
-		return {"found": true, "bridge": false, "dist_m": 10.5, "half_w": 8.0, "road_y": 8.20}
+		return {"found": true, "bridge": false, "dist_m": 9.0, "half_w": 8.0, "road_y": 8.20}
 
 
 func _initialize() -> void:
@@ -199,7 +199,7 @@ func _test_3_ground_snapping_and_material_sanitizer() -> Array:
 
 	var tree_ok: bool = absf(xf_tree.origin.y - 9.82) <= 0.005
 	var pole_ok: bool = absf(xf_pole_dem.origin.y - 10.0) <= 0.005 and absf(xf_pole_lot.origin.y - 14.5) <= 0.005
-	var exp_forest_y: float = (10.0 + 0.1 * (-8.0 * 0.85)) - 0.35
+	var exp_forest_y: float = (10.0 + 0.1 * (-8.0 * 0.95)) - 0.35
 	var forest_ok: bool = absf(xf_forest.origin.y - exp_forest_y) <= 0.02 and xf_forest.origin.y < 9.65
 	var skip_ok: bool = is_equal_approx(xf_hya.origin.y, 25.0) and is_equal_approx(xf_optout.origin.y, 25.0)
 

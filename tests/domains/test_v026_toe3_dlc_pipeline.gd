@@ -133,7 +133,7 @@ func _run_check_1_catalog_and_assets() -> void:
 	var vis_kit_ok: bool = false; var vis_tree_ok: bool = false
 	for ov_v: Variant in _Catalog.get_vis_range_overrides():
 		var ov: Array = ov_v as Array
-		if str(ov[0]) == "kit_toe3_" and is_equal_approx(float(ov[1]), 300.0): vis_kit_ok = true
+		if str(ov[0]) == "kit_toe3_" and float(ov[1]) >= 300.0 and float(ov[1]) <= 360.0: vis_kit_ok = true
 		elif str(ov[0]) == "tree_vn_toe3_spherical_canopy" and is_equal_approx(float(ov[1]), 290.0): vis_tree_ok = true
 
 	var tex_ok: bool = false; var tex_sz: Vector2i = Vector2i.ZERO
@@ -322,7 +322,7 @@ func _run_check_5_dlc_contract() -> void:
 			var rver: String = str(rt01.get("version", ""))
 			manifest_ok = (
 				bool(md.get("asset_only", false)) and not rt01.is_empty()
-				and (rver == "0.2.26" or rver == "0.2.25" or rver == "0.2.24" or rver == "0.2.23" or rver == "0.2.22" or rver == "0.2.21" or rver == "0.2.20" or rver == "0.2.19" or rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
+				and (rver == "0.2.27" or rver == "0.2.26" or rver == "0.2.25" or rver == "0.2.24" or rver == "0.2.23" or rver == "0.2.22" or rver == "0.2.21" or rver == "0.2.20" or rver == "0.2.19" or rver == "0.2.18" or rver == "0.2.17" or rver == "0.2.16" or rver == "0.2.15" or rver == "0.2.14" or rver == "0.2.13" or rver == "0.2.12" or rver == "0.2.11" or rver == "0.2.10" or rver == "0.2.9" or rver == "0.2.8" or rver == "0.2.7" or rver == "0.2.6") and not str(rt01.get("min_base_version", "")).is_empty()
 				and sha.length() == 64 and bsz > 0 and bsz <= max_b
 				and str(rt01.get("url_stage_a", "")).begins_with("https://")
 			)

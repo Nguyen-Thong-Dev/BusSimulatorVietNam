@@ -1314,6 +1314,9 @@ REV63_VERTICALITY_ASSETS = frozenset({
     "kit_vn_kcn_vertical_silhouette",
     "kit_vn_highrise_tower",
     "kit_vn_highrise_bienhoa_grey",
+    "kit_vn_belt3_urban_horizon_strip",
+    "kit_vn_belt3_kcn_horizon_strip",
+    "forest_vn_belt3_canopy_strip",
 })
 REV63_VERTICALITY_MIN_CLUSTERS = 4
 
@@ -1485,6 +1488,41 @@ def _check_rev63_riverbank(sd: dict, rel: str, errors: list) -> dict:
             f">= {REV63_RIVERBANK_MIN_FOLIAGE} from {sorted(REV63_RIVERBANK_FOLIAGE_ASSETS)})."
         )
     return {"river_polygons": len(raw_rivers), "reeds_count": reeds_count}
+
+
+def _check_rev67_zero_float_clip(sd: dict, rel: str, repo_root: str, errors: list) -> dict:
+    """Enforce v0.2.27 [REV67_ZERO_FLOAT_CLIP] 3D OBB spatial zero-clip & zero-float gate on verified sectors."""
+    if sd.get("v0227_spatial_verified") is not True:
+        return {}
+    mp_dir = os.path.join(repo_root, "tools", "map_pipeline")
+    if mp_dir not in sys.path:
+        sys.path.insert(0, mp_dir)
+    try:
+        from corridor_kit.spatial_solver import audit_sector_spatial
+    except Exception as exc:
+        errors.append(f"[REV67_ZERO_FLOAT_CLIP] Could not import corridor_kit.spatial_solver: {exc}")
+        return {}
+    rep = audit_sector_spatial(sd, repo_root)
+    cnts = rep.get("counts", {})
+    strict_keys = (
+        ("billboard_vs_building", "billboard/sign-vs-building clip(s)"),
+        ("wire_vs_billboard", "overhead-wire-vs-billboard clip(s)"),
+        ("prop_vs_building", "street-prop-vs-building clip(s)"),
+        ("building_vs_building", "non-exempt building-vs-building overlap(s)"),
+        ("foliage_vs_building", "foliage-vs-building penetration(s)"),
+        ("rooftop_misaligned", "misaligned/floating rooftop prop(s)"),
+        ("reeds_off_waterline", "off-waterline river reed clump(s)"),
+        ("belt23_floating", "floating Belt 2-3 cluster(s)"),
+        ("vehicles_floating", "floating parked vehicle(s)"),
+    )
+    for k, desc in strict_keys:
+        v = int(cnts.get(k, 0))
+        if v > 0:
+            sample = (rep.get("issues", {}).get(k) or [{}])[0]
+            errors.append(
+                f"[REV67_ZERO_FLOAT_CLIP] Sector {rel} has {v} {desc} (sample={sample})."
+            )
+    return cnts
 
 
 def _strip_gd_comment(line: str) -> str:
@@ -1719,6 +1757,7 @@ def _check_real_map_standard(errors: list, repo_root: str = REPO_ROOT) -> int:
                     _check_rev62_belt23_depth(sd, rel, errors)
                     _check_rev63_verticality(sd, rel, errors)
                     _check_rev63_riverbank(sd, rel, errors)
+                    _check_rev67_zero_float_clip(sd, rel, repo_root, errors)
                 # ADR-0008 Rev 6.1: Mandatory roadside edge-softening proof on seg_02+ (seg_01 exempt)
                 sector_id = str(sd.get("sector_id") or "").strip().lower()
                 seg_num = _extract_seg_num(sector_id, rel)

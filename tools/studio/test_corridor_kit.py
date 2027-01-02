@@ -35,6 +35,7 @@ from corridor_kit import (  # noqa: E402
     KmSlice,
     RoadClearanceIndex,
     VerticalProfile,
+    audit_sector_spatial,
     audit_text_neutrality_and_emoji,
     build_dem_heightfield,
     build_km_survey_evidence,
@@ -44,6 +45,7 @@ from corridor_kit import (  # noqa: E402
     fill_belt1_contiguous_frontage,
     fill_belt23_sightlines,
     fill_belt25_verticality,
+    load_catalog_aabbs_3d,
     load_sector_prefix_and_strip_frontier,
     make_natural_horizon_berm_fn,
     make_qcvn_traffic_light,
@@ -55,9 +57,11 @@ from corridor_kit import (  # noqa: E402
     place_organic_foliage,
     place_real_footprints,
     point_in_polygon_xz,
+    sample_sector_dem_y,
     scatter_riverbank_reeds,
     scatter_vn_street_clutter,
     segment_intersects_poly_xz,
+    solve_sector_spatial,
     sync_route_manifests,
     validate_sector_payload,
     verify_qcvn_traffic_lights,
@@ -923,13 +927,145 @@ def test_archive_streetview_and_ci_runner() -> None:
     )
 
 
+def test_spatial_solver_module() -> None:
+    print("[6/6] Testing corridor_kit.spatial_solver (v0.2.27 3D OBB conflict solver) ...")
+    aabbs = load_catalog_aabbs_3d(REPO_ROOT)
+    check("load_catalog_aabbs_3d loads >= 240 GLB 3D AABBs", len(aabbs) >= 240, f"loaded={len(aabbs)}")
+
+    # Build synthetic sector with billboard-in-house, wire-vs-billboard, floating rooftop, floating Belt-3,
+    # concrete-lot shade + palm trees, fence-vs-fence (allowed) vs fence-vs-building (disallowed), and deep-water reed
+    syn = {
+        "road_graph": {
+            "edges": [
+                {
+                    "id": "ml_syn",
+                    "width_m": 14.0,
+                    "profile": "urban_4lane",
+                    "control_points": [[0.0, 10.0, 0.0, 0.0], [0.0, 10.0, -200.0, 0.0]],
+                }
+            ]
+        },
+        "dem_heightfield": {
+            "x_min": -100.0, "x_max": 100.0, "z_min": -250.0, "z_max": 50.0,
+            "nx": 5, "nz": 5,
+            "rows_s_to_n": [[10.0] * 5 for _ in range(5)],
+        },
+        "river_polygons": [
+            {
+                "id": "riv_syn",
+                "water_y_m": 10.0,
+                "points_xz": [[-80.0, -150.0], [-40.0, -150.0], [-40.0, -190.0], [-80.0, -190.0]],
+            }
+        ],
+        "paved_lots": [
+            {"id": "lot1", "surface": "concrete", "flat_terrace": True, "y_m": 10.0, "points_xz": [[12.0, -90.0], [45.0, -90.0], [45.0, -140.0], [12.0, -140.0]]}
+        ],
+        "buildings": [
+            {"asset_type": "kit_vn_townhouse_a", "pos": [24.0, 10.0, -40.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "kit_vn_belt3_cluster_urban", "pos": [70.0, 17.2, -120.0], "yaw_rad": 0.0, "scale": 1.0},
+            # Gapless fence-to-fence pair (15.6m spacing on 16m panels -> 0.4m overlap MUST be allowed)
+            {"asset_type": "kit_vn_corrugated_lot_fence", "pos": [-24.0, 10.0, -20.0], "yaw_rad": math.pi * 0.5, "scale": 1.0},
+            {"asset_type": "kit_vn_corrugated_lot_fence", "pos": [-24.0, 10.0, -35.6], "yaw_rad": math.pi * 0.5, "scale": 1.0},
+            # Fence clipping townhouse_a -> MUST be caught & resolved (V0227-QA-P1-07)
+            {"asset_type": "kit_vn_corrugated_lot_fence", "pos": [24.0, 10.0, -40.0], "yaw_rad": 0.0, "scale": 1.0},
+        ],
+        "props": [
+            {"asset_type": "prop_vn_billboard_truss", "pos": [24.0, 10.0, -40.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "prop_vn_billboard_safety_mono", "pos": [-15.0, 10.0, -70.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "prop_vn_rooftop_tank_ac_cluster", "pos": [24.0, 26.5, -40.0], "yaw_rad": 0.0, "scale": 1.0},
+        ],
+        "overhead_wires": [
+            {"mode": "pole_span", "p0": [-15.0, 10.0, -40.0], "p1": [-15.0, 10.0, -100.0]},
+        ],
+        "foliage": [
+            {"asset_type": "tree_vn_oil_shade", "pos": [28.0, 10.0, -115.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "tree_vn_royal_palm", "pos": [34.0, 10.0, -115.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "tree_vn_coconut_palm", "pos": [40.0, 10.0, -115.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "tree_vn_oil_shade", "pos": [24.0, 10.0, -40.0], "yaw_rad": 0.0, "scale": 1.0},
+            # Deep-water reed inside river_polygons where raw DEM == water_y=10.0 but carved DEM == 7.6 (V0227-QA-P1-04)
+            {"asset_type": "foliage_vn_river_reeds_clump", "pos": [-60.0, 10.0, -170.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "foliage_vn_water_hyacinth_patch", "pos": [-55.0, 10.0, -170.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "foliage_vn_water_hyacinth_patch", "pos": [-58.0, 10.0, -165.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "foliage_vn_water_hyacinth_patch", "pos": [-62.0, 10.0, -165.0], "yaw_rad": 0.0, "scale": 1.0},
+            {"asset_type": "foliage_vn_water_hyacinth_patch", "pos": [-65.0, 10.0, -175.0], "yaw_rad": 0.0, "scale": 1.0},
+        ],
+    }
+    pre = audit_sector_spatial(syn, REPO_ROOT, aabbs)["counts"]
+    check(
+        "audit_sector_spatial detects billboard, wire, fence-vs-bldg (ignoring fence-vs-fence), foliage, rooftop, deep-water reed & belt3",
+        pre["billboard_vs_building"] >= 1
+        and pre["wire_vs_billboard"] >= 1
+        and (pre["prop_vs_building"] + pre["building_vs_building"]) == 1
+        and pre["foliage_vs_building"] >= 1
+        and pre["rooftop_misaligned"] >= 1
+        and pre["reeds_off_waterline"] == 1
+        and pre["belt23_floating"] >= 1,
+        str(pre),
+    )
+    ops = solve_sector_spatial(syn, REPO_ROOT, aabbs=aabbs, add_lot_tree_curbs=True)
+    post = audit_sector_spatial(syn, REPO_ROOT, aabbs)["counts"]
+    curb_cnt = sum(1 for p in syn["props"] if "planter_curb" in str(p.get("asset_type", "")).lower())
+    rem_fences = sum(1 for b in syn["buildings"] if "corrugated_lot_fence" in str(b.get("asset_type", "")).lower())
+    check(
+        "solve_sector_spatial resolves all synthetic conflicts to 0, keeps fence-vs-fence pair & curbs shade + royal/coconut palms",
+        all(v == 0 for v in post.values()) and ops["lot_tree_curbs_added"] == 3 and curb_cnt == 3 and rem_fences == 2,
+        f"post={post} ops={ops} curbs={curb_cnt} rem_fences={rem_fences}",
+    )
+
+    # V0227-QA-P0-01 regression: outer DEM peripheral berms MUST NOT invert onto connectors or roads!
+    from v0227_sa01_03_overhaul import _apply_outer_dem_peripheral_berms
+
+    b_cor = CorridorFrame.from_straight(0.0, 2000.0, (0.0, 10.0, 0.0), 0.0, lambda sv: 10.0)
+    b_edges = [
+        {"id": "ml_b", "width_m": 22.6, "profile": "express_6lane", "control_points": [[0.0, 10.0, 0.0, 0.0], [0.0, 10.0, -2000.0, 0.0]]},
+        {"id": "sr_b", "width_m": 10.0, "profile": "side_road", "control_points": [[0.0, 10.0, -1000.0, 0.0], [260.0, 10.0, -1000.0, 0.0]]},
+    ]
+    b_ridx = RoadClearanceIndex(b_edges, [], [])
+    nx_b, nz_b = 51, 51
+    orig_rows = [[10.0] * nx_b for _ in range(nz_b)]
+    b_sd = {
+        "s_start_m": 0.0,
+        "s_end_m": 2000.0,
+        "dem_heightfield": {
+            "bbox_xz": {"x_min": -260.0, "x_max": 260.0, "z_min": -2100.0, "z_max": 100.0},
+            "nx": nx_b,
+            "nz": nz_b,
+            "rows_s_to_n": [list(r) for r in orig_rows],
+        },
+        "hero_placements": [],
+    }
+    lifted_cnt = _apply_outer_dem_peripheral_berms(b_sd, b_cor, b_ridx, [], [], seed=11)
+    bad_conn_b = bad_road_b = mid_lifted_b = 0
+    max_dh_b = 0.0
+    for iz in range(nz_b):
+        z = 100.0 - 2200.0 * (iz / float(nz_b - 1))
+        for ix in range(nx_b):
+            x = -260.0 + 520.0 * (ix / float(nx_b - 1))
+            dh = float(b_sd["dem_heightfield"]["rows_s_to_n"][iz][ix]) - 10.0
+            if dh > 1e-4:
+                sm, lm = b_cor.to_slat(x, z)
+                if sm <= 80.0 or sm >= 1920.0:
+                    bad_conn_b += 1
+                if b_ridx.min_clearance(x, z) < 15.0:
+                    bad_road_b += 1
+                if abs(lm) >= 125.0 and 80.0 < sm < 1920.0 and 0.5 <= dh <= 14.0:
+                    mid_lifted_b += 1
+                max_dh_b = max(max_dh_b, dh)
+    check(
+        "outer DEM peripheral berm non-inversion (0 conn/road changes, >=500 middle |lat|>=125m cells lifted)",
+        bad_conn_b == 0 and bad_road_b == 0 and mid_lifted_b >= 500 and 5.0 <= max_dh_b <= 14.0,
+        f"lifted={lifted_cnt} mid={mid_lifted_b} max_dh={max_dh_b:.2f}m bad_conn={bad_conn_b} bad_road={bad_road_b}",
+    )
+
+
 def main() -> int:
-    print("=== BSVN v0.2.10 CORRIDOR KIT (REV 6.2), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
+    print("=== BSVN v0.2.27 CORRIDOR KIT (REV 6.6 + SPATIAL SOLVER), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
     test_geometry_module()
     test_clearance_module()
     test_scenery_module()
     test_packaging_module()
     test_archive_streetview_and_ci_runner()
+    test_spatial_solver_module()
     print(f"=== BSVN CORRIDOR KIT SUMMARY: PASSED={_PASSED} FAILED={_FAILED} ===")
     return 0 if _FAILED == 0 else 1
 

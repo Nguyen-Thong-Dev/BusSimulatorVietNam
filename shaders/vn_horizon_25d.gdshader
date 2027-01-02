@@ -109,21 +109,31 @@ void fragment() {
 	haze_col = mix(haze_col, haze_sunset, sf * (1.0 - nf * 0.35));
 	haze_col = mix(haze_col, sky_fog_color, clamp(use_sky_fog_color, 0.0, 1.0));
 
-	// Soften bottom foot (0.0..0.46 of h_up) and top silhouette edge so 2.5D ribbons dissolve smoothly into tropical haze
-	float low_mist = 1.0 - smoothstep(0.0, 0.56, h_up);
+	// Soften bottom foot (DEM lowland earth-haze harmonization across h_up 0.0..0.28) and upper silhouette dissolve (v0.2.27)
+	float low_mist = 1.0 - smoothstep(0.0, 0.54, h_up);
 	float night_damp = 1.0 - smoothstep(0.35, 0.80, nf) * 0.55;
-	float foot_melt = (1.0 - smoothstep(0.0, 0.46, h_up)) * night_damp;
-	float sil_edge_fade = 1.0 - smoothstep(0.45, 0.92, base_s.a);
-	float upper_grad = smoothstep(0.38, 0.94, h_up);
-	float top_feather = clamp(sil_edge_fade * 0.85 + upper_grad * 0.38, 0.0, 0.92) * night_damp;
-	float haze_amt = clamp(mix(haze_depth * 0.88, 0.95, low_mist * 0.58) + w * 0.14, 0.0, 0.95);
-	// High-elevation aerial grounding (BUG-V022-P2-02): blend Mid-Ribbon bottom foot gently into olive DEM plain (>=24 m above base; 0% effect at 1P/3P eye level, FarRing360, or night)
+	float day_w = 1.0 - smoothstep(0.20, 0.80, nf);
+	float foot_melt = (1.0 - smoothstep(0.0, 0.44, h_up)) * night_damp;
+	float foot_earth_grad = (1.0 - smoothstep(0.0, 0.28, h_up)) * day_w;
+	float sil_edge_fade = 1.0 - smoothstep(0.45, 0.96, base_s.a);
+	float upper_grad = smoothstep(0.26, 0.90, h_up);
+	float ridge_dissolve = smoothstep(0.50, 0.96, h_up);
+	float top_feather = clamp(sil_edge_fade * 0.96 + upper_grad * 0.46 + ridge_dissolve * 0.22, 0.0, 0.98) * night_damp;
+	float haze_amt = clamp(mix(haze_depth * 0.88, 0.95, low_mist * 0.55) + w * 0.14, 0.0, 0.95);
+
+	// Lowland DEM earth-haze harmonization + high-elevation aerial grounding (BUG-V022-P2-02 & v0.2.27)
+	// Blends bottom base gently into warm-olive/blue-grey plain mist during Day/Sunset (0% at night)
 	float aerial_elev = smoothstep(24.0, 48.0, CAMERA_POSITION_WORLD.y - v_scene_pos.y) * (1.0 - step(0.80, haze_depth));
 	float aerial_foot_band = max(1.0 - smoothstep(0.0, 0.34, h_up), foot_melt * 0.85);
-	vec3 foot_haze_col = mix(haze_col, haze_col * vec3(0.76, 0.80, 0.72), aerial_elev * 0.55 * (1.0 - nf));
-	vec3 col = mix(lit_col, mix(haze_col, foot_haze_col, aerial_foot_band), haze_amt);
-	col = mix(col, foot_haze_col, clamp(foot_melt * 0.62, 0.0, 0.78));
-	col = mix(col, haze_col, top_feather * 0.76);
+	vec3 earth_day = haze_col * vec3(0.75, 0.81, 0.70) + vec3(0.020, 0.026, 0.012) * (1.0 - w * 0.55);
+	vec3 earth_sunset = haze_col * vec3(0.78, 0.75, 0.72);
+	vec3 earth_haze = mix(earth_day, earth_sunset, sf * (1.0 - nf * 0.45));
+	float ground_blend = clamp(foot_earth_grad * mix(0.46, 0.56, is_forest) + aerial_elev * aerial_foot_band * 0.55 * day_w, 0.0, 0.82);
+	vec3 foot_haze_col = mix(haze_col, earth_haze, ground_blend);
+
+	vec3 col = mix(lit_col, foot_haze_col, haze_amt);
+	col = mix(col, foot_haze_col, clamp(foot_melt * 0.58 + foot_earth_grad * 0.22, 0.0, 0.82));
+	col = mix(col, haze_col, clamp(top_feather * 0.88, 0.0, 0.94));
 
 	// Crisp procedural distant Saigon/Bien Hoa city window micro-lights at night
 	if (nf > 0.15 && win_strength > 0.01) {
@@ -145,7 +155,10 @@ void fragment() {
 		col += win_col * is_lit * win_night * h_band * edge_guard * dist_glow;
 	}
 
+	float end_fade = clamp(COLOR.a, 0.0, 1.0);
+	col = mix(haze_col, col, smoothstep(0.0, 0.65, end_fade));
+
 	ALBEDO = clamp(col, vec3(0.012), vec3(2.4));
-	ALPHA = base_s.a;
+	ALPHA = base_s.a * smoothstep(0.0, 0.35, end_fade);
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 }

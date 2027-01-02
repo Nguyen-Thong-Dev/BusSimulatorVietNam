@@ -14,8 +14,8 @@ var _env: Environment = null; var _mirror_env: Environment = null; var _lut_3d: 
 var _sky: Sky = null; var _sky_shader: Shader = null; var _sky_shader_mat: ShaderMaterial = null
 var _fallback_sky_mat: ProceduralSkyMaterial = null; var _active_sky_tex: Texture2D = null
 var _bound_sky_tex: Texture2D = null; var _custom_hdri_tex: Texture2D = null; var _active_sky_preset: int = -1
-var _highland_mist_factor: float = 0.0; var _base_fog_density: float = 0.00029
-var _base_fog_color: Color = Color(0.46, 0.66, 0.89, 1.0); var _base_fog_aerial: float = 0.48
+var _highland_mist_factor: float = 0.0; var _base_fog_density: float = 0.00046
+var _base_fog_color: Color = Color(0.46, 0.66, 0.89, 1.0); var _base_fog_aerial: float = 0.56
 
 func ensure_resources(world_env: WorldEnvironment) -> void:
 	_load_sky_assets()
@@ -41,7 +41,7 @@ func ensure_resources(world_env: WorldEnvironment) -> void:
 		_env.ssao_enabled = false; _env.ssil_enabled = false
 		_env.sdfgi_enabled = false; _env.volumetric_fog_enabled = false
 		_env.fog_enabled = true; _env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		_env.fog_aerial_perspective = 0.48
+		_env.fog_aerial_perspective = 0.56
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 		_env.glow_hdr_threshold = 1.02; _env.glow_bloom = 0.05
 		_env.glow_strength = 0.68; _env.glow_intensity = 0.34
@@ -332,8 +332,8 @@ func cleanup(world_env: WorldEnvironment) -> void:
 	if _sky_shader_mat != null: _sky_shader_mat.set_shader_parameter("sky_panorama", null); _sky_shader_mat.shader = null
 	_sky_shader_mat = null; _fallback_sky_mat = null; _sky_shader = null
 	_active_sky_tex = null; _bound_sky_tex = null; _custom_hdri_tex = null; _active_sky_preset = -1
-	_highland_mist_factor = 0.0; _base_fog_density = 0.00029
-	_base_fog_color = Color(0.46, 0.66, 0.89, 1.0); _base_fog_aerial = 0.48
+	_highland_mist_factor = 0.0; _base_fog_density = 0.00046
+	_base_fog_color = Color(0.46, 0.66, 0.89, 1.0); _base_fog_aerial = 0.56
 	_sky = null; _env = null; _mirror_env = null
 
 
@@ -438,8 +438,8 @@ func _build_day_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -> D
 		"adjustment_saturation": lerpf(0.98, 0.92, wet),
 		"ambient_light_color": Color(0.84, 0.87, 0.92, 1.0),
 		"ambient_light_sky_contribution": 0.48, "ambient_light_energy": lerpf(0.26, 0.34, wet),
-		"fog_aerial_perspective": 0.48, "fog_light_energy": 0.88,
-		"fog_density": 0.00029 * lerpf(1.0, 2.15, wet), "fog_sky_affect": 0.08,
+		"fog_aerial_perspective": 0.56, "fog_light_energy": 0.88,
+		"fog_density": 0.00046 * lerpf(1.0, 1.80, wet), "fog_sky_affect": 0.08,
 		"glow_intensity": 0.34, "hour_of_day": 9.75,
 	}
 
@@ -463,8 +463,8 @@ func _build_sunset_state(wet: float, w_sun: float, w_sh: float, _w_fog: float) -
 		"adjustment_saturation": lerpf(1.06, 0.98, wet),
 		"ambient_light_color": Color(0.95, 0.84, 0.72, 1.0),
 		"ambient_light_sky_contribution": 0.45, "ambient_light_energy": lerpf(0.36, 0.44, wet),
-		"fog_aerial_perspective": 0.50, "fog_light_energy": 0.88,
-		"fog_density": 0.00034 * lerpf(1.0, 1.8, wet), "fog_sky_affect": 0.14,
+		"fog_aerial_perspective": 0.56, "fog_light_energy": 0.88,
+		"fog_density": 0.00044 * lerpf(1.0, 1.65, wet), "fog_sky_affect": 0.14,
 		"glow_intensity": 0.34, "hour_of_day": 17.33,
 	}
 

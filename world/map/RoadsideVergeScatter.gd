@@ -46,7 +46,7 @@ func build_verge_clutter(parent: Node3D, sector_id: String, sector_data: Diction
 		loaded_aabbs.append(ma if ma.size.length_squared() > 1e-6 else AABB(Vector3(-0.35, 0.0, -0.35), Vector3(0.70, 0.55, 0.70)))
 		if loaded_types.size() >= MAX_GROUPS: break
 	if loaded_types.is_empty(): return AABB()
-	var filters: Dictionary = _build_filters(sector_id, sector_data, rg, dem)
+	var filters: Dictionary = _build_filters(sector_id, sector_data, rg, dem); filters["lot_grid"] = _AssetBatcher._build_lot_tri_grid(parent)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new(); rng.seed = (sector_id.hash() ^ 0x56455247) & 0x7FFFFFFF
 	var clumps: Array = []
 	_gather_roadside_candidates(clumps, sector_id, rg, dem, filters, density_scale, loaded_types.size(), rng)
@@ -123,14 +123,20 @@ func _validate_ground_y(x: float, z: float, rg: _RoadGraph, dem: _DemMesher, fil
 	var pt2: Vector2 = Vector2(x, z)
 	if _in_poly_list(pt2, filters["river_polys"] as Array): return INF
 	var nr: Dictionary = rg.query_nearest_drivable_surface(pt2)
-	if bool(nr.get("found", false)) and not bool(nr.get("bridge", false)):
-		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + ROAD_CLEAR_PAD_M: return INF
+	if bool(nr.get("found", false)):
+		if float(nr.get("dist_m", INF)) <= float(nr.get("half_w", 4.0)) + (8.0 if bool(nr.get("bridge", false)) else ROAD_CLEAR_PAD_M): return INF
 	if _in_brick_sidewalk(pt2, filters["sw_segs"] as Array): return INF
 	if _Underpass.pt_in_padded_trough(filters["up_troughs"] as Array, pt2, 4.0): return INF
 	if _JunctionMesher.is_point_in_apron_zones(Vector3(x, gy, z), filters["apron_zones"] as Array[Dictionary], 0.8): return INF
 	if _in_poly_list(pt2, filters["paved_lots"] as Array, 1.50) or _near_scenic_road(pt2, filters["scenic_segs"] as Array): return INF
 	if _is_hard_landuse(pt2, filters["landuse_zones"] as Array): return INF
 	if _inside_bldg_core(pt2, filters["bldg_cores"] as PackedVector2Array): return INF
+	var lg: Dictionary = filters.get("lot_grid", {}) as Dictionary
+	if not lg.is_empty():
+		var my: float = _Sanitizer.sample_lot_tri_y(lg, x, z, gy + 0.55)
+		if is_finite(my):
+			if absf(my - gy) > 0.35 or my <= float(filters["water_y"]) + WATER_CLEAR_M: return INF
+			gy = my
 	return gy
 
 

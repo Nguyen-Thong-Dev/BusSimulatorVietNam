@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Automated Binary GLB, Clearance, Foliage MASK, Baked Vertex AO,
 Reflective Glass, Rev 6.2 Physical Albedo, Rev 6.4/6.5/6.6 PBR Normals, Smooth LOD0 Traffic Vehicles & Square PoT Texture Verifier
-for Bus Simulator Viet Nam v0.2.25 (`assets/world_vn/` + `assets/models/traffic/`).
+for Bus Simulator Viet Nam v0.2.27 (`assets/world_vn/` + `assets/models/traffic/`).
 
 Authority: ADR-0008 Rev 4..Rev 6.6.
-Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 244 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
+Verifies ALL 76 Square PoT PBR textures (<= 48.00 MB VRAM), ALL 248 World VN GLBs (total assets/world_vn/ <= 48.00 MB),
 ALL 3 shared Automotive PBR Atlas textures (`vn_traffic_auto_atlas_*`), and ALL 7 Smooth LOD0 Base Traffic GLBs in
 `assets/models/traffic/`, including strict drive-through clearance checks,
 stage >= 8 Baked Vertex AO/Ground Dirt (`COLOR_0`), reflective glass roughness (<= 0.16),
@@ -540,6 +540,11 @@ EXPECTED_GLBS = {
     "buildings/kit_vn_urban_shophouse_row_b.glb":        {"min_tris": 1400, "max_tris": 2200, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
     "buildings/kit_vn_ql1a_highway_showroom.glb":        {"min_tris": 1100, "max_tris": 1900, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
     "buildings/kit_vn_kcn_rev66_factory_complex.glb":    {"min_tris": 1500, "max_tris": 2300, "ground_y": (-0.50, 0.02), "require_color_0": True, "require_baked_ao": True, "stage": 22},
+    # --- v0.2.27 STAGE-22 BELT 2-3 LONG-RANGE DEPTH STRIPS (stage=23): 4 Ultra-Light Depth Strip GLBs (+0 PBRs) ---
+    "buildings/kit_vn_belt3_urban_horizon_strip.glb":    {"min_tris": 260, "max_tris": 380, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 23},
+    "buildings/kit_vn_belt3_kcn_horizon_strip.glb":      {"min_tris": 240, "max_tris": 360, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 23},
+    "buildings/kit_vn_belt2_town_roofline_strip.glb":    {"min_tris": 280, "max_tris": 390, "ground_y": (-0.01, 0.01), "require_color_0": True, "require_baked_ao": True, "stage": 23},
+    "foliage/forest_vn_belt3_canopy_strip.glb":          {"min_tris": 220, "max_tris": 340, "max_mats": 2, "ground_y": (-0.08, 0.04), "foliage": True, "alpha_cutoff_range": (0.25, 0.50), "require_color_0": True, "stage": 23},
 }
 
 
@@ -1430,6 +1435,8 @@ def main() -> int:
     s21_tris = 0
     s22_bytes = 0
     s22_tris = 0
+    s23_bytes = 0
+    s23_tris = 0
     for rel, spec in EXPECTED_GLBS.items():
         fp = os.path.join(WORLD_DIR, *rel.split("/"))
         if not os.path.isfile(fp):
@@ -1507,6 +1514,9 @@ def main() -> int:
         elif spec.get("stage") == 22:
             s22_bytes += fsize
             s22_tris += tris
+        elif spec.get("stage") == 23:
+            s23_bytes += fsize
+            s23_tris += tris
         mats = gltf.get("materials", [])
 
         if tris > spec["max_tris"]:
@@ -2215,6 +2225,7 @@ def main() -> int:
     s20_mb = s20_bytes / (1024.0 * 1024.0)
     s21_mb = s21_bytes / (1024.0 * 1024.0)
     s22_mb = s22_bytes / (1024.0 * 1024.0)
+    s23_mb = s23_bytes / (1024.0 * 1024.0)
     print("\n=== 3. Total World VN + Base Traffic Payload Summary (ADR-0008 Rev 6.6) ===")
     print(
         f"  {len(EXPECTED_TEX_DIMS)} Textures: {tex_bytes/1048576:.2f} MB (VRAM ~{est_vram_mb:.2f} MB <= {REV66_WORLD_TEX_VRAM_CAP_MB:.2f} MB) | "
@@ -2241,6 +2252,7 @@ def main() -> int:
         f"v0.2.22 Stage-19B VN Town 5 GLBs: {s20_mb:.2f} MB <= 1.60 MB ({s20_tris:,d} tris <= 8,000) | "
         f"v0.2.24 Stage-20 Mountain Pass 11 GLBs: {s21_mb:.2f} MB <= 1.60 MB ({s21_tris:,d} tris <= 10,500) | "
         f"v0.2.25 Stage-21 Urban/KCN 4 GLBs: {s22_mb:.2f} MB <= 1.20 MB ({s22_tris:,d} tris <= 8,600) | "
+        f"v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs: {s23_mb:.2f} MB <= 0.50 MB ({s23_tris:,d} tris <= 1,500) | "
         f"TOTAL assets/world_vn/: {total_mb:.2f} MB (cap <= {REV66_WORLD_DISK_CAP_MB:.2f} MB)"
     )
     if s2_tris > 40000:
@@ -2327,6 +2339,10 @@ def main() -> int:
         errors.append(f"[POLY] v0.2.25 Stage-21 Urban/KCN 4 GLBs total {s22_tris:,d} tris exceeds 8,600 cap!")
     if s22_mb > 1.20:
         errors.append(f"[SIZE] v0.2.25 Stage-21 Urban/KCN 4 GLBs disk {s22_mb:.2f} MB exceeds 1.20 MB cap!")
+    if s23_tris > 1500:
+        errors.append(f"[POLY] v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs total {s23_tris:,d} tris exceeds 1,500 cap!")
+    if s23_mb > 0.50:
+        errors.append(f"[SIZE] v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs disk {s23_mb:.2f} MB exceeds 0.50 MB cap!")
     if glb_mb > 24.00:
         errors.append(f"[SIZE] Total {len(EXPECTED_GLBS)} World VN GLBs {glb_mb:.2f} MB exceeds 24.00 MB cap!")
     if total_mb > REV66_WORLD_DISK_CAP_MB:

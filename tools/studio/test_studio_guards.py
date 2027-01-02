@@ -1088,8 +1088,9 @@ def main() -> int:
     s20_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 20]
     s21_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 21]
     s22_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 22]
+    s23_glbs = [k for k, v in vw.EXPECTED_GLBS.items() if v.get("stage") == 23]
     check(
-        "World VN Verifier (v0.2.25): registers 76 PBRs & 244 GLBs (+5 stage=20, +11 stage=21, +4 stage=22 Stage-21 Urban/KCN)",
+        "World VN Verifier (v0.2.27): registers 76 PBRs & 248 GLBs (+5 stage=20, +11 stage=21, +4 stage=22, +4 stage=23 Belt 2-3 Depth)",
         len(vw.EXPECTED_TEX_DIMS) == 76
         and vw.EXPECTED_TEX_DIMS.get("vn_ql20_town_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_foliage_atlas_rgba.png") == 2048
@@ -1098,11 +1099,12 @@ def main() -> int:
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_qcvn_signs_albedo.jpg") == 1024
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_albedo.jpg") == 512
         and vw.EXPECTED_TEX_DIMS.get("vn_pass_gabion_wall_normal.png") == 256
-        and len(vw.EXPECTED_GLBS) == 244
+        and len(vw.EXPECTED_GLBS) == 248
         and len(s20_glbs) == 5
         and len(s21_glbs) == 11
-        and len(s22_glbs) == 4,
-        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)} s22={len(s22_glbs)}",
+        and len(s22_glbs) == 4
+        and len(s23_glbs) == 4,
+        f"tex={len(vw.EXPECTED_TEX_DIMS)} glbs={len(vw.EXPECTED_GLBS)} s20={len(s20_glbs)} s21={len(s21_glbs)} s22={len(s22_glbs)} s23={len(s23_glbs)}",
     )
     gltf_flat, bin_flat = _make_synthetic_color0_gltf([(1.0, 1.0, 1.0, 1.0)] * 8, component_type=5126)
     ao_errs_flat = []
@@ -1704,7 +1706,7 @@ def main() -> int:
     s41 = "tests/domains/test_v0225_seg01_02_rev66_overhaul.gd"
     check(
         "CI Runner (v0.2.25): 41st suite test_v0225_seg01_02_rev66_overhaul.gd registered & impact-mapped for map/seg_01-02b/v0225/stage21/shaders/bridge",
-        len(avail["all"]) == 41
+        len(avail["all"]) >= 41
         and s41 in avail["all"]
         and s41 in sel_r65_map
         and s41 in sel_v225_ov
@@ -1713,6 +1715,49 @@ def main() -> int:
         and s41 in sel_v225_hz
         and s41 in sel_v225_rb,
         f"total={len(avail['all'])} map={s41 in sel_r65_map} ov={s41 in sel_v225_ov} kit={s41 in sel_v225_kit} sh={s41 in sel_v225_sh} hz={s41 in sel_v225_hz} rb={s41 in sel_v225_rb}",
+    )
+    sel_v227_ov, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/v0227_sa01_03_overhaul.py"], avail, REPO_ROOT)
+    sel_v227_sp, _ = rt.map_changed_files_to_suites(["tools/map_pipeline/corridor_kit/spatial_solver.py"], avail, REPO_ROOT)
+    sel_v227_kit, _ = rt.map_changed_files_to_suites(["tools/blender/world_vn/build_v0227_belt23_depth_kit.py"], avail, REPO_ROOT)
+    s42 = "tests/domains/test_v0227_sa01_03_depth_overhaul.gd"
+    check(
+        "CI Runner (v0.2.27): 42nd suite test_v0227_sa01_03_depth_overhaul.gd registered & impact-mapped for map/env/v0227/spatial_solver/belt23",
+        len(avail["all"]) == 42
+        and s42 in avail["all"]
+        and s42 in sel_r65_map
+        and s42 in sel_r65_env
+        and s42 in sel_v227_ov
+        and s42 in sel_v227_sp
+        and s42 in sel_v227_kit,
+        f"total={len(avail['all'])} map={s42 in sel_r65_map} env={s42 in sel_r65_env} ov={s42 in sel_v227_ov} sp={s42 in sel_v227_sp} kit={s42 in sel_v227_kit}",
+    )
+
+    # 5.6b. v0.2.27 [REV67_ZERO_FLOAT_CLIP] Static Audit Synthetic PASS/FAIL Gate Test
+    syn_dem = {
+        "nx": 2, "nz": 2,
+        "bbox_xz": {"x_min": -100.0, "x_max": 100.0, "z_min": -100.0, "z_max": 100.0},
+        "rows_s_to_n": [[0.0, 0.0], [0.0, 0.0]],
+    }
+    syn_bad_sd = {
+        "v0227_spatial_verified": True,
+        "dem_heightfield": syn_dem,
+        "buildings": [{"asset_type": "kit_vn_townhouse_a", "pos": [0.0, 0.0, 0.0], "yaw_rad": 0.0}],
+        "props": [{"asset_type": "prop_vn_billboard_truss", "pos": [0.5, 0.0, 0.5], "yaw_rad": 0.0}],
+    }
+    syn_ok_sd = {
+        "v0227_spatial_verified": True,
+        "dem_heightfield": syn_dem,
+        "buildings": [{"asset_type": "kit_vn_townhouse_a", "pos": [0.0, 0.0, 0.0], "yaw_rad": 0.0}],
+        "props": [{"asset_type": "prop_vn_billboard_truss", "pos": [25.0, 0.0, 25.0], "yaw_rad": 0.0}],
+    }
+    r67_bad_errs: list[str] = []
+    r67_ok_errs: list[str] = []
+    sa._check_rev67_zero_float_clip(syn_bad_sd, "synthetic_bad.json", REPO_ROOT, r67_bad_errs)
+    sa._check_rev67_zero_float_clip(syn_ok_sd, "synthetic_ok.json", REPO_ROOT, r67_ok_errs)
+    check(
+        "Static Audit (v0.2.27): [REV67_ZERO_FLOAT_CLIP] FAILS billboard-vs-building clip & PASSES clean spacing",
+        any("[REV67_ZERO_FLOAT_CLIP]" in e for e in r67_bad_errs) and len(r67_ok_errs) == 0,
+        f"bad={r67_bad_errs} ok={r67_ok_errs}",
     )
 
     # 5.7. ADR-0008 Rev 6.6 Rule Consistency Gate & Permanent DLC Builder Unit Tests

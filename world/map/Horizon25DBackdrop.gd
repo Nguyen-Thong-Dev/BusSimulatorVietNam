@@ -6,7 +6,7 @@ extends RefCounted
 #   (A) HorizonMidRibbon : Optional sector_data.horizon_25d_ribbons polylines, or auto-generated
 #                          rounded outer perimeter ~680 m beyond bbox_metric_xz (COLOR.g [0.65..0.90]).
 #   (B) HorizonFarRing360: Seamless 48-segment 360-deg panoramic horizon ring centered on
-#                          sector bbox (radius 1350m camera-tracked, COLOR.g = 0.86, 195-245m ridge).
+#                          sector bbox (radius 1350m camera-tracked, COLOR.g = 0.88, 135-175m ridge).
 
 const _GC := preload("res://core/GameConstants.gd"); const _Mats := preload("res://world/road/RoadMaterialsFactory.gd"); const _Mesher := preload("res://world/road/RoadSurfaceMesher.gd")
 
@@ -14,15 +14,15 @@ const SHADER_HORIZON_25D: String = "res://shaders/vn_horizon_25d.gdshader"
 const TEX_HORIZON_ALBEDO: String = "res://assets/world_vn/textures/vn_horizon_25d_albedo.png"
 const MAT_KEY_HORIZON: String = "horizon_25d"; const MAT_HORIZON_NAME: String = "mat_horizon_25d_live"
 
-const HAZE_MID_RIBBON: float = 0.72; const HAZE_MID_MIN: float = 0.65; const HAZE_MID_MAX: float = 0.90; const HAZE_FAR_RING: float = 0.86
+const HAZE_MID_RIBBON: float = 0.78; const HAZE_MID_MIN: float = 0.65; const HAZE_MID_MAX: float = 0.90; const HAZE_FAR_RING: float = 0.88
 const GLOW_URBAN: float = 1.0; const GLOW_RIVER_FOREST: float = 0.15
 
 const AUTO_RIBBON_MARGIN_M: float = 680.0; const MIN_RIBBON_CLEARANCE_M: float = 650.0
-const AUTO_RIBBON_Y_BASE: float = -18.0; const AUTO_RIBBON_HEIGHT_M: float = 84.0
+const AUTO_RIBBON_Y_BASE: float = -18.0; const AUTO_RIBBON_HEIGHT_M: float = 68.0
 const AUTO_RIBBON_TILE_M: float = 260.0; const AUTO_RIBBON_SEG_MAX_M: float = 320.0; const AUTO_RIBBON_CORNER_SEGS: int = 5
 
 const FAR_RING_SEGMENTS: int = 48; const FAR_RING_RADIUS_M: float = 1350.0; const FAR_RING_Y_BASE: float = -42.0
-const FAR_RING_HEIGHT_M: float = 205.0; const FAR_RING_HEIGHT_MIN_M: float = 195.0; const FAR_RING_HEIGHT_MAX_M: float = 245.0; const FAR_RING_TILE_REPEAT: float = 8.0
+const FAR_RING_HEIGHT_M: float = 148.0; const FAR_RING_HEIGHT_MIN_M: float = 135.0; const FAR_RING_HEIGHT_MAX_M: float = 175.0; const FAR_RING_TILE_REPEAT: float = 8.0
 
 
 func clear() -> void: pass
@@ -125,6 +125,9 @@ func _build_mid_ribbon(
 			var pts: PackedVector2Array = _parse_points_xz(d.get("points_xz", []))
 			if pts.size() < 2:
 				continue
+			var is_open: bool = pts[0].distance_to(pts[pts.size() - 1]) > 15.0
+			if is_open:
+				pts = _resample_open_ribbon_ends(pts)
 			if not main_segs.is_empty():
 				pts = enforce_ribbon_clearance(pts, main_segs, MIN_RIBBON_CLEARANCE_M)
 			var y_base: float = float(d.get("y_base", -16.0))
@@ -133,7 +136,7 @@ func _build_mid_ribbon(
 			var is_forest: bool = _is_river_forest_band(str(d.get("band", "urban")))
 			var haze_f: float = clampf(float(d.get("haze_factor", HAZE_MID_RIBBON)), HAZE_MID_MIN, HAZE_MID_MAX)
 			var vcol: Color = _make_band_color(is_forest, haze_f)
-			quads_emitted += _emit_ribbon_polyline(st, pts, y_base, height_m, tile_m, vcol, center_xz, acc)
+			quads_emitted += _emit_ribbon_polyline(st, pts, y_base, height_m, tile_m, vcol, center_xz, acc, 0.0, is_open)
 
 	if quads_emitted == 0:
 		var loop_sides: Array[Dictionary] = _generate_auto_outer_perimeter(bbox, AUTO_RIBBON_MARGIN_M)
@@ -210,7 +213,7 @@ func _build_far_ring_360(
 
 
 static func _far_ring_height_at_angle(ang: float) -> float:
-	# Smooth 360-deg ridge modulation: 195m urban W/S plain -> 245m gentle E/N Dong Nai / QL.20 hills.
+	# Smooth 360-deg ridge modulation: 135m urban W/S plain -> 175m gentle E/N Dong Nai / QL.20 hills.
 	var ne_w: float = clampf(0.5 + 0.5 * (0.70710678 * cos(ang) - 0.70710678 * sin(ang)), 0.0, 1.0)
 	var ridge_w: float = 0.5 + 0.5 * sin(ang * 3.0 + 0.65)
 	var sub_w: float = 0.5 + 0.5 * cos(ang * 5.0 - 0.40)
@@ -218,12 +221,45 @@ static func _far_ring_height_at_angle(ang: float) -> float:
 	return clampf(h, FAR_RING_HEIGHT_MIN_M, FAR_RING_HEIGHT_MAX_M)
 
 
+static func _resample_open_ribbon_ends(pts: PackedVector2Array) -> PackedVector2Array:
+	var total_len: float = _polyline_length(pts)
+	if pts.size() < 2 or total_len <= 120.0:
+		return pts
+	var taper_len: float = minf(180.0, total_len * 0.25)
+	var d1: float = minf(60.0, taper_len * 0.4); var d2: float = minf(140.0, taper_len * 0.8)
+	var cuts: Array[float] = [d1, d2, taper_len, total_len - taper_len, total_len - d2, total_len - d1]
+	cuts.sort()
+	var out: PackedVector2Array = PackedVector2Array([pts[0]])
+	var acc_d: float = 0.0; var ci: int = 0
+	for i: int in range(pts.size() - 1):
+		var p0: Vector2 = pts[i]; var p1: Vector2 = pts[i + 1]
+		var seg_len: float = p0.distance_to(p1)
+		if seg_len < 0.25:
+			continue
+		var seg_end: float = acc_d + seg_len
+		while ci < cuts.size() and cuts[ci] <= acc_d + 2.0:
+			ci += 1
+		while ci < cuts.size() and cuts[ci] < seg_end - 2.0:
+			var mp: Vector2 = p0.lerp(p1, (cuts[ci] - acc_d) / seg_len)
+			if out[out.size() - 1].distance_to(mp) >= 2.0:
+				out.append(mp)
+			ci += 1
+		if out[out.size() - 1].distance_to(p1) >= 0.25:
+			out.append(p1)
+		acc_d = seg_end
+	return out
+
+
 static func _emit_ribbon_polyline(
 	st: SurfaceTool, pts: PackedVector2Array, y_base: float, height_m: float,
-	tile_m: float, vcol: Color, center_xz: Vector2, acc: Dictionary, dist_start: float = 0.0
+	tile_m: float, vcol: Color, center_xz: Vector2, acc: Dictionary,
+	dist_start: float = 0.0, taper_ends: bool = false
 ) -> int:
 	var quads: int = 0
+	var total_len: float = _polyline_length(pts) if taper_ends else 0.0
+	var taper_len: float = minf(180.0, total_len * 0.25) if (taper_ends and total_len > 1.0) else 0.0
 	var dist_acc: float = dist_start
+	var local_d: float = 0.0
 	for i: int in range(pts.size() - 1):
 		var p0: Vector2 = pts[i]; var p1: Vector2 = pts[i + 1]
 		var seg_len: float = p0.distance_to(p1)
@@ -232,9 +268,20 @@ static func _emit_ribbon_polyline(
 		var u0: float = dist_acc / tile_m
 		var u1: float = (dist_acc + seg_len) / tile_m
 		dist_acc += seg_len
+		var d0: float = local_d; var d1: float = local_d + seg_len; local_d = d1
+
+		var h0: float = height_m; var h1: float = height_m
+		var c0: Color = vcol; var c1: Color = vcol
+		if taper_len > 0.0:
+			var e0: float = minf(d0, maxf(0.0, total_len - d0))
+			var e1: float = minf(d1, maxf(0.0, total_len - d1))
+			h0 = maxf(0.05, height_m * smoothstep(0.0, taper_len, e0))
+			h1 = maxf(0.05, height_m * smoothstep(0.0, taper_len, e1))
+			c0 = Color(vcol.r, vcol.g, vcol.b, clampf(e0 / taper_len, 0.0, 1.0))
+			c1 = Color(vcol.r, vcol.g, vcol.b, clampf(e1 / taper_len, 0.0, 1.0))
 
 		var b0: Vector3 = Vector3(p0.x, y_base, p0.y); var b1: Vector3 = Vector3(p1.x, y_base, p1.y)
-		var t0: Vector3 = b0 + Vector3(0.0, height_m, 0.0); var t1: Vector3 = b1 + Vector3(0.0, height_m, 0.0)
+		var t0: Vector3 = b0 + Vector3(0.0, h0, 0.0); var t1: Vector3 = b1 + Vector3(0.0, h1, 0.0)
 
 		var seg_dir: Vector2 = (p1 - p0) / seg_len
 		var perp: Vector2 = Vector2(-seg_dir.y, seg_dir.x)
@@ -247,7 +294,7 @@ static func _emit_ribbon_polyline(
 		_Mesher.add_quad_oriented(
 			st, b0, b1, t1, t0,
 			Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, 0.0), Vector2(u0, 0.0),
-			vcol, vcol, vcol, vcol, n_in
+			c0, c1, c1, c0, n_in
 		)
 		_expand_quad_acc(acc, b0, b1, t1, t0)
 		quads += 1

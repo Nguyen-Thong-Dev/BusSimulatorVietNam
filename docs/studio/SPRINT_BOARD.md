@@ -1,7 +1,7 @@
 # Sprint Board — Bus Simulator Viet Nam Studio
 
-> **Current State:** **`v0.2.26` Build `52` (Android DLC Download Hotfix — `BUG-V0226-P0-01`) — DONE — RELEASED 3/3 QA!** Prior release: `v0.2.25` Build `51` (`BSVN-045` `seg_01 - seg_02b` Rev 6.6 Overhaul, `DONE — RELEASED 3/3 QA`).
-> **Next Queued Sprint:** **`BSVN-046` (`v0.2.27` — `seg_05_deo_baoloc` Đèo Bảo Lộc)** stitched flush (`dy=0.000 m`) onto locked `n_ml_22920`.
+> **Current State:** **`v0.2.27` Build `53` (`BSVN-046` SA_01..03 Engine Ground-Snap, Spatial Solver & 3-Layer Depth Overhaul) — DONE — 3/3 QA PASS (`PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`)!** Ready for Founder commit/tag/release sign-off. Prior release: `v0.2.26` Build `52` (`DONE — RELEASED 3/3 QA`).
+> **Next Queued Sprint:** **`BSVN-047` (`v0.2.28` — `seg_05_deo_baoloc` Đèo Bảo Lộc)** stitched flush (`dy=0.000 m`) onto locked `n_ml_22920`.
 > **Size Policy (`ADR-0007` + `ADR-0008 Rev 6.6`):** Keep this board strictly `< 14 KB` (proactive archive warning `> 30 KB`, hard `< 40 KB` CI cap). Archived releases live in `docs/studio/ARCHIVE/CHANGELOG_v0.2.md` (`v0.2.1 - v0.2.23`) and `docs/studio/ARCHIVE/CHANGELOG_v0.1.md` (`v0.0.0 - v0.1.27`).
 
 ---
@@ -9,7 +9,7 @@
 ## Backlog — Stage A: Real-World Vietnam Map (`v0.2.x`), Traffic/Economy (`v0.3.x`) & Market Test
 | ID | Milestone | Summary | Lead Dept | Supporting Depts |
 | :--- | :---: | :--- | :--- | :--- |
-| `BSVN-046..049` | `v0.2.27 - v0.2.30` | **Sequential Modular `rt01_saigon_dalat` Remaining Sectors (`seg_05` -> `seg_09`, `~32.8 km` total):** `seg_05` Đèo Bảo Lộc (`v0.2.27`, from `n_ml_22920`), `seg_06` TP. Bảo Lộc + Tea Hills (`v0.2.28`), `seg_07` Di Linh + Đức Trọng (`v0.2.29`), `seg_08-09` Đèo Prenn & TP. Đà Lạt (`v0.2.30`) in Mobile-Only `pack_rt01_saigon_dalat.pck` | `ld-route-designer` | `art-blender-lead`, `eng-world-traffic`, `eng-ux-av` |
+| `BSVN-047..050` | `v0.2.28 - v0.2.31` | **Sequential Modular `rt01_saigon_dalat` Remaining Sectors (`seg_05` -> `seg_09`, `~32.8 km` total):** `seg_05` Đèo Bảo Lộc (`v0.2.28`, from `n_ml_22920`), `seg_06` TP. Bảo Lộc + Tea Hills (`v0.2.29`), `seg_07` Di Linh + Đức Trọng (`v0.2.30`), `seg_08-09` Đèo Prenn & TP. Đà Lạt (`v0.2.31`) in Mobile-Only `pack_rt01_saigon_dalat.pck` | `ld-route-designer` | `art-blender-lead`, `eng-world-traffic`, `eng-ux-av` |
 | `BSVN-030` | `v0.3.0` | Vietnamese Mixed Traffic AI (`world/traffic/`: 7 shared Base `assets/models/traffic/` LOD0 vehicles + traffic lights consuming `RoadGraph`), Terminal Passenger Boarding/Alighting (`45` seat anchors) & Full VND Economy (`world/economy/`) | `eng-world-traffic` | `ld-route-designer`, `art-blender-lead`, `eng-ux-av` |
 | `BSVN-040` | `v0.4.0` | Full 3D Garage & Fleet Expansion (`vn_limousine_24` VIP Sleeper via Content Registry), Community PNG Livery Manager UI, Dynamic Rain/Fog Weather & Public Market Test Release on iOS SideStore `.ipa` & Android `.apk` | `eng-ux-av` | All Depts + 3-Pillar Read-Only QA |
 
@@ -24,21 +24,24 @@
 ---
 
 ## Ready
-1. **`BSVN-046` (`v0.2.27`) — `seg_05_deo_baoloc` Đèo Bảo Lộc (#1 NEXT after `v0.2.26` Hotfix):** TT. Đạ M'ri -> Đèo Bảo Lộc stitched flush (`dy=0.000 m`) onto locked `n_ml_22920` (`[11992.345, 235.5, -16922.212]`, `yaw_rad: -0.676`), reusing `MountainPassMesher.gd`, Highland Altitude Mist & Stage-20 Mountain Pass Kit (float32-safe `hash21` already prepared in `v0.2.25`).
+1. **`BSVN-047` (`v0.2.28`) — `seg_05_deo_baoloc` Đèo Bảo Lộc:** TT. Đạ M'ri -> Đèo Bảo Lộc stitched flush (`dy=0.000 m`) onto locked `n_ml_22920` (`[11992.345, 235.5, -16922.212]`, `yaw_rad: -0.676`), reusing `MountainPassMesher.gd`, Highland Altitude Mist & Stage-20 Mountain Pass Kit.
 
 ---
 
 ## In Progress
-- *(Empty — `v0.2.26` Android DLC hotfix released with unanimous 3/3 Read-Only QA sign-off; `BSVN-046` `seg_05_deo_baoloc` is next in Ready.)*
+- *(Empty — `v0.2.27` passed all 3 independent QA pillars; ready for `BSVN-047` `seg_05_deo_baoloc` once Founder approves release.)*
 
 ---
 
 ## In QA
-- *(Empty — `v0.2.26` passed all 3 independent QA pillars.)*
+- *(Empty — `v0.2.27` passed all 3 independent QA pillars.)*
 
 ---
 
 ## Done (Recent Milestones — Prior `v0.2.1 - v0.2.23` Archived in `ARCHIVE/CHANGELOG_v0.2.md`, `v0.0.0 - v0.1.27` in `ARCHIVE/CHANGELOG_v0.1.md`)
+- **`BSVN-046` (`v0.2.27`, iOS Build `53` / Android `versionCode 53` + Mobile-Only `pack_rt01_saigon_dalat.pck` `79.33 MB` — 2027-01-02) — DONE — 3/3 QA PASS (`PASS_WITH_P2` / `PASS_WITH_P2` / `PASS_WITH_P2`, `0` P0, `0` P1 after Independent Zero-Bias Adversarial Re-Audit & Parallel Remediation Wave):**
+  - **Wave 1 (Engine-First Universal Ground-Snap + Unified 3D OBB Spatial Solver):** Upgraded `SectorAssetSanitizer.gd` (`491 L`: Universal Ground-Snap across signs/billboards/street clutter/barriers/lights/curbs/pylons/fences/grass/Belt-2-3/reeds trusting `lot_grid` `-3.5 m` + `paved_lots` + DEM, tightened `ELEVATED_DECK_PAD_M = 1.2` + deck height guard, `0.95` 4-corner + 4-midpoint slope snap without hard `6.5 m` cap) & `RoadsideVergeScatter.gd` (`499 L`: rendered-mesh `lot_grid` snap + `half_w + 8 m` bridge abutment guard); built `tools/map_pipeline/corridor_kit/spatial_solver.py` + CI Gate `[REV67_ZERO_FLOAT_CLIP]` (`108/108` Studio Guards, `47/47` Corridor Kit) resolving 100% of billboard/wire/prop/fence-vs-bldg/building/foliage clips across `seg_01..seg_03` (`0-byte-diff` idempotent), mirroring `DemTerrainMesher` river carve (`2.4/16.0`) + cliff guard -> `0` deep/cliff reeds, syncing `19/19` `seg_03` rooftops, Pass 8A non-hero building grounding (`s=12521` flush), tighter `14 m` Suối Linh channel + level shoulder barrier, flush `seg_01` Metro Span 8->9 (`0.000 m` step/SAT), replacing `3` rural `seg_03` 15F towers, lifting Hồ Trị An caisson piers `+2.6 m` + `2` old La Ngà bridge piers, and placing `342+` concrete/urban planter curbs (incl. 100% royal & coconut palms).
+  - **Wave 2 (3-Layer Landscape Depth & Roadside Continuity):** Built `+4` Stage-22 ultra-light Belt 2-3 depth strip GLBs (`1,316` tris, `0.12 MB`, `+0` PBRs -> `248` World VN GLBs, `33/33` foliage `COLOR_0` AO, `361/361` inward-facing `+Z` strips `min_dot=0.979`, `VIS 580-660 m`, `SHADOW_OFF`, mirror-culled), raised `VIS_RANGE_BUILDINGS_M 265->340 m` & `urban/ql20_shophouse_row 265->335 m` (`330 m` alley/TOE3, `300 m` fence, `85 m` micro-prop, Auto-LOD `lod_bias 0.32/0.40`), tuned Day atmospheric depth fog (`0.00046` / aerial `0.56`), redrew soft organic `vn_horizon_25d_albedo.png` + tapered open `HorizonMidRibbon` ends (`480 L`, `2` DCs) + `43,355` middle-corridor outer DEM peripheral berm cells (`|lat| >= 125 m`, `0` connector/road creep on locked `n_ml_5200..n_ml_17520`), sealed urban/town streetwalls (`140`, clear of sidewalks/`flat_terrace`) & 4-layer KCN corridors (`seg_02` `135L/158R` + `seg_02b` gapless `15.6 m` fences + `18` organized parked lot vehicles); baked `5/5` `.scn`, Mobile-Only `.pck 79.33 MB` (`83,185,748` B, SHA-256 `c64a52bd...`, Base `47.22 MB GREEN`), `42/42` Headless CI PASS, Live Vulkan `30/30` 5-state (`267-272 DC <= 305 / 330.3k <= 335k Prims / fresh 252.1-252.6 MB`), `2.40 km` no-cheat drive + `21,141` static box sweeps `0` hits + `20,707` DEM rays `0` pokes + `0` orphan leaks across `45+` post-patch QA & Producer inspected Live Vulkan shots.
 - **`v0.2.26` (`BUG-V0226-P0-01`, iOS Build `52` / Android `versionCode 52` — 2027-01-01) — DONE — RELEASED 3/3 QA (`PASS_WITH_P2` / `PASS` / `PASS_WITH_P2`, `0` P0, `0` P1):**
   - Fixed P0 Android DLC download failure by explicitly enabling `permissions/internet=true` & `permissions/access_network_state=true` in `export_presets.cfg` `[preset.1.options]`, adding CI `aapt2 dump permissions` verification in `build-android-apk.yml`, `static_audit.py` Android permission gate, `test_studio_guards.py` (`106/106`), `req.accept_gzip=false` for `.pck` streams, `DLCManager.get_last_error()`, VI/EN error diagnostics in `DlcManagerDialog.gd` & `Localization.gd` (`449` keys), and `test_dlc_registry.gd` (`18/18`); verified `41/41` CI suites, Live Vulkan E2E download + mount + drive `rt01_saigon_dalat` (`80,242,712` B `v0.2.25` `.pck`, `234 DC / 294.6k Prims / 244.8 MB` fresh VRAM / `0` leaks), and `29/29` Live Vulkan captures inspected by QA and Producer.
 - **`BSVN-045` (`v0.2.25`, iOS Build `51` / Android `versionCode 51` + Mobile-Only `pack_rt01_saigon_dalat.pck` `76.53 MB` — 2026-12-31) — DONE — RELEASED 3/3 QA (`PASS_WITH_P2` / `PASS` `6x A` / `PASS_WITH_P2`, `0` P0, `0` P1):**

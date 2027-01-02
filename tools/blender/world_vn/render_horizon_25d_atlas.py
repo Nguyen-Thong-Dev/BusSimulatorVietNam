@@ -522,66 +522,139 @@ def _run_blender_renders():
     )
 
     # -------------------------------------------------------------------------
-    # BAND 1: URBAN / KCN SAIGON THU DUC & BIEN HOA SKYLINE (1024x512)
+    # BAND 1: ORGANIC LOWLAND VIETNAMESE SUBURBAN / KCN & MISTY HILLS HORIZON (1024x512)
+    # v0.2.27 ADR-0008 Rev 6.6: Eliminates giant sharp pale-blue skyscraper cutouts!
+    # Multi-tier silhouette: foreground dense tropical canopy + undulating low/mid VN rooftops
+    # nestled among foliage -> soft misty forested rolling hills (~32-40% height, >=54% clean sky!).
     # -------------------------------------------------------------------------
     def render_band_urban():
-        print("=== [BAND 1/2] Building Urban/KCN Saigon Thu Duc & Bien Hoa Skyline ===")
+        print("=== [BAND 1/2] Building Organic Lowland VN Rooflines, Canopy & Misty Hills Horizon (v0.2.27) ===")
         template_cache.clear()
         mat_variant_cache.clear()
 
-        W_SPAN = 180.0  # H_SPAN = 90.0 m (Z in [0..90 m]; bottom 18% = 16.2 m)
-        scene = setup_cycles_scene(exposure=0.22, samples=64)
+        W_SPAN = 180.0  # H_SPAN = 90.0 m (Z in [0..90 m]; bottom 18% = 16.2 m; soft hills crest 28..37m -> >=55% clean sky!)
+        scene = setup_cycles_scene(exposure=0.20, samples=64)
         setup_ortho_camera(W_SPAN, z_bottom=0.0, cam_y=-175.0)
 
-        # 1. BACKGROUND SKYLINE ROW (Y = 82..120 m, 3/4 oblique angles for crisp 3D volume, max <=64.5m -> >=28% sky!)
-        # (rel, x, y, z, scale, rot_z, haze, tint_rgb, neutralize_sign)
-        urban_bg = [
-            # Iconic Thu Duc twin towers peak (angled 22 deg for sunlit front + shaded 3D side!)
-            ("heroes/hero_westbank_twin_towers.glb",       -62.0, 110.0,  1.0, (1.02, 1.02, 1.02),  22.0, 0.11, (1.00, 1.00, 1.00), False),
-            # Construction tower crane jutting cleanly beside high-rises
-            ("props/prop_vn_tower_crane.glb",              -33.0,  94.0, 11.5, (1.08, 1.08, 1.15),  12.0, 0.08, (1.08, 1.02, 0.90), False),
-            # Vung Tau NW office tower (3/4 angle)
-            ("heroes/hero_vungtau_office_tower_nw.glb",    -24.0,  86.0,  2.0, (1.28, 1.28, 1.38), -22.0, 0.08, (1.02, 1.00, 0.96), False),
-            # Bien Hoa curved wave-glass tower (sign text neutralized -> clean glass curtain panel so 360 tiling never repeats text!)
-            ("heroes/hero_bienhoa_wave_glass_tower.glb",    -1.0,  92.0,  2.0, (1.26, 1.26, 1.36),  18.0, 0.10, (1.00, 1.00, 1.00), True),
-            # Saigon modern high-rise tower (3/4 angle)
-            ("buildings/kit_vn_highrise_tower.glb",         23.0, 114.0,  1.0, (1.06, 1.06, 1.14), -24.0, 0.13, (1.00, 1.00, 1.00), False),
-            # Iconic Dong Nai Port yellow jib cranes in crisp side-profile silhouettes!
-            ("heroes/hero_port_jib_crane_yellow.glb",       41.0,  82.0,  3.5, (1.16, 1.16, 1.22),  78.0, 0.07, (1.06, 1.02, 0.90), False),
-            ("heroes/hero_port_jib_crane_yellow.glb",       57.0,  92.0,  2.0, (0.98, 0.98, 1.04), -72.0, 0.10, (1.04, 1.00, 0.90), False),
-            # Subtle warm-toned mid-tall secondary tower bridging port cranes & grey highrise
-            ("heroes/hero_vungtau_office_tower_nw.glb",     61.0, 116.0,  2.0, (1.10, 1.10, 1.55),  34.0, 0.15, (0.98, 0.94, 0.88), False),
-            # Bien Hoa grey residential highrise peak (3/4 oblique volume!)
-            ("buildings/kit_vn_highrise_bienhoa_grey.glb",  78.0, 106.0,  1.0, (1.06, 1.06, 1.14), -24.0, 0.12, (1.02, 1.00, 0.97), False),
-            # Secondary rotated highrise near wrap seam (-88 wraps seamlessly into +92!)
-            ("buildings/kit_vn_highrise_tower.glb",        -88.0, 118.0,  1.0, (0.94, 0.94, 0.96),  66.0, 0.14, (0.98, 0.99, 1.02), False),
-        ]
-        for rel, x, y, z, sc, rz, hz, t_rgb, n_sign in urban_bg:
+        # 1. FAR BACKGROUND SOFT MISTY FORESTED HILLS (Y = 104..148 m, Z = -4..28..36.5 m = 31..40.5% height!)
+        # Replaces tall rectangular pale-blue towers with natural rolling Dong Nai / Thu Duc wooded hills
+        # whose warm-olive-to-haze-blue ridge contour dissolves seamlessly into AgX daylight sky & DEM plains!
+        mat_urban_far_hills = make_tropical_foliage_wall_mat(
+            "Urban_Far_Misty_Hills",
+            color_low=(0.042, 0.088, 0.048, 1.0),
+            color_mid=(0.078, 0.135, 0.076, 1.0),
+            color_high=(0.132, 0.190, 0.118, 1.0),
+            haze_col=HAZE_URBAN_LIN,
+            haze_top=0.44,
+            noise_scale=0.16,
+            bump_strength=0.76,
+        )
+        make_periodic_ridge_mesh(
+            "Urban_Far_Misty_Hills_Mesh",
+            W_SPAN,
+            y_front=102.0,
+            y_back=148.0,
+            z_bottom=-4.0,
+            height_fn=lambda ph, ty: (
+                30.5
+                + 3.6 * math.sin(ph * 1.0 + 0.5)
+                + 2.2 * math.cos(ph * 2.0 - 0.8)
+                + 1.4 * math.sin(ph * 3.0 + 1.4)
+                + 0.8 * math.cos(ph * 5.0 + 0.3)
+                + (0.65 * math.sin(ph * 25.0) + 0.42 * math.cos(ph * 43.0 + 0.6) + 0.28 * math.sin(ph * 69.0)) * ty
+            ),
+            mat=mat_urban_far_hills,
+            nx=320,
+            ny=16,
+        )
+
+        # Secondary mid-distant wooded ridge (Y = 76..102 m, Z = -4..23..28.5 m) softening roofline transitions
+        mat_urban_mid_ridge = make_tropical_foliage_wall_mat(
+            "Urban_Mid_Wooded_Ridge",
+            color_low=(0.032, 0.076, 0.032, 1.0),
+            color_mid=(0.062, 0.128, 0.052, 1.0),
+            color_high=(0.108, 0.184, 0.078, 1.0),
+            haze_col=HAZE_URBAN_LIN,
+            haze_top=0.26,
+            noise_scale=0.20,
+            bump_strength=0.80,
+        )
+        make_periodic_ridge_mesh(
+            "Urban_Mid_Wooded_Ridge_Mesh",
+            W_SPAN,
+            y_front=74.0,
+            y_back=102.0,
+            z_bottom=-4.0,
+            height_fn=lambda ph, ty: (
+                24.8
+                + 2.4 * math.cos(ph * 1.0 - 0.7)
+                + 1.5 * math.sin(ph * 2.0 + 1.2)
+                + 0.9 * math.cos(ph * 4.0 + 0.5)
+                + (0.52 * math.sin(ph * 29.0 + 0.3) + 0.32 * math.cos(ph * 55.0)) * ty
+            ),
+            mat=mat_urban_mid_ridge,
+            nx=280,
+            ny=12,
+        )
+
+        # Soft distant 3D woodland tree crowns along the misty hill crest so top edge is 100% feathery organic foliage!
+        for i in range(16):
+            hx = -90.0 + (i + 0.42) * (W_SPAN / 16.0)
+            ph = (hx / W_SPAN) * 2.0 * math.pi
+            ridge_z = 21.5 + 2.8 * math.sin(ph + 0.5) + 1.6 * math.cos(ph * 2.0 - 0.8)
+            rel = "foliage/forest_vn_hill_grove.glb" if i % 2 == 0 else "foliage/kit_vn_riverbank_treeline_grove.glb"
+            sc = 1.06 + 0.20 * math.sin(i * 1.7)
             place_tiled_glb(
-                rel, x, y, z, W_SPAN, scale=sc, rot_z_deg=rz, haze=hz, haze_col=HAZE_URBAN_LIN,
-                tint_rgb=t_rgb, neutralize_sign=n_sign,
+                rel,
+                hx,
+                96.0 + (i % 3) * 4.0,
+                ridge_z,
+                W_SPAN,
+                scale=(sc * 1.24, sc, sc * 0.95),
+                rot_z_deg=(i * 53.0) % 360.0,
+                haze=0.32,
+                haze_col=HAZE_URBAN_LIN,
+                tint_rgb=FOLIAGE_TINTS[i % len(FOLIAGE_TINTS)],
             )
 
-        # 2. MIDGROUND URBAN / KCN / PORT ROW (Y = 38..60 m, Z_base = 5.5..7.0 m, crisp Saigon rooftops & shophouses)
+        # 2. MIDGROUND LOW-PROFILE VIETNAMESE ROOFTOP & KCN LAYER (Y = 42..66 m, max <=23m -> nestled organically under misty hills!)
+        # Zero giant flat-roofed skyscrapers; only authentic low/mid shophouses, tiled roofs, sawtooth factories & leafy clusters!
         urban_mg = [
-            ("buildings/kit_vn_belt3_cluster_urban.glb",           -78.0, 54.0, 6.0, (1.16, 1.16, 1.24),   4.0, 0.05, (1.02, 1.00, 0.95)),
-            ("buildings/kit_vn_bienhoa_terrace_3f_balcony.glb",    -56.0, 41.0, 6.2, (1.22, 1.22, 1.28),  10.0, 0.03, (1.03, 0.99, 0.94)),
-            ("buildings/kit_vn_bienhoa_shophouse_4f_cream.glb",    -44.0, 42.0, 6.0, (1.20, 1.20, 1.26),  -8.0, 0.03, (1.04, 1.00, 0.93)),
-            ("buildings/kit_vn_townhouse_a.glb",                   -32.0, 40.0, 6.4, (1.25, 1.25, 1.32),   8.0, 0.02, (1.02, 1.00, 0.96)),
-            ("buildings/kit_vn_townhouse_b.glb",                   -24.0, 41.0, 6.0, (1.22, 1.22, 1.28), -10.0, 0.02, (1.00, 1.00, 1.00)),
-            ("buildings/kit_vn_townhouse_c.glb",                   -15.0, 39.0, 7.2, (1.30, 1.30, 1.40),   6.0, 0.02, (1.04, 0.98, 0.92)),
-            ("buildings/kit_vn_townhouse_b.glb",                    -5.0, 40.0, 6.2, (1.18, 1.18, 1.24),  12.0, 0.03, (0.98, 0.99, 1.02)),
-            ("buildings/kit_vn_belt3_kcn_industrial_cluster.glb",   10.0, 56.0, 6.0, (1.15, 1.15, 1.24),  -5.0, 0.05, (1.00, 1.00, 1.00)),
-            ("buildings/kit_vn_kcn_factory_white_tall.glb",         25.0, 44.0, 6.0, (1.16, 1.16, 1.22),  -9.0, 0.04, (1.02, 1.01, 0.98)),
-            ("buildings/kit_vn_belt3_port_horizon.glb",             50.0, 52.0, 6.0, (1.14, 1.14, 1.22),   5.0, 0.05, (1.00, 1.00, 1.00)),
-            ("buildings/kit_vn_townhouse_a.glb",                    60.0, 39.0, 6.4, (1.24, 1.24, 1.30), -11.0, 0.02, (1.04, 0.99, 0.94)),
-            ("buildings/kit_vn_kcn_solar_factory_silos.glb",        75.0, 44.0, 6.2, (1.20, 1.20, 1.30),   8.0, 0.04, (1.00, 1.00, 1.00)),
-            ("buildings/kit_vn_bienhoa_shophouse_4f_cream.glb",     89.0, 41.0, 6.0, (1.14, 1.14, 1.20),  12.0, 0.03, (1.02, 0.99, 0.94)),
+            ("buildings/kit_vn_belt3_cluster_urban.glb",           -78.0, 56.0, 6.2, (1.12, 1.12, 1.08),   4.0, 0.14, (1.01, 0.99, 0.94)),
+            ("buildings/kit_vn_bienhoa_terrace_3f_balcony.glb",    -58.0, 44.0, 6.0, (1.16, 1.16, 1.14),  10.0, 0.08, (1.02, 0.98, 0.93)),
+            ("buildings/kit_vn_house_2f_thai_roof.glb",            -44.0, 43.0, 6.6, (1.28, 1.28, 1.28),  -8.0, 0.07, (1.04, 0.99, 0.92)),
+            ("buildings/kit_vn_townhouse_a.glb",                   -31.0, 42.0, 6.2, (1.18, 1.18, 1.15),   8.0, 0.07, (1.01, 0.99, 0.95)),
+            ("buildings/kit_vn_townhouse_b.glb",                   -22.0, 44.0, 6.0, (1.14, 1.14, 1.12), -10.0, 0.08, (0.99, 0.99, 0.98)),
+            ("buildings/kit_vn_house_2f_thai_roof.glb",            -11.0, 42.0, 6.8, (1.24, 1.24, 1.26),   6.0, 0.07, (1.03, 0.98, 0.91)),
+            ("buildings/kit_vn_belt3_kcn_industrial_cluster.glb",   12.0, 58.0, 6.2, (1.12, 1.12, 1.08),  -5.0, 0.14, (0.99, 0.99, 0.98)),
+            ("buildings/kit_vn_kcn_factory_white_tall.glb",         30.0, 48.0, 6.0, (1.10, 1.10, 1.06),  -9.0, 0.10, (0.98, 0.98, 0.96)),
+            ("buildings/kit_vn_belt3_port_horizon.glb",             50.0, 56.0, 6.2, (1.08, 1.08, 1.04),   5.0, 0.13, (0.99, 0.99, 0.97)),
+            ("buildings/kit_vn_townhouse_c.glb",                    62.0, 42.0, 6.6, (1.22, 1.22, 1.20), -11.0, 0.07, (1.03, 0.98, 0.93)),
+            ("buildings/kit_vn_kcn_solar_factory_silos.glb",        76.0, 48.0, 6.2, (1.10, 1.10, 1.08),   8.0, 0.11, (0.99, 0.99, 0.98)),
+            ("buildings/kit_vn_house_2f_thai_roof.glb",             89.0, 43.0, 6.4, (1.22, 1.22, 1.22),  12.0, 0.08, (1.02, 0.98, 0.92)),
         ]
         for rel, x, y, z, sc, rz, hz, t_rgb in urban_mg:
             place_tiled_glb(
                 rel, x, y, z, W_SPAN, scale=sc, rot_z_deg=rz, haze=hz, haze_col=HAZE_URBAN_LIN,
                 tint_rgb=t_rgb, neutralize_sign=True,
+            )
+
+        # Interlocking midground leafy woodland groves weaving organically BETWEEN low rooftops!
+        for i in range(10):
+            mx = -90.0 + (i + 0.50) * (W_SPAN / 10.0)
+            sc = 1.08 + 0.22 * math.cos(i * 1.9 + 0.4)
+            rel = "foliage/tree_vn_banyan_dense.glb" if i % 2 == 0 else "foliage/forest_vn_hill_grove.glb"
+            place_tiled_glb(
+                rel,
+                mx,
+                50.0 + (i % 3) * 3.0,
+                7.2 + (i % 2) * 1.8,
+                W_SPAN,
+                scale=(sc * 1.18, sc, sc * 1.06),
+                rot_z_deg=(i * 67.0 + 21.0) % 360.0,
+                haze=0.10,
+                haze_col=HAZE_URBAN_LIN,
+                tint_rgb=FOLIAGE_TINTS[(i + 2) % len(FOLIAGE_TINTS)],
             )
 
         # 3. SOLID OPAQUE HORIZON GROUND BACKING BEHIND MIDGROUND (Y = 66..74 m, Z = -2..16.8 m = 18.7% height)
