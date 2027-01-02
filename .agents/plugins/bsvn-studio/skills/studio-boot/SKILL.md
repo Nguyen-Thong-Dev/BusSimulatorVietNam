@@ -16,7 +16,7 @@ Use this runbook whenever opening a fresh conversation or resuming work on `C:\B
 1. **Confirm Workspace, Git State & Staging Hygiene:**
    - Verify commands run against `C:\BusSimulatorVietNam`.
    - Run `git -C C:\BusSimulatorVietNam status --short` and `git -C C:\BusSimulatorVietNam log -n 5 --oneline`.
-   - Check the SessionStart `STAGING_WARN` indicator (or `_staging/` size). If `_staging/` exceeds `800 MB`, suggest running `python tools/studio/cleanup_staging.py --dry-run` to prune approved archived captures (`staging_archived: true`).
+   - Review the live disk telemetry injected by `session_start.py` (`base_assets`, `ipa`, `pck`, `world_vn` GLBs/traffic/PBRs/VRAM, `foliage_ao`, `rt01` km, `staging`) and check the `STAGING_WARN` indicator. If `_staging/` exceeds `650 MB`, suggest running `python tools/studio/cleanup_staging.py --dry-run` to prune approved archived captures (`staging_archived: true`).
    - If the active workspace is not `C:\BusSimulatorVietNam`, remind the Founder to open it (`File -> Open Folder -> C:\BusSimulatorVietNam`) so `.agents/plugins/bsvn-studio/` and `AGENTS.md` auto-load.
 2. **Load Tier-1 Fast-Boot Context ONLY (3 Studio Docs + `AGENTS.md` if needed — `< 10 KB` target / `< 15 KB` cap):**
    - `C:\BusSimulatorVietNam\docs\studio\PROJECT_STATE.md` (active version, Base size vs `100/125/150 MB` Traffic Light, shipped baseline, open P2 summary, next milestone)
@@ -30,6 +30,6 @@ Use this runbook whenever opening a fresh conversation or resuming work on `C:\B
    - Design, art & historical archives -> `GDD.md`, `ART_BIBLE.md`, `STUDIO_CHARTER.md`, `docs/studio/DECISIONS/*`, `docs/studio/ARCHIVE/*`
    - For ANY `v0.2.x` real-world map km task, load skill `vietnam-map-production`.
 4. **Report Concise Readiness Brief (Vietnamese):**
-   - Branch, commit, version (`project.godot`), working tree status, Base mobile size vs Traffic Light (`GREEN`/`AMBER`/`RED`), and `_staging/` cleanup suggestion if `> 800 MB`.
+   - Branch, commit, version (`project.godot`), working tree status, Base mobile size & `.pck` vs Traffic Light (`GREEN`/`AMBER`/`RED`), live World VN asset/VRAM telemetry from `session_start.py`, and `_staging/` cleanup suggestion if `> 650 MB`.
    - Open `P0`/`P1` status from `PROJECT_STATE.md`.
    - Next priority milestone ready to execute `/plan`, `/grill-me`, or `/goal`.

@@ -2059,6 +2059,387 @@ def main() -> int:
         str(ep_errs_valid),
     )
 
+    # 5.9. Studio v2: session_start.py Live Telemetry & STAGING_WARN Sandbox Tests
+    def _write_minimal_glb(path: str, image_uris: list = None, with_color0: bool = False) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        attrs = {"POSITION": 0}
+        if with_color0:
+            attrs["COLOR_0"] = 1
+        gltf_obj = {
+            "asset": {"version": "2.0"},
+            "meshes": [{"primitives": [{"attributes": attrs}]}],
+        }
+        if image_uris:
+            gltf_obj["images"] = [{"uri": u} for u in image_uris]
+        jbytes = json.dumps(gltf_obj).encode("utf-8")
+        while len(jbytes) % 4 != 0:
+            jbytes += b" "
+        total_len = 12 + 8 + len(jbytes)
+        with open(path, "wb") as gf:
+            gf.write(struct.pack("<4sII", b"glTF", 2, total_len))
+            gf.write(struct.pack("<II", len(jbytes), 0x4E4F534A))
+            gf.write(jbytes)
+
+    with tempfile.TemporaryDirectory() as tmp_ss:
+        os.makedirs(os.path.join(tmp_ss, "assets", "world_vn", "buildings"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "assets", "world_vn", "foliage"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "assets", "world_vn", "textures"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "assets", "models", "traffic"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "tools", "blender", "world_vn"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "data", "routes", "rt01_saigon_dalat"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_ss, "_staging"), exist_ok=True)
+        open(os.path.join(tmp_ss, "project.godot"), "w", encoding="utf-8").write(
+            '[application]\nconfig/version="0.2.99"\n'
+        )
+        open(os.path.join(tmp_ss, "dlc_manifest.json"), "w", encoding="utf-8").write(
+            json.dumps({"packs": [{"id": "pack_rt01", "kind": "route", "bytes": 52428800}]})
+        )
+        open(os.path.join(tmp_ss, "tools", "blender", "world_vn", "asset_spec.json"), "w", encoding="utf-8").write(
+            json.dumps({"REV66_WORLD_TEX_VRAM_CAP_MB": 64.0})
+        )
+        open(
+            os.path.join(tmp_ss, "data", "routes", "rt01_saigon_dalat", "route_manifest.json"),
+            "w",
+            encoding="utf-8",
+        ).write(json.dumps({"total_length_m": 12340.0, "sectors": [{"connector_out": {"s_m": 12340.0}}]}))
+        _write_minimal_glb(os.path.join(tmp_ss, "assets", "world_vn", "buildings", "b1.glb"))
+        _write_minimal_glb(os.path.join(tmp_ss, "assets", "world_vn", "buildings", "b2.glb"))
+        _write_minimal_glb(os.path.join(tmp_ss, "assets", "world_vn", "foliage", "f1.glb"), with_color0=True)
+        _write_minimal_glb(os.path.join(tmp_ss, "assets", "world_vn", "foliage", "f2.glb"), with_color0=True)
+        _write_minimal_glb(os.path.join(tmp_ss, "assets", "models", "traffic", "t1.glb"))
+        _write_fake_png(os.path.join(tmp_ss, "assets", "world_vn", "textures", "t_a.png"), 1024, 1024, "ta")
+        _write_fake_png(os.path.join(tmp_ss, "assets", "world_vn", "textures", "t_b.png"), 1024, 1024, "tb")
+        open(os.path.join(tmp_ss, "_staging", "small.bin"), "wb").write(b"0" * (2 * 1024 * 1024))
+
+        env_ss = os.environ.copy()
+        env_ss["BSVN_REPO_ROOT"] = tmp_ss
+        proc_ss = subprocess.run(
+            [sys.executable, BOOT_PY],
+            input=json.dumps({"workspacePaths": [tmp_ss]}),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            env=env_ss,
+        )
+        ss_json = json.loads(proc_ss.stdout) if proc_ss.returncode == 0 and proc_ss.stdout.strip() else {}
+        ss_msg = ss_json.get("injectSteps", [{}])[0].get("systemMessage", {}).get("systemMessage", "")
+        check(
+            "SessionStart Live Telemetry (BSVN_REPO_ROOT): emits world_vn/pbr/foliage_ao/pck/staging & quiet <= 650MB",
+            proc_ss.returncode == 0
+            and "v0.2.99" in ss_msg
+            and "pck=50.0MB" in ss_msg
+            and "world_vn=4glb+1traffic" in ss_msg
+            and "2pbr (~2.7/64MB VRAM)" in ss_msg
+            and "foliage_ao=2/2" in ss_msg
+            and "staging=2MB" in ss_msg
+            and "STAGING_WARN" not in ss_msg,
+            ss_msg,
+        )
+
+        # Verify STAGING_WARN threshold constant (650 MB) and trigger behavior (> threshold vs <= threshold)
+        ss_spec = importlib.util.spec_from_file_location("bsvn_session_start_test", BOOT_PY)
+        ss_mod = importlib.util.module_from_spec(ss_spec)
+        ss_spec.loader.exec_module(ss_mod)
+        default_warn_mb = ss_mod.STAGING_WARN_MB
+        ss_mod.REPO_ROOT = tmp_ss
+        ss_mod.STAGING_WARN_MB = 1.0
+        warn_str = ss_mod._measure_staging_status()
+        ss_mod.STAGING_WARN_MB = 5.0
+        quiet_str = ss_mod._measure_staging_status()
+        check(
+            "SessionStart STAGING_WARN: default=650MB, warns when staging > threshold & quiet when <= threshold",
+            default_warn_mb == 650.0
+            and "STAGING_WARN=" in warn_str
+            and "cleanup_staging.py" in warn_str
+            and "STAGING_WARN" not in quiet_str,
+            f"default={default_warn_mb} warn={warn_str!r} quiet={quiet_str!r}",
+        )
+
+    # 5.10. Studio v2: Per-Sector & Adjacent-Pair VRAM Footprint Guard Sandbox Tests
+    with tempfile.TemporaryDirectory() as tmp_vram:
+        os.makedirs(os.path.join(tmp_vram, "data", "world_catalogs"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_vram, "data", "routes", "rt_test", "sectors"), exist_ok=True)
+        tex_root = os.path.join(tmp_vram, "assets", "world_vn", "textures")
+        bldg_root = os.path.join(tmp_vram, "assets", "world_vn", "buildings")
+        os.makedirs(tex_root, exist_ok=True)
+        os.makedirs(bldg_root, exist_ok=True)
+
+        # Each 2048x2048 PNG = 5.333332 MB VRAM (w*h*1.333333 / 1MiB)
+        cat_map = {}
+        for idx in range(14):
+            tname = f"tex_heavy_{idx:02d}.png"
+            _write_fake_png(os.path.join(tex_root, tname), 2048, 2048, f"vram_{idx}")
+            aid = f"kit_test_{idx:02d}"
+            grel = f"assets/world_vn/buildings/{aid}.glb"
+            _write_minimal_glb(os.path.join(tmp_vram, *grel.split("/")), image_uris=[f"../textures/{tname}"])
+            cat_map[aid] = f"res://{grel}"
+
+        open(os.path.join(tmp_vram, "data", "world_catalogs", "rt_test_world_vn.json"), "w", encoding="utf-8").write(
+            json.dumps({"schema_version": 1, "catalog_id": "rt_test", "asset_catalog": cat_map})
+        )
+        open(
+            os.path.join(tmp_vram, "data", "routes", "rt_test", "route_manifest.json"),
+            "w",
+            encoding="utf-8",
+        ).write(json.dumps({
+            "id": "rt_test",
+            "format_version": 2,
+            "sectors": [
+                {"id": "seg_a", "index": 0, "json_path": "res://data/routes/rt_test/sectors/seg_a.json"},
+                {"id": "seg_b", "index": 1, "json_path": "res://data/routes/rt_test/sectors/seg_b.json"},
+            ],
+        }))
+
+        def _write_vram_sectors(ids_a: list, ids_b: list) -> None:
+            for sid, ids in (("seg_a", ids_a), ("seg_b", ids_b)):
+                open(
+                    os.path.join(tmp_vram, "data", "routes", "rt_test", "sectors", f"{sid}.json"),
+                    "w",
+                    encoding="utf-8",
+                ).write(json.dumps({
+                    "sector_id": sid,
+                    "buildings": [{"asset_type": aid} for aid in ids],
+                }))
+
+        # PASS: seg_a=21.33MB (4 tex), seg_b=21.33MB (4 tex, 1 shared -> pair=37.33MB)
+        _write_vram_sectors(
+            [f"kit_test_{i:02d}" for i in range(0, 4)],
+            [f"kit_test_{i:02d}" for i in range(3, 7)],
+        )
+        ve_ok, vw_ok = [], []
+        vr_ok = sa.check_sector_vram_footprints(tmp_vram, ve_ok, vw_ok)
+        check(
+            "Sector VRAM Guard: PASS when sectors <= 44MB & pair <= 48MB (0 errs, 0 warns)",
+            len(ve_ok) == 0
+            and len(vw_ok) == 0
+            and abs(vr_ok["max_sector_mb"] - 21.33) < 0.05
+            and abs(vr_ok["max_pair_mb"] - 37.33) < 0.05,
+            f"errs={ve_ok} warns={vw_ok} res={vr_ok}",
+        )
+
+        # WARN: seg_a=48.00MB (9 tex > 44, <= 50), seg_b adds 1 tex -> pair=53.33MB (> 48, <= 54)
+        _write_vram_sectors(
+            [f"kit_test_{i:02d}" for i in range(0, 9)],
+            ["kit_test_00", "kit_test_09"],
+        )
+        ve_warn, vw_warn = [], []
+        vr_warn = sa.check_sector_vram_footprints(tmp_vram, ve_warn, vw_warn)
+        check(
+            "Sector VRAM Guard: WARN > 44/48MB with Top culprits (0 hard errors)",
+            len(ve_warn) == 0
+            and len(vw_warn) == 2
+            and all("[SECTOR_VRAM]" in w and "Top culprits:" in w for w in vw_warn)
+            and vr_warn["sectors"][0]["status"] == "WARN"
+            and vr_warn["pairs"][0]["status"] == "WARN",
+            f"errs={ve_warn} warns={vw_warn}",
+        )
+
+        # HARD FAIL: seg_a=53.33MB (10 tex > 50), seg_b adds 1 tex -> pair=58.67MB (> 54)
+        _write_vram_sectors(
+            [f"kit_test_{i:02d}" for i in range(0, 10)],
+            ["kit_test_00", "kit_test_10"],
+        )
+        ve_fail, vw_fail = [], []
+        vr_fail = sa.check_sector_vram_footprints(tmp_vram, ve_fail, vw_fail)
+        check(
+            "Sector VRAM Guard: HARD FAIL > 50/54MB with Top culprits",
+            len(ve_fail) == 2
+            and all("[SECTOR_VRAM]" in e and "HARD FAIL" in e and "Top culprits:" in e for e in ve_fail)
+            and vr_fail["sectors"][0]["status"] == "FAIL"
+            and vr_fail["pairs"][0]["status"] == "FAIL",
+            f"errs={ve_fail} warns={vw_fail}",
+        )
+
+    # 5.11. Studio v2: 2-Layer Zero-Drift CI Lock Sandbox Tests
+    with tempfile.TemporaryDirectory() as tmp_zd:
+        p_agents = os.path.join(tmp_zd, ".agents", "plugins", "bsvn-studio", "agents")
+        p_skills = os.path.join(tmp_zd, ".agents", "plugins", "bsvn-studio", "skills", "demo-skill")
+        os.makedirs(p_agents, exist_ok=True)
+        os.makedirs(p_skills, exist_ok=True)
+
+        # Layer 1 PASS: clean plugin files with architectural specs only
+        open(os.path.join(p_agents, "clean.md"), "w", encoding="utf-8").write(
+            "# Clean Agent\n- Maintain 7 Base Traffic GLBs, 1024 terrain PBRs, 2048 foliage atlas, 1280x720 QA.\n"
+            "- GDScript <= 500/800 lines; 100% of foliage GLBs bake Vertex AO; 100% of ShaderPrewarmer entries.\n"
+        )
+        open(os.path.join(p_skills, "SKILL.md"), "w", encoding="utf-8").write(
+            "# Clean Skill\n- Defer live GLB/PBR/VRAM/pck metrics to session_start.py.\n"
+        )
+        zd_l1_ok = []
+        sa.check_zero_drift_plugin(tmp_zd, zd_l1_ok)
+        check("Zero-Drift Layer 1 (Plugin): PASS clean plugin rules with architectural specs", len(zd_l1_ok) == 0, str(zd_l1_ok))
+
+        # Layer 1 FAIL: hardcoded dynamic GLB/PBR/foliage AO/ShaderPrewarmer/pck MB literals
+        open(os.path.join(p_agents, "drifted.md"), "w", encoding="utf-8").write(
+            "# Drifted Agent\n"
+            "- Pool has `254` World VN GLBs and `81` PBRs.\n"
+            "- Bake `35/35` foliage AO and verify ShaderPrewarmer `86/86`.\n"
+            "- Ship `pack_rt01_saigon_dalat.pck` at `84.74 MB`.\n"
+        )
+        zd_l1_bad = []
+        sa.check_zero_drift_plugin(tmp_zd, zd_l1_bad)
+        check(
+            "Zero-Drift Layer 1 (Plugin): FAIL hardcoded GLB/PBR/foliage AO/ShaderPrewarmer/.pck MB ([ZERO_DRIFT_PLUGIN])",
+            len(zd_l1_bad) >= 5 and all("[ZERO_DRIFT_PLUGIN]" in e for e in zd_l1_bad),
+            str(zd_l1_bad),
+        )
+
+        # Layer 2: Live Docs Cross-Check vs disk truth + historical v0.2.24..v0.2.27 exemptions
+        os.makedirs(os.path.join(tmp_zd, "assets", "world_vn", "buildings"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_zd, "assets", "world_vn", "foliage"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_zd, "assets", "world_vn", "textures"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_zd, "tools", "blender", "world_vn"), exist_ok=True)
+        os.makedirs(os.path.join(tmp_zd, "docs", "studio", "contracts"), exist_ok=True)
+        open(os.path.join(tmp_zd, "project.godot"), "w", encoding="utf-8").write('[application]\nconfig/version="0.2.28"\n')
+        for i in range(120):
+            _write_minimal_glb(os.path.join(tmp_zd, "assets", "world_vn", "buildings", f"b_{i:03d}.glb"))
+        for i in range(20):
+            _write_minimal_glb(os.path.join(tmp_zd, "assets", "world_vn", "foliage", f"f_{i:02d}.glb"), with_color0=True)
+        for i in range(55):
+            _write_fake_png(os.path.join(tmp_zd, "assets", "world_vn", "textures", f"t_{i:02d}.png"), 256, 256, f"zd_{i}")
+        open(os.path.join(tmp_zd, "dlc_manifest.json"), "w", encoding="utf-8").write(
+            json.dumps({"packs": [{"id": "pack_rt01_saigon_dalat", "kind": "route", "bytes": 88854632}]})
+        )
+        open(os.path.join(tmp_zd, "tools", "blender", "world_vn", "asset_spec.json"), "w", encoding="utf-8").write(
+            json.dumps({"REV66_WORLD_TEX_VRAM_CAP_MB": 64.0})
+        )
+
+        # Layer 2 PASS: live sections match (140 GLBs, 55 PBRs, 20/20 foliage, 84.74 MB, <= 64 MB)
+        # while historical v0.2.24..v0.2.27 rows & Shipped Baseline lines carry older numbers -> 0 errors!
+        open(os.path.join(tmp_zd, "docs", "studio", "PROJECT_STATE.md"), "w", encoding="utf-8").write(
+            "# Project State\n"
+            "- **Active Version:** `0.2.28`\n"
+            "- **Latest Completed (`v0.2.28`):** `140` World VN GLBs, `55` PBRs (`47.25 <= 64 MB` VRAM), `.pck 84.74 MB`.\n"
+            "- **Shipped Baseline (`v0.1.0 - v0.2.27`):** historical `244` World VN GLBs, `.pck 76.53 MB` in `ARCHIVE/`.\n"
+        )
+        open(os.path.join(tmp_zd, "docs", "studio", "MAP_PRODUCTION_STANDARD.md"), "w", encoding="utf-8").write(
+            "# Map Standard\n"
+            "- Pool: `140` World VN + `7` Base Traffic + `55` PBRs (`47.25 <= 64 MB` VRAM / `37.68 <= 64 MB` disk). All `20/20` foliage GLBs.\n"
+            "| **`seg_04` Km 03 (`v0.2.24` B50)** | 2 km | `32/32` foliage AO, `.pck 74.50 MB` | DONE | x |\n"
+            "| **`BSVN-045` (`v0.2.25` B51)** | 13 km | `+4` GLBs (`244`), `.pck 76.53 MB` | DONE | x |\n"
+            "| **`BSVN-046` (`v0.2.27` B53)** | 17 km | `248` World VN GLBs, `33/33` foliage AO, `.pck 79.33 MB` | DONE | x |\n"
+            "| **`seg_05` (`v0.2.28` B54)** | 24 km | `+6` GLBs (`140`), `.pck 84.74 MB` | DONE | x |\n"
+        )
+        open(os.path.join(tmp_zd, "docs", "studio", "contracts", "dlc_store.md"), "w", encoding="utf-8").write(
+            "# DLC Contract\n> **Active Version:** `0.2.28`\n"
+            "- Coupling: `<= 64 MB` World VN PBR VRAM and `<= 64 MB` World VN disk pool.\n"
+            "- Current `v0.2.28` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`84.74 MB`** (`140` World VN GLBs + `55` PBRs).\n"
+        )
+        zd_l2_ok = []
+        sa.check_zero_drift_docs(tmp_zd, zd_l2_ok, project_version="0.2.28")
+        check(
+            "Zero-Drift Layer 2 (Live Docs): PASS synced live docs & exempt historical v0.2.24..v0.2.27 rows",
+            len(zd_l2_ok) == 0,
+            str(zd_l2_ok),
+        )
+
+        # Layer 2 FAIL: stale GLB, PBR, foliage ratio, pck MB, Active Version, and pool cap in live lines
+        open(os.path.join(tmp_zd, "docs", "studio", "MAP_PRODUCTION_STANDARD.md"), "w", encoding="utf-8").write(
+            "# Map Standard\n"
+            "- Pool: `140` World VN + `7` Base Traffic + `55` PBRs (`47.25 <= 48 MB` VRAM). All `18/18` foliage GLBs.\n"
+        )
+        open(os.path.join(tmp_zd, "docs", "studio", "contracts", "dlc_store.md"), "w", encoding="utf-8").write(
+            "# DLC Contract\n> **Active Version:** `0.2.26`\n"
+            "- Coupling: `<= 48 MB` World VN PBR VRAM.\n"
+            "- Current `v0.2.25` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`76.53 MB`** (`244` World VN GLBs + `76` PBRs).\n"
+        )
+        zd_l2_bad = []
+        sa.check_zero_drift_docs(tmp_zd, zd_l2_bad, project_version="0.2.28")
+        check(
+            "Zero-Drift Layer 2 (Live Docs): FAIL stale Active Version, GLB, PBR, foliage, .pck MB & pool cap ([ZERO_DRIFT_DOC])",
+            len(zd_l2_bad) >= 6
+            and all("[ZERO_DRIFT_DOC]" in e for e in zd_l2_bad)
+            and any("0.2.26" in e for e in zd_l2_bad)
+            and any("244" in e for e in zd_l2_bad)
+            and any("76" in e for e in zd_l2_bad)
+            and any("76.53" in e for e in zd_l2_bad)
+            and any("18/18" in e for e in zd_l2_bad)
+            and any("<= 48 MB" in e for e in zd_l2_bad),
+            str(zd_l2_bad),
+        )
+
+    # 5.12. Studio v2: JSON Localization Parity Sandbox Tests (data/locales/{vi,en}.json)
+    with tempfile.TemporaryDirectory() as tmp_i18n:
+        def _seed_json_locales(
+            vi_map: dict,
+            en_map: dict,
+            vi_tips: list,
+            en_tips: list,
+            loc_lines: int = 20,
+        ) -> str:
+            os.makedirs(os.path.join(tmp_i18n, "core"), exist_ok=True)
+            os.makedirs(os.path.join(tmp_i18n, "data", "locales"), exist_ok=True)
+            loc_p = os.path.join(tmp_i18n, "core", "Localization.gd")
+            open(loc_p, "w", encoding="utf-8").write("extends Node\n" + "# loader\n" * max(0, loc_lines - 1))
+            open(os.path.join(tmp_i18n, "data", "locales", "vi.json"), "w", encoding="utf-8").write(
+                json.dumps({"schema_version": 1, "lang": "vi", "strings": vi_map, "loading_tips": vi_tips}, ensure_ascii=False)
+            )
+            open(os.path.join(tmp_i18n, "data", "locales", "en.json"), "w", encoding="utf-8").write(
+                json.dumps({"schema_version": 1, "lang": "en", "strings": en_map, "loading_tips": en_tips}, ensure_ascii=False)
+            )
+            return loc_p
+
+        base_vi = {f"k_{i:03d}": f"Chuỗi {i}" for i in range(405)}
+        base_en = {f"k_{i:03d}": f"String {i}" for i in range(405)}
+        base_tips_vi = [f"Mẹo {i}" for i in range(4)]
+        base_tips_en = [f"Tip {i}" for i in range(4)]
+
+        loc_p = _seed_json_locales(base_vi, base_en, base_tips_vi, base_tips_en)
+        i_errs_ok = []
+        kc_ok, tc_ok = sa._check_localization_parity(loc_p, i_errs_ok)
+        check(
+            "JSON Localization Parity: PASS valid Thin Loader + 405 VI/EN keys + 4 tips",
+            len(i_errs_ok) == 0 and kc_ok == 405 and tc_ok == 4,
+            f"errs={i_errs_ok} kc={kc_ok} tc={tc_ok}",
+        )
+
+        # Missing key in en.json
+        miss_en = dict(base_en)
+        miss_en.pop("k_010")
+        _seed_json_locales(base_vi, miss_en, base_tips_vi, base_tips_en)
+        i_errs_miss = []
+        sa._check_localization_parity(loc_p, i_errs_miss)
+        check(
+            "JSON Localization Parity: FAIL missing key in en.json ([I18N])",
+            any("[I18N]" in e and "k_010" in e for e in i_errs_miss),
+            str(i_errs_miss),
+        )
+
+        # Empty value in vi.json
+        empty_vi = dict(base_vi)
+        empty_vi["k_020"] = "   "
+        _seed_json_locales(empty_vi, base_en, base_tips_vi, base_tips_en)
+        i_errs_empty = []
+        sa._check_localization_parity(loc_p, i_errs_empty)
+        check(
+            "JSON Localization Parity: FAIL empty value in vi.json ([I18N])",
+            any("[I18N]" in e and "k_020" in e for e in i_errs_empty),
+            str(i_errs_empty),
+        )
+
+        # Loading tips mismatch
+        _seed_json_locales(base_vi, base_en, base_tips_vi, base_tips_en[:2])
+        i_errs_tips = []
+        sa._check_localization_parity(loc_p, i_errs_tips)
+        check(
+            "JSON Localization Parity: FAIL loading_tips count mismatch ([I18N])",
+            any("[I18N]" in e and "Loading tips" in e for e in i_errs_tips),
+            str(i_errs_tips),
+        )
+
+        # Emoji in en.json + bloated Localization.gd >= 400 L
+        emoji_en = dict(base_en)
+        emoji_en["k_030"] = "Bus \U0001F68C ready"
+        _seed_json_locales(base_vi, emoji_en, base_tips_vi, base_tips_en, loc_lines=410)
+        i_errs_emoji = []
+        sa._check_localization_parity(loc_p, i_errs_emoji)
+        check(
+            "JSON Localization Parity: FAIL emoji glyph in en.json & bloated Localization.gd >= 400L",
+            any("[I18N]" in e and "emoji" in e.lower() for e in i_errs_emoji)
+            and any("[I18N]" in e and "410 lines" in e for e in i_errs_emoji),
+            str(i_errs_emoji),
+        )
+
     # 6. Wrapper fail-fast check (missing -GodotArgs -> exit 2 in < 3s; Windows PowerShell host)
     if shutil.which("powershell"):
         p_fail = subprocess.run(

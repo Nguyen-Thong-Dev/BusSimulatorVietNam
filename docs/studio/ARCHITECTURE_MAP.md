@@ -11,7 +11,7 @@
 C:\BusSimulatorVietNam\
 |-- AGENTS.md / ROADMAP.md             # Studio rules & living master roadmap
 |-- project.godot / export_presets.cfg # Godot 4.7.2 Forward Mobile (Aniso 8x, 7 globals; excludes rt01 DLC into .pck)
-|-- apps.json / dlc_manifest.json      # SideStore feed & Mobile-Only .pck manifest (pack_rt01 84.74 MB 24.58 km)
+|-- apps.json / dlc_manifest.json      # SideStore feed & Mobile-Only .pck manifest (pack_rt01 81.74 MB 24.58 km)
 |-- _staging/                          # Gitignored + .gdignore local archive (tools/studio/cleanup_staging.py)
 |
 |-- core/                              # Autoloads & platform services (eng-platform-devops)
@@ -19,7 +19,7 @@ C:\BusSimulatorVietNam\
 |   |-- DataCatalog.gd (113 L)         # Thin Facade -> core/registry/{BusRegistry,RouteRegistry,ContentRegistry}
 |   |-- ProfileState.gd                # SAVE_VERSION=3 -> ProfileSerializer, ProfileShaderCache
 |   |-- DLCManager.gd (312 L)          # Thin Facade -> core/dlc/{DlcManifestLoader,DlcVerifier,DlcPackMounter,DlcDownloader}
-|   |-- Localization.gd                # VI/EN lookup (450 keys + 8 tips, 100% parity)
+|   |-- Localization.gd (155 L)        # Thin Loader -> data/locales/{vi,en}.json (450 keys + 8 tips, 100% parity)
 |   |-- UISfx.gd / MenuBgm.gd          # Global UI/horn-preview SFX + 3-track Menu BGM (0 leaks)
 |   `-- store/                         # [Stage B v1.0+] StoreService (StoreKit 2 / Play Billing)
 |
@@ -62,9 +62,9 @@ C:\BusSimulatorVietNam\
 |   |-- MainMenu.tscn/.gd (362 L)      # Thin Facade -> ui/menu/* (TopBar DLC, Studio Hangar IBL Garage, MenuBgm)
 |   `-- Main.tscn/.gd (358 L)          # Thin Facade (<= 400 L lock) -> scenes/main/{MainRescueAndTrip,MainWorldSession,MainModalCoordinator}
 |
-|-- shaders/ | data/ | assets/         # Base 47.22 MB GREEN (3 HDRI .exr, 3 terrain PBRs, 7 LOD0 Traffic GLBs) + 84.74 MB pack_rt01.pck
+|-- shaders/ | data/ | assets/         # Base 47.22 MB GREEN (3 HDRI .exr, 3 terrain PBRs, 7 LOD0 Traffic GLBs) + 81.74 MB pack_rt01.pck
 |-- tests/                             # smoke/ (1), domains/ (37), audit/ (5) -> 43 CI suites
-|-- tools/                             # Active vs Legacy tooling index -> tools/README.md (+ tools/studio/cleanup_staging.py)
+|-- tools/                             # Python Thin Facades (ci/audit/, world_vn/asset_spec.json) + _archive/ (122 legacy) -> tools/README.md
 `-- docs/studio/                       # 2-Tier Living Context + ARCHIVE/ + contracts/ + MAP_PRODUCTION_STANDARD.md + blueprints/
 ```
 
@@ -74,4 +74,4 @@ C:\BusSimulatorVietNam\
 - **Thin Facades (`0` Monoliths):** All `15` entry scripts `< 400 L` (`Main.gd = 358 <= 400 L`), `101` submodules `<= 500 L` soft / `<= 800 L` hard (`static_audit.py`).
 - **Content Registry (`core/registry/*`, `data/world_catalogs/*`):** Data-driven buses, routes, `base_props.json` + DLC `rtXX_world_vn.json`, auto-reloaded on `DLC_MOUNTED`.
 - **Tooling & Staging:** See `tools/README.md` (active reusable libs vs per-sector vs legacy one-offs) and `tools/studio/cleanup_staging.py`.
-- **Test Tiering & Sharding (`tools/ci/run_tests.py`):** `--tier smoke|changed|domains|all` + `--shard <idx>/<total>` across `43` Godot suites (`108/108` Guards, `49/49` Kit).
+- **Test Tiering & Sharding (`tools/ci/run_tests.py`):** `--tier smoke|changed|domains|all` + `--shard <idx>/<total>` across `43` Godot suites (`122/122` Guards, `54/54` Kit).

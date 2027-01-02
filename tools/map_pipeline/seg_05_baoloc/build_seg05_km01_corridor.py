@@ -39,7 +39,7 @@ S_BRIDGE_START, S_BRIDGE_END = 23930.0, 23972.0
 S_SPAWN_BAOLOC_FOOT_M, S_LTP_JCT_M, S_REST_M, S_GATEWAY_M, S_PASS_START_M = 24040.0, 24065.0, 24115.0, 24230.0, 24250.0
 W_QL20, W_PASS_BASE, W_PASS_BEND = 13.0, 10.6, 11.6
 Y_START, Y_VALLEY_FLOOR, Y_FUEL, Y_BRIDGE, Y_REST, Y_CLIMB_START, Y_END = 235.50, 226.00, 226.80, 228.50, 229.80, 231.50, 254.00
-LAT_FUEL_LANE, LAT_FUEL_HERO, LAT_REST_LANE, LAT_REST_HERO = -19.50, -24.80, +17.50, +31.00
+LAT_FUEL_LANE, LAT_FUEL_HERO, LAT_REST_LANE, LAT_REST_HERO = -19.50, -20.70, +17.50, +31.00
 
 CURVE_SPECS: tuple[tuple[str, float, float, float, float, float, float], ...] = (
     ("Damri_Gentle_CCW", 23035.0, 23215.0, 38.0,  +8.0, 0.0, 0.0),
@@ -225,7 +225,7 @@ def build_s05_km01_network(cor: CorridorFrame, meta: dict[str, Any]) -> dict[str
     fx_f, _, fz_f, _, _, frx_f, frz_f = cor.frame_at(S_FUEL_M); fuel_yaw = round(cor.yaw_at(S_FUEL_M), 4)
     fuel_lane_pos = [r2(fx_f + frx_f * LAT_FUEL_LANE), r2(Y_FUEL), r2(fz_f + frz_f * LAT_FUEL_LANE)]
     fuel_hero_pos = [r2(fx_f + frx_f * LAT_FUEL_HERO), r2(Y_FUEL), r2(fz_f + frz_f * LAT_FUEL_HERO)]
-    fuel_hero_yaw = round(wrap_pi(fuel_yaw + math.pi * 0.5), 4)
+    fuel_hero_yaw = round(wrap_pi(fuel_yaw - math.pi * 0.5), 4)
 
     rx_r, _, rz_r, _, _, rrx_r, rrz_r = cor.frame_at(S_REST_M); rest_yaw = round(cor.yaw_at(S_REST_M), 4)
     rest_lane_pos = [r2(rx_r + rrx_r * LAT_REST_LANE), r2(Y_REST), r2(rz_r + rrz_r * LAT_REST_LANE)]
@@ -368,11 +368,11 @@ def build_s05_heroes_and_river_scene(cor: CorridorFrame, net: dict[str, Any], ro
     gpx, gpy, gpz = net["gateway_pos"]; g_yaw = net["gateway_yaw"]
 
     heroes = [
-        {"id": "hero_damri_fuel_station_01", "asset": "hero_madagui_fuel_station", "asset_type": "hero_madagui_fuel_station", "pos": [r2(fpx), r2(fpy), r2(fpz)], "yaw_rad": f_yaw, "s_m": S_FUEL_M, "lateral_m": LAT_FUEL_HERO, "belt": 1, "pad_radius_m": 0.0, "km_tag": "km01"},
+        {"id": "hero_damri_fuel_station_01", "asset": "hero_kiem_tan_fuel_station", "asset_type": "hero_kiem_tan_fuel_station", "pos": [r2(fpx), r2(fpy), r2(fpz)], "yaw_rad": f_yaw, "s_m": S_FUEL_M, "lateral_m": LAT_FUEL_HERO, "belt": 1, "pad_radius_m": 0.0, "km_tag": "km01"},
         {"id": "hero_baoloc_foot_rest_station_01", "asset": "hero_baoloc_foot_rest_station", "asset_type": "hero_baoloc_foot_rest_station", "pos": [r2(rpx), r2(rpy), r2(rpz)], "yaw_rad": r_yaw, "s_m": S_REST_M, "lateral_m": LAT_REST_HERO, "belt": 1, "pad_radius_m": 0.0, "km_tag": "km01"},
         {"id": "hero_baoloc_foot_gateway_gantry_01", "asset": "hero_baoloc_foot_gateway_gantry", "asset_type": "hero_baoloc_foot_gateway_gantry", "pos": [r2(gpx), r2(gpy), r2(gpz)], "yaw_rad": g_yaw, "s_m": S_GATEWAY_M, "lateral_m": 0.0, "belt": 1, "pad_radius_m": 0.0, "km_tag": "km01"},
     ]
-    hero_obbs = [obb_corners_xz(fpx, fpz, 23.4, 15.0, f_yaw), obb_corners_xz(rpx, rpz, 26.4, 11.4, r_yaw), obb_corners_xz(gpx, gpz, 18.2, 2.4, g_yaw)]
+    hero_obbs = [obb_corners_xz(fpx, fpz, 18.4, 13.4, f_yaw), obb_corners_xz(rpx, rpz, 26.4, 11.4, r_yaw), obb_corners_xz(gpx, gpz, 18.2, 2.4, g_yaw)]
 
     water_props: list[dict[str, Any]] = []
     for side_s in (-1.0, 1.0):

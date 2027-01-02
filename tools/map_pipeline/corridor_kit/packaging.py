@@ -18,6 +18,7 @@ import unicodedata
 
 from .clearance import RoadClearanceIndex, min_edge_turn_radius
 from .geometry import CorridorFrame, clamp
+from .json_format import write_compact_route_json
 from .scenery import make_verge_clutter_config, verify_qcvn_traffic_lights
 
 try:
@@ -389,16 +390,7 @@ def validate_sector_payload(
 
 
 def _atomic_write_json(path: str, payload: dict[str, Any]) -> None:
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp_path = f"{path}.tmp.{os.getpid()}"
-    try:
-        with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-            f.flush()
-        os.replace(tmp_path, path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+    write_compact_route_json(path, payload)
 
 
 def sync_route_manifests(

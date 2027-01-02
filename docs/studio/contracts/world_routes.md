@@ -1,6 +1,6 @@
 # Contract 3 — World Streaming, Pre-Baked Routes, World PBR Shaders & Traffic Hooks
 
-> **Active Version:** `0.2.24` (`ADR-0008 Rev 6.6`) | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
+> **Active Version:** `0.2.28` (`ADR-0008 Rev 6.6`) | **Owners:** `eng-world-traffic`, `ld-route-designer`, `art-blender-lead`
 > **Historical Sections 5-9 (`v0.2.2 - v0.2.14`):** Archived in `docs/studio/ARCHIVE/CONTRACT_WORLD_ROUTES_v0.2.2_v0.2.14.md` per `ADR-0007`.
 
 ---
@@ -141,4 +141,12 @@ Every route JSON (e.g. `res://data/routes/rt00_test_corridor.json`) conforms to:
   - Four new Belt 2-3 depth strip GLBs (`~240-390` tris each, `SHADOW_OFF`, `VISUAL_LAYER_WORLD_DETAIL` mirror-culled): `kit_vn_belt3_urban_horizon_strip` (`VIS 640 m`), `kit_vn_belt3_kcn_horizon_strip` (`VIS 660 m`), `kit_vn_belt2_town_roofline_strip` (`VIS 580 m`), and `forest_vn_belt3_canopy_strip` (`VIS 660 m`, `meshes/generate_lods=false`, `100%` foliage `COLOR_0` AO -> `248` World VN GLBs).
   - `SectorAssetBatcher.gd` (`<= 500` L): `VIS_RANGE_BUILDINGS_M = 308.0` (up from `265.0`), `VIS_RANGE_TALL_ASSET_M = 290.0` (up from `250.0`), `85.0 m` micro-prop vis range (`tree_planter_curb`, `prop_vn_sidewalk_clutter_pots`), preserving `<= 305 DC / <= 335k Prims / <= 260 MB soft (300 MB hard)` Vulkan budgets.
   - `EnvSkyPresets.gd`: Day atmospheric depth fog (`fog_density = 0.00046`, `fog_aerial_perspective = 0.56`); Sunset (`0.00044`, `0.56`).
-  - Soft organic `vn_horizon_25d_albedo.png` (no sharp boxy tower cutouts) + lowered `HorizonFarRing360` (`135-175 m`), `AUTO_RIBBON_HEIGHT_M = 68.0`, softer `vn_horizon_25d.gdshader` edge/ground dissolve, and gentle outer DEM peripheral berms (`+5..14 m` strictly outside `|lat| >= 125 m`).
+  - **Soft organic `vn_horizon_25d_albedo.png` (no sharp boxy tower cutouts) + lowered `HorizonFarRing360` (`135-175 m`), `AUTO_RIBBON_HEIGHT_M = 68.0`, softer `vn_horizon_25d.gdshader` edge/ground dissolve, and gentle outer DEM peripheral berms (`+5..14 m` strictly outside `|lat| >= 125 m`).**
+
+---
+
+## 15. `v0.2.28` (`seg_05+`) World VN `64.00 MB` Pool Ceiling & Biome-Scoped Per-Sector VRAM Discipline (`Studio v2`)
+- **Expanded World VN PBR & Disk Pool (`<= 64.00 MB` from `seg_05+`):** Starting from `seg_05_deo_baoloc` onward, `tools/blender/world_vn/asset_spec.json` (`verify_world_vn_assets.py`) raises `REV66_WORLD_TEX_VRAM_CAP_MB` and `REV66_WORLD_DISK_CAP_MB` from `48.00 MB` to **`64.00 MB`** to accommodate biome-specific PBRs across Đèo Bảo Lộc (`seg_05`), Đồi chè & TP. Bảo Lộc (`seg_06`), Di Linh (`seg_07`), Đèo Prenn (`seg_08`), and TP. Đà Lạt (`seg_09`).
+- **Unchanged Live Vulkan Ceilings (`core/GameConstants.gd`):** Because `SectorStreamer` loads sectors independently rather than mounting the entire World VN texture pool simultaneously, runtime Forward Mobile Vulkan ceilings remain strictly locked (`<= 305` med DC, `<= 335k` med Prims, `<= 260 MB` soft / `<= 300 MB` hard VRAM, Base `< 100 MB GREEN`).
+- **Biome-Scoped Texture Rule & Automated Per-Sector VRAM Guard:** Every sector (`seg_05..seg_09`) MUST reference only textures matching its regional biome (avoiding legacy Saigon/Biên Hòa `vn_facades_*`/`vn_km02..05_*` atlases on highland passes — e.g. `seg_05_deo_baoloc` trimmed `43.17 -> 25.08 MB` static / `27.92 MB` baked). Both `tools/ci/audit/sector_vram_guard.py` (`static_audit.py`) and `tools/pipeline/bake_route_cache.gd` (`[BAKE_VRAM]`) enforce **`WARN > 44 MB` / `FAIL > 50 MB`** per sector and **`WARN > 48 MB` / `FAIL > 54 MB`** per adjacent sector pair (`seg_i + seg_{i+1}`), reporting top texture-pulling culprits whenever a threshold is exceeded.
+- **Compact-Per-Entry Sector & Manifest JSON (`corridor_kit/json_format.py`):** All `rt01` sector JSONs (`seg_01..seg_05`) and `route_manifest.json` use deterministic `compact-per-entry` formatting (1 entry per line for buildings/props/foliage/control_points) for readable git diffs and smaller Mobile-Only `.pck` payloads.

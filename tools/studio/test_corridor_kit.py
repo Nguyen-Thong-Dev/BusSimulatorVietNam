@@ -1097,8 +1097,99 @@ def test_asset_bounds_module() -> None:
     )
 
 
+def test_json_format_module() -> None:
+    print("[8/8] Testing corridor_kit.json_format (deterministic compact route/sector JSON) ...")
+    from corridor_kit.json_format import dump_compact_route_json, write_compact_route_json
+
+    sample = {
+        "sector_id": "seg_05_deo_baoloc",
+        "display_name": "TT. Đạ M'ri -> Cầu Đạ M'Rê -> Chân Đèo Bảo Lộc",
+        "total_length_m": 1660.0,
+        "origin_gps": {"lat": 11.425, "lon": 107.705},
+        "zones": {
+            "tt_damri": {"label_vi": "TT. Đạ M'ri (QL.20)", "label_en": "Da M'ri Town", "s_m": 23260.0},
+            "deo_baoloc_foot": {"label_vi": "Chân Đèo Bảo Lộc", "label_en": "Bao Loc Pass Foot", "s_m": 24040.0},
+        },
+        "buildings": [
+            {"asset_type": "kit_vn_townhouse_a", "pos": [12.5, 220.0, -100.0], "yaw_rad": 0.0, "tint_rgb": [0.95, 0.94, 0.92]},
+            {"asset_type": "kit_vn_baoloc_wet_basalt_cliff", "pos": [-28.0, 232.0, -450.0], "yaw_rad": -1.2},
+        ],
+        "props": [
+            {"asset_type": "prop_vn_lamp_single_curved", "pos": [8.2, 220.0, -120.0], "yaw_rad": 0.0},
+        ],
+        "survey_evidence": {
+            "km01": {
+                "blueprint_path": "docs/studio/blueprints/seg_05_km01_streetview_blueprint.md",
+                "streetview_sha256_samples": [
+                    {"file": "s01_v0.png", "sha256": "a" * 64, "flank": "left"},
+                    {"file": "s01_v1.png", "sha256": "b" * 64, "flank": "right"},
+                ],
+            }
+        },
+        "empty_list": [],
+        "empty_dict": {},
+    }
+
+    txt1 = dump_compact_route_json(sample)
+    txt2 = dump_compact_route_json(sample)
+    check(
+        "dump_compact_route_json is deterministic with LF trailing newline & unescaped Vietnamese UTF-8",
+        txt1 == txt2
+        and txt1.endswith("\n")
+        and "\r\n" not in txt1
+        and "TT. Đạ M'ri -> Cầu Đạ M'Rê -> Chân Đèo Bảo Lộc" in txt1
+        and "\\u" not in txt1,
+        f"len={len(txt1)}",
+    )
+    check(
+        "dump_compact_route_json round-trips identically through json.loads",
+        json.loads(txt1) == sample,
+    )
+
+    lines = txt1.splitlines()
+    bldg_lines = [ln for ln in lines if '"kit_vn_townhouse_a"' in ln or '"kit_vn_baoloc_wet_basalt_cliff"' in ln]
+    zone_lines = [ln for ln in lines if '"tt_damri":' in ln or '"deo_baoloc_foot":' in ln]
+    sample_lines = [ln for ln in lines if '"s01_v0.png"' in ln or '"s01_v1.png"' in ln]
+    check(
+        "dump_compact_route_json renders buildings, zones & survey_evidence samples 1-entry-per-line",
+        len(bldg_lines) == 2
+        and all(ln.lstrip().startswith("{") and ln.rstrip().rstrip(",").endswith("}") for ln in bldg_lines)
+        and len(zone_lines) == 2
+        and all(ln.rstrip().rstrip(",").endswith("}") for ln in zone_lines)
+        and len(sample_lines) == 2
+        and all(ln.lstrip().startswith("{") and ln.rstrip().rstrip(",").endswith("}") for ln in sample_lines),
+        f"bldgs={len(bldg_lines)} zones={len(zone_lines)} samples={len(sample_lines)}",
+    )
+
+    bad_type_rejected = False
+    try:
+        dump_compact_route_json(["not", "a", "dict"])  # type: ignore[arg-type]
+    except TypeError:
+        bad_type_rejected = True
+    check("dump_compact_route_json rejects non-dict root with TypeError", bad_type_rejected)
+
+    with tempfile.TemporaryDirectory() as tmp_jf:
+        out_p = os.path.join(tmp_jf, "nested", "seg_compact.json")
+        write_compact_route_json(out_p, sample)
+        raw_first = open(out_p, "rb").read()
+        # Backdate mtime so idempotent rewrite skip is observably verified
+        old_ts = 1700000000
+        os.utime(out_p, (old_ts, old_ts))
+        write_compact_route_json(out_p, sample)
+        mtime_after_same = int(os.path.getmtime(out_p))
+        raw_second = open(out_p, "rb").read()
+        check(
+            "write_compact_route_json writes UTF-8 LF atomically & skips rewrite when byte-identical",
+            raw_first == txt1.encode("utf-8")
+            and raw_second == raw_first
+            and mtime_after_same == old_ts
+            and json.loads(raw_first.decode("utf-8")) == sample,
+            f"bytes={len(raw_first)} mtime_preserved={mtime_after_same == old_ts}",
+        )
+
+
 def main() -> int:
-    print("=== BSVN v0.2.28 CORRIDOR KIT (REV 6.6 + SPATIAL SOLVER + ASSET BOUNDS), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
+    print("=== BSVN v0.2.28 CORRIDOR KIT (REV 6.6 + SPATIAL SOLVER + ASSET BOUNDS + JSON FORMAT), STREETVIEW ARCHIVER & CI RUNNER UNIT TESTS ===")
     test_geometry_module()
     test_clearance_module()
     test_scenery_module()
@@ -1106,6 +1197,7 @@ def main() -> int:
     test_archive_streetview_and_ci_runner()
     test_spatial_solver_module()
     test_asset_bounds_module()
+    test_json_format_module()
     print(f"=== BSVN CORRIDOR KIT SUMMARY: PASSED={_PASSED} FAILED={_FAILED} ===")
     return 0 if _FAILED == 0 else 1
 

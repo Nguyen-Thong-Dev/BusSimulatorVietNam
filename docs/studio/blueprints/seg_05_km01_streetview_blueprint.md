@@ -50,21 +50,26 @@
 
 ---
 
-## 4. Stage-23 Master 4-Km PBR Budget (`<= 48.00 MB` VRAM Cap) & `km01` Blender Asset Plan
+## 4. Stage-23 Master 4-Km PBR Budget (`<= 64.00 MB` VRAM Cap from `seg_05+`) & `km01` Blender Asset Plan
 
-Current World VN PBR baseline (`v0.2.27`): `76` textures = **`44.08 / 48.00 MB` VRAM** (`3.92 MB` free headroom). Per Founder directive, we allocate **`+3.83 MB`** across `seg_05` (`km01 -> km04`) -> **`47.91 / 48.00 MB` VRAM** (100% compliant, reused across `seg_06..seg_08` Lâm Đồng highland/pass sectors):
+Following the Studio v2 World VN pool upgrade (`48.00 -> 64.00 MB` VRAM/disk in `asset_spec.json`, keeping Live Vulkan `<= 260/300 MB` unchanged via biome-scoped Per-Sector VRAM Guard `<= 44/50 MB` single, `<= 48/54 MB` pair): `km01` (`v0.2.28`, Stage-23A) shipped **`+5` PBRs (`76 -> 81` PBRs = `47.25 / 64.00 MB` VRAM, leaving `16.75 MB` free headroom)**. Keeping all 5 shipped `km01` PBRs untouched, we allocate **`+4.81 MB`** for `km02..km04` -> **`52.06 / 64.00 MB` VRAM** after `seg_05`, preserving **`11.94 MB` headroom** strictly reserved for `seg_06..seg_09` (Đồi chè Bảo Lộc, Di Linh, Đèo Prenn, TP. Đà Lạt):
 
 | Stage / Km | Texture Filename | Dims | Est VRAM (`verify_world_vn`) | Purpose & Reuse Scope |
 | :---: | :--- | :---: | :---: | :--- |
-| **`km01` (`v0.2.28`)** | `vn_baoloc_basalt_cliff_albedo.jpg` | `1024x1024` | `1.33 MB` | Wet mossy dark fractured Lâm Đồng basalt rock-cut cliff (Nano Banana photo-real, `km01..km04` + `seg_08` Đèo Prenn) |
-| **`km01` (`v0.2.28`)** | `vn_baoloc_basalt_cliff_normal.png` | `512x512` | `0.33 MB` | Bilateral HQ rock-fissure normal (`compress/high_quality=true`, `mean_slope <= 0.14` natural stone) |
-| **`km01` (`v0.2.28`)** | `vn_baoloc_pass_signs_albedo.jpg` | `1024x1024` | `1.33 MB` | Master QCVN 41:2019 Đèo Bảo Lộc signage & weathered concrete bridge/buttress atlas (`km01..km04`, 0 brands/political) |
-| **`km01` (`v0.2.28`)** | `vn_baoloc_mossy_bark_albedo.jpg` | `256x256` | `0.08 MB` | Damp moss-covered old-growth highland rainforest tree trunk bark (`km01..km04` + `seg_08`) |
-| **`km01` (`v0.2.28`)** | `vn_baoloc_mossy_bark_normal.png` | `256x256` | `0.08 MB` | HQ bilateral mossy bark normal (`compress/high_quality=true`) |
-| *Subtotal `km01`* | **`+5` textures (`76 -> 81`)** | — | **`+3.17 MB` (`47.25 / 48.00 MB`)** | *Leaves `0.75 MB` reserved for `km02` + `km04`!* |
-| *Reserved `km02`* | `vn_baoloc_waterfall_rgba.png` | `512x512` | `0.33 MB` | Cascading mountain cliff waterfall & white-foam curtain (`Thác Đá Bàn`, scrolling UV shader) |
-| *Reserved `km04`* | `vn_highland_pine_tea_rgba.png` | `512x512` | `0.33 MB` | Highland 3-needle pine (`thông ba lá`) & Bảo Lộc tea-bush foliage atlas (`km04` + `seg_06..seg_09`) |
-| **4-Km Grand Total** | **`83` World VN PBRs** | — | **`47.91 <= 48.00 MB`** | **PASS (`+0.09 MB` margin, 100% reused across Lâm Đồng!)** |
+| **`km01` (`v0.2.28`, SHIPPED)** | `vn_baoloc_basalt_cliff_albedo.jpg` | `1024x1024` | `1.33 MB` | Wet mossy dark fractured Lâm Đồng basalt rock-cut cliff (`km01..km04` + `seg_08` Đèo Prenn) |
+| **`km01` (`v0.2.28`, SHIPPED)** | `vn_baoloc_basalt_cliff_normal.png` | `512x512` | `0.33 MB` | Bilateral HQ rock-fissure normal (`compress/high_quality=true`) |
+| **`km01` (`v0.2.28`, SHIPPED)** | `vn_baoloc_pass_signs_albedo.jpg` | `1024x1024` | `1.33 MB` | Master QCVN 41:2019 Đèo Bảo Lộc signage & concrete trim atlas (`km01..km04`, 0 brands/political) |
+| **`km01` (`v0.2.28`, SHIPPED)** | `vn_baoloc_mossy_bark_albedo.jpg` | `256x256` | `0.08 MB` | Damp moss-covered old-growth highland rainforest trunk bark (`km01..km04` + `seg_08`) |
+| **`km01` (`v0.2.28`, SHIPPED)** | `vn_baoloc_mossy_bark_normal.png` | `256x256` | `0.08 MB` | HQ bilateral mossy bark normal (`compress/high_quality=true`) |
+| *Subtotal `km01` (Shipped)* | **`+5` textures (`76 -> 81`)** | — | **`47.25 / 64.00 MB`** | *`16.75 MB` free headroom unlocked under `64.00 MB` pool* |
+| **Stage-23B `km02` (`v0.2.29`)** | `vn_baoloc_waterfall_rgba.png` | `1024x1024` | `1.33 MB` | Crisp cascading cliff waterfall & white-foam curtain (`Thác Đá Bàn`, scrolling UV shader) |
+| **Stage-23B `km02` (`v0.2.29`)** | `vn_baoloc_basalt_cliff_orm.png` | `512x512` | `0.33 MB` | Wet basalt sheen / moss roughness & crevice AO map for rain-slick mountain cliff cuts |
+| **Stage-23C `km03` (`v0.2.30`)** | `vn_baoloc_retaining_moss_albedo.jpg` | `1024x1024` | `1.33 MB` | Weathered moss-streaked mountain concrete buttress, drainage culvert & mid-pass viewpoint stone |
+| **Stage-23C `km03` (`v0.2.30`)** | `vn_baoloc_retaining_moss_normal.png` | `512x512` | `0.33 MB` | HQ bilateral retaining wall / concrete joint normal (`compress/high_quality=true`) |
+| **Stage-23D `km04` (`v0.2.31`)** | `vn_highland_pine_tea_rgba.png` | `1024x1024` | `1.33 MB` | Crisp 3-needle pine (`thông ba lá`) & Bảo Lộc tea-bush foliage cutout atlas (`km04` + `seg_06..seg_09`) |
+| **Stage-23D `km04` (`v0.2.31`)** | `vn_highland_pine_bark_albedo.jpg` | `256x256` | `0.08 MB` | Highland red-brown pine bark (`km04` + `seg_06..seg_09` Đà Lạt pine hills) |
+| **Stage-23D `km04` (`v0.2.31`)** | `vn_highland_pine_bark_normal.png` | `256x256` | `0.08 MB` | HQ bilateral pine bark normal (`compress/high_quality=true`) |
+| **4-Km Grand Total (`seg_05`)** | **`88` World VN PBRs (`+7` in `km02..04`)** | — | **`52.06 <= 64.00 MB`** | **PASS (`11.94 MB` headroom preserved for `seg_06..seg_09` to TP. Đà Lạt!)** |
 
 ### Stage-23A New Blender 5.3 GLBs Built in `km01` (`+6` Reusable Highland/Pass GLBs: `248 -> 254` World VN GLBs)
 1. `assets/world_vn/buildings/kit_vn_baoloc_wet_basalt_cliff.glb` (`~1,250` tris): Towering `20 m W x 15 m H` overhanging horizontally-layered wet dark basalt rock-cut cliff face (directly matching `s09_left.png`!) with mossy ledges, `vn_baoloc_basalt_cliff_*` + `COLOR_0` deep crevice AO (`span >= 0.08`), auto-bound triplanar rock shader (`SectorAssetSanitizer`).

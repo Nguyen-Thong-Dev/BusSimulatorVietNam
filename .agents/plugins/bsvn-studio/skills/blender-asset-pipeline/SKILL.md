@@ -13,7 +13,7 @@ description: >-
 
 # Blender 5.3 MCP -> Godot 4.7.2 Vehicle & TOE3 World Asset Pipeline SOP (`ADR-0008 Rev 6.6`)
 
-Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — never run two Blender MCP sessions concurrently). Defer all numeric Draw Call, VRAM, Primitives, normal-slope, and polycount limits to **`core/GameConstants.gd`** (`MAP_STANDARD_REV`) and **`docs/studio/MAP_PRODUCTION_STANDARD.md`**.
+Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — never run two Blender MCP sessions concurrently). Defer all numeric Draw Call, VRAM, Primitives, normal-slope, and polycount limits to **`core/GameConstants.gd`** (`MAP_STANDARD_REV`) and **`docs/studio/MAP_PRODUCTION_STANDARD.md`**, and read live GLB, PBR, VRAM vs cap, and foliage AO counts from **`session_start.py`** and **`verify_world_vn_assets.py`**.
 
 ## Step 1: Preflight & Clean Scene
 1. Call `blender:get_addon_status` first if sourcing external CC0 references (`polyhaven`, `sketchfab`).
@@ -28,7 +28,7 @@ Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — ne
 
 ## Step 3: TOE3 Architecture, HDRIs, Photo-Real Terrain, Dense Micro-Leaf Foliage & Macro Jungle Kits (`ADR-0008 Rev 6.6`)
 1. **70-80% Kit Reuse & Modular Trim-Sheets:**
-   - Reuse the existing `assets/world_vn/` library (`240` World VN GLBs + `76` PBRs; check `MAP_PRODUCTION_STANDARD.md` for live counts). Avoid redundant per-building textures while permitting organic `.pck` growth whenever regional landmarks or kits elevate realism (`< 1.8 GiB` `.pck`, Base `< 100 MB GREEN`).
+   - Reuse the existing `assets/world_vn/` library (check live GLB, PBR, VRAM vs cap, and foliage AO counts injected by `session_start.py`, plus `verify_world_vn_assets.py` and `docs/studio/MAP_PRODUCTION_STANDARD.md`). Avoid redundant per-building textures while permitting organic `.pck` growth whenever regional landmarks or kits elevate realism (`< 1.8 GiB` `.pck`, Base `< 100 MB GREEN`).
    - Build variety via **Modular Kit pieces** (`assets/world_vn/modular/kit_toe3_*`), Belt 2-3 depth kits, shared `vn_detail_micro_normal.png` (`UV2`-gated only), and **`0 byte` MultiMesh Vertex Color `tint_rgb`** (`SectorAssetBatcher.gd`), using true metric Trim-Sheet UVs.
    - Export all world GLBs via `toe3_kit_utils.export_toe3_glb()` enforcing strictly external relative `../textures/*` URIs (never embedded image binaries), `doubleSided=false` on opaque meshes, `Y = 0.0` ground-seating, and `COLOR_0` preservation.
 2. **Architectural Realism, Physical Albedo & Shader-Ready UVs (CI-Enforced):**
@@ -41,8 +41,8 @@ Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — ne
    - Compile photo-real `1024x1024` terrain PBRs (`compress/high_quality=true` normals, `0` procedural polka-dots) for Tay Nguyen red basalt laterite clay (with erosion rills), Poly Haven CC0 mossy tropical grass, and weathered highland granite.
 4. **Dense Micro-Leaf Foliage (`2048`), `100%` Foliage Vertex AO & Mountain-Pass Macro Cover (`vn_foliage_mobile.gdshader`):**
    - Share the `2048x2048` dense micro-leaf rainforest foliage atlas (`0.00%` alpha halo; pre-fill `alpha == 0` pixels with forest green before 18-pass edge dilation) + `vn_verge_grass_atlas_rgba.png` + `vn_rev63_river_reeds_rgba.png`.
-   - **Mobile Foliage Standard (Retiring Legacy Spherical Normals):** Use tight cropped leaf cards (`build_tight_leaf_card_verts()`), patch glTF to `alphaMode = "MASK"`, `alphaCutoff = 0.45`, `doubleSided = true` (never `BLEND`), set **`meshes/generate_lods=false`** on ALL foliage `.glb.import`, and bake **`COLOR_0` Vertex AO on `100%` (`32/32`) of foliage GLBs** so `shaders/vn_foliage_mobile.gdshader` delivers crisp Height AO + hemisphere/backlight shading on natural multi-tier spreading canopies.
-   - **Mountain-Pass Macro Jungle Kits:** Maintain low-tri slope-hugging cover pieces (`forest_vn_macro_jungle_carpet` `42x36 m` `~252` tris and `shrub_vn_pass_verge_ferns_strip` `~180` tris) for dense pass slopes without excessive draw calls.
+   - **Mobile Foliage Standard (Retiring Legacy Spherical Normals):** Use tight cropped leaf cards (`build_tight_leaf_card_verts()`), patch glTF to `alphaMode = "MASK"`, `alphaCutoff = 0.45`, `doubleSided = true` (never `BLEND`), set **`meshes/generate_lods=false`** on ALL foliage `.glb.import`, and bake **`COLOR_0` Vertex AO on `100%` of foliage GLBs** (verified live via `session_start.py` and `verify_world_vn_assets.py`) so `shaders/vn_foliage_mobile.gdshader` delivers crisp Height AO + hemisphere/backlight shading on natural multi-tier spreading canopies.
+   - **Mountain-Pass Macro Jungle Kits:** Maintain low-tri slope-hugging cover pieces (`forest_vn_macro_jungle_carpet` `42x36 m` blanket and `shrub_vn_pass_verge_ferns_strip`) for dense pass slopes without excessive draw calls.
 5. **Hybrid Organic Asset Workflow (Strict `ADR-0006` Compliance):**
    - Optionally seed complex organic clutter/rocks via `blender:search_assets` (CC0 Poly Haven / vetted open assets ONLY) or `blender:generate_3d`, then ALWAYS run a Blender 5.3 mobile pass: Decimate/Retopo -> Bake Normal + `COLOR_0` AO onto shared trim-sheets -> verify **0 real brands & 0 political/religious/flag elements**.
 
@@ -53,7 +53,7 @@ Only **`art-blender-lead`** may operate Blender MCP (single-lock resource — ne
    - Audit large walls (`>= 7 m` wide) against stretched `< 256 px` atlas crops; use metric UVs or subdivided architectural panels.
 2. **Smooth Curved LOD0 Traffic Fleet & Hybrid 3D Machinery/Vessels (`[REV64_VEHICLE_QUALITY]` + `Rev 6.6`):**
    - **Ban `200 - 500` tri bmesh box vehicles, cranes, excavators, and barges!**
-   - **Shared `v0.3.0`-Ready Base Traffic Fleet (`assets/models/traffic/`):** Maintain the `7` smooth curved LOD0 Traffic GLBs (`traffic_vn_{motorbike,sedan,suv_pickup,box_truck,flatbed_truck,container_tractor,coach_45}.glb`, `3.1k - 6.8k` tris per `GameConstants.REV66_TRAFFIC_LOD0_MIN_TRIS..MAX_TRIS`, `Body` + `Wheel_*` pivots, `-Z` forward, `meshes/generate_lods=true`) sharing the **`1024` Automotive PBR Atlas** (`roughness` per `GameConstants.REV64_VEHICLE_PAINT_ROUGH_*`, `normal_scale <= REV64_VEHICLE_PAINT_NORMAL_SCALE_MAX`, `COLOR_0` white for `tint_rgb`, reflective glass `<= 0.12`, matte rubber `>= 0.80`, chrome trim, emissive lights, original brand-free VN plates).
+   - **Shared `v0.3.0`-Ready Base Traffic Fleet (`assets/models/traffic/`):** Maintain the `7` smooth curved LOD0 Traffic GLBs (`traffic_vn_{motorbike,sedan,suv_pickup,box_truck,flatbed_truck,container_tractor,coach_45}.glb`, polycounts strictly per `GameConstants.REV66_TRAFFIC_LOD0_MIN_TRIS..MAX_TRIS`, `Body` + `Wheel_*` pivots, `-Z` forward, `meshes/generate_lods=true`) sharing the **`1024` Automotive PBR Atlas** (`roughness` per `GameConstants.REV64_VEHICLE_PAINT_ROUGH_*`, `normal_scale <= REV64_VEHICLE_PAINT_NORMAL_SCALE_MAX`, `COLOR_0` white for `tint_rgb`, reflective glass `<= 0.12`, matte rubber `>= 0.80`, chrome trim, emissive lights, original brand-free VN plates).
    - **Heavy Machinery & Vessels:** Keep excavators, port cranes, and river barges within `GameConstants.REV64_VEHICLE_MIN_TRIS..MAX_TRIS` (`Smooth/Weighted Normals`, `meshes/generate_lods=true`) with dedicated automotive/marine PBR — **FORBID** reusing building/concrete/wall atlases on vehicles, machinery, or barges.
 
 ## Step 5: PBR Calibration, Texture Encoding & Godot 4.7.2 Import

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """SessionStart hook for Bus Simulator Viet Nam Studio (ADR-0007 2-Tier Fast Boot).
 
+Computes live disk metrics (Base size, DLC .pck, World VN GLBs/PBRs/VRAM,
+foliage Vertex AO, rt01 length, _staging/ size) using stdlib only (< 300 ms).
 Emits strict camelCase protojson matching Antigravity SessionStart contract.
 Always exits 0 so a broken environment never blocks conversation startup.
 """
@@ -9,13 +11,23 @@ import fnmatch
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 
 
 REPO_ROOT = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
+    os.environ.get("BSVN_REPO_ROOT")
+    or os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
 )
+STAGING_WARN_MB = 650.0
+DEFAULT_WORLD_TEX_VRAM_CAP_MB = 64.0
+JPEG_SOF_MARKERS = {
+    0xC0, 0xC1, 0xC2, 0xC3,
+    0xC5, 0xC6, 0xC7,
+    0xC9, 0xCA, 0xCB,
+    0xCD, 0xCE, 0xCF,
+}
 
 
 def _read_version() -> str:
@@ -35,26 +47,26 @@ def _read_version() -> str:
 
 def _read_git_summary() -> str:
     try:
-        branch = subprocess.check_output(
-            ["git", "-C", REPO_ROOT, "branch", "--show-current"],
+        out = subprocess.check_output(
+            ["git", "-C", REPO_ROOT, "status", "--porcelain=v2", "--branch"],
             stderr=subprocess.DEVNULL,
             text=True,
             timeout=3,
-        ).strip()
-        sha = subprocess.check_output(
-            ["git", "-C", REPO_ROOT, "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=3,
-        ).strip()
-        status = subprocess.check_output(
-            ["git", "-C", REPO_ROOT, "status", "--short"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=3,
-        ).splitlines()
-        dirty = f"{len(status)} dirty" if status else "clean"
-        return f"{branch or 'detached'}@{sha} ({dirty})"
+        )
+        branch = ""
+        sha = ""
+        dirty_count = 0
+        for line in out.splitlines():
+            if line.startswith("# branch.oid "):
+                oid = line[len("# branch.oid "):].strip()
+                sha = "unborn" if oid in ("", "(initial)") else oid[:7]
+            elif line.startswith("# branch.head "):
+                head = line[len("# branch.head "):].strip()
+                branch = "detached" if head in ("", "(detached)") else head
+            elif line and not line.startswith("# "):
+                dirty_count += 1
+        dirty = f"{dirty_count} dirty" if dirty_count else "clean"
+        return f"{branch or 'detached'}@{sha or 'unknown'} ({dirty})"
     except Exception:
         return "git=uninit"
 
@@ -90,37 +102,71 @@ def _is_dlc_offloaded_asset(rel_fp_lower: str, preset_filters: list) -> bool:
     )
 
 
+def _read_dlc_pck_mb():
+    manifest_path = os.path.join(REPO_ROOT, "dlc_manifest.json")
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            packs = data.get("packs") or []
+            fallback_bytes = None
+            for pack in packs:
+                if not isinstance(pack, dict):
+                    continue
+                raw_bytes = pack.get("bytes")
+                if isinstance(raw_bytes, (int, float)) and not isinstance(raw_bytes, bool) and raw_bytes > 0:
+                    if pack.get("kind") == "route":
+                        return float(raw_bytes) / (1024.0 * 1024.0)
+                    if fallback_bytes is None:
+                        fallback_bytes = float(raw_bytes)
+            if fallback_bytes is not None:
+                return fallback_bytes / (1024.0 * 1024.0)
+        except Exception:
+            pass
+
+    fallback_pck = os.path.join(
+        REPO_ROOT, "dist", "dlc", "pack_rt01_saigon_dalat.pck"
+    )
+    if os.path.isfile(fallback_pck):
+        try:
+            return os.path.getsize(fallback_pck) / (1024.0 * 1024.0)
+        except OSError:
+            pass
+    return None
+
+
 def _measure_mobile_size_status() -> str:
     assets_dir = os.path.join(REPO_ROOT, "assets")
     preset_filters = _read_export_exclude_filters()
     exported_bytes = 0
     if os.path.isdir(assets_dir):
-        for root, dirs, files in os.walk(assets_dir):
-            rel_root = os.path.relpath(root, REPO_ROOT).replace("\\", "/").lower()
-            if (
-                rel_root == "assets/packs"
-                or rel_root.startswith("assets/packs/")
-                or rel_root == "assets/models/buses/staging"
-                or rel_root.startswith("assets/models/buses/staging/")
-            ):
-                dirs[:] = []
-                continue
-            dirs[:] = [
-                d
-                for d in dirs
-                if not (rel_root == "assets" and d.lower() == "packs")
-                and not (rel_root == "assets/models/buses" and d.lower() == "staging")
-            ]
-            for fn in files:
-                if fn.endswith(".import") or fn == ".gdignore":
-                    continue
-                rel_fp_lower = f"{rel_root}/{fn.lower()}"
-                if _is_dlc_offloaded_asset(rel_fp_lower, preset_filters):
-                    continue
-                try:
-                    exported_bytes += os.path.getsize(os.path.join(root, fn))
-                except OSError:
-                    pass
+        stack = [(assets_dir, "assets")]
+        while stack:
+            cur_dir, rel_root = stack.pop()
+            try:
+                with os.scandir(cur_dir) as it:
+                    for entry in it:
+                        name_lower = entry.name.lower()
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                sub_rel = f"{rel_root}/{name_lower}"
+                                if (
+                                    sub_rel == "assets/packs"
+                                    or sub_rel == "assets/models/buses/staging"
+                                ):
+                                    continue
+                                stack.append((entry.path, sub_rel))
+                            elif entry.is_file(follow_symlinks=False):
+                                if name_lower.endswith(".import") or name_lower == ".gdignore":
+                                    continue
+                                rel_fp_lower = f"{rel_root}/{name_lower}"
+                                if _is_dlc_offloaded_asset(rel_fp_lower, preset_filters):
+                                    continue
+                                exported_bytes += entry.stat(follow_symlinks=False).st_size
+                        except OSError:
+                            pass
+            except OSError:
+                pass
     assets_mb = exported_bytes / (1024.0 * 1024.0)
 
     ipa_mb = None
@@ -135,6 +181,8 @@ def _measure_mobile_size_status() -> str:
         except Exception:
             pass
 
+    pck_mb = _read_dlc_pck_mb()
+
     est_base_mb = max(ipa_mb if ipa_mb is not None else 0.0, assets_mb + 25.0)
     if est_base_mb >= 150.0:
         tier = "HARD_FAIL"
@@ -146,7 +194,219 @@ def _measure_mobile_size_status() -> str:
         tier = "GREEN"
 
     ipa_part = f", ipa={ipa_mb:.1f}MB" if ipa_mb is not None else ""
-    return f"base_assets={assets_mb:.1f}MB{ipa_part} [DLC_TIER={tier} <150MB]"
+    pck_part = f", pck={pck_mb:.1f}MB" if pck_mb is not None else ""
+    return f"base_assets={assets_mb:.1f}MB{ipa_part}{pck_part} [DLC_TIER={tier} <150MB]"
+
+
+def _read_image_dims(abs_path: str):
+    ext = os.path.splitext(abs_path)[1].lower()
+    try:
+        if ext == ".png":
+            with open(abs_path, "rb") as f:
+                hdr = f.read(24)
+            if len(hdr) >= 24 and hdr[:8] == b"\x89PNG\r\n\x1a\n" and hdr[12:16] == b"IHDR":
+                return struct.unpack(">II", hdr[16:24])
+            return None
+        if ext in (".jpg", ".jpeg"):
+            with open(abs_path, "rb") as f:
+                if f.read(2) != b"\xff\xd8":
+                    return None
+                while True:
+                    b = f.read(1)
+                    if not b:
+                        return None
+                    if b != b"\xff":
+                        continue
+                    while b == b"\xff":
+                        b = f.read(1)
+                    if not b:
+                        return None
+                    marker = b[0]
+                    if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                        continue
+                    seg_len_bytes = f.read(2)
+                    if len(seg_len_bytes) < 2:
+                        return None
+                    seg_len = struct.unpack(">H", seg_len_bytes)[0]
+                    if seg_len < 2:
+                        return None
+                    if marker in JPEG_SOF_MARKERS:
+                        sof = f.read(5)
+                        if len(sof) < 5:
+                            return None
+                        _, height, width = struct.unpack(">BHH", sof)
+                        return width, height
+                    f.seek(seg_len - 2, os.SEEK_CUR)
+    except OSError:
+        return None
+    return None
+
+
+def _extract_cap_from_spec(obj):
+    if not isinstance(obj, dict):
+        return None
+    cap_keys = (
+        "world_tex_vram_cap_mb",
+        "REV66_WORLD_TEX_VRAM_CAP_MB",
+        "tex_vram_cap_mb",
+        "vram_cap_mb",
+    )
+    for k in cap_keys:
+        val = obj.get(k)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+            return float(val)
+    for sub_k in ("budgets", "caps", "limits", "textures"):
+        sub = obj.get(sub_k)
+        if isinstance(sub, dict):
+            found = _extract_cap_from_spec(sub)
+            if found is not None:
+                return found
+    return None
+
+
+def _read_world_tex_vram_cap_mb() -> float:
+    spec_path = os.path.join(
+        REPO_ROOT, "tools", "blender", "world_vn", "asset_spec.json"
+    )
+    if os.path.isfile(spec_path):
+        try:
+            with open(spec_path, "r", encoding="utf-8") as f:
+                cap = _extract_cap_from_spec(json.load(f))
+            if cap is not None:
+                return cap
+        except Exception:
+            pass
+
+    verifier_path = os.path.join(
+        REPO_ROOT, "tools", "blender", "world_vn", "verify_world_vn_assets.py"
+    )
+    if os.path.isfile(verifier_path):
+        try:
+            with open(verifier_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    m = re.search(
+                        r"\bREV66_WORLD_TEX_VRAM_CAP_MB\s*=\s*([0-9]+(?:\.[0-9]+)?)",
+                        line,
+                    )
+                    if m:
+                        return float(m.group(1))
+        except OSError:
+            pass
+    return DEFAULT_WORLD_TEX_VRAM_CAP_MB
+
+
+def _glb_has_color0(abs_path: str) -> bool:
+    try:
+        with open(abs_path, "rb") as f:
+            hdr = f.read(12)
+            if len(hdr) < 12 or hdr[:4] != b"glTF":
+                return False
+            ch = f.read(8)
+            if len(ch) < 8:
+                return False
+            chunk_len, chunk_type = struct.unpack("<II", ch)
+            if chunk_type != 0x4E4F534A or chunk_len <= 0 or chunk_len > 16 * 1024 * 1024:
+                return False
+            gltf = json.loads(f.read(chunk_len).decode("utf-8"))
+        has_prim = False
+        for mesh in gltf.get("meshes") or []:
+            for prim in mesh.get("primitives") or []:
+                has_prim = True
+                if "COLOR_0" not in (prim.get("attributes") or {}):
+                    return False
+        return has_prim
+    except Exception:
+        return False
+
+
+def _count_glbs_recursive(base_dir: str) -> int:
+    if not os.path.isdir(base_dir):
+        return 0
+    count = 0
+    stack = [base_dir]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(".glb"):
+                            count += 1
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return count
+
+
+def _measure_world_vn_assets() -> str:
+    world_dir = os.path.join(REPO_ROOT, "assets", "world_vn")
+    traffic_dir = os.path.join(REPO_ROOT, "assets", "models", "traffic")
+    if not os.path.isdir(world_dir) and not os.path.isdir(traffic_dir):
+        return ""
+
+    world_glbs = _count_glbs_recursive(world_dir)
+    traffic_glbs = _count_glbs_recursive(traffic_dir)
+
+    pbr_count = 0
+    est_vram_mb = 0.0
+    tex_dir = os.path.join(world_dir, "textures")
+    if os.path.isdir(tex_dir):
+        try:
+            with os.scandir(tex_dir) as it:
+                for entry in it:
+                    try:
+                        if not entry.is_file(follow_symlinks=False):
+                            continue
+                        nl = entry.name.lower()
+                        if not nl.endswith((".png", ".jpg", ".jpeg")):
+                            continue
+                        pbr_count += 1
+                        dims = _read_image_dims(entry.path)
+                        if dims:
+                            w, h = dims
+                            est_vram_mb += (w * h * 1.333333) / (1024.0 * 1024.0)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    vram_cap_mb = _read_world_tex_vram_cap_mb()
+    cap_str = (
+        f"{vram_cap_mb:.0f}"
+        if abs(vram_cap_mb - round(vram_cap_mb)) < 0.05
+        else f"{vram_cap_mb:.1f}"
+    )
+
+    foliage_total = 0
+    foliage_ao = 0
+    foliage_dir = os.path.join(world_dir, "foliage")
+    if os.path.isdir(foliage_dir):
+        stack = [foliage_dir]
+        while stack:
+            cur = stack.pop()
+            try:
+                with os.scandir(cur) as it:
+                    for entry in it:
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(entry.path)
+                            elif entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(".glb"):
+                                foliage_total += 1
+                                if _glb_has_color0(entry.path):
+                                    foliage_ao += 1
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+
+    return (
+        f" | world_vn={world_glbs}glb+{traffic_glbs}traffic, "
+        f"{pbr_count}pbr (~{est_vram_mb:.1f}/{cap_str}MB VRAM), "
+        f"foliage_ao={foliage_ao}/{foliage_total}"
+    )
 
 
 def _read_game_constants_summary() -> str:
@@ -196,27 +456,33 @@ def _read_game_constants_summary() -> str:
     )
 
 
-def _measure_staging_mb() -> str:
+def _measure_staging_status() -> str:
     staging_dir = os.path.join(REPO_ROOT, "_staging")
-    if not os.path.isdir(staging_dir):
-        return ""
     total_bytes = 0
-    try:
-        for root, _dirs, files in os.walk(staging_dir):
-            for fn in files:
-                try:
-                    total_bytes += os.path.getsize(os.path.join(root, fn))
-                except OSError:
-                    pass
-    except OSError:
-        return ""
+    if os.path.isdir(staging_dir):
+        stack = [staging_dir]
+        while stack:
+            cur = stack.pop()
+            try:
+                with os.scandir(cur) as it:
+                    for entry in it:
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(entry.path)
+                            elif entry.is_file(follow_symlinks=False):
+                                total_bytes += entry.stat(follow_symlinks=False).st_size
+                        except OSError:
+                            pass
+            except OSError:
+                pass
     staging_mb = total_bytes / (1024.0 * 1024.0)
-    if staging_mb > 800.0:
+    base_str = f" | staging={staging_mb:.0f}MB"
+    if staging_mb > STAGING_WARN_MB:
         return (
-            f" | STAGING_WARN={staging_mb:.0f}MB"
-            " (>800MB -> run tools/studio/cleanup_staging.py)"
+            f"{base_str} | STAGING_WARN={staging_mb:.0f}MB"
+            f" (>{STAGING_WARN_MB:.0f}MB -> run tools/studio/cleanup_staging.py)"
         )
-    return ""
+    return base_str
 
 
 def _read_next_milestone() -> str:
@@ -285,14 +551,15 @@ def main() -> int:
     version = _read_version()
     git_info = _read_git_summary()
     size_info = _measure_mobile_size_status()
+    world_info = _measure_world_vn_assets()
     map_info = _read_map_stage_status()
+    staging_info = _measure_staging_status()
     next_info = _read_next_milestone()
     gc_info = _read_game_constants_summary()
-    staging_warn = _measure_staging_mb()
 
     msg = (
         f"[Bus Simulator Viet Nam Studio active] v{version} | {git_info} | "
-        f"{size_info}{map_info}{next_info}{staging_warn}.{ws_note} "
+        f"{size_info}{world_info}{map_info}{staging_info}{next_info}.{ws_note} "
         f"ADR-0008 {gc_info} (SSOT: core/GameConstants.gd + MAP_PRODUCTION_STANDARD.md). "
         "Tier-1 Boot: docs/studio/{PROJECT_STATE.md,ARCHITECTURE_MAP.md,MAP_PRODUCTION_STANDARD.md}; "
         "Tier-2 on demand. Map km -> load skill vietnam-map-production (Stage A survey_evidence gated). "

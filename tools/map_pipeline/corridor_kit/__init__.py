@@ -7,6 +7,7 @@ Submodules:
   - scenery   : Real footprints, 3-tier foliage, Belt 2-3 sightlines, open-lot breakers, QCVN lights
                 & Rev 6.3 contiguous frontage, VN street clutter, riverbank reeds & 3D verticality
   - spatial_solver : Unified 3D OBB conflict auditor & deterministic solver (ADR-0008 Rev 6.6 / v0.2.27)
+  - json_format : Deterministic compact-per-entry JSON formatter for route manifests & sector payloads
   - packaging : NFKD neutrality/0-Emoji audit, SHA-256 survey evidence, KmSlice merge & manifest sync
 """
 
@@ -54,6 +55,10 @@ from .geometry import (
     r3,
     smoothstep,
     wrap_pi,
+)
+from .json_format import (
+    dump_compact_route_json,
+    write_compact_route_json,
 )
 from .packaging import (
     EMOJI_RE,
@@ -132,6 +137,7 @@ __all__ = [
     "build_synced_pole_wire_run",
     "clamp",
     "compute_sha256",
+    "dump_compact_route_json",
     "fill_belt1_contiguous_frontage",
     "fill_belt23_sightlines",
     "fill_belt25_verticality",
@@ -174,4 +180,5 @@ __all__ = [
     "validate_sector_payload",
     "verify_qcvn_traffic_lights",
     "wrap_pi",
+    "write_compact_route_json",
 ]

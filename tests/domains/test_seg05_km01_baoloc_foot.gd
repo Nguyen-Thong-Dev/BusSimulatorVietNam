@@ -91,7 +91,7 @@ static func _scan_sector(node: Node, out: Dictionary) -> void:
 			if nm.contains(rk): rm[rk] = int(rm.get(rk, 0)) + 1
 	if node is Node3D and nm.begins_with("heropoi_"):
 		(out["mounted"] as Dictionary)[nm] = int((out["mounted"] as Dictionary).get(nm, 0)) + 1
-		for hk: String in ["baoloc_foot_gateway_gantry", "baoloc_foot_rest_station", "madagui_fuel_station"]:
+		for hk: String in ["baoloc_foot_gateway_gantry", "baoloc_foot_rest_station", "kiem_tan_fuel_station"]:
 			if nm.contains(hk) and not (out["heroes"] as Dictionary).has(hk): (out["heroes"] as Dictionary)[hk] = node
 	if node is MultiMeshInstance3D:
 		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D

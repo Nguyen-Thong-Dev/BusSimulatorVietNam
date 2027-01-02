@@ -28,6 +28,7 @@ import v0218_pole_wire_overhaul as v0218
 from corridor_kit.asset_bounds import load_catalog_true_aabbs
 from corridor_kit.clearance import RoadClearanceIndex, obb_corners_xz, obb_overlap_sat, point_in_polygon_xz
 from corridor_kit.geometry import CorridorFrame, clamp, r2, wrap_pi
+from corridor_kit.json_format import dump_compact_route_json, write_compact_route_json
 from corridor_kit.packaging import _atomic_write_json, audit_text_neutrality_and_emoji, build_km_survey_evidence, load_sector_prefix_and_strip_frontier, sync_route_manifests, validate_sector_payload
 from corridor_kit.scenery import BELT23_FOOTPRINTS, VN_CAR_TINTS, VN_COACH_TINTS, VN_TRUCK_TINTS, build_open_lot_horizon_breakers, build_synced_pole_wire_run, fill_belt1_contiguous_frontage, fill_belt23_sightlines, make_verge_clutter_config, place_organic_foliage, place_real_footprints, scatter_vn_street_clutter
 from corridor_kit.spatial_solver import audit_sector_spatial, load_catalog_aabbs_3d, solve_sector_spatial
@@ -50,22 +51,22 @@ SELECTABLE_ZONES_15 = ("bxmd_moi", "kcn_binh_an", "cau_song_dong_nai", "cau_vuot
 
 ASSET_FOOTPRINTS: dict[str, tuple[float, float]] = {
     **BELT23_FOOTPRINTS,
-    "hero_madagui_fuel_station": (23.1, 14.7), "hero_baoloc_foot_rest_station": (26.0, 11.0), "hero_baoloc_foot_gateway_gantry": (18.0, 2.2),
+    "hero_kiem_tan_fuel_station": (18.1, 13.1), "hero_baoloc_foot_rest_station": (26.0, 11.0), "hero_baoloc_foot_gateway_gantry": (18.0, 2.2),
     "kit_vn_baoloc_wet_basalt_cliff": (20.0, 7.5), "kit_vn_pass_concrete_buttress_wall": (18.0, 3.8), "kit_vn_pass_gabion_retaining_wall": (16.0, 3.2), "kit_vn_pass_rock_cut_cliff": (18.0, 7.5),
     "tree_vn_baoloc_rainforest_giant": (13.0, 13.0), "forest_vn_baoloc_ridge_massif": (140.0, 85.0), "forest_vn_macro_jungle_carpet": (42.0, 36.0),
     "shrub_vn_pass_verge_ferns_strip": (9.5, 2.6), "foliage_vn_wild_banana_slope_clump": (6.8, 5.2), "forest_vn_belt3_canopy_strip": (48.0, 22.0),
-    "kit_vn_ql20_shophouse_row_a": (20.0, 9.0), "kit_vn_ql20_shophouse_row_b": (22.0, 9.0), "kit_vn_bienhoa_shop_striped_awning": (12.5, 11.0),
-    "kit_vn_corner_cafe": (10.5, 11.0), "kit_vn_eatery_com_binh_dan": (10.5, 11.0), "kit_vn_house_2f_thai_roof": (9.5, 12.0),
-    "kit_vn_shophouse_1f_tin": (9.5, 11.0), "kit_vn_lube_parts_shop": (11.5, 11.0), "kit_vn_blue_tin_garage_shop": (12.0, 14.0),
-    "kit_vn_granite_boulder_cluster": (26.0, 18.0), "prop_vn_durian_fruit_stall": (6.4, 4.2), "prop_vn_motorbike_row": (3.2, 2.2),
+    "kit_vn_ql20_shophouse_row_a": (20.1, 9.1), "kit_vn_ql20_shophouse_row_b": (22.1, 9.1), "kit_vn_ql20_fruit_stall_canopy": (8.1, 4.9),
+    "hero_ql20_hammock_cafe_stall": (16.1, 10.0), "kit_vn_shophouse_row_4u_low": (24.1, 11.0), "kit_vn_shophouse_row_3u_a": (21.1, 12.0),
+    "kit_vn_shophouse_row_3u_b": (22.1, 12.0), "kit_toe3_bon_nuoc_shophouse_3f": (8.2, 12.1),
+    "kit_vn_granite_boulder_cluster": (26.0, 18.0), "prop_vn_durian_fruit_stall": (6.4, 4.2), "prop_vn_sidewalk_awning_stall": (3.8, 2.4), "prop_vn_motorbike_row": (3.2, 2.2),
     "prop_vn_pass_convex_mirror": (1.0, 0.7), "prop_vn_pass_chevron_sign": (1.5, 0.4), "prop_vn_pass_slope_sign_set": (2.7, 0.5),
     "tree_vn_orchard_durian_rambutan": (8.5, 8.6), "forest_vn_orchard_grove_3t": (17.1, 10.1),
     "traffic_vn_coach_45": (2.72, 12.0), "traffic_vn_suv_pickup": (2.08, 5.49), "traffic_vn_sedan": (1.99, 4.63),
     "traffic_vn_box_truck": (2.35, 6.92), "traffic_vn_flatbed_truck": (2.47, 8.43),
 }
 STAGE23A_REQUIRED = {"kit_vn_baoloc_wet_basalt_cliff", "kit_vn_pass_concrete_buttress_wall", "tree_vn_baoloc_rainforest_giant", "forest_vn_baoloc_ridge_massif", "hero_baoloc_foot_gateway_gantry", "hero_baoloc_foot_rest_station"}
-DAMRI_TOWN_POOL = ("kit_vn_ql20_shophouse_row_a", "kit_vn_ql20_shophouse_row_b", "kit_vn_bienhoa_shop_striped_awning", "kit_vn_ql20_shophouse_row_a", "kit_vn_eatery_com_binh_dan", "kit_vn_ql20_shophouse_row_b", "kit_vn_corner_cafe", "kit_vn_house_2f_thai_roof")
-POOLS_DAMRI_FP = {"large": ("kit_vn_ql20_shophouse_row_a", "kit_vn_ql20_shophouse_row_b", "kit_vn_belt2_neighborhood_block"), "medium": ("kit_vn_corner_cafe", "kit_vn_eatery_com_binh_dan", "kit_vn_house_2f_thai_roof", "kit_vn_bienhoa_shop_striped_awning"), "small": ("kit_vn_house_2f_thai_roof", "kit_vn_shophouse_1f_tin", "kit_vn_eatery_com_binh_dan", "kit_vn_corner_cafe"), "belt3": ("kit_vn_belt3_cluster_urban", "kit_vn_belt2_neighborhood_block")}
+DAMRI_TOWN_POOL = ("kit_vn_ql20_shophouse_row_a", "kit_vn_ql20_shophouse_row_b", "kit_vn_shophouse_row_4u_low", "kit_vn_ql20_shophouse_row_a", "hero_ql20_hammock_cafe_stall", "kit_vn_ql20_shophouse_row_b", "kit_vn_ql20_fruit_stall_canopy", "kit_toe3_bon_nuoc_shophouse_3f")
+POOLS_DAMRI_FP = {"large": ("kit_vn_ql20_shophouse_row_a", "kit_vn_ql20_shophouse_row_b", "kit_vn_shophouse_row_4u_low"), "medium": ("hero_ql20_hammock_cafe_stall", "kit_vn_shophouse_row_3u_a", "kit_vn_shophouse_row_3u_b", "kit_vn_ql20_shophouse_row_a"), "small": ("kit_toe3_bon_nuoc_shophouse_3f", "kit_vn_ql20_fruit_stall_canopy", "hero_ql20_hammock_cafe_stall"), "belt3": ("kit_vn_shophouse_row_4u_low", "kit_vn_shophouse_row_3u_a", "kit_vn_shophouse_row_3u_b")}
 BRIGHT_TINTS = ([0.99, 0.99, 1.00], [1.00, 0.98, 0.95], [0.96, 1.00, 0.98], [1.02, 0.99, 0.96], [0.97, 0.99, 1.02], [1.01, 0.97, 0.99])
 DURIAN_STALL_SLOTS = ((23050.0, +13.2, -1), (23385.0, +13.2, -1), (23635.0, -13.4, +1))
 
@@ -105,11 +106,7 @@ def retire_seg04_km03_frontier(aabbs_xz: dict[str, tuple[float, float, float, fl
     audit_s04 = validate_sector_payload(s04, max_step_m=0.025, min_turn_radius_m=21.5)
     pw_s04 = v0218.audit_sector(s04, aabbs_xz)
     assert pw_s04["total_issues"] == 0, f"seg_04 retired pole/wire audit failed: {pw_s04}"
-    out_txt = json.dumps(s04, ensure_ascii=False, separators=(",", ":")) + "\n"
-    if out_txt != open(SEG04_JSON_PATH, "r", encoding="utf-8").read():
-        tmp_p = f"{SEG04_JSON_PATH}.tmp.{os.getpid()}"
-        with open(tmp_p, "w", encoding="utf-8", newline="\n") as f: f.write(out_txt)
-        os.replace(tmp_p, SEG04_JSON_PATH)
+    write_compact_route_json(SEG04_JSON_PATH, s04)
     return audit_s04, pw_s04
 
 def build_s05_surfaces_and_horizons(cor: CorridorFrame, surf_km01: dict[str, Any], road_idx: RoadClearanceIndex, water_polys: list[list[tuple[float, float]]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -170,12 +167,12 @@ def build_s05_structures(cor: CorridorFrame, geo_km01: dict[str, Any], road_idx:
 
     bldg_ex = [(23034.0, 23068.0, +6.0, +24.0), (23244.0, 23298.0, +6.0, +160.0), (23368.0, 23404.0, +6.0, +24.0), (23542.0, 23590.0, -145.0, -6.0), (23618.0, 23654.0, -24.0, -6.0), (23712.0, 23855.0, -48.0, -6.0), (23905.0, 24002.0, -45.0, +45.0), (24040.0, 24092.0, -150.0, -6.0), (24060.0, 24178.0, +6.0, +48.0), (24200.0, 24680.0, -55.0, +55.0)]
     for sv_c, lm_c, ast_c, tint_c in (
-        (22965.0, -18.5, "kit_vn_house_2f_thai_roof", [1.00, 0.98, 0.95]), (22972.0, +18.5, "kit_vn_corner_cafe", [0.97, 1.00, 0.98]),
-        (23240.0, +18.2, "kit_vn_corner_cafe", [1.01, 0.99, 0.96]), (23302.0, +18.2, "kit_vn_ql20_shophouse_row_a", [0.98, 0.99, 1.02]),
-        (23535.0, -18.2, "kit_vn_corner_cafe", [1.00, 0.97, 0.98]), (23805.0, +18.8, "kit_vn_eatery_com_binh_dan", [1.01, 0.98, 0.95]),
-        (23855.0, +19.0, "kit_vn_house_2f_thai_roof", [0.97, 1.00, 0.97]), (23998.0, -23.5, "kit_vn_blue_tin_garage_shop", [0.94, 0.98, 1.03]),
-        (24034.0, -19.5, "kit_vn_shophouse_1f_tin", [1.00, 0.99, 0.97]), (24120.0, -20.5, "kit_vn_eatery_com_binh_dan", [0.99, 0.97, 0.95]),
-        (24172.0, +19.2, "kit_vn_eatery_com_binh_dan", [0.98, 1.00, 0.96]),
+        (22965.0, -18.5, "kit_toe3_bon_nuoc_shophouse_3f", [1.00, 0.98, 0.95]), (22972.0, +18.5, "hero_ql20_hammock_cafe_stall", [0.97, 1.00, 0.98]),
+        (23240.0, +18.2, "kit_vn_ql20_fruit_stall_canopy", [1.01, 0.99, 0.96]), (23302.0, +18.2, "kit_vn_ql20_shophouse_row_a", [0.98, 0.99, 1.02]),
+        (23535.0, -18.2, "hero_ql20_hammock_cafe_stall", [1.00, 0.97, 0.98]), (23805.0, +18.8, "hero_ql20_hammock_cafe_stall", [1.01, 0.98, 0.95]),
+        (23855.0, +19.0, "kit_toe3_bon_nuoc_shophouse_3f", [0.97, 1.00, 0.97]), (23998.0, -23.5, "hero_ql20_hammock_cafe_stall", [0.94, 0.98, 1.03]),
+        (24034.0, -19.5, "kit_vn_ql20_fruit_stall_canopy", [1.00, 0.99, 0.97]), (24120.0, -20.5, "hero_ql20_hammock_cafe_stall", [0.99, 0.97, 0.95]),
+        (24172.0, +19.2, "kit_vn_ql20_fruit_stall_canopy", [0.98, 1.00, 0.96]),
     ):
         wx, wz = cor.xz(sv_c, lm_c)
         _try_bldg(ast_c, wx, wz, wrap_pi(cor.yaw_at(sv_c) + (1 if lm_c < 0 else -1) * math.pi * 0.5), 1, min_road=2.6, pad_bldg=0.6, tint=tint_c)
@@ -184,7 +181,7 @@ def build_s05_structures(cor: CorridorFrame, geo_km01: dict[str, Any], road_idx:
     for idx_r, br in enumerate(b1_rows): br["tint_rgb"] = list(BRIGHT_TINTS[idx_r % len(BRIGHT_TINTS)]); br["km_tag"] = "km01"
     buildings.extend(b1_rows)
 
-    for idx_f, (sv_f, lv_f, ast_f) in enumerate(((23292.0, +42.0, "kit_vn_house_2f_thai_roof"), (23254.0, +68.0, "kit_vn_shophouse_1f_tin"), (23305.0, +94.0, "kit_vn_house_2f_thai_roof"), (24040.0, -44.0, "kit_vn_shophouse_1f_tin"), (24082.0, -70.0, "kit_vn_house_2f_thai_roof"), (24034.0, -98.0, "kit_vn_shophouse_1f_tin"))):
+    for idx_f, (sv_f, lv_f, ast_f) in enumerate(((23292.0, +42.0, "kit_toe3_bon_nuoc_shophouse_3f"), (23254.0, +68.0, "kit_vn_ql20_fruit_stall_canopy"), (23305.0, +94.0, "kit_toe3_bon_nuoc_shophouse_3f"), (24040.0, -44.0, "kit_vn_ql20_fruit_stall_canopy"), (24082.0, -70.0, "kit_toe3_bon_nuoc_shophouse_3f"), (24034.0, -98.0, "kit_vn_ql20_fruit_stall_canopy"))):
         wx, wz = cor.xz(sv_f, lv_f)
         _try_bldg(ast_f, wx, wz, wrap_pi(cor.yaw_at(sv_f) + (0.0 if idx_f % 2 == 0 else math.pi)), 2, min_road=3.8, pad_bldg=1.2)
 
@@ -232,7 +229,18 @@ def build_s05_structures(cor: CorridorFrame, geo_km01: dict[str, Any], road_idx:
     vista_ex = [(24320.0, 24525.0, 0.0, +95.0), (24545.0, 24680.0, -56.0, +56.0)]
     b23 = fill_belt23_sightlines(cor, road_idx, placed_obbs, rng, s_range=(22940.0, 24545.0), zone_mode="river", sides=(-1, 1), max_gap_m=145.0, belt2_lat_range=(42.0, 96.0), belt3_lat_range=(106.0, 185.0), river_polygons=all_rivers, exclusions=vista_ex, asset_footprints=ASSET_FOOTPRINTS, min_road_gap=5.0, pad_bldg=2.0, dem_y_fn=dem_y_fn)
     ob = build_open_lot_horizon_breakers(cor, road_idx, placed_obbs, rng, s_range=(22940.0, 24545.0), sides=(-1, 1), river_polygons=all_rivers, exclusions=vista_ex, grove_spacing_m=175.0, landuse_spacing_m=105.0, fg_prop_spacing_m=140.0, include_pylons=True, dem_y_fn=dem_y_fn, asset_footprints=ASSET_FOOTPRINTS)
-    buildings.extend(b23["buildings"]); rev62_fol, rev62_props, rev62_lu = list(b23["foliage"]) + list(ob["foliage"]), list(ob["props"]), list(ob["landuse_zones"])
+    buildings.extend(b23["buildings"])
+    rev62_props: list[dict[str, Any]] = []
+    for op in ob["props"]:
+        oa = str(op.get("asset") or op.get("asset_type") or "")
+        if oa == "prop_vn_telecom_tower_lattice":
+            px, pz = float(op["pos"][0]), float(op["pos"][2]); pyw = float(op.get("yaw_rad", 0.0))
+            sc_p = float(op["scale"][0]) if isinstance(op.get("scale"), (list, tuple)) and op["scale"] else 1.0
+            if not road_idx.obb_clear(px, pz, 9.6 * sc_p, 5.6 * sc_p, pyw, min_gap_m=4.5): continue
+            if any(obb_overlap_sat(obb_corners_xz(px, pz, 9.6 * sc_p, 5.6 * sc_p, pyw), prev, pad=1.5) for prev in placed_obbs): continue
+            op = {**op, "asset": "prop_vn_hv_lattice_pylon", "asset_type": "prop_vn_hv_lattice_pylon"}
+        rev62_props.append(op)
+    rev62_fol, rev62_lu = list(b23["foliage"]) + list(ob["foliage"]), list(ob["landuse_zones"])
     for lst in (rev62_fol, rev62_props, rev62_lu):
         for it in lst:
             it["km_tag"] = "km01"
@@ -268,11 +276,11 @@ def build_s05_props_wires_fences(cor: CorridorFrame, road_idx: RoadClearanceInde
         sp, sw = build_synced_pole_wire_run(cor, road_idx, bldg_obbs, (s0, s1), side=side_p, lat_fn=lat_p, step_m=42.0, existing_lamps=sign_lamp_pts, dem_y_fn=dem_y_fn, km_tag="km01")
         props.extend(sp); wires.extend(sw)
 
-    # Shot 02 right forecourt cafe & parked vehicles (s=23,285..23,315 m) + rest/yard vehicles
+    # Shot 02 right forecourt awning stall & parked vehicles (s=23,285..23,315 m) + rest/yard vehicles
     for sv_cs, lv_cs in ((23292.0, +14.5), (23254.0, +12.8)):
-        csx, csz = cor.xz(sv_cs, lv_cs)
-        if road_idx.min_clearance(csx, csz) >= 2.8 and not any(obb_overlap_sat(obb_corners_xz(csx, csz, 2.8, 2.4, cor.yaw_at(sv_cs)), bo, pad=0.4) for bo in bldg_obbs):
-            props.append({"asset": "prop_vn_sidewalk_cafe_set", "asset_type": "prop_vn_sidewalk_cafe_set", "pos": [r2(csx), r2(_expected_surface_y(csx, csz, lot_records, dem_y_fn)), r2(csz)], "yaw_rad": round(wrap_pi(cor.yaw_at(sv_cs) - math.pi * 0.5), 4), "s_m": sv_cs, "lateral_m": lv_cs, "belt": 1, "km_tag": "km01"})
+        csx, csz = cor.xz(sv_cs, lv_cs); csyw = round(wrap_pi(cor.yaw_at(sv_cs) - math.pi * 0.5), 4)
+        if road_idx.obb_clear(csx, csz, 3.9, 2.5, csyw, min_gap_m=2.0) and not any(obb_overlap_sat(obb_corners_xz(csx, csz, 3.9, 2.5, csyw), bo, pad=0.4) for bo in bldg_obbs):
+            props.append({"asset": "prop_vn_sidewalk_awning_stall", "asset_type": "prop_vn_sidewalk_awning_stall", "pos": [r2(csx), r2(_expected_surface_y(csx, csz, lot_records, dem_y_fn)), r2(csz)], "yaw_rad": csyw, "s_m": sv_cs, "lateral_m": lv_cs, "belt": 1, "km_tag": "km01"})
     for sv_v, lv_v, ast_v, dyw_v, tint_v in (
         (23062.0, +10.2, "traffic_vn_suv_pickup", 0.0, VN_CAR_TINTS[0]), (23302.0, +11.4, "traffic_vn_suv_pickup", 0.0, VN_CAR_TINTS[3]),
         (23289.0, +12.0, "prop_vn_motorbike_row", -math.pi * 0.5, [1.0, 1.0, 1.0]), (23373.0, +10.2, "traffic_vn_box_truck", 0.0, VN_TRUCK_TINTS[0]),
@@ -565,11 +573,8 @@ def main() -> int:
     pw_s05 = v0218.audit_sector(sector_payload, aabbs_xz)
     assert pw_s05["total_issues"] == 0, f"seg_05 pole/wire/lamp 8-check audit failed: {pw_s05}"
 
-    text_out = json.dumps(sector_payload, ensure_ascii=False, separators=(",", ":")) + "\n"
-    os.makedirs(os.path.dirname(SEG05_JSON_PATH), exist_ok=True)
-    tmp_p = f"{SEG05_JSON_PATH}.tmp.{os.getpid()}"
-    with open(tmp_p, "w", encoding="utf-8", newline="\n") as f: f.write(text_out)
-    os.replace(tmp_p, SEG05_JSON_PATH)
+    text_out = dump_compact_route_json(sector_payload)
+    write_compact_route_json(SEG05_JSON_PATH, sector_payload)
 
     audit_s04, pw_s04 = retire_seg04_km03_frontier(aabbs_xz)
     man_res = sync_manifests_s05(cor, net)

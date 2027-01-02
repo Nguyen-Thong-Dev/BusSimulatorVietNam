@@ -198,7 +198,7 @@ def _assert_safe_target(target: Path, repo_root: Path, forbidden: set[Path]) -> 
             raise RuntimeError(f"SAFETY BLOCK: target overlaps protected path {pr}: {tgt_r}")
 
 
-def build_cleanup_plan(repo_root: Path, keep_qa_latest: int = 1, budget_mb: float = 800.0) -> dict[str, Any]:
+def build_cleanup_plan(repo_root: Path, keep_qa_latest: int = 1, budget_mb: float = 650.0) -> dict[str, Any]:
     stg, dlc = repo_root / "_staging", repo_root / "dist/dlc"
     cur_ver = _read_project_version(repo_root)
     stg_before_b, _ = _path_stats(stg)
@@ -365,7 +365,7 @@ def run_self_test() -> int:
         for rel in must_exist + must_prune:
             _touch(root / rel)
 
-        plan = build_cleanup_plan(root, keep_qa_latest=1, budget_mb=800.0)
+        plan = build_cleanup_plan(root, keep_qa_latest=1, budget_mb=650.0)
         assert execute_cleanup(plan, root, apply=False) == 0, "dry-run must delete 0 bytes"
         assert all((root / r).exists() for r in must_exist + must_prune), "dry-run modified disk"
         assert execute_cleanup(plan, root, apply=True) > 0, "apply deleted 0 bytes"
@@ -417,7 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     mode_grp.add_argument("--dry-run", action="store_true", help="Preview deletions without deleting (default).")
     mode_grp.add_argument("--apply", action="store_true", help="Execute planned deletions safely.")
     parser.add_argument("--keep-qa-latest", type=int, default=1, help="Number of latest versions' final QA sets to keep.")
-    parser.add_argument("--budget-mb", type=float, default=800.0, help="Target max remaining _staging/ size in MB.")
+    parser.add_argument("--budget-mb", type=float, default=650.0, help="Target max remaining _staging/ size in MB.")
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit machine-readable JSON summary.")
     parser.add_argument("--self-test", action="store_true", help="Run built-in tempdir unit tests and exit.")
     parser.add_argument("--repo-root", type=str, default=None, help="Override repository root path.")

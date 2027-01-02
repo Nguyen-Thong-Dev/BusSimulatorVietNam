@@ -1,6 +1,6 @@
 # Contract 5 — Three-Tier Size Triggers, Asset-Only `.pck` DLC & Commercial Store Pipeline
 
-> **Active Version:** `0.2.26` | **Owners:** `eng-platform-devops`, `ld-route-designer`
+> **Active Version:** `0.2.28` | **Owners:** `eng-platform-devops`, `ld-route-designer`
 > **ADRs:** `ADR-0002`, `ADR-0006`, `ADR-0007`, `ADR-0008 Rev 6.6`
 
 ---
@@ -16,7 +16,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
 | **HARD FAIL** | `>= 150 MB` | `>= 115 MB` | CI build fails immediately (`MAX_BASE_BYTES = 157286400` in GitHub Actions & `static_audit.py`). |
 
 - **Base Offline Guarantee:** The Base package ALWAYS includes 100% of game code, shaders, UI/HUD, starter coach (`vn_bluesky_45`), starter corridor (`rt00_test_corridor`), `3` `2K` HDRI `.exr` skies, `3` `1024` terrain PBRs, and `7` smooth LOD0 `v0.3.0`-ready Base Traffic GLBs so players can launch and drive immediately offline.
-- **Runtime Performance & VRAM Coupling (`core/GameConstants.gd` — `ADR-0008 Rev 6.6`):** Mounted DLC sectors MUST stay within `<= 305` med (`< 350` hard / `<= 400` high) Draw Calls, `<= 335k` med (`<= 360k` hard) 1P Prims, and `<= 260 MB` soft (`<= 300 MB` hard) desktop 720p Vulkan VRAM, with `<= 48 MB` World VN PBR VRAM and `<= 48 MB` World VN disk pool.
+- **Runtime Performance & VRAM Coupling (`core/GameConstants.gd` — `ADR-0008 Rev 6.6`):** Mounted DLC sectors MUST stay within `<= 305` med (`< 350` hard / `<= 400` high) Draw Calls, `<= 335k` med (`<= 360k` hard) 1P Prims, and `<= 260 MB` soft (`<= 300 MB` hard) desktop 720p Vulkan VRAM, with `<= 64 MB` World VN PBR VRAM and `<= 64 MB` World VN disk pool (applied from `seg_05+` alongside biome-scoped Per-Sector VRAM Guard `<= 44/50 MB` single, `<= 48/54 MB` pair since sectors stream independently).
 
 ---
 
@@ -48,7 +48,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   - `resolve_asset_path(res_path: String) -> String`
 - **Android Manifest Network Gate (`v0.2.26`):** `export_presets.cfg` `[preset.1.options]` MUST explicitly set `permissions/internet=true` and `permissions/access_network_state=true` (enforced by `static_audit.py`, `test_dlc_registry.gd`, and `aapt2 dump permissions` in `build-android-apk.yml`).
 - **Builder Pipeline (`tools/pipeline/build_dlc_packs.py` + `build_rt01_dlc_pck.gd` — `ADR-0008 Rev 6.6`):**
-  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist (keeping native ETC2 `compress/mode=2`, `compress/high_quality=true` on `*_normal.png.import`, `0 ms` CPU transcode). Current `v0.2.25` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`76.53 MB`** (`80,242,712` B, `653` runtime-only files across `22.92 km` 5-sector `rt01`, `244` World VN GLBs + `76` PBRs; compatible with Base `0.2.25+`).
+  - Supports `--build-route-pck <route_id> --mode mobile|desktop-qa` (`mobile` default): strips PC-only `.s3tc.ctex`/`.bptc.ctex`, raw `assets/world_vn/textures/*.{jpg,png}`, and raw `.glb` sources whenever valid sibling `.import` + mobile `.ctex`/`.scn` targets exist (keeping native ETC2 `compress/mode=2`, `compress/high_quality=true` on `*_normal.png.import`, `0 ms` CPU transcode). Current `v0.2.28` Mobile-Only `pack_rt01_saigon_dalat.pck`: **`81.74 MB`** (`85,709,704` B, `685` runtime-only files across `24.58 km` 6-sector `rt01`, `254` World VN GLBs + `81` PBRs; compatible with Base `0.2.28+`).
   - Supports `--verify-pck <path> --verify-mobile-only` enforcing `0` `.s3tc`/`.bptc`, `0` raw `.glb`/texture duplicates, `0` forbidden code/shader/binary extensions, `100%` per-entry MD5, `< 1.8 GiB`, and 1 MiB chunked SHA-256. Keep `--mode desktop-qa` (`pack_<route>_desktop_qa.pck`) for standalone PC QA.
 - **MainMenu DLC Pack Manager UI (`ui/menu/DlcManagerDialog.gd`):**
   - Accessible from `MainMenu` TopBar cobalt `DLC` button, Left Sidebar (`Gói Mở Rộng / DLC`), and `FreeDrivePickerDialog`. Lists manifest packs with size/version/status/progress bar, triggers `fetch_manifest` / `download_pack` / `cancel_download` / `mount_pack` / `delete_pack`, and displays an offline-ready empty state when `packs` is empty.
@@ -61,7 +61,7 @@ Measured against the Base mobile build (iOS `.ipa` / Android `.apk` or `.aab`), 
   "schema_version": 1,
   "stage": "stage_a_market_test",
   "engine_version": "4.7.2",
-  "base_version": "0.2.26",
+  "base_version": "0.2.28",
   "asset_only": true,
   "size_thresholds_mb": { "green_max": 100, "amber_max": 125, "hard_max": 150 },
   "max_pack_bytes": 1932735283,

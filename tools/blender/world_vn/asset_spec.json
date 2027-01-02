@@ -1,0 +1,3866 @@
+{
+  "schema_version": 1,
+  "standard_rev": "ADR-0008 Rev 6.6",
+  "REV66_WORLD_TEX_VRAM_CAP_MB": 64.0,
+  "REV66_WORLD_DISK_CAP_MB": 64.0,
+  "caps": {
+    "world_tex_vram_cap_mb": 64.0,
+    "world_disk_cap_mb": 64.0,
+    "world_glb_disk_cap_mb": 24.0,
+    "arch_mean_slope_max": 0.08,
+    "micro_mean_slope_max": 0.05,
+    "traffic_min_tris": 1200,
+    "traffic_max_tris": 7200,
+    "traffic_bike_min_tris": 2400,
+    "traffic_bike_max_tris": 4200,
+    "traffic_4w_min_tris": 3800,
+    "traffic_4w_max_tris": 7200,
+    "paint_rough_min": 0.2,
+    "paint_rough_max": 0.38,
+    "paint_normal_scale_max": 0.15,
+    "veh_glass_rough_max": 0.12,
+    "veh_rubber_rough_min": 0.8,
+    "baked_ao_min_span": 0.08,
+    "baked_ao_max_min_luma": 0.82,
+    "glass_max_roughness": 0.16,
+    "rev62_untextured_linear_max": 0.7,
+    "rev62_untextured_srgb_max": 0.855,
+    "rev62_textured_linear_max": 0.86,
+    "rev62_effective_p95_srgb_max": 0.85,
+    "rev62_matte_roughness_min": 0.45,
+    "rev62_foliage_mean_sat_max": 0.62,
+    "foliage_default_alpha_cutoff_range": [
+      0.35,
+      0.5
+    ],
+    "stage1_ground_y_tol": 0.05,
+    "default_ground_y_tol": 0.005
+  },
+  "arch_normal_maps": [
+    "vn_facades_res_normal.png",
+    "vn_facades_com_normal.png",
+    "vn_transit_arch_normal.png",
+    "vn_materials_roof_normal.png",
+    "vn_km02_industrial_normal.png",
+    "vn_km02_suburban_normal.png",
+    "vn_km03_port_logistics_normal.png",
+    "vn_km03_tanvan_urban_normal.png",
+    "vn_km04_bridge_river_normal.png",
+    "vn_km05_vungtau_bienhoa_normal.png",
+    "vn_ql20_rubber_bark_normal.png",
+    "vn_langa_raft_pbr_normal.png",
+    "vn_dabachong_granite_normal.png",
+    "vn_pass_gabion_wall_normal.png",
+    "vn_baoloc_basalt_cliff_normal.png",
+    "vn_baoloc_mossy_bark_normal.png"
+  ],
+  "micro_normal_map": "vn_detail_micro_normal.png",
+  "forbidden_traffic_mat_tokens": [
+    "mat_km02_",
+    "mat_km03_",
+    "mat_km04_",
+    "mat_km05_",
+    "mat_facades_",
+    "mat_transit_arch"
+  ],
+  "forbidden_machinery_mat_tokens": [
+    "mat_km02_industrial",
+    "mat_km03_port_logistics",
+    "mat_km04_bridge_river",
+    "mat_km05_vungtau_bienhoa",
+    "mat_facades_",
+    "mat_transit_arch"
+  ],
+  "forbidden_machinery_tex_tokens": [
+    "vn_km02_industrial",
+    "vn_km03_port_logistics",
+    "vn_km04_bridge_river",
+    "vn_km05_vungtau_bienhoa",
+    "vn_facades_",
+    "vn_transit_arch"
+  ],
+  "expected_world_textures": {
+    "vn_facades_res_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_facades_res_normal.png": {
+      "dim": 512
+    },
+    "vn_facades_res_orm.png": {
+      "dim": 256
+    },
+    "vn_facades_res_emissive.png": {
+      "dim": 256
+    },
+    "vn_facades_com_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_facades_com_normal.png": {
+      "dim": 512
+    },
+    "vn_facades_com_orm.png": {
+      "dim": 256
+    },
+    "vn_facades_com_emissive.png": {
+      "dim": 256
+    },
+    "vn_transit_arch_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_transit_arch_normal.png": {
+      "dim": 512
+    },
+    "vn_transit_arch_orm.png": {
+      "dim": 256
+    },
+    "vn_transit_arch_emissive.png": {
+      "dim": 256
+    },
+    "vn_materials_roof_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_materials_roof_normal.png": {
+      "dim": 512
+    },
+    "vn_materials_roof_orm.png": {
+      "dim": 256
+    },
+    "vn_signs_props_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_signs_props_emissive.png": {
+      "dim": 256
+    },
+    "vn_foliage_atlas_rgba.png": {
+      "dim": 2048,
+      "mode": "RGBA",
+      "alpha_dilated": true
+    },
+    "vn_foliage_bark_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_foliage_bark_normal.png": {
+      "dim": 256
+    },
+    "vn_sidewalk_brick_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_sidewalk_brick_normal.png": {
+      "dim": 256
+    },
+    "vn_km02_industrial_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km02_industrial_normal.png": {
+      "dim": 512
+    },
+    "vn_km02_industrial_orm.png": {
+      "dim": 256
+    },
+    "vn_km02_industrial_emissive.png": {
+      "dim": 256
+    },
+    "vn_km02_suburban_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km02_suburban_normal.png": {
+      "dim": 512
+    },
+    "vn_km02_suburban_orm.png": {
+      "dim": 256
+    },
+    "vn_km02_suburban_emissive.png": {
+      "dim": 256
+    },
+    "vn_km02_signs_props_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km02_signs_props_emissive.png": {
+      "dim": 256
+    },
+    "vn_km03_port_logistics_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km03_port_logistics_normal.png": {
+      "dim": 512
+    },
+    "vn_km03_port_logistics_orm.png": {
+      "dim": 256
+    },
+    "vn_km03_port_logistics_emissive.png": {
+      "dim": 256
+    },
+    "vn_km03_tanvan_urban_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km03_tanvan_urban_normal.png": {
+      "dim": 512
+    },
+    "vn_km03_tanvan_urban_orm.png": {
+      "dim": 256
+    },
+    "vn_km03_tanvan_urban_emissive.png": {
+      "dim": 256
+    },
+    "vn_km03_signs_props_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km03_signs_props_emissive.png": {
+      "dim": 256
+    },
+    "vn_km04_bridge_river_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km04_bridge_river_normal.png": {
+      "dim": 512
+    },
+    "vn_km04_bridge_river_orm.png": {
+      "dim": 256
+    },
+    "vn_km04_bridge_river_emissive.png": {
+      "dim": 256
+    },
+    "vn_km04_signs_props_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km04_signs_props_emissive.png": {
+      "dim": 256
+    },
+    "vn_km05_vungtau_bienhoa_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km05_vungtau_bienhoa_normal.png": {
+      "dim": 512
+    },
+    "vn_km05_vungtau_bienhoa_orm.png": {
+      "dim": 256
+    },
+    "vn_km05_vungtau_bienhoa_emissive.png": {
+      "dim": 256
+    },
+    "vn_km05_signs_props_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_km05_signs_props_emissive.png": {
+      "dim": 256
+    },
+    "vn_horizon_25d_albedo.png": {
+      "dim": 1024,
+      "mode": "RGBA"
+    },
+    "vn_detail_micro_normal.png": {
+      "dim": 256,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 235.0
+    },
+    "vn_verge_grass_atlas_rgba.png": {
+      "dim": 512,
+      "mode": "RGBA",
+      "alpha_dilated": true
+    },
+    "vn_bonnuoc_architectural_trim_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_bonnuoc_qcvn_signs_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_rev63_street_chaos_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_rev63_street_chaos_normal.png": {
+      "dim": 512,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_rev63_riverbank_stone_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_rev63_riverbank_stone_normal.png": {
+      "dim": 512,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_rev63_river_reeds_rgba.png": {
+      "dim": 512,
+      "mode": "RGBA",
+      "alpha_dilated": true
+    },
+    "vn_ql20_rubber_bark_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_ql20_rubber_bark_normal.png": {
+      "dim": 512,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_langa_raft_pbr_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_langa_raft_pbr_normal.png": {
+      "dim": 512,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_dabachong_granite_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_dabachong_granite_normal.png": {
+      "dim": 256,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_ql20_town_signs_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_parallax_interiors_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_parallax_interiors_emissive.png": {
+      "dim": 512
+    },
+    "vn_pass_gabion_wall_albedo.jpg": {
+      "dim": 512
+    },
+    "vn_pass_gabion_wall_normal.png": {
+      "dim": 256
+    },
+    "vn_pass_qcvn_signs_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_baoloc_basalt_cliff_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_baoloc_basalt_cliff_normal.png": {
+      "dim": 512,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_baoloc_mossy_bark_albedo.jpg": {
+      "dim": 256
+    },
+    "vn_baoloc_mossy_bark_normal.png": {
+      "dim": 256,
+      "mode": "RGB",
+      "check_opengl_normal_mean": true,
+      "normal_min_b": 210.0
+    },
+    "vn_baoloc_pass_signs_albedo.jpg": {
+      "dim": 1024
+    }
+  },
+  "expected_traffic_textures": {
+    "vn_traffic_auto_atlas_albedo.jpg": {
+      "dim": 1024
+    },
+    "vn_traffic_auto_atlas_orm.png": {
+      "dim": 512,
+      "mode": "RGB"
+    },
+    "vn_traffic_auto_atlas_normal.png": {
+      "dim": 512,
+      "mode": "RGB"
+    }
+  },
+  "expected_traffic_glbs": {
+    "traffic_vn_motorbike.glb": {
+      "min_tris": 2400,
+      "max_tris": 4200,
+      "required_nodes": [
+        "Body",
+        "Wheel_F",
+        "Wheel_R"
+      ],
+      "require_glass": false
+    },
+    "traffic_vn_sedan.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    },
+    "traffic_vn_suv_pickup.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    },
+    "traffic_vn_box_truck.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    },
+    "traffic_vn_flatbed_truck.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    },
+    "traffic_vn_container_tractor.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    },
+    "traffic_vn_coach_45.glb": {
+      "min_tris": 3800,
+      "max_tris": 7200,
+      "required_nodes": [
+        "Body",
+        "Wheel_FL",
+        "Wheel_FR",
+        "Wheel_RL",
+        "Wheel_RR"
+      ],
+      "require_glass": true
+    }
+  },
+  "stages": {
+    "2": {
+      "label": "S2 27 GLBs",
+      "err_label": "Stage-2 27 GLBs",
+      "max_mb": 3.8,
+      "max_tris": 40000
+    },
+    "3": {
+      "label": "S3 27 GLBs",
+      "err_label": "Stage-3 27 GLBs",
+      "max_mb": 3.0,
+      "max_tris": 22000
+    },
+    "4": {
+      "label": "S4 26 GLBs",
+      "err_label": "Stage-4 26 GLBs",
+      "max_mb": 3.0,
+      "max_tris": 24000
+    },
+    "5": {
+      "label": "S5 26 GLBs",
+      "err_label": "Stage-5 26 GLBs",
+      "max_mb": 3.0,
+      "max_tris": 16000
+    },
+    "6": {
+      "label": "v0.2.2 Urban 7 GLBs",
+      "max_mb": 1.2,
+      "max_tris": 11000
+    },
+    "7": {
+      "label": "v0.2.2 Port/Bridge 5 GLBs",
+      "max_mb": 0.5,
+      "max_tris": 1800
+    },
+    "8": {
+      "label": "v0.2.6 TOE3 5 GLBs",
+      "max_mb": 0.8,
+      "max_tris": 2200
+    },
+    "9": {
+      "label": "v0.2.7-v0.2.8 seg_02 Km 01-02 & Verge 17 GLBs",
+      "max_mb": 2.4,
+      "max_tris": 18000
+    },
+    "10": {
+      "label": "v0.2.10 Rev 6.2 Belt 2-3 2 GLBs",
+      "max_mb": 0.4,
+      "max_tris": 460
+    },
+    "11": {
+      "label": "v0.2.11 seg_02b Km 03 5 Heroes",
+      "max_mb": 1.5,
+      "max_tris": 16300
+    },
+    "12": {
+      "label": "v0.2.12 seg_02b Km 04 4 Heroes",
+      "max_mb": 1.2,
+      "max_tris": 9400
+    },
+    "13": {
+      "label": "v0.2.13 seg_02b Km 05 4 Heroes",
+      "max_mb": 1.5,
+      "max_tris": 11600
+    },
+    "14": {
+      "label": "v0.2.14 Rev 6.3 Kit 12 GLBs",
+      "max_mb": 2.5,
+      "max_tris": 18900
+    },
+    "15": {
+      "label": "v0.2.16 seg_03 Km 01 QL.20 7 GLBs",
+      "max_mb": 2.0,
+      "max_tris": 15700
+    },
+    "16": {
+      "label": "v0.2.17 seg_03 Km 02 La Nga 6 GLBs",
+      "max_mb": 2.0,
+      "max_tris": 13000
+    },
+    "17": {
+      "label": "v0.2.18-v0.2.20 Stage-17 9 GLBs",
+      "max_mb": 2.6,
+      "max_tris": 18500
+    },
+    "18": {
+      "label": "v0.2.21 Stage-18 Tan Phu 6 GLBs",
+      "max_mb": 1.6,
+      "max_tris": 9600
+    },
+    "19": {
+      "label": "v0.2.22 Stage-19 Madagui 6 GLBs",
+      "max_mb": 1.6,
+      "max_tris": 12500
+    },
+    "20": {
+      "label": "v0.2.22 Stage-19B VN Town 5 GLBs",
+      "max_mb": 1.6,
+      "max_tris": 8000
+    },
+    "21": {
+      "label": "v0.2.24 Stage-20 Mountain Pass 11 GLBs",
+      "max_mb": 1.6,
+      "max_tris": 10500
+    },
+    "22": {
+      "label": "v0.2.25 Stage-21 Urban/KCN 4 GLBs",
+      "max_mb": 1.2,
+      "max_tris": 8600
+    },
+    "23": {
+      "label": "v0.2.27 Stage-22 Belt 2-3 Depth 4 GLBs",
+      "max_mb": 0.5,
+      "max_tris": 1500
+    },
+    "24": {
+      "label": "v0.2.28 Stage-23A Bao Loc 6 GLBs",
+      "max_mb": 1.5,
+      "max_tris": 9600
+    }
+  },
+  "expected_world_glbs": {
+    "landmarks/hero_bxmd_moi_terminal.glb": {
+      "max_tris": 8000,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1,
+      "clearance": {
+        "openings": [
+          {
+            "label": "BXMD Terminal apron",
+            "blocker_zone": {
+              "z_gt": 3.2
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.6,
+            "over_zone": {
+              "z_gt": 4.5
+            },
+            "over_y_min": 1.0,
+            "min_clear_h": 5.8
+          }
+        ],
+        "note_fmt": "canopy_clear={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_bxmd_gate.glb": {
+      "max_tris": 2200,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1,
+      "clearance": {
+        "openings": [
+          {
+            "label": "BXMD Gate opening",
+            "blocker_zone": {
+              "abs_x_le": 7.0
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=14.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_metro_suoi_tien.glb": {
+      "max_tris": 7000,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "landmarks/hero_metro_viaduct_span.glb": {
+      "max_tris": 3200,
+      "ground_y": [
+        -1.55,
+        -1.45
+      ],
+      "stage": 1,
+      "clearance": {
+        "dims": {
+          "tag": "VIADUCT",
+          "label": "Metro Viaduct",
+          "span_l_target": 32.0,
+          "span_l_tol": 0.25,
+          "span_w_target": 10.6,
+          "span_w_tol": 0.35
+        },
+        "openings": [
+          {
+            "label": "Metro Viaduct underside",
+            "tag": "VIADUCT",
+            "over_zone": {
+              "abs_x_ge": 2.0
+            },
+            "over_y_min": 2.5,
+            "min_clear_h": 6.8
+          }
+        ],
+        "note_fmt": "L={span_l:.1f}m W={span_w:.1f}m clear_H={min_clear:.2f}m Y0={ay0:.2f}m"
+      }
+    },
+    "landmarks/hero_bv_ung_buou_cs2.glb": {
+      "max_tris": 3600,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "landmarks/hero_red_showroom_corner.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "landmarks/hero_gantry_qcvn_km01.glb": {
+      "max_tris": 2200,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "Km01 QCVN Gantry",
+          "span_w_target": 24.5,
+          "span_w_tol": 0.3
+        },
+        "openings": [
+          {
+            "label": "Km01 QCVN Gantry",
+            "tag": "GANTRY",
+            "over_zone": {
+              "abs_x_le": 11.0
+            },
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_townhouse_a.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "buildings/kit_vn_townhouse_b.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 1
+    },
+    "buildings/kit_vn_townhouse_c.glb": {
+      "max_tris": 2200,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "buildings/kit_vn_corner_cafe.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "buildings/kit_vn_shop_steel_depot.glb": {
+      "max_tris": 2000,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "buildings/kit_vn_machinery_yard.glb": {
+      "max_tris": 2800,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "buildings/kit_vn_highrise_tower.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "foliage/tree_vn_oil_shade.glb": {
+      "max_tris": 850,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 1
+    },
+    "foliage/tree_vn_royal_palm.glb": {
+      "max_tris": 680,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 1
+    },
+    "foliage/shrub_vn_bougainvillea.glb": {
+      "max_tris": 420,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 1
+    },
+    "foliage/shrub_vn_conical_bxmd.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 1
+    },
+    "props/prop_vn_traffic_light.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1,
+      "custom_check": "traffic_light_live"
+    },
+    "props/prop_vn_lamp_y_arm.glb": {
+      "max_tris": 380,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "lamp": true,
+      "stage": 1
+    },
+    "props/prop_vn_lamp_single_curved.glb": {
+      "max_tris": 320,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "lamp": true,
+      "stage": 1
+    },
+    "props/prop_vn_utility_pole.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "props/prop_vn_roadwork_barrier.glb": {
+      "max_tris": 300,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "stage": 1
+    },
+    "landmarks/hero_den_hung_gate.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Den Hung Gate opening",
+            "blocker_zone": {
+              "abs_x_le": 5.5
+            },
+            "blocker_y_max": 6.5,
+            "min_clear_h": 6.5
+          }
+        ],
+        "note_fmt": "clear_W>=11.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_tram_xang_hiep_phu.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Hiep Phu Fuel Pad lane",
+            "blocker_zone": {
+              "abs_z_le": 4.5
+            },
+            "blocker_y_max": 5.2,
+            "min_clear_h": 5.2
+          }
+        ],
+        "note_fmt": "lane_Z=[-4.5..+4.5] clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_tram_xang_binh_an.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "landmarks/hero_gara_binh_an.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Gara Binh An repair lane",
+            "blocker_zone": {
+              "abs_x_le": 3.8
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.5,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.5
+          }
+        ],
+        "note_fmt": "bay_X=[-3.8..+3.8] clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_nha_may_ngk_saigon.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "landmarks/hero_dai_ly_xe_tai_dongnam.glb": {
+      "max_tris": 2200,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "landmarks/hero_tong_kho_dai_an.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Tong Kho Dai An portal",
+            "blocker_zone": {
+              "abs_x_le": 6.0
+            },
+            "blocker_y_max": 5.4,
+            "min_clear_h": 5.4
+          }
+        ],
+        "note_fmt": "clear_W>=12.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_kcn_factory_blue_white.glb": {
+      "max_tris": 2200,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_truck_showroom_lot.glb": {
+      "min_tris": 3000,
+      "max_tris": 7500,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_hydraulic_shop_yellow.glb": {
+      "max_tris": 1600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_crimson_metal_hall.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_excavator_yard_orange.glb": {
+      "min_tris": 3000,
+      "max_tris": 7500,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_excavator_yard_teal.glb": {
+      "min_tris": 3000,
+      "max_tris": 7500,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_warehouse_rusty_crane.glb": {
+      "min_tris": 3000,
+      "max_tris": 7500,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_corner_house_concrete.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_shophouse_1f_tin.glb": {
+      "max_tris": 1500,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_house_2f_thai_roof.glb": {
+      "max_tris": 1900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_house_3f_shutter.glb": {
+      "max_tris": 1900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "buildings/kit_vn_kcn_warehouse_twin.glb": {
+      "max_tris": 1900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 2
+    },
+    "buildings/kit_vn_belt3_cluster_urban.glb": {
+      "max_tris": 220,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "foliage/tree_vn_coconut_palm.glb": {
+      "max_tris": 260,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 2
+    },
+    "foliage/tree_vn_banyan_dense.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 2
+    },
+    "foliage/forest_vn_hill_grove.glb": {
+      "max_tris": 320,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 2
+    },
+    "props/prop_vn_billboard_truss.glb": {
+      "max_tris": 900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "props/prop_vn_tower_crane.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 2
+    },
+    "props/prop_vn_gantry_lane_blue.glb": {
+      "max_tris": 600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "Blue Lane Gantry",
+          "x_min_cap": -8.0
+        },
+        "openings": [
+          {
+            "label": "Blue Lane Gantry arm",
+            "over_zone": {
+              "x_lt": -1.0
+            },
+            "min_clear_h": 5.4
+          }
+        ],
+        "note_fmt": "reach_X={ax0:.2f}m clear_H={min_clear:.2f}m"
+      }
+    },
+    "props/prop_vn_bus_stop_shelter.glb": {
+      "max_tris": 750,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 2
+    },
+    "landmarks/hero_tan_van_overpass_gantry.glb": {
+      "max_tris": 950,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Tan Van Overpass Gantry span",
+            "blocker_zone": {
+              "abs_x_lt": 12.2
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=24.4m clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_tram_xang_nam_dong.glb": {
+      "max_tris": 1400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Nam Dong Fuel Pad lane",
+            "blocker_zone": {
+              "abs_z_le": 4.5
+            },
+            "blocker_y_max": 5.4,
+            "min_clear_h": 5.4
+          }
+        ],
+        "note_fmt": "lane_Z=[-4.5..+4.5] clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_port_gate_tan_phuc.glb": {
+      "max_tris": 1000,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Port Gate Tan Phuc opening",
+            "blocker_zone": {
+              "abs_x_le": 6.5
+            },
+            "blocker_y_max": 5.8,
+            "min_clear_h": 5.8
+          }
+        ],
+        "note_fmt": "clear_W>=13.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "landmarks/hero_tan_van_terracotta_villa.glb": {
+      "max_tris": 1400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "landmarks/hero_port_admin_hiproof.glb": {
+      "max_tris": 1000,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "landmarks/hero_port_jib_crane_pair.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 3
+    },
+    "landmarks/hero_port_warehouse_dock.glb": {
+      "max_tris": 1150,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "landmarks/hero_river_barge_cargo.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 3
+    },
+    "buildings/kit_vn_container_stack_4h_a.glb": {
+      "max_tris": 280,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_container_stack_4h_b.glb": {
+      "max_tris": 280,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_container_stack_3h_lshape.glb": {
+      "max_tris": 700,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_machinery_yard_accordion.glb": {
+      "max_tris": 1200,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_aggregate_yard_fence.glb": {
+      "max_tris": 800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_tire_rim_shop_tanvan.glb": {
+      "max_tris": 1000,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_eatery_com_binh_dan.glb": {
+      "max_tris": 900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_blue_tin_garage_shop.glb": {
+      "max_tris": 850,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 3
+    },
+    "buildings/kit_vn_tanvan_townhouse_2f_balcony.glb": {
+      "max_tris": 900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_tanvan_shophouse_3f_glass.glb": {
+      "max_tris": 900,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 3
+    },
+    "buildings/kit_vn_highrise_bienhoa_grey.glb": {
+      "max_tris": 520,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "buildings/kit_vn_belt3_port_horizon.glb": {
+      "max_tris": 160,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "foliage/tree_vn_tamarind_overhang.glb": {
+      "max_tris": 320,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 3
+    },
+    "foliage/shrub_vn_highway_hedge.glb": {
+      "max_tris": 140,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 3
+    },
+    "props/prop_vn_billboard_frame_bare.glb": {
+      "max_tris": 360,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "props/prop_vn_billboard_safety_mono.glb": {
+      "max_tris": 450,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "props/prop_vn_telecom_tower_lattice.glb": {
+      "max_tris": 280,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "props/prop_vn_sign_urban_zone.glb": {
+      "max_tris": 280,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "stage": 3
+    },
+    "props/prop_vn_reach_stacker_port.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 3
+    },
+    "heroes/hero_dong_nai_bridge_pier.glb": {
+      "max_tris": 420,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "heroes/hero_bridge_dongnai_parapet_span.glb": {
+      "max_tris": 380,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4,
+      "clearance": {
+        "dims": {
+          "tag": "BRIDGE",
+          "label": "Parapet span",
+          "span_l_target": 30.0,
+          "span_l_tol": 0.15,
+          "x_min_floor": -0.02,
+          "x_max_ceil": 2.25
+        },
+        "note_fmt": "L={span_l:.1f}m X=[{ax0:.2f}..{ax1:.2f}] H={ay1:.2f}m"
+      }
+    },
+    "heroes/hero_bridge_abutment_wing.glb": {
+      "max_tris": 320,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "heroes/hero_bridge_entry_gantry.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Bridge Entry Gantry span",
+            "blocker_zone": {
+              "abs_x_le": 12.6
+            },
+            "blocker_y_max": 6.8,
+            "min_clear_h": 6.8
+          }
+        ],
+        "note_fmt": "clear_W>=25.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_westbank_twin_towers.glb": {
+      "max_tris": 680,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "heroes/hero_rtg_gantry_crane_orange.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 4
+    },
+    "heroes/hero_port_jib_crane_yellow.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 4
+    },
+    "heroes/hero_river_crane_barge.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 4
+    },
+    "heroes/hero_river_tug_barge.glb": {
+      "min_tris": 1200,
+      "max_tris": 3800,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 4
+    },
+    "heroes/hero_eastbank_port_colonnade.glb": {
+      "max_tris": 540,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_lube_parts_shop.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_tire_eatery_row_west.glb": {
+      "max_tris": 520,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_service_canopy_yellow.glb": {
+      "max_tris": 420,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_cafe_2f_green.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_westbank_yard_office.glb": {
+      "max_tris": 380,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_port_office_2f_grey.glb": {
+      "max_tris": 420,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_eastbank_warehouse_teal.glb": {
+      "max_tris": 1200,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 4
+    },
+    "buildings/kit_vn_eastbank_ochre_compound.glb": {
+      "max_tris": 400,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_eastbank_port_shed.glb": {
+      "max_tris": 380,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "buildings/kit_vn_river_seawall_wharf.glb": {
+      "max_tris": 220,
+      "ground_y": [
+        -1.05,
+        -0.95
+      ],
+      "stage": 4
+    },
+    "foliage/kit_vn_riverbank_treeline_grove.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 4
+    },
+    "props/prop_vn_highmast_floodlight.glb": {
+      "max_tris": 260,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "lamp": true,
+      "stage": 4
+    },
+    "props/prop_vn_bridge_lamp_single.glb": {
+      "max_tris": 160,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "lamp": true,
+      "stage": 4
+    },
+    "props/prop_vn_bridge_camera_arm.glb": {
+      "max_tris": 200,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "props/prop_vn_twin_billboard_eastbank.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "props/prop_vn_river_buoy_marker.glb": {
+      "max_tris": 140,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 4
+    },
+    "heroes/hero_vungtau_flyover_pier.glb": {
+      "max_tris": 420,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Vung Tau Flyover Pier center gap",
+            "blocker_zone": {
+              "abs_x_le": 4.05
+            },
+            "blocker_y_max": 5.35
+          }
+        ],
+        "note_fmt": "center_gap>=8.2m cap_W={span_w:.1f}m H={ay1:.2f}m"
+      }
+    },
+    "heroes/hero_vungtau_flyover_xbrace.glb": {
+      "max_tris": 480,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "dims": {
+          "tag": "FLYOVER",
+          "label": "X-Brace",
+          "span_l_target": 30.0,
+          "span_l_tol": 0.15,
+          "span_w_target": 22.2,
+          "span_w_tol": 0.25
+        },
+        "note_fmt": "W={span_w:.1f}m L={span_l:.1f}m H={ay1:.2f}m"
+      }
+    },
+    "heroes/hero_vungtau_qcvn_gantry.glb": {
+      "max_tris": 560,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Vung Tau QCVN Gantry",
+            "blocker_zone": {
+              "abs_x_le": 12.5
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_bienhoa_wave_glass_tower.glb": {
+      "max_tris": 980,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "heroes/hero_bienhoa_plaza_wing.glb": {
+      "max_tris": 720,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "heroes/hero_tram_xang_bienhoa_dong.glb": {
+      "max_tris": 920,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Bien Hoa Dong Fuel Pad lane",
+            "blocker_zone": {
+              "z_range": [
+                -7.5,
+                -1.5
+              ]
+            },
+            "blocker_y_max": 5.55,
+            "min_clear_h": 5.55
+          }
+        ],
+        "note_fmt": "lane_Z=[-7.5..-1.5] clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_tram_dung_bienhoa.glb": {
+      "max_tris": 950,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Bien Hoa Rest Bay lane",
+            "blocker_zone": {
+              "z_range": [
+                -7.5,
+                -1.0
+              ]
+            },
+            "blocker_y_max": 5.5,
+            "min_clear_h": 5.5
+          }
+        ],
+        "note_fmt": "bay_Z=[-7.5..-1.0] clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_vungtau_roundabout_park.glb": {
+      "max_tris": 760,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "heroes/hero_vungtau_office_tower_nw.glb": {
+      "max_tris": 680,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "heroes/hero_kcn_bienhoa_gateway.glb": {
+      "max_tris": 520,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "KCN Bien Hoa Gateway",
+            "blocker_zone": {
+              "abs_x_le": 7.0
+            },
+            "blocker_y_max": 5.6,
+            "min_clear_h": 5.6
+          }
+        ],
+        "note_fmt": "clear_W>=14.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_dongnai_toll_canopy.glb": {
+      "max_tris": 580,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Dong Nai Toll Canopy lanes",
+            "blocker_zone": {
+              "abs_x_range": [
+                1.15,
+                10.2
+              ]
+            },
+            "blocker_y_max": 5.5,
+            "min_clear_h": 5.5
+          }
+        ],
+        "note_fmt": "dual_lanes_9.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_bienhoa_shophouse_4f_cream.glb": {
+      "max_tris": 1500,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_vungtau_fuel_canopy_nw.glb": {
+      "max_tris": 640,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "buildings/kit_vn_kcn_showroom_white_blue.glb": {
+      "max_tris": 1100,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_kcn_factory_white_tall.glb": {
+      "max_tris": 1500,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_kcn_solar_factory_silos.glb": {
+      "max_tris": 640,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "buildings/kit_vn_bienhoa_shop_striped_awning.glb": {
+      "max_tris": 1100,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_bienhoa_terrace_3f_balcony.glb": {
+      "max_tris": 1350,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_bienhoa_commercial_2f_corner.glb": {
+      "max_tris": 1400,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 5
+    },
+    "buildings/kit_vn_belt3_kcn_industrial_cluster.glb": {
+      "max_tris": 200,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "foliage/tree_vn_terminalia_canopy.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 5
+    },
+    "props/prop_vn_orange_white_barrier_row.glb": {
+      "max_tris": 220,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "props/prop_vn_sidewalk_drink_stall.glb": {
+      "max_tris": 380,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "props/prop_vn_sign_pedestrian_vn.glb": {
+      "max_tris": 160,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5
+    },
+    "props/prop_vn_solar_median_lamp.glb": {
+      "max_tris": 260,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "lamp": true,
+      "stage": 5
+    },
+    "props/prop_vn_gantry_ql1_ql51_sign.glb": {
+      "max_tris": 340,
+      "ground_y": [
+        -0.05,
+        0.04
+      ],
+      "stage": 5,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "QL1/QL51 Cantilever",
+          "x_min_cap": -8.5
+        },
+        "openings": [
+          {
+            "label": "QL1/QL51 Cantilever Sign",
+            "over_zone": {
+              "x_lt": -1.0
+            },
+            "min_clear_h": 5.4
+          }
+        ],
+        "note_fmt": "reach_X={ax0:.2f}m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_alley_shophouse_row_a.glb": {
+      "max_tris": 1100,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 6
+    },
+    "buildings/kit_vn_alley_shophouse_row_b.glb": {
+      "max_tris": 1100,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 6
+    },
+    "buildings/kit_vn_belt2_neighborhood_block.glb": {
+      "max_tris": 600,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 6
+    },
+    "props/prop_vn_motorbike_row.glb": {
+      "min_tris": 2000,
+      "max_tris": 7500,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 6
+    },
+    "props/prop_vn_sidewalk_cafe_set.glb": {
+      "max_tris": 280,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 6
+    },
+    "props/prop_vn_tree_planter_curb.glb": {
+      "max_tris": 60,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 6
+    },
+    "props/prop_vn_utility_cabinet.glb": {
+      "max_tris": 120,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 6
+    },
+    "buildings/kit_vn_port_container_canyon_5h.glb": {
+      "max_tris": 420,
+      "max_mats": 1,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 7
+    },
+    "buildings/kit_vn_port_weighbridge_booth.glb": {
+      "max_tris": 320,
+      "max_mats": 2,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 7
+    },
+    "props/prop_vn_port_quay_bollard_fender.glb": {
+      "max_tris": 180,
+      "max_mats": 1,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 7
+    },
+    "props/prop_vn_port_cargo_stack.glb": {
+      "max_tris": 280,
+      "max_mats": 1,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 7
+    },
+    "props/prop_vn_underbridge_clearance_sign.glb": {
+      "max_tris": 180,
+      "max_mats": 1,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "stage": 7,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Under-Bridge Clearance Portal",
+            "blocker_zone": {
+              "abs_x_le": 4.95
+            },
+            "blocker_y_max": 4.99,
+            "min_clear_h": 5.0
+          }
+        ],
+        "note_fmt": "clear_W>=9.9m clear_H={min_clear:.2f}m mats={mats_len}"
+      }
+    },
+    "modular/kit_toe3_facade_wall_4m.glb": {
+      "max_tris": 680,
+      "max_mats": 2,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 8
+    },
+    "modular/kit_toe3_roof_tin_gable.glb": {
+      "max_tris": 380,
+      "max_mats": 1,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 8
+    },
+    "modular/kit_toe3_awning_corrugated.glb": {
+      "max_tris": 280,
+      "max_mats": 1,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 8
+    },
+    "modular/kit_toe3_balcony_rail.glb": {
+      "max_tris": 420,
+      "max_mats": 2,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 8
+    },
+    "foliage/tree_vn_toe3_spherical_canopy.glb": {
+      "max_tris": 420,
+      "max_mats": 2,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 8
+    },
+    "heroes/hero_kcn_bienhoa2_arch_gate.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9,
+      "clearance": {
+        "openings": [
+          {
+            "label": "KCN BH2 Arch Gate left bay",
+            "blocker_zone": {
+              "x_range": [
+                -10.0,
+                -1.1
+              ]
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          },
+          {
+            "label": "KCN BH2 Arch Gate right bay",
+            "blocker_zone": {
+              "x_range": [
+                1.1,
+                10.0
+              ]
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "center_pier": {
+          "label": "KCN BH2 Arch Gate",
+          "abs_x_lt": 1.1,
+          "y_lt": 6.4,
+          "max_half_w": 0.9
+        },
+        "note_fmt": "dual_bays>=8.9m pier_W={pier_w:.2f}m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_toe3_kcn_factory_wall_gate.glb": {
+      "max_tris": 950,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "buildings/kit_toe3_kcn_silo_mega_plant.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "foliage/tree_vn_toe3_frangipani_verge.glb": {
+      "min_tris": 320,
+      "max_tris": 450,
+      "max_mats": 2,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 9
+    },
+    "foliage/tree_vn_toe3_ashoka_columnar.glb": {
+      "min_tris": 280,
+      "max_tris": 400,
+      "max_mats": 2,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 9
+    },
+    "props/prop_vn_hv_lattice_pylon.glb": {
+      "max_tris": 650,
+      "max_mats": 1,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "foliage/grass_vn_toe3_verge_tuft_a.glb": {
+      "min_tris": 24,
+      "max_tris": 120,
+      "max_mats": 1,
+      "ground_y": [
+        -0.03,
+        0.02
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 9
+    },
+    "foliage/grass_vn_toe3_verge_tuft_b.glb": {
+      "min_tris": 24,
+      "max_tris": 120,
+      "max_mats": 1,
+      "ground_y": [
+        -0.03,
+        0.02
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 9
+    },
+    "foliage/shrub_vn_toe3_verge_weed_c.glb": {
+      "min_tris": 24,
+      "max_tris": 140,
+      "max_mats": 1,
+      "ground_y": [
+        -0.03,
+        0.02
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "stage": 9
+    },
+    "heroes/hero_bon_nuoc_water_tower.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "heroes/hero_bon_nuoc_reservoir_drum.glb": {
+      "max_tris": 1400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "heroes/hero_kcn_bh2_mushroom_tower.glb": {
+      "max_tris": 1100,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "heroes/hero_bon_nuoc_showroom_se.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "heroes/hero_bon_nuoc_ne_park_gateway.glb": {
+      "max_tris": 1600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "buildings/kit_toe3_bon_nuoc_shophouse_3f.glb": {
+      "max_tris": 1600,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "props/prop_vn_gantry_bon_nuoc_qcvn.glb": {
+      "max_tris": 1400,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "Bon Nuoc QCVN Gantry",
+          "span_w_target": 27.6,
+          "span_w_tol": 0.3
+        },
+        "openings": [
+          {
+            "label": "Bon Nuoc QCVN Gantry",
+            "blocker_zone": {
+              "abs_x_lt": 12.8
+            },
+            "blocker_y_max": 6.6,
+            "over_zone": {
+              "abs_x_le": 12.2
+            },
+            "min_clear_h": 6.6
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_W>=24.4m clear_H={min_clear:.2f}m"
+      }
+    },
+    "foliage/shrub_vn_toe3_conical_topiary.glb": {
+      "max_tris": 380,
+      "max_mats": 2,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 9
+    },
+    "foliage/forest_vn_bamboo_grove.glb": {
+      "max_tris": 240,
+      "max_mats": 2,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 10
+    },
+    "buildings/kit_vn_corrugated_lot_fence.glb": {
+      "max_tris": 220,
+      "max_mats": 2,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 10
+    },
+    "heroes/hero_tamhiep_roundabout_island.glb": {
+      "max_tris": 3200,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 11
+    },
+    "heroes/hero_tamhiep_portal_gantry.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 11,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "Tam Hiep Portal Gantry",
+          "span_w_target": 20.0,
+          "span_w_tol": 0.3
+        },
+        "openings": [
+          {
+            "label": "Tam Hiep Portal Gantry",
+            "blocker_zone": {
+              "abs_x_le": 9.1
+            },
+            "blocker_y_max": 5.4,
+            "min_clear_h": 5.4
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_W>=18.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_tamhiep_welcome_arch.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 11,
+      "clearance": {
+        "dims": {
+          "tag": "ARCH",
+          "label": "Tam Hiep Welcome Arch",
+          "span_w_target": 22.0,
+          "span_w_tol": 0.3
+        },
+        "openings": [
+          {
+            "label": "Tam Hiep Welcome Arch",
+            "blocker_zone": {
+              "abs_x_le": 9.35
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_W>=18.7m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_ben_xe_dong_nai_terminal.glb": {
+      "max_tris": 4500,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 11
+    },
+    "heroes/hero_tram_xang_suoi_linh.glb": {
+      "max_tris": 3400,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 11,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Suoi Linh Fuel Station",
+            "blocker_zone": {
+              "z_range": [
+                1.0,
+                6.8
+              ]
+            },
+            "blocker_y_max": 5.1,
+            "over_zone": {
+              "z_range": [
+                1.0,
+                5.4
+              ]
+            },
+            "min_clear_h": 5.1
+          }
+        ],
+        "note_fmt": "lane_Z=[1.0..6.8] clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_amata_kcn_gatehouse.glb": {
+      "max_tris": 2600,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 12,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Amata KCN Gatehouse boulevard",
+            "blocker_zone": {
+              "abs_x_le": 8.2
+            },
+            "blocker_y_max": 5.5,
+            "min_clear_h": 5.5
+          }
+        ],
+        "note_fmt": "clear_W>=16.4m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_amata_admin_tower.glb": {
+      "max_tris": 2800,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 12
+    },
+    "heroes/hero_amata_qcvn_gantry.glb": {
+      "max_tris": 1600,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 12,
+      "clearance": {
+        "dims": {
+          "tag": "GANTRY",
+          "label": "Amata QCVN Gantry",
+          "span_w_min": 24.4
+        },
+        "openings": [
+          {
+            "label": "Amata QCVN Gantry 6-lane span",
+            "blocker_zone": {
+              "abs_x_le": 12.1
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_W>=24.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_honai_garage_bay.glb": {
+      "max_tris": 2400,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 12,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Ho Nai Garage Bay lane",
+            "blocker_zone": {
+              "x_range": [
+                -8.6,
+                0.6
+              ]
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.3,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.3
+          }
+        ],
+        "note_fmt": "bay_W=9.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_bot_trangbom_plaza.glb": {
+      "max_tris": 3800,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 13,
+      "clearance": {
+        "openings": [
+          {
+            "label": "BOT Trang Bom",
+            "lane_x_centers": [
+              -8.55,
+              -2.85,
+              2.85,
+              8.55
+            ],
+            "lane_half_w": 2.1,
+            "blocker_y_max": 5.65,
+            "min_clear_h": 5.65
+          }
+        ],
+        "note_fmt": "4x4.30m_lanes clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_daugiay_roundabout_island.glb": {
+      "max_tris": 2800,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 13,
+      "clearance": {
+        "dims": {
+          "tag": "ROUNDABOUT",
+          "label": "Dau Giay Island",
+          "span_w_target": 31.0,
+          "span_w_tol": 0.3,
+          "span_l_target": 31.0,
+          "span_l_tol": 0.3,
+          "y_max_cap": 4.2,
+          "y_max_cap_tag": "CLEAR"
+        },
+        "note_fmt": "R={radius_x:.2f}m maxY={ay1:.2f}m<=4.20m"
+      }
+    },
+    "heroes/hero_daugiay_qcvn_gantry.glb": {
+      "max_tris": 1800,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 13,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Dau Giay QCVN Gantry 6-lane span",
+            "blocker_zone": {
+              "abs_x_le": 12.2
+            },
+            "blocker_y_max": 6.5,
+            "min_clear_h": 6.5
+          }
+        ],
+        "note_fmt": "span_W={span_w:.1f}m clear_W>=24.4m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_tram_dung_dau_giay.glb": {
+      "max_tris": 3200,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 13,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Tram Dung Dau Giay coach bay",
+            "blocker_zone": {
+              "x_range": [
+                -5.1,
+                5.1
+              ]
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.45,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.45
+          }
+        ],
+        "note_fmt": "bay_W>=10.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_shophouse_row_3u_a.glb": {
+      "max_tris": 4500,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "buildings/kit_vn_shophouse_row_3u_b.glb": {
+      "max_tris": 4500,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "buildings/kit_vn_shophouse_row_4u_low.glb": {
+      "max_tris": 4200,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "props/prop_vn_sidewalk_clutter_pots.glb": {
+      "max_tris": 650,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "props/prop_vn_sidewalk_awning_stall.glb": {
+      "max_tris": 650,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "props/prop_vn_rooftop_tank_ac_cluster.glb": {
+      "max_tris": 650,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "props/prop_vn_yard_guard_booth_cones.glb": {
+      "max_tris": 650,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "foliage/foliage_vn_river_reeds_clump.glb": {
+      "max_tris": 500,
+      "max_mats": 1,
+      "ground_y": [
+        -0.04,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.15,
+        0.25
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "foliage/foliage_vn_water_hyacinth_patch.glb": {
+      "max_tris": 350,
+      "max_mats": 1,
+      "ground_y": [
+        -0.04,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.15,
+        0.25
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "buildings/kit_vn_midrise_cluster_6f.glb": {
+      "max_tris": 750,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "buildings/kit_vn_skyline_cluster_15f.glb": {
+      "max_tris": 750,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "buildings/kit_vn_kcn_vertical_silhouette.glb": {
+      "max_tris": 750,
+      "ground_y": [
+        -0.02,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 14
+    },
+    "foliage/tree_vn_rubber_single.glb": {
+      "min_tris": 320,
+      "max_tris": 500,
+      "max_mats": 2,
+      "ground_y": [
+        -0.04,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 15
+    },
+    "foliage/forest_vn_rubber_row_3t.glb": {
+      "min_tris": 600,
+      "max_tris": 920,
+      "max_mats": 2,
+      "ground_y": [
+        -0.04,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 15
+    },
+    "heroes/hero_kiem_tan_market_hall.glb": {
+      "min_tris": 2200,
+      "max_tris": 3600,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 15
+    },
+    "heroes/hero_ql20_hammock_cafe_stall.glb": {
+      "min_tris": 1600,
+      "max_tris": 2800,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 15
+    },
+    "heroes/hero_kiem_tan_fuel_station.glb": {
+      "min_tris": 2200,
+      "max_tris": 3500,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 15,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Kiem Tan Fuel Station central coach lane",
+            "blocker_zone": {
+              "z_range": [
+                -3.9,
+                1.5
+              ]
+            },
+            "blocker_y_max": 5.45,
+            "min_clear_h": 5.45
+          }
+        ],
+        "note_fmt": "lane_Z=[-3.95..+1.55] (5.50m) clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_ql20_kiemtan_qcvn_gantry.glb": {
+      "min_tris": 1100,
+      "max_tris": 2000,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 15,
+      "clearance": {
+        "openings": [
+          {
+            "label": "QL.20 Kiem Tan QCVN Gantry",
+            "blocker_zone": {
+              "abs_x_le": 7.6
+            },
+            "blocker_y_max": 6.3,
+            "min_clear_h": 6.3
+          }
+        ],
+        "note_fmt": "clear_W>=15.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "modular/kit_vn_ql20_fruit_stall_canopy.glb": {
+      "min_tris": 550,
+      "max_tris": 1100,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 15
+    },
+    "heroes/hero_langa_floating_raft_house.glb": {
+      "min_tris": 1400,
+      "max_tris": 2400,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 16
+    },
+    "modular/kit_vn_langa_raft_cluster_3u.glb": {
+      "min_tris": 1200,
+      "max_tris": 2200,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 16
+    },
+    "heroes/hero_langa_fishing_boat.glb": {
+      "min_tris": 1300,
+      "max_tris": 2400,
+      "ground_y": [
+        -0.46,
+        -0.38
+      ],
+      "require_color_0": true,
+      "rev64_machinery": true,
+      "rev64_pure_machinery": true,
+      "stage": 16,
+      "custom_check": "marine_vessel_pbr"
+    },
+    "modular/kit_vn_langa_old_bridge_span.glb": {
+      "min_tris": 1000,
+      "max_tris": 1800,
+      "ground_y": [
+        -14.1,
+        -13.9
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 16,
+      "clearance": {
+        "dims": {
+          "tag": "BRIDGE",
+          "label": "Old Cau La Nga span",
+          "span_l_target": 34.5,
+          "span_l_tol": 0.2,
+          "span_w_target": 7.8,
+          "span_w_tol": 0.2,
+          "y_max_min": 0.95
+        },
+        "note_fmt": "L={span_l:.1f}m W={span_w:.1f}m piers_Y={ay0:.1f}m rail_H={ay1:.2f}m"
+      }
+    },
+    "heroes/hero_langa_bridge_portal.glb": {
+      "min_tris": 900,
+      "max_tris": 1600,
+      "ground_y": [
+        -1.85,
+        -1.75
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 16,
+      "clearance": {
+        "openings": [
+          {
+            "label": "La Nga Bridge Portal",
+            "blocker_zone": {
+              "abs_x_le": 7.5
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=15.0m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_langa_viewpoint_rest_pavilion.glb": {
+      "min_tris": 1600,
+      "max_tris": 2600,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 16
+    },
+    "foliage/shrub_vn_rubber_understory_strip.glb": {
+      "min_tris": 140,
+      "max_tris": 240,
+      "max_mats": 2,
+      "max_kb": 350.0,
+      "ground_y": [
+        -0.04,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 17
+    },
+    "heroes/hero_dabachong_three_boulders.glb": {
+      "min_tris": 2400,
+      "max_tris": 3800,
+      "ground_y": [
+        -3.5,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "modular/kit_vn_granite_boulder_cluster.glb": {
+      "min_tris": 1200,
+      "max_tris": 2200,
+      "ground_y": [
+        -3.5,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "heroes/hero_dabachong_chevron_cliff.glb": {
+      "min_tris": 1200,
+      "max_tris": 2200,
+      "ground_y": [
+        -2.8,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "heroes/hero_dabachong_park_gate.glb": {
+      "min_tris": 700,
+      "max_tris": 1500,
+      "ground_y": [
+        -0.4,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "heroes/hero_dinhquan_repair_garage.glb": {
+      "min_tris": 1600,
+      "max_tris": 3200,
+      "ground_y": [
+        -0.4,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Dinh Quan Repair Garage",
+            "blocker_zone": {
+              "abs_x_le": 5.3
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.95,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.95
+          }
+        ],
+        "note_fmt": "bay_W>=10.6m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_dinhquan_market_hall.glb": {
+      "min_tris": 1800,
+      "max_tris": 3400,
+      "ground_y": [
+        -0.6,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "modular/kit_vn_dinhquan_town_shophouse_row.glb": {
+      "min_tris": 1600,
+      "max_tris": 3200,
+      "ground_y": [
+        -1.4,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "props/prop_vn_granite_roadside_boulder.glb": {
+      "min_tris": 800,
+      "max_tris": 1600,
+      "ground_y": [
+        -2.4,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 17
+    },
+    "foliage/tree_vn_orchard_durian_rambutan.glb": {
+      "min_tris": 280,
+      "max_tris": 480,
+      "max_mats": 2,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 18
+    },
+    "foliage/forest_vn_orchard_grove_3t.glb": {
+      "min_tris": 480,
+      "max_tris": 820,
+      "max_mats": 2,
+      "ground_y": [
+        -0.45,
+        -0.35
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 18
+    },
+    "props/prop_vn_durian_fruit_stall.glb": {
+      "min_tris": 550,
+      "max_tris": 950,
+      "ground_y": [
+        -0.35,
+        -0.25
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 18
+    },
+    "heroes/hero_tanphu_bus_station.glb": {
+      "min_tris": 1800,
+      "max_tris": 2800,
+      "ground_y": [
+        -0.55,
+        -0.45
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 18,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Tan Phu Bus Station coach bay",
+            "blocker_zone": {
+              "z_range": [
+                0.25,
+                6.15
+              ]
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 6.0,
+            "over_y_min": 1.0,
+            "min_clear_h": 6.0
+          }
+        ],
+        "note_fmt": "lane_Z=[+0.25..+6.15](5.90m>=5.8m) clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_tanphu_market_hall.glb": {
+      "min_tris": 1800,
+      "max_tris": 2600,
+      "ground_y": [
+        -0.55,
+        -0.45
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 18
+    },
+    "heroes/hero_tanphu_cattien_gantry.glb": {
+      "min_tris": 1100,
+      "max_tris": 1800,
+      "ground_y": [
+        -0.65,
+        -0.55
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 18,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Tan Phu Cat Tien Gantry span",
+            "blocker_zone": {
+              "abs_x_lt": 7.6
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=15.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "foliage/tree_vn_bamboo_clump_tall.glb": {
+      "min_tris": 420,
+      "max_tris": 680,
+      "max_mats": 2,
+      "ground_y": [
+        -0.35,
+        -0.25
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 19
+    },
+    "foliage/forest_vn_rainforest_canopy_3t.glb": {
+      "min_tris": 700,
+      "max_tris": 960,
+      "max_mats": 2,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 19
+    },
+    "heroes/hero_madagui_lamdong_border_gantry.glb": {
+      "min_tris": 1500,
+      "max_tris": 2150,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 19,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Madagui Lam Dong Border Gantry span",
+            "blocker_zone": {
+              "abs_x_lt": 7.6
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=15.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_madagui_fuel_station.glb": {
+      "min_tris": 2200,
+      "max_tris": 3050,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 19,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Madagui Fuel Station drive-through lane",
+            "blocker_zone": {
+              "abs_x_lt": 10.2,
+              "z_range": [
+                3.0,
+                7.2
+              ]
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.95,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.95
+          }
+        ],
+        "note_fmt": "lane_Z=[+3.0..+7.2] clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_madagui_eco_forest_gate.glb": {
+      "min_tris": 1800,
+      "max_tris": 2650,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 19,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Madagui Eco Forest Gate portal",
+            "blocker_zone": {
+              "abs_x_lt": 4.75
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 5.25,
+            "over_y_min": 1.0,
+            "min_clear_h": 5.25
+          }
+        ],
+        "note_fmt": "portal_W>=9.5m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_madagui_rest_stop.glb": {
+      "min_tris": 2400,
+      "max_tris": 3250,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 19,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Madagui Rest Stop coach bay",
+            "blocker_zone": {
+              "abs_x_lt": 12.0,
+              "z_range": [
+                0.2,
+                7.2
+              ]
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 6.1,
+            "over_y_min": 1.0,
+            "min_clear_h": 6.1
+          }
+        ],
+        "note_fmt": "bay_W>=24m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_ql20_shophouse_row_a.glb": {
+      "min_tris": 1500,
+      "max_tris": 2700,
+      "ground_y": [
+        -0.6,
+        -0.35
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 20
+    },
+    "buildings/kit_vn_ql20_shophouse_row_b.glb": {
+      "min_tris": 1700,
+      "max_tris": 2900,
+      "ground_y": [
+        -0.6,
+        -0.35
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 20
+    },
+    "props/prop_vn_shop_signboard_cluster.glb": {
+      "min_tris": 280,
+      "max_tris": 720,
+      "ground_y": [
+        -0.3,
+        0.05
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 20
+    },
+    "foliage/foliage_vn_banana_clump.glb": {
+      "min_tris": 240,
+      "max_tris": 520,
+      "max_mats": 2,
+      "ground_y": [
+        -0.42,
+        -0.24
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.2,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 20
+    },
+    "props/prop_vn_orchard_b40_fence.glb": {
+      "min_tris": 220,
+      "max_tris": 580,
+      "ground_y": [
+        -0.4,
+        -0.2
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 20
+    },
+    "buildings/kit_vn_pass_rock_cut_cliff.glb": {
+      "min_tris": 700,
+      "max_tris": 1250,
+      "ground_y": [
+        -1.25,
+        -1.15
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "buildings/kit_vn_pass_gabion_retaining_wall.glb": {
+      "min_tris": 550,
+      "max_tris": 950,
+      "ground_y": [
+        -1.05,
+        -0.95
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "props/prop_vn_pass_convex_mirror.glb": {
+      "min_tris": 420,
+      "max_tris": 680,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "props/prop_vn_pass_chevron_sign.glb": {
+      "min_tris": 180,
+      "max_tris": 340,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "props/prop_vn_pass_chevron_sign_left.glb": {
+      "min_tris": 180,
+      "max_tris": 340,
+      "ground_y": [
+        -0.4,
+        -0.3
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "props/prop_vn_pass_slope_sign_set.glb": {
+      "min_tris": 320,
+      "max_tris": 520,
+      "ground_y": [
+        -0.9,
+        -0.8
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21
+    },
+    "foliage/foliage_vn_wild_banana_slope_clump.glb": {
+      "min_tris": 420,
+      "max_tris": 620,
+      "max_mats": 2,
+      "ground_y": [
+        -0.65,
+        -0.55
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.25,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 21
+    },
+    "foliage/forest_vn_macro_jungle_carpet.glb": {
+      "min_tris": 220,
+      "max_tris": 320,
+      "max_mats": 2,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.25,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 21
+    },
+    "foliage/shrub_vn_pass_verge_ferns_strip.glb": {
+      "min_tris": 150,
+      "max_tris": 240,
+      "max_mats": 1,
+      "ground_y": [
+        0.0,
+        0.05
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.25,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 21
+    },
+    "heroes/hero_deochuoi_summit_viewpoint.glb": {
+      "min_tris": 2200,
+      "max_tris": 3100,
+      "ground_y": [
+        -0.45,
+        -0.35
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Deo Chuoi Summit Viewpoint front coach bay",
+            "blocker_zone": {
+              "z_gt": 3.8
+            },
+            "blocker_y_min": 0.05
+          }
+        ],
+        "note_fmt": "front_bay_Z_max={az1:.2f}m<=3.80m"
+      }
+    },
+    "heroes/hero_deochuoi_escape_ramp_portal.glb": {
+      "min_tris": 900,
+      "max_tris": 1500,
+      "ground_y": [
+        -0.8,
+        -0.7
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 21,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Deo Chuoi Escape Ramp Portal",
+            "blocker_zone": {
+              "abs_x_lt": 5.1
+            },
+            "blocker_y_min": 0.05,
+            "blocker_y_max": 6.0,
+            "over_y_min": 1.0,
+            "min_clear_h": 6.0
+          }
+        ],
+        "note_fmt": "clear_W>=10.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "buildings/kit_vn_urban_shophouse_row_a.glb": {
+      "min_tris": 1400,
+      "max_tris": 2200,
+      "ground_y": [
+        -0.5,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 22
+    },
+    "buildings/kit_vn_urban_shophouse_row_b.glb": {
+      "min_tris": 1400,
+      "max_tris": 2200,
+      "ground_y": [
+        -0.5,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 22
+    },
+    "buildings/kit_vn_ql1a_highway_showroom.glb": {
+      "min_tris": 1100,
+      "max_tris": 1900,
+      "ground_y": [
+        -0.5,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 22
+    },
+    "buildings/kit_vn_kcn_rev66_factory_complex.glb": {
+      "min_tris": 1500,
+      "max_tris": 2300,
+      "ground_y": [
+        -0.5,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 22
+    },
+    "buildings/kit_vn_belt3_urban_horizon_strip.glb": {
+      "min_tris": 260,
+      "max_tris": 380,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 23
+    },
+    "buildings/kit_vn_belt3_kcn_horizon_strip.glb": {
+      "min_tris": 240,
+      "max_tris": 360,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 23
+    },
+    "buildings/kit_vn_belt2_town_roofline_strip.glb": {
+      "min_tris": 280,
+      "max_tris": 390,
+      "ground_y": [
+        -0.01,
+        0.01
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 23
+    },
+    "foliage/forest_vn_belt3_canopy_strip.glb": {
+      "min_tris": 220,
+      "max_tris": 340,
+      "max_mats": 2,
+      "ground_y": [
+        -0.08,
+        0.04
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.25,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 23
+    },
+    "buildings/kit_vn_baoloc_wet_basalt_cliff.glb": {
+      "min_tris": 900,
+      "max_tris": 1450,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 24
+    },
+    "buildings/kit_vn_pass_concrete_buttress_wall.glb": {
+      "min_tris": 650,
+      "max_tris": 1050,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 24
+    },
+    "foliage/tree_vn_baoloc_rainforest_giant.glb": {
+      "min_tris": 700,
+      "max_tris": 1150,
+      "max_mats": 2,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.35,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 24
+    },
+    "foliage/forest_vn_baoloc_ridge_massif.glb": {
+      "min_tris": 500,
+      "max_tris": 900,
+      "max_mats": 2,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "foliage": true,
+      "alpha_cutoff_range": [
+        0.35,
+        0.5
+      ],
+      "require_color_0": true,
+      "stage": 24
+    },
+    "heroes/hero_baoloc_foot_gateway_gantry.glb": {
+      "min_tris": 1000,
+      "max_tris": 1650,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 24,
+      "clearance": {
+        "openings": [
+          {
+            "label": "Bao Loc Foot Gateway Gantry span",
+            "blocker_zone": {
+              "abs_x_lt": 7.6
+            },
+            "blocker_y_max": 6.4,
+            "min_clear_h": 6.4
+          }
+        ],
+        "note_fmt": "clear_W>=15.2m clear_H={min_clear:.2f}m"
+      }
+    },
+    "heroes/hero_baoloc_foot_rest_station.glb": {
+      "min_tris": 2200,
+      "max_tris": 3400,
+      "ground_y": [
+        -0.02,
+        0.02
+      ],
+      "require_color_0": true,
+      "require_baked_ao": true,
+      "stage": 24
+    }
+  }
+}

@@ -175,7 +175,7 @@ func apply_translations() -> void:
 			continue
 		zb.visible = true
 		var zid: String = _active_zone_ids[zi]
-		if Localization != null and Localization.STRINGS.has("zone_" + zid):
+		if Localization != null and Localization.has_key("zone_" + zid):
 			zb.text = Localization.get_zone_label(zid)
 		elif _active_zone_meta.has(zid):
 			var zm: Dictionary = _active_zone_meta[zid] as Dictionary
